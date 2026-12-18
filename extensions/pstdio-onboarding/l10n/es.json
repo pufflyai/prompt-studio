@@ -13,7 +13,7 @@
   "onboarding.skip": "Omitir configuración",
   "onboarding.chooseHarnesses": "Elige tus harnesses",
   "onboarding.chooseWork": "¿En qué quieres trabajar?",
-  "onboarding.noHarness": "Puedes seguir usando Prompt Studio, pero no podrás ejecutar harnesses desde la aplicación.",
+  "onboarding.noHarness": "Elige un harness para ejecutar agentes o continúa sin uno.",
   "onboarding.continue": "Continuar",
   "onboarding.finish": "Finalizar",
   "onboarding.back": "Atrás",
@@ -23,5 +23,6 @@
   "retry": "Retry",
   "commands.preferences": "Leer preferencias de configuración",
   "commands.read": "Leer opciones de configuración",
-  "commands.update": "Guardar opciones de configuración"
+  "commands.update": "Guardar opciones de configuración",
+  "onboarding.missingCli": "Instala la herramienta de línea de comandos elegida e inicia sesión antes de ejecutar un agente. Puedes continuar ahora."
 }

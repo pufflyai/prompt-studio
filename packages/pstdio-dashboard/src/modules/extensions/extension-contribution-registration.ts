@@ -4,6 +4,7 @@ import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { createDashboardChatHost } from "@/shared/chat/native-chat-host";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { uploadExtensionCommandFile } from "@/shared/extensions/api";
@@ -243,7 +244,14 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           return input.ctx.settings.registerPanel(panel);
         },
         renderDeclaredSettings: (extensionId, keys) =>
-          createElement(DeclaredExtensionSettings, { projectId: input.projectId, extensionId, keys }),
+          createElement(DeclaredExtensionSettings, {
+            projectId: input.projectId,
+            extensionId,
+            keys,
+            openSetup: input.metadata.projectSetups?.some((setup) => setup.extensionId === extensionId)
+              ? () => input.ctx.commands.executeCommand(dashboardCommandIds.openProjectSetup)
+              : undefined,
+          }),
         publishesCommandRefreshEvents: true,
         subscribeRefreshEvents: (listener) => {
           const unsubscribe = subscribeToExtensionEventFeed((event) => {

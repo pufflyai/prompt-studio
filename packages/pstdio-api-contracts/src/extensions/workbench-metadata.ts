@@ -287,7 +287,14 @@ const workbenchExtensionAssetRecordSchema = z.object({
 export const workbenchExtensionMetadataSchema = z.object({
   composition: projectCompositionSchema.optional(),
   projectSetups: z
-    .array(z.object({ extensionId: z.string(), view: viewRefSchema, hiddenSetting: z.string().optional() }))
+    .array(
+      z.object({
+        extensionId: z.string(),
+        view: viewRefSchema,
+        hiddenSetting: z.string().optional(),
+        statusCommand: commandRefSchema.optional(),
+      }),
+    )
     .optional(),
   extensions: z.array(extensionRecordSchema),
   commands: z.array(extensionCommandRecordSchema),

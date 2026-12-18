@@ -15,7 +15,7 @@ const fixture = (layoutPersistence?: LayoutPersistenceAdapter, handoff?: Project
   workbench.modes.setActiveMode("project");
   const opening = createProjectOpeningModule({ handoff });
   const registration = workbench.registerModule(opening.module);
-  const ready = (ids: string[] = ["example.setup"]) => {
+  const ready = (ids: string[] = ["example.setup"], track = false) => {
     for (const id of ids)
       if (!workbench.views.getView(`${id}.view.setup`))
         workbench.views.registerView({
@@ -25,7 +25,11 @@ const fixture = (layoutPersistence?: LayoutPersistenceAdapter, handoff?: Project
         });
     setCachedDashboardExtensionMetadata("created", {
       ...emptyDashboardExtensionMetadata,
-      projectSetups: ids.map((extensionId) => ({ extensionId, view: { extensionId, kind: "view", id: "setup" } })),
+      projectSetups: ids.map((extensionId) => ({
+        extensionId,
+        ...(track && { statusCommand: { kind: "command" as const, extensionId, id: "status" } }),
+        view: { extensionId, kind: "view", id: "setup" },
+      })),
     });
     setDashboardExtensionsReadyProject(workbench, "created");
   };
@@ -114,7 +118,7 @@ test("an unrelated project switch cancels the pending setup handoff", async () =
   }
 });
 
-test("disabling or removing the active setup contribution closes its nonclosable overlay", async () => {
+test("disabling or removing the active setup contribution closes its overlay", async () => {
   const { workbench, opening, registration, ready } = fixture();
   try {
     const pending = opening.open(Promise.resolve({ id: "created", created: true }));
@@ -190,5 +194,81 @@ test("completed setup ownership is cleaned before late metadata restores a snaps
     expect(restored.workbench.layout.getLayout().regions.overlay.widgets.map((w) => w.widgetId)).toEqual([ordinary]);
   } finally {
     restored.registration.dispose();
+  }
+});
+
+test("a ready project can explicitly resume and dismiss setup without replay on refresh", async () => {
+  const { workbench, registration, ready } = fixture();
+  try {
+    selectDashboardProject(workbench, { id: "created", name: "Returning" });
+    ready();
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    await workbench.commands.executeCommand("dashboard.openProjectSetup");
+    const panel = workbench.layout.getActivePanel("overlay")!;
+    expect(panel?.viewId).toBe("example.setup.view.setup");
+    expect(panel.closable).toBe(true);
+    workbench.overlays.closeOverlay(panel.instanceId);
+    ready();
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    ready([]);
+    expect(workbench.commands.getCommand("dashboard.openProjectSetup")).toBeUndefined();
+  } finally {
+    registration.dispose();
+  }
+});
+
+test("an interrupted setup resumes once while a completed retry stays closed", async () => {
+  const { workbench, registration, ready, opening } = fixture();
+  try {
+    let status = "started";
+    workbench.commands.registerCommand(
+      { id: "example.setup.command.status", label: "Setup status" },
+      { execute: () => status },
+    );
+    selectDashboardProject(workbench, { id: "created", name: "Returning" });
+    ready(["example.setup"], true);
+    await Bun.sleep(0);
+    const panel = workbench.layout.getActivePanel("overlay")!;
+    expect(panel?.viewId).toBe("example.setup.view.setup");
+    workbench.overlays.closeOverlay(panel.instanceId);
+    ready(["example.setup"], true);
+    await Bun.sleep(0);
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    status = "completed";
+    await opening.open(Promise.resolve({ id: "created", created: true }));
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+  } finally {
+    registration.dispose();
+  }
+});
+
+test("a first-opening retry reaches a desktop tab that already selected the project", async () => {
+  const handoff = createProjectSetupHandoff();
+  const creator = fixture(undefined, handoff);
+  const target = fixture(undefined, handoff);
+  try {
+    selectDashboardProject(target.workbench, { id: "created", name: "Returning" });
+    target.ready();
+    await creator.opening.open(Promise.resolve({ id: "created", created: true }));
+    expect(target.workbench.layout.getActivePanel("overlay")?.viewId).toBe("example.setup.view.setup");
+  } finally {
+    creator.registration.dispose();
+    target.registration.dispose();
+  }
+});
+
+test("a broken setup offers extension recovery without trapping the project", async () => {
+  const { workbench, registration } = fixture();
+  try {
+    selectDashboardProject(workbench, { id: "created", name: "Returning" });
+    setCachedDashboardExtensionMetadata("created", {
+      ...emptyDashboardExtensionMetadata,
+      diagnostics: [{ severity: "error", code: "invalid_project_setup", message: "Setup view is missing" }],
+    });
+    setDashboardExtensionsReadyProject(workbench, "created");
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    expect(workbench.notifications.listNotifications()[0]?.actions?.[0]?.commandId).toBe("dashboard.openExtensions");
+  } finally {
+    registration.dispose();
   }
 });

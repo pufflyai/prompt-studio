@@ -122,8 +122,6 @@ export const getProjectCreation = createRuntimeState((owner) => {
           const project = { id, name, created, ...(setupPending && { setupPending }) };
           draft.project = project;
           if (created && setupPending && onSetupAvailable) {
-            // A retry can recover the same folder without replaying its onboarding.
-            draft.project = { ...project, created: false };
             earlyProjects.add(project.id);
             onSetupAvailable(project);
           }

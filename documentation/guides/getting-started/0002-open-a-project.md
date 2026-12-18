@@ -45,6 +45,16 @@ Opening the same folder again reopens its project. A subfolder is a separate pro
 
 Onboarding opens as soon as the dashboard links the new folder and loads the setup extension. You can make your choices while the project finishes setting up. Choosing **Coding** installs Workspaces, Terminal, Planner, and Themes when available. You can install Pages and Skill Browser separately from **Extensions**. Choose **Skip setup** to enter the project without installing unsubmitted choices. To stop offering it for future projects, enable **Extensions → Onboarding → Settings → Don’t show onboarding**. You can also disable the extension for a project. Agent harnesses and optional tools stay off in new projects until selected, even when another project already uses them.
 
+### Resume setup
+
+Close setup to work on the project now. To return, choose **Open project setup** in the command palette (**Alt+Shift+K**) or in **Extensions → Onboarding → Settings**.
+
+If you reload or reopen an unfinished project, setup opens again. After **Continue**, it returns to work areas with this project’s harness choices saved. Choose **Skip setup** or **Finish** to stop automatic setup for this project. You can still open it yourself.
+
+If no agent is detected, you can continue without one. To run an agent, select its harness, install its command-line tool and sign in. See [Run agents](0004-run-agents.md).
+
+If the command is missing, check that **Onboarding** is enabled in **Extensions** and **Don’t show onboarding** is off. If setup fails to load, choose **Retry** or close the dialog and keep working.
+
 To learn how projects, workspaces, and Git worktrees fit together, read [Projects and workspaces](../concepts/0001-projects-and-workspaces.md).
 
 ## Find your way around the workbench

@@ -152,6 +152,7 @@ export const createWorkbenchExtensionMetadata = (
             extensionId: extension.id,
             view: normalizedRef(setup.view, extension.id),
             hiddenSetting: setup.hiddenSetting,
+            ...(setup.statusCommand && { statusCommand: normalizedRef(setup.statusCommand, extension.id) }),
           },
         ]
       : [];

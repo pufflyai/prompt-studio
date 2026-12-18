@@ -24,7 +24,7 @@ export default defineExtension({
   },
   views: [setup],
   commands: Object.values(commands),
-  projectSetup: { view: setup.ref, hiddenSetting: "hidden" },
+  projectSetup: { view: setup.ref, hiddenSetting: "hidden", statusCommand: commands.status.ref },
   settings: {
     properties: {
       hidden: {
@@ -33,7 +33,6 @@ export default defineExtension({
         default: false,
         title: l10n("onboarding.dontShow", "Don’t show onboarding"),
       },
-      choices: { type: "object", scope: "device", default: { completed: false, harnesses: null, workAreas: null } },
     },
   },
 });

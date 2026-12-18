@@ -217,6 +217,34 @@ export const validateExtensionDefinition = (
     );
   }
   const setup = source.definition.projectSetup;
+  const status = setup?.statusCommand;
+  if (
+    status &&
+    (status.kind !== "command" ||
+      (status.extensionId && status.extensionId !== ext.id) ||
+      !source.definition.commands?.some(
+        (command) =>
+          command.id === status.id &&
+          command.readOnly &&
+          !command.mutating &&
+          !command.stream &&
+          !command.confirmation &&
+          !command.requiresOwnerConfirmation &&
+          !command.copyResultToClipboard &&
+          !command.resourceMutation &&
+          !Object.keys(command.params ?? {}).length,
+      ))
+  ) {
+    runtime.diagnostics.push(
+      createDiagnostic({
+        code: "invalid_project_setup",
+        message: "Project setup statusCommand must reference an owned read-only command without parameters",
+        extensionId: ext.id,
+        sourcePath: source.sourcePath,
+      }),
+    );
+    return false;
+  }
   if (setup?.hiddenSetting && source.definition.settings?.properties[setup.hiddenSetting]?.type !== "boolean") {
     runtime.diagnostics.push(
       createDiagnostic({

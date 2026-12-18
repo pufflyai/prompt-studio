@@ -12,7 +12,7 @@
   "onboarding.chooseHarnesses": "Välj agentmiljöer",
   "onboarding.chooseWork": "Vad vill du arbeta med?",
   "onboarding.subtitle": "De här tilläggen ingår som standard. Du kan installera dem senare eller skapa egna.",
-  "onboarding.noHarness": "Du kan fortfarande använda Prompt Studio. Välj en agentmiljö om du vill köra agenter från appen.",
+  "onboarding.noHarness": "Välj en agentmiljö för att köra agenter eller fortsätt utan.",
   "onboarding.continue": "Fortsätt",
   "onboarding.finish": "Slutför",
   "onboarding.back": "Tillbaka",
@@ -22,5 +22,6 @@
   "retry": "Försök igen",
   "commands.preferences": "Läs introduktionsinställningar",
   "commands.read": "Läs val för introduktionen",
-  "commands.update": "Spara val för introduktionen"
+  "commands.update": "Spara val för introduktionen",
+  "onboarding.missingCli": "Installera det valda kommandoradsverktyget och logga in innan du kör en agent. Du kan fortsätta nu."
 }

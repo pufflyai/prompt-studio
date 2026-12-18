@@ -13,7 +13,7 @@
   "onboarding.skip": "跳过设置",
   "onboarding.chooseHarnesses": "选择 harnesses",
   "onboarding.chooseWork": "你想做什么？",
-  "onboarding.noHarness": "你仍可使用 Prompt Studio，但无法从应用中运行 harnesses。",
+  "onboarding.noHarness": "选择一个运行工具来运行智能体，也可以不选直接继续。",
   "onboarding.continue": "继续",
   "onboarding.finish": "完成",
   "onboarding.back": "返回",
@@ -23,5 +23,6 @@
   "retry": "Retry",
   "commands.preferences": "读取引导偏好设置",
   "commands.read": "读取引导选项",
-  "commands.update": "保存引导选项"
+  "commands.update": "保存引导选项",
+  "onboarding.missingCli": "运行智能体之前，请安装所选的命令行工具并登录。你现在可以继续。"
 }

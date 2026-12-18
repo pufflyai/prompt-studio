@@ -730,6 +730,10 @@ HTTP clients can publish durable feedback through `client.activity.publish`. Rea
 
 Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
 
+## Project setup recovery (API 0.6.7)
+
+The optional [setup status command](0004-contribution-api.md#project-setup-views-api-031-on-main) lets the host offer interrupted setup again. Older hosts ignore this field and keep the original new-project flow.
+
 ## Local device identity (API 0.6.7)
 
 Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.

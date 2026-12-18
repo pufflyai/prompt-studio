@@ -13,7 +13,7 @@
   "onboarding.skip": "Skip setup",
   "onboarding.chooseHarnesses": "Choose your harnesses",
   "onboarding.chooseWork": "What do you want to work on?",
-  "onboarding.noHarness": "You can still use Prompt Studio, but you won’t be able to run harnesses from the app.",
+  "onboarding.noHarness": "Select a harness to run agents, or continue without one.",
   "onboarding.continue": "Continue",
   "onboarding.finish": "Finish",
   "onboarding.back": "Back",
@@ -23,5 +23,6 @@
   "retry": "Retry",
   "commands.preferences": "Read onboarding preferences",
   "commands.read": "Read onboarding choices",
-  "commands.update": "Save onboarding choices"
+  "commands.update": "Save onboarding choices",
+  "onboarding.missingCli": "Install the selected command-line tool and sign in before running an agent. You can continue now."
 }
