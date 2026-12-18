@@ -6,6 +6,7 @@ import {
   qualifyNavigationTarget,
   type ResourceRef,
   resourceKey,
+  sessionStatusPresentation,
   workbenchPages,
 } from "pstdio-api-contracts/extension-kernel";
 import {
@@ -48,7 +49,15 @@ const resolveHostResource = async (deps: ExtensionsRouteDeps, ref: ResourceRef, 
   if (ref.type === "session") {
     const session = await read(() => deps.sessionService.get(ref.id));
     if (!session || session.project_id !== ref.projectId) return;
-    const resource = { ...ref, label: session.title || session.id, icon: "message-circle" };
+    const resource = {
+      ...ref,
+      label: session.title || session.id,
+      ...sessionStatusPresentation({
+        status: session.status,
+        lastRequestStarted: session.last_request_started,
+        lastRequestEnded: session.last_request_ended,
+      }),
+    };
     return { resource, target: { kind: "page" as const, page: workbenchPages.session, resource } };
   }
 };

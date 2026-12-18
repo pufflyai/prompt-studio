@@ -203,3 +203,28 @@ test("website resources keep valid owner links and open only through configured 
     await fixture.close();
   }
 });
+
+test("linked sessions show their current status instead of a saved icon", async () => {
+  const fixture = await createOpeningBoundaryFixture();
+  try {
+    const projectId = fixture.project.id;
+    const api = createResourcesApi(fixture.deps, { projectId, extensionId: "example.reader" });
+    for (const [status, icon] of [
+      ["in_progress", "loader-circle"],
+      ["cancelled", "circle-stop"],
+      ["completed", "circle-dashed"],
+    ] as const) {
+      const session = await fixture.deps.sessionService.create({
+        project_id: projectId,
+        title: "Linked",
+        agent: "test",
+        status,
+      });
+      const ref = { type: "session", extensionId: "pstdio", id: session.id, icon: "message-circle" };
+      const [link] = await api.resolveOpenings([ref]);
+      expect(link?.resource).toMatchObject({ icon, iconLabel: expect.stringContaining("Session status") });
+    }
+  } finally {
+    await fixture.close();
+  }
+});
