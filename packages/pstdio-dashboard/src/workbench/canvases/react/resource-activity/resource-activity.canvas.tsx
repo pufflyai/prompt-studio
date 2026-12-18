@@ -10,7 +10,10 @@ const resource: ResourceRef = { projectId: "canvas", extensionId: "canvas.ticket
 const localUser = { type: "user" as const, id: "device:canvas-mac", name: "Sam Rivera" };
 const teammate = { type: "user" as const, id: "user:jordan", name: "Jordan Lee" };
 
-const createActivity = () => {
+type Variation = "thread" | "main" | undefined;
+
+const createActivity = (typing: Variation) => {
+  const channel = new EventTarget();
   const api = createMemoryActivity();
   const ready = (async () => {
     const comment = await api.importEntry(resource, {
@@ -31,6 +34,7 @@ const createActivity = () => {
       createdAt: new Date(Date.now() - 600_000).toISOString(),
       source: resource,
     });
+    return comment.id;
   })();
   const binding: ResourceActivityBinding = {
     capabilities: { comments: true },
@@ -46,7 +50,32 @@ const createActivity = () => {
         return api.importEntry(target, { entry: input, author: localUser, createdAt: entry.createdAt, source: target });
       },
     },
+    typing: async (_, signal) => {
+      channel.dispatchEvent(new CustomEvent("typing", { detail: { ...signal, name: localUser.name } }));
+    },
     watch: async (_resource, input) => {
+      const root = await ready;
+      if (input.signal.aborted) return;
+      channel.addEventListener("typing", (event) => input.onTyping?.((event as CustomEvent).detail), {
+        signal: input.signal,
+      });
+      // Jordan keeps writing while Sam can type in either composer without seeing their own echo.
+      const pulse = () =>
+        channel.dispatchEvent(
+          new CustomEvent("typing", {
+            detail: {
+              participantId: teammate.id,
+              name: teammate.name,
+              thread: typing === "thread" ? root : null,
+              active: true,
+            },
+          }),
+        );
+      if (typing) {
+        pulse();
+        const timer = setInterval(pulse, 2000);
+        input.signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+      }
       input.onReady?.();
       await new Promise<void>((resolve) => input.signal.addEventListener("abort", () => resolve(), { once: true }));
     },
@@ -54,8 +83,8 @@ const createActivity = () => {
   return { workbench: createWorkbench(), binding };
 };
 
-const ActivityPanel = () => {
-  const [{ workbench, binding }] = useState(createActivity);
+const ActivityPanel = (props: { typing?: Variation }) => {
+  const [{ workbench, binding }] = useState(() => createActivity(props.typing));
   return (
     <Box w="full" maxW="40rem">
       <WorkbenchResourceActivity workbench={workbench} binding={binding} resource={resource} visible />
@@ -69,3 +98,5 @@ export default {
     "A ticket's Activity with threaded replies. Hover a comment to reply in a popover; Enter sends and Shift+Enter starts a new line.",
 };
 export const Thread = { render: () => <ActivityPanel /> };
+export const ThreadTyping = { name: "Typing under a thread", render: () => <ActivityPanel typing="thread" /> };
+export const MainTyping = { name: "Typing above a new comment", render: () => <ActivityPanel typing="main" /> };

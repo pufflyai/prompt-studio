@@ -324,6 +324,7 @@
   "activityHistoryFailed": "Cannot retrieve earlier activity.",
   "reopenFinding": "Reopen finding",
   "resolveFinding": "Resolve finding",
+  "activityTyping": "{{name}} is typing…",
   "leaveReply": "Leave a reply…",
   "leaveComment": "Leave a comment…",
   "submitReply": "Submit reply",

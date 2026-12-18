@@ -8,6 +8,8 @@ Use a complete resource reference containing `projectId`, `extensionId`, `type` 
 
 Activity shares the document editor's width and starts after a separator. Comments use the session message color and compact input controls. Domain changes appear as timeline events with their actor and preserved value labels. Retrieval errors stay beside the feed with retry and dismissal controls.
 
+While someone writes, their name appears below the thread or above the new comment box. You never see your own typing indicator. Sending or leaving the editor clears it. After four seconds without another signal, it disappears even if the writer disconnected. Draft text stays on the writer’s device.
+
 Attach files to see their names before sending. Files can be removed or sent without text. Uploads remain associated with their resource across navigation, and sending waits for the selected upload batch. A failed batch keeps completed files and identifies the failed file.
 
 Reply, resolution and handoff operations remain available through the API and CLI.
@@ -36,7 +38,7 @@ Handoffs require one canonical installed harness/model target on a root comment 
 
 Declare `activity: { comments: true, changes: true, outcomes: true }` on a resource kind, selecting only supported capabilities. `authorizeActivity` optionally returns `{ allowed, reason? }` for resource-scoped operations. `activityContext` returns `{ text }` for confirmed agent handoffs. Supply the resource's normal `resolveMany` command so missing or unavailable resources cannot be queried.
 
-`ctx.activity` exposes `capabilities`, `query`, `get`, `publish`, `resolve`, `attach`, `readAttachment`, and `handoff`. The same methods are on `client.activity`, which additionally provides `watch`. Only the resource owner can publish domain changes or call `ctx.activity.importEntry` to preserve historical authorship, timestamps and source references. Core stores outcomes; extensions interpret their workflow meaning. Existing `ctx.activity.record` remains supported for audit events.
+`ctx.activity` exposes `capabilities`, `query`, `get`, `publish`, `resolve`, `attach`, `readAttachment`, and `handoff`. The same methods are on `client.activity`, which additionally provides `watch` and `typing`. Use `client.activity.typing(resource, { participantId, thread, active })` with a participant UUID, a root comment ID (or `null` for a new comment), and a boolean. The host checks comment access and supplies the name. The optional `onTyping` callback on `watch` receives those fields and the name over the shared stream. Ignore the local participant ID and expire remote signals after four seconds. These signals never enter Activity history or trigger a history refresh. Only the resource owner can publish domain changes or call `ctx.activity.importEntry` to preserve historical authorship, timestamps and source references. Core stores outcomes; extensions interpret their workflow meaning. Existing `ctx.activity.record` remains supported for audit events.
 
 Planner hand-ins and reviews are ticket Activity entries. Removing Agent Reports leaves saved reports and previously imported Activity entries in place.
 

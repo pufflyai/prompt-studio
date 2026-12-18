@@ -6,6 +6,7 @@ export {
   teamMembershipWriteSchema,
 } from "./account";
 export * from "./activity";
+export * from "./activity-typing";
 export * from "./agents";
 export * from "./artifact-file-projections";
 export * from "./assets";

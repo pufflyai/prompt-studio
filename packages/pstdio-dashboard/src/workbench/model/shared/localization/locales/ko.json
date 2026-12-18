@@ -324,6 +324,7 @@
   "activityHistoryFailed": "이전 활동을 가져올 수 없습니다.",
   "reopenFinding": "검토 결과 다시 열기",
   "resolveFinding": "검토 결과 해결",
+  "activityTyping": "{{name}} 님이 입력 중…",
   "leaveReply": "답글 작성…",
   "leaveComment": "댓글 작성…",
   "submitReply": "답글 보내기",

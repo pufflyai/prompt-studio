@@ -324,6 +324,7 @@
   "activityHistoryFailed": "Det gick inte att hämta äldre aktivitet.",
   "reopenFinding": "Öppna granskningsfyndet igen",
   "resolveFinding": "Åtgärda granskningsfyndet",
+  "activityTyping": "{{name}} skriver…",
   "leaveReply": "Skriv ett svar…",
   "leaveComment": "Skriv en kommentar…",
   "submitReply": "Skicka svar",

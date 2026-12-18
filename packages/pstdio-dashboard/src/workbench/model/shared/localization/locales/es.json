@@ -324,6 +324,7 @@
   "activityHistoryFailed": "No se pudo recuperar la actividad anterior.",
   "reopenFinding": "Volver a abrir el hallazgo",
   "resolveFinding": "Resolver el hallazgo",
+  "activityTyping": "{{name}} está escribiendo…",
   "leaveReply": "Escribe una respuesta…",
   "leaveComment": "Escribe un comentario…",
   "submitReply": "Enviar respuesta",

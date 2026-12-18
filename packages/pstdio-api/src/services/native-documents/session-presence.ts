@@ -1,7 +1,14 @@
-import { type NativeDocumentSelection, type NativePresenceLive, nativePresenceLimits } from "pstdio-api-contracts";
+import {
+  type ActivityTypingFrame,
+  type NativeDocumentSelection,
+  type NativePresenceLive,
+  nativePresenceLimits,
+} from "pstdio-api-contracts";
 import type { StorageOwner } from "pstdio-sync";
+import { createActivityTyping } from "./activity-typing";
 import { createNativePresence, NativePresenceError } from "./presence";
 
+type Frame = NativePresenceLive | ActivityTypingFrame;
 interface Address {
   owner: StorageOwner;
   documentKey: string;
@@ -11,13 +18,15 @@ export const createNativeSessionPresence = (input: {
   deviceId: string;
   identity: () => Promise<{ label: string; deviceName: string }>;
 }) => {
-  const listeners = new Map<string, Set<(frame: NativePresenceLive) => void | Promise<void>>>();
+  const listeners = new Map<string, Set<(frame: Frame) => void | Promise<void>>>();
   const connections = new Map<string, Map<string, ReturnType<typeof hub.open>>>();
+  const publish = async (projectId: string, frame: Frame) => {
+    await Promise.allSettled([...(listeners.get(projectId) ?? [])].map((send) => send(frame)));
+  };
+  const typing = createActivityTyping(input.identity, publish);
   const hub = createNativePresence({
     deviceId: input.deviceId,
-    send: async (owner, frame) => {
-      await Promise.allSettled([...(listeners.get(owner.workbenchId) ?? [])].map((publish) => publish(frame)));
-    },
+    send: (owner, frame) => publish(owner.workbenchId, frame),
   });
   const timer = setInterval(hub.expire, nativePresenceLimits.heartbeatMs);
   timer.unref?.();
@@ -52,8 +61,9 @@ export const createNativeSessionPresence = (input: {
       connection.update(request);
     },
     closeRoom,
+    typing,
     live: {
-      subscribe(workbenchId: string, publish: (frame: NativePresenceLive) => void | Promise<void>) {
+      subscribe(workbenchId: string, publish: (frame: Frame) => void | Promise<void>) {
         let active = listeners.get(workbenchId);
         if (!active) {
           active = new Set();
@@ -65,7 +75,11 @@ export const createNativeSessionPresence = (input: {
           if (!active.size) listeners.delete(workbenchId);
         };
       },
-      receive: hub.receive,
+      receive(projectId: string, deviceId: string, frame: Frame) {
+        if (frame.kind === "activity-typing") {
+          if (deviceId !== input.deviceId) typing.receive(projectId, frame);
+        } else hub.receive(projectId, deviceId, frame);
+      },
       republish: hub.republish,
       disconnected: hub.forgetRemote,
     },
@@ -73,6 +87,7 @@ export const createNativeSessionPresence = (input: {
       clearInterval(timer);
       for (const roomId of connections.keys()) closeRoom(roomId);
       hub.close();
+      typing.close();
       listeners.clear();
     },
   };
