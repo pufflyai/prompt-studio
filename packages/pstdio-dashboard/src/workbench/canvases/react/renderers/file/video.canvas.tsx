@@ -1,5 +1,6 @@
 import { Box, Button, Flex, Spinner } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { EmptyState } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { VideoPreview } from "../../../../renderers/file/video-preview";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
@@ -46,6 +47,7 @@ const VideoExample = () => {
       if (url) URL.revokeObjectURL(url);
     };
   }, []);
+  const unavailable = sample === null && mode !== "Unplayable";
   return (
     <Flex direction="column" gap="md" h="480px" p="md">
       <Flex gap="sm">
@@ -56,7 +58,13 @@ const VideoExample = () => {
         ))}
       </Flex>
       <Box flex="1" minH="0">
-        {sample !== undefined || mode === "Unplayable" ? (
+        {unavailable && (
+          <EmptyState
+            title="This browser can’t record the MP4 sample."
+            description="Choose Unplayable to see the player error."
+          />
+        )}
+        {!unavailable && (sample !== undefined || mode === "Unplayable") && (
           <VideoPreview
             key={mode}
             title="demo.mp4"
@@ -64,9 +72,8 @@ const VideoExample = () => {
             seeking={mode.startsWith("Seeking")}
             onRetry={() => setMode("Recording")}
           />
-        ) : (
-          <Spinner />
         )}
+        {sample === undefined && mode !== "Unplayable" && <Spinner />}
       </Box>
     </Flex>
   );
