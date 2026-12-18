@@ -261,7 +261,8 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
       const index = messages.findIndex((message) => ("info" in message ? message.info?.id : undefined) === messageId);
       if (index < 0) throw new Error("The selected reply is missing from OpenCode history.");
       const successor = messages[index + 1];
-      beforeMessageId = successor && ("info" in successor ? successor.info?.id : undefined);
+      beforeMessageId =
+        successor && ("info" in successor ? (successor.info?.nativeId ?? successor.info?.id) : undefined);
       signal?.throwIfAborted();
     }
     return withServerUrl(async (baseUrl) => {

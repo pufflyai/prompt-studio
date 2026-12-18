@@ -71,10 +71,10 @@ const convertMessage = (message: Exclude<SessionMessageInfo, { type: "idle" }>) 
         info: {
           ...info,
           // Steered input keeps the host's delivery identity so the host can confirm and recover it.
-          id:
-            typeof message.metadata?.[DELIVERY_ID_METADATA] === "string"
-              ? message.metadata[DELIVERY_ID_METADATA]
-              : info.id,
+          // OpenCode's own endpoints, such as fork, still need its native ID.
+          ...(typeof message.metadata?.[DELIVERY_ID_METADATA] === "string"
+            ? { id: message.metadata[DELIVERY_ID_METADATA], nativeId: info.id }
+            : {}),
           role: "user",
           harnessRequestId:
             typeof message.metadata?.pstdioRequestId === "string" ? message.metadata.pstdioRequestId : undefined,

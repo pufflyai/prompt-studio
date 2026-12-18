@@ -29,6 +29,8 @@ export type OpencodeSessionMessagePart = {
 
 export type OpencodeSessionMessageInfo = {
   id?: string;
+  /** OpenCode's own ID when `id` holds the host's delivery ID for steered input. */
+  nativeId?: string;
   role?: string;
   sessionID?: string;
   harnessRequestId?: string;
