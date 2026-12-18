@@ -60,6 +60,9 @@ interface CollectionBadgeJsonObject {
 }
 
 export interface CollectionBadgeResource {
+  icon?: string;
+  iconColor?: string;
+  iconLabel?: string;
   type: string;
   id: string;
   projectId?: string;

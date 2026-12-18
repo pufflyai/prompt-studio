@@ -89,6 +89,7 @@
   "newActivity": "New activity",
   "saveRelatedResourcePagesFailed": "Could not save resource page choices",
   "linkActions": "Link actions",
+  "opensInBrowser": "Opens in browser",
   "openResource": "Open resource",
   "removeLink": "Remove link",
   "firstPage": "First page",

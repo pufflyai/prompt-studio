@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase, NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { viewDataEvents } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
 import { files, folder, history, overview, workspace as workspacePage } from "./pages";
 import { queryWorkspaceResources, relatedResourcesView } from "./related-resources";
@@ -21,6 +22,7 @@ test("opening project Files opens the file view by itself", () => {
 });
 
 test("Related resources is reachable from the workspace views", () => {
+  expect(relatedResourcesView.body.refreshEvents).toContainEqual(viewDataEvents.sessionsChanged);
   for (const page of [folder, history, overview, workspacePage]) {
     expect(page.slots).toContainEqual(
       expect.objectContaining({
@@ -39,6 +41,7 @@ test("reads both link directions with pagination and keeps the owner-provided ic
         calls.push(query);
         return query.cursor ? { items: [volume], nextCursor: null } : { items: [container], nextCursor: "next" };
       },
+      resolveOpenings: async () => [],
       resolveMany: async (items: ResourceRef[]) =>
         items[0] === container
           ? [
@@ -123,4 +126,59 @@ test("opens a configured page beside the workspace and preserves an explicit des
       ],
     },
   ]);
+});
+
+test("workspace links show status and mark only the effective external destinations", async () => {
+  const web = { ...volume, icon: "circle-x", iconLabel: "Failed", iconColor: "fg.error" };
+  const local = { kind: "page", page: { kind: "page", id: "preview" } };
+  const href = { kind: "href", href: "https://example.org/run/42" };
+  const ctx = {
+    resources: {
+      queryRelated: async () => ({ items: [volume, container] }),
+      resolveOpenings: async () => [
+        { resource: web, target: href },
+        { resource: container, target: local },
+      ],
+      resolveMany: async () => [{ resource: web }, { resource: container, target: href }],
+    },
+  } as unknown as ExtensionContextBase;
+  const [run, other] = await queryWorkspaceResources(ctx, workspace);
+  expect(run).toMatchObject({
+    title: "↗ Named volume · Failed",
+    icon: "circle-x",
+    resource: { iconColor: "fg.error" },
+  });
+  expect(other.title).toBe("old-label");
+});
+
+test("workspace links use a collapsible list group per distinct resource type", async () => {
+  const items = [container, volume, { ...container, type: "build-result", id: "run" }];
+  const ctx = {
+    resources: {
+      queryRelated: async () => ({ items, nextCursor: null }),
+      resolveOpenings: async () => [],
+      resolveMany: async () => [],
+    },
+  } as unknown as ExtensionContextBase;
+  const result = await relatedResourcesView.body.query(ctx, {
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+    settings: { columnGrouping: "resourceType", displayProperties: ["owner"] },
+    renderer: { rendererId: "links", resource: workspace },
+  });
+  expect(relatedResourcesView.body.defaultSettings?.columnGrouping).toBe("resourceType");
+  expect(result.rows.map((row) => row.attributes.resourceType)).toEqual(items.map((item) => item.type));
+  expect(result.attributes).toContainEqual(
+    expect.objectContaining({
+      id: "resourceType",
+      groupable: true,
+      type: {
+        kind: "enum",
+        options: [
+          { value: container.type, label: "Isolated preview resources" },
+          { value: "build-result", label: "Build results" },
+        ],
+      },
+    }),
+  );
 });

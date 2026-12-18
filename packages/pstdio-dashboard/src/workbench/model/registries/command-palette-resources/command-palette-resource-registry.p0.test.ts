@@ -100,3 +100,35 @@ test("resource parameter queries only invoke providers for that declared kind", 
   expect((await registry.queryProviders(context)).map((group) => group.providerId)).toEqual(["sessions"]);
   expect(queried).toEqual(["sessions"]);
 });
+
+test("failed refreshes preserve live results only within the same search", async () => {
+  const registry = createCommandPaletteResourceRegistry();
+  const live = {
+    ...result("build"),
+    target: { kind: "href" as const, href: "https://example.org/run" },
+    indicator: { icon: "timer" },
+  };
+  let failed = false;
+  let items = [live];
+  registry.registerProvider({
+    id: "builds",
+    title: "Builds",
+    query: async () => {
+      if (failed) throw Error("offline");
+      return items;
+    },
+  });
+  const scope = {};
+  const read = async (query = "run", liveScope = scope) =>
+    (await registry.queryProviders({ query, limit: 10, liveScope }))[0]?.results;
+  expect(await read()).toEqual([live]);
+  failed = true;
+  expect(await read()).toEqual([live]);
+  expect(await read("run", {})).toEqual([]);
+  expect(await read("new")).toEqual([]);
+  failed = false;
+  items = [];
+  expect(await read()).toEqual([]);
+  failed = true;
+  expect(await read()).toEqual([]);
+});

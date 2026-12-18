@@ -49,7 +49,6 @@ const createResourceEntry = (input: {
     mode: SEARCH_MODE_ID,
     label,
     searchText: [entry.searchText ?? label, resource.shorthand].filter(Boolean).join(" "),
-    description: entry.description,
     group: entry.group,
     icon: (
       <WorkbenchResourcePaletteIcon

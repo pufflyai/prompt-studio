@@ -1,3 +1,4 @@
+import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { type OnboardingInfo, OnboardingPreview } from "./preview";
 import claudeLogo from "./preview-assets/claude-code.svg?raw";
@@ -5,6 +6,7 @@ import codexLogo from "./preview-assets/codex.svg?raw";
 import opencodeLogo from "./preview-assets/open-code.svg?raw";
 import piLogo from "./preview-assets/pi.svg?raw";
 import { previewPacks } from "./preview-inventory";
+import { SetupProvider } from "./provider";
 
 const harnessIcons = Object.fromEntries(
   [
@@ -24,7 +26,7 @@ const info: OnboardingInfo = {
 
 const meta = {
   title: "Extensions/Onboarding/Setup",
-  description: "Open only after the project confirms an enabled setup contribution; otherwise show no setup overlay.",
+  description: "New projects open setup automatically. Open project setup reopens it from the command palette.",
   component: OnboardingPreview,
   args: { info, harnessIcons },
   fullscreen: true,
@@ -45,7 +47,12 @@ export const LoadFailure: Story = {
 };
 export const NoHarness: Story = {
   id: "onboarding-setup--no-harness",
-  args: { info: { ...info, state: { ...info.state, harnesses: [] } } },
+  description: "Without a detected CLI, explain how to install and sign in or continue without an agent.",
+  args: { info: { ...info, detectedHarnesses: [] } },
+};
+export const Resume: Story = {
+  description: "After Continue, closing setup and choosing Open project setup returns to work areas.",
+  args: { info: { ...info, resumeWork: true, state: { ...info.state, harnesses: ["codex"] } } },
 };
 export const InstalledHarness: Story = {
   id: "onboarding-setup--installed-harness",
@@ -96,3 +103,13 @@ export const Opening: Story = {
     "The eligible setup extension opens after the folder is linked and loads its choices while the workspace finishes initializing.",
   args: { loading: true },
 };
+
+export const ExtensionUnavailable = () => (
+  <SetupProvider>
+    <Stack p="md" align="start">
+      <Text>Project setup couldn’t load</Text>
+      <Text>Check the extension errors, then choose Open project setup.</Text>
+      <Button size="sm">Open Extensions</Button>
+    </Stack>
+  </SetupProvider>
+);

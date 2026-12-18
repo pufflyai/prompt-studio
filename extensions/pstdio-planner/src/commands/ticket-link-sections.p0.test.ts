@@ -3,7 +3,12 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { loadTicketLinkedResources } from "../data/ticket-linked-resources";
 import type { Ticket } from "../data/types";
 import { sessionRecord } from "./session-record.fixture";
-import { mergeTicketLinkSections, ticketLinkGroup, ticketRelationshipSections } from "./ticket-link-sections";
+import {
+  mergeTicketLinkSections,
+  ticketLinkGroup,
+  ticketLinkTypeNodes,
+  ticketRelationshipSections,
+} from "./ticket-link-sections";
 
 const ticket = (id: string, extra: Partial<Ticket> = {}): Ticket => ({
   id,
@@ -51,7 +56,7 @@ test("ticket resource navigation merges bidirectional session links without empt
   const links = (await loadTicketLinkedResources(ctx.resources, [ticket])).get(ticket.id)!;
   const sections = mergeTicketLinkSections(
     [
-      { id: "sessions", nodes: [] },
+      { id: "sessions", resourceType: "session", nodes: [] },
       { id: "parent", nodes: [] },
     ],
     links,
@@ -110,17 +115,19 @@ test("resource links with matching ids retain distinct extension owners", () => 
   }));
   const sections = mergeTicketLinkSections([], links);
   expect(sections.flatMap((section) => section.nodes)).toHaveLength(2);
-  expect(new Set(sections.map((section) => section.id)).size).toBe(2);
+  expect(sections.map((section) => section.id)).toEqual(["resource-type:note"]);
+  expect(sections[0].nodes.map((node) => node.resource?.extensionId)).toEqual(["a.notes", "b.notes"]);
 });
 
 test("linked resources are grouped by their type without a catch-all section", () => {
   const links = [
     { type: "pull-request", extensionId: "pstdio.github" },
     { type: "note", extensionId: "pstdio.notes" },
-    { type: "report", extensionId: "pstdio.reports" },
+    { type: "design-file", extensionId: "example.design" },
   ].map((resource) => ({ id: resource.type, label: resource.type, resource: { ...resource, id: resource.type } }));
   const sections = mergeTicketLinkSections([], links);
   expect(sections).toHaveLength(3);
+  for (const group of ticketLinkTypeNodes(sections)) expect(group.collapsible).toBe(true);
   expect(sections.map(({ label }) => typeof label === "object" && label !== null && "$l10n" in label)).toEqual([
     true,
     true,
@@ -159,8 +166,18 @@ test("canonical ticket links retain their hierarchy and deduplicate domain relat
 });
 
 test("unknown resource kind IDs keep readable headings even when they match object properties", () => {
+  expect(ticketLinkGroup({ type: "ci-run", id: "42" }).label).toMatchObject({ default: "CI runs" });
+  expect(ticketLinkGroup({ type: "status", id: "42" }).label).toMatchObject({ default: "Status" });
   for (const type of ["constructor", "toString"]) {
     const group = ticketLinkGroup({ type, id: "resource", extensionId: "example.resources" });
-    expect(typeof group.label).toBe("string");
+    expect(group.label).toMatchObject({ default: expect.any(String) });
   }
+});
+
+test("a link type cannot collide with an unrelated ticket section id", () => {
+  const groups = mergeTicketLinkSections(
+    [{ id: "files", nodes: [{ id: "file", label: "Attachment" }] }],
+    [{ id: "one", label: "Shared file", resource: { type: "file", id: "one", extensionId: "tools" } }],
+  );
+  expect(groups.map((group) => group.id)).toEqual(["files", "resource-type:file"]);
 });

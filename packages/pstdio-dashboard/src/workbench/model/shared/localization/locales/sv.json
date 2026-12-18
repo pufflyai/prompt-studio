@@ -89,6 +89,7 @@
   "newActivity": "Ny aktivitet",
   "saveRelatedResourcePagesFailed": "Det gick inte att spara valet av resurssidor",
   "linkActions": "Länkåtgärder",
+  "opensInBrowser": "Öppnas i webbläsaren",
   "openResource": "Öppna resurs",
   "removeLink": "Ta bort länk",
   "firstPage": "Första sidan",

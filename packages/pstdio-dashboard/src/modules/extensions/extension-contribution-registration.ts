@@ -4,6 +4,7 @@ import { apiClientOptions, buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { createDashboardChatHost } from "@/shared/chat/native-chat-host";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { uploadExtensionCommandFile } from "@/shared/extensions/api";
@@ -45,7 +46,11 @@ import {
   prepareExtensionCommandArgs,
 } from "./extension-command-handler";
 import { documentImageFiles } from "./extension-document-image-files";
-import { createDashboardKanbanAdapter, toDashboardExtensionResource } from "./extension-kanban-adapter";
+import {
+  createDashboardKanbanAdapter,
+  toDashboardExtensionResource,
+  toDashboardRowResource,
+} from "./extension-kanban-adapter";
 import { registerExtensionResourceHierarchy } from "./extension-resource-hierarchy";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 import { registerExtensionSetupShortcuts } from "./extension-setup-shortcuts";
@@ -226,7 +231,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         textEditing: getApiClient().textEditing,
         dataTableAdapter: {
           resolveRowResource: (_record, row) =>
-            toDashboardExtensionResource(row.resource, input.projectId, input.metadata.resourceKinds),
+            toDashboardRowResource(row.resource, input.projectId, input.metadata.resourceKinds),
           createViewsProvider: (record) => createSharedTableViews(input.projectId, record, input.metadata),
         },
         menuSlotsById: menuResult.menuSlotsById,
@@ -259,7 +264,14 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           return input.ctx.settings.registerPanel(panel);
         },
         renderDeclaredSettings: (extensionId, keys) =>
-          createElement(DeclaredExtensionSettings, { projectId: input.projectId, extensionId, keys }),
+          createElement(DeclaredExtensionSettings, {
+            projectId: input.projectId,
+            extensionId,
+            keys,
+            openSetup: input.metadata.projectSetups?.some((setup) => setup.extensionId === extensionId)
+              ? () => input.ctx.commands.executeCommand(dashboardCommandIds.openProjectSetup)
+              : undefined,
+          }),
         publishesCommandRefreshEvents: true,
         subscribeRefreshEvents: (listener) => {
           const unsubscribe = subscribeToExtensionEventFeed((event) => {

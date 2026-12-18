@@ -52,7 +52,7 @@ export const pullTicketCommand = defineCommand({
   mutating: true,
   title: "Pull ticket",
   cli: {
-    examples: ["pstdio pstdio.planner pull-ticket --id PS-1", "pstdio pstdio.planner pull-ticket --force"],
+    examples: ["pst pstdio.planner pull-ticket --id PS-1", "pst pstdio.planner pull-ticket --force"],
   },
   params: {
     id: params.text(),

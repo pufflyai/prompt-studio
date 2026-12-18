@@ -17,6 +17,7 @@ import {
   settlePreparedInstall,
 } from "../features/extensions/extension-install-transaction";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
+import { failedWebviewId } from "../features/extensions/extension-webview-build-runner";
 import { publishedExtensionsId } from "../features/extensions/publication/types";
 import type { RegisterInstalledSourceInput } from "./extension-service";
 
@@ -144,11 +145,17 @@ type RegistrarDeps = {
 
 // Discovery can pair old metadata with the hash read after a folder swap.
 // Keep the accepted version and let an explicit registration own changes.
-const shouldKeepRegistration = (existing: InstalledSourceRegistrationSnapshot, input: RegisterInstalledSourceInput) =>
+const shouldKeepRegistration = (
+  existing: NonNullable<Awaited<ReturnType<typeof findInstalledSourceForRegistration>>>,
+  input: RegisterInstalledSourceInput,
+) =>
   existing.source_path === input.sourcePath &&
   existing.source_hash &&
   input.sourceHash &&
-  (existing.source_hash !== input.sourceHash || (existing.status === "loaded" && existing.version !== null));
+  (existing.source_hash !== input.sourceHash ||
+    // Reading accepted metadata does not validate the failed webview.
+    failedWebviewId(existing) !== undefined ||
+    (existing.status === "loaded" && existing.version !== null));
 
 const registerRow = async (
   deps: RegistrarDeps,

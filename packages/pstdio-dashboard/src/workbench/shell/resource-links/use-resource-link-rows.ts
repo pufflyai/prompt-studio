@@ -1,5 +1,6 @@
 import { type ResourceAnchorPage, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hasLiveStatus, useLiveResourceRefresh } from "../shared/use-live-resource-refresh";
 import type { ResourceLinkCandidate, ResourceLinkChangePreview, ResourceLinksService } from "./resource-links-types";
 
 export interface RelatedResourceRow {
@@ -64,12 +65,26 @@ export const projectResourceLinkRows = (
   return projected;
 };
 
+// Retry missing live peers without retaining a stale destination.
+const nextLiveKeys = (refs: ResourceRef[], candidates: Map<string, ResourceLinkCandidate>, liveKeys: Set<string>) => {
+  const nextLive = new Set<string>();
+  for (const ref of refs) {
+    const id = resourceKey(ref);
+    const candidate = candidates.get(id);
+    if (candidate ? hasLiveStatus(candidate.resource) : liveKeys.has(id) || hasLiveStatus(ref)) nextLive.add(id);
+  }
+  return nextLive;
+};
+
 export const useResourceLinkRows = (service: ResourceLinksService, resource: ResourceRef, cursor?: string) => {
   const [rows, setRows] = useState<RelatedResourceRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string>();
   const [revision, setRevision] = useState(0);
+  const poll = useRef<(() => Promise<void>) | undefined>(undefined);
+  const [live, setLive] = useState(false);
+  useLiveResourceRefresh(live, () => poll.current?.());
   const changes = useSyncExternalStore(
     service.changes?.subscribe ?? subscribeToNoChanges,
     service.changes?.getSnapshot ?? getNoChanges,
@@ -82,13 +97,15 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
     let current: AbortController | undefined;
     let latest: Promise<void> | undefined;
     let closed = false;
-    const refresh = (operationSignal?: AbortSignal): Promise<void> => {
+    let liveKeys = new Set<string>();
+    setLive(false);
+    const refresh = (operationSignal?: AbortSignal, background = false): Promise<void> => {
       if (closed || operationSignal?.aborted) return Promise.resolve();
       current?.abort();
       const controller = new AbortController();
       current = controller;
       const signal = operationSignal ? AbortSignal.any([operationSignal, controller.signal]) : controller.signal;
-      setLoading(true);
+      if (!background) setLoading(true);
       setReadError(undefined);
       const cancelled = Promise.withResolvers<void>();
       const detach = () => cancelled.resolve();
@@ -105,6 +122,8 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
           const resolved = refs.length ? await service.resolve(refs, signal) : [];
           if (signal.aborted) return;
           const candidates = new Map(resolved.map((item) => [resourceKey(item.resource), item]));
+          liveKeys = nextLiveKeys(refs, candidates, liveKeys);
+          setLive(liveKeys.size > 0);
           setRows(
             page.items.map((edge, index) => ({
               edge,
@@ -120,21 +139,28 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
           throw error;
         })
         .finally(() => {
-          if (!closed && current === controller) setLoading(false);
+          if (!closed && current === controller) {
+            current = undefined;
+            setLoading(false);
+          }
         });
       latest = Promise.race([read, cancelled.promise])
         .then(() => {
-          if (!closed && current !== controller && !operationSignal?.aborted) return latest;
+          if (!closed && current && current !== controller && !operationSignal?.aborted) return latest;
         })
         .finally(() => signal.removeEventListener("abort", detach));
       return latest;
     };
     const refreshInBackground = () => void refresh().catch(() => {});
+    poll.current = async () => {
+      if (!current && !service.retirementSignal?.aborted) await refresh(undefined, true).catch(() => {});
+    };
     const unobserve = service.changes?.observe(refresh);
     const unsubscribe = service.subscribe(refreshInBackground);
     refreshInBackground();
     return () => {
       closed = true;
+      poll.current = undefined;
       current?.abort();
       unsubscribe();
       unobserve?.();

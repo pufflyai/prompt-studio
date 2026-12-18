@@ -89,6 +89,7 @@
   "newActivity": "새 활동",
   "saveRelatedResourcePagesFailed": "리소스 페이지 선택을 저장하지 못했습니다",
   "linkActions": "링크 동작",
+  "opensInBrowser": "브라우저에서 열림",
   "openResource": "리소스 열기",
   "removeLink": "링크 제거",
   "firstPage": "첫 페이지",

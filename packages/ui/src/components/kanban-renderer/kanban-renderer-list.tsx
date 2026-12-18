@@ -27,6 +27,7 @@ export interface KanbanRendererListItem {
   countColorPalette?: string;
   statusIcon?: ComponentType<{ size?: number | string }>;
   statusColor?: string;
+  statusLabel?: string;
   statusColorPalette?: string;
   badges?: AttributeBadge[];
   customSlots?: ReactNode[];
