@@ -1,12 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
+import { parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
 
 // An existing engines.pstdio declaration always selects the original contract.
 // Older extensions could already have unrelated fields named pst.
 export const manifestFields = (raw: Record<string, unknown>) => {
   const engines = raw.engines as Record<string, unknown> | undefined;
   if (engines?.pstdio !== undefined || engines?.pst === undefined)
-    return { engine: engines?.pstdio, metadata: raw.pstdio, conflict: false };
+    return { engine: engines?.pstdio, metadata: raw.pstdio, key: "pstdio" as const, error: undefined };
 
   const conflict = raw.pstdio !== undefined && raw.pst !== undefined && !isDeepStrictEqual(raw.pst, raw.pstdio);
-  return { engine: engines.pst, metadata: raw.pst === undefined ? raw.pstdio : raw.pst, conflict };
+  // Registry selection uses the advertised range before a host sees the archive.
+  const terms = typeof engines.pst === "string" ? parseExtensionApiDeclaration(engines.pst) : null;
+  const supported = terms?.every((version) => Bun.semver.order(version, "0.6.7") >= 0);
+  const key = raw.pst === undefined && raw.pstdio !== undefined ? "pstdio" : "pst";
+  let error: string | undefined;
+  if (conflict) error = "Conflicting pst and pstdio extension metadata.";
+  else if (!supported)
+    error = "Every engines.pst range must start at ^0.6.7 or later. Use engines.pstdio for earlier hosts.";
+  return { engine: engines.pst, metadata: raw[key], key, error };
 };

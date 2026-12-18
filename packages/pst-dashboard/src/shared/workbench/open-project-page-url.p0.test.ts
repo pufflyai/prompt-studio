@@ -182,3 +182,16 @@ test("the latest of two overlapping links to another project wins, whichever loo
     }
   });
 });
+
+test("older resource links open in the app with the same project and validation", async () => {
+  await withDashboard(async ({ open, assigned, external, openings }) => {
+    const uri = ticketUri("PS-9").replace(/^pst:/, "pstdio:");
+    await open(uri);
+    expect(openings.map(({ id, projectId }) => ({ id, projectId }))).toEqual([
+      { id: "PS-9", projectId: targetProjectId },
+    ]);
+    await expect(open(`${uri}&projectId=other`)).rejects.toThrow("This Prompt Studio resource link is invalid.");
+    expect(assigned).toHaveLength(1);
+    expect(external).toEqual([]);
+  });
+});

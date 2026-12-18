@@ -59,7 +59,7 @@ export const createHandler =
     const descriptor = await deps.ensureApi(undefined);
     if (!descriptor) throw new Error("Runtime discovery did not return a descriptor");
     await deps.promoteRuntime(descriptor);
-    deps.log(`pst serve: ${descriptor.origin}`);
+    deps.log(`pstdio serve: ${descriptor.origin}`);
   };
 
 export const handler = createHandler();

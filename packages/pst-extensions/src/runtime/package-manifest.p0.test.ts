@@ -350,6 +350,8 @@ test("an extension can opt into pst metadata without changing its publisher, sco
     enginesPstdio: range,
     pstdio: pst,
   });
+  expect(read({ engines: { pst: "^0.6.6" }, pst }).manifest).toBeNull();
+  expect(read({ engines: { pst: range }, pst: { scope: "invalid" } }).diagnostics[0]?.message).toContain("pst.scope");
   const legacy = { engines: { pstdio: range, pst: "unrelated" }, pstdio: { scope: "user" }, pst };
   expect(read(legacy).manifest?.pstdio).toEqual({ scope: "user" });
   expect(read({ engines: { pst: range }, pst, pstdio: { scope: "user" } }).manifest).toBeNull();

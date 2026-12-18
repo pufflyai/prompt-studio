@@ -30,7 +30,8 @@ const safePath = (path: string) =>
 
 export const packageMetadata = (raw: Record<string, unknown>) => {
   const { name, publisher, version, main } = raw;
-  const { engine, conflict } = manifestFields(raw);
+  const { engine, error } = manifestFields(raw);
+  if (error) throw new Error(error);
   if (
     typeof name !== "string" ||
     !segment.test(name) ||
@@ -40,7 +41,6 @@ export const packageMetadata = (raw: Record<string, unknown>) => {
     !packageVersion.test(version) ||
     typeof main !== "string" ||
     !safePath(main.replace(/^\.\//, "")) ||
-    conflict ||
     typeof engine !== "string" ||
     !parseExtensionApiDeclaration(engine)
   ) {

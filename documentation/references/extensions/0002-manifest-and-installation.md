@@ -6,7 +6,7 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.7" }` and `"pst": { "scope": "repo" }`.
 
-Keep the original fields shown below for older hosts. When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
+Every range in `engines.pst` must start at 0.6.7 or later. Keep the original fields shown below for older hosts. When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
 
 Every extension package must include a `package.json` next to its entry file.
 

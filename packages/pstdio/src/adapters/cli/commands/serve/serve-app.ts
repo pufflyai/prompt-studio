@@ -160,7 +160,7 @@ const publishBoundRuntime = (input: {
 };
 
 const logServeUrls = (host: string, baseUrl: string, log: ServeAppDeps["log"]) => {
-  log(`pst serve: ${baseUrl}\n`);
+  log(`pstdio serve: ${baseUrl}\n`);
   log(`  Dashboard: ${baseUrl}\n`);
   log(`  API:       ${baseUrl}/v1\n`);
   if (host === "0.0.0.0" || host === "::") {

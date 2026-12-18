@@ -85,3 +85,27 @@ test("the runtime honors script overrides without importing credentials or arbit
   applyRuntimeEnvironment(env);
   expect(env).toEqual(expected);
 });
+
+test("short endpoint settings cannot redirect an explicit port or an existing token", () => {
+  const aliases = { PST_API_URL: "https://example.invalid", PST_API_PORT: "4321" };
+  for (const override of [
+    { PSTDIO_API_PORT: "1234" },
+    { PSTDIO_API_TOKEN: "legacy" },
+    { PSTDIO_INVOCATION_TOKEN: "legacy" },
+    { PSTDIO_API_URL: "" },
+  ]) {
+    const env = { ...aliases, ...override };
+    applyRuntimeEnvironment(env);
+    expect(env).toEqual({ ...aliases, ...override });
+  }
+  const env = { ...aliases };
+  applyRuntimeEnvironment(env, "19841");
+  expect(env).toEqual(aliases);
+  applyRuntimeEnvironment(env);
+  expect(env).toMatchObject({ PSTDIO_API_URL: aliases.PST_API_URL, PSTDIO_API_PORT: aliases.PST_API_PORT });
+});
+
+test("conflicting credential settings fail without revealing either value", () => {
+  const env = { PST_INVOCATION_TOKEN: "first-value", PSTDIO_INVOCATION_TOKEN: "second-value" };
+  expect(() => applyRuntimeEnvironment(env)).toThrow(/^Conflicting credentials for PSTDIO_INVOCATION_TOKEN\.$/);
+});

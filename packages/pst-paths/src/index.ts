@@ -94,4 +94,4 @@ export {
 } from "./file-mutation-worker";
 export { isProcessAlive, isProcessGroupAlive } from "./process-liveness";
 
-export { applyRuntimeEnvironment } from "./runtime-environment";
+export { applyRuntimeEnvironment, reservedRuntimeTokens } from "./runtime-environment";

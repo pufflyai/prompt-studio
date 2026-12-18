@@ -1,8 +1,10 @@
+import { reservedRuntimeTokens } from "pst-paths";
+
 const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 // The host's own runtime namespace and package registry credentials never reach an extension's child,
 // whatever its manifest asks for. Windows matches names case-insensitively, so compare in upper case.
-const RESERVED_NAMES = ["BUN_AUTH_TOKEN", "NODE_AUTH_TOKEN", "NPM_AUTH_TOKEN", "NPM_TOKEN"];
+const RESERVED_NAMES = [...reservedRuntimeTokens, "BUN_AUTH_TOKEN", "NODE_AUTH_TOKEN", "NPM_AUTH_TOKEN", "NPM_TOKEN"];
 const RESERVED_PREFIXES = ["PSTDIO_", "NPM_CONFIG_"];
 
 export const isReservedProcessEnvironmentName = (name: string) => {

@@ -1,7 +1,7 @@
 export const REDACTED = "[Redacted]";
 const SENSITIVE_TEXT_PATTERNS = [
   /(\bbearer\s+)[A-Za-z0-9._~+/=-]+/gi,
-  /(\b(?:authorization|api[_-]?token|access[_-]?token|refresh[_-]?token|token|password|secret)\b\s*[:=]\s*)[^\s,;&]+/gi,
+  /(\b(?:pst(?:dio)?_(?:api|automation|invocation)_token|authorization|api[_-]?token|access[_-]?token|refresh[_-]?token|token|password|secret)\b\s*[:=]\s*)[^\s,;&]+/gi,
   /([?&](?:api[_-]?token|access[_-]?token|refresh[_-]?token|token|password|secret)=)[^&#\s]*/gi,
   /(--(?:api[_-]?token|token|password|secret)\s+)[^\s]+/gi,
 ] as const;
