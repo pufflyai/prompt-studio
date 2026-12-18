@@ -120,7 +120,11 @@ export interface ExtensionWebviewHostAdapters {
   };
   navigation?: { open(target: NavigationTarget): MaybePromise<unknown> };
   pageParams?: { update(params: WebviewPageParamsUpdateParams["params"]): MaybePromise<PageLocation> };
-  placement?: { close(): MaybePromise<void> };
+  placement?: {
+    close(): MaybePromise<void>;
+    /** Show or clear the unsaved-changes dot on the calling editor's own tab. */
+    setUnsavedChanges?(unsaved: boolean): MaybePromise<void>;
+  };
   notifications?: ExtensionWebviewNotificationsAdapter;
   settings?: ExtensionWebviewSettingsAdapter;
   preferences?: ExtensionWebviewPreferencesAdapter;

@@ -41,6 +41,14 @@ export const tabsSlotRecipe = defineSlotRecipe({
         minW: "tab-min",
         maxW: "fit-content",
       },
+      // Each dot widens the minimum by its size plus one gap, so spacing stays
+      // the same as on other tabs and Close stays whole.
+      "&:has([data-tab-close]):has([data-tab-activity], [data-tab-unsaved])": {
+        minW: "calc({sizes.tab-min} + {sizes.1.5} + {spacing.2xs})",
+      },
+      "&:has([data-tab-close]):has([data-tab-activity]):has([data-tab-unsaved])": {
+        minW: "calc({sizes.tab-min} + 2 * ({sizes.1.5} + {spacing.2xs}))",
+      },
       // Keep bare-text labels on one line instead of wrapping.
       whiteSpace: "nowrap",
       "& [data-tab-label]": {
