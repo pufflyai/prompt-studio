@@ -5,7 +5,7 @@ import { resolveExportWorker } from "./pglite-export-assets";
 test.each([
   "../../pstdio-db/vendor/",
   "packages/pstdio-db/vendor/",
-  "packages\\pst-db\\vendor\\",
+  "packages\\pstdio-db\\vendor\\",
 ])("extracts the database export worker from embedded assets under %s", async (prefix) => {
   const names = [
     "pglite-export-worker.js",
