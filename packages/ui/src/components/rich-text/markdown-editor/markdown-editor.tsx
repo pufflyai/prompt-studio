@@ -113,8 +113,7 @@ const MarkdownPlaceholder = (props: { text: string; padding?: string; fullWidth:
       width="100%"
       maxWidth={props.fullWidth ? "100%" : "document-content"}
       color="fg.muted"
-      textStyle="paragraph/M/regular"
-      fontFamily="document"
+      textStyle="document/body"
     >
       {props.text}
     </Box>

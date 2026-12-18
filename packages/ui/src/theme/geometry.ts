@@ -34,7 +34,11 @@ const scaledSpacing = [
 ] as const satisfies readonly (keyof typeof spacing)[];
 
 const px = (value: number) => `${value}px`;
-const bevelLengths = [
+const pixelTokens = [
+  ["documentFontSize", "pstdio.document-font-size"],
+  ["documentH1Size", "pstdio.document-h1-size"],
+  ["documentH2Size", "pstdio.document-h2-size"],
+  ["documentH3Size", "pstdio.document-h3-size"],
   ["borderWidth", "pstdio.border-width"],
   ["scrollbarSize", "pstdio.scrollbar-size"],
   ["tabRadius", "pstdio.tab-radius"],
@@ -74,8 +78,12 @@ export const themeGeometryTokens = (tokens: Readonly<Record<string, string>>) =>
 
   Object.assign(out, spacingTokens(geometry.spacing));
 
-  // Bevel edges. Variables only, so a theme without them keeps every control as it was.
-  for (const [name, token] of bevelLengths) {
+  if (geometry.documentLineHeight !== undefined)
+    out["pstdio.document-line-height"] = String(geometry.documentLineHeight);
+  if (geometry.documentHeadingWeight !== undefined)
+    out["pstdio.document-heading-weight"] = String(geometry.documentHeadingWeight);
+
+  for (const [name, token] of pixelTokens) {
     const value = geometry[name];
     if (value !== undefined) out[token] = px(value);
   }
