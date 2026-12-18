@@ -64,7 +64,7 @@ export const sourceInput = {
   respond: params.select({
     label: l10n("settings.respond", "Respond to"),
     required: true,
-    defaultValue: "mentions",
+    defaultValue: "threads",
     options: [
       { value: "mentions", label: "Mentions only", localizedLabel: l10n("settings.mentions", "Mentions only") },
       {
