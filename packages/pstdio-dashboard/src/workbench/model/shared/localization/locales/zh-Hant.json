@@ -408,7 +408,7 @@
   "checkSessionsBeforeStarting": "重新開始前，請查看「工作階段」。",
   "checkLastMessageBeforeSending": "重新傳送前，請檢查你上一則訊息。",
   "videoLoop": "循環播放",
-  "videoUnavailable": "無法播放此影片。檔案可能已損毀或格式不受支援。",
+  "videoUnavailable": "無法播放此影片。",
   "imagePreviewUnavailable": "無法預覽這張圖片。",
   "conversationReadOnly": "這個對話是唯讀的。",
   "startSessionWithMessage": "傳送訊息以開始這個工作階段。",

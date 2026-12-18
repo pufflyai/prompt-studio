@@ -28,12 +28,24 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
     for (const track of stream.getTracks()) track.stop();
     return Array.from(new Uint8Array(await data.arrayBuffer()));
   });
-  // An MP4 free-space box takes the recording past the JSON preview limit.
-  const padding = Buffer.alloc(1024 * 1024);
+  // Chromium records fragmented MP4. Keep the movie header at the front and put
+  // playable frames after the gap. Drop the optional index with the old offsets.
+  const movie = Buffer.from(sample);
+  const fragment = movie.indexOf("moof") - 4;
+  const index = movie.lastIndexOf("mfra") - 4;
+  expect(fragment).toBeGreaterThan(0);
+  const padding = Buffer.alloc(4 * 1024 * 1024);
   padding.writeUInt32BE(padding.length);
   padding.write("free", 4);
   const root = mkdtempSync(join(tmpdir(), "pstdio-video-"));
-  writeFileSync(join(root, "Demo #1.MP4"), Buffer.concat([Buffer.from(sample), padding]));
+  writeFileSync(
+    join(root, "Demo #1.MP4"),
+    Buffer.concat([
+      movie.subarray(0, fragment),
+      padding,
+      movie.subarray(fragment, index > fragment ? index : movie.length),
+    ]),
+  );
   writeFileSync(join(root, "broken.mp4"), "invalid");
   writeFileSync(join(root, "note.txt"), "Hello");
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Videos" }, root) });
@@ -45,10 +57,27 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
     await page.getByRole("option", { name: "Files", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     const select = (name: string) => tree.locator(`[data-tree-list-node-id="${name}"]`).click();
+    const media = "**/workspaces/*/media?path=Demo*";
+    // Limit read-ahead to expose whether the browser can skip to the media fragment.
+    await page.route(media, async (route) => {
+      const headers = route.request().headers();
+      const start = Number(headers.range?.split("=")[1]?.split("-")[0]);
+      if (start < padding.length) headers.range = `bytes=${start}-${start + 65535}`;
+      await route.continue({ headers });
+    });
+    let received = 0;
+    const frameResponse = page.waitForResponse((response) => {
+      if (!response.url().includes("/media?path=Demo")) return false;
+      received += Number(response.headers()["content-length"]);
+      const range = response.headers()["content-range"]?.match(/^bytes (\d+)-/);
+      return response.status() === 206 && Number(range?.[1]) >= padding.length;
+    });
     await select("Demo #1.MP4");
     const player = page.locator("video:visible");
     await expect(player).toBeVisible();
     await expect.poll(() => player.evaluate((video) => (video as HTMLVideoElement).readyState)).toBeGreaterThan(0);
+    await frameResponse;
+    expect(received).toBeLessThan(padding.length);
     await expect(player).toHaveJSProperty("paused", true);
     await expect(player).toHaveJSProperty("controls", true);
     await player.evaluate(async (element) => {
@@ -66,6 +95,11 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
     await expect.poll(() => player.evaluate((element) => (element as HTMLVideoElement).currentTime)).toBeLessThan(1);
     await loop.click();
     await expect(player).toHaveJSProperty("loop", false);
+    // Expiration can deny the next request while the document remains open.
+    await page.route(media, (route) => route.fulfill({ status: 401 }), { times: 1 });
+    await player.evaluate((element) => (element as HTMLVideoElement).load());
+    await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => player.evaluate((element) => (element as HTMLVideoElement).readyState)).toBeGreaterThan(0);
     await select("broken.mp4");
     await expect(page.getByRole("alert").filter({ visible: true })).toBeVisible();
     await expect(player).toHaveCount(0);

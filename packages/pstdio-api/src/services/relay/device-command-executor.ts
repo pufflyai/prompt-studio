@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { WorkbenchOrigin } from "pstdio-api-contracts";
 import { type DeviceCommand, deviceCommandSchema } from "pstdio-api-contracts";
+import { createDeviceResultPacer } from "pstdio-sync/relay";
 import { type Json, jsonSchema } from "pstdio-sync-contracts";
 import { approveSessionHandler, approveSessionRoute } from "../../features/sessions/endpoints/approve-session";
 import { createSessionHandler, createSessionRoute } from "../../features/sessions/endpoints/create-session";
@@ -122,6 +123,9 @@ const requestFor = (command: DeviceCommand) => {
   }
 };
 
+// Project command executors on this device share one outgoing media budget.
+const mediaBudgets = new WeakMap<RelayDeps["workspaceService"], ReturnType<typeof createDeviceResultPacer>>();
+
 /** Reuse the local actions and their validation. The relay cannot select an arbitrary host route. */
 export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) => {
   const routes = new OpenAPIHono<AppBindings>();
@@ -183,7 +187,13 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
     if (!(await inScope(command)))
       return { status: 404, body: { error: "Resource not found on this device in this project" } };
     context.signal.throwIfAborted();
-    if (command.type === "workspace.readMedia") return jsonSchema.parse(await readDeviceMedia(deps, command));
+    if (command.type === "workspace.readMedia") {
+      const pace = mediaBudgets.get(deps.workspaceService) ?? createDeviceResultPacer();
+      mediaBudgets.set(deps.workspaceService, pace);
+      const result = await readDeviceMedia(deps, command);
+      await pace(Buffer.byteLength(JSON.stringify(result)), context.signal);
+      return jsonSchema.parse(result);
+    }
     return jsonSchema.parse(
       await executeWithDeviceAttachments(deps, projectId, command, async () => {
         context.signal.throwIfAborted();

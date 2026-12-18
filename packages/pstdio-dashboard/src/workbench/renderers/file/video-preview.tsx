@@ -1,4 +1,4 @@
-import { Center, chakra, Flex, Spinner } from "@chakra-ui/react";
+import { Button, Center, chakra, Flex, Spinner } from "@chakra-ui/react";
 import { EmptyState, Switch } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { FileRendererContent } from "../../model";
@@ -9,18 +9,22 @@ interface VideoPreviewProps {
   title: string;
   src?: string;
   seeking?: boolean;
+  onRetry: () => void;
 }
 
 export const VideoPreview = (props: VideoPreviewProps) => {
-  const { title, src, seeking } = props;
+  const { title, src, seeking, onRetry } = props;
   const { t } = useWorkbenchTranslation();
   const [loop, setLoop] = useState(false);
   const [failed, setFailed] = useState(false);
   const [waiting, setWaiting] = useState(false);
   if (!src || failed)
     return (
-      <Center h="full" role="alert">
+      <Center flexDirection="column" gap="sm" h="full" role="alert">
         <EmptyState title={t("videoUnavailable")} />
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          {t("retry")}
+        </Button>
       </Center>
     );
   return (
@@ -50,7 +54,15 @@ export const VideoPreview = (props: VideoPreviewProps) => {
   );
 };
 
-export const WorkspaceVideo = (props: { content: FileRendererContent; title: string }) => {
+interface WorkspaceVideoProps {
+  content: FileRendererContent;
+  title: string;
+}
+export const WorkspaceVideo = (props: WorkspaceVideoProps) => {
+  const [attempt, setAttempt] = useState(0);
+  return <VideoAttempt key={attempt} {...props} onRetry={() => setAttempt(attempt + 1)} />;
+};
+const VideoAttempt = (props: WorkspaceVideoProps & { onRetry: () => void }) => {
   const {
     content: { workspaceMedia, filePath },
     title,
@@ -76,5 +88,5 @@ export const WorkspaceVideo = (props: { content: FileRendererContent; title: str
     return () => controller.abort();
   }, [open, id, filePath]);
   if (src === undefined) return <FileRendererLoading />;
-  return <VideoPreview title={title} src={src ?? undefined} />;
+  return <VideoPreview onRetry={props.onRetry} title={title} src={src ?? undefined} />;
 };

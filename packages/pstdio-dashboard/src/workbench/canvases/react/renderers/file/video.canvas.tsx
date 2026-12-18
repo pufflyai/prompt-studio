@@ -14,7 +14,7 @@ const VideoExample = () => {
     canvas.height = 360;
     const context = canvas.getContext("2d")!;
     const stream = canvas.captureStream(24);
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, { mimeType: "video/mp4" });
     let url: string | undefined;
     recorder.ondataavailable = ({ data }) => {
       url = URL.createObjectURL(data);
@@ -45,7 +45,7 @@ const VideoExample = () => {
   return (
     <Flex direction="column" gap="md" h="480px" p="md">
       <Flex gap="sm">
-        {["Recording", "Seeking · 240 MB", "Unplayable"].map((label) => (
+        {["Recording", "Seeking · 240 MB (simulated)", "Unplayable"].map((label) => (
           <Button key={label} size="sm" variant={mode === label ? "solid" : "outline"} onClick={() => setMode(label)}>
             {label}
           </Button>
@@ -58,6 +58,7 @@ const VideoExample = () => {
             title="demo.mp4"
             src={mode === "Unplayable" ? undefined : sample}
             seeking={mode.startsWith("Seeking")}
+            onRetry={() => setMode("Recording")}
           />
         ) : (
           <Spinner />
@@ -79,4 +80,8 @@ const meta = {
   ],
 } satisfies CanvasMeta<typeof VideoExample>;
 export default meta;
-export const Video: CanvasFrame<typeof meta> = { id: "pstdio-workbench-file-editor-video--video" };
+export const Video: CanvasFrame<typeof meta> = {
+  id: "pstdio-workbench-file-editor-video--video",
+  description:
+    "Scrub the Recording timeline to seek through a real MP4. The simulated large-file state keeps the loading indicator visible for inspection.",
+};
