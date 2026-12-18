@@ -32,6 +32,7 @@ import {
   orderedOwnerWhere as ownerWhere,
   type OrderedTransaction as Transaction,
 } from "./ordered-sql";
+import { forgetPendingSummary } from "./ordered-status-cache";
 import { lockRecordOwner } from "./record-changes";
 import { hasRetainedOperations, type RetainedOperation, readRetainedOperation } from "./retained-operations";
 import { storageOwnerKey } from "./storage-owner-key";
@@ -76,6 +77,7 @@ const bindOperationIdentity = async (
         .set({ ...saved, owner_id: row!.owner_id })
         .where(and(ownerWhere(operations, owner), eq(operations.operation_id, id)))
         .returning();
+      if (restored?.envelope) forgetPendingSummary(tx, owner);
       return restored!;
     }
   }
@@ -137,6 +139,7 @@ const queueOrderedOperation = async (
     if (row.fingerprint !== input.fingerprint) throw identityError();
     return { save: retryOrderedLocalOperation(row, input, requestFingerprint), enqueued: false };
   }
+  forgetPendingSummary(tx, owner);
   return {
     save: {
       sequence: saved.sequence,
@@ -205,21 +208,6 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         .orderBy(operations.local_sequence)
         .limit(options.limit ?? 100);
       return rows.map((row) => local(row)!);
-    },
-    /**
-     * Include the verified content fingerprint as well as queue position so replacing a save
-     * invalidates its summary without reading the envelope.
-     */
-    async pendingVersion() {
-      const [row] = await tx
-        .select({
-          version: sql<
-            string | null
-          >`md5(string_agg(${operations.fingerprint} || ':' || ${operations.local_sequence}, ',' ORDER BY ${operations.local_sequence}))`,
-        })
-        .from(operations)
-        .where(pendingWhere());
-      return row?.version ?? "";
     },
     async pendingFor(recordIds: string[], options: { after?: number; limit?: number } = {}) {
       if (!recordIds.length) return [];
@@ -304,6 +292,7 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         )
         .returning({ id: operations.operation_id });
       if (!saved) return false;
+      forgetPendingSummary(tx, owner);
       await dependencies.remember(decision);
       await forgetOrderedTextGeneration(tx, owner, decision.operationId);
       return true;
@@ -326,7 +315,10 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         })
         .where(operationWhere(decision.operationId));
       await dependencies.remember(decision);
-      if (envelope) await forgetOrderedTextGeneration(tx, owner, decision.operationId);
+      if (envelope) {
+        forgetPendingSummary(tx, owner);
+        await forgetOrderedTextGeneration(tx, owner, decision.operationId);
+      }
     },
     async outcome(id: string) {
       const row = await operation(id);
@@ -339,6 +331,7 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
       if (row.fingerprint !== input.fingerprint) throw identityError();
       if (state === "refused") await fenceOrderedNativeText(tx, owner, decode<OrderedOperation>(row.envelope));
       await forgetOrderedTextGeneration(tx, owner, input.operationId);
+      forgetPendingSummary(tx, owner);
       await tx.delete(operations).where(operationWhere(input.operationId));
     },
     /** Checkpoint reconciliation explicitly selects a known exact receipt before any readmission. */
@@ -354,6 +347,7 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         .update(operations)
         .set({ settled_epoch: decision.epoch, touches: [], envelope: null, admission: null })
         .where(operationWhere(decision.operationId));
+      forgetPendingSummary(tx, owner);
       await forgetOrderedTextGeneration(tx, owner, decision.operationId);
     },
     ...createOrderedCanonical(tx, owner),

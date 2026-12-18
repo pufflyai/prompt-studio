@@ -4,7 +4,7 @@ import { createSyncSpace } from "pstdio-sync/encryption";
 import { createRecordStreamSync } from "pstdio-sync/relay";
 import type { Json } from "pstdio-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations, projects } from "../../db/schemas.pg";
+import { storage_ordered_operations as operations, owners, projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
 import { withOrderedOwner } from "./ordered-journal";
 import { orderedReturnLimits, readOrderedReturnState, setOrderedReturnState } from "./ordered-return";
@@ -151,8 +151,8 @@ test("signing out keeps every edit, folds unsent saves and keeps one pending sav
   expect(await laptop.pending()).toBe(0);
 });
 
-const countPendingPages = (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
-  // Count reads that load whole pending saves, as paging the backlog does.
+const countOperationReads = (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
+  // Count any operations query, including aggregates that scan all pending rows.
   let pageReads = 0;
   const transaction = db.transaction.bind(db);
   db.transaction = ((run: Parameters<typeof transaction>[0], ...rest: unknown[]) =>
@@ -161,7 +161,6 @@ const countPendingPages = (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
         const select = tx.select.bind(tx);
         tx.select = ((...fields: Parameters<typeof select>) => {
           const query = select(...fields);
-          if (fields.length) return query;
           const from = query.from.bind(query);
           query.from = ((table: Parameters<typeof from>[0]) => {
             if (table === operations) pageReads += 1;
@@ -187,7 +186,7 @@ test("status forgets pending saves when their owner leaves return review", async
   await laptop.service.cloudReturn.apply(projectId);
   // Re-enter before upload with exactly the same pending rows.
   await mark("signed-out");
-  const pages = countPendingPages(laptop.db);
+  const pages = countOperationReads(laptop.db);
   expect(await laptop.status()).toEqual(first);
   expect(pages()).toBeGreaterThan(0);
 
@@ -197,6 +196,39 @@ test("status forgets pending saves when their owner leaves return review", async
   const before = pages();
   expect(await laptop.status()).toEqual(first);
   expect(pages()).toBeGreaterThan(before);
+});
+
+test("status evicts the least recently read project after 32 projects", async () => {
+  const { laptop, projectId, owner } = await seeded({ "PS-1": { title: "Seed" } });
+  const ids = Array.from({ length: 32 }, () => crypto.randomUUID());
+  const now = new Date().toISOString();
+  await laptop.db.insert(projects).values(
+    ids.map((id, i) => ({
+      id,
+      name: id,
+      shorthand: `P${i}`,
+      created_at: now,
+      updated_at: now,
+    })),
+  );
+  await laptop.db.insert(owners).values(
+    ids.map((id) => ({
+      project_id: id,
+      extension_id: owner.extensionId,
+      joined: true,
+    })),
+  );
+  const cloud = laptop.service.cloudReturn;
+  await cloud.signOut();
+  await cloud.status(projectId);
+  for (const id of ids.slice(0, 31)) await cloud.status(id);
+  await cloud.status(projectId);
+  await cloud.status(ids[31]!);
+  const reads = countOperationReads(laptop.db);
+  await cloud.status(projectId);
+  expect(reads()).toBe(0);
+  await cloud.status(ids[0]!);
+  expect(reads()).toBeGreaterThan(0);
 });
 
 test("cached status counts every pending record beyond the listed slice", async () => {
@@ -218,13 +250,22 @@ test("repeated status reads reuse the unsent-save summary until a pending save c
   await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
   await laptop.save("PS-3", { set: { "/assignee": "Ben" } });
   const first = await laptop.status();
-  const pageReads = countPendingPages(laptop.db);
+  const pageReads = countOperationReads(laptop.db);
   expect(await laptop.status()).toEqual(first);
   expect(pageReads()).toBe(0);
-  // A later save folds into a new pending save, so the next read sees it.
+  // Keep the original queue position after folding to isolate content invalidation.
+  const pending = and(isNotNull(operations.envelope), isNull(operations.settled_epoch));
+  const [original] = await laptop.db.select().from(operations).where(pending).orderBy(operations.local_sequence);
   await laptop.save("PS-1", { set: { "/status": "Done" } });
+  const rewritten = await laptop.db
+    .update(operations)
+    .set({ local_sequence: original!.local_sequence })
+    .where(and(pending, sql`'PS-1' = ANY(${operations.touches})`))
+    .returning();
+  expect(rewritten).toHaveLength(1);
+  const before = pageReads();
   const next = await laptop.status();
-  expect(pageReads()).toBeGreaterThan(0);
+  expect(pageReads()).toBeGreaterThan(before);
   expect(next.changed.records.find((record) => record.recordId === "PS-1")?.fields).toEqual(["/status", "/title"]);
 });
 

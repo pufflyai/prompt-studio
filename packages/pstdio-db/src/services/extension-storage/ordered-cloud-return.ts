@@ -24,13 +24,12 @@ import {
 import {
   discardOrderedReturn,
   type OrderedReplacedNotice,
-  type OrderedReturnSummary,
   orderedReplacedPrefix,
   orderedReturnSummary,
 } from "./ordered-return-review";
 import { decodeOrderedJson } from "./ordered-sql";
+import { projectSummaries } from "./ordered-status-cache";
 
-/** The account whose project list last included this owner; private to this device. */
 /** How many changed or replaced records a status lists; totals still count all of them. */
 const listed = 50;
 
@@ -52,7 +51,7 @@ export interface CloudReturnStatus {
 
 const joinedOwners = (db: Pick<DbClient, "select">, projectIds?: string[]) =>
   db
-    .select({ workbenchId: owners.project_id, extensionId: owners.extension_id })
+    .select({ ownerId: owners.id, workbenchId: owners.project_id, extensionId: owners.extension_id })
     .from(owners)
     .where(
       and(
@@ -64,8 +63,10 @@ const joinedOwners = (db: Pick<DbClient, "select">, projectIds?: string[]) =>
       ),
     );
 
-const withStates = (db: Pick<DbClient, "select">, rows: { workbenchId: string; extensionId: string }[]) =>
-  Promise.all(rows.map(async (row) => ({ ...row, state: await readOrderedReturnState(db, row) })));
+const withStates = (
+  db: Pick<DbClient, "select">,
+  rows: { ownerId: number; workbenchId: string; extensionId: string }[],
+) => Promise.all(rows.map(async (row) => ({ ...row, state: await readOrderedReturnState(db, row) })));
 
 /** Fields inside the record value; other channels such as files keep their own names. */
 const fields = (paths: string[]) => [
@@ -100,19 +101,6 @@ export const createOrderedCloudReturn = (
 ) => {
   const run = <T>(owner: StorageOwner, action: Parameters<typeof withOrderedOwner<T>>[2]) =>
     withOrderedOwner(db, owner, action);
-  // Keep only the listed slice and totals. Drop owners on apply/discard or when status no
-  // longer sees their return marker. Evict the least recently read project after 32 projects
-  // so deleted projects that never request status again cannot accumulate.
-  type Summary = { version: string; total: number } & OrderedReturnSummary;
-  const summaries = new Map<string, Map<string, Summary>>();
-  const projectSummaries = (projectId: string, active: Set<string>) => {
-    const entries = summaries.get(projectId) ?? new Map<string, Summary>();
-    summaries.delete(projectId);
-    for (const id of entries.keys()) if (!active.has(id)) entries.delete(id);
-    if (active.size) summaries.set(projectId, entries);
-    if (summaries.size > 32) summaries.delete(summaries.keys().next().value!);
-    return entries;
-  };
   const each = async (
     rows: { workbenchId: string; extensionId: string }[],
     action: (owner: StorageOwner) => Promise<boolean>,
@@ -120,10 +108,7 @@ export const createOrderedCloudReturn = (
     const failures: unknown[] = [];
     for (const owner of rows) {
       try {
-        if (await action(owner)) {
-          summaries.get(owner.workbenchId)?.delete(owner.extensionId);
-          deps.changed(owner);
-        }
+        if (await action(owner)) deps.changed(owner);
       } catch (error) {
         // One owner never keeps the rest of the device signed in.
         failures.push(error);
@@ -198,18 +183,16 @@ export const createOrderedCloudReturn = (
     async status(projectId: string): Promise<CloudReturnStatus> {
       assertStorageProjectAdmitted(db, projectId);
       const rows = (await withStates(db, await joinedOwners(db, [projectId]))).filter((row) => row.state);
-      const entries = projectSummaries(projectId, new Set(rows.map((row) => row.extensionId)));
+      const entries = projectSummaries(db, projectId, new Set(rows.map((row) => row.extensionId)));
       const changed: CloudReturnStatus["changed"] = { total: 0, deletions: 0, records: [] };
       for (const row of rows) {
         const owner = { workbenchId: row.workbenchId, extensionId: row.extensionId };
         // Admission finishes conversion before this read-only status is available.
         const summary = await db.transaction(async (tx) => {
-          const journal = createOrderedJournal(tx, owner);
-          const version = await journal.pendingVersion();
           const cached = entries.get(owner.extensionId);
-          if (cached?.version === version) return cached;
-          const { records, deletions } = await orderedReturnSummary(journal);
-          const next = { version, total: records.length, deletions, records: records.slice(0, listed) };
+          if (cached?.ownerId === row.ownerId) return cached;
+          const { records, deletions } = await orderedReturnSummary(createOrderedJournal(tx, owner));
+          const next = { ownerId: row.ownerId, total: records.length, deletions, records: records.slice(0, listed) };
           entries.set(owner.extensionId, next);
           return next;
         });
