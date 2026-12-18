@@ -436,6 +436,13 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       await waitFor(async () => !(await relay!.status()).busy);
       await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
     }
+    if (scenario === "replacement") {
+      // macOS may deliver the pre-watch creation of dir after the first import.
+      // Let that burst reconcile before measuring refreshes caused by renewal.
+      await writeFile(join(documentsRoot, "saved.txt"), "Saved before the renewal");
+      await waitFor(() => reports.some(({ paths }) => paths.includes("saved.txt")));
+      await waitFor(async () => !(await relay!.status()).busy);
+    }
     const settledRefreshes = refreshes;
     const settledConnections = readyCount;
     keepRenewing = false;
