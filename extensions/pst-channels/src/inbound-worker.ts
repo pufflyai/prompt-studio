@@ -22,7 +22,7 @@ import { requestOwner } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
-import { slackRequest } from "./thread-reply";
+import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
@@ -261,6 +261,11 @@ const settleJoined = async (
   if (!ended) return;
   const owner = (await readInbound(ctx.storage, ownerId)).value;
   if (owner && inboundUnfinished(owner.status)) return;
+  if (
+    owner?.diagnostic?.split(" ").includes("missing_reply") ||
+    (owner?.quiet && !(await allowsQuietReply(ctx, event)))
+  )
+    return setInboundStatus(ctx, event, "failed", "missing_reply");
   if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
   return setInboundStatus(ctx, event, "failed", "request_failed");
 };

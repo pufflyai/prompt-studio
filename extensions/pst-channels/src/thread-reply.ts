@@ -58,20 +58,27 @@ export const withoutPlan = (full: string, posted?: string) => {
   return posted.endsWith("…") && full.startsWith(shown) ? `…${full.slice(shown.length)}` : full;
 };
 
+export const allowsQuietReply = async (ctx: CommandContext, event: Inbound) =>
+  event.messageTs !== event.threadTs &&
+  (!!event.alertOccurrenceId || !!event.sentRootId || !event.channelId.startsWith("D")) &&
+  event.kind !== "app_mention" &&
+  !mentionsBot(event, await readInboundText(ctx, event));
+
 export const readFinal = async (
   ctx: CommandContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
   {
     limit = maxSlackMessageLength,
-    settle = (status, diagnostic) => setInboundStatus(ctx, event, status, diagnostic),
+    settle = (status, diagnostic, quiet) =>
+      setInboundStatus(ctx, quiet ? { ...event, quiet } : event, status, diagnostic),
     posted,
     planShown = false,
     planIsAnswer = true,
     messages,
   }: {
     limit?: number;
-    settle?: (status: "failed" | "completed", diagnostic?: string) => Promise<unknown>;
+    settle?: (status: "failed" | "completed", diagnostic?: string, quiet?: true) => Promise<unknown>;
     // Text already posted as the request's early plan. The answer never repeats it.
     posted?: string;
     // Whether an early plan for this request may show in Slack.
@@ -87,17 +94,11 @@ export const readFinal = async (
   const full = finalSlackText(receipt, transcript, Number.POSITIVE_INFINITY);
   const text = shorten(withoutPlan(full, posted), limit);
   const quiet = text === quietReply;
-  const mayStayQuiet =
-    quiet &&
-    !planShown &&
-    event.messageTs !== event.threadTs &&
-    (!!event.alertOccurrenceId || !!event.sentRootId || !event.channelId.startsWith("D")) &&
-    event.kind !== "app_mention" &&
-    !mentionsBot(event, await readInboundText(ctx, event));
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text && planIsAnswer) await settle("completed");
   // A plan followed by no answer, or by a quiet one, promised work the thread never hears about.
-  else if (!text || (quiet && !mayStayQuiet)) await settle("failed", "missing_reply");
-  else if (quiet) await settle("completed");
+  else if (!text || (quiet && (planShown || !(await allowsQuietReply(ctx, event)))))
+    await settle("failed", "missing_reply");
+  else if (quiet) await settle("completed", undefined, true);
   else return text;
 };

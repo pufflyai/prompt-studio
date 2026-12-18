@@ -59,6 +59,8 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   requestId?: string;
   /** The earlier message whose running request this message joined. That message posts the answer. */
   joinedId?: string;
+  /** A joined mention still needs a diagnostic if the owner chose silence. */
+  quiet?: true;
   priorSessionId?: string;
   attachments?: InboundFile[];
   /** Slack asked to slow down while this file was read. */
