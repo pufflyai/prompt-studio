@@ -1,4 +1,5 @@
-import { EmptyState, psTheme } from "@pstdio/ui";
+import { EmptyState } from "@pstdio/ui";
+import { chartColor } from "@pstdio/ui/charts";
 import { defineChart, dot, lineY, text } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleBand } from "@tanstack/charts/scales/band";
@@ -36,7 +37,7 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
   const points = etaSeries(runs, grouping);
   if (!points.length) return <EmptyState title="No release ETA in this range" />;
 
-  const stroke = appearance.color ?? psTheme.token.var("colors.vis.categorical.4");
+  const stroke = appearance.color ?? chartColor("vis.categorical.4");
   const rows = points.map((point) => ({ key: point.key, hours: point.latest.hours, point }));
   const latest = rows.at(-1)!;
   const latestLabel = latest.hours === 0 ? "0h" : formatDuration(latest.hours * 3600);
@@ -53,7 +54,7 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
           y: "hours",
           text: () => latestLabel,
           dy: -11,
-          fill: psTheme.token.var("colors.vis.text.primary"),
+          fill: chartColor("vis.text.primary"),
           fontSize: 12,
           fontWeight: 600,
         }),

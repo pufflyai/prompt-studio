@@ -1,5 +1,6 @@
 import { Box, HStack, Text } from "@chakra-ui/react";
-import { EmptyState, psTheme } from "@pstdio/ui";
+import { EmptyState } from "@pstdio/ui";
+import { chartColor } from "@pstdio/ui/charts";
 import { barY, defineChart, dot, lineY, stack } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -13,7 +14,6 @@ import { SeriesLegend } from "./series-legend";
 import { TEST_CATEGORIES, type TestCategory } from "./test-counts";
 import type { ReleaseHealth } from "./types";
 
-const color = (value: string) => psTheme.token.var(`colors.${value}`);
 const formatCount = (value: number) => value.toLocaleString();
 
 export const formatDuration = (seconds: number) => {
@@ -103,9 +103,9 @@ interface RunPlotProps {
 const testRows = (bucket: RunBucket) => [
   { label: "Test runs with reports", value: `${bucket.measured.length}/${bucket.runs.length}` },
   { label: "Total", value: formatCount(bucket.total) },
-  { label: "Passed", value: formatCount(bucket.passed), color: color("fg.success") },
-  { label: "Failed", value: formatCount(bucket.failed), color: color("fg.error") },
-  { label: "Quarantined", value: formatCount(bucket.quarantined), color: color("fg.warning") },
+  { label: "Passed", value: formatCount(bucket.passed), color: chartColor("fg.success") },
+  { label: "Failed", value: formatCount(bucket.failed), color: chartColor("fg.error") },
+  { label: "Quarantined", value: formatCount(bucket.quarantined), color: chartColor("fg.warning") },
   { label: "Skipped / unrun", value: formatCount(bucket.skipped) },
 ];
 
@@ -119,7 +119,7 @@ const testSegments = (bucket: RunBucket, selected?: TestSeries) => {
 export const TotalTestsPlot = ({ buckets, aggregation, onChoose }: RunPlotProps) => {
   const [selection, setSelection] = useState<TestSeries>();
   const { seriesColors } = useHealthChartAppearance();
-  const paint = (id: TestSeries) => seriesColors[id] ?? color(categoryColor(id));
+  const paint = (id: TestSeries) => seriesColors[id] ?? chartColor(categoryColor(id));
   const categoryLegend = categories.map(({ id, label }) => ({ id, label, color: paint(id) }));
   if (!buckets.some((bucket) => bucket.measured.length)) return <EmptyState title="No test summaries in this range" />;
   const byDate = new Map(buckets.map((bucket) => [bucket.date, bucket]));
@@ -134,10 +134,11 @@ export const TotalTestsPlot = ({ buckets, aggregation, onChoose }: RunPlotProps)
         x: "date",
         y: "count",
         z: "category",
+        radius: { end: 2, stack: "outer" },
         layout: stack({ order: categories.map(({ id }) => id) }),
         maxThickness: 64,
         fill: ({ category }) => paint(category),
-        stroke: color("bg"),
+        stroke: chartColor("bg"),
         strokeWidth: 1,
       }),
       ...releaseMarks(buckets),
@@ -201,7 +202,7 @@ export const RunMetricPlot = ({
 }: RunPlotProps & { metric: keyof typeof metricConfig }) => {
   const { color: override } = useHealthChartAppearance();
   const { title, fill } = metricConfig[metric];
-  const paint = override ?? color(fill);
+  const paint = override ?? chartColor(fill);
   const duration = metric === "duration";
   const points = buckets.flatMap((bucket) => {
     const value = bucket[metric];
@@ -215,7 +216,7 @@ export const RunMetricPlot = ({
         lineY(points, { x: "date", y: "value", stroke: paint, strokeWidth: 2 }),
         dot(points, { x: "date", y: "value", fill: paint, r: 3 }),
       ]
-    : [barY(points, { x: "date", y: "value", fill: paint, maxThickness: 64 })];
+    : [barY(points, { x: "date", y: "value", fill: paint, radius: { end: 2 }, maxThickness: 64 })];
   const definition = defineChart({
     margin: periodChartMargin,
     marks: [...marks, ...releaseMarks(buckets)],

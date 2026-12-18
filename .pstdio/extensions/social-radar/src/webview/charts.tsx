@@ -1,43 +1,18 @@
 import { Box, HStack, Text } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui";
-import { barX, barY, defineChart } from "@tanstack/charts";
-import { Chart } from "@tanstack/charts/react";
+import { Chart, chartColor, chartPalette } from "@pstdio/ui/charts";
+import { barX, barY, defineChart, stack } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
-import type { ReactNode } from "react";
+import { tooltip } from "@tanstack/charts/tooltip";
 import type { Sentiment } from "../schemas";
 
-// Charts paint with theme tokens, so they follow the light and dark themes.
-const token = (name: string) => psTheme.token.var(`colors.${name}`);
-const countColor = token("blue.solid");
+const countColor = chartPalette[0];
 export const sentimentTokens: Record<Sentiment, string> = {
-  negative: "red.solid",
+  negative: "vis.alert.danger",
   neutral: "gray.emphasized",
-  positive: "blue.solid",
+  positive: "vis.alert.success",
 };
 const sentimentLabels: Record<Sentiment, string> = { negative: "Negative", neutral: "Neutral", positive: "Positive" };
-// The chart's own sizing API: without a height prop, style.height lets the chart follow the box it sits in,
-// so the dashboard scales with the page. A CSS rule cannot do this, because the chart sets its height inline.
-const fillHeight = { height: "100%" };
-
-interface ChartBoxProps {
-  height?: number;
-  children: ReactNode;
-}
-const ChartBox = (props: ChartBoxProps) => {
-  const { height, children } = props;
-  if (height)
-    return (
-      <Box color="fg.muted" textStyle="label/XS">
-        {children}
-      </Box>
-    );
-  return (
-    <Box color="fg.muted" textStyle="label/XS" flex="1" minH="0" overflow="hidden">
-      {children}
-    </Box>
-  );
-};
 
 interface DailyBarsProps {
   days: { day: string; count: number }[];
@@ -45,20 +20,33 @@ interface DailyBarsProps {
 }
 export const DailyBars = (props: DailyBarsProps) => {
   const { days, label } = props;
-  const definition = defineChart({
-    marks: [barY(days, { x: "day", y: "count", fill: countColor, inset: 4, radius: 2 })],
-    scales: {
-      x: {
-        scale: () => scaleBand<string>().padding(0.2),
-        axis: { ticks: { format: (value: string) => String(Number(value.slice(8))) } },
+  const definition = defineChart(
+    {
+      marks: [barY(days, { x: "day", y: "count", fill: countColor, radius: { end: 2 } })],
+      scales: {
+        x: {
+          scale: scaleBand<string>()
+            .domain(days.map(({ day }) => day))
+            .padding(0.2),
+          axis: { ticks: { format: (value: string) => String(Number(value.slice(8))) } },
+        },
+        y: { scale: scaleLinear, nice: true, axis: false },
       },
-      y: { scale: scaleLinear, nice: true, axis: false },
     },
-  });
+    {
+      tooltip: {
+        use: tooltip,
+        content: ([{ datum }]) => ({
+          title: datum.day,
+          rows: [{ label: label, value: datum.count.toLocaleString() }],
+        }),
+      },
+    },
+  );
   return (
-    <ChartBox>
-      <Chart definition={definition} ariaLabel={label} style={fillHeight} />
-    </ChartBox>
+    <Box flex="1" minH="0" overflow="hidden">
+      <Chart definition={definition} ariaLabel={label} />
+    </Box>
   );
 };
 
@@ -71,22 +59,32 @@ interface RankedBarsProps {
 export const RankedBars = (props: RankedBarsProps) => {
   const { rows, label, fixedHeight = false } = props;
   const height = fixedHeight ? Math.max(rows.length * 24, 48) : undefined;
-  const definition = defineChart({
-    marks: [barX(rows, { x: "count", y: "label", fill: countColor, maxThickness: 10, radius: 2 })],
-    scales: {
-      x: { scale: scaleLinear, nice: true, axis: false },
-      y: {
-        scale: () =>
-          scaleBand<string>()
+  const definition = defineChart(
+    {
+      marks: [barX(rows, { x: "count", y: "label", fill: countColor, maxThickness: 10, radius: { end: 2 } })],
+      scales: {
+        x: { scale: scaleLinear, nice: true, axis: false },
+        y: {
+          scale: scaleBand<string>()
             .domain(rows.map((row) => row.label))
             .padding(0.3),
+        },
       },
     },
-  });
+    {
+      tooltip: {
+        use: tooltip,
+        content: ([{ datum }]) => ({
+          title: datum.label,
+          rows: [{ label: label, value: datum.count.toLocaleString() }],
+        }),
+      },
+    },
+  );
   return (
-    <ChartBox height={height}>
-      <Chart definition={definition} height={height} ariaLabel={label} style={height ? undefined : fillHeight} />
-    </ChartBox>
+    <Box flex={fixedHeight ? "none" : "1"} minH="0" overflow="hidden">
+      <Chart definition={definition} height={height} ariaLabel={label} />
+    </Box>
   );
 };
 
@@ -96,26 +94,39 @@ interface SentimentBarProps {
 }
 export const SentimentBar = (props: SentimentBarProps) => {
   const { counts, label } = props;
+  const total = counts.negative + counts.neutral + counts.positive;
   const rows = (["negative", "neutral", "positive"] as const).map((sentiment) => ({
     sentiment,
     row: label,
     count: counts[sentiment],
   }));
-  const definition = defineChart({
-    marks: [
-      barX(rows, {
-        x: "count",
-        y: "row",
-        z: "sentiment",
-        fill: (row) => token(sentimentTokens[row.sentiment]),
-        inset: 1,
-      }),
-    ],
-    scales: {
-      x: { scale: scaleLinear, axis: false },
-      y: { scale: () => scaleBand<string>().padding(0), axis: false },
+  const definition = defineChart(
+    {
+      marks: [
+        barX(rows, {
+          x: "count",
+          y: "row",
+          z: "sentiment",
+          fill: (row) => chartColor(sentimentTokens[row.sentiment]),
+          layout: stack({ order: rows.map(({ sentiment }) => sentiment) }),
+          radius: { end: 2, stack: "outer" },
+        }),
+      ],
+      scales: {
+        x: { scale: scaleLinear().domain([0, Math.max(1, total)]), axis: false },
+        y: { scale: scaleBand<string>().domain([label]).padding(0), axis: false },
+      },
     },
-  });
+    {
+      tooltip: {
+        use: tooltip,
+        content: ([{ datum }]) => ({
+          title: datum.row,
+          rows: [{ label: sentimentLabels[datum.sentiment], value: datum.count.toLocaleString() }],
+        }),
+      },
+    },
+  );
   return (
     <Box>
       <Chart definition={definition} height={12} ariaLabel={label} />
