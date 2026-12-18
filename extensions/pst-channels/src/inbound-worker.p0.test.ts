@@ -1419,9 +1419,15 @@ test.each([
 });
 
 test.each([
-  "NO_SLACK_REPLY",
-  "",
-])("a joined mention records a missing answer when the shared reply is %j", async (text) => {
+  { text: "NO_SLACK_REPLY", outcome: "delivered", diagnostic: "missing_reply" },
+  { text: "", outcome: "delivered", diagnostic: "missing_reply" },
+  { text: "Answer", outcome: "rejected", diagnostic: "platform_rejected" },
+  { text: "Answer", outcome: "uncertain", diagnostic: "delivery_abandoned" },
+] as const)("a joined mention records the shared answer problem ($outcome, $text)", async ({
+  text,
+  outcome,
+  diagnostic,
+}) => {
   const fixture = await setup();
   const { storage, ctx, drain, finish, submitted, posts } = fixture;
   await acceptInbound(storage, root);
@@ -1445,12 +1451,20 @@ test.each([
   expect((await readInbound(storage, inboundId(mention))).value?.joinedId).toBe(inboundId(reply));
   const { messages } = await ctx.sessions.getConversation("session-1");
   messages[0]!.parts = [{ type: "text", text }];
+  if (outcome !== "delivered") fixture.transport.post = async () => ({ kind: outcome });
   finish(1);
   finish(2);
   for (let pass = 0; pass < 5; pass++) await drain();
+  if (outcome === "uncertain") {
+    expect((await readInbound(storage, inboundId(mention))).value?.status).toBe("submitted");
+    const { records } = await listDeliveries(storage);
+    const { id, revision } = records.find(({ fields }) => fields.status === "uncertain")!.fields;
+    await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "abandon" });
+    for (let pass = 0; pass < 5; pass++) await drain();
+  }
   expect(posts.map((p) => p.text)).toEqual(["Final text"]);
   expect((await readInbound(storage, inboundId(mention))).value).toMatchObject({
     status: "failed",
-    diagnostic: "missing_reply",
+    diagnostic,
   });
 });
