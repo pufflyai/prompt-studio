@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { isProcessAlive } from "pstdio-paths";
 import { exitedWithin } from "./features/extensions/process-group";
 import { createTestHarnessRegistry } from "./features/harnesses/test-harness-registry";
@@ -21,7 +21,7 @@ const writeSessionHookExtension = (extraHook = "") => {
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       type: "module",
     }),
   );

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { readAcceptedRevision } from "pstdio-extensions";
 import {
   packExtension,
@@ -22,8 +22,8 @@ import { folderProjectInput } from "../test-utils/folder-project-input";
 import { createExtensionUpgradeService, type ExtensionService } from "./extension-upgrade-service";
 import { createRegistryExtensionSource, type RegistryUpgradeSource } from "./registry-extension-source";
 
-const [apiMajor, apiMinor] = EXTENSION_API_VERSION.split(".").map(Number);
-const hostApi = `^${EXTENSION_API_VERSION}`;
+const [apiMajor, apiMinor] = legacyExtensionApi.apiVersion.split(".").map(Number);
+const hostApi = `^${legacyExtensionApi.apiVersion}`;
 const nextApi = `^${apiMajor}.${apiMinor + 1}.0`;
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -75,6 +75,7 @@ const fixture = async () => {
       const bundle = await packExtensionReleaseBundle(
         { extensionId: release.id, version, sourceSha256: packed.sha256, webviews: [] },
         { "runtime.mjs": await readFile(join(source, "extension.ts")) },
+        legacyExtensionApi,
       );
       release.bundles = [bundle.descriptor];
       bundles.set(bundle.descriptor.sha256, bundle.bytes);
@@ -594,10 +595,10 @@ test("reuses verified published copies and protects edits and other projects whe
     installName: bundled.installName,
     ...toExtensionEnableInput(bundled),
   });
-  const accepted = await readAcceptedRevision(bundled.targetPath);
+  const accepted = await readAcceptedRevision(bundled.targetPath, legacyExtensionApi);
   expect(accepted?.prebuiltRelease).toBe(true);
   expect((await switchBack()).id).toBe(registered.installedSource.id);
-  expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
+  expect((await readAcceptedRevision(bundled.targetPath, legacyExtensionApi))?.id).toBe(accepted!.id);
   const active = await published();
   const failure = await service.reportWebviewBuildFailure(active.id, "example.view", new Error("Build failed"), {
     updatedAt: active.updated_at,
@@ -618,7 +619,7 @@ test("reuses verified published copies and protects edits and other projects whe
     last_error_json: { code: "extension_webview_build_failed", webviewId: "example.view" },
   });
   expect((await switchBack()).id).not.toBe(active.id);
-  expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
+  expect((await readAcceptedRevision(bundled.targetPath, legacyExtensionApi))?.id).toBe(accepted!.id);
   expect(await readFile(localNote, "utf8")).toBe("local only");
 }, 30_000);
 

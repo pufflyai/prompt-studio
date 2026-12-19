@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { resolveDefaultLogPath } from "pstdio-logging";
 
 import { installFixture } from "./install-extension.fixture";
@@ -127,7 +127,7 @@ describe("POST /v1/projects/:projectId/extensions/install", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await response.json()).error).toContain(`add "^${EXTENSION_API_VERSION}" to engines.pstdio`);
+    expect((await response.json()).error).toContain(`add "^${legacyExtensionApi.apiVersion}" to engines.pstdio`);
   });
 
   test("refuses to replace a folder that already exists", async () => {

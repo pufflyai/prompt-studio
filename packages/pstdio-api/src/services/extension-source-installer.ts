@@ -64,7 +64,7 @@ const installGitHub = async (
 ) => {
   const dir = await mkdtemp(join(tmpdir(), "pstdio-selected-"));
   try {
-    const preparedSource = await prepareGitHub(github, dir, signal);
+    const preparedSource = await prepareGitHub(github, dir, signal, options.extensionApiMode);
     return await install({
       ...options,
       source: github.expectedId,
@@ -136,6 +136,7 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
     if (!workspace) throw new ProjectNotFoundError(projectId);
     const options = {
       retainBackup: true,
+      extensionApiMode: deps.extensionApiMode,
       signal,
       installName: request.installName,
       force: request.force,

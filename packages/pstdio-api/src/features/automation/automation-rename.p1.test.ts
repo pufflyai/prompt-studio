@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createAutomationDBService, createDb, createProjectsDBService } from "pstdio-db";
 import { normalizeExtensionSources } from "pstdio-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -23,7 +23,7 @@ test("historical exact grants and completed idempotent runs retain their secrets
         name: "notes",
         version: "1.0.0",
         main: "extension.ts",
-        enginesPstdio: `^${EXTENSION_API_VERSION}`,
+        enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
       },
       definition: {
         commands: [

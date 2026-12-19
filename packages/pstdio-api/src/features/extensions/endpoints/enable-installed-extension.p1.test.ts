@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import type { AppBindings } from "../../../types";
@@ -134,7 +134,7 @@ describe("POST /v1/projects/:projectId/extensions/installed/:installName/enable"
         version: "1.0.0",
         publisher: "test",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(join(sourcePath, "extension.ts"), "export default {};\n");

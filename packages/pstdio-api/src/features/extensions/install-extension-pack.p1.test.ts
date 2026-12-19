@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { withPacks } from "./pack-install.fixture";
@@ -121,7 +121,7 @@ test.each([false, true])(
         publisher: "alice",
         version: "0.9.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         extensionPack: ["alice.common"],
       };
       await Bun.write(join(folder, "package.json"), JSON.stringify(manifest));

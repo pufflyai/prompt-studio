@@ -6,6 +6,7 @@ import {
   type InspectGitHub,
   inspectGitHubSchema,
 } from "pstdio-api-contracts";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readPackageManifest, readPackageManifestMetadata } from "pstdio-extensions";
 import { gitBytes, SourceError, tooLarge, withGitHubTree } from "./github-git";
 
@@ -85,7 +86,13 @@ const dependencyIssue = (json: string) => {
     }
   }
 };
-export const inspectTree = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal) => {
+export const inspectTree = async (
+  repo: string,
+  commit: string,
+  path: string | undefined,
+  signal: AbortSignal,
+  extensionApiMode: ExtensionApiMode = recordsExtensionApi,
+) => {
   const all = await list(repo, commit, path, signal);
   const unsupported = all.filter((e) => !supported(e));
   const entries = all.filter(regular);
@@ -122,18 +129,19 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
       scope: manifest.pstdio?.scope ?? "user",
       incompatibleReason: unsafe
         ? unsupportedTree
-        : (getExtensionApiVersionError(name, enginesPstdio) ?? dependencyIssue(contents[index].toString())),
+        : (getExtensionApiVersionError(name, enginesPstdio, { extensionApiMode }) ??
+          dependencyIssue(contents[index].toString())),
     });
   }
   if (path && !candidates.length) throw new SourceError("No extension package.json in that folder. Check the path.");
   return candidates;
 };
 
-export const inspectGitHub = (input: InspectGitHub, outer?: AbortSignal) =>
+export const inspectGitHub = (input: InspectGitHub, outer: AbortSignal, extensionApiMode: ExtensionApiMode) =>
   withGitHubTree(input, outer, async (repo, commit, signal) => ({
     url: input.url,
     commit,
-    candidates: await inspectTree(repo, commit, input.path, signal),
+    candidates: await inspectTree(repo, commit, input.path, signal, extensionApiMode),
   }));
 
 export const materializeTree = async (
@@ -156,14 +164,19 @@ export const materializeTree = async (
     await writeFile(file, contents[index], { flag: "wx", mode: entries[index].mode === "100755" ? 0o755 : 0o644 });
   }
 };
-export const prepareGitHub = async (source: GithubInstall, dir: string, outer?: AbortSignal) =>
+export const prepareGitHub = async (
+  source: GithubInstall,
+  dir: string,
+  outer?: AbortSignal,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) =>
   withGitHubTree(
     { url: source.url, ref: { kind: "commit", value: source.commit } },
     outer,
     async (repo, commit, signal) => {
       const path = join(dir, "selected");
       await materializeTree(repo, commit, source.path, path, signal);
-      const { manifest, diagnostics } = readPackageManifest(path);
+      const { manifest, diagnostics } = readPackageManifest(path, { extensionApiMode });
       if (!manifest || manifest.id !== source.expectedId)
         throw new SourceError(diagnostics[0]?.message ?? "The package identity has changed. Inspect it again.");
       const issue = dependencyIssue(await Bun.file(join(path, "package.json")).text());

@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extensionResourceRefSchema } from "pstdio-api-contracts";
-import { EXTENSION_API_VERSION, resourceEvents } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { resourceEvents } from "pstdio-api-contracts/extension-kernel";
 import { createSyncSpace } from "pstdio-sync/encryption";
 import { compileOrderedGroup } from "pstdio-sync/records";
 import { createRecordStreamSync, encodeOrderedEntry } from "pstdio-sync/relay";
@@ -25,7 +26,7 @@ test("enabled extensions allocate declared prefixes and reject conflicting insta
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       };
       writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
       writeFileSync(

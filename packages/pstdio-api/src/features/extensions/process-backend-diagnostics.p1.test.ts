@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { closeBackendWorkers } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { installExtensionSource, toExtensionEnableInput } from "./install-extension-source";
@@ -85,7 +85,7 @@ const writeFixture = async (project: string, publisher: string, name: string) =>
     version: "1.0.0",
     publisher,
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   await writeFile(join(folder, "package.json"), JSON.stringify(manifest));
   await writeFile(join(folder, "extension.ts"), entry);

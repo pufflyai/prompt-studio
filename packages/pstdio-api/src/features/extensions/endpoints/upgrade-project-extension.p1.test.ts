@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
 import { registrySourceRef } from "pstdio-extensions/distribution";
 import { createTestApp } from "../../../test-utils/create-test-app";
@@ -67,7 +67,7 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
               id,
               version: "2.0.0",
               sha256: "a".repeat(64),
-              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
               withdrawn: false,
             },
           ],
@@ -79,7 +79,7 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       const manifestPath = join(sourcePath, "package.json");
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
       writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: "2.0.0" }));
-      const preparedRevision = await prepareExtensionRevision(sourcePath);
+      const preparedRevision = await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi });
       await acceptPreparedRevision(sourcePath, preparedRevision);
       return {
         check: { errorCount: 0 },
@@ -147,6 +147,7 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       },
     });
     expect(installExtensionSource).toHaveBeenCalledWith({
+      extensionApiMode: legacyExtensionApi,
       force: true,
       installedSourcePath: sourcePath,
       registrySource: expect.objectContaining({ id, url }),

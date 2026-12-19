@@ -31,11 +31,11 @@ import { installedIdentityPath } from "./installed-identity-path";
 import { parseLinkedFolderRef } from "./linked-folder-source";
 import type { LifecycleDeps } from "./project-extension-lifecycle";
 
-const folderInfo = (hostFolder: string, installName?: string) => {
+const folderInfo = (hostFolder: string, extensionApiMode: LifecycleDeps["extensionApiMode"], installName?: string) => {
   if (!isAbsolute(hostFolder) || !existsSync(hostFolder))
     throw new SourceError("Choose an existing folder on this host.", 400);
   const folder = realpathSync(hostFolder);
-  const { manifest, diagnostics } = readPackageManifest(folder);
+  const { manifest, diagnostics } = readPackageManifest(folder, { extensionApiMode });
   if (!manifest)
     throw new SourceError(diagnostics.find((d) => d.severity === "error")?.message ?? "Choose an extension folder.");
   return {
@@ -81,7 +81,8 @@ const changed = (details?: InstallTarget) =>
   );
 const check = async (deps: LifecycleDeps, projectId: string, request: InspectInstallTarget) => {
   const project = await requireInstallAccess(deps, projectId);
-  const info = "hostFolder" in request ? folderInfo(request.hostFolder, request.installName) : request;
+  const info =
+    "hostFolder" in request ? folderInfo(request.hostFolder, deps.extensionApiMode, request.installName) : request;
   const { id, scope, installName } = info;
   if (!inspectInstallTargetSchema.safeParse({ id, scope, installName }).success)
     throw new SourceError("Invalid installation target.", 400);

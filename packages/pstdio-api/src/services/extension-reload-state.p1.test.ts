@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { reloadInstalledSourceBySourcePath } from "./extension-reload";
 
@@ -12,7 +12,7 @@ afterEach(async () => {
   for (const dispose of cleanup.splice(0).reverse()) await dispose();
 });
 
-const writeExtension = (root: string, enginesPstdio = `^${EXTENSION_API_VERSION}`) => {
+const writeExtension = (root: string, enginesPstdio = `^${legacyExtensionApi.apiVersion}`) => {
   mkdirSync(root, { recursive: true });
   writeFileSync(
     join(root, "package.json"),
@@ -158,7 +158,7 @@ describe("reloadInstalledSourceBySourcePath published state", () => {
     expect(result.installedSource.status).toBe("error");
     expect(result.installedSource.last_error_json).toMatchObject({
       code: "extension_manifest_unsupported_api_version",
-      message: expect.stringContaining(`add "^${EXTENSION_API_VERSION}" to engines.pstdio`),
+      message: expect.stringContaining(`add "^${legacyExtensionApi.apiVersion}" to engines.pstdio`),
     });
   });
 });

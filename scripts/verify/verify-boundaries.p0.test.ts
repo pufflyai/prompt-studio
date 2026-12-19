@@ -28,7 +28,9 @@ const checkDashboard = (
         exports,
         devDependencies: Object.fromEntries(dev.map((name) => [name, "workspace:*"])),
         dependencies: Object.fromEntries(
-          ALLOWED_WORKSPACE_DEPS["pstdio-dashboard"].filter((name) => !dev.includes(name)).map((name) => [name, "workspace:*"]),
+          ALLOWED_WORKSPACE_DEPS["pstdio-dashboard"]
+            .filter((name) => !dev.includes(name))
+            .map((name) => [name, "workspace:*"]),
         ),
       }),
     );

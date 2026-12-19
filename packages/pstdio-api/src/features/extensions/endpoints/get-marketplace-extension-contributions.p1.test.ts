@@ -2,7 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createRegistryClient, packageSha256 } from "pstdio-extensions/distribution";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
@@ -71,7 +71,7 @@ test("reads only public JSON for the compatible release and never stages an unin
             {
               id,
               version,
-              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
               sha256,
               withdrawn: false,
               preview: previewDescriptor,
@@ -101,7 +101,7 @@ test("reads only public JSON for the compatible release and never stages an unin
 
   previewDescriptor = { schemaVersion: 1, sha256: "invalid" };
   expect((await read()).status).toBe(409);
-  expect(await createRegistryClient(registry.url.origin).latest(id, EXTENSION_API_VERSION)).toMatchObject({
+  expect(await createRegistryClient(registry.url.origin).latest(id, legacyExtensionApi.apiVersion)).toMatchObject({
     id,
     version,
   });

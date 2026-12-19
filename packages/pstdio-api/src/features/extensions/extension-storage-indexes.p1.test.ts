@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pstdio-db";
 import { normalizeExtensionSources } from "pstdio-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -19,7 +19,7 @@ const runtimeFor = (names: [string, string]) =>
         version: "1.0.0",
         publisher: "example",
         main: "./extension.ts",
-        enginesPstdio: `^${EXTENSION_API_VERSION}`,
+        enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
       },
       definition: { storageIndexes: [{ name, fields: { title: { path: ["title"], type: "string" as const } } }] },
     })),
@@ -131,7 +131,7 @@ test("a candidate superseded during index commit restores the last published ind
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     await writeFile(join(root, "extension.ts"), "export default {};");
@@ -176,7 +176,7 @@ test("a candidate superseded during index commit restores the last published ind
               version: "1.0.0",
               publisher: "example",
               main: "./extension.ts",
-              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
             },
             definition: { storageIndexes: [{ name: index, fields: { title: { path: ["title"], type: "string" } } }] },
           },

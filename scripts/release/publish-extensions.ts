@@ -207,7 +207,9 @@ if (import.meta.main) {
     if (token) throw new Error("Release preparation must run without a publishing credential.");
     const target = process.env.PSTDIO_RELEASE_EXTENSION_TARGET;
     if (target && extensionRuntimeHost(target) !== releaseBundleHost(releaseExtensionApi))
-      throw new Error(`Release target ${target} does not match the running Bun host ${releaseBundleHost(releaseExtensionApi)}.`);
+      throw new Error(
+        `Release target ${target} does not match the running Bun host ${releaseBundleHost(releaseExtensionApi)}.`,
+      );
     await prepare(root, registry, destination, ids, target);
   } else if (mode === "publish" && token) {
     await publish(registry, token, destination, ids);

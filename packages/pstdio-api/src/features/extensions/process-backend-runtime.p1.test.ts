@@ -511,7 +511,7 @@ test("a rejected revision keeps a cold accepted command callable through the cat
       id: "invalid", ref: { kind: "resource-kind", id: "invalid" }, label: "Invalid", prefix: "WS"
     }] };`,
   );
-  const inspected = await prepareExtensionRevision(source);
+  const inspected = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   const rejection = await catalog
     .validateResourcePrefixes(projectId, {
       extension_id: extensionId,

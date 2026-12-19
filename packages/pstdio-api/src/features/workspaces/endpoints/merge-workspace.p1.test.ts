@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { git } from "pstdio-wt";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
@@ -72,7 +72,7 @@ const enableMergeObserver = async (projectId: string) => {
     publisher: "test",
     version: "1.0.0",
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   await writeFile(join(sourcePath, "package.json"), JSON.stringify(manifest));
   await writeFile(

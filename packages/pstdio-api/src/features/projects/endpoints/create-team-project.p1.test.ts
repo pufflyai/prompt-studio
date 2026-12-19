@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { nativeAccountFile } from "../../../services/account/native-account";
 import { createNativeStore } from "../../../services/account/native-store";
 import { createTestApp } from "../../../test-utils/create-test-app";
@@ -21,7 +21,7 @@ test("creating a team project prepares its folder with current access to managed
       publisher: "example",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await writeFile(join(source, "extension.ts"), "export default {};");

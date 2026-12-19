@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { releaseBundleHost } from "pstdio-extensions/distribution";
 
 // Source packaging, registry publication and verification must agree with the shipping app provider.

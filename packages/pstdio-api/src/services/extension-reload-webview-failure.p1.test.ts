@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { acceptPreparedRevision, readAcceptedRevision, stopExtensionPreparation } from "pstdio-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
@@ -39,7 +39,7 @@ test("a rejected webview reload reports its build error while retaining the acce
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -94,7 +94,7 @@ test("a rejected webview reload reports its build error while retaining the acce
     loaded_revision: "working-revision",
     last_error_json: { code: "extension_webview_build_failed" },
   });
-  expect((await readAcceptedRevision(source))?.id).toBe(accepted.id);
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(accepted.id);
   expect(readFileSync(oldModule, "utf8")).toContain("Accepted view");
   const failures = async () => webviewFailures((await currentRow()).last_error_json).map((item) => item.webviewId);
   expect(await failures()).toEqual(["other", "page"]);
@@ -139,7 +139,7 @@ test("a rejected webview reload reports its build error while retaining the acce
   const repaired = await reload();
   expect(repaired.installedSource).toMatchObject({ status: "loaded", last_error_json: null });
   expect(repaired.installedSource.loaded_revision).not.toBe("working-revision");
-  const current = await readAcceptedRevision(source);
+  const current = await readAcceptedRevision(source, legacyExtensionApi);
   expect(current?.id).not.toBe(accepted.id);
   expect(readFileSync(join(Object.values(current!.webviews!)[0]!.distDir, "module.js"), "utf8")).toContain(
     "Repaired view",

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import type { AppBindings } from "../../../types";
@@ -337,7 +337,7 @@ describe("GET /v1/projects/:projectId/extensions", () => {
       extensionId: "pstdio.planner",
       displayName: "Project Planner",
       installName: "pstdio-planner",
-      enginesPstdio: `^${EXTENSION_API_VERSION}`,
+      enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
       sourceKind: "local_path",
       version: "0.10.0",
     });

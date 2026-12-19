@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { createExtensionProbe } from "../../../test-utils/extension-probe";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
@@ -39,7 +39,7 @@ const packageJson = (name: string) =>
     publisher: "pstdio",
     main: "./extension.ts",
     type: "module",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   });
 
 // The first availability probe waits for the test, so an install can land while the listing runs.

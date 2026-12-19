@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { type ExtensionRuntime, normalizeExtensionSources } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
@@ -43,6 +44,7 @@ const createDeps = (input: { skills?: unknown[] } = {}) => {
   const provisionProjectWorkspaces = mock(async () => {});
   return {
     deps: {
+      extensionApiMode: legacyExtensionApi,
       projectService: { get: async (id: string) => ({ id }) },
       accountService: {
         readManagedProjectPolicy: async () => null,
