@@ -1,7 +1,8 @@
 import type { DocumentStore, StorageOwner } from "pstdio-sync";
 import type { SyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay, createDocumentSync, type SubscribeDocument } from "pstdio-sync/relay";
+import { createDocumentRelay, createDocumentSync, type DocumentRelay, type SubscribeDocument } from "pstdio-sync/relay";
 import { personalIndexLogName } from "../personal-history/index-projection-sync";
+import { createLogReceiver } from "../personal-history/log-receiver";
 import { historyReferenceName } from "../personal-history/references";
 import { documentProgress } from "./document-progress";
 import { legacyBridge } from "./legacy-bridge";
@@ -9,6 +10,30 @@ import { fetchNativeSyncSpaces } from "./native-relay-access";
 import type { createPersonalContext } from "./personal-context";
 import { createSyncQuarantine } from "./quarantine";
 import type { RelayWorkbench } from "./runtime";
+
+export const createFrozenTranscriptVerifier = (context: ReturnType<typeof createPersonalContext>) => {
+  const verified = new Set<string>();
+  // Local sessions do not pass through the remote reader. Drain old-format copies to the
+  // received-pages store without emitting the author's own messages a second time.
+  const legacy = createLogReceiver({ files: context.files, namespace: context.namespace, received: () => {} });
+  return async (space: SyncSpace, relay: (id: string) => DocumentRelay) => {
+    if (!context.upgraded()) return;
+    const writerId = await context.streams.writerId();
+    for (const row of await context.history.readRecords("sessions")) {
+      const id = String(row.id);
+      const source = await context.history.logSource(id);
+      const key = JSON.stringify([id, source.format]);
+      if (source.writerId !== writerId || verified.has(key)) continue;
+      if (source.format === "append-log-v1") {
+        const stream = await context.streams.open(id, writerId, space, relay);
+        await stream.sync.finishFrozen();
+      } else {
+        await legacy.read([id], space, relay);
+      }
+      verified.add(key);
+    }
+  };
+};
 
 /** The small index and shared pointers use CRDTs. Team sync binds their keys to one attempt. */
 export const createPersonalDocuments = (input: {
@@ -33,20 +58,7 @@ export const createPersonalDocuments = (input: {
   let allIndexes = true;
   let downloaded = false;
   const knownIndexes = new Set<string>();
-  const verified = new Set<string>();
-  const verifyOwnLogs = async (space: SyncSpace) => {
-    if (!legacyBridge(config).upgraded()) return;
-    const writerId = await context.streams.writerId();
-    for (const row of await context.history.readRecords("sessions")) {
-      const id = String(row.id);
-      if (verified.has(id)) continue;
-      const source = await context.history.logSource(id);
-      if (source.writerId !== writerId || source.format !== "append-log-v1") continue;
-      const stream = await context.streams.open(id, writerId, space, relayFor(space));
-      await stream.sync.finishFrozen();
-      verified.add(id);
-    }
-  };
+  const verifyOwnLogs = createFrozenTranscriptVerifier(context);
   const relayFor = (space: SyncSpace, subscribe?: SubscribeDocument) => {
     const attempt = teamAttempts.get(space);
     return (documentId: string) =>
@@ -187,7 +199,7 @@ export const createPersonalDocuments = (input: {
             );
         }
         await shared!.synchronize();
-        await verifyOwnLogs(spaces!.personal);
+        await verifyOwnLogs(spaces!.personal, relayFor(spaces!.personal));
         downloaded = true;
       } catch (error) {
         allIndexes = true;

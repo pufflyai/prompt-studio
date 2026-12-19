@@ -46,6 +46,8 @@ test("a refusal freezes sibling writers across restarts but keeps verified priva
     expect(createLegacyBridge({ ...config, accountId: "other" }, root).upgraded()).toBe(false);
     expect(createLegacyBridge({ ...config, workbenchId: "other" }, root).upgraded()).toBe(false);
     await open().document("user", "doc_0123456789abcdef").complete(7);
+    await open().document("user", "doc_0123456789abcdef").complete(7);
+    await expect(open().document("user", "doc_0123456789abcdef").complete(0)).rejects.toThrow("Frozen head changed");
     expect(await open().head("user", "doc_0123456789abcdef")).toBe(7);
     expect(await open().head(null, "doc_0123456789abcdef")).toBeUndefined();
     expect(await open().head("other", "doc_0123456789abcdef")).toBeUndefined();

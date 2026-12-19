@@ -95,6 +95,7 @@ export const syncErrorSchema = z.discriminatedUnion("error", [
       "unauthorized",
       "forbidden",
       "not-found",
+      "document-retired",
       "project-retired",
       "project-upgraded",
       "method-not-allowed",

@@ -327,12 +327,16 @@ test("returning peers keep their copy on text ancestry, local-only or pending id
     expect(local.pendingCount()).toBe(2);
     expect(local.store.get("document")?.val.body).toBe("my edit");
   }
-  expect(local.tryAdoptConvertedPeer({ ...state, records: base })).toBe(true);
+  const additional = { ...base[0], id: "extra" };
+  const tombstone = { ...base[0], id: "retired", deleted: true, val: {}, texts: {} };
+  expect(local.tryAdoptConvertedPeer({ ...state, records: [...base, additional, tombstone] })).toBe(true);
   await local.store.durable();
   const dir = local.store.opts.dir!;
   local.store.close();
   const reopened = make("A", dir);
   expect(reopened.meta()).toMatchObject({ joined: true, legacy: null, manifest: "peer" });
   expect(reopened.store.get("document")?.val.body).toBe("my edit");
+  expect(reopened.store.get("extra")?.val.body).toBe("same");
+  expect(reopened.store.get("retired")?.deleted).toBe(true);
   expect(reopened.store.pending().map((entry) => entry.save.base)).toEqual([0, 0]);
 });

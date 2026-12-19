@@ -141,7 +141,8 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
   };
 };
 
-// A peer can found from the same v1 snapshot. Compare canonical values, never optimistic
+// A peer may also have records absent here. These are safe to import if no local row (including
+// a pending create) occupies their address. Compare canonical values, never optimistic
 // values or device-local positions. A matching rendered string alone cannot prove Yjs ancestry.
 export const matchesConvertedBase = (store: StoreReadView, input: Adoption) => {
   const meta = store.meta();

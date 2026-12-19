@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolvePstdioStatePath } from "pstdio-paths";
 import type { RelayWorkbench } from "./runtime";
@@ -59,7 +59,11 @@ export const createLegacyBridge = (project: Project, root = resolvePstdioStatePa
           const temp = `${target}.${crypto.randomUUID()}.tmp`;
           try {
             await writeFile(temp, JSON.stringify({ spaceOwner, documentId, head: sequence }), { mode: 0o600 });
-            await rename(temp, target);
+            // Install once without replacing a receipt from another reader or a previous run.
+            await link(temp, target).catch(async (error: NodeJS.ErrnoException) => {
+              if (error.code !== "EEXIST") throw error;
+              if ((await head(spaceOwner, documentId)) !== sequence) throw new Error("Frozen head changed");
+            });
             saved = sequence;
           } finally {
             await rm(temp, { force: true });

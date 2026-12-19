@@ -106,6 +106,7 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
     namespace,
     streams,
     logs: deps.extensionStorageService.logs,
+    files: deps.personalHistoryService.logs,
     upgraded: legacyBridge(config).upgraded,
   };
 };
