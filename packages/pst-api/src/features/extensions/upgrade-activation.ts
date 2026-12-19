@@ -136,15 +136,23 @@ export const completeUpgradeActivation = async (
     workspaceRefresh: needsWorkspaceRefresh,
   };
   await writeRecord(deps, projectId, current.instance.id, pending);
-  let snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
-  for (let attempt = 1; !isUpgradeActivated(snapshot, current) && attempt < ACTIVATION_ATTEMPTS; attempt++) {
+  const settle = () =>
+    deps.extensionRuntimeCatalog.ensureReady(projectId).catch((error: unknown) => {
+      if (error instanceof ExtensionRuntimeLoadFailedError) return error;
+      throw error;
+    });
+  let ready = await settle();
+  const activated = () => !(ready instanceof Error) && isUpgradeActivated(ready, current);
+  for (let attempt = 1; !activated() && attempt < ACTIVATION_ATTEMPTS; attempt++) {
     await Bun.sleep(ACTIVATION_RETRY_MS);
-    snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
+    ready = await settle();
   }
-  if (!isUpgradeActivated(snapshot, current))
+  if (ready instanceof Error) throw ready;
+  if (!isUpgradeActivated(ready, current))
     throw new ExtensionRuntimeLoadFailedError(
       projectId,
-      new Error(snapshot.stale?.message ?? "The requested source was not published."),
+      deps.extensionRuntimeCatalog.latestLoadError(projectId) ??
+        new Error(ready.stale?.message ?? "The requested source was not published."),
     );
 
   const clearRecord = async () => {

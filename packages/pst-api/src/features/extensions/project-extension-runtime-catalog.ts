@@ -159,6 +159,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     state.executions.replaceBackends(loaded.retainBackends());
     state.current = snapshot;
     state.staleView = null;
+    state.latestLoadError = undefined;
     state.loadedRevision = context.startRevision;
     state.loadedContributionRevision = context.startContributionRevision;
     state.loadedEnablementRevision = context.startEnablementRevision;
@@ -322,6 +323,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       return state?.loading && state.sampledHealth.has(path) ? [{ message: state.sampledHealth.get(path) }] : [];
     },
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
+    latestLoadError: (projectId: string) => states.get(projectId)?.latestLoadError,
     getSourcesRuntime: sources.loadRuntime,
     getSourceWebview: sources.readWebview,
     ...createProjectRuntimeActivation(ensureReady),

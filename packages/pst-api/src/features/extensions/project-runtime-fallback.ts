@@ -65,6 +65,7 @@ export const resolveRuntimeReadFailure = async (
   listEnabledSources: ListEnabled,
 ) => {
   if (error instanceof ExtensionRuntimeProjectMissingError) throw error;
+  state.latestLoadError = error;
   const healthy = state.current;
   if (!healthy || state.indexesUntrusted) throw new ExtensionRuntimeLoadFailedError(projectId, error);
 

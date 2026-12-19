@@ -68,6 +68,25 @@ test("a hung non-streaming command does not block later index replacement", asyn
   (await executions.pauseInstallation())();
 });
 
+test("a command retired by a reload that failed cannot start nested work", async () => {
+  const { executions, read } = runtime();
+  const began = Promise.withResolvers<void>();
+  const retired = Promise.withResolvers<void>();
+  const nested = Promise.withResolvers<unknown[]>();
+  void runWithRuntimeSnapshot(read, {}, async (snapshot) => {
+    began.resolve();
+    await retired.promise;
+    const guard = runtimeInvocationGuard(snapshot);
+    const calls = [guard(undefined, async () => "selected"), runWithRuntimeSnapshot(read, {}, async () => "read")];
+    nested.resolve(await Promise.all(calls.map((call) => call.catch((error: unknown) => error))));
+  }).catch(() => {});
+  await began.promise;
+  // The replacement failed: installation resumes and the old snapshot stays current.
+  (await executions.pauseInstallation())();
+  retired.resolve();
+  for (const outcome of await nested.promise) expect(outcome).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+});
+
 test("an aborted caller signal releases its execution", async () => {
   const { executions, read } = runtime();
   const began = Promise.withResolvers<void>();

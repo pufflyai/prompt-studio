@@ -16,6 +16,8 @@ export type ProjectState = {
   current: ProjectExtensionRuntimeSnapshot | null;
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
+  /** The newest whole-load failure since the last publish. The stale view keeps its first failure for admission. */
+  latestLoadError?: unknown;
   loading: Promise<ProjectExtensionRuntimeSnapshot> | null;
   loadStartedAt?: number;
   /** Source paths from the last read of enabled sources; drives reverse lookup. */

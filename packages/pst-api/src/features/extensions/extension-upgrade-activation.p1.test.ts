@@ -6,7 +6,10 @@ import { expectRejection } from "../../test-utils/expect-rejection";
 import type { ExtensionsRouteDeps } from "./deps";
 import { buildExtensionWebview } from "./extension-webview-builder";
 import { installExtensionSource } from "./install-extension-source";
-import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import {
+  ExtensionRuntimeLoadFailedError,
+  type ProjectExtensionRuntimeSnapshot,
+} from "./project-extension-runtime-snapshot";
 import { writeExtension } from "./test-utils/webview-build-fixture";
 import { completeUpgradeActivation, prepareUpgradeActivation } from "./upgrade-activation";
 
@@ -47,7 +50,7 @@ test("a failed webview activation preserves the previous extension and its worki
   expect(await readFile(join(installed.targetPath, "src/main.tsx"), "utf8")).toBe(previous);
 });
 
-test("an upgrade activates once a reload that was still replacing indexes publishes", async () => {
+const upgradeTarget = () => {
   const installedSource = {
     id: "source-2",
     extension_id: "pstdio.lab",
@@ -57,22 +60,23 @@ test("an upgrade activates once a reload that was still replacing indexes publis
     version: "2.0.0",
   };
   const current = { instance: { id: "instance", enabled: true }, installedSource };
-  const snapshot = (version: string, stale: ProjectExtensionRuntimeSnapshot["stale"]) =>
+  const snapshot = (version: string, message?: string) =>
     ({
-      stale,
+      stale: message ? { code: "extension_runtime_load_failed", message } : null,
       enabledSources: [current],
       runtime: {
         diagnostics: [],
         extensions: [{ id: "pstdio.lab", sourcePath: "/extensions/pstdio-lab/extension.ts", version }],
       },
     }) as unknown as ProjectExtensionRuntimeSnapshot;
-  const reloads = [
-    snapshot("1.0.0", {
-      code: "extension_runtime_load_failed",
-      message: "Extension index replacement is in progress.",
-    }),
-    snapshot("2.0.0", null),
-  ];
+  return { current: current as never, snapshot };
+};
+
+const activate = async (
+  current: never,
+  ensureReady: () => Promise<ProjectExtensionRuntimeSnapshot>,
+  latestLoadError: () => unknown = () => undefined,
+) => {
   const preferences = new Map<string, unknown>();
   const deps = {
     preferencesDBService: {
@@ -80,12 +84,39 @@ test("an upgrade activates once a reload that was still replacing indexes publis
       set: async ({ key, value }: { key: string; value: unknown }) => void preferences.set(key, value),
       remove: async ({ key }: { key: string }) => void preferences.delete(key),
     },
-    extensionRuntimeCatalog: { ensureReady: async () => reloads.shift() ?? snapshot("2.0.0", null) },
+    extensionRuntimeCatalog: { ensureReady, latestLoadError },
   } as unknown as ExtensionsRouteDeps;
-  const operation = await prepareUpgradeActivation(deps, "project", current as never);
+  const operation = await prepareUpgradeActivation(deps, "project", current);
+  await completeUpgradeActivation(deps, "project", current, operation, false);
+  return preferences;
+};
 
-  await completeUpgradeActivation(deps, "project", current as never, operation, false);
-
+test("an upgrade activates once a reload that was still replacing indexes publishes", async () => {
+  const { current, snapshot } = upgradeTarget();
+  const reloads = [snapshot("1.0.0", "Extension index replacement is in progress."), snapshot("2.0.0")];
+  const preferences = await activate(current, async () => reloads.shift() ?? snapshot("2.0.0"));
   expect(reloads).toHaveLength(0);
   expect(preferences.size).toBe(0);
+});
+
+test("an upgrade retries a reload that failed without a previous runtime", async () => {
+  const { current, snapshot } = upgradeTarget();
+  let loads = 0;
+  const preferences = await activate(current, async () => {
+    if (++loads === 1) throw new ExtensionRuntimeLoadFailedError("project", new Error("Source still preparing."));
+    return snapshot("2.0.0");
+  });
+  expect(loads).toBe(2);
+  expect(preferences.size).toBe(0);
+});
+
+test("a failed upgrade reports the newest load error, not the first stale view", async () => {
+  const { current, snapshot } = upgradeTarget();
+  const failure = await activate(
+    current,
+    async () => snapshot("1.0.0", "First load failure."),
+    () => new Error("Newest load failure."),
+  ).catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(ExtensionRuntimeLoadFailedError);
+  expect(((failure as Error).cause as Error).message).toBe("Newest load failure.");
 });

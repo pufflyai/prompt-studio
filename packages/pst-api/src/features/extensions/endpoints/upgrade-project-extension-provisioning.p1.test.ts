@@ -116,6 +116,7 @@ const requestUpgrade = async (input: {
       },
       extensionRuntimeCatalog: {
         readPublishedSnapshot: () => null,
+        latestLoadError: () => undefined,
         invalidate: () => {},
         ensureReady: async () => {
           readinessChecks++;

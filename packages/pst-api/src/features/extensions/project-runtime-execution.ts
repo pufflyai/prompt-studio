@@ -17,6 +17,7 @@ type Execution = {
   backends?: BackendLease;
   snapshot: Snapshot;
   active: boolean;
+  retired: boolean;
   streaming: boolean;
   identity: ExecutionIdentity;
   startedAt: number;
@@ -26,6 +27,12 @@ type Execution = {
 
 const currentExecution = new AsyncLocalStorage<Execution>();
 const INDEX_DRAIN_MS = 3_000;
+
+// A retired handler keeps running until it notices its signal. Nothing it starts is admitted,
+// even when the reload that retired it failed and its snapshot is still current.
+const refuseRetiredCaller = (snapshot: Snapshot) => {
+  if (currentExecution.getStore()?.retired) throw new ExtensionRuntimeGenerationStaleError(snapshot.project.id);
+};
 
 const describeExecution = ({ identity, snapshot, startedAt }: Execution, now: number) => ({
   command_id: identity.commandId,
@@ -102,6 +109,7 @@ export const createProjectRuntimeExecutions = () => {
         identity: inherited && !identity.commandId ? parent.identity : identity,
         startedAt: performance.now(),
         active: true,
+        retired: false,
         backends,
       };
       active.add(execution);
@@ -120,6 +128,7 @@ export const createProjectRuntimeExecutions = () => {
         if (!active.size) drained?.();
       };
       const retired = () => {
+        execution.retired = true;
         release();
         cancelled.reject(generationSignal.reason);
       };
@@ -174,6 +183,7 @@ export const runWithRuntimeSnapshot = async <T>(
     signal?.throwIfAborted();
     const admission = admissions.get(snapshot);
     if (!admission) return invoke(snapshot, signal);
+    refuseRetiredCaller(snapshot);
     const inherited = admission.executions.inheritedSnapshot(snapshot.project.id) === snapshot;
     if (!inherited && !admission.current()) continue;
     const lease = admission.executions.start(snapshot, signal, execution);
@@ -189,6 +199,7 @@ export const runWithSelectedRuntimeSnapshot = async <T>(
 ) => {
   const admission = admissions.get(snapshot);
   if (!admission) return invoke(signal);
+  refuseRetiredCaller(snapshot);
   const inherited = admission.executions.inheritedSnapshot(snapshot.project.id) === snapshot;
   const lease = (inherited || admission.current()) && admission.executions.start(snapshot, signal, identity);
   if (!lease) throw new ExtensionRuntimeGenerationStaleError(snapshot.project.id);
