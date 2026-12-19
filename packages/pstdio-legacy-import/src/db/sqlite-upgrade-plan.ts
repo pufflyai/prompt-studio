@@ -1,0 +1,62 @@
+import { createHash, randomUUID } from "node:crypto";
+import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { createDb } from "./open-database";
+import { flushDirectory } from "./pglite-home-recovery";
+import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
+import { changedUpgradeUnits, readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
+
+type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
+const checksum = (inventory: Inventory) => createHash("sha256").update(JSON.stringify(inventory)).digest("hex");
+const baseline = async (path: string, source: string, inventory: Inventory): Promise<Inventory> => {
+  const exists = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  if (exists) {
+    if (!exists.isFile()) throw new Error("Invalid SQLite upgrade plan");
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    if (
+      saved?.format !== 1 ||
+      saved.source !== source ||
+      !saved.inventory ||
+      saved.checksum !== checksum(saved.inventory)
+    )
+      throw new Error("SQLite upgrade plan is damaged or belongs to a different source");
+    return saved.inventory;
+  }
+  const temporary = `${path}.${randomUUID()}`;
+  const file = await open(temporary, "wx", 0o600);
+  try {
+    try {
+      await file.writeFile(JSON.stringify({ format: 1, source, inventory, checksum: checksum(inventory) }));
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(temporary, path);
+    await flushDirectory(dirname(path));
+  } finally {
+    await rm(temporary, { force: true });
+  }
+  return inventory;
+};
+
+// This step only inventories the private database. Staging and verifying external assets,
+// semantic conversion and publishing the engine marker are separate steps. Never replace
+// the original baseline before every changed unit has had its cursor reset.
+export const planSqliteUpgrade = (input: Parameters<typeof withSqliteUpgradeClone>[0]) =>
+  withSqliteUpgradeClone(input, async ({ path, backup }) => {
+    const folder = join(input.home, "upgrade");
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    if (!(await lstat(folder)).isDirectory()) throw new Error("Invalid SQLite upgrade plan directory");
+    await flushDirectory(input.home);
+    const source = `${input.startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
+    const clone = await createDb({ path });
+    try {
+      const inventory = await readSqliteUpgradeInventory(clone.pglite);
+      const original = await baseline(join(folder, "plan.json"), source, inventory);
+      return { inventory, changed: changedUpgradeUnits(original, inventory) };
+    } finally {
+      await clone.close();
+    }
+  });
