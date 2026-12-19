@@ -4,7 +4,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
-import { encodeGatewayFrame } from "./gateway-protocol";
+
 import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import {
@@ -74,6 +74,15 @@ const setup = async (value?: Connection, previousRun = automationRun("terminal",
       },
     },
   });
+  ctx.commands.execute = (async (ref, input) => {
+    if (ref.id !== "inspect") throw new Error("Unexpected command");
+    const result = await ctx.process.run({
+      command: ["inspect", (input?.params as { channelId: string }).channelId],
+      envFromHost: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"],
+    });
+    if (result.exitCode !== 0) throw new Error("Could not verify Slack.");
+    return { ok: true, status: "success", value: JSON.parse(result.stdout) };
+  }) as typeof ctx.commands.execute;
   return { ctx, storage, runs };
 };
 
@@ -329,31 +338,15 @@ for (const replacement of [null, { deviceId: "other" }, { workspaceId: "other" }
   test(`an exiting gateway reports offline only for its own worker, replacement ${JSON.stringify(replacement)}`, async () => {
     const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
     ctx.source = "automation";
-    const stopped = Promise.withResolvers<void>();
-    const exit = { code: 0, signal: null };
-    ctx.process.spawn = (input) => {
-      expect(input.lifetime).toBe("call");
-      return {
-        id: "fake-gateway",
-        started: Promise.resolve(),
-        exited: Promise.resolve(exit),
-        treeExited: stopped.promise,
-        async *events() {
-          yield {
-            type: "stdout",
-            data: encodeGatewayFrame({ version: 1, teamId: "T123", generation: 1, health: "verified" }),
-          };
-        },
-        async kill() {
-          const { record, value } = await readConnection(storage);
-          expect(value?.health).toBe("verified");
-          if (replacement && value) await writeConnection(storage, record, { ...value, ...replacement });
-          stopped.resolve();
-        },
-        write: async () => {},
-        end: async () => {},
-      };
-    };
+    mockWorker(ctx, async (operation) => {
+      if (operation === "start") return "verified";
+      if (operation === "status") {
+        const { record, value } = await readConnection(storage);
+        expect(value?.health).toBe("verified");
+        if (replacement && value) await writeConnection(storage, record, { ...value, ...replacement });
+      }
+      return "offline";
+    });
     await connectionCommands.supervise.run(ctx, { generation: 1 });
     expect((await readConnection(storage)).value?.health).toBe(replacement ? "verified" : "offline");
   });
@@ -392,20 +385,10 @@ test("a worker on another device cannot change the assigned connection", async (
 test.each([
   ["process_environment_unavailable", "credential_unavailable"],
   ["process_target_unavailable", "workspace_unavailable"],
-] as const)("a %s start failure reports %s and stays paused", async (code, health) => {
+] as const)("a %s start failure reports %s and stays paused", async (_code, health) => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
-  const exit = { code: null, signal: null };
-  ctx.process.spawn = () => ({
-    id: "fake-gateway",
-    started: Promise.reject(Object.assign(new Error("Fixture startup was refused."), { code })),
-    exited: Promise.resolve(exit),
-    treeExited: Promise.resolve(),
-    events: async function* () {},
-    kill: async () => {},
-    write: async () => {},
-    end: async () => {},
-  });
+  mockWorker(ctx, async () => health);
   await connectionCommands.supervise.run(ctx, { generation: 1 });
   if (health === "workspace_unavailable") ctx.workspaces.getDefault = async () => null;
   await connectionCommands.reconcile.run(ctx, {});
@@ -572,4 +555,75 @@ test("unreadable setup records leave the connection status and disconnect contro
   expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
     expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
   );
+});
+
+function mockWorker(ctx: Awaited<ReturnType<typeof setup>>["ctx"], state: (operation: string) => Promise<string>) {
+  ctx.invocation = {
+    ...ctx.invocation,
+    authority: {
+      version: 1,
+      projectId: ctx.projectId,
+      deviceId: baseConnection.deviceId,
+      subject: {
+        kind: "automation",
+        deviceId: baseConnection.deviceId,
+        runId: "terminal",
+        commandRef: "pstdio.channels.command.supervise",
+      },
+    },
+  };
+  ctx.extensions = {
+    list: async () =>
+      ({
+        extensions: [
+          { extensionId: "pstdio.channel-slack", enabled: true, status: "loaded", instanceUpdatedAt: "now" },
+        ],
+      }) as never,
+    install: async () => {},
+  };
+  ctx.commands.discover = async () =>
+    [
+      { extensionId: "pstdio.channel-slack", command: { extensionId: "pstdio.channel-slack", id: "description" } },
+    ] as never;
+  ctx.commands.execute = (async (_ref, input) => ({
+    ok: true,
+    status: "success",
+    value: {
+      account: "T123",
+      appId: "send-only",
+      features: [],
+      workerId: "gateway",
+      health: await state((input?.params as { request: { operation: string } }).request.operation),
+    },
+  })) as typeof ctx.commands.execute;
+}
+
+test.each([
+  true,
+  false,
+])("restart after a lost gateway preserves permission only while installed (%s)", async (installed) => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  mockWorker(ctx, async (operation) => (operation === "start" ? "verified" : "offline"));
+  if (!installed) ctx.extensions!.list = async () => ({ extensions: [] }) as never;
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  expect((await readConnection(storage)).value?.health).toBe(installed ? "offline" : "provider_unavailable");
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value?.deliveryGeneration).toBe(installed ? 1 : 2);
+});
+
+test("re-enabling between workers fences pre-disable and legacy work without replacing the source", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    generation: 2,
+    deliveryGeneration: 1,
+    installation: "old",
+    health: "queued",
+  });
+  ctx.source = "automation";
+  mockWorker(ctx, async (operation) => (operation === "start" ? "verified" : "offline"));
+  await connectionCommands.supervise.run(ctx, { generation: 2 });
+  const current = (await readConnection(storage)).value!;
+  expect(current).toMatchObject({ legacyRevoked: true, deliveryGeneration: 2, health: "offline" });
+  expect(current.installation).not.toBe("old");
 });

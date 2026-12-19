@@ -104,5 +104,12 @@
   "destinations.aliasHelp": "Utilisez des minuscules, des chiffres et des traits d’union.",
   "destinations.channel": "Identifiant du canal Slack",
   "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer.",
-  "settings.sourcesUnavailable": "Impossible de charger les sources Slack. Rouvrez les paramètres Slack pour réessayer."
+  "settings.sourcesUnavailable": "Impossible de charger les sources Slack. Rouvrez les paramètres Slack pour réessayer.",
+  "providers.unavailable": "Installez et activez une extension Slack pour Channels compatible.",
+  "providers.permit": "Confirmer l’autorisation d’envoi",
+  "providers.connect": "Connecter un fournisseur de canaux",
+  "providers.source": "Enregistrer une source de canal",
+  "providers.query": "Lire les paramètres des canaux",
+  "providers.apply": "Appliquer les paramètres des canaux",
+  "providers.receive": "Recevoir un message de canal"
 }

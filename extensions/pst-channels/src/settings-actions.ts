@@ -1,31 +1,8 @@
-import {
-  type ControlsQueryResult,
-  type ExtensionContextBase,
-  l10n,
-  type ViewToolbarAction,
-} from "@pstdio/sdk/extensions";
+import { type ControlsQueryResult, type ExtensionContextBase, l10n } from "@pstdio/sdk/extensions";
 import { currentSource } from "./bindings";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
-import { channelInput, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
-
-export const settingsActions = [
-  {
-    id: "add-source",
-    label: l10n("sources.add", "Add source"),
-    command: saveSource.ref,
-    input: { channel: channelInput, ...sourceInput },
-    submitLabel: "Add source",
-  },
-  {
-    id: "edit-source",
-    label: l10n("sources.edit", "Edit source"),
-    command: saveSource.ref,
-    input: sourceInput,
-    submitLabel: "Save changes",
-  },
-  { id: "remove-source", label: removeSource.title, command: removeSource.ref },
-] satisfies ViewToolbarAction[];
+import { sourceSnapshot } from "./target-options";
 
 type ActionBinding = { id: string; groupId?: string; params: Record<string, unknown> };
 type Translate = (label: ReturnType<typeof l10n>) => string;

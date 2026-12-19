@@ -80,7 +80,7 @@ async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision
     expected !== undefined ? expected !== revision : !(await legacySourceMatches(storage, binding, delivery.createdAt))
   )
     return;
-  const { value: connection } = await readConnection(storage);
+  const { value: connection } = await readConnection(storage, binding.teamId);
   if (
     connection?.desired &&
     connection.teamId === binding.teamId &&

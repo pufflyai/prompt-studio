@@ -1,0 +1,265 @@
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import type { Operation } from "./contracts";
+import {
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  maxSlackFileBytes,
+  type PostResult,
+  type SlackFileResult,
+  type SlackTarget,
+} from "./delivery";
+import type { Inbound } from "./inbound-store";
+import { outboundWorker } from "./outbound";
+import {
+  accountOf,
+  conversationOf,
+  describeConnection,
+  installation,
+  installed,
+  opaque,
+  providerOf,
+  slack,
+  worker,
+} from "./providers";
+import type { Connection, Health } from "./store";
+
+const addressConversation = (target: SlackTarget) => conversationOf(target.channelId);
+type Permit = () => Promise<DeliveryAuthorization>;
+const permits = new Map<string, { run: string; project: string; check: Permit }>();
+export const permit = defineCommand({
+  id: "permit-v1",
+  title: l10n("providers.permit", "Confirm delivery permission"),
+  params: { id: params.text({ required: true }) },
+  async run(ctx, { id }) {
+    const caller = worker(ctx, "pstdio.channels.command.supervise");
+    const pending = permits.get(id);
+    if (ctx.signal.aborted || !pending || pending.project !== ctx.projectId || pending.run !== caller.runId)
+      return false;
+    permits.delete(id);
+    return pending.check();
+  },
+});
+
+export function postResult(value: unknown): PostResult {
+  if (value && typeof value === "object" && "kind" in value) {
+    switch (value.kind) {
+      case "delivered":
+        if ("messageId" in value && opaque(value.messageId)) return { kind: "delivered", messageId: value.messageId };
+        break;
+      case "accessDenied":
+      case "authorizationPending":
+      case "rejected":
+        return { kind: value.kind };
+      case "rateLimited":
+        if (
+          "retryAfterMs" in value &&
+          typeof value.retryAfterMs === "number" &&
+          Number.isSafeInteger(value.retryAfterMs) &&
+          value.retryAfterMs >= 0
+        )
+          return { kind: "rateLimited", retryAfterMs: value.retryAfterMs };
+    }
+  }
+  return { kind: "uncertain" };
+}
+
+function fileResult(result: object & { kind: unknown }, maxBytes?: number): SlackFileResult {
+  if (
+    result.kind === "file" &&
+    "size" in result &&
+    typeof result.size === "number" &&
+    Number.isSafeInteger(result.size) &&
+    result.size >= 0 &&
+    result.size <= (maxBytes ?? Number.MAX_SAFE_INTEGER) &&
+    "name" in result &&
+    opaque(result.name) &&
+    "mimeType" in result &&
+    (result.mimeType === null || typeof result.mimeType === "string")
+  ) {
+    const data =
+      "data" in result && typeof result.data === "string" && maxBytes !== undefined && maxBytes <= maxSlackFileBytes
+        ? Buffer.from(result.data, "base64")
+        : undefined;
+    if (maxBytes !== undefined && data?.length !== result.size) return { kind: "unavailable" };
+    return { kind: "file", name: result.name, mimeType: result.mimeType, size: result.size, data };
+  }
+  if (result.kind === "unavailable" && "reason" in result && result.reason === "missing_scope")
+    return { kind: "unavailable", reason: "missing_scope" };
+  return { kind: "unavailable" };
+}
+export const providerTransport = (
+  ctx: CommandContext,
+  running: Connection,
+  api: Awaited<ReturnType<typeof describeConnection>>,
+) => {
+  const { features } = api.info;
+  const send = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
+    if (target.teamId !== running.teamId || target.generation !== running.generation)
+      throw new Error("Stale provider request.");
+    const id = crypto.randomUUID();
+    const address = {
+      account: accountOf(target.teamId),
+      conversation: conversationOf(target.channelId),
+      thread: running.threads === false ? undefined : target.threadTs,
+    };
+    const request = { id, address, generation: running.generation, botUserId: target.botUserId, ...payload };
+    if (authorize && running.runId) permits.set(id, { run: running.runId, project: ctx.projectId, check: authorize });
+    try {
+      const outcome = await ctx.commands.execute(api.write, { params: { request } });
+      return outcome.ok ? outcome.value : undefined;
+    } finally {
+      permits.delete(id);
+    }
+  };
+  const write = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
+    if (
+      target.threadTs &&
+      !features.includes("threads") &&
+      (running.threads !== false || target.threadTs !== addressConversation(target))
+    )
+      return { kind: "accessDenied" } as const;
+    if (authorize) {
+      const allowed = await authorize();
+      if (allowed !== true) return { kind: allowed === false ? "accessDenied" : "authorizationPending" } as const;
+    }
+    return postResult(await send(target, payload, authorize));
+  };
+  const transport: DeliveryTransport = {
+    post: ({ target, text, authorize, independent, deliveryId, sourceRevision }) =>
+      write(target, { operation: "post", text, independent, deliveryId, sourceRevision }, authorize),
+  };
+  if (features.includes("stream"))
+    transport.stream = ({ target, action, authorize }) => write(target, { operation: "stream", action }, authorize);
+  if (features.includes("audience") || providerOf(running.teamId) === slack) {
+    transport.audience = async (target) => {
+      const result = await send(target, { operation: "audience" });
+      return typeof result === "boolean" ? result : "pending";
+    };
+  }
+  if (features.includes("files")) {
+    transport.slackFile = async ({ target, eventId, fileId, maxBytes, authorize }) => {
+      const result = await send(target, { operation: "file", eventId, fileId, maxBytes }, authorize);
+      if (!result || typeof result !== "object" || !("kind" in result)) return { kind: "retry" };
+      if (result.kind === "rateLimited") {
+        const parsed = postResult(result);
+        if (parsed.kind === "rateLimited") return parsed;
+      }
+      if (result.kind === "retry") return { kind: "retry" };
+      return fileResult(result, maxBytes);
+    };
+  }
+  const workingIds = new Set<string>();
+  let restoring = true;
+  let tail = Promise.resolve();
+  const status = (
+    operation: "startWorking" | "restoreOwner" | "stopWorking" | "clearReaction" | "statusReady",
+    inbound?: Inbound,
+    posted?: boolean,
+  ) => {
+    const event = inbound && {
+      id: inbound.id,
+      teamId: inbound.teamId,
+      channelId: inbound.channelId,
+      threadTs: inbound.threadTs,
+      messageTs: inbound.messageTs,
+      botUserId: inbound.botUserId,
+    };
+    const target = { teamId: running.teamId, generation: running.generation, channelId: event?.channelId ?? "" };
+    tail = tail
+      .then(async () => {
+        if (operation === "statusReady") await send(target, { operation });
+        else if (event) await send(target, { operation, event, posted });
+      })
+      .catch(() => ctx.logger.warn("Provider status unavailable."));
+  };
+  const callbacks = features.includes("working")
+    ? {
+        workingIds,
+        restoring: () => restoring,
+        statusReady() {
+          if (restoring) status("statusReady");
+          restoring = false;
+        },
+        startWorking(event: Inbound) {
+          workingIds.add(event.id);
+          status("startWorking", event);
+        },
+        restoreOwner(event: Inbound) {
+          workingIds.add(event.id);
+          status("restoreOwner", event);
+        },
+        stopWorking(event: Inbound, posted?: boolean) {
+          workingIds.delete(event.id);
+          status("stopWorking", event, posted);
+        },
+        clearReaction(event: Inbound) {
+          status("clearReaction", event);
+        },
+      }
+    : {};
+  return { transport, callbacks };
+};
+
+export const runProvider = async (
+  ctx: CommandContext,
+  running: Connection,
+  report: (health: Health, workerId?: string, installation?: string) => Promise<Connection | undefined>,
+) => {
+  const subject = worker(ctx, "pstdio.channels.command.supervise");
+  if (subject.runId !== running.runId || subject.deviceId !== running.deviceId) return;
+  let health: Health = "offline";
+  try {
+    if (!(await installation(ctx, providerOf(running.teamId)))) {
+      health = "provider_unavailable";
+      return;
+    }
+    let api = await describeConnection(ctx, running, "start");
+    const deadline = Date.now() + 45000;
+    while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
+      await Bun.sleep(500);
+      api = await describeConnection(ctx, running, "start");
+    }
+    const { workerId, health: state } = api.info;
+    if (state !== "verified") {
+      if (
+        state === "credential_unavailable" ||
+        state === "wrong_workspace" ||
+        state === "workspace_unavailable" ||
+        state === "offline"
+      )
+        health = state;
+      return;
+    }
+    health = "offline";
+    const revision = await installation(ctx, providerOf(running.teamId));
+    if (!revision) {
+      health = "provider_unavailable";
+      return;
+    }
+    const verified = await report("verified", workerId, revision);
+    if (!verified) return;
+    running = verified;
+    const { transport, callbacks } = providerTransport(ctx, running, api);
+    let nextHeartbeat = 0;
+    let stopped = false;
+    const active = async (idle = false) => {
+      if (stopped) return false;
+      if (idle && Date.now() < nextHeartbeat) return true;
+      nextHeartbeat = Date.now() + 15000;
+      const current = await describeConnection(ctx, running, "status").catch(() => null);
+      if (!(await installed(ctx, providerOf(running.teamId), revision))) {
+        stopped = true;
+        health = "provider_unavailable";
+        return false;
+      }
+      stopped = current?.info.health !== "verified" || current.info.workerId !== workerId;
+      return !stopped;
+    };
+    await outboundWorker({ ...ctx, ...callbacks }, running, transport, ctx.signal, active);
+  } catch {
+    ctx.logger.warn("Channel provider unavailable.");
+  } finally {
+    if (!ctx.signal.aborted) await report(health);
+    await describeConnection(ctx, running, "stop").catch(() => undefined);
+  }
+};

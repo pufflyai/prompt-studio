@@ -1,0 +1,21 @@
+# Slack for Channels
+
+Install this extension alongside [Channels](../pst-channels/README.md). One Slack installation handles every Slack source in the project. Open **Settings → Channels → Slack** to connect. Tokens belong to this extension and stay in the host credential manager. Channels retains the routes, member lists, sessions and delivery receipts.
+
+When upgrading from bundled Slack, follow the [Channels upgrade steps](../pst-channels/README.md#install) and keep the original workspace and app. Grant `files:read` for attachments. The Slack gateway keeps the private download URL and bot token on the assigned device.
+
+## Provider commands
+
+Use the public [v1 references](../pst-channels/src/contracts.ts). Implement both commands on one extension. Each takes a JSON object in `request`. Channels discovers the installed commands by contract and pins the extension ID. A new provider can support plain replies without Slack’s optional features.
+
+- `provider.describe.v1` returns the verified account, app ID, worker run ID, health and features. For non-Slack providers, answer `inspect` for owner setup. Handle `start`, `status` and `stop` only from verified `pstdio.channels.command.supervise` automation. Check the project, device, account, app, workspace and generation. Start one automation named `gateway` per connection. Return `starting` until ready and `verified` while connected.
+- From that gateway call `pstdio.channels.command.receive-v1` with account, appId, generation, conversation, thread (required for threaded providers, omitted otherwise), eventId, sender, mentioned and text. Wait for a durable `persisted` receipt or `ignored` refusal before acknowledging the service. Retry an unavailable intake with the original IDs. Supply file references only, never tokens or download URLs. The Slack gateway checks and normalizes its service frames before this call.
+- `provider.deliver.v1` receives a post with address, generation, deliveryId, text and a one-use check ID. Verify the Channels worker and audience, then call `pstdio.channels.command.permit-v1` with that ID immediately before writing. Require a true result. Return a delivered message ID, rejection, rate limit with retryAfterMs or uncertainty. An interrupted write stays uncertain. A provider without the `threads` feature receives only the saved conversation.
+- Owners use **Connect a channel provider** and **Save a channel source** from the desktop command palette on Channels for another service. Use the exact provider ID, conversation and a comma-separated member list or explicit allowEveryone. Select one harness, session or Supervisor. The same saved alias works with `pst pstdio.channels send`.
+- For independently assigned devices, register a minute schedule on the provider with `deviceRecordKey` pointing to its own account record containing `deviceId`. Have it call `pstdio.channels.command.reconcile`. Channels checks each assignment before attempting recovery. The existing Slack assignment keeps its Channels schedule.
+- Advertise `audience` to recheck access before admission and `files` to handle the `file` operation. Send an array of opaque file IDs and optional names in `files`. Return file metadata first, then base64 data only when the request includes a byte limit. Check membership before access. Only threaded providers can receive routine alerts. Use the delivered receipt ID as the thread ID for answers.
+- Supervisor receives an explicit version 2 address for other providers. The provider, account, conversation and thread must agree with the stored routing keys. Legacy Slack mappings retain version 1. Conditional live steering requires a host with `steerIfRequestId` support.
+
+File reads include the original `eventId`. Scope each file ID to that event and the supplied address. Check the audience on every read. Channels checks source permission again before requesting bytes. Return `retry` for temporary metadata or download failures, including HTTP 408 and server errors. Return `rateLimited` with `retryAfterMs` when the service asks for a delay. Channels handles both within five attempts and reports the reason if retrieval fails.
+
+Routine replies require a Supervisor that advertises conditional steering, so an older version cannot join another routine turn.

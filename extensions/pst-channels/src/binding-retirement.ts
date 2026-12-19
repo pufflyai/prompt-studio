@@ -24,7 +24,7 @@ export const retireBinding = defineCommand({
       (await ctx.automation.get(identity.subject.runId))?.status !== "running"
     )
       throw unavailable();
-    const { value: connection } = await readConnection(ctx.storage);
+    const { value: connection } = await readConnection(ctx.storage, channelId);
     const { record: bindingRecord, value: binding } = await readBinding(ctx.storage, channelId);
     if (connection?.deviceId !== identity.deviceId || binding?.generation !== generation) throw unavailable();
 

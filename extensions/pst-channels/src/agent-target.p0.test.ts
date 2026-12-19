@@ -116,3 +116,43 @@ test("Supervisor requests carry attachment refs only for new work with files", a
   ]);
   expect(params[1]).not.toHaveProperty("attachments");
 });
+
+test.each([
+  true,
+  false,
+])("Slack sends the request guard only when Supervisor supports it (%s)", async (conditionalSteering) => {
+  let sent: unknown;
+  const ctx = context(async (ref, input) => {
+    if (ref.id === "external-policy")
+      return {
+        ok: true,
+        status: "success",
+        value: { ...binding.agentTarget, contractVersion: 1, ...(conditionalSteering ? { conditionalSteering } : {}) },
+      } as never;
+    sent = input?.params;
+    return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } } as never;
+  });
+  await resolveAgentRequest(ctx, event, binding, "continue", "continue", [], { steerIfRequestId: "request-1" });
+  if (conditionalSteering) expect(sent).toHaveProperty("steerIfRequestId", "request-1");
+  else expect(sent).not.toHaveProperty("steerIfRequestId");
+});
+
+test("a legacy Supervisor cannot steer either alert thread into the routine's active request", async () => {
+  const calls: string[] = [];
+  const ctx = context(async (ref) => {
+    calls.push(ref.id);
+    return { ok: true, status: "success", value: { ...binding.agentTarget, contractVersion: 1 } } as never;
+  });
+  for (const operation of ["start", "continue"] as const) {
+    await expect(
+      resolveAgentRequest(
+        ctx,
+        { ...event, alertOccurrenceId: "a".repeat(64), threadTs: operation },
+        binding,
+        operation,
+        "reply",
+      ),
+    ).rejects.toMatchObject({ code: "target_unavailable" });
+  }
+  expect(calls).toEqual(["external-policy", "external-policy"]);
+});

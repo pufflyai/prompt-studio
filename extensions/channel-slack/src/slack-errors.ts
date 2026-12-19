@@ -27,6 +27,17 @@ export const platformError = (error: unknown) => {
   return data && typeof data === "object" && "error" in data ? data.error : undefined;
 };
 
+const rejectedCredentials = new Set([
+  "invalid_auth",
+  "account_inactive",
+  "token_revoked",
+  "token_expired",
+  "not_authed",
+]);
+export const credentialRejected = (error: unknown) => {
+  const reason = platformError(error);
+  return typeof reason === "string" && rejectedCredentials.has(reason);
+};
 export const postFailure = (error: unknown): PostResult => {
   const code = errorCode(error);
   if (!error || typeof error !== "object") return { kind: "uncertain" };

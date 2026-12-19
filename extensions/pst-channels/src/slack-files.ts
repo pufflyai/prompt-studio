@@ -48,17 +48,25 @@ export const slackFilesPrompt = (
   files: InboundFile[],
   { extraFileNames = [], extraFiles = 0 }: Pick<Inbound, "extraFileNames" | "extraFiles"> = {},
   budget = Number.POSITIVE_INFINITY,
+  external = false,
 ) => {
   if (!files.length) return "";
   const line = (name: string, outcome: string) => `\n- ${JSON.stringify(name)}: ${outcome}`;
   const attached = files.filter((file) => file.fileId).map(({ name }) => line(name, "attached"));
   const left = [
     ...files.flatMap(({ name, fileId, skipped }) =>
-      fileId ? [] : [line(name, `not attached, ${skipReasons[skipped ?? "failed"]}`)],
+      fileId
+        ? []
+        : [
+            line(
+              name,
+              `not attached, ${skipReasons[skipped ?? "failed"].replace("Slack", external ? "The provider" : "Slack")}`,
+            ),
+          ],
     ),
     ...extraFileNames.map((name) => line(name, `not attached, ${limitReason}`)),
   ];
-  const header = "\n\nFiles shared with this Slack message:";
+  const header = external ? "\n\nFiles shared with this message:" : "\n\nFiles shared with this Slack message:";
   const counted = (count: number) =>
     count ? `\n- ${count} more ${count === 1 ? "file" : "files"}: not attached, ${limitReason}` : "";
   const note = header + attached.join("");
@@ -211,13 +219,20 @@ export const prepareSlackFiles = async (
   event: Inbound,
   target: SlackTarget,
   slackFile: DeliveryTransport["slackFile"],
+  allow: () => Promise<boolean>,
 ): Promise<InboundFile[] | null> => {
   const refs = event.files ?? [];
   if (!refs.length) return [];
-  const read = (fileId: string, maxBytes?: number): Promise<SlackFileResult> =>
-    slackFile
-      ? slackFile({ target, fileId, ...(maxBytes === undefined ? {} : { maxBytes }) })
-      : Promise.resolve({ kind: "unavailable" });
+  const read = async (fileId: string, maxBytes?: number): Promise<SlackFileResult> => {
+    if (!slackFile) return { kind: "unavailable" };
+    if (!(await allow())) return { kind: "retry" };
+    return slackFile({
+      target,
+      eventId: event.eventId,
+      fileId,
+      ...(maxBytes === undefined ? {} : { maxBytes, authorize: allow }),
+    });
+  };
   for (const [index, ref] of refs.entries()) {
     const { record, value: current } = await readInbound(ctx.storage, event.id);
     if (current?.status !== "submitting") return null;

@@ -6,9 +6,23 @@ import {
 } from "@pstdio/sdk/extensions";
 import { channelError } from "./authorization";
 import type { Binding, Inbound } from "./inbound-store";
+import { accountOf, conversationOf, providerOf } from "./providers";
 
 type TargetSelection = { agentId: string; revision: string };
 type Installation = { agentId: string; appId: string; teamId: string; channelId: string };
+const version = (teamId: string) => (teamId.startsWith("@") ? 2 : 1);
+const address = (teamId: string, channelId: string, thread?: string) =>
+  version(teamId) === 2
+    ? {
+        address: {
+          version: 2,
+          provider: providerOf(teamId),
+          account: accountOf(teamId),
+          conversation: conversationOf(channelId),
+          thread,
+        },
+      }
+    : {};
 type TargetLookup = Installation & {
   revision: string;
   threadId: string;
@@ -18,9 +32,9 @@ type TargetLookup = Installation & {
   prompt?: string;
   attachments?: { file_id: string }[];
 };
-type PolicyResult = TargetSelection & { contractVersion: 1; enabled?: boolean };
+type PolicyResult = TargetSelection & { contractVersion: 1 | 2; conditionalSteering?: boolean; enabled?: boolean };
 type TargetResult = {
-  contractVersion: 1;
+  contractVersion: 1 | 2;
   runId: string;
   status: "queued" | "submitted" | "skipped";
   target: (SessionSubmissionReceipt & { audiencePartition: string }) | null;
@@ -29,7 +43,7 @@ type TargetResult = {
 const policy = commandRef<Installation, PolicyResult>({ extensionId: "pstdio.agents", id: "external-policy" });
 const retire = commandRef<
   Installation & { revision: string; generation: number },
-  { contractVersion: 1; fenced: true }
+  { contractVersion: 1 | 2; fenced: true }
 >({ extensionId: "pstdio.agents", id: "external-fence-binding" });
 const commands = {
   start: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-start" }),
@@ -41,10 +55,12 @@ const notAvailable = () =>
   channelError("target_unavailable", "Check that Supervisor is installed and available on this device.");
 
 export const lookupSupervisor = async (ctx: Pick<CommandContext, "commands">, input: Installation) => {
-  const resolved = await ctx.commands.execute(policy, { params: input });
+  const resolved = await ctx.commands.execute(policy, {
+    params: { ...input, ...address(input.teamId, input.channelId) },
+  });
   if (
     !resolved.ok ||
-    resolved.value?.contractVersion !== 1 ||
+    resolved.value?.contractVersion !== version(input.teamId) ||
     resolved.value.agentId !== input.agentId ||
     !resolved.value.revision
   ) {
@@ -66,6 +82,7 @@ export const fenceAgentBinding = async (
   const result = await ctx.commands.execute(retire, {
     params: {
       ...binding.agentTarget,
+      ...address(binding.teamId, binding.channelId),
       appId: binding.appId,
       teamId: binding.teamId,
       channelId: binding.channelId,
@@ -73,7 +90,8 @@ export const fenceAgentBinding = async (
     },
   });
   if (!result.ok && result.code === "command_not_found") return;
-  if (!result.ok || result.value?.contractVersion !== 1 || result.value.fenced !== true) throw notAvailable();
+  if (!result.ok || result.value?.contractVersion !== version(binding.teamId) || result.value.fenced !== true)
+    throw notAvailable();
 };
 
 const audiencePartition = (event: Inbound, selection: TargetSelection) =>
@@ -142,6 +160,26 @@ const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) =>
   return null;
 };
 
+async function steeringGuard(
+  ctx: CommandContext,
+  event: Inbound,
+  selection: TargetSelection,
+  operation: keyof typeof commands,
+  join: { steerIfRequestId?: string },
+) {
+  if (operation !== "read" && (event.alertOccurrenceId || join.steerIfRequestId) && version(event.teamId) === 1) {
+    const support = await lookupSupervisor(ctx, {
+      agentId: selection.agentId,
+      teamId: event.teamId,
+      channelId: event.channelId,
+      appId: event.appId,
+    });
+    if (!support.conditionalSteering && event.alertOccurrenceId) throw notAvailable();
+    if (!support.conditionalSteering) return {};
+  }
+  return join;
+}
+
 export const resolveAgentRequest = async (
   ctx: CommandContext,
   event: Inbound,
@@ -149,12 +187,16 @@ export const resolveAgentRequest = async (
   operation: keyof typeof commands,
   prompt?: string,
   attachments: { file_id: string }[] = [],
+  join: { steerIfRequestId?: string } = {},
 ) => {
   const selection = binding.agentTarget;
   if (!selection) throw notAvailable();
+  const guard = await steeringGuard(ctx, event, selection, operation, join);
   const outcome = await ctx.commands.execute(commands[operation], {
     params: {
       ...selection,
+      ...address(event.teamId, event.channelId, event.threadTs),
+      ...guard,
       teamId: event.teamId,
       appId: event.appId,
       channelId: event.channelId,
@@ -168,7 +210,7 @@ export const resolveAgentRequest = async (
     },
   });
   if (!outcome.ok) return unresolvedAdmission(outcome);
-  if (outcome.value?.contractVersion !== 1) throw notAvailable();
+  if (outcome.value?.contractVersion !== version(event.teamId)) throw notAvailable();
   if (outcome.value.status === "queued" && !outcome.value.target) return null;
   if (outcome.value.status === "skipped" && !outcome.value.target && operation !== "read")
     throw channelError("agent_off", "This agent is off.");
