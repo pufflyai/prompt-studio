@@ -22,7 +22,10 @@ const colors: Record<DisplayStatus, string> = {
   disconnected: "fg.warning",
   awaiting_input: "fg.warning",
 };
-/** Shared session status for links, tabs and resource lists. A new session has no completed request yet. */
+/**
+ * Shared session status for links, tabs and resource lists. A new session has no completed request yet.
+ * `iconLabel` is the icon's accessible name and tooltip, so it uses plain words instead of the raw status.
+ */
 export const sessionStatusPresentation = (
   session: Pick<ExtensionSession, "status" | "lastRequestStarted" | "lastRequestEnded">,
 ) => {
@@ -30,5 +33,9 @@ export const sessionStatusPresentation = (
     session.status === "completed" && session.lastRequestStarted === null && session.lastRequestEnded === null
       ? "pending"
       : session.status;
-  return { icon: icons[status], iconColor: colors[status], iconLabel: `Session status: ${status}` };
+  return {
+    icon: icons[status],
+    iconColor: colors[status],
+    iconLabel: `Session status: ${status.replaceAll("_", " ")}`,
+  };
 };

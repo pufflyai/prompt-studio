@@ -24,7 +24,7 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   await expect(breadcrumb).toContainText(title);
   for (const status of ["in_progress", "failed"]) {
     expect((await request.patch(`/v1/sessions/${session.id}/status`, { data: { status } })).ok()).toBe(true);
-    const label = `Session status: ${status}`;
+    const label = `Session status: ${status.replace("_", " ")}`;
     await expect(breadcrumb.locator(`[aria-label="${label}"]`)).toBeVisible();
     await expect(row.locator(`[aria-label="${label}"]`)).toBeVisible();
   }
@@ -40,7 +40,7 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
 
   for (const status of ["in_progress", "failed"]) {
     expect((await request.patch(`/v1/sessions/${session.id}/status`, { data: { status } })).ok()).toBe(true);
-    const label = `Session status: ${status}`;
+    const label = `Session status: ${status.replace("_", " ")}`;
     await expect(row.locator(`[aria-label="${label}"]`)).toBeVisible();
     await expect(tab.locator(`[aria-label="${label}"]`)).toBeVisible();
   }
