@@ -46,9 +46,13 @@ export const prepareConvertedSpace = async (input: StateInput, token: () => Prom
   const remote = await input.relay.read(0);
   signal.throwIfAborted();
   if (remote.state) {
-    // A previous attempt can have won the CAS but lost its reply. Only finish our
-    // exact state here. A peer's state requires legacy-base comparison before adoption.
-    if (remote.state.stateId !== legacy.foundingStateId) return false;
+    // Only the original founding pages can prove an identical base. Compacted or
+    // divergent copies require per-path reconciliation and recovery before switching.
+    if (remote.state.stateId !== legacy.foundingStateId) {
+      if (remote.state.through !== 0) return false;
+      return adoptLatestState(input, remote.state, "converted-peer");
+    }
+    // A previous attempt can have won the CAS but lost its reply.
     if (meta.manifest !== remote.state.stateId) await adoptLatestState(input, remote.state, true);
   } else {
     if (remote.lastSequence !== 0 || !complete(legacy, heads) || meta.epoch !== 0 || meta.joined) return false;

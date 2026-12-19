@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { bucketOf } from "../core/ids";
 import { checkLimits } from "../core/limits";
 import { flatten } from "../core/paths";
@@ -138,4 +139,27 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
       },
     },
   };
+};
+
+// A peer can found from the same v1 snapshot. Compare canonical values, never optimistic
+// values or device-local positions. A matching rendered string alone cannot prove Yjs ancestry.
+export const matchesConvertedBase = (store: StoreReadView, input: Adoption) => {
+  const meta = store.meta();
+  if (meta.legacy?.state !== "converted" || meta.joined || meta.epoch || meta.quarantined.length) return false;
+  if (!input.refound || input.epoch !== 1 || input.upToSeq || input.upToPos || Object.keys(input.devices).length)
+    return false;
+  const buckets = new Set(input.buckets);
+  for (let bucket = 0; bucket < BUCKETS; bucket++) if (!buckets.has(bucket)) return false;
+  const remote = new Map(input.records.map((record) => [record.id, record]));
+  if (remote.size !== input.records.length) return false;
+  for (const row of store.scanAll()) {
+    const local = canonicalOf(row);
+    const peer = remote.get(row.id);
+    // A pending create can proceed only if the peer has no canonical identity at that address.
+    if (!local && !peer) continue;
+    if (!local || !peer || local.kind !== peer.kind || local.deleted !== peer.deleted) return false;
+    if (!isDeepStrictEqual(local.val, peer.val) || !isDeepStrictEqual(local.texts ?? {}, peer.texts ?? {}))
+      return false;
+  }
+  return true;
 };

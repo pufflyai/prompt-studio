@@ -307,3 +307,32 @@ for (const foldThreshold of [undefined, 1]) {
     });
   }
 }
+
+test("returning peers keep their copy on text ancestry, local-only or pending identity conflicts", async () => {
+  const local = make("A");
+  local.orderer = new LocalOrderer();
+  local.online = true;
+  local.saveValue("document", "test/item", { body: "same" });
+  local.online = false;
+  local.orderer = null;
+  local.saveValue("document", "test/item", { body: "my edit" });
+  local.saveValue("new", "test/item", { title: "only here" });
+  local.store.commit({ meta: { legacy: { state: "converted" } } });
+  const base = pages(local).map((row) => ({ ...row, rev: 0 }));
+  const state = { buckets, refound: true, upToSeq: 0, upToPos: 0, epoch: 1, manifest: "peer", pages: {}, devices: {} };
+  const unrelated = mergeText([textEdit(undefined, "same")]).state;
+  for (const records of [[], [{ ...base[0], texts: { "/body": unrelated } }], [...base, { ...base[0], id: "new" }]]) {
+    expect(local.tryAdoptConvertedPeer({ ...state, records })).toBe(false);
+    expect(local.meta().legacy).toEqual({ state: "converted" });
+    expect(local.pendingCount()).toBe(2);
+    expect(local.store.get("document")?.val.body).toBe("my edit");
+  }
+  expect(local.tryAdoptConvertedPeer({ ...state, records: base })).toBe(true);
+  await local.store.durable();
+  const dir = local.store.opts.dir!;
+  local.store.close();
+  const reopened = make("A", dir);
+  expect(reopened.meta()).toMatchObject({ joined: true, legacy: null, manifest: "peer" });
+  expect(reopened.store.get("document")?.val.body).toBe("my edit");
+  expect(reopened.store.pending().map((entry) => entry.save.base)).toEqual([0, 0]);
+});

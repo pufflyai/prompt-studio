@@ -182,3 +182,30 @@ for (const lost of [false, true])
       await cluster.close();
     }
   }, 60000);
+
+test("returning devices with the same converted base join a peer's state and respect its tail", async () => {
+  const { cluster, replica, link, owner } = await setup();
+  try {
+    const change = replica.save([{ id: "base", kind: "test/ticket", set: { "/title": "local" } }]);
+    const peer = await cluster.add(false);
+    peer.replica.orderer = new LocalOrderer();
+    peer.replica.online = true;
+    peer.replica.saveValue("base", "test/ticket", { title: "converted" });
+    peer.replica.online = false;
+    peer.replica.orderer = peer.link;
+    await peer.link.connect();
+    peer.replica.saveValue("base", "test/ticket", { title: "remote" });
+    await peer.link.synchronize();
+    await link.connect();
+    expect(link.status()).toMatchObject({ downloaded: true, needsAttention: false, pending: false });
+    await cluster.settle();
+    expect(replica.store.get("base")?.val.title).toBe("remote");
+    expect(peer.replica.store.get("pending")?.val.title).toBe("only here");
+    await cluster.restart(0);
+    expect(owner.replica.meta().legacy).toBeNull();
+    expect(await owner.replica.outcome(change.id)).toMatchObject({ dropped: [{ id: "base", path: "/title" }] });
+    expect(await cluster.relayHistory()).toEqual({ states: 1, updates: 2 });
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);

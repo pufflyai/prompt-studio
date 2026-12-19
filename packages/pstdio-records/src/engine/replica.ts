@@ -12,7 +12,7 @@ import { hasNativeTransitionState } from "../native/transition-preparation";
 import type { Store } from "../store/store";
 import type { Meta, PendingEntry, SaveAdmission } from "../store/types";
 import { admissionOf, withAdmission } from "./admissions";
-import { type Adoption, planAdoption } from "./adoption";
+import { type Adoption, matchesConvertedBase, planAdoption } from "./adoption";
 import { type AuthoredState, planReplicaSave } from "./author-plan";
 import { retainedOutcome, settleReplicaOutcomes } from "./history";
 import { planBatches } from "./ordered";
@@ -325,6 +325,22 @@ export class Replica {
 
   pageRecords(bucket: number) {
     return pageRecordsOf(this.store, bucket);
+  }
+
+  /** Verify and switch in the same synchronous turn. A restart can never see half the switch. */
+  tryAdoptConvertedPeer(input: Adoption) {
+    if (hasNativeTransitionState(this.store) || !matchesConvertedBase(this.store, input)) return false;
+    const before = this.pendingList;
+    for (const { save, batch } of before) {
+      if (batch !== null || save.device !== this.device) return false;
+      // A new text field has no shared graph. Do not mix it with an unrelated creation in the tail.
+      for (const change of save.changes)
+        for (const path of Object.keys(change.text ?? {})) if (!this.store.get(change.id)?.texts?.[path]) return false;
+    }
+    const plan = planAdoption(this.store, this.device, input, before);
+    this.store.commit({ ...plan.batch, meta: { ...plan.batch.meta, legacy: null, joined: true } });
+    this.installAdoption(input, plan, before);
+    return true;
   }
 
   adopt(input: Adoption, signal = new AbortController().signal) {

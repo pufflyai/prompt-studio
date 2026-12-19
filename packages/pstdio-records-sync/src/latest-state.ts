@@ -59,7 +59,7 @@ const pageWave = async <T>(
   return results;
 };
 
-export const adoptLatestState = async (input: StateInput, state: StateInfo, refound: boolean) => {
+export const adoptLatestState = async (input: StateInput, state: StateInfo, refound: boolean | "converted-peer") => {
   input.signal.throwIfAborted();
   const { replica, relay, space, documentId } = input;
   const manifest = manifestSchema.parse(
@@ -82,20 +82,21 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
   // Restore exact associations even when an unchanged canonical page needs no row reapplication.
   await allPageRoots(input, manifest.pages);
   input.signal.throwIfAborted();
-  await replica.adopt(
-    {
-      ...manifest,
-      buckets: changed,
-      records,
-      manifest: state.stateId,
-      relayStateId: state.stateId,
-      refound,
-    },
-    input.signal,
-  );
+  const adoption = {
+    ...manifest,
+    buckets: changed,
+    records,
+    manifest: state.stateId,
+    relayStateId: state.stateId,
+    refound: !!refound,
+  };
+  if (refound === "converted-peer") {
+    if (!replica.tryAdoptConvertedPeer(adoption)) return false;
+  } else await replica.adopt(adoption, input.signal);
   await replica.store.durable();
   input.signal.throwIfAborted();
   await retirePageAssets(replica.store, mine, manifest.pages);
+  return true;
 };
 
 const uploadPages = async (
