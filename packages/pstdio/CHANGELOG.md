@@ -1,5 +1,20 @@
 # pstdio
 
+## 0.54.0
+
+_2026-12-19_
+
+### Patch Changes
+
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+- e295583: Open linked pull requests and CI runs on GitHub in projects using the default resource openers.
+- bf42815: Report missing local extension manifests and dependencies in Extensions and in installed CLI checks while keeping the accepted version available.
+- 6df1854: Keep an accepted extension page available when its local entry or manifest disappears, and preserve build errors for other pages during recovery.
+- d48a804: Resume setup from the command palette, keep each project's last submitted step and explain how to run an agent when no command-line tool is detected.
+- ec97428: Keep the Sidenav quiet while agents work: when one session changes, the session list updates only that row instead of every row.
+- 2f9e3df: Keep personal history syncing on Windows when a reader briefly holds the index file open.
+
 ## 0.53.0
 
 _2026-12-18_

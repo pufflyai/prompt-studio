@@ -1,5 +1,13 @@
 # @pstdio/ui
 
+## 0.54.0
+
+_2026-12-19_
+
+### Patch Changes
+
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+
 ## 0.53.0
 
 _2026-12-18_

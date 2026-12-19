@@ -1,5 +1,13 @@
 # @pstdio/sdk
 
+## 0.54.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+
 ## 0.53.0
 
 _2026-12-18_
