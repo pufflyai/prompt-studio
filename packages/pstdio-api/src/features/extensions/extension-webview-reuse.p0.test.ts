@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { historicalContributionId } from "pstdio-api-contracts/extension-host";
+import { historicalContributionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import * as extensions from "pstdio-extensions";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
@@ -95,7 +95,10 @@ test("cached asset declarations observe adopted removals and source identity con
     f.rows[0]!.last_error_json = null;
     expect((await f.app.request(`${webviewBasePath}/assets/chunk-0.js`)).status).toBe(200);
     writeFileSync(join(f.sourcePath, "extension.ts"), "export default { views: [] };\n");
-    await acceptPreparedRevision(f.sourcePath, await prepareExtensionRevision(f.sourcePath));
+    await acceptPreparedRevision(
+      f.sourcePath,
+      await prepareExtensionRevision(f.sourcePath, { extensionApiMode: legacyExtensionApi }),
+    );
     f.catalog().invalidate({ sourcePath: f.sourcePath, reason: "source_changed" });
     expect((await f.app.request(`${webviewBasePath}/assets/module.js`)).status).toBe(404);
   } finally {
@@ -162,7 +165,7 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
     const read = async () => (await f.app.request(`${webviewBasePath}/assets/module.js`)).text();
     try {
       if (scenario !== "single") writeViews(f.sourcePath, { labPage: "src/main.tsx", other: "src/other.tsx" });
-      const revision = await prepareExtensionRevision(f.sourcePath);
+      const revision = await prepareExtensionRevision(f.sourcePath, { extensionApiMode: legacyExtensionApi });
       const distDir = join(f.root, "prepared");
       mkdirSync(distDir);
       await Bun.write(join(distDir, "module.js"), "export default 'accepted';");
@@ -200,7 +203,9 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
         writeFileSync(dependency, "export const value = true;");
         await manager.refresh(f.sourcePath);
         expect(webviewFailures(row.last_error_json).map((item) => item.webviewId)).toEqual([id]);
-        expect((await extensions.readAcceptedRevision(f.sourcePath))?.webviews).toEqual(revision.webviews);
+        expect((await extensions.readAcceptedRevision(f.sourcePath, legacyExtensionApi))?.webviews).toEqual(
+          revision.webviews,
+        );
         expect(errors).toEqual([]);
       }
       if (scenario !== "single") return;

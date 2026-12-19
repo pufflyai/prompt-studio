@@ -112,6 +112,7 @@
       "connections": {
         "title": "Anslutningar",
         "description": "Anslut tillägget till externa tjänster. Inloggningsuppgifterna sparas i Prompt Studio-värden.",
+        "fileSecretStorage": "Hemligheter sparas i filer på den här datorn eftersom nyckelringen inte är tillgänglig i den här körmiljön.",
         "endpoint": "Tjänstens webbadress",
         "credential": "Autentiseringsuppgift",
         "credentialUnchanged": "Lämna tomt för att behålla nuvarande autentiseringsuppgift",

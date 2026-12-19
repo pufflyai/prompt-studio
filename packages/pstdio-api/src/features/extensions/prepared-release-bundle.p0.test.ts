@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   loadExtensionPackage,
@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 // Release installs ship the editable source without its dependency tree; only the prebuilt runtime runs it.
-const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
+const releaseInstall = async (apiVersion: string = legacyExtensionApi.apiVersion) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-release-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -65,7 +65,10 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   );
   writeFileSync(join(dependency, "index.js"), `export const value = "released";`);
   const sourceSha256 = "a".repeat(64);
-  const archive = await exportPreparedReleaseBundle(await prepareExtensionRevision(source), sourceSha256);
+  const archive = await exportPreparedReleaseBundle(
+    await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi }),
+    sourceSha256,
+  );
   rmSync(join(source, "node_modules"), { recursive: true, force: true });
   const path = join(root, "runtime.tgz");
   await Bun.write(path, archive.bytes);
@@ -105,7 +108,7 @@ test("repeated prefetch leaves unused warm releases eligible for maintenance", a
       id: release.manifest.id,
       version: release.manifest.version,
       sha256: bundle.sourceSha256,
-      enginesPstdio: EXTENSION_API_VERSION,
+      enginesPstdio: legacyExtensionApi.apiVersion,
       withdrawn: false,
       bundles: [bundle.descriptor],
     },
@@ -202,7 +205,10 @@ test("a prebuilt install and a reload can retain leases during worker retirement
   const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
   const unlock = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
   const validation = spyOn(runtime, "checkExtensionSource");
-  const loading = loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: release });
+  const loading = loadExtensionPackage({ path: source }, diagnostics, {
+    extensionApiMode: legacyExtensionApi,
+    preparedRevision: release,
+  });
   const install = prepareInstallCandidate({
     input: { source: "prepared-release" },
     installName: "prepared-release",
@@ -239,14 +245,14 @@ test("an updated executable keeps running a release install that has no dependen
 
   expect(loaded.diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
   expect((loaded.definition.commands as unknown[]).length).toBe(1);
-  const previous = await readAcceptedRevision(source);
+  const previous = await readAcceptedRevision(source, legacyExtensionApi);
   expect(previous?.id).toBe(release.id);
 
   // An explicit upgrade replaces the inherited release under the same acceptance guard.
   writeFileSync(join(source, "extension.ts"), "export default { commands: [] };");
-  const replacement = await prepareExtensionRevision(source);
+  const replacement = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, replacement, { expectedState: preparedRevisionState(previous) });
-  expect((await readAcceptedRevision(source))?.id).toBe(replacement.id);
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(replacement.id);
 });
 
 test("an additive API patch keeps an installed release command available without reinstalling dependencies", async () => {
@@ -262,10 +268,10 @@ test("an additive API patch keeps an installed release command available without
   expect(loaded.diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
   const commands = loaded.definition.commands as { run: () => Promise<string> }[];
   expect(await commands[0]!.run()).toBe("released");
-  expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
 });
 
-const [apiMajor, apiMinor, apiPatch] = EXTENSION_API_VERSION.split(".").map(Number);
+const [apiMajor, apiMinor, apiPatch] = legacyExtensionApi.apiVersion.split(".").map(Number);
 for (const [name, version] of [
   ["a breaking API line", "0.5.0"],
   ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
@@ -278,7 +284,7 @@ for (const [name, version] of [
     host[1] = version;
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
-    expect(await readAcceptedRevision(source)).toBeNull();
+    expect(await readAcceptedRevision(source, legacyExtensionApi)).toBeNull();
     const error = await acceptPreparedRevision(source, inherited).then(
       () => undefined,
       (cause: unknown) => cause,
@@ -292,7 +298,7 @@ test("an updated executable rejects an inherited release built for a different b
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: `${manifest.host}:other-bun` }));
 
-  expect(await readAcceptedRevision(source)).toBeNull();
+  expect(await readAcceptedRevision(source, legacyExtensionApi)).toBeNull();
   const error = await acceptPreparedRevision(source, inherited).then(
     () => undefined,
     (cause: unknown) => cause,

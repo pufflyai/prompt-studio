@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
 import {
   acceptPreparedRevision,
@@ -63,7 +63,7 @@ const fixture = () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -79,6 +79,7 @@ test("a changed frontend is announced only with its published URL and bytes", as
   const installed = await installExtensionSource({ source, skipInstall: true });
   await acceptPreparedRevision(source, installed.preparedRevision!);
   const loaded = await loadExtensionPackage({ path: source, sourceKind: "local_path" }, [], {
+    extensionApiMode: legacyExtensionApi,
     preparedRevision: installed.preparedRevision,
   });
   if (!loaded) throw new Error("Expected installed extension");
@@ -173,7 +174,7 @@ test("serving repair corrects a stale publication marker even when the dist sign
     recordPublishedWebviewRevision(dist, "prepared:stale");
     await manager.ensure("installed", viewId);
     expect(readPublishedWebviewRevision(dist)).toBe(expected);
-    expect((await readAcceptedRevision(source))?.id).toBe(installed.preparedRevision!.id);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(installed.preparedRevision!.id);
   } finally {
     manager.dispose();
   }
@@ -229,12 +230,14 @@ test("publishes and serves release webview assets from the immutable revision", 
     recordPublishedWebviewRevision(dist, "local-rebuild");
     expect(await (await app.request(moduleUrl)).text()).toBe("// previous local build");
     await manager.refresh(source);
-    expect((await readAcceptedRevision(source))?.webviews?.[viewId]).toEqual(artifact);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.webviews?.[viewId]).toEqual(artifact);
     expect(await (await app.request(moduleUrl)).text()).toBe("// prepared release");
 
     writeFileSync(join(source, "main.ts"), 'console.log("edited release frontend");');
     await manager.refresh(source);
-    expect((await readAcceptedRevision(source))?.webviews?.[viewId]?.distDir).not.toBe(artifact.distDir);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.webviews?.[viewId]?.distDir).not.toBe(
+      artifact.distDir,
+    );
     expect(await (await app.request(moduleUrl)).text()).toContain("edited release frontend");
   } finally {
     manager.dispose();
@@ -294,13 +297,15 @@ test("a project dependency tree cannot force an unchanged release webview to reb
     writeFileSync(join(projectPackage, "index.js"), 'export const value = "project dependency";');
     await manager.refresh(source);
     expect(failures).toEqual([]);
-    expect((await readAcceptedRevision(source))?.webviews).toEqual(release.webviews);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.webviews).toEqual(release.webviews);
 
     cpSync(projectPackage, dependency, { recursive: true });
     writeFileSync(join(dependency, "index.js"), 'export const value = "edited dependency";');
     await manager.refresh(source);
     expect(failures).toEqual([]);
-    const view = (await readAcceptedRevision(source))!.webviews!["test.prepared-install.view.page"]!;
+    const view = (await readAcceptedRevision(source, legacyExtensionApi))!.webviews![
+      "test.prepared-install.view.page"
+    ]!;
     expect(readFileSync(join(view.distDir, "module.js"), "utf8")).toContain("edited dependency");
 
     rmSync(join(source, "node_modules"), { recursive: true });
@@ -309,7 +314,7 @@ test("a project dependency tree cannot force an unchanged release webview to reb
     expect(restored.loaded?.preparedRevision?.webviews).toEqual(release.webviews);
     await manager.refresh(source);
     expect(failures).toEqual([]);
-    expect((await readAcceptedRevision(source))?.webviews).toEqual(release.webviews);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.webviews).toEqual(release.webviews);
   } finally {
     manager.dispose();
   }
@@ -370,7 +375,9 @@ test("disposing a manager retires overlapping frontend loading before it can rep
     await Promise.all(work);
     expect(reports).toBe(1);
     expect(errors.every((error) => error instanceof Error && error.name === "AbortError")).toBe(true);
-    expect((await readAcceptedRevision(source))?.webviews).toEqual(installed.preparedRevision!.webviews);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.webviews).toEqual(
+      installed.preparedRevision!.webviews,
+    );
   } finally {
     manager.dispose();
     release.resolve();
@@ -409,7 +416,7 @@ test("installation retains validated webviews and activation reuses their exact 
     expect(existsSync(serving)).toBe(true);
     expect(readFileSync(serving, "utf8")).toBe(readFileSync(join(artifact.distDir, "module.js"), "utf8"));
     await stopExtensionPreparation();
-    expect((await readAcceptedRevision(installed.targetPath))?.id).toBe(revision.id);
+    expect((await readAcceptedRevision(installed.targetPath, legacyExtensionApi))?.id).toBe(revision.id);
     writeFileSync(join(installed.targetPath, "extension.ts"), "throw new Error('not adopted');");
     rmSync(serving);
     await manager.ensure(row.id, viewId);
@@ -454,7 +461,7 @@ test("frontend edits persist through serving repair without adopting runtime edi
       if (revision === 2) writeFileSync(join(row.source_path, "extension.ts"), 'throw new Error("unadopted runtime");');
       writeFileSync(join(row.source_path, "main.ts"), `console.log("frontend revision ${revision}");`);
       await manager.refresh(row.source_path);
-      const accepted = (await readAcceptedRevision(row.source_path))!;
+      const accepted = (await readAcceptedRevision(row.source_path, legacyExtensionApi))!;
       expect(accepted.id).toBe(installed.preparedRevision!.id);
       expect(accepted.webviews![viewId]!.id).not.toBe(previous);
       expect(readFileSync(serving, "utf8")).toContain(`frontend revision ${revision}`);
@@ -516,8 +523,8 @@ test("accepting a runtime retires an earlier frontend snapshot at the same mutab
     release.resolve();
     await refresh;
     expect(errors).toEqual([]);
-    expect((await readAcceptedRevision(row.source_path))?.id).toBe(accepted.id);
-    expect((await readAcceptedRevision(row.source_path))?.webviews).toEqual(accepted.webviews);
+    expect((await readAcceptedRevision(row.source_path, legacyExtensionApi))?.id).toBe(accepted.id);
+    expect((await readAcceptedRevision(row.source_path, legacyExtensionApi))?.webviews).toEqual(accepted.webviews);
     expect(
       readFileSync(join(root, "views", row.id, "test.prepared-install.view.other", "dist", "module.js"), "utf8"),
     ).toContain("newly accepted frontend");
@@ -622,7 +629,7 @@ test("a broken replacement preserves the previous prepared runtime and installed
   expect(error).toBeInstanceOf(Error);
   expect((error as Error).message).toContain("cannot activate");
   expect(readFileSync(join(first.targetPath, "main.ts"), "utf8")).toBe(original);
-  expect((await readAcceptedRevision(first.targetPath))?.id).toBe(first.preparedRevision!.id);
+  expect((await readAcceptedRevision(first.targetPath, legacyExtensionApi))?.id).toBe(first.preparedRevision!.id);
 });
 
 test("managed webviews retain dependencies that the runtime entry never imports", async () => {
@@ -655,7 +662,7 @@ test("a retained replacement can roll back its source after activation fails", a
   expect(readFileSync(join(next.targetPath, "main.ts"), "utf8")).toContain("replacement");
   await settlePreparedInstall(next.installation!, false);
   expect(readFileSync(join(first.targetPath, "main.ts"), "utf8")).toBe(original);
-  expect((await readAcceptedRevision(first.targetPath))?.id).toBe(first.preparedRevision!.id);
+  expect((await readAcceptedRevision(first.targetPath, legacyExtensionApi))?.id).toBe(first.preparedRevision!.id);
 });
 
 test("an upgrade prepared before a newer version arrived cannot replace its files", async () => {
@@ -756,13 +763,13 @@ test("adopting an asset-only revision updates callbacks that read immutable file
     `import { readFileSync } from "node:fs"; export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => readFileSync(new URL("./value.txt", import.meta.url), "utf8") }] };`,
   );
   writeFileSync(join(source, "value.txt"), "first");
-  const first = await prepareExtensionRevision(source);
+  const first = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, first);
   const cache = createExtensionSourceCache({});
   const row = { source_path: source, source_kind: "local_path" as const };
   const old = await cache.load(row);
   writeFileSync(join(source, "value.txt"), "second");
-  const next = await prepareExtensionRevision(source);
+  const next = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, next);
   cache.recheck(source);
   const current = await cache.load(row);
@@ -812,7 +819,7 @@ test.each([
     );
     expect(result.installedSource.status).toBe("error");
     expect(result.installedSource.source_hash).toBe(first.sourceHash);
-    expect((await readAcceptedRevision(first.targetPath))?.id).toBe(first.preparedRevision!.id);
+    expect((await readAcceptedRevision(first.targetPath, legacyExtensionApi))?.id).toBe(first.preparedRevision!.id);
   } finally {
     await database.close();
   }
@@ -877,7 +884,7 @@ test("validated webviews complete a concurrent runtime-only adoption without all
   const runtimeOnly = { ...complete, webviews: undefined };
   await acceptPreparedRevision(installed.targetPath, runtimeOnly);
   await acceptPreparedRevision(installed.targetPath, complete, { expectedState: null });
-  expect((await readAcceptedRevision(installed.targetPath))!.webviews).toEqual(complete.webviews);
+  expect((await readAcceptedRevision(installed.targetPath, legacyExtensionApi))!.webviews).toEqual(complete.webviews);
   const rejected = await acceptPreparedRevision(installed.targetPath, runtimeOnly, { expectedState: null }).catch(
     (error: Error) => error,
   );
@@ -1250,14 +1257,21 @@ test("accepted frontend batches preserve complete output through refresh and sta
   try {
     const earlier = manager.ensure("initial");
     await reporting.promise;
-    await acceptPreparedRevision(source, await prepareExtensionRevision(source));
+    await acceptPreparedRevision(
+      source,
+      await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi }),
+    );
     await manager.adopt(source);
     releaseReport.resolve();
     await earlier;
-    expect((await readAcceptedRevision(source))!.webviews).toEqual(installed.preparedRevision!.webviews);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews).toEqual(
+      installed.preparedRevision!.webviews,
+    );
     const completedReports = reports;
     await manager.refresh(source);
-    expect((await readAcceptedRevision(source))!.webviews).toEqual(installed.preparedRevision!.webviews);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews).toEqual(
+      installed.preparedRevision!.webviews,
+    );
     expect(reports).toBe(completedReports);
     writeFileSync(join(source, "node_modules", "first-dep", "index.js"), 'export const value = "changed frontend";');
     const expected = await prepareWebviewArtifacts(
@@ -1271,15 +1285,15 @@ test("accepted frontend batches preserve complete output through refresh and sta
     );
     await manager.refresh(source);
     expect(errors).toEqual([]);
-    expect((await readAcceptedRevision(source))!.webviews).toEqual({
+    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews).toEqual({
       "test.prepared-install.view.other": { id: expected[0]!.id, distDir: expected[0]!.distDir },
       "test.prepared-install.view.page": { id: expected[1]!.id, distDir: expected[1]!.distDir },
     });
-    const healthy = (await readAcceptedRevision(source))!.webviews;
+    const healthy = (await readAcceptedRevision(source, legacyExtensionApi))!.webviews;
     writeFileSync(join(source, "node_modules", "first-dep", "index.js"), "export const value = ;");
     writeFileSync(join(source, "node_modules", "second-dep", "index.js"), 'export const value = "partial update";');
     await manager.refresh(source);
-    expect((await readAcceptedRevision(source))!.webviews).toEqual(healthy);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews).toEqual(healthy);
     expect(failures.length).toBeGreaterThan(0);
     expect(errors).toEqual([]);
     writeFileSync(join(source, "main.ts"), "throw new Error('unadopted');");
@@ -1351,7 +1365,7 @@ test.each([
     else if (kind === "missing alias") rmSync(shared);
     else writeFileSync(shared, 'export const value = "external two";');
     await manager.refresh(source);
-    const current = (await readAcceptedRevision(source))!.webviews![viewId]!;
+    const current = (await readAcceptedRevision(source, legacyExtensionApi))!.webviews![viewId]!;
     if (kind === "missing alias") {
       expect(failures).toHaveLength(1);
       expect(current).toEqual(artifact);
@@ -1436,7 +1450,7 @@ test("restoring release source clears a persisted frontend failure after manager
     await manager.refresh(source);
     expect((await sources.get(row.id))!.last_error_json).toBeNull();
     expect(await (await app.request(url)).text()).toContain("prepared UI");
-    expect((await readAcceptedRevision(source))!.webviews![viewId]).toEqual(artifact);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews![viewId]).toEqual(artifact);
     const recovered = (await sources.get(row.id))!.loaded_revision;
     await manager.refresh(source);
     expect((await sources.get(row.id))!.loaded_revision).toBe(recovered);

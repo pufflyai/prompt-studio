@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   prepareExtensionRevision,
@@ -53,7 +54,7 @@ test("project discovery imports an accepted revision once and adopts a newly acc
   expect(readExtensionLoadCount() - before).toBe(1);
 
   writeFileSync(join(source, "extension.ts"), 'export default { commands: { updated: { title: "Updated" } } };');
-  const revision = await prepareExtensionRevision(source);
+  const revision = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, revision);
   await discover();
   expect(manifests.at(-1)?.commands).toEqual(["updated"]);
@@ -140,7 +141,10 @@ test.each([
   try {
     await started.promise;
     writeFileSync(join(source, "extension.ts"), 'export default { commands: { current: { title: "Current" } } };');
-    await acceptPreparedRevision(source, await prepareExtensionRevision(source));
+    await acceptPreparedRevision(
+      source,
+      await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi }),
+    );
     second = discover("project-with-current-revision");
     expect(await Promise.race([second.then(() => "current"), Bun.sleep(1_000).then(() => "waiting")])).toBe("current");
     release.resolve();

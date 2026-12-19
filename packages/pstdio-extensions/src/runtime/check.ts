@@ -53,6 +53,7 @@ export const checkExtensions = async (input: CheckExtensionsInput = {}): Promise
     ],
     extensionPackages: input.extensionPackages,
     apiProvider: input.apiProvider,
+    extensionApiMode: input.extensionApiMode,
   });
 
   const hostCompatibility = checkExtensionHostCompatibility(

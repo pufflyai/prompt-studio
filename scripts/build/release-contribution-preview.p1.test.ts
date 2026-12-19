@@ -40,3 +40,31 @@ test("the release build exports deterministic public contribution rows from the 
     await rm(temp, { force: true, recursive: true });
   }
 });
+
+test("the shipping registry runtime and bundled starters use the shipping host's storage contract", async () => {
+  const { extensionRuntimeHost, releaseExtensionApi } = await import("../release/extension-runtime-hosts");
+  const temp = await mkdtemp(join(tmpdir(), "pstdio-release-storage-test-"));
+  const root = resolve(import.meta.dir, "../..");
+  try {
+    await Bun.write(join(temp, "package.json"), JSON.stringify({
+      name: "indexed",
+      publisher: "pstdio",
+      version: "1.0.0",
+      main: "./extension.ts",
+      engines: { pstdio: "^0.6.8 || ^0.7.0" },
+    }));
+    await Bun.write(join(temp, "extension.ts"), `
+      export default {
+        storageIndexes: [{ name: "notes", fields: { title: { path: ["title"], type: "string" } },
+          orderBy: [{ field: "title", direction: "asc" }] }],
+      };`);
+    const { manifest, sha256, bytes } = await packExtension(temp);
+    const artifacts = await buildRegistryReleaseArtifacts(
+      root, { ...manifest, sha256, bytes }, { runtime: true, preview: true }, releaseExtensionApi,
+    );
+    expect(artifacts.runtime?.descriptor.host).toBe(extensionRuntimeHost(`bun-${process.platform}-${process.arch}`));
+    expect(artifacts.preview).toBeDefined();
+  } finally {
+    await rm(temp, { force: true, recursive: true });
+  }
+});

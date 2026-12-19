@@ -1,10 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pstdio-extensions/distribution";
 import { extensionReleaseTargets } from "./extension-release-targets";
-import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
+import { releaseExtensionApi, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
 if (!registry) throw new Error("Usage: bun scripts/release/verify-psx-catalog.ts <registry-url>");
@@ -26,7 +25,7 @@ const initialRuntimeBytes = Object.fromEntries(runtimeHosts.map((host) => [host,
 for (const entry of publicEntries) {
   const temp = await mkdtemp(join(tmpdir(), "pstdio-psx-pilot-"));
   try {
-    const release = await client.latest(entry.id, EXTENSION_API_VERSION);
+    const release = await client.latest(entry.id, releaseExtensionApi.apiVersion);
     await client.prepare(release, temp);
     if (!(await client.preview(release))) throw new Error("The release has no public contribution preview.");
     if (starterExtensionIds.includes(entry.id)) {
@@ -48,5 +47,5 @@ for (const entry of publicEntries) {
   }
 }
 if (errors.length) throw new AggregateError(errors, "PSX catalog qualification failed.");
-console.log(`Verified ${publicEntries.length} public releases for host API ${EXTENSION_API_VERSION}.`);
+console.log(`Verified ${publicEntries.length} public releases for host API ${releaseExtensionApi.apiVersion}.`);
 console.log(JSON.stringify({ initialRuntimeBytes }));

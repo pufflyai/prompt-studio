@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { StorageOwner } from "pstdio-sync";
 import { createMemoryDocumentStore } from "pstdio-sync";
 import { createDocumentStorage } from "pstdio-sync/records";
@@ -123,6 +124,7 @@ export const createDeviceAutomationFixture = async () => {
       const extensionProcessOwners = createTestExtensionProcessOwners(extensionService.listEnabledSourcesForProject);
       processOwners.push(extensionProcessOwners);
       const deps = {
+        extensionApiMode: legacyExtensionApi,
         extensionProcessOwners,
         environmentService: { get: async () => ({ environmentId: deviceId }) },
         accountService: {

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { acceptPreparedRevision, prepareExtensionRevision, stopExtensionPreparation } from "pstdio-extensions";
 import { registrySourceRef } from "pstdio-extensions/distribution";
 import { approvalIdentity, effectiveGrant, prepareGrant } from "./credential-scope";
@@ -24,12 +24,12 @@ test("verified updates keep saved credentials without promoting environment acce
       publisher: "acme",
       version,
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       pstdio: { processEnvironment: names },
     };
     await writeFile(join(sourcePath, "package.json"), JSON.stringify(manifest));
     await writeFile(join(sourcePath, "extension.ts"), "export default {};");
-    const revision = await prepareExtensionRevision(sourcePath);
+    const revision = await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi });
     const ref = registrySourceRef({ registry: origin ?? registry, id, version });
     await acceptPreparedRevision(sourcePath, {
       ...revision,

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
 import { assignDeviceAutomation, openDeviceAutomations } from "../device-automations";
 import { createDeviceAutomationFixture } from "../device-automations.fixture";
@@ -153,7 +154,7 @@ for (const change of [
           if (change === "source-adoption")
             await acceptPreparedRevision(
               extension.originalPackagePath!,
-              await prepareExtensionRevision(extension.originalPackagePath!),
+              await prepareExtensionRevision(extension.originalPackagePath!, { extensionApiMode: legacyExtensionApi }),
             );
         }
         deps.extensionRuntimeCatalog.invalidate({

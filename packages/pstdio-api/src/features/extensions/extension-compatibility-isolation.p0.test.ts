@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { writeExtension, writeManagedBuildOutput } from "./test-utils/webview-build-fixture";
@@ -64,7 +64,7 @@ test("startup skips incompatible webviews without a build error and recovers aft
     await manager.refresh();
     expect(built).toHaveLength(1);
     expect(errors).toEqual([]);
-    setRange(`^${EXTENSION_API_VERSION}`);
+    setRange(`^${legacyExtensionApi.apiVersion}`);
     await manager.refresh(paths[1]);
     expect(built).toHaveLength(2);
     expect(errors).toEqual([]);
@@ -112,7 +112,7 @@ test("runtime keeps incompatible extension diagnostics while healthy extensions 
     );
     expect(stillIncompatible.runtime.views).toHaveLength(1);
 
-    setRange(`^${EXTENSION_API_VERSION}`);
+    setRange(`^${legacyExtensionApi.apiVersion}`);
     catalog.invalidate({ sourcePath: paths[1], reason: "source_changed" });
     const recovered = await catalog.get("isolated");
     expect(recovered.runtime.views).toHaveLength(2);

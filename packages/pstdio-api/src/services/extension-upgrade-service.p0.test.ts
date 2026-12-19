@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { registrySourceRef } from "pstdio-extensions/distribution";
 import { parseExtensionSourceRef } from "./extension-source-ref";
 import { createExtensionUpgradeService, type ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
@@ -119,7 +119,7 @@ describe("catalog Git installs on a registry host", () => {
               versions: versions.map((version) => ({
                 id: "pstdio.planner",
                 version,
-                enginesPstdio: `^${EXTENSION_API_VERSION}`,
+                enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
                 sha256: "0".repeat(64),
                 withdrawn: false,
               })),

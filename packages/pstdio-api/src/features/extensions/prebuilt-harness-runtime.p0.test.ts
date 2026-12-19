@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { EXTENSION_API_VERSION, type HarnessContext } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import type { HarnessContext } from "pstdio-api-contracts/extension-kernel";
 import {
   acceptPreparedRevision,
   prepareBackendHandler,
@@ -68,7 +69,7 @@ const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = t
       ...(declaresRuntimeCli ? { pstdio: { runtimeCli: "codex" } } : {}),
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       dependencies: { "private-cli": `file:${tarball.replaceAll("\\", "/")}` },
     }),
   );
@@ -93,7 +94,10 @@ const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = t
   );
   installFixture(source);
   const sourceSha256 = "a".repeat(64);
-  const bundle = await exportPreparedReleaseBundle(await prepareExtensionRevision(source), sourceSha256);
+  const bundle = await exportPreparedReleaseBundle(
+    await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi }),
+    sourceSha256,
+  );
   const path = join(root, "runtime.tgz");
   await Bun.write(path, bundle.bytes);
   const installed = join(source, "node_modules");

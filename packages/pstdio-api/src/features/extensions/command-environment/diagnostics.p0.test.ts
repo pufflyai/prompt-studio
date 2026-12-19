@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createInvocationScope,
@@ -27,11 +27,11 @@ beforeAll(async () => {
       publisher: "pstdio",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await writeFile(join(sourcePath, "extension.ts"), "export default {};");
-  const revision = await prepareExtensionRevision(sourcePath);
+  const revision = await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(sourcePath, {
     ...revision,
     verifiedInstall: {
@@ -183,12 +183,12 @@ test("an independent publisher has the same registry and adopted revision checks
         publisher: "alice",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     await writeFile(join(sourcePath, "extension.ts"), "export default {};");
     const registry = "https://registry.example.test";
-    const revision = await prepareExtensionRevision(sourcePath);
+    const revision = await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi });
     const source = { sourcePath, revisionId: revision.id };
     expect(await isVerifiedSource("alice.performance", source, registry)).toBe(false);
     await acceptPreparedRevision(sourcePath, {
@@ -202,7 +202,7 @@ test("an independent publisher has the same registry and adopted revision checks
     expect(await isVerifiedSource("alice.performance", source, "https://other.example.test")).toBe(false);
     expect(await isVerifiedSource("alice.performance", source)).toBe(false);
     await writeFile(join(sourcePath, "extension.ts"), "export default { commands: [] };");
-    const replacement = await prepareExtensionRevision(sourcePath);
+    const replacement = await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi });
     await acceptPreparedRevision(sourcePath, replacement);
     expect(await isVerifiedSource("alice.performance", source, registry)).toBe(false);
     expect(await isVerifiedSource("alice.performance", { sourcePath, revisionId: replacement.id }, registry)).toBe(

@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { isLegacyExtensionContext } from "pstdio-api-contracts/extension-host";
+import { isLegacyExtensionContext, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import type { ProcessEnvironmentSource } from "../extensions/process-environment/permissions";
 import { defaultWorkspaceProviderRuntime, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
@@ -68,6 +68,7 @@ describe("defaultWorkspaceProviderRuntime", () => {
     };
     const enabledSources = [{ instance: { id: "instance-1" }, installedSource: source }];
     const deps = {
+      extensionApiMode: legacyExtensionApi,
       extensionProcessOwners: createTestExtensionProcessOwners(() => enabledSources),
       extensionRuntimeCatalog: {
         get: async () => ({
@@ -145,6 +146,7 @@ describe("defaultWorkspaceProviderRuntime", () => {
       },
     ];
     const deps = {
+      extensionApiMode: legacyExtensionApi,
       extensionProcessOwners: createTestExtensionProcessOwners(() => enabledSources),
       extensionRuntimeCatalog: {
         get: async () => ({

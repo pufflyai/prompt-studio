@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   installExtensionSource,
   RepoScopedExtensionNeedsProjectFolderError,
@@ -32,7 +31,7 @@ const manifest = (scope = "user", version = "1.0.0") =>
     version,
     main: "./extension.ts",
     pstdio: { scope },
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   });
 const source = (path: string, scope = "user", version = "1.0.0") => {
   mkdirSync(path, { recursive: true });

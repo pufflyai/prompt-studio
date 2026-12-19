@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
 import { createProjectExtensionRuntimeCatalog } from "../extensions/project-extension-runtime-catalog";
@@ -38,7 +38,7 @@ const writeHarnessExtension = (path: string, label: string) => {
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -137,7 +137,10 @@ test("a source change event replaces workers after adopting an edited harness so
     await running.capabilities({ projectId: "p1" });
 
     writeHarnessExtension(sourcePath, "Edited worker");
-    await acceptPreparedRevision(sourcePath, await prepareExtensionRevision(sourcePath));
+    await acceptPreparedRevision(
+      sourcePath,
+      await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi }),
+    );
     catalog.invalidate({ sourcePath, reason: "source_changed" });
     await registry.get(workerId, { projectId: "p1" });
 
@@ -156,7 +159,10 @@ test("a full extension runtime refresh replaces workers after adopting edited ha
     await running.capabilities({ projectId: "p1" });
 
     writeHarnessExtension(sourcePath, "Edited worker");
-    await acceptPreparedRevision(sourcePath, await prepareExtensionRevision(sourcePath));
+    await acceptPreparedRevision(
+      sourcePath,
+      await prepareExtensionRevision(sourcePath, { extensionApiMode: legacyExtensionApi }),
+    );
     catalog.invalidate({ reason: "runtime_refresh" });
     await registry.get(workerId, { projectId: "p1" });
 
