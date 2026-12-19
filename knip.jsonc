@@ -20,7 +20,7 @@
     "packages/pst-api/src/features/extensions/repo-extensions.ts": ["types"],
     "packages/pst-api/src/services/extension-asset-catalog.ts": ["types"],
     "packages/sdk/src/api/workspaces.ts": ["types"],
-    "packages/pstdio-api-contracts/src/workspaces.ts": ["duplicates"]
+    "packages/pst-api-contracts/src/workspaces.ts": ["duplicates"]
   },
   "workspaces": {
     "design": {
@@ -252,7 +252,7 @@
       "project": ["drizzle.config.ts", "scripts/**/*.ts", "src/**/*.ts"],
       "ignore": ["dist/**", "vendor/**"]
     },
-    "packages/pstdio-dashboard": {
+    "packages/pst-dashboard": {
       "entry": [
         "scripts/build-workbench-browser-fixtures.ts",
         "scripts/workbench-browser-fixtures.tsx",
