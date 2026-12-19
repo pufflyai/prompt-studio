@@ -122,3 +122,12 @@ test("new session drafts show no links without querying anchors", async () => {
   const draft = { type: "session-draft", extensionId: "pstdio", id: "new-draft", projectId: ctx.projectId };
   expect(await listSessionLinks(ctx, { renderer: { rendererId: "links", resource: draft } })).toEqual([]);
 });
+
+test("an extension's own session-draft record keeps its saved links", async () => {
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const resource = { type: "session-draft", extensionId: "studio", id: "s", projectId: ctx.projectId };
+  const doc = { type: "design-file", id: "d", label: "Design", extensionId: "tools", projectId: ctx.projectId };
+  await ctx.resources.addAnchors(resource, [doc]);
+  const sections = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource } });
+  expect(sections[0]?.nodes[0]?.resource).toMatchObject(doc);
+});
