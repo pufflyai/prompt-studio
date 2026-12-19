@@ -57,9 +57,6 @@ test("shareable page params update history, native queries and server preference
       `${uiOrigin}/v1/projects/${project.id}/extensions/${owner.id}/preferences/lastRange`,
     );
     expect(await preference.json()).toEqual({ name: "lastRange", value: "now-24h" });
-    const screenshot = test.info().outputPath("page-params.png");
-    await page.screenshot({ path: screenshot });
-    await test.info().attach("page-params", { path: screenshot, contentType: "image/png" });
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     await rm(root, { recursive: true, force: true });

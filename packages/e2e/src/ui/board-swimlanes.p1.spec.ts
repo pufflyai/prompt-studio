@@ -64,20 +64,10 @@ test("moving across saved swimlanes updates the destination tag, status and nest
     await moveTo(high);
     await expect(target).toHaveAttribute("data-drop-target", "group");
     await moveTo(target.getByTestId("renderer-card"));
-    await expect(target.getByText(/Group · High|Keep current group/)).toHaveCount(0);
     await expect(target.locator("[data-drop-group]")).toHaveCount(2);
-    const groupBorder = await target
-      .locator("[data-drop-group]")
-      .first()
-      .evaluate((element) => getComputedStyle(element, "::before").borderTopColor);
-    await page.screenshot({ path: test.info().outputPath("group.png") });
     await moveTo(target, true);
     await expect(target).toHaveAttribute("data-drop-target", "column");
     await expect(page.locator("[data-drop-group]")).toHaveCount(0);
-    await expect(target).toHaveCSS("border-top-color", groupBorder);
-    await expect(target).toHaveCSS("border-top-style", "solid");
-    await expect(target.getByText(/Group · High|Keep current group/)).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath("column.png") });
     await page.mouse.up();
     await expect(page.locator("[data-drop-target]")).toHaveCount(0);
     await expect

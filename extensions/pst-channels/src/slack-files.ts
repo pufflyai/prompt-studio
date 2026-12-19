@@ -26,6 +26,7 @@ const attachable = (name: string, mimeType: string | null) => {
 type SkipReason = NonNullable<InboundFile["skipped"]>;
 const limitReason = "over the limit of 10 files or 50 MB per message";
 const skipReasons: Record<SkipReason, string> = {
+  missing_scope: "the Slack app needs files:read",
   unsupported: "unsupported file type",
   too_large: "larger than 25 MB",
   limit: limitReason,
@@ -97,6 +98,7 @@ const prepareFile = async (
   const info = await read(ref.id);
   const pending = wait(info, ref.name ?? ref.id);
   if (pending) return pending;
+  if (info.kind === "unavailable" && info.reason) return skip(ref.name ?? ref.id, info.reason);
   if (info.kind !== "file") return skip(ref.name ?? ref.id, "unavailable");
   if (!attachable(info.name, info.mimeType)) return skip(info.name, "unsupported");
   if (info.size > maxSlackFileBytes) return skip(info.name, "too_large");
@@ -104,6 +106,7 @@ const prepareFile = async (
   const download = await read(ref.id, info.size);
   const downloading = wait(download, info.name);
   if (downloading) return downloading;
+  if (download.kind === "unavailable" && download.reason) return skip(info.name, download.reason);
   if (download.kind !== "file" || !download.data) return skip(info.name, "unavailable");
   try {
     const uploaded = await ctx.sessions.uploadAttachment({
