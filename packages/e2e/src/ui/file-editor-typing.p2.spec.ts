@@ -18,6 +18,7 @@ test("typing punctuation in the file editor never opens keyboard shortcuts", asy
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
+    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     await page.getByRole("textbox", { name: "Search files" }).fill("README");
     await page
       .getByRole("region", { name: "Files", exact: true })

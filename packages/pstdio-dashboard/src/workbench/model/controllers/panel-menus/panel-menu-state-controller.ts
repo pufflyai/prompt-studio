@@ -6,6 +6,8 @@ export interface WorkbenchPanelMenuState {
   openByMenuId: Record<string, boolean>;
 }
 
+export const isPanelMenuOpen = (state: WorkbenchPanelMenuState, menuId: string) => state.openByMenuId[menuId] === true;
+
 export interface PersistedWorkbenchPanelMenuState {
   openByMenuId: Record<string, boolean>;
 }
@@ -55,7 +57,7 @@ export const createWorkbenchPanelMenuStateController = (
     );
   };
 
-  const isOpen = (menuId: string) => store.getState().openByMenuId[menuId] ?? true;
+  const isOpen = (menuId: string) => isPanelMenuOpen(store.getState(), menuId);
 
   return {
     store,
@@ -71,7 +73,7 @@ export const createWorkbenchPanelMenuStateController = (
 
     setOpen(menuId, open) {
       const snapshot = store.getState();
-      if ((snapshot.openByMenuId[menuId] ?? true) === open) return;
+      if (isPanelMenuOpen(snapshot, menuId) === open) return;
       store.setState(
         {
           openByMenuId: { ...snapshot.openByMenuId, [menuId]: open },

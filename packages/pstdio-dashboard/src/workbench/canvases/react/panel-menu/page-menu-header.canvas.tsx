@@ -42,8 +42,6 @@ const createTablessWorkbench = (withMenu: boolean) => {
     },
   });
   workbench.pageLocations.switchProject("page-menu-header-stories");
-  const menu = workbench.layout.getLayout().regions["main-right-menu"].widgets[0];
-  if (menu) workbench.panelMenuState.setOpen(`panel-menu:${menu.widgetId}`, false);
   return workbench;
 };
 interface PageMenuHeaderStoryProps {

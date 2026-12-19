@@ -50,10 +50,10 @@ test("a page's menu guest and open state follow its portable tab identity", asyn
   await w.navigation.openPage({ page: viewerPage("compose") });
   const source = w.layout.listPanelInstances("main-right-menu")[0]!;
   const key = viewerHostKey(w, source.instanceId);
-  w.panelMenuState.setOpen(`panel-menu:${source.instanceId}`, false);
+  w.panelMenuState.setOpen(`panel-menu:${source.instanceId}`, true);
   w.movePanel(w.pages.getContent()!.widgetId, "side");
   const destination = w.layout.listPanelInstances("side-right-menu")[0]!;
   expect(destination).toBeDefined();
   expect(viewerHostKey(w, destination.instanceId)).toBe(key);
-  expect(w.panelMenuState.isOpen(`panel-menu:${destination.instanceId}`)).toBe(false);
+  expect(w.panelMenuState.isOpen(`panel-menu:${destination.instanceId}`)).toBe(true);
 });

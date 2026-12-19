@@ -75,13 +75,16 @@ test.each(["page", "tabs"] as const)("Main view menus stay with their owner, pre
 test.each([
   "page",
   "tabs",
-] as const)("the highest-priority menu is the default without replacing a chosen menu, presentation=%s", (presentation) => {
+] as const)("menus start closed and remember the owner's selection, presentation=%s", (presentation) => {
   const w = setup(presentation, true);
   const active = () => {
     const region = w.layout.getLayout().regions["main-right-menu"];
     return region.widgets.find((item) => item.widgetId === region.activeWidgetId)?.viewId;
   };
+  const isOpen = () =>
+    w.panelMenuState.isOpen(`panel-menu:${w.layout.getLayout().regions["main-right-menu"].activeWidgetId}`);
   expect(active()).toBe("properties");
+  expect(isOpen()).toBe(false);
   const activity = w.layout.getLayout().regions["main-right-menu"].widgets.find((item) => item.viewId === "activity")!;
   openOwnedViewMenu(w, activity.menuOwnerWidgetId!, "activity-menu");
   expect(active()).toBe("activity");
@@ -92,16 +95,14 @@ test.each([
   for (const id of ["B", "A"]) {
     navigate(id);
     expect(active()).toBe(presentation === "tabs" && id === "B" ? "properties" : "activity");
-    const region = w.layout.getLayout().regions["main-right-menu"];
-    expect(w.panelMenuState.isOpen(`panel-menu:${region.activeWidgetId}`)).toBe(true);
+    expect(isOpen()).toBe(presentation === "page" || id === "A");
   }
   if (presentation === "tabs") {
     for (const id of ["B", "A"]) {
       const panel = w.layout.listPanelInstances("main").find((item) => item.resource?.id === id)!;
       w.layout.activatePanel(panel.instanceId);
       expect(active()).toBe(id === "B" ? "properties" : "activity");
-      const region = w.layout.getLayout().regions["main-right-menu"];
-      expect(w.panelMenuState.isOpen(`panel-menu:${region.activeWidgetId}`)).toBe(true);
+      expect(isOpen()).toBe(id === "A");
     }
   }
   w.dispose();

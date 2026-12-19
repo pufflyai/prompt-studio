@@ -50,7 +50,11 @@ const WorkbenchPanelMenuContents = (props: {
   children: ReactNode;
 }) => {
   const { workbench, panel, children } = props;
-  const [left, right, bottom] = useWorkbenchPanelMenus(workbench, panel);
+  const floating = useFloatingMenu();
+  const [left, right, bottom] = useWorkbenchPanelMenus(workbench, panel, (view) => {
+    if (!view.collapsed) view.onCollapsedChange(true);
+    if (view.placementId && floating.ids.includes(view.placementId)) floating.setOpen(view.placementId, false);
+  });
   return (
     <WorkbenchMenuHeaderLayout workbench={workbench} panel={panel}>
       <MenuSplit workbench={workbench} view={left!}>
