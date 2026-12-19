@@ -1,15 +1,15 @@
 import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createRegistryClient, selectReleaseBundle, starterExtensionIds, workspaceStarters, packExtensionSource, releaseBundleHost, type EmbeddedRegistrySeed, type RegistryRelease } from "pstdio-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
 
 /** Release artifacts contain the same published packages and native runtimes as a PSX install. */
 export const bundledStarters = async (root: string, registryRef: string, target: string) => {
   const registry = registryRef.slice(4).replace(/\/$/, "");
-  const host = `${releaseBundleHost().split(":").slice(0, 4).join(":")}:${target.replace(/^bun-/, "").replace(/^windows-/, "win32-").replace("-", ":")}`;
+  const host = `${releaseBundleHost(legacyExtensionApi).split(":").slice(0, 4).join(":")}:${target.replace(/^bun-/, "").replace(/^windows-/, "win32-").replace("-", ":")}`;
   const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
-  if (!published && host !== releaseBundleHost()) throw new Error("Development starter bundles require a native target. Published runtime variants are required for cross-platform release builds.");
+  if (!published && host !== releaseBundleHost(legacyExtensionApi)) throw new Error("Development starter bundles require a native target. Published runtime variants are required for cross-platform release builds.");
   // Release packaging can wait for a cold registry without changing interactive request deadlines.
   const client = createRegistryClient(registry, 60_000);
   const directory = join(root, "__test-tmp__/bundled-starters", target);
@@ -21,7 +21,7 @@ export const bundledStarters = async (root: string, registryRef: string, target:
     let source: Uint8Array;
     let runtime: Uint8Array;
     if (published) {
-      release = await client.latest(id, EXTENSION_API_VERSION, undefined, process.env.PSTDIO_BUILD_RELEASE_CHANNEL === "nightly");
+      release = await client.latest(id, legacyExtensionApi.apiVersion, undefined, process.env.PSTDIO_BUILD_RELEASE_CHANNEL === "nightly");
       source = await client.downloadSource(release);
       const descriptor = selectReleaseBundle(release, host);
       if (!descriptor) throw new Error(`Bundled starter ${release.id} has no qualified runtime for ${host}`);
@@ -30,7 +30,7 @@ export const bundledStarters = async (root: string, registryRef: string, target:
       // Source/PR builds prepare the selected checkout; published builds above require immutable PSX releases.
       const packed = await packExtensionSource(join(root, workspace.find((entry) => entry.id === id)!.dir));
       if (packed.manifest.id !== id) throw new Error(`Starter source identity differs from ${id}`);
-      const prepared = await buildReleaseRuntimeArtifact(root, { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 });
+      const prepared = await buildReleaseRuntimeArtifact(root, { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 }, legacyExtensionApi);
       source = packed.bytes;
       runtime = prepared.bytes;
       release = { ...packed.manifest, sha256: packed.sha256, withdrawn: false, bundles: [prepared.descriptor] };

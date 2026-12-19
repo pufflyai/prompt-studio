@@ -66,13 +66,12 @@ export const createWorkspacesDBService = (db: DbClient) => {
     });
 
     await beforeInsert?.(record);
-    const created = await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await tx.insert(workspaces).values(record);
       await writeLegacyResourceLinks(tx, "workspace", record, input.anchors ?? []);
       const [row] = await tx.select(workspaceColumns).from(workspaces).where(eq(workspaces.id, record.id));
       return row!;
     });
-    return created;
   };
 
   // Standalone workspaces use project-scoped `WS-<n>` shorthands.

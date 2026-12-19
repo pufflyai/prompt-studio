@@ -148,12 +148,8 @@
           "name": "relay_sync_blobs_projectKey_relay_sync_projects_projectKey_fk",
           "tableFrom": "relay_sync_blobs",
           "tableTo": "relay_sync_projects",
-          "columnsFrom": [
-            "projectKey"
-          ],
-          "columnsTo": [
-            "projectKey"
-          ],
+          "columnsFrom": ["projectKey"],
+          "columnsTo": ["projectKey"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -161,10 +157,7 @@
       "compositePrimaryKeys": {
         "relay_sync_blobs_projectKey_blobId_pk": {
           "name": "relay_sync_blobs_projectKey_blobId_pk",
-          "columns": [
-            "projectKey",
-            "blobId"
-          ]
+          "columns": ["projectKey", "blobId"]
         }
       },
       "uniqueConstraints": {},
@@ -220,12 +213,8 @@
           "name": "relay_sync_documents_projectKey_relay_sync_projects_projectKey_fk",
           "tableFrom": "relay_sync_documents",
           "tableTo": "relay_sync_projects",
-          "columnsFrom": [
-            "projectKey"
-          ],
-          "columnsTo": [
-            "projectKey"
-          ],
+          "columnsFrom": ["projectKey"],
+          "columnsTo": ["projectKey"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -233,10 +222,7 @@
       "compositePrimaryKeys": {
         "relay_sync_documents_projectKey_documentId_pk": {
           "name": "relay_sync_documents_projectKey_documentId_pk",
-          "columns": [
-            "projectKey",
-            "documentId"
-          ]
+          "columns": ["projectKey", "documentId"]
         }
       },
       "uniqueConstraints": {},
@@ -485,11 +471,7 @@
       "compositePrimaryKeys": {
         "relay_sync_states_projectKey_documentId_stateId_pk": {
           "name": "relay_sync_states_projectKey_documentId_stateId_pk",
-          "columns": [
-            "projectKey",
-            "documentId",
-            "stateId"
-          ]
+          "columns": ["projectKey", "documentId", "stateId"]
         }
       },
       "uniqueConstraints": {},
@@ -640,11 +622,7 @@
       "compositePrimaryKeys": {
         "relay_sync_updates_projectKey_documentId_sequence_pk": {
           "name": "relay_sync_updates_projectKey_documentId_sequence_pk",
-          "columns": [
-            "projectKey",
-            "documentId",
-            "sequence"
-          ]
+          "columns": ["projectKey", "documentId", "sequence"]
         }
       },
       "uniqueConstraints": {},
@@ -698,11 +676,7 @@
       "compositePrimaryKeys": {
         "relay_asset_parts_ownerId_uploadId_number_pk": {
           "name": "relay_asset_parts_ownerId_uploadId_number_pk",
-          "columns": [
-            "ownerId",
-            "uploadId",
-            "number"
-          ]
+          "columns": ["ownerId", "uploadId", "number"]
         }
       },
       "uniqueConstraints": {},
@@ -784,10 +758,7 @@
       "compositePrimaryKeys": {
         "relay_asset_uploads_ownerId_id_pk": {
           "name": "relay_asset_uploads_ownerId_id_pk",
-          "columns": [
-            "ownerId",
-            "id"
-          ]
+          "columns": ["ownerId", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -835,10 +806,7 @@
       "compositePrimaryKeys": {
         "relay_verified_assets_ownerId_reference_pk": {
           "name": "relay_verified_assets_ownerId_reference_pk",
-          "columns": [
-            "ownerId",
-            "reference"
-          ]
+          "columns": ["ownerId", "reference"]
         }
       },
       "uniqueConstraints": {},

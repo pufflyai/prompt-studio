@@ -34,11 +34,12 @@ const activityStore = (deps: ExtensionsRouteDeps, projectId: string) => {
   };
 };
 
+const operations = { comment: "comment", change: "change", implementation: "outcome", review: "outcome" } as const;
+
 export const createResourceActivityApi = (
   deps: ExtensionsRouteDeps,
   input: { projectId: string; extensionId?: string; sessionId?: string; userInitiated?: boolean },
 ) => {
-  const operations = { comment: "comment", change: "change", implementation: "outcome", review: "outcome" } as const;
   const bound = activityStore(deps, input.projectId);
   const store = bound.store;
   const requireAccess = async (ref: ResourceRef, operation: ActivityOperation) => {

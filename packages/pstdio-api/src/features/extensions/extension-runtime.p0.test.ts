@@ -304,7 +304,11 @@ test("installed checks resolve companion lanes and reject unavailable or ambiguo
     );
     const archive = join(root, "tracks.tgz");
     await Bun.write(archive, (await packExtensionSource(join(root, "tracks"))).bytes);
-    await prepareRegistryPublication(archive, root, { runtime: false, preview: true });
+    await prepareRegistryPublication(archive, root, {
+      runtime: false,
+      preview: true,
+      extensionApiMode: legacyExtensionApi,
+    });
     expect(await Bun.file(join(root, "preview.json")).exists()).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });

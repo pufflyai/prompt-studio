@@ -1,5 +1,5 @@
 import type { StorageLogRead } from "pstdio-sync-contracts";
-import { createBridgeDownload } from "../relay/project-upgrade";
+import { createBridgeDownload } from "../relay";
 import { decodeBytes } from "../shared";
 import { ensureLogHistory, publishLogCheckpoint } from "./log-checkpoint";
 import { encodeLogCursor, logBatchEnd, logPageLimit } from "./log-cursor";
