@@ -5,11 +5,7 @@ import { expect, test } from "@playwright/test";
 import { writeCommandStreamExtension } from "../helpers/command-stream-extension";
 import { folderProjectInput } from "../helpers/folder-project";
 
-test("ten live command readers share one connection and cancel their handlers", async ({
-  page,
-  request,
-  baseURL,
-}, testInfo) => {
+test("ten live command readers share one connection and cancel their handlers", async ({ page, request, baseURL }) => {
   const parent = process.env.E2E_FIXTURE_ROOT ?? tmpdir();
   mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(join(parent, "command-streams-"));
@@ -70,9 +66,6 @@ test("ten live command readers share one connection and cancel their handlers", 
         notices: [{ type: "warning" }],
         diagnostics: [{ code: "conflict" }],
       });
-    const screenshot = testInfo.outputPath("stream-progress.png");
-    await page.screenshot({ path: screenshot });
-    await testInfo.attach("stream-progress", { path: screenshot, contentType: "image/png" });
     await frame.getByRole("button", { name: "Plain command", exact: true }).click();
     await expect.poll(state).toMatchObject({ active: 1 });
     await page.goto("about:blank");

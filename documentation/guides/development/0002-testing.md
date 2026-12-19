@@ -2,7 +2,7 @@
 
 ## Validation
 
-Use Bun 1.4.4 and Node 26.7.0, matching CI. Install dependencies with `bun install --frozen-lockfile`. The database workspace installation generates an empty engine image matched to the installed PGlite version. Source runtimes and migration workers restore this image instead of running PostgreSQL initialization for every open. It contains no application schema or user data; source startup still runs application migrations. Installations that use `--ignore-scripts` must run `bun run --cwd packages/pstdio-db postinstall` before starting the source API. The root pins `node-gyp` so native addon install scripts use the local build tool instead of a temporary `bunx node-gyp@latest` download.
+Use Bun 1.4.4 and Node 26.7.0, matching CI. Install dependencies with `bun install --frozen-lockfile`. The database workspace installation generates an empty engine image matched to the installed PGlite version. Source runtimes and migration workers restore this image instead of running PostgreSQL initialization for every open. It contains no application schema or user data; source startup still runs application migrations. Installations that use `--ignore-scripts` must run `bun run --cwd packages/pst-db postinstall` before starting the source API. The root pins `node-gyp` so native addon install scripts use the local build tool instead of a temporary `bunx node-gyp@latest` download.
 
 When upgrading Bun, align the root `packageManager` pin, Bun engine requirements, all `@types/bun` dependencies, the lockfile, and every Docker image, including `infra/local/Dockerfile`. Update the local Bun executable and current setup documentation to the same version before validating.
 
@@ -44,8 +44,8 @@ bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra
 `static_checks` runs the first two on every stage. External sites are checked separately by the **Documentation links** workflow (`.github/workflows/docs-external-links.yml`) every Monday and on manual dispatch, so an outage elsewhere cannot fail a pull request. Run it locally with `bun run --cwd scripts verify:docs-external-links`.
 
 ```bash
-bun run test -- --file packages/pstdio-dashboard/src/workbench.p0.test.ts
-bun run --cwd packages/pstdio-dashboard test -- src/workbench.p0.test.ts
+bun run test -- --file packages/pst-dashboard/src/workbench.p0.test.ts
+bun run --cwd packages/pst-dashboard test -- src/workbench.p0.test.ts
 bun run test -- --scope pstdio-api --priority p1
 bun run test -- --stage merge_queue --base origin/main --list
 bun run test -- --file packages/e2e/src/ui/startup.p1.spec.ts
@@ -214,7 +214,7 @@ For manual app validation, use `bun run dev:isolated -- --name <unique-run-id>`,
 
 Run `bun run --cwd packages/e2e test:smoke` for basic dashboard browser E2E. It runs the real dashboard with isolated runtime data, without starting Canvas. The discovered startup P1 file covers empty and selected project flows and project switching. Keyboard/theme permutations remain in their P2 suite. These tests also run in the full UI suite.
 
-API tests retain one fresh Bun process per file and at most two active files, with the existing 30-second per-test limit. Run focused API regressions with `bun run test -- --file packages/pstdio-api/src/app-config.p0.test.ts`. The API driver accepts only the exact planned files and keeps its fresh file-process pool. Its low-level `--files` and `--timings` options remain available for runner diagnosis. The API pool and shared planner reuse the same deterministic duration allocator, retaining round-robin assignment without observations and median estimates for missing durations.
+API tests retain one fresh Bun process per file and at most two active files, with the existing 30-second per-test limit. Run focused API regressions with `bun run test -- --file packages/pst-api/src/app-config.p0.test.ts`. The API driver accepts only the exact planned files and keeps its fresh file-process pool. Its low-level `--files` and `--timings` options remain available for runner diagnosis. The API pool and shared planner reuse the same deterministic duration allocator, retaining round-robin assignment without observations and median estimates for missing durations.
 
 `scripts/ci/run-bun-tests.ts` adds `--bail=1` only for `CI_PRIORITY=P1`; other priorities collect all failures. The API scheduler also stops pending P1 files and waits for active child processes to stop. App Playwright uses `maxFailures=1` only for P1. Existing test limits, source conditions, and manual quarantine selection remain unchanged.
 
@@ -405,7 +405,7 @@ To run one CI shard locally, use `bun run --cwd packages/e2e test:ui -- --shard=
 
 App UI tests in `packages/e2e` never build or start Canvas. Component browser interactions live in the private `packages/canvas-tests` package, while story source stays beside its component. This suite starts only Canvas servers; it has no application API, database, or app web server.
 
-Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pstdio-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
+Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pst-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
 
 Read the first failure and its trace. Check setup, teardown, and server logs before attributing the failure to an assertion. Canvas startup failures include the tail of the server output. Readiness checks must cancel stalled HTTP requests within their deadline.
 

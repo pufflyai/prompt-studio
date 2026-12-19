@@ -1,9 +1,14 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { watchConversation } from "./watch";
-import { createWatchObservationFixture } from "./watch-observation.test-fixture";
+import { createWatchObservationFixture, nextTurn } from "./watch-observation.test-fixture";
 
-const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+afterEach(() => jest.useRealTimers());
+
+const advanceRecovery = async () => {
+  jest.advanceTimersByTime(2_000);
+  await nextTurn();
+};
 const queue = { requests: [], activeRunStartedAt: null, steeringAvailable: false, steeringUnavailableReason: null };
 type QueueResult = Awaited<ReturnType<CommandContext["sessions"]["getQueuedMessages"]>>;
 type OnEvent = Parameters<CommandContext["sessions"]["stream"]>[1];
@@ -29,7 +34,7 @@ test("an execution availability hint refreshes a read-only remote queue without 
     await f.connected;
     available = true;
     f.change("execution");
-    await turn();
+    await nextTurn();
     expect(f.counts).toMatchObject({ execution: 2, session: 1, queue: 2, harness: 0, stream: 1 });
     expect(f.frames.at(-1)).toMatchObject({ snapshot: { readOnly: false, queueReadOnly: false } });
   } finally {
@@ -39,6 +44,7 @@ test("an execution availability hint refreshes a read-only remote queue without 
 });
 
 test("a failed stream queue remains read-only through transcript patches until an editable queue arrives", async () => {
+  jest.useFakeTimers();
   const f = remoteFixture();
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
   try {
@@ -48,7 +54,7 @@ test("a failed stream queue remains read-only through transcript patches until a
     expect(f.frames.at(-1)).toMatchObject({ snapshot: { queueReadOnly: true } });
     await f.emit({ event: "queued_messages", data: { messages: [], queue } });
     expect(f.frames.at(-1)).toMatchObject({ snapshot: { queueReadOnly: false, notice: "" } });
-    await Bun.sleep(2100);
+    await advanceRecovery();
     expect(f.counts.queue).toBe(1);
   } finally {
     f.controller.abort();
@@ -57,6 +63,7 @@ test("a failed stream queue remains read-only through transcript patches until a
 });
 
 test("a healthy streamed queue fences an older failed recovery and the cached inputs of later hints", async () => {
+  jest.useFakeTimers();
   const f = remoteFixture();
   const entered = Promise.withResolvers<void>();
   const held = Promise.withResolvers<QueueResult>();
@@ -68,17 +75,18 @@ test("a healthy streamed queue fences an older failed recovery and the cached in
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
   try {
     await f.connected;
+    await advanceRecovery();
     await entered.promise;
     await f.emit({ event: "queued_messages", data: { messages: [], queue } });
     held.reject(new Error("Stale queue failure"));
-    await turn();
+    await nextTurn();
     f.change("workspace");
-    await turn();
+    await nextTurn();
     expect(f.frames.slice(1)).not.toContainEqual(
       expect.objectContaining({ snapshot: expect.objectContaining({ notice: "Stale queue failure" }) }),
     );
     expect(f.frames.at(-1)).toMatchObject({ snapshot: { notice: "" } });
-    await Bun.sleep(2100);
+    await advanceRecovery();
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 2, stream: 1 });
   } finally {
     f.controller.abort();
@@ -87,6 +95,7 @@ test("a healthy streamed queue fences an older failed recovery and the cached in
 });
 
 test("going offline or closing the last observer cancels pending queue recovery", async () => {
+  jest.useFakeTimers();
   const offline = remoteFixture();
   const closed = remoteFixture();
   for (const f of [offline, closed])
@@ -103,10 +112,10 @@ test("going offline or closing the last observer cancels pending queue recovery"
     await Promise.all([offline.connected, closed.connected]);
     online = false;
     offline.change("execution");
-    await turn();
+    await nextTurn();
     closed.controller.abort();
     await watchingClosed;
-    await Bun.sleep(2100);
+    await advanceRecovery();
     expect(offline.counts).toMatchObject({ execution: 2, session: 1, queue: 2, stream: 1 });
     expect(closed.counts).toMatchObject({ queue: 1, closed: 1 });
   } finally {
@@ -117,16 +126,17 @@ test("going offline or closing the last observer cancels pending queue recovery"
 });
 
 test("only an observed read-only online remote queue recovers and becomes quiet after accepting its owner", async () => {
+  jest.useFakeTimers();
   const f = createWatchObservationFixture();
   f.state.readExecution = async () => ({ kind: "remote", available: true, device: { id: "owner", name: "Laptop" } });
   f.state.readQueue = async () => ({ messages: [], queue: { ...queue, readOnly: f.counts.queue === 1 } });
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
   try {
     await f.connected;
-    await Bun.sleep(2100);
+    await advanceRecovery();
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 2, harness: 0, native: 2, stream: 1 });
     expect(f.frames.at(-1)).toMatchObject({ snapshot: { queueReadOnly: false } });
-    await Bun.sleep(2100);
+    await advanceRecovery();
     expect(f.counts.queue).toBe(2);
   } finally {
     f.controller.abort();

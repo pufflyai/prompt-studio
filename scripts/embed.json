@@ -1,10 +1,10 @@
 {
   "$comment": "Files that the pstdio CLI binary embeds (Bun --compile). 'globs' captures generated trees (vite output, drizzle migrations); 'files' is the curated allowlist for packaged runtime assets. The build script fails if any 'files' entry is missing or any file under 'noStraysIn' is not listed.",
   "globs": [
-    "packages/pstdio-dashboard/dist/**",
-    "packages/pstdio-db/drizzle/**",
-    "packages/pstdio-db/drizzle-0.46/**",
-    "packages/pstdio-db/vendor/**"
+    "packages/pst-dashboard/dist/**",
+    "packages/pst-db/drizzle/**",
+    "packages/pst-db/drizzle-0.46/**",
+    "packages/pst-db/vendor/**"
   ],
   "files": [],
   "noStraysIn": [],

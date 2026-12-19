@@ -1,5 +1,13 @@
 # harness-open-code
 
+## 0.49.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- 89041d9: Send messages to OpenCode while it works. They join the running turn after its current tool finishes.
+
 ## 0.48.5
 
 _2026-12-16_

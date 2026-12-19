@@ -1,22 +1,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { cliPlatforms } from "./cli-platforms";
 
 const PKG_PATH = "./packages/pstdio/package.json";
 
 const pkg = JSON.parse(readFileSync(PKG_PATH, "utf8"));
 const { version } = pkg;
 
-const PLATFORM_PACKAGES = [
-  "@pstdio/cli-darwin-arm64",
-  "@pstdio/cli-darwin-x64",
-  "@pstdio/cli-linux-x64",
-  "@pstdio/cli-linux-arm64",
-  "@pstdio/cli-win-x64",
-  "@pstdio/cli-win-arm64",
-];
-
 let changed = false;
 
-for (const name of PLATFORM_PACKAGES) {
+for (const { name } of cliPlatforms) {
   if (pkg.optionalDependencies[name] !== version) {
     pkg.optionalDependencies[name] = version;
     changed = true;

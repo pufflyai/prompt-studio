@@ -16,5 +16,5 @@
 
 ## Evidence
 
-- [Release source checks](../../packages/pstdio-api/src/features/extensions/release-working-copy.ts)
-- [Refresh and reload regressions](../../packages/pstdio-api/src/features/extensions/prepared-installation.p0.test.ts)
+- [Release source checks](../../packages/pst-api/src/features/extensions/release-working-copy.ts)
+- [Refresh and reload regressions](../../packages/pst-api/src/features/extensions/prepared-installation.p0.test.ts)

@@ -40,12 +40,14 @@ export const listSessionLinks = async (
   input: { renderer?: RendererContext },
 ) => {
   const selected = input.renderer?.resource;
+  // A new session draft has no saved record, so it cannot have links yet.
   if (!selected) return [];
   const resource = {
     ...selected,
     projectId: selected.projectId ?? ctx.projectId,
     extensionId: selected.extensionId ?? "pstdio",
   };
+  if (resource.extensionId === "pstdio" && resource.type === "session-draft") return [];
   const key = resourceKey(resource);
   const peers = new Map<string, ResourceRef>();
   let cursor: string | undefined;

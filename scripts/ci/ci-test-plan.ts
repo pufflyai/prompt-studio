@@ -75,6 +75,8 @@ export const createCiTestPlan = (
     add(
       `component-${row.package}-${row.priority}`,
       (JSON.parse(row.files) as string[]).map((file) => `packages/canvas-tests/${file}`),
+      // Run both lanes on the Linux worker that already built this component preview.
+      { lane: undefined },
     );
   for (const row of scope.appMatrix) {
     const job = `app-${row.priority}-${row.shard}`;

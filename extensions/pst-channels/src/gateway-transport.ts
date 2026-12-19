@@ -20,8 +20,7 @@ import {
 import { slackFileId, slackFileName } from "./slack-ingress";
 
 type FileMetadata = Extract<SlackFileResult, { kind: "file" }>;
-type FileResult = Extract<SlackFileResult, { kind: "file" | "unavailable" }>;
-type GatewayResult = PostResult | { kind: "audienceConfirmed" } | FileResult;
+type GatewayResult = PostResult | { kind: "audienceConfirmed" } | SlackFileResult;
 type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
 type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correlationId: string; data: string };
 type GatewayOperation =
@@ -69,14 +68,12 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
         return { kind: "rateLimited", retryAfterMs: value.retryAfterMs };
       }
       break;
+    case "retry":
     case "rejected":
-      return { kind: "rejected" };
     case "authorizationPending":
-      return { kind: "authorizationPending" };
     case "accessDenied":
-      return { kind: "accessDenied" };
     case "uncertain":
-      return uncertain;
+      return { kind: value.kind };
     case "unavailable":
       if ("reason" in value && value.reason === "missing_scope")
         return { kind: "unavailable", reason: "missing_scope" };
@@ -87,7 +84,12 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
 };
 
 const postResult = (result: GatewayResult): PostResult =>
-  result.kind === "audienceConfirmed" || result.kind === "file" || result.kind === "unavailable" ? uncertain : result;
+  result.kind === "retry" ||
+  result.kind === "audienceConfirmed" ||
+  result.kind === "file" ||
+  result.kind === "unavailable"
+    ? uncertain
+    : result;
 
 export const gatewayRequests = (
   address: GatewayAddress,
@@ -212,6 +214,7 @@ export const gatewayRequests = (
       switch (result.kind) {
         case "file":
         case "unavailable":
+        case "retry":
         case "rateLimited":
           return result;
         case "authorizationPending":
@@ -294,7 +297,6 @@ const serveFile = async (
   emit: (chunk: string) => void,
 ): Promise<GatewayResult> => {
   const result = (await transport.slackFile?.({ target, ...file })) ?? unavailable;
-  if (result.kind === "retry") return unavailable;
   if (result.kind !== "file") return result;
   const { data, ...metadata } = result;
   if (file.maxBytes === undefined) return metadata;

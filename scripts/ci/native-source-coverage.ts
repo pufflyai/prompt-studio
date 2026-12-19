@@ -7,6 +7,7 @@ export const nativeSourceGroups = [
   "filesystem-storage-1",
   "filesystem-storage-2",
   "filesystem-storage-3",
+  "filesystem-storage-4",
 ] as const;
 const filesystemStorageShards = nativeSourceGroups.filter((group) => group.startsWith("filesystem-storage-")).length;
 export const windowsSourceContract = (file: string, root = resolve(import.meta.dir, "../..")) => {
