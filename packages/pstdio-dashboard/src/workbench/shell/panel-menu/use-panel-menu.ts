@@ -1,5 +1,5 @@
 import { useUiScope } from "@pstdio/ui";
-import { useLayoutEffect, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
   isWorkbenchModePanelAvailable,
   type WorkbenchCore,
@@ -9,6 +9,7 @@ import {
   type WorkbenchRegionSize,
   workbenchPanelMenuRegions,
 } from "../../model";
+import { isPanelMenuOpen } from "../../model/controllers/panel-menus/panel-menu-state-controller";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { resolvePanelCollapsible } from "../workbench/workbench-panel-state";
@@ -68,10 +69,7 @@ const useWorkbenchPanelMenu = (
   const hasContent = usePanelMenuContent(workbench, activePlacement);
   const collapsible = useWorkbenchStore(workbench.layout.store, () => resolvePanelCollapsible(workbench, region));
   const panelStateKey = activePlacement ? `panel-menu:${activePlacement.widgetId}` : region;
-  const open = useWorkbenchStore(
-    workbench.panelMenuState.store,
-    (state) => state.openByMenuId[panelStateKey] ?? !activePlacement?.hiddenByDefault,
-  );
+  const open = useWorkbenchStore(workbench.panelMenuState.store, (state) => isPanelMenuOpen(state, panelStateKey));
 
   return {
     region,
@@ -94,14 +92,18 @@ const useWorkbenchPanelMenu = (
   };
 };
 
-export const useWorkbenchPanelMenus = (workbench: WorkbenchCore, panel: WorkbenchPanelRegion) => {
+export const useWorkbenchPanelMenus = (
+  workbench: WorkbenchCore,
+  panel: WorkbenchPanelRegion,
+  onResizeTransition?: (view: WorkbenchPanelMenuView) => void,
+) => {
   "use no memo";
   const views = [
     useWorkbenchPanelMenu(workbench, panel, "left"),
     useWorkbenchPanelMenu(workbench, panel, "right"),
     useWorkbenchPanelMenu(workbench, panel, "bottom"),
-  ];
-  const attachment = useWorkbenchPanelMenuAttachment(workbench, panel, views[0]!, views[1]!, views[2]!);
+  ] as const;
+  const attachment = useWorkbenchPanelMenuAttachment(workbench, panel, views, onResizeTransition);
   return views.map((view, index) => ({ ...view, canAttach: Boolean(attachment[index]) }));
 };
 
@@ -115,11 +117,11 @@ export const useWorkbenchPanelMenusPresent = (workbench: WorkbenchCore, panel: W
 const useWorkbenchPanelMenuAttachment = (
   workbench: WorkbenchCore,
   panel: WorkbenchPanelRegion,
-  left: WorkbenchPanelMenuView,
-  right: WorkbenchPanelMenuView,
-  bottom: WorkbenchPanelMenuView,
+  views: readonly [WorkbenchPanelMenuView, WorkbenchPanelMenuView, WorkbenchPanelMenuView],
+  onResizeTransition?: (view: WorkbenchPanelMenuView) => void,
 ) => {
   const root = useUiScope()?.root;
+  const [left, right, bottom] = views;
   const { has: leftHas, collapsed: leftCollapsed, collapsible: leftCollapsible } = left;
   const { has: rightHas, collapsed: rightCollapsed, collapsible: rightCollapsible } = right;
   const leftMin = left.size.minPx;
@@ -133,6 +135,13 @@ const useWorkbenchPanelMenuAttachment = (
     true,
   ]);
 
+  const lastSize = useRef<{ width: number; height: number } | undefined>(undefined);
+  const dismissChangedMenus = useEffectEvent((before: boolean[], after: boolean[]) => {
+    views.forEach((view, index) => {
+      if ((view.has || view.placementId) && view.collapsible && before[index] !== after[index])
+        onResizeTransition?.(view);
+    });
+  });
   const sideMode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Moving between retained hosts can change visibility without resizing either host.
@@ -146,12 +155,20 @@ const useWorkbenchPanelMenuAttachment = (
       { has: leftHas, open: !leftCollapsed, collapsible: leftCollapsible, minSize: leftMin },
       { has: rightHas, open: !rightCollapsed, collapsible: rightCollapsible, minSize: rightMin },
     ];
+    const attachmentAt = (width: number, height: number) => [
+      ...getWorkbenchPanelMenuAttachment(width, menus),
+      width > 580 && height >= bottomMin + 184,
+    ];
     const measure = () => {
       const element = elements.find((element) => !element.closest("[inert]") && element.clientWidth > 0);
       if (!element) return;
       const { clientWidth: width, clientHeight: height } = element;
-      const sides = getWorkbenchPanelMenuAttachment(width, menus);
-      const next = [...sides, width > 580 && height >= bottomMin + 184];
+      const next = attachmentAt(width, height);
+      const previous = lastSize.current;
+      lastSize.current = { width, height };
+      // Compare the same menus at both sizes so switching tabs or moving a menu isn't treated as a resize.
+      if (onResizeTransition && previous && (previous.width !== width || previous.height !== height))
+        dismissChangedMenus(attachmentAt(previous.width, previous.height), next);
       // Split motion reports a width every frame; menus only change at attachment thresholds.
       setAttachment((previous) => (previous.every((value, index) => value === next[index]) ? previous : next));
     };

@@ -17,11 +17,11 @@ describe("createWorkbenchPanelMenuStateController", () => {
     expect(changes).toHaveLength(1);
     subscription.dispose();
   });
-  test("defaults isOpen to true for any unseen menu", () => {
+  test("keeps unseen menus closed until explicitly opened", () => {
     const panels = createWorkbenchPanelMenuStateController();
 
-    expect(panels.isOpen("files")).toBe(true);
-    expect(panels.isOpen("main-right-menu")).toBe(true);
+    expect(panels.isOpen("files")).toBe(false);
+    expect(panels.isOpen("main-right-menu")).toBe(false);
     expect(panels.store.getState()).toEqual({ openByMenuId: {} });
   });
 
@@ -31,7 +31,7 @@ describe("createWorkbenchPanelMenuStateController", () => {
 
     const unsubscribe = panels.store.subscribeSelector(
       (state) => state.openByMenuId.files,
-      (value) => events.push(value ?? true),
+      (value) => events.push(value ?? false),
     );
 
     panels.setOpen("files", true);
@@ -40,7 +40,7 @@ describe("createWorkbenchPanelMenuStateController", () => {
     panels.setOpen("files", true);
 
     expect(panels.isOpen("files")).toBe(true);
-    expect(events).toEqual([false, true]);
+    expect(events).toEqual([true, false, true]);
 
     unsubscribe();
   });
@@ -49,10 +49,10 @@ describe("createWorkbenchPanelMenuStateController", () => {
     const panels = createWorkbenchPanelMenuStateController();
 
     panels.toggle("details");
-    expect(panels.isOpen("details")).toBe(false);
+    expect(panels.isOpen("details")).toBe(true);
 
     panels.toggle("details");
-    expect(panels.isOpen("details")).toBe(true);
+    expect(panels.isOpen("details")).toBe(false);
   });
 
   test("hydrates from persistence and writes back through the adapter", () => {
@@ -84,13 +84,13 @@ describe("createWorkbenchPanelMenuStateController", () => {
     });
 
     panels.setPersistenceScope("project:one");
-    panels.setOpen("main-right-menu", false);
-    panels.setPersistenceScope("project:two");
-    expect(panels.isOpen("main-right-menu")).toBe(true);
-
     panels.setOpen("main-right-menu", true);
-    panels.setPersistenceScope("project:one");
+    panels.setPersistenceScope("project:two");
     expect(panels.isOpen("main-right-menu")).toBe(false);
+
+    panels.setOpen("main-right-menu", false);
+    panels.setPersistenceScope("project:one");
+    expect(panels.isOpen("main-right-menu")).toBe(true);
     expect(panels.getPersistenceScope()).toBe("project:one");
   });
 
@@ -102,13 +102,13 @@ describe("createWorkbenchPanelMenuStateController", () => {
       events.push(JSON.stringify(state.openByMenuId));
     });
 
-    panels.setOpen("files", false);
-    panels.setOpen("details", false);
+    panels.setOpen("files", true);
+    panels.setOpen("details", true);
 
-    expect(events).toEqual([JSON.stringify({ files: false }), JSON.stringify({ files: false, details: false })]);
+    expect(events).toEqual([JSON.stringify({ files: true }), JSON.stringify({ files: true, details: true })]);
 
     disposable.dispose();
-    panels.setOpen("files", true);
+    panels.setOpen("files", false);
     expect(events).toHaveLength(2);
   });
 });

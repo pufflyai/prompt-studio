@@ -103,6 +103,7 @@ export const seedProject = async (
     .getByRole("option")
     .filter({ hasText: workspace.workspace_shorthand })
     .click();
+  await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
   await page
     .getByRole("region", { name: "Files", exact: true })
     .getByRole("option", { name: conversationFixture.file.name, exact: true })

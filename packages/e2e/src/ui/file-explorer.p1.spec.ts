@@ -19,6 +19,7 @@ test("file explorer updates externally and creates and confirms deletion over it
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
+    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     await tree.locator('[data-tree-list-node-id="README.md"]').click();
     await expectWorkspaceDocument(page, "README.md");
@@ -95,6 +96,7 @@ test("opening a deeply nested file preserves the expanded tree and scroll positi
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
+    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     await tree.locator('[data-tree-list-node-id="before"]').click();
     const viewport = tree.locator('[data-scope="scroll-area"][data-part="viewport"]');

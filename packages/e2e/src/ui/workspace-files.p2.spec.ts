@@ -68,6 +68,7 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     await expect.poll(() => commands.filter((id) => id.includes(".command.read-diff/")).length).toBe(1);
     await filesTab.click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
+    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const search = page.getByRole("textbox", { name: "Search files" });
     await expectFoldersBeforeFiles(tree);
     const assets = tree.getByRole("option", { name: "assets", exact: true });
@@ -145,6 +146,7 @@ test("Files opens the project folder without Changes and restores its document",
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
+    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const search = page.getByRole("textbox", { name: "Search files" });
     await search.fill("README");
     await page
