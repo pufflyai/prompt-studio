@@ -1,5 +1,18 @@
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 
+import type { InputGroup, Param } from "@pstdio/ui/param-editor";
+
+export interface ControlsViewState {
+  params: Param[];
+  groups: InputGroup[];
+  actionBindings?: ControlsQueryResult["actionBindings"];
+  values: ControlValueMap;
+  readOnly: boolean;
+  loading: boolean;
+  changed: Record<string, number>;
+  error?: string;
+}
+
 export const mergeControlDraft = (
   draft: ControlValueMap,
   saved: ControlValueMap,
@@ -23,4 +36,75 @@ export const mergeControlDraft = (
     if (id in draft) values[id] = draft[id];
   }
   return values;
+};
+
+export const credentialPlacement = ({
+  params,
+  groups,
+}: {
+  params?: unknown[];
+  groups?: { id: string; collapsible?: boolean; params?: unknown[] }[];
+}) => {
+  if (
+    !params?.length &&
+    groups?.[0] &&
+    ((groups.length === 1 && groups[0].collapsible) || (groups[0].params?.length === 0 && !groups[0].collapsible))
+  )
+    return `group/${groups[0].id}`;
+  return params?.length || groups?.length ? "footer" : "standalone";
+};
+
+// A dirty password needs a stable parent, but restrictions on ordinary fields must refresh.
+const retainCredentialLayout = (previous: { params: Param[]; groups: InputGroup[] }, result: ControlsQueryResult) => {
+  const params = [...(result.params ?? []), ...(result.groups ?? []).flatMap((group) => group.params)];
+  const current = new Map(params.map((param) => [param.id, param]));
+  const refresh = (param: Param): Param => current.get(param.id) ?? { ...param, readOnly: true };
+  return {
+    params: previous.params.map(refresh),
+    groups: previous.groups.map((group) => ({ ...group, params: group.params.map(refresh) })),
+  };
+};
+
+export const reconcileControls = (
+  previous: ControlsViewState,
+  result: ControlsQueryResult,
+  saved: ControlValueMap,
+  editingSettings: boolean,
+  credentialDirty: boolean,
+  dirtyGroups: ReadonlySet<string>,
+) => {
+  const readOnly = Boolean(result.readOnly);
+  // A partial refresh must not unmount a staged form. Keep it until reset or recovery.
+  for (const id of dirtyGroups) {
+    if (!previous.groups.some((group) => group.id === id)) continue;
+    const next = result.groups?.find((group) => group.id === id);
+    const lostAction = previous.actionBindings?.some(
+      (action) =>
+        action.groupId === id &&
+        !result.actionBindings?.some((binding) => binding.groupId === id && binding.id === action.id),
+    );
+    if (
+      !next?.collapsible ||
+      !next.defaultCollapsed ||
+      next.params.length ||
+      credentialPlacement(result) === `group/${id}` ||
+      lostAction
+    ) {
+      return { ...previous, readOnly: true };
+    }
+  }
+  // Changing parents would discard the host's uncontrolled password inputs.
+  const layout =
+    credentialDirty && credentialPlacement(previous) !== credentialPlacement(result)
+      ? retainCredentialLayout(previous, result)
+      : result;
+  return {
+    ...previous,
+    params: layout.params ?? [],
+    groups: layout.groups ?? [],
+    actionBindings: result.actionBindings,
+    values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
+    readOnly,
+    loading: false,
+  };
 };

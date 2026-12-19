@@ -2,15 +2,9 @@ import { Box, Stack, Text } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
-import {
-  type InputGroup,
-  type Param,
-  ParamEditor,
-  type ParamValue,
-  resolveParamEditorValues,
-} from "@pstdio/ui/param-editor";
+import { type InputGroup, ParamEditor, type ParamValue, resolveParamEditorValues } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
@@ -21,14 +15,15 @@ import {
 import { workbenchText } from "../../model/shared/localization";
 import { runUserAction } from "../../model/shared/run-user-action";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
+import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 import { SettingsPageContext, useSettingsChanges } from "../../shell/settings/settings-page-context";
 import { projectControlValues } from "../collection-operation-projection";
 import { RendererReadNotice } from "../renderer-read-notice";
 import { collectionReadIdentity, useCollectionOperations } from "../use-collection-operations";
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
-import { mergeControlDraft } from "./control-draft";
-import { controlsExtras, credentialPlacement, retainCredentialLayout } from "./controls-extras";
+import { type ControlsViewState, mergeControlDraft, reconcileControls } from "./control-draft";
+import { controlsExtras } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
 import { SettingsControlsReset } from "./settings-controls-reset";
@@ -40,16 +35,6 @@ export interface WorkbenchControlsViewProps {
   contribution: RegisteredControlsRendererContribution;
   placement: WorkbenchPanelInstance;
   renderParamField?: CommandParamFieldRenderer;
-}
-interface ControlsViewState {
-  params: Param[];
-  groups: InputGroup[];
-  actionBindings?: ControlsQueryResult["actionBindings"];
-  values: ControlValueMap;
-  readOnly: boolean;
-  loading: boolean;
-  changed: Record<string, number>;
-  error?: string;
 }
 const controlsValues = (defaults: ControlValueMap | undefined, result: ControlsQueryResult | undefined) =>
   controlValuesSchema.parse(
@@ -143,6 +128,8 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const rowId = row.id;
   const hasSettingsSave = Boolean(settingsPage && contribution.apply);
   const dirty = isDirty(state.changed, credentials.dirty);
+  const guard = settingsLeaveGuard(workbench);
+  const dirtyGroups = useSyncExternalStore(guard.subscribe, guard.getDirtyGroups);
   const editingSettings = hasSettingsSave && !contribution.updateValue && dirty;
   useEffect(() => {
     if (!accepted) {
@@ -157,25 +144,10 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => {
-      const readOnly = Boolean(result.readOnly);
-      // Changing parents would discard the host's uncontrolled password inputs.
-      const layout =
-        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result)
-          ? retainCredentialLayout(previous, result)
-          : result;
-      return {
-        ...previous,
-        params: layout.params ?? [],
-        groups: layout.groups ?? [],
-        actionBindings: result.actionBindings,
-        values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
-        readOnly,
-        loading: false,
-      };
-    });
+    setState((previous) => reconcileControls(previous, result, saved, editingSettings, credentials.dirty, dirtyGroups));
   }, [
     accepted,
+    dirtyGroups,
     credentials.dirty,
     editingSettings,
     contribution.defaultValues,
@@ -320,7 +292,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 
 interface ControlsContentProps {
   extras?: ReactNode;
+  groupForm: (group: InputGroup) => ReactNode;
   groupFooter: (group: InputGroup) => ReactNode;
+  groupActions?: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -341,7 +315,9 @@ const ControlsContent = (props: ControlsContentProps) => {
           fullWidth={!settingsPage}
           params={state.params}
           groups={state.groups}
+          renderGroupForm={props.groupForm}
           renderGroupFooter={props.groupFooter}
+          renderGroupActions={props.groupActions}
           defaultValues={state.values}
           readOnly={readOnly}
           onChange={onChange}

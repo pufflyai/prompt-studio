@@ -1,18 +1,11 @@
-import { Button, CloseButton, HStack, Input, Stack, Text } from "@chakra-ui/react";
-import {
-  ActionErrorSlot,
-  AlertMessage,
-  ScopedDialog as Dialog,
-  handleDialogAcceptShortcut,
-  ScrollArea,
-  UnresolvedSubmission,
-  UnresolvedSubmissionError,
-} from "@pstdio/ui";
-import { Fragment, useRef, useState } from "react";
+import { Input, Stack, Text } from "@chakra-ui/react";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
+import { Fragment, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
 import { rememberSubmittedLabel } from "../../model/submitted-labels";
-import { useCommandDialogFocus } from "./command-dialog-focus";
+import { useSettingsChanges } from "../settings/settings-page-context";
+import { CommandFormDialog } from "./command-form-dialog";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
 import {
@@ -43,6 +36,8 @@ export interface CommandParamsRequest {
 export type { CommandParamFieldProps, CommandParamFieldRenderer } from "./command-param-field";
 
 interface CommandParamsDialogProps {
+  inlineGroup?: string;
+  disabled?: boolean;
   workbench?: WorkbenchCore;
   request: CommandParamsRequest | null;
   renderParamField?: CommandParamFieldRenderer;
@@ -82,7 +77,8 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
-  const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
+  const inline = Boolean(props.inlineGroup);
+  const [initial] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(
       request.record.command.params,
       request.args,
@@ -90,6 +86,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       request.record.command.resourceMutation,
     ),
   );
+  const [values, setValues] = useState(initial);
   const [resolved] = useState(() =>
     resolveCommandResourceParams(request.record.command.params, request.args, request.context),
   );
@@ -99,8 +96,6 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
   const visible = visibleCommandParams(request.record.command.params, values, resolved);
   const entries = listCommandParamEntries(visible);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const finalFocusEl = useCommandDialogFocus(props.workbench);
   const rename = request.record.command.resourceMutation;
   const titleParam = rename?.kind === "rename" ? rename.labelParam : undefined;
 
@@ -120,7 +115,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     request.record.command.params ?? {},
     activeValues,
     executeOptionCommand,
-    setValue,
+    // Loading choices must never stage a change to an existing binding.
+    inline ? () => {} : setValue,
     resolved,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -138,8 +134,25 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     }
     return invalid;
   };
+  const prepare = async () => {
+    const params = normalizeCommandParamValues(visible, values);
+    const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
+    const preparedArgs = prepareArgs
+      ? await prepareArgs({
+          commandId: request.record.command.id,
+          args,
+          context: request.context,
+          onArgsChange: (nextArgs) =>
+            setValues((current) =>
+              mergePreparedValues(current, visible, nextArgs, request.context, request.record.command.resourceMutation),
+            ),
+        })
+      : args;
+    return { params, preparedArgs };
+  };
+  const blocked = props.disabled || submitting || unresolved;
   const run = async () => {
-    if (submitting || unresolved) return;
+    if (blocked) return;
     const invalid = validationErrors();
     setFieldErrors(invalid);
     if (Object.keys(invalid).length > 0) return;
@@ -147,25 +160,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     setError(undefined);
     let accepted = false;
     try {
-      const params = normalizeCommandParamValues(visible, values);
-      const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
-      const preparedArgs = prepareArgs
-        ? await prepareArgs({
-            commandId: request.record.command.id,
-            args,
-            context: request.context,
-            onArgsChange: (nextArgs) =>
-              setValues((current) =>
-                mergePreparedValues(
-                  current,
-                  visible,
-                  nextArgs,
-                  request.context,
-                  request.record.command.resourceMutation,
-                ),
-              ),
-          })
-        : args;
+      const { params, preparedArgs } = await prepare();
       const submission = {
         commandId: request.record.command.id,
         args: preparedArgs,
@@ -184,135 +179,118 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       if (!accepted) onClose();
     } catch (caught) {
       // After admission the operation owns both the failure and the submitted draft.
-      if (!accepted) failSubmission(caught);
+      if (accepted) return;
+      if (inline) throw caught;
+      failSubmission(caught);
     } finally {
       if (!accepted) setSubmitting(false);
     }
   };
 
   const isValid =
+    !props.disabled &&
     (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
     !unresolved &&
     Object.keys(validationErrors()).length === 0 &&
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
 
-  return (
-    <Dialog.Root
-      finalFocusEl={finalFocusEl}
-      initialFocusEl={
-        titleParam
-          ? () => contentRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)") ?? null
-          : undefined
-      }
-      open={request !== null}
-      size={titleParam ? "sm" : "lg"}
-      scrollBehavior="inside"
-      onOpenChange={(details) => !details.open && close()}
-    >
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content
-          ref={contentRef}
-          display="flex"
-          flexDirection="column"
-          maxH="calc(100% - 48px)"
-          onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void run(), isValid && !submitting)}
-        >
-          <Dialog.Header>
-            <Stack gap="2xs" minW="0">
-              <Dialog.Title>{request?.label ?? translate("runCommand")}</Dialog.Title>
-              {request?.record.command.description ? (
-                <Text textStyle="paragraph/XS/regular" color="fg.muted" truncate>
-                  {request.record.command.description}
-                </Text>
-              ) : null}
-            </Stack>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" disabled={submitting} />
-            </Dialog.CloseTrigger>
-          </Dialog.Header>
-          <Dialog.Body flex="1" minH="0" p="0">
-            <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
-              {/* Fields carry the param editor's own row padding, so the form is a
-                  flush stack of rows rather than rows spaced twice over. */}
-              <Stack gap="0">
-                {entries.map((entry) => {
-                  const state = options.states[entry.key];
-                  const dynamic = entry.options && !Array.isArray(entry.options);
-                  const fieldProps = {
-                    fullWidth: entry.key === titleParam,
-                    changeDelay: entry.key === titleParam ? 0 : undefined,
-                    entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
-                    value: values[entry.key],
-                    disabled: submitting || Boolean(dynamic && state?.status !== "ready"),
-                    onChange: (value: CommandParamValue) => setValue(entry.key, value),
-                    onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
-                      setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
-                    onValidationChange: (error: string | undefined) =>
-                      setCustomFieldErrors((current) =>
-                        current[entry.key] === error ? current : { ...current, [entry.key]: error },
-                      ),
-                  };
-                  const custom = renderParamField?.({ ...fieldProps, context: request?.context });
-                  return (
-                    <Fragment key={entry.key}>
-                      {entry.key === titleParam && entry.type === "text" ? (
-                        <Stack px="sm" py="2xs">
-                          <Input
-                            aria-label={entry.label ?? translate("name")}
-                            placeholder={entry.label ?? translate("name")}
-                            value={String(values[entry.key] ?? "")}
-                            disabled={fieldProps.disabled}
-                            aria-invalid={Boolean(fieldErrors[entry.key])}
-                            onFocus={(event) => event.target.select()}
-                            onChange={(event) => setValue(entry.key, event.target.value)}
-                            onKeyDown={(event) => {
-                              if (
-                                event.key === "Enter" &&
-                                !event.defaultPrevented &&
-                                !event.nativeEvent.isComposing &&
-                                isValid &&
-                                !submitting
-                              ) {
-                                event.preventDefault();
-                                void run();
-                              }
-                            }}
-                          />
-                        </Stack>
-                      ) : (
-                        (custom ?? <CommandParamField {...fieldProps} />)
-                      )}
-                      {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
-                      {fieldErrors[entry.key] ? (
-                        <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
-                          {fieldErrors[entry.key]}
-                        </Text>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
+  useSettingsChanges(
+    inline
+      ? {
+          inlineGroup: props.inlineGroup,
+          saveLabel: request.submitLabel,
+          dirty: JSON.stringify(values) !== JSON.stringify(initial),
+          saving: submitting,
+          disabled: !isValid,
+          onSave: run,
+          onReset: onClose,
+        }
+      : undefined,
+  );
+  const fieldsDisabled = submitting || Boolean(props.disabled);
+  const FieldContainer = inline ? Stack : Fragment;
+  const fields = (
+    <>
+      {entries.map((entry) => {
+        const state = options.states[entry.key];
+        const dynamic = entry.options && !Array.isArray(entry.options);
+        const fullWidth = inline || entry.key === titleParam;
+        const fieldProps = {
+          inline,
+          fullWidth,
+          changeDelay: fullWidth ? 0 : undefined,
+          entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
+          value: values[entry.key],
+          disabled: fieldsDisabled || Boolean(dynamic && state?.status !== "ready"),
+          onChange: (value: CommandParamValue) => setValue(entry.key, value),
+          onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
+            setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
+          onValidationChange: (error: string | undefined) =>
+            setCustomFieldErrors((current) =>
+              current[entry.key] === error ? current : { ...current, [entry.key]: error },
+            ),
+        };
+        const custom = renderParamField?.({ ...fieldProps, context: request?.context });
+        return (
+          <FieldContainer key={entry.key}>
+            {entry.key === titleParam && entry.type === "text" ? (
+              <Stack px="sm" py="2xs">
+                <Input
+                  aria-label={entry.label ?? translate("name")}
+                  placeholder={entry.label ?? translate("name")}
+                  value={String(values[entry.key] ?? "")}
+                  disabled={fieldProps.disabled}
+                  aria-invalid={Boolean(fieldErrors[entry.key])}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => setValue(entry.key, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.defaultPrevented &&
+                      !event.nativeEvent.isComposing &&
+                      isValid &&
+                      !submitting
+                    ) {
+                      event.preventDefault();
+                      void run();
+                    }
+                  }}
+                />
               </Stack>
-            </ScrollArea>
-          </Dialog.Body>
-          <Dialog.Footer position="relative">
-            {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
-            {error ? (
-              <ActionErrorSlot edge="above">
-                <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-              </ActionErrorSlot>
+            ) : (
+              (custom ?? <CommandParamField {...fieldProps} />)
+            )}
+            {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
+            {fieldErrors[entry.key] ? (
+              <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
+                {fieldErrors[entry.key]}
+              </Text>
             ) : null}
-            <HStack gap="2">
-              <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-                {translate("cancel")}
-              </Button>
-              <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
-              </Button>
-            </HStack>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+          </FieldContainer>
+        );
+      })}
+    </>
+  );
+  if (inline) {
+    return (
+      <Stack gap="sm" pb="md">
+        {fields}
+      </Stack>
+    );
+  }
+  return (
+    <CommandFormDialog
+      workbench={props.workbench}
+      request={request}
+      fields={fields}
+      error={error}
+      clearError={() => setError(undefined)}
+      unresolved={unresolved}
+      submitting={submitting}
+      isValid={isValid}
+      close={close}
+      run={run}
+      titleParam={titleParam}
+    />
   );
 };

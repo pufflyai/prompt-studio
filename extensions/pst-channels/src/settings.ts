@@ -5,20 +5,18 @@ import {
   defineSettingsPanel,
   defineSettingsSection,
   defineView,
-  type ExtensionContextBase,
   eventRef,
   l10n,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import french from "../l10n/fr.json" with { type: "json" };
-import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
+import { newSlackConnection, onAssignedDevice } from "./connection";
+import { connect, disconnect, stale } from "./connection-edit";
 import { slackTokenVariable } from "./gateway-protocol";
-
 import { settingsActions, sourceSettings } from "./settings-actions";
-import { alertStatus, readConnectionStatus } from "./setup-status";
+import { readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
-import { discoverSlack, type SlackDetails } from "./slack-setup";
-import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
+import { type Connection, channelsChanged, type Health, readConnection } from "./store";
 
 const labels = (locale?: string) => {
   const bundle: Record<string, string> = /^fr(?:-|$)/i.test(locale ?? "") ? french : {};
@@ -29,7 +27,7 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     stopped: t(l10n("settings.off", "Off")),
     queued: t(l10n("settings.connecting", "Connecting…")),
     starting: t(l10n("settings.connecting", "Connecting…")),
-    verified: t(l10n("settings.connected", "Connected")),
+    verified: `✓ ${t(l10n("settings.connected", "Connected"))}`,
     credential_unavailable: t(
       l10n("settings.credentialUnavailable", "Disconnect Slack and save. Check the tokens before reconnecting."),
     ),
@@ -44,92 +42,35 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
   if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
     return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  if (value.editing && !value.desired)
+    return t(
+      l10n(
+        "settings.editing",
+        "Disconnected while you edit. Save new tokens to reconnect. Removing a token alone leaves Slack disconnected.",
+      ),
+    );
   if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];
 };
 
-const setupFields = async (
-  ctx: ExtensionContextBase,
-  t: ReturnType<typeof labels>,
-  value: Connection,
-  sourceCount: number | undefined,
-  supportsCredentials?: boolean,
-) => {
-  if (value.health !== "verified") return [];
-  const supervisorAlerts = await alertStatus(ctx, value);
-  const replyGuidance = () => {
-    if (!value.inboundAppId)
-      return supportsCredentials
-        ? t(
-            l10n(
-              "settings.addAppToken",
-              "To receive messages, disconnect Slack and save. Enter the Socket Mode app token, reconnect and save.",
-            ),
-          )
-        : t(l10n("settings.sendOnlyLegacy", "Update Prompt Studio to enter the Socket Mode app token here."));
-    if (sourceCount === undefined)
-      return t(l10n("settings.sourcesUnavailable", "Cannot load Slack sources. Reopen Slack settings to try again."));
-    if (sourceCount > 0)
-      return t(
-        l10n(
-          "settings.testSource",
-          "Check Slack event subscriptions and channel read permissions. Mention the app from an allowed account to test replies.",
-        ),
-      );
-    return t(
-      l10n(
-        "settings.addSource",
-        "Check Slack event subscriptions and channel read permissions, then choose Add source. Saving a Supervisor source lets allowed senders use its instructions and project memory. Everyone in the thread can read replies.",
-      ),
-    );
-  };
-  const alerts = {
-    off: t(
-      l10n(
-        "settings.alertsOff",
-        "Save a source with Supervisor as its target to receive routine alerts. If Supervisor is already selected, save the source again.",
-      ),
-    ),
-    active: t(
-      l10n("settings.alertsActive", "Supervisor routine alerts use the default or only matching Slack source."),
-    ),
-    paused: t(l10n("settings.alertsPaused", "Supervisor is off. Turn it on to resume routine alerts.")),
-    pending: t(l10n("settings.alertsPending", "Supervisor alerts will resume when the source finishes updating.")),
-    stale: t(
-      l10n("settings.alertsStale", "Supervisor has changed. Edit the source and save the current Supervisor target."),
-    ),
-    ambiguous: t(
-      l10n("settings.alertsAmbiguous", "Choose a default Supervisor destination to receive routine alerts."),
-    ),
-    unavailable: t(l10n("settings.alertsUnavailable", "Cannot load Supervisor sources. Reopen Slack settings.")),
-  };
-  // Keep each instruction in one wrapping cell. Compact settings truncate separate labels.
-  return [
-    {
-      type: "readOnly" as const,
-      id: "defaultReplies",
-      name: "",
-      value: replyGuidance(),
-    },
-    {
-      type: "readOnly" as const,
-      id: "supervisorAlerts",
-      name: "",
-      value: alerts[supervisorAlerts],
-    },
-  ];
-};
-
-const stale = "Slack settings changed. Reopen Slack and try again.";
-const workspaceDetails = (connection: Connection, details: SlackDetails): Connection => {
-  const { inboundAppId: _app, teamName: _name, ...base } = connection;
-  return {
-    ...base,
-    ...(details.appId ? { inboundAppId: details.appId } : {}),
-    ...(details.teamName ? { teamName: details.teamName } : {}),
-  };
-};
+const hiddenSecret = "••••••••";
+// Saved tokens stay visible, masked and read-only, while Slack is connected.
+const savedTokens = (t: ReturnType<typeof labels>, value: Connection) => [
+  {
+    type: "readOnly" as const,
+    id: "botToken",
+    name: t(l10n("settings.botToken", "Slack bot token")),
+    value:
+      value.health === "credential_unavailable" ? t(l10n("settings.tokenUnavailable", "Unavailable")) : hiddenSecret,
+  },
+  {
+    type: "readOnly" as const,
+    id: "appToken",
+    name: t(l10n("settings.appToken", "App token (to receive messages)")),
+    value: value.inboundAppId ? hiddenSecret : t(l10n("settings.tokenNotSet", "Not set")),
+  },
+];
 
 type SettingsResult = ControlsQueryResult & {
   credentialFields?: Record<string, string>;
@@ -148,9 +89,33 @@ const form = defineView({
     ): Promise<SettingsResult> {
       const { record, value } = await readConnectionStatus(ctx);
       const t = labels(input?.locale);
-      const enabled = value?.desired ?? true;
+      const editing = Boolean(value?.editing);
+      const enabled = editing || (value?.desired ?? true);
       const locked = Boolean(value?.desired || value?.runId);
-      const sources = await sourceSettings(ctx, value, t).catch(() => null);
+      // Sources cannot change while the tokens are being edited.
+      const sources = editing
+        ? null
+        : await sourceSettings(ctx, value, t).catch(() => ({
+            groups: [
+              {
+                id: "sources",
+                title: t(l10n("sources.title", "Sources")),
+                description: t(
+                  l10n("sources.unavailable", "Could not load sources. Reopen Slack settings to try again."),
+                ),
+                params: [],
+              },
+            ],
+            actionBindings: [],
+          }));
+      const connectionActions = [];
+      if (value && locked && !editing) connectionActions.push("edit-connection");
+      if (value && editing && !locked) connectionActions.push("cancel-connection-edit");
+      const connectionAction = connectionActions.map((id) => ({
+        id,
+        groupId: "connection",
+        params: { revision: record.revision },
+      }));
       return {
         ...(input?.supportsCredentialFields && !locked
           ? {
@@ -160,24 +125,32 @@ const form = defineView({
               },
             }
           : {}),
-        actionBindings: sources?.actionBindings ?? [],
+        actionBindings: [...connectionAction, ...(sources?.actionBindings ?? [])],
         groups: [
           {
             id: "connection",
             title: value?.teamName ?? t(l10n("sources.workspace", "Workspace")),
             description: connectionSummary(t, value, input?.supportsCredentialFields),
-            params: value
-              ? [
-                  {
-                    id: "enabled",
-                    type: "boolean",
-                    name: t(l10n("settings.enabled", "Connect to Slack")),
-                    defaultValue: enabled,
-                  },
-                  ...(await setupFields(ctx, t, value, sources?.groups.length, input?.supportsCredentialFields)),
-                ]
-              : [],
+            collapsible: locked,
+            defaultCollapsed: true,
+            params: value && locked ? savedTokens(t, value) : [],
           },
+          ...(value
+            ? [
+                {
+                  id: "connect",
+                  title: "",
+                  params: [
+                    {
+                      id: "enabled",
+                      type: "boolean" as const,
+                      name: t(l10n("settings.enabled", "Connect")),
+                      defaultValue: enabled,
+                    },
+                  ],
+                },
+              ]
+            : []),
           ...(sources?.groups ?? []),
         ],
         values: { revision: record.revision, enabled },
@@ -187,33 +160,14 @@ const form = defineView({
       const { record, value } = await readConnection(ctx.storage);
       if (record.revision !== values.revision) throw new Error(stale);
       const enabled = !value || values.enabled === true;
-      if (!enabled && !validateOnly) {
-        if (value?.desired || value?.runId) await stop(ctx, record.revision);
-        return;
-      }
+      if (!enabled && !validateOnly) return disconnect(ctx, record.revision);
       if (value) await onAssignedDevice(ctx, value);
       if (validateOnly) {
-        if (value?.desired || value?.runId)
-          throw new Error("Clear the token fields, turn Slack off and save. Then reconnect with the new tokens.");
+        if (value?.desired || value?.runId) throw new Error("Choose Edit connection to change the Slack tokens.");
         if (!value) await newSlackConnection(ctx, "");
         return;
       }
-      if (value?.desired) return;
-      if (value?.runId) throw new Error("Wait for Slack to disconnect before reconnecting.");
-      const details = await discoverSlack(ctx, "");
-      const base = value ? changeSlackWorkspace(value, details.teamId) : await newSlackConnection(ctx, details.teamId);
-      const next = workspaceDetails(base, details);
-      if (!(await writeConnection(ctx.storage, record, next))) throw new Error(stale);
-      await ctx.events.emit(channelsChanged, { section: "connections" });
-      const current = await readConnection(ctx.storage);
-      if (
-        current.value?.teamId !== next.teamId ||
-        current.value.inboundAppId !== next.inboundAppId ||
-        current.value.generation !== next.generation ||
-        current.value.desired
-      )
-        throw new Error(stale);
-      await startConnection(ctx, current.record.revision);
+      await connect(ctx, record.revision);
     },
   },
 });

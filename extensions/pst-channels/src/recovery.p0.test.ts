@@ -3,6 +3,7 @@ import type { AutomationRun } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
+import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
 import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
@@ -115,15 +116,115 @@ test("connect once with credentials, then configure channels separately", async 
   const active = await form.query(ctx, { renderer, supportsCredentialFields: true });
   await expect(
     form.onApply(ctx, { renderer, values: { ...active.values, enabled: false }, validateOnly: true }),
-  ).rejects.toThrow("Clear the token fields");
+  ).rejects.toThrow("Edit connection");
   expect((await readDestination(storage, "default")).value).toBeUndefined();
   await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
   expect(active.values).toMatchObject({ enabled: true });
-  expect(active.actionBindings).toEqual([]);
+  expect(active.actionBindings.map((item) => item.id)).toEqual(["edit-connection"]);
+  expect(active.credentialFields).toBeUndefined();
   const queued = await readConnection(storage);
   await writeConnection(storage, queued.record, { ...queued.value!, health: "verified" });
-  expect((await form.query(ctx)).actionBindings.map((item) => item.id)).toEqual(["add-source"]);
-  expect(active.groups?.[0]?.params.map((p) => p.id)).toEqual(["enabled"]);
+  expect((await form.query(ctx)).actionBindings.map((item) => item.id)).toEqual(["edit-connection", "add-source"]);
+  expect(active.groups?.[0]?.params).toMatchObject([
+    { id: "botToken", type: "readOnly", value: "••••••••" },
+    { id: "appToken", type: "readOnly", value: "••••••••" },
+  ]);
+});
+
+const connected: Connection = { ...baseConnection, health: "verified", inboundAppId: "A123", runId: "live" };
+const editable = async () => {
+  const fixture = await setup(connected);
+  const cancelled: string[] = [];
+  fixture.ctx.automation.cancel = async (id) => {
+    cancelled.push(id);
+    return automationRun(id, "cancelled");
+  };
+  fixture.ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", teamName: "Acme", appId: "A456" }),
+    stderr: "",
+  });
+  const query = () => channelSettings.body.query(fixture.ctx, { renderer, supportsCredentialFields: true });
+  const startEditing = async () => {
+    const binding = (await query()).actionBindings.find((item) => item.id === "edit-connection");
+    expect(binding).toMatchObject({ groupId: "connection" });
+    await editConnection.run(fixture.ctx, { revision: String(binding?.params?.revision), confirmed: true });
+  };
+  return { ...fixture, cancelled, query, startEditing };
+};
+
+test("Edit connection warns, disconnects and unlocks the tokens until saving reconnects", async () => {
+  const { ctx, storage, runs, cancelled, query, startEditing } = await editable();
+  expect(editConnection.confirmation).toMatchObject({ kind: "delete", confirmedParam: "confirmed" });
+  expect((await query()).credentialFields).toBeUndefined();
+  await startEditing();
+  expect(cancelled).toEqual(["live"]);
+  expect((await readConnection(storage)).value).toMatchObject({
+    desired: false,
+    editing: true,
+    health: "stopped",
+    runId: null,
+  });
+  const editing = await query();
+  expect(editing.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe("Slack bot token");
+  expect(editing.groups?.map((group) => group.id)).toEqual(["connection", "connect"]);
+  expect(editing.groups?.[0]?.description).toBeTruthy();
+  expect(editing.groups?.[1]?.params.map((param) => param.id)).toEqual(["enabled"]);
+  expect(editing.values).toMatchObject({ enabled: true });
+  expect(editing.actionBindings.map((item) => item.id)).toEqual(["cancel-connection-edit"]);
+  const values = editing.values ?? {};
+  await channelSettings.body.onApply(ctx, { renderer, values, validateOnly: true });
+  await channelSettings.body.onApply(ctx, { renderer, values });
+  const saved = (await readConnection(storage)).value;
+  expect(saved).toMatchObject({ desired: true, inboundAppId: "A456", teamName: "Acme" });
+  expect(saved).not.toHaveProperty("editing");
+  expect(runs).toEqual(["slack:2"]);
+});
+
+test("an interrupted edit cannot mark an enabled connection as editing", async () => {
+  const { ctx, storage, startEditing } = await editable();
+  ctx.events.emit = async () => {
+    throw new Error("interrupted");
+  };
+  await expect(startEditing()).rejects.toThrow("interrupted");
+  expect((await readConnection(storage)).value).toMatchObject({ editing: true, desired: false });
+});
+
+test("starting Slack outside settings ends a connection edit", async () => {
+  const { ctx, storage, query, startEditing } = await editable();
+  await startEditing();
+  await connectionCommands.start.run(ctx, {});
+  expect((await readConnection(storage)).value).not.toHaveProperty("editing");
+  expect((await query()).actionBindings.map((item) => item.id)).toContain("edit-connection");
+});
+
+test("Cancel editing reconnects with the saved tokens", async () => {
+  const { ctx, storage, runs, query, startEditing } = await editable();
+  await startEditing();
+  const binding = (await query()).actionBindings.find((item) => item.id === "cancel-connection-edit");
+  await cancelConnectionEdit.run(ctx, { revision: String(binding?.params?.revision) });
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "queued" });
+  expect((await readConnection(storage)).value).not.toHaveProperty("editing");
+  expect(runs).toEqual(["slack:2"]);
+});
+
+test("Turning Slack off while editing leaves it disconnected", async () => {
+  const { ctx, storage, runs, query, startEditing } = await editable();
+  await startEditing();
+  const { values } = await query();
+  await channelSettings.body.onApply(ctx, { renderer, values: { ...values, enabled: false } });
+  const saved = (await readConnection(storage)).value;
+  expect(saved).toMatchObject({ desired: false, health: "stopped" });
+  expect(saved).not.toHaveProperty("editing");
+  expect((await query()).groups?.[0]?.description).toBe("Off");
+  expect(runs).toEqual([]);
+});
+
+test("A stale Edit connection request changes nothing", async () => {
+  const { ctx, storage, cancelled } = await editable();
+  await expect(editConnection.run(ctx, { revision: "stale", confirmed: true })).rejects.toThrow("changed");
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, runId: "live" });
+  expect(cancelled).toEqual([]);
 });
 
 test("older hosts explain how to supply missing credentials", async () => {
@@ -131,26 +232,15 @@ test("older hosts explain how to supply missing credentials", async () => {
   expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Update Prompt Studio");
 });
 
-test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
+test("a verified bot connection without an app token shows it is sending only, without setup hints", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" }, automationRun("terminal", "running"));
   const host = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true });
-  expect(host.actionBindings).toEqual([]);
-  const legacy = await channelSettings.body.query(ctx);
-  expect(legacy.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({
-      id: "defaultReplies",
-      type: "readOnly",
-      value: expect.stringContaining("Update Prompt Studio"),
-    }),
-  );
-  expect(host.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({
-      id: "defaultReplies",
-      type: "readOnly",
-      value: expect.stringContaining("Socket Mode"),
-    }),
-  );
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Sending only");
+  expect(host.actionBindings.map((item) => item.id)).toEqual(["edit-connection"]);
+  expect(host.groups?.[0]?.params).toMatchObject([
+    { id: "botToken", value: "••••••••" },
+    { id: "appToken", value: "Not set" },
+  ]);
+  expect(host.groups?.[0]?.description).toContain("Sending only");
 });
 
 test("invalid Slack credentials never start a connection", async () => {
@@ -420,7 +510,7 @@ test("Settings uses the French bundle for connection status, controls and creden
   const group = form.groups?.[0];
   expect(group?.description).toBeTruthy();
   expect(group?.description).toBe(french["settings.credentialUnavailable"]);
-  expect(group?.params[0]?.name).toBe(french["settings.enabled"]);
+  expect(form.groups?.[1]?.params[0]?.name).toBe(french["settings.enabled"]);
   expect(form.credentialFields).toBeUndefined();
 });
 
@@ -443,10 +533,10 @@ test("Slack lists only active sources for the current installation", async () =>
     agentTarget: { agentId: "project-agent", revision: "r1" },
   };
   await writeBinding(storage, { ...binding, appId: "A999" });
-  expect((await form.query(ctx)).groups).toHaveLength(1);
+  expect((await form.query(ctx)).groups?.map((group) => group.id)).toEqual(["connection", "connect", "sources"]);
   await writeBinding(storage, binding);
   const result = await form.query(ctx);
-  expect(result.groups?.[1]).toMatchObject({ id: "C123", title: "C123", description: "Supervisor" });
+  expect(result.groups?.[3]).toMatchObject({ id: "C123", title: "Channel C123", defaultCollapsed: true });
   expect(result.actionBindings.find((action) => action.id === "edit-source")?.params).toMatchObject({
     allow: "U123",
     target: "supervisor/project-agent",
@@ -521,13 +611,7 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "no_default", supervisorAlerts: "off" });
   await channelCommands.createDestination.run(ctx, { alias: "default", channelId: "C123" });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
-  const replyField = async () =>
-    (await form.query(ctx)).groups?.[0]?.params.find((item) => item.id === "defaultReplies");
-  const before = await replyField();
-  expect(before).toMatchObject({ type: "readOnly" });
-  expect((await form.query(ctx)).groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "supervisorAlerts", type: "readOnly" }),
-  );
+  expect((await form.query(ctx)).groups?.[0]?.params.map((item) => item.id)).toEqual(["botToken", "appToken"]);
   const binding = {
     schema: 1 as const,
     generation: 1,
@@ -543,7 +627,6 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
   await writeBinding(storage, { ...binding, appId: "A123" });
   expect(await status()).toMatchObject({ defaultReplies: "bound", supervisorAlerts: "off" });
-  expect(await replyField()).not.toEqual(before);
   await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
 });
@@ -565,11 +648,8 @@ test("unreadable setup records leave the connection status and disconnect contro
     supervisorAlerts: "unavailable",
   });
   const form = await channelSettings.body.query(ctx);
-  expect(form.groups?.[0]?.params).toContainEqual(expect.objectContaining({ id: "enabled", defaultValue: true }));
-  expect(form.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "defaultReplies", value: expect.stringContaining("Cannot") }),
-  );
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
-  );
+  expect(form.groups?.[0]?.params.map((item) => item.id)).toEqual(["botToken", "appToken"]);
+  expect(form.groups?.[1]?.params[0]).toMatchObject({ id: "enabled", defaultValue: true });
+  expect(form.groups?.[2]).toMatchObject({ id: "sources", description: expect.any(String) });
+  expect(form.actionBindings.map((item) => item.id)).toEqual(["edit-connection"]);
 });
