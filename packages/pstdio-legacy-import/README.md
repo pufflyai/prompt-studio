@@ -5,10 +5,12 @@ assets, and released upgrade chain. `pstdio-db` forwards its existing root and
 `test-fixtures` exports here until the records/core-kind transition exists.
 The dependency points from `pstdio-db` to this package, never back.
 
-This relocation preserves the current runtime for existing homes. It does not
-implement the Phase 5 clone/import/verification/cutover workflow, and it does not
-make opening an existing home in SQLite safe. The opt-in 14-table SQLite core
-lives at `pstdio-db/sqlite`; the full app still requires the legacy services.
+The supported runtime still opens existing homes in PGlite. Phase 5 can clone
+a locked home, run the released upgrades on that clone and inventory its tables
+and owners. [Core staging](../pstdio-db/README.md) checkpoints batches of up to
+1,000 rows in a separate SQLite database and preserves retired queue positions.
+These steps leave the original in place. The full app still requires legacy
+services and cannot safely switch to SQLite yet.
 See [ADR 0183](../../documentation/adrs/0183-local-data-on-sqlite.md).
 
 The frozen benchmark entry remains at its original catalog address and forwards

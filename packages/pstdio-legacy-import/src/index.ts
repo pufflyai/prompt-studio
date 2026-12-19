@@ -7,6 +7,7 @@ export { resolveDbPath } from "./db/paths";
 export { bundledSchemaVersion } from "./db/schema-version";
 export * from "./db/schemas.pg";
 export { withSqliteUpgradeClone } from "./db/sqlite-upgrade-clone";
+export { copyLegacyCore } from "./db/sqlite-upgrade-core";
 export { changedUpgradeUnits, readSqliteUpgradeInventory } from "./db/sqlite-upgrade-inventory";
 export { planSqliteUpgrade } from "./db/sqlite-upgrade-plan";
 export { createActivityEventsDBService } from "./services/activity-events/activity-events";

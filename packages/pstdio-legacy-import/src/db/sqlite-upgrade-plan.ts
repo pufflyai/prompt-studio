@@ -44,7 +44,12 @@ const baseline = async (path: string, source: string, inventory: Inventory): Pro
 // This step only inventories the private database. Staging and verifying external assets,
 // semantic conversion and publishing the engine marker are separate steps. Never replace
 // the original baseline before every changed unit has had its cursor reset.
-export const planSqliteUpgrade = (input: Parameters<typeof withSqliteUpgradeClone>[0]) =>
+type Upgrade = Parameters<typeof withSqliteUpgradeClone>[0];
+type Plan = { inventory: Inventory; changed: ReturnType<typeof changedUpgradeUnits> };
+export const withPlannedClone = <T>(
+  input: Upgrade,
+  use: (plan: Plan, db: Awaited<ReturnType<typeof createDb>>["pglite"]) => Promise<T>,
+) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
     const folder = join(input.home, "upgrade");
     await mkdir(folder, { recursive: true, mode: 0o700 });
@@ -55,8 +60,10 @@ export const planSqliteUpgrade = (input: Parameters<typeof withSqliteUpgradeClon
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
-      return { inventory, changed: changedUpgradeUnits(original, inventory) };
+      return await use({ inventory, changed: changedUpgradeUnits(original, inventory) }, clone.pglite);
     } finally {
       await clone.close();
     }
   });
+
+export const planSqliteUpgrade = (input: Upgrade) => withPlannedClone(input, async (plan) => plan);

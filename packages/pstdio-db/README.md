@@ -17,8 +17,18 @@ connection.close();
 
 Opening requires an explicit option or `PSTDIO_EXPERIMENTAL_SQLITE=1`. An existing
 home without this core's marker, and every home containing `pstdio.db*`, is
-refused. Reopening its own SQLite home is supported. There is no conversion or
-fallback from an existing database.
+refused. Reopening its own SQLite home is supported. Opening a home never starts conversion.
+
+The root export `stageSqliteCore({ home, startedAt, release })` is an offline
+qualification step. It holds the legacy lock and reads the private clone.
+It stages the retained tables, submission receipts and device preferences in
+`upgrade/staged/app.db`. Reuse the same start time and release to resume.
+The importer checks the committed prefix again, compares each mapped column,
+and reports counts and fingerprints. A source change resets the affected table
+and the following tables in foreign-key order. An inconsistent staged row
+stops conversion. No step promotes the staged database or changes the live
+engine. Record conversion, external assets, secret migration and whole-home
+verification must complete before a switch can be safe.
 
 The generated baseline has the ten retained core tables and `projections`,
 `device_preferences`, `schedule_cursors`, and `meta`. It also includes the
