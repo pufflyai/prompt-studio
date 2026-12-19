@@ -5,6 +5,7 @@ import type { WorkspaceRecord } from "./workspace-provider-projection";
 import { createProviderBackedWorkspace, normalizeResult } from "./workspace-provider-service";
 
 const makeCreateDeps = (provider: Record<string, unknown>) => {
+  let currentProvider = provider;
   let available = true;
   let workspace = makeWorkspace({
     provider_ref_json: null,
@@ -62,7 +63,7 @@ const makeCreateDeps = (provider: Record<string, unknown>) => {
         get: async () => workspace,
       },
       workspaceProviderRuntime: {
-        find: async () => (available ? { context: {} as never, provider: provider as never } : undefined),
+        find: async () => (available ? { context: {} as never, provider: currentProvider as never } : undefined),
       },
       extensionRuntimeCatalog: {
         get: async () => ({
@@ -77,6 +78,9 @@ const makeCreateDeps = (provider: Record<string, unknown>) => {
     beginProviderOperation,
     createStandalone,
     updateProviderProjection,
+    replaceProvider: (next: Record<string, unknown>) => {
+      currentProvider = next;
+    },
     setAvailable: (value: boolean) => {
       available = value;
     },
@@ -528,4 +532,27 @@ test("accepted creation keeps its pre-allocation discovery decision", async () =
   expect(workspace.provider_state).toBe("ready");
   expect(create).toHaveBeenCalledTimes(1);
   expect(discovery).toHaveBeenCalledTimes(1);
+});
+
+test.each(["resolve", "cancel"])("a late create uses the replacement provider to %s", async (action) => {
+  const controller = new AbortController();
+  const providerRef = { version: 1 as const, data: { remoteId: "accepted" } };
+  const accepted = { providerRef, executionKind: "remote", capabilities: remoteWorkspaceCapabilities };
+  const resolve = mock(async () => ({ ...accepted, state: "ready" }));
+  const cancel = mock(async () => {});
+  const { deps, replaceProvider } = makeCreateDeps({
+    create: async () => {
+      replaceProvider({ resolve, cancel });
+      if (action === "cancel") controller.abort();
+      return { ...accepted, state: "provisioning" };
+    },
+  });
+  const result = await createProviderBackedWorkspace(deps, {
+    projectId: "project-1",
+    providerId: "pocketcoder.remote",
+    standalone: true,
+    signal: action === "cancel" ? controller.signal : undefined,
+  });
+  expect(action === "cancel" ? cancel : resolve).toHaveBeenCalledWith({}, expect.objectContaining({ providerRef }));
+  expect(result.provider_state).toBe(action === "cancel" ? "cancelled" : "ready");
 });

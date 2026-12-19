@@ -248,20 +248,22 @@ export const provisionProviderWorkspace = async (
     const projection = await updateCreateProjection(deps, input.workspace, input.operationId, resultPatch);
     if (!projection.applied) return handOffLateCreateProjection(deps, projection.workspace, resultPatch);
     let persisted = projection.workspace;
-    if (handle && persisted.provider_state === "provisioning" && persisted.provider_ref_json) {
+    // The provider may have reloaded while create was pending. Use the handle checked at persistence.
+    const currentHandle = projection.handle;
+    if (currentHandle && persisted.provider_state === "provisioning" && persisted.provider_ref_json) {
       persisted = await resolveAcceptedCreate(deps, {
-        handle,
+        handle: currentHandle,
         operationId: input.operationId,
         projectId: input.projectId,
         signal: input.signal,
         workspace: persisted,
       });
     }
-    if (!input.signal?.aborted || !handle) return persisted;
+    if (!input.signal?.aborted || !currentHandle) return persisted;
     return cleanUpAcceptedCreate(deps, {
       ...input,
       createOperationId: input.operationId,
-      handle,
+      handle: currentHandle,
       workspace: persisted,
     });
   } catch (error) {
