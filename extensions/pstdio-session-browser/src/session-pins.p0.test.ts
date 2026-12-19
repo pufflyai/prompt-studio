@@ -39,7 +39,10 @@ test("dropping onto Pinned persists the first pin and dropping onto a pinned row
   const recent = afterPin.find((section) => section.id === "sessions")!.nodes.find((node) => node.resource)!;
   expect(pinned[0].canDrag).toBe(true);
   expect(recent.canDrop).toBe(true);
+  // Dragging a pinned session out onto the empty tree background unpins it.
   await view.onMove(ctx, { renderer, source: pinned[0], position: "inside" });
+  expect((await readSessionPins(ctx, sessions)).get("first")).toBe(false);
+  await view.onMove(ctx, { renderer, source: first, target: group, position: "inside" });
   expect((await readSessionPins(ctx, sessions)).get("first")).toBe(true);
   await view.onMove(ctx, { renderer, source: pinned[0], target: recent, position: "before" });
   expect((await view.body(ctx, { renderer }))[1].nodes.filter((node) => node.resource).map((node) => node.id)).toEqual([

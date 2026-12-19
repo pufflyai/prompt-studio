@@ -16,9 +16,17 @@ export const sessionPinsChanged = eventRef<{ projectId: string }>({
 
 export const sessionPinsIndex: StorageRecordIndex = {
   name: "pinned-sessions",
-  fields: { sessionId: { path: ["pinnedSessionId"], type: "string" }, pinned: { path: ["pinned"], type: "boolean" } },
+  fields: {
+    sessionId: { path: ["pinnedSessionId"], type: "string" },
+    pinned: { path: ["pinned"], type: "boolean" },
+    order: { path: ["order"], type: "number" },
+  },
   equality: ["pinned"],
-  orderBy: [{ field: "sessionId", direction: "asc" }],
+  // Pins saved before ordering existed have no order and list after ordered pins.
+  orderBy: [
+    { field: "order", direction: "asc" },
+    { field: "sessionId", direction: "asc" },
+  ],
 };
 const recordValue = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -31,19 +39,59 @@ export const readSessionPins = async (ctx: ExtensionContextBase, sessions: Pick<
     sessions.map((session) => [session.id, recordValue(byId.get(pinKey(storage, session.id))?.value).pinned === true]),
   );
 };
-export const setSessionPinned = async (ctx: ExtensionContextBase, input: { sessionId: string; pinned: boolean }) => {
+const readPinOrder = async (storage: ExtensionStorageApi) => {
+  const pins: { sessionId: string; order: unknown }[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await storage.records.query({
+      index: sessionPinsIndex.name,
+      where: { field: "pinned", op: "eq", value: true },
+      limit: 50,
+      ...(cursor ? { cursor } : {}),
+    });
+    const records = await storage.records.readMany(page.records.map((record) => record.recordId));
+    for (const record of records) {
+      const value = recordValue(record.value);
+      if (typeof value.pinnedSessionId === "string")
+        pins.push({ sessionId: value.pinnedSessionId, order: value.order });
+    }
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  return pins;
+};
+/** Where a pinned session goes: next to another pinned session, or first when no neighbour is given. */
+export type SessionPinPlacement = { before: string } | { after: string };
+export const setSessionPinned = async (
+  ctx: ExtensionContextBase,
+  input: { sessionId: string; pinned: boolean; placement?: SessionPinPlacement },
+) => {
   const storage = ctx.storage.scope({ type: "project" });
   const session = await ctx.sessions.get(input.sessionId);
   if (!session || session.archived) throw new Error("Session not found.");
-  await storage.records.commit({
-    operationId: storage.ids.create(),
-    edits: [
-      {
-        recordId: pinKey(storage, session.id),
-        replace: { pinnedSessionId: session.id, pinned: input.pinned },
-      },
-    ],
-  });
+  const edits: { recordId: string; replace: Record<string, string | number | boolean> }[] = [];
+  if (!input.pinned)
+    edits.push({ recordId: pinKey(storage, session.id), replace: { pinnedSessionId: session.id, pinned: false } });
+  else {
+    const pins = (await readPinOrder(storage)).filter((pin) => pin.sessionId !== session.id);
+    const { placement } = input;
+    let at = 0;
+    if (placement) {
+      const neighbour = "before" in placement ? placement.before : placement.after;
+      const found = pins.findIndex((pin) => pin.sessionId === neighbour);
+      if (found >= 0) at = "before" in placement ? found : found + 1;
+    }
+    pins.splice(at, 0, { sessionId: session.id, order: undefined });
+    // Renumber only the pins whose position changed; this also gives older unordered pins a place.
+    pins.forEach((pin, order) => {
+      if (pin.order !== order)
+        edits.push({
+          recordId: pinKey(storage, pin.sessionId),
+          replace: { pinnedSessionId: pin.sessionId, pinned: true, order },
+        });
+    });
+  }
+  for (let start = 0; start < edits.length; start += 100)
+    await storage.records.commit({ operationId: storage.ids.create(), edits: edits.slice(start, start + 100) });
   await ctx.events.emit(sessionPinsChanged, { projectId: ctx.projectId });
 };
 
