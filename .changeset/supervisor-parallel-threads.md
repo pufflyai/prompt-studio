@@ -1,7 +1,5 @@
 ---
 "agents": patch
-"pstdio": patch
-"@pstdio/sdk": patch
 ---
 
 Open Supervisor Activity directly with project defaults. New profiles opened this way start with scheduled checks paused.
