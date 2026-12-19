@@ -67,8 +67,12 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
     state.enablementRevision += 1;
   state.staleView = null;
   state.dirtyReason = reason;
-  state.invalidatedAt = performance.now();
+  const now = performance.now();
+  // Synchronous changes can join a pending load before its revision is
+  // captured. An isolated change after the quiet period starts a new burst.
   if (state.loading) state.invalidatedDuringLoad = true;
+  else if (now - state.invalidatedAt >= RUNTIME_RELOAD_QUIET_MS) state.invalidatedDuringLoad = false;
+  state.invalidatedAt = now;
 };
 
 // Upgrading several extensions together sends a burst of invalidations, and each wakes readers that

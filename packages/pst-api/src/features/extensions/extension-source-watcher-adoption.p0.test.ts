@@ -59,6 +59,12 @@ test("a watch event for the hash the runtime just adopted reconciles without reb
 
     await emit("edited");
     expect(rebuilt).toEqual([source]);
+
+    // Reattaching another project to the same runtime revision must not
+    // erase the fact that the frontend has moved on since acceptance.
+    await watcher.adopt(source);
+    await emit(adopted);
+    expect(rebuilt).toEqual([source, source]);
   } finally {
     await watcher.dispose();
     await stopExtensionPreparation();

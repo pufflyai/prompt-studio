@@ -44,6 +44,9 @@ export const createExtensionSourceWatcher = async (
   // Runtime acceptance intentionally retains A after an observed frontend edit B.
   // Worker replacement must not keep promoting that same B as a new live edit.
   const observedHashes = new Map<string, string | undefined>();
+  // Project attachment can repeat without changing the accepted runtime.
+  // Keep that baseline separate from the most recent watched frontend edit.
+  const acceptedHashes = new Map<string, string | undefined>();
   let attaching: Promise<void> | undefined;
   const updateFrontend = async (path: string, origin: Change["origin"]) => {
     const refresh = origin === "attachment" ? (input.onSourceAttached ?? input.onSourceChanged) : input.onSourceChanged;
@@ -152,9 +155,14 @@ export const createExtensionSourceWatcher = async (
     for (const path of observedHashes.keys())
       if (!paths.has(path)) {
         observedHashes.delete(path);
+        acceptedHashes.delete(path);
         attachments.delete(path);
       }
-    for (const path of paths) if (!observedHashes.has(path)) observedHashes.set(path, undefined);
+    for (const row of rows) {
+      if (observedHashes.has(row.source_path)) continue;
+      observedHashes.set(row.source_path, undefined);
+      acceptedHashes.set(row.source_path, row.source_hash ?? undefined);
+    }
     const update: WatchUpdate = { id, kind: "sources", rows, ...refresh };
     if (watchProcess) await watchProcess.run({ task: "watch.update", input: update }, signal);
     else await runExtensionPreparation("watch.update", update, { priority: "background", signal });
@@ -167,6 +175,7 @@ export const createExtensionSourceWatcher = async (
     disposed = true;
     attachments.clear();
     observedHashes.clear();
+    acceptedHashes.clear();
     unsubscribe();
     await refreshOwner.dispose();
     await Promise.allSettled([...running.values()].map((change) => change.work));
@@ -178,13 +187,17 @@ export const createExtensionSourceWatcher = async (
     // the same hash, such as an upgrade written into a watched folder, only reconciles like a repeat.
     adopt: async (path: string) => {
       const hash = (await readAcceptedRevision(path))?.sourceHash;
-      if (hash && observedHashes.has(path)) observedHashes.set(path, hash);
+      if (hash && observedHashes.has(path)) {
+        if (acceptedHashes.get(path) !== hash || observedHashes.get(path) === undefined) observedHashes.set(path, hash);
+        acceptedHashes.set(path, hash);
+      }
       await refresh(path);
     },
     dispose: async () => {
       disposed = true;
       attachments.clear();
       observedHashes.clear();
+      acceptedHashes.clear();
       unsubscribe();
       await refreshOwner.dispose();
       await Promise.allSettled(
