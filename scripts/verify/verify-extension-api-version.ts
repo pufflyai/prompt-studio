@@ -1,5 +1,5 @@
 /**
- * Every tracked extension manifest must load on this host: its `engines.pstdio` caret ranges
+ * Every tracked extension manifest must load on this host: its extension API caret ranges
  * must include EXTENSION_API_VERSION. Uses the same declaration parser as the host, so a
  * breaking bump lists every manifest the new host would refuse.
  */
@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { manifestFields } from "pst-extensions/distribution";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 
@@ -35,8 +36,10 @@ export const readExtensionManifests = (root: string, files: string[]) => {
       continue;
     }
 
-    const enginesPstdio = manifest.engines?.pstdio ?? manifest.engines?.pst;
-    if (!enginesPstdio) continue;
+    const { engine: enginesPstdio, error } = manifestFields(manifest);
+    if (error) throw new Error(`${file}: ${error}`);
+    if (enginesPstdio === undefined) continue;
+    if (typeof enginesPstdio !== "string") throw new Error(`${file}: Expected an extension API range.`);
 
     manifests.push({ file, enginesPstdio });
   }
