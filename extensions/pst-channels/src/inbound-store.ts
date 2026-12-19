@@ -40,7 +40,15 @@ export type InboundFile = {
   name: string;
   fileId?: string;
   sizeBytes?: number;
-  skipped?: "missing_scope" | "unsupported" | "too_large" | "limit" | "unavailable" | "rate_limited" | "failed";
+  skipped?:
+    | "missing_scope"
+    | "unsupported"
+    | "too_large"
+    | "limit"
+    | "unavailable"
+    | "rate_limited"
+    | "retrieval_failed"
+    | "failed";
 };
 export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   botUserId?: string;

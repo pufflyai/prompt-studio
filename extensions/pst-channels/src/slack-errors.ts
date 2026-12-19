@@ -47,8 +47,22 @@ export const postFailure = (error: unknown): PostResult => {
 };
 
 export const fileFailure = (error: unknown): SlackFileResult => {
-  if (errorCode(error) === ErrorCode.PlatformError && platformError(error) === "missing_scope")
-    return { kind: "unavailable", reason: "missing_scope" };
+  const code = errorCode(error);
+  if (code === ErrorCode.PlatformError) {
+    const reason = platformError(error);
+    if (reason === "missing_scope") return { kind: "unavailable", reason: "missing_scope" };
+    if (reason === "internal_error" || reason === "service_unavailable") return { kind: "retry" };
+  }
+  if (code === ErrorCode.RequestError) return { kind: "retry" };
+  if (
+    code === ErrorCode.HTTPError &&
+    error &&
+    typeof error === "object" &&
+    "statusCode" in error &&
+    typeof error.statusCode === "number" &&
+    (error.statusCode === 408 || error.statusCode >= 500)
+  )
+    return { kind: "retry" };
   const failure = postFailure(error);
   return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
 };
