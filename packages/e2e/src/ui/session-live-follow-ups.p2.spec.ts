@@ -69,7 +69,7 @@ test("updates active and inactive session tab indicators from live state", async
     for (const status of statuses) {
       const response = await request.patch(`${apiBase}/v1/sessions/${sessions[0]!.id}/status`, { data: { status } });
       await expect(response).toBeOK();
-      await expect(tab.locator(`[aria-label="Session status: ${status}"]`)).toBeVisible();
+      await expect(tab.locator(`[aria-label="Session status: ${status.replace("_", " ")}"]`)).toBeVisible();
       await expect(other.locator('[aria-label="Session status: completed"]')).toBeVisible();
     }
   }
@@ -84,7 +84,7 @@ test("queues two follow-ups without stopping the active session and keeps a fail
   const session = sessions[1]!;
   const url = `${apiBase}/v1/sessions/${session.id}`;
   await expect(
-    header.getByRole("tab", { name: session.title, exact: true }).locator('[aria-label="Session status: in_progress"]'),
+    header.getByRole("tab", { name: session.title, exact: true }).locator('[aria-label="Session status: in progress"]'),
   ).toBeVisible();
   const editor = page.getByTestId("content-editable").last();
   const send = page.getByTestId("send-message-button").last();

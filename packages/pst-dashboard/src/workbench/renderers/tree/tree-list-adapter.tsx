@@ -99,7 +99,8 @@ const resolveTreeNodeIcon = (node: TreeNode): ReactNode | undefined => {
       />
     );
   }
-  return icon === undefined ? undefined : wrapTreeNodeIcon(icon, node.iconTooltip);
+  // A resource's icon label names its state, so it doubles as the tooltip when the node sets none.
+  return icon === undefined ? undefined : wrapTreeNodeIcon(icon, node.iconTooltip ?? node.resource?.iconLabel);
 };
 const resolveTreeNodeNavigationIntent = (node: TreeNode) => {
   if (node.target) return { id: "target", payload: node.target };
