@@ -119,6 +119,7 @@ interface KanbanRendererListRowProps {
   activeDropTargetId: string | null;
   draggedItemId: string | null;
   offset?: number;
+  groupDrop?: { first: boolean; last: boolean };
   onDraggedItemChange: (item: { id: string; height: number } | null) => void;
   onDropTargetChange: (itemId: string | null) => void;
   onExpandedChange: (rowId: string, isExpanded: boolean) => void;
@@ -197,7 +198,10 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
       data-kanban-list-row=""
       data-drop-target={isDropTarget ? "true" : undefined}
       position="relative"
-      layerStyle={isDropTarget && isGroup ? "dropTarget" : undefined}
+      data-drop-group={props.groupDrop ? "" : undefined}
+      data-drop-first={props.groupDrop?.first || undefined}
+      data-drop-last={props.groupDrop?.last || undefined}
+      layerStyle={props.groupDrop || (isDropTarget && isGroup) ? "dropTarget" : undefined}
       draggable={item.draggable}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}

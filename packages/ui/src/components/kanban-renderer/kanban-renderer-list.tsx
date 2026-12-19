@@ -100,6 +100,27 @@ export const flattenKanbanRendererListItems = (
   return rows;
 };
 
+// Only the innermost destination group owns the highlight, including
+// when the pointer is over one of its rows rather than its header.
+export function listDropGroup(rows: FlattenedKanbanRendererListItem[], target: string | null) {
+  if (!target) return;
+  let start = rows.findIndex((row) => row.id === target);
+  if (start < 0) return;
+  let depth = rows[start].depth;
+  if (!rows[start].isGroup) {
+    while (--start >= 0) {
+      const row = rows[start];
+      if (row.depth >= depth) continue;
+      if (row.isGroup) break;
+      depth = row.depth;
+    }
+  }
+  if (start < 0) return;
+  let end = start;
+  while (end + 1 < rows.length && rows[end + 1].depth > rows[start].depth) end++;
+  return { start, end };
+}
+
 const getRowIsExpanded = (expandedState: KanbanRendererListExpandedState, rowId: string) => {
   return expandedState[rowId] !== false;
 };
@@ -130,6 +151,7 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
     activeDropTargetId && props.manualOrder !== false
       ? rows.findIndex((row) => row.id === activeDropTargetId && !row.isGroup)
       : -1;
+  const group = listDropGroup(rows, activeDropTargetId);
   const virtualize = shouldVirtualizeKanban(rows.length);
   const pageBoundary = (row?: FlattenedKanbanRendererListItem) => (
     <CollectionPageBoundary
@@ -201,6 +223,11 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
                   isExpanded={getRowIsExpanded(expanded, row.id)}
                   selectedItemId={selectedItemId}
                   activeDropTargetId={activeDropTargetId}
+                  groupDrop={
+                    group && index >= group.start && index <= group.end
+                      ? { first: index === group.start, last: index === group.end }
+                      : undefined
+                  }
                   draggedItemId={draggedItemId}
                   offset={
                     source >= 0 && slot >= 0 && dragged ? reorderShift(index, source, slot) * dragged.height : undefined

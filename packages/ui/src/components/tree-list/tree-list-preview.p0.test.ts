@@ -13,6 +13,7 @@ test("a row moving into another tree makes space before the destination", () => 
   const drag = { id: "search", height: 32, target: { kind: "node", id: "scribble", edge: "before" } } as const;
   const preview = treeListPreview(sections, drag)!;
   expect(preview.groupId).toBe("examples");
+  expect(preview.groupInsets).toEqual({ top: 0, bottom: -32 });
   expect(preview.offset("sessions")).toBe(0);
   expect(preview.offset("scribble")).toBe(32);
   expect(preview.offset("section:empty")).toBe(32);
@@ -83,4 +84,13 @@ test("native moves across sections move section headers with their rows", () => 
   const layout = treeMoveLayout(tree, { id: "sessions", height: 32 }, { id: "scribble", position: "after" });
   expect(layout.offsets.get("scribble")).toBe(-32);
   expect(layout.offsets.get("header:examples")).toBe(-32);
+});
+
+test("a group highlight follows its displaced header when dragging down from above", () => {
+  const preview = treeListPreview(sections, {
+    id: "sessions",
+    height: 28,
+    target: { kind: "node", id: "scribble", edge: "after" },
+  })!;
+  expect(preview.groupInsets).toEqual({ top: -28, bottom: 0 });
 });

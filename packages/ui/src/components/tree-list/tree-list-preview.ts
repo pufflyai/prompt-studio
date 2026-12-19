@@ -19,11 +19,17 @@ export interface TreeDrag {
 export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | null) => {
   if (!drag?.target) return null;
   const { target, id, height } = drag;
-  const { positions, slot, groupId } = previewPositions(sections, target);
+  const { positions, slot, groupId, groupEnd } = previewPositions(sections, target);
   const source = positions.get(id) ?? Infinity;
   if (source === Infinity && slot === Infinity) return null;
   const offset = (key: string) => reorderShift(positions.get(key) ?? Infinity, source, slot) * height;
-  return { offset, groupId };
+  // The drop boxes stay stationary, but the highlight must include the
+  // displaced header and the new insertion space at either end.
+  const groupInsets = {
+    top: groupId ? offset(toSectionDragId(groupId)) : 0,
+    bottom: groupId && source >= groupEnd ? -height : 0,
+  };
+  return { offset, groupId, groupInsets };
 };
 
 export type TreeListPreview = ReturnType<typeof treeListPreview>;
@@ -32,6 +38,7 @@ const previewPositions = (sections: TreeListSection[], target: TreeListDropTarge
   const positions = new Map<string, number>();
   let groupId: string | undefined;
   let slot = Infinity;
+  let groupEnd = Infinity;
   for (const section of sections) {
     const start = positions.size;
     positions.set(toSectionDragId(section.id), start);
@@ -45,9 +52,10 @@ const previewPositions = (sections: TreeListSection[], target: TreeListDropTarge
       slot = target.edge === "before" ? start : positions.size;
       if (target.edge !== "inside") continue;
     }
+    groupEnd = positions.size;
     groupId = section.label ? section.id : undefined;
   }
-  return { positions, slot, groupId };
+  return { positions, slot, groupId, groupEnd };
 };
 
 export const useTreeDragPreview = (sections: TreeListSection[]) => {

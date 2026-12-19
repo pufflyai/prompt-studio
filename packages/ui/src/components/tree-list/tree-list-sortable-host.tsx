@@ -18,7 +18,7 @@ interface SortableHostProps {
   // Rows are their own drag handle; a section is dragged by its header only.
   handle: "self" | "child";
   // A group the dragged row drops into.
-  highlighted?: boolean;
+  highlighted?: { top: number; bottom: number };
   children: (listeners: ReturnType<typeof useDraggable>["listeners"]) => ReactNode;
 }
 
@@ -40,6 +40,9 @@ export const SortableHost = (props: SortableHostProps) => {
       minW="0"
       borderRadius="xs"
       style={{ opacity: drag.isDragging ? 0 : undefined }}
+      css={
+        highlighted ? { "--drop-top": `${highlighted.top}px`, "--drop-bottom": `${highlighted.bottom}px` } : undefined
+      }
       layerStyle={highlighted ? "dropTarget" : undefined}
       data-tree-list-drop-group={highlighted ? "" : undefined}
       onPointerDownCapture={

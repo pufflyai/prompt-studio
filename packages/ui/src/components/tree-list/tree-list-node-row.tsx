@@ -258,6 +258,7 @@ export const MoveContent = ({ id, children }: { id: string; children: React.Reac
   const active = Boolean(preview.target);
   return (
     <Box
+      position="relative"
       data-tree-preview={active ? "" : undefined}
       layerStyle={preview.target?.id === id && preview.target.position === "inside" ? "dropTarget" : undefined}
       {...nativeReorderMotion(preview.offsets.get(id) ?? 0, active && preview.source === id, active)}

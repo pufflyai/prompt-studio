@@ -18,6 +18,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(1);
     await expect(page.getByRole("menuitem", { name: `Move panel to the ${edge}`, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
+    const original = (await main.boundingBox())!;
     const source = (await header.boundingBox())!;
     await page.mouse.move(source.x + 3, source.y + source.height / 2);
     await page.mouse.down();
@@ -26,8 +27,15 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await expect(page.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(1);
     // Edges reserve no space until targeted.
     await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
+    // While undocked, the neighbor fills the vacated slot under the moving panel.
+    await expect
+      .poll(async () => {
+        const current = (await main.boundingBox())!;
+        return region === "side" ? current.width > original.width : current.height > original.height;
+      })
+      .toBe(true);
     const content = (await main.boundingBox())!;
-    await page.mouse.move(content.x + content.width / 3, content.y + content.height / 3, { steps: 6 });
+    await page.mouse.move(original.x + original.width / 3, original.y + original.height / 3, { steps: 6 });
     // The live panel takes its new position before release, without a second placeholder.
     const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
     await expect(header).toHaveAttribute("data-panel-dragging", "true");

@@ -130,7 +130,7 @@ const SectionContent = (props: SortableSectionGroupProps) => {
       disabled={section.canReorder === false}
       preview={null}
       handle="child"
-      highlighted={preview?.groupId === section.id}
+      highlighted={preview?.groupId === section.id ? preview.groupInsets : undefined}
     >
       {(listeners) => (
         <>
