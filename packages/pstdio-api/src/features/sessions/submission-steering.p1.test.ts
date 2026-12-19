@@ -100,6 +100,24 @@ const until = async (condition: () => Promise<boolean> | boolean) => {
   }
 };
 
+test("conditional steering queues a different audience and joins only the named request", async () => {
+  const f = await fixture("accept");
+  try {
+    const send = (key: string, steerIfRequestId: string) =>
+      f.api.submissions.submit({
+        key,
+        prompt: key,
+        target: { kind: "existing", sessionId: f.first.sessionId, steerIfRequestId },
+      });
+    expect((await send("other", "different")).requestId).not.toBe(f.first.requestId);
+    expect((await send("same", f.first.requestId)).requestId).toBe(f.first.requestId);
+    await until(() => f.steered.length === 1);
+    expect(f.steered[0]!.prompt).toBe("same");
+  } finally {
+    await f.app.close();
+  }
+});
+
 test("a steered reply joins the running request and shares its final answer", async () => {
   const f = await fixture("accept");
   try {

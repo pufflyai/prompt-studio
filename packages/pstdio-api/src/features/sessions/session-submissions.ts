@@ -61,6 +61,7 @@ const inputSchema = z
           sessionId: z.string().min(1),
           expectedRun: runSchema.optional(),
           steer: z.boolean().optional(),
+          steerIfRequestId: z.string().min(1).max(256).optional(),
         })
         .strict(),
     ]),
@@ -163,9 +164,9 @@ export const createSessionSubmissionsApi = (
   ) => {
     const session = await read(() => access.requireProjectSession(target.sessionId));
     const steered =
-      target.steer &&
+      (target.steer || target.steerIfRequestId) &&
       !target.expectedRun &&
-      (await steerSubmission(deps, session, input, submission, scope.workbenchOrigin));
+      (await steerSubmission(deps, session, input, submission, scope.workbenchOrigin, target.steerIfRequestId));
     if (!steered)
       await sendSessionFollowUp(
         deps,

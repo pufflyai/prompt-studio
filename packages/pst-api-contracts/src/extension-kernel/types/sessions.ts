@@ -153,6 +153,8 @@ export interface SessionSubmissionInput {
          * reply. Otherwise the prompt is queued as usual. Ignored with `expectedRun`.
          */
         steer?: boolean;
+        /** Join only this request while it is active. Otherwise queue a separate turn. */
+        steerIfRequestId?: string;
       };
   /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
   precondition?: { recordId: string; revision: string };
