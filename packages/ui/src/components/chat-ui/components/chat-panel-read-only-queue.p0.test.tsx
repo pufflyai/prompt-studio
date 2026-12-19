@@ -51,3 +51,10 @@ test("an optimistic queue row appears without a sending status", () => {
   expect(html).not.toContain('aria-busy="true"');
   expect(html).not.toContain("Saved request");
 });
+
+test("while a turn runs, the empty input names Enter as a key chip that reads as Enter to queue", () => {
+  const html = renderQueue(false);
+  expect(html).toMatch(/<kbd[^>]*aria-label="Enter"[^>]*>.*?<\/kbd><\/span> to queue/);
+  expect(html).not.toContain("↵ to queue");
+  expect(renderQueue(true)).not.toContain(" to queue");
+});
