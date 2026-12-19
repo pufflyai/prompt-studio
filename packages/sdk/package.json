@@ -7,7 +7,7 @@
       }
     }
   },
-  "version": "0.53.0",
+  "version": "0.53.1-nightly.20261219030217",
   "repository": {
     "type": "git",
     "url": "https://github.com/pufflyai/prompt-studio"

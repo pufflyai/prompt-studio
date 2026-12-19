@@ -1,5 +1,18 @@
 # pstdio
 
+## 0.53.1-nightly.20261219030217
+
+_2026-12-19_
+
+### Patch Changes
+
+- e295583: Open linked pull requests and CI runs on GitHub in projects using the default resource openers.
+- bf42815: Report missing local extension manifests and dependencies in Extensions and in installed CLI checks while keeping the accepted version available.
+- Nightly build of main.
+- 6df1854: Keep an accepted extension page available when its local entry or manifest disappears, and preserve build errors for other pages during recovery.
+- d48a804: Resume setup from the command palette, keep each project's last submitted step and explain how to run an agent when no command-line tool is detected.
+- 2f9e3df: Keep personal history syncing on Windows when a reader briefly holds the index file open.
+
 ## 0.53.0
 
 _2026-12-18_

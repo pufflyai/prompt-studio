@@ -1,7 +1,7 @@
 {
   "name": "@pstdio/desktop",
   "productName": "Prompt Studio",
-  "version": "0.53.0",
+  "version": "0.53.1-nightly.20261219030217",
   "private": true,
   "description": "The local-first Prompt Studio desktop application.",
   "author": "Prompt Studio <support@prompt.studio>",
