@@ -30,7 +30,8 @@ export interface ChatInputProps {
   defaultState: string;
   /** Plain-text prompts from the active conversation, newest first. */
   recentUserMessages?: string[];
-  placeholder?: string;
+  /** Shown while the input is empty. Pass a node to show keys as key chips, such as `<PaletteShortcut binding="Enter" />`. */
+  placeholder?: ReactNode;
   onSubmit?: (
     text: string,
     attachments: string[],
@@ -75,7 +76,7 @@ export interface ChatInputProps {
   commands?: PromptCommand[];
 }
 
-const ChatInputPlaceholder = (props: { placeholder?: string }) => {
+const ChatInputPlaceholder = (props: { placeholder?: ReactNode }) => {
   const { placeholder } = props;
   if (!placeholder) return null;
 
@@ -102,6 +103,7 @@ const directSubmission = (
 interface EditorProps extends ChatInputProps {
   // A host can replace an unreported local edit with the same seed the editor mounted with.
   replaceDraft?: boolean;
+  ariaDescription?: string;
 }
 
 export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
@@ -275,6 +277,7 @@ export const ChatInputEditor = (props: EditorProps) => {
                 isEditable={!editingDisabled}
                 focusRequested={focus.requested}
                 onFocusRequestComplete={focus.complete}
+                ariaDescription={props.ariaDescription}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
                   const serialized = JSON.stringify(state);
