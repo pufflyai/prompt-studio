@@ -10,7 +10,7 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   request,
 }) => {
   const project = await createResourceActionsProject(request);
-  const title = "Shared resource icon";
+  const title = "Shared resource icon for a session with a title wider than the navigation panel";
   const response = await request.post("/v1/sessions", {
     data: { project_id: project.id, title, prompt: "", agent: "pstdio.workbench-fixture.harness.fake" },
   });
@@ -28,6 +28,12 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
     await expect(breadcrumb.locator(`[aria-label="${label}"]`)).toBeVisible();
     await expect(row.locator(`[aria-label="${label}"]`)).toBeVisible();
   }
+  // Moving across a clipped title to the status must give the icon priority.
+  await row.hover({ position: { x: 100, y: 12 } });
+  await row.getByRole("img", { name: "Session status: failed" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Session status: failed");
+  await row.hover({ position: { x: 100, y: 12 } });
+  await expect(page.getByRole("tooltip")).toHaveText(title);
   // Switching to an already displayed resource focuses its existing viewer. Leave Main
   // before selecting this session in Side so the test exercises a real Side placement.
   await page.getByRole("option", { name: "Home", exact: true }).click();
