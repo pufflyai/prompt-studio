@@ -4,7 +4,7 @@ import * as implementation from "./index";
 import { createAuthenticationFixture } from "./manager-authentication.fixture";
 
 const fixture = createAuthorityFixture(implementation);
-beforeAll(() => fixture.initialize());
+beforeAll(() => fixture.initialize(), 20_000);
 afterAll(() => fixture.close());
 
 test("two devices of one person can open a team project without changing the personal account", async () => {

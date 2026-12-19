@@ -212,5 +212,4 @@ test("async question replies preserve the draft and files until every request is
     .toEqual({ start: 2, end: 6, text: "ep m" });
   const history = await (await request.get(`${url}/conversation`)).json();
   expect(history.messages.filter((message: { role: string }) => message.role === "user")).toHaveLength(2);
-  await page.screenshot({ path: test.info().outputPath("async-draft-restored.png") });
 });

@@ -64,9 +64,34 @@ Extension management and other available navigation remain usable. The public
 
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
-panel, or compound navigation target. It can belong to another extension than the
+panel, compound target, or HTTP(S) `href`. It can belong to another extension than the
 data owner. A missing opener or unavailable target makes the operation unavailable.
 Explicit navigation targets keep their declared destination.
+
+For a linkable web resource, declare the command palette provider's `resourceKind`
+and use the same canonical URL for the item's `id` and its `href` target. This lets
+the link picker preserve the resource identity. The owner's `resolveMany` can
+return metadata and the same web target. Configure a command opener for saved
+links in the project composition. Pass `{ includeWeb: true }` as the second
+argument to `ctx.resources.resolveMany` or `ctx.resources.resolveOpenings` to
+receive web targets. Callers that omit it still receive the reference and
+metadata, with no target for a web destination.
+
+For a tree group created at query time, return `collapsible: true` and
+`defaultExpanded: true` on its section. Use a stable ID so a refresh respects
+a person's decision to collapse the group.
+
+When one paginated query supplies several groups, set `groupsAsSections: true`
+on the source section. Return one top-level node per group with a unique section
+ID, a label and its rows in `children`. Reuse that ID on subsequent pages to
+append rows. Each group uses the standard section header and inherits
+`defaultExpanded`. The source section owns the shared cursor.
+
+For changing statuses, return `icon`, `iconColor`, `iconLabel` and
+`metadata.liveStatus: true` on the resolved resource. Visible linked views
+refresh these resources every 30 seconds and when the tab becomes visible.
+Return an `indicator` with an icon, color and accessible label on web results
+to refresh their status in the command palette and link picker too.
 
 Use `ctx.resources.resolveOpenings(refs)` or the SDK client's
 `projects.resolveResourceOpenings(projectId, refs)` for bare resource links.
@@ -94,7 +119,7 @@ the renderer, workspace validation, transport, and process lifetime.
 
 A successful `createRow` result with string `id` and `title` is passed to the renderer's declared `onRowActivate` callback. That callback owns navigation through `ctx.navigation.open` with an explicit page or panel target. Creating a resource does not choose its presentation. Use the same activation callback for opening an existing row and a newly created row.
 
-Do not return `metadata.resourceParent` or infer a view from a resource type. Resource hierarchy and page destinations are separate contracts. See the [Kanban host](../../../packages/pstdio-dashboard/src/workbench/extension-host/contributions/kanban-renderer-contributions.ts) and the [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md).
+Do not return `metadata.resourceParent` or infer a view from a resource type. Resource hierarchy and page destinations are separate contracts. See the [Kanban host](../../../packages/pst-dashboard/src/workbench/extension-host/contributions/kanban-renderer-contributions.ts) and the [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md).
 
 ## Settings
 
@@ -813,7 +838,7 @@ Groups without source resources are absent, so their Add actions are also absent
 
 Rows reuse kanban shorthand (`attributes.id`), property chips, badges, dates and resource menus. Each row can declare an optional icon and navigation target. The Display menu offers Grouping, then Sub-grouping, Sub-grouping 2 and so on (added with **Add sub-grouping**), Child rows (Show or Hide), ordering and visible properties. `defaultViews` uses `ResourceListRendererSettings`: `columnGrouping`, `displayProperties` and optional `subGroupings` and `showChildren`. The host persists these alongside the filter and sorts using the existing collection-view store. Its wire settings also contain the fixed `viewMode: "list"` and `rowGrouping: "none"` fields.
 
-See the [example extension](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.ts) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, toolbar actions, row actions and activation callbacks follow the kanban contracts.
+See the [example extension](../../../packages/pst-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.ts) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, toolbar actions, row actions and activation callbacks follow the kanban contracts.
 
 ## Sidenav levels
 
@@ -1056,7 +1081,7 @@ An optional `projectSetup: { view, hiddenSetting? }` on `defineExtension` offers
 declared view after a newly created project opens. The host waits for authoritative enabled
 setup contributions before opening anything; absent, disabled or hidden setup shows no setup UI.
 Multiple contributions run in declaration order;
-closing one advances to the next. Ordinary project navigation does not replay setup.
+closing one advances to the next. An interrupted setup can resume when the project opens again.
 
 `hiddenSetting` names a declared boolean extension setting. When true it suppresses automatic
 setup; a device-scoped setting shares this preference across projects. Unknown or nonboolean
@@ -1065,9 +1090,17 @@ The host owns the dialog and focus trap: webviews render standalone content with
 providers, without nested dialogs. Declare `placement.close` to let Skip/Finish close the calling
 overlay; that capability cannot close another placement.
 
-Reopening a folder that already has a project does not offer setup. Disabled or removed
-extensions contribute no setup. These additions require a published SDK and host containing
-API 0.3.1 and `project-setup.v1`.
+To support recovery, declare a command with the local ID `project-setup-status` in the same extension. Define it with `readOnly: true` and no parameters. Read the progress from the extension’s project storage. Return one of these strings.
+
+- `new` opens setup for a newly created project, including a retry of its first opening.
+- `started` also opens setup on reload or when returning to the project.
+- `skipped` and `completed` prevent automatic opening.
+
+A setup without this command keeps the new-project behavior. Older hosts do not call the command automatically.
+**Open project setup** in the command palette or the contributing extension’s settings opens eligible views on demand, even after Skip or Finish. The host supplies
+a close button even if the view fails to load. Leave space for it at the top right.
+The extension owns progress and decides which step to show. Disabled or removed
+extensions contribute no setup. Basic setup requires API 0.3.1 and `project-setup.v1`.
 
 ## Dashboard commands and session ordering (API 0.3.1 on main)
 

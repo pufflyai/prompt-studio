@@ -14,7 +14,7 @@
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
     "test": "bun ../../scripts/ci/run-bun-tests.ts",
-    "test:integration": "bun scripts/test-isolated.ts && bun ../../packages/pstdio-sync-contracts/scripts/isolated.ts"
+    "test:integration": "bun scripts/test-isolated.ts && bun ../../packages/pst-sync-contracts/scripts/isolated.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

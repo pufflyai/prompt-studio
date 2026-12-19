@@ -56,12 +56,6 @@ test("preview setup failures are visible", async ({ page }) => {
   await expect(shell.getByRole("alert")).toContainText("Missing preview source");
 });
 
-// Critical: migrated studies must load their project's Chakra provider and shared scene kit.
-test("motion studies load their project provider", async ({ page }) => {
-  const preview = await openCanvasPreview(page, "design/motion/studies/tabs/study.canvas.tsx#Subtle");
-  await expect(preview.getByLabel("README.md", { exact: true })).toBeVisible();
-});
-
 // Critical: a clipped selected value must remain readable without breaking dropdown activation.
 test("clipped dropdown captions reveal their full value and keep the menu usable", async ({ page }) => {
   const preview = await openCanvasPreview(

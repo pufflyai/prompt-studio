@@ -87,10 +87,17 @@ function unexpectedExit(error: TestCommandError) {
     return new Error(message);
   }
   const waiting = onlyReadinessMiss(error, report);
-  if (waiting)
+  if (waiting) {
+    // Match the whole pending list so separate requests cannot satisfy one quarantine signature.
+    const projectExtensionsOnly =
+      /^network idle; pending: GET http:\/\/127\.0\.0\.1:\d+\/v1\/projects\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/extensions$/.test(
+        waiting,
+      );
+    const detail = projectExtensionsOnly ? " (only project extensions GET pending)" : "";
     return new Error(
-      `Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for ${waiting}.`,
+      `Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for ${waiting}.${detail}`,
     );
+  }
   const failures = new Set<string>();
   if (Array.isArray(report?.checks)) {
     for (const check of report.checks) {

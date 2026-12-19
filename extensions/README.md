@@ -25,7 +25,7 @@ This:
 pst extensions add <name>
 ```
 
-Looks up `<name>` in the built-in extension catalog (`packages/pstdio-api/files/extension-catalog.json`), fetches that folder from `https://github.com/pufflyai/prompt-studio` at the release tag that matches the running host, and installs it to the package's declared scope. A name that is not in the catalog fails. Install those extensions from a local folder.
+Installs the selected extension into the scope declared by its package. You can also install extensions from a local folder.
 
 ### Flags
 
@@ -99,7 +99,7 @@ The other catalog entries, such as `planner`, `notes`, and `artifacts`, are list
 Default extensions use user scope. Subsequent project creates skip existing installs. The Docker stack keeps
 those installs in its isolated `PSTDIO_HOME`. Stopping it with `--down` removes the stack's test data.
 
-The config shape (lives in `pstdio-api`):
+The default extension configuration uses this shape.
 
 ```ts
 type DefaultExtensionEntry =
@@ -173,7 +173,7 @@ Core extensions share one version with pstdio, SDK, UI, workbench and desktop.
 
 1. Run `bun changeset` and select the extensions you changed.
 2. Merge the change into `main`. CI opens or updates the Version Packages PR.
-3. Merge the version PR. CI publishes one `pstdio@<version>` tag and one GitHub release titled `v<version>`. Its notes group summaries by package.
+3. Merge the version PR and [select the stable candidate](../documentation/guides/development/0015-ci-stages.md#stable-release-full-release). After verification, CI publishes one `pstdio@<version>` tag and one GitHub release titled `v<version>`. Its notes group summaries by package.
 
 Add new core extensions to the fixed group in `.changeset/config.json`. The highest pending bump sets the next shared version. SDK and UI dependency ranges only change in extension PRs after those dependencies publish. Third-party extensions keep their own repository, versions and release refs.
 

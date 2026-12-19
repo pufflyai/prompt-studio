@@ -37,7 +37,7 @@ export const loadEmbeddedAssets = () => {
   const assets = new Map<string, Blob>();
 
   for (const file of getEmbeddedFiles()) {
-    const name = relativeEmbeddedFileName(file.name, "pstdio-dashboard/dist");
+    const name = relativeEmbeddedFileName(file.name, "pst-dashboard/dist");
     if (name !== undefined) assets.set(name, file);
   }
 

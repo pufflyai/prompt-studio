@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
+import { admissionErrorCode, isHostBusy, readAgentRequest, resolveAgentRequest } from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
 import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
@@ -22,7 +22,7 @@ import { requestOwner } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
-import { slackRequest } from "./thread-reply";
+import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
@@ -195,7 +195,7 @@ const advanceInbound = async (
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true || !binding.agentTarget) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = await readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId ? permit() : false;
   };
@@ -260,7 +260,14 @@ const settleJoined = async (
   const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
   if (!ended) return;
   const owner = (await readInbound(ctx.storage, ownerId)).value;
-  if (owner && inboundUnfinished(owner.status)) return;
+  if (owner && (inboundUnfinished(owner.status) || owner.status === "uncertain")) return;
+  if (owner?.status === "failed" || owner?.status === "skipped") {
+    // Attachment problems belong to the individual Slack message, not the shared reply.
+    const reason = owner.diagnostic?.split(" ").find((code) => !code.startsWith("files_"));
+    return setInboundStatus(ctx, event, owner.status, reason ?? "request_failed");
+  }
+  if (owner?.quiet && !(await allowsQuietReply(ctx, event)))
+    return setInboundStatus(ctx, event, "failed", "missing_reply");
   if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
   return setInboundStatus(ctx, event, "failed", "request_failed");
 };
@@ -338,6 +345,8 @@ export const drainInbound = async (
       if (value.status !== "submitted") handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
+      // Every later message would hit the same busy host. False lets the worker back off.
+      if (isHostBusy(error)) return false;
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }

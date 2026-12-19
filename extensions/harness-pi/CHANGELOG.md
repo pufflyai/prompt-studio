@@ -1,5 +1,13 @@
 # harness-pi
 
+## 0.47.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- 89041d9: Send messages to Pi while it works. Pi reads them after its current tool calls, before its next model call.
+
 ## 0.46.5
 
 _2026-12-16_

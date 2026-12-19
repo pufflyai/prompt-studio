@@ -180,7 +180,12 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       });
       permitted = true;
       expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "accessDenied" });
+      const independent = { target: sourceTarget, text: "direct update", independent: true, authorize };
+      expect(await client.post(independent)).toEqual({ kind: "accessDenied" });
       expect(calls).toHaveLength(beforeRevocation);
+      // A write-only installation cannot look up the audience. A lookup here would revoke permission.
+      permitted = true;
+      expect(await client.post(independent)).toEqual({ kind: "delivered", messageId });
       onAudienceLookup = () => {};
       permitted = true;
       expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "delivered", messageId });
@@ -243,6 +248,14 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
   const body = new Uint8Array(70_000).map((_, index) => index % 251);
   const downloads: { path: string; authorization: string | null }[] = [];
   const files: Record<string, Record<string, unknown>> = {};
+  const fileInfo = (id: string) => {
+    if (id === "F996") return new Response(null, { status: 408 });
+    if (id === "F997") return Response.json({ ok: false, error: "service_unavailable" });
+    if (id === "F998") return Response.json({ ok: false, error: "missing_scope", detail: "private" });
+    return files[id]
+      ? Response.json({ ok: true, file: files[id] })
+      : Response.json({ ok: false, error: "file_not_found" });
+  };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -251,14 +264,13 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       if (url.pathname === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
       if (url.pathname === "/api/files.info") {
         const id = String((await request.formData()).get("file"));
-        return files[id]
-          ? Response.json({ ok: true, file: files[id] })
-          : Response.json({ ok: false, error: "file_not_found" });
+        return fileInfo(id);
       }
       downloads.push({ path: url.pathname, authorization: request.headers.get("authorization") });
       if (url.pathname === "/redirect") return Response.redirect(new URL("/download", request.url).href, 302);
       if (url.pathname === "/sign-in")
         return new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
+      if (url.pathname === "/busy") return new Response(null, { status: 503 });
       if (url.pathname === "/slow") return new Response(new ReadableStream({ start() {} }));
       return new Response(body);
     },
@@ -275,6 +287,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       ...extra,
     };
   };
+  hosted("F108", "/busy", { name: "image-1.png", mimetype: "image/png" });
   hosted("F100", "/download");
   hosted("F101", "/redirect");
   hosted("F102", "/sign-in");
@@ -294,20 +307,32 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
   const target = { teamId: "T123", channelId: "C123", generation: 1 };
   const read = (fileId: string, maxBytes?: number) => transport.slackFile?.({ target, fileId, maxBytes });
   try {
+    expect(await read("F998")).toEqual({ kind: "unavailable", reason: "missing_scope" });
     expect(await read("F100")).toEqual({ kind: "file", name: "report.pdf", mimeType: "application/pdf", size: 70_000 });
     expect(downloads).toEqual([]);
     const downloaded = await read("F100", body.length);
     expect(downloaded?.kind === "file" && Buffer.from(downloaded.data ?? []).equals(Buffer.from(body))).toBe(true);
     expect(downloads).toEqual([{ path: "/download", authorization: `Bearer ${token}` }]);
     expect(await read("F100", body.length - 1)).toEqual({ kind: "unavailable" });
-    for (const id of ["F101", "F102", "F103", "F104", "F105", "F106", "F107", "F999"]) {
+    for (const id of ["F101", "F102", "F104", "F105", "F106", "F107", "F999"]) {
       expect({ id, result: await read(id, body.length) }).toEqual({ id, result: { kind: "unavailable" } });
     }
     expect(await transport.slackFile?.({ target: { ...target, teamId: "T999" }, fileId: "F100" })).toEqual({
       kind: "unavailable",
     });
+    expect(await read("F996")).toEqual({ kind: "retry" });
+    expect(await read("F997")).toEqual({ kind: "retry" });
+    expect(await read("F108", body.length)).toEqual({ kind: "retry" });
+    expect(await read("F103", body.length)).toEqual({ kind: "retry" });
     // The redirect target was never requested, and the token never left the Slack file origin.
-    expect(downloads.map(({ path }) => path)).toEqual(["/download", "/redirect", "/sign-in", "/slow", "/download"]);
+    expect(downloads.map(({ path }) => path)).toEqual([
+      "/download",
+      "/redirect",
+      "/sign-in",
+      "/download",
+      "/busy",
+      "/slow",
+    ]);
   } finally {
     await transport.close();
     await server.stop(true);

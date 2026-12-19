@@ -17,7 +17,7 @@ The monorepo used two test frameworks:
 
 The vitest usage was minimal:
 
-- `packages/pstdio-dashboard` had one test file importing from `"vitest"` with no vitest-specific APIs
+- `packages/pst-dashboard` had one test file importing from `"vitest"` with no vitest-specific APIs
 - `packages/ui` used `@storybook/addon-vitest` to auto-generate smoke tests from stories and run them in headless Chromium
 
 Maintaining two test frameworks adds unnecessary tooling complexity.

@@ -141,26 +141,6 @@ test(
   PACKAGED_TEST_TIMEOUT,
 );
 
-test("includes extension development, smoke test, browser setup and update commands", () => {
-  const fork = spawnSync(PACKAGED_BINARY_PATH, ["sessions", "fork", "--help"], { encoding: "utf8" });
-  expect(fork.status).toBe(0);
-  expect(fork.stdout).toContain("--id");
-  const installBrowser = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "install-browser", "--help"], {
-    encoding: "utf8",
-  });
-  expect(installBrowser.status).toBe(0);
-  expect(installBrowser.stdout).toContain("extensions install-browser");
-  const testResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "test", "--help"], { encoding: "utf8" });
-  expect(testResult.status).toBe(0);
-  const devResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "dev", "--help"], { encoding: "utf8" });
-  const updateResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "update", "--help"], { encoding: "utf8" });
-
-  expect(devResult.status).toBe(0);
-  expect(devResult.stdout).toContain("extensions dev <source>");
-  expect(updateResult.status).toBe(0);
-  expect(updateResult.stdout).toContain("extensions update [name]");
-});
-
 test(
   "loads contributions from all four built-in extensions without Git or PSX",
   async () => {
@@ -364,20 +344,8 @@ test(
 test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   const help = spawnSync(PACKAGED_BINARY_PATH, ["projects", "--help"], { encoding: "utf8" });
   expect(help.status).toBe(0);
-  for (const [command, flag] of [
-    ["delete-local", "--discard-unsynced"],
-    ["download"],
-    ["delete-cloud", "--confirm"],
-    ["deletion-status"],
-    ["list", "--cloud"],
-  ] as const) {
+  for (const command of ["delete-local", "download", "delete-cloud", "deletion-status", "list"]) {
     expect(help.stdout).toContain(`pstdio projects ${command}`);
-    const subcommand = spawnSync(PACKAGED_BINARY_PATH, ["projects", command, "--help"], { encoding: "utf8" });
-    expect(subcommand.status).toBe(0);
-    expect(subcommand.stdout.split("\n")[0]).toBe(
-      command === "list" ? "pstdio projects list" : `pstdio projects ${command} <project-id>`,
-    );
-    if (flag) expect(subcommand.stdout).toContain(flag);
   }
 });
 

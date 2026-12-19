@@ -77,7 +77,7 @@ function messageContent(prompt: string) {
   const slack = plain !== prompt;
   if (!slack) return { actor: { name: "You" }, markdown: prompt };
   const markdown = plain.replace(
-    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|This Slack thread is about your earlier alert\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
+    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
     "",
   );
   return { actor: { name: "Slack" }, markdown };

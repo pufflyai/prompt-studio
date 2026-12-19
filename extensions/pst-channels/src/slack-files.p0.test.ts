@@ -251,8 +251,20 @@ test("supported files reach the new thread session once, and left-out files are 
   expect(f.deleted).toEqual([]);
 });
 
-test("a file in a thread reply reaches the existing session", async () => {
-  const f = await setup({ F001: { name: "notes.txt", size: 5 } });
+test("a missing file scope reaches the agent and Conversations without blocking the message", async () => {
+  const f = await setup({});
+  f.hooks.respond = () => ({ kind: "unavailable", reason: "missing_scope" });
+  await acceptInbound(f.storage, { ...root, text: "review", files: [{ id: "F001", name: "notes.txt" }] });
+  await f.drainUntil("completed", inboundId(root));
+  expect(f.submitted[0]?.prompt).toContain('"notes.txt": not attached, the Slack app needs files:read');
+  const saved = (await readInbound(f.storage, inboundId(root))).value;
+  expect(saved?.status).toBe("completed");
+  expect(conversationProblem(saved?.diagnostic)).toContain("reinstall");
+  expect(conversationProblem(saved?.diagnostic, "fr")).toContain("réinstalle");
+});
+
+test("a thread image reaches the existing session once after a temporary download failure", async () => {
+  const f = await setup({ F001: { name: "image-1.png", size: 5 } });
   await acceptInbound(f.storage, { ...root, text: "<@U999> start" });
   await f.drainUntil("completed", inboundId(root));
   const reply = {
@@ -263,16 +275,31 @@ test("a file in a thread reply reaches the existing session", async () => {
     text: "see attached",
     files: [{ id: "F001" }],
   };
+  let downloads = 0;
+  f.hooks.respond = (_, maxBytes) => {
+    if (maxBytes !== undefined && downloads++ === 0) return { kind: "retry" };
+  };
   await acceptInbound(f.storage, reply);
   await f.drainUntil("completed", inboundId(reply));
+  expect(downloads).toBe(2);
+  expect(f.uploads).toHaveLength(1);
   expect(f.submitted.map(({ target, attachments }) => [target, attachments])).toEqual([
     [expect.objectContaining({ kind: "new" }), undefined],
     [{ kind: "existing", sessionId: "session-1", steer: true }, [{ file_id: "attachment-1" }]],
   ]);
   expect(f.submitted[1]?.prompt).toContain(
-    'see attached\n\nFiles shared with this Slack message:\n- "notes.txt": attached',
+    'see attached\n\nFiles shared with this Slack message:\n- "image-1.png": attached',
   );
   expect((await readInbound(f.storage, inboundId(reply))).value?.diagnostic).toBeUndefined();
+});
+
+test("exhausted temporary file failures do not blame Slack rate limits", async () => {
+  const f = await setup({});
+  f.hooks.respond = () => ({ kind: "retry" });
+  await acceptInbound(f.storage, { ...root, text: "review", files: [{ id: "F001", name: "image.png" }] });
+  await f.drainUntil("completed", inboundId(root));
+  expect(f.reads).toHaveLength(5);
+  expect(f.submitted[0]?.prompt).toContain('"image.png": not attached, file retrieval failed after retries');
 });
 
 test("a request skipped before admission removes its uploaded files", async () => {

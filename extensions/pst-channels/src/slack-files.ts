@@ -26,11 +26,13 @@ const attachable = (name: string, mimeType: string | null) => {
 type SkipReason = NonNullable<InboundFile["skipped"]>;
 const limitReason = "over the limit of 10 files or 50 MB per message";
 const skipReasons: Record<SkipReason, string> = {
+  missing_scope: "the Slack app needs files:read",
   unsupported: "unsupported file type",
   too_large: "larger than 25 MB",
   limit: limitReason,
   unavailable: "Slack did not provide the file",
   rate_limited: "Slack limited file requests",
+  retrieval_failed: "file retrieval failed after retries",
   failed: "the upload failed",
 };
 
@@ -79,10 +81,10 @@ const uploadFailure = (error: unknown): SkipReason => {
   return "failed";
 };
 
-type Wait = { waitMs: number; name: string };
+type Wait = { waitMs: number; name: string; skipped: "rate_limited" | "retrieval_failed" };
 const wait = (result: SlackFileResult, name: string): Wait | undefined => {
-  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name };
-  if (result.kind === "retry") return { waitMs: 1000, name };
+  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name, skipped: "rate_limited" };
+  if (result.kind === "retry") return { waitMs: 1000, name, skipped: "retrieval_failed" };
 };
 
 const prepareFile = async (
@@ -97,6 +99,7 @@ const prepareFile = async (
   const info = await read(ref.id);
   const pending = wait(info, ref.name ?? ref.id);
   if (pending) return pending;
+  if (info.kind === "unavailable" && info.reason) return skip(ref.name ?? ref.id, info.reason);
   if (info.kind !== "file") return skip(ref.name ?? ref.id, "unavailable");
   if (!attachable(info.name, info.mimeType)) return skip(info.name, "unsupported");
   if (info.size > maxSlackFileBytes) return skip(info.name, "too_large");
@@ -104,6 +107,7 @@ const prepareFile = async (
   const download = await read(ref.id, info.size);
   const downloading = wait(download, info.name);
   if (downloading) return downloading;
+  if (download.kind === "unavailable" && download.reason) return skip(info.name, download.reason);
   if (download.kind !== "file" || !download.data) return skip(info.name, "unavailable");
   try {
     const uploaded = await ctx.sessions.uploadAttachment({
@@ -169,7 +173,7 @@ const recordWait = async (
 ) => {
   const attempts = (current.fileRetry?.slackFileId === slackFileId ? current.fileRetry.attempts : 0) + 1;
   if (attempts >= maxFileAttempts || pending.waitMs > maxFileWaitMs)
-    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "rate_limited" });
+    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: pending.skipped });
   const delay = Math.max(pending.waitMs, 1000);
   await writeInbound(ctx.storage, observed, {
     ...current,

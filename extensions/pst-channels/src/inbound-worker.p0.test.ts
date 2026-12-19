@@ -549,6 +549,42 @@ test.each([
   expect((await readInbound(storage, inboundId(task))).value?.status).toBe(revoke ? "failed" : "completed");
 });
 
+test.each([
+  "extension_runtime_generation_stale",
+  "extension_runtime_load_failed",
+])("a reloading host (%s) pauses the pass and keeps every message pending", async (code) => {
+  const { storage, ctx, transport } = await setup();
+  let calls = 0;
+  const agent = {
+    ...ctx,
+    commands: {
+      ...ctx.commands,
+      execute: (async () => {
+        calls++;
+        const error = { name: "Error", message: "Extension runtime is reloading", code };
+        return { ok: false, status: "error", code: "handler_threw", reason: error.message, error };
+      }) as unknown as CommandContext["commands"]["execute"],
+    },
+  };
+  const drain = () => drainInbound(agent, running, transport, async () => true);
+  const other = { ...root, eventId: "Ev200", messageTs: "1710000002.000001", threadTs: "1710000002.000001" };
+  const read = async () => [
+    (await readInbound(storage, inboundId(root))).value,
+    (await readInbound(storage, inboundId(other))).value,
+  ];
+  await writeBinding(storage, { ...binding, agentTarget: { agentId: "agent-a", revision: "approved" } });
+  await acceptInbound(storage, root);
+  await acceptInbound(storage, other);
+  // The first pass only moves both messages from queued to submitting.
+  await drain();
+  calls = 0;
+  const before = await read();
+  // False lets the worker back off instead of polling again in half a second.
+  expect(await drain()).toBe(false);
+  expect(calls).toBe(1);
+  expect(await read()).toEqual(before);
+});
+
 test("disabling a binding fences a request that has reached host admission", async () => {
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
@@ -1416,4 +1452,55 @@ test.each([
   expect(calls).toHaveLength(6);
   expect(calls[4]).toMatchObject({ working: true, verify: false, messageTs: reply.messageTs });
   expect(calls.at(-1)).toMatchObject({ working: false, messageTs: reply.messageTs });
+});
+
+test.each([
+  { text: "NO_SLACK_REPLY", outcome: "delivered", diagnostic: "missing_reply" },
+  { text: "", outcome: "delivered", diagnostic: "missing_reply" },
+  { text: "Answer", outcome: "rejected", diagnostic: "platform_rejected" },
+  { text: "Answer", outcome: "uncertain", diagnostic: "delivery_abandoned" },
+] as const)("a joined mention records the shared answer problem ($outcome, $text)", async ({
+  text,
+  outcome,
+  diagnostic,
+}) => {
+  const fixture = await setup();
+  const { storage, ctx, drain, finish, submitted, posts } = fixture;
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  finish(0);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  joinSteeredReplies({ ...fixture, submitted: submitted.slice(1) });
+  const mention = {
+    ...reply,
+    kind: "app_mention" as const,
+    text: "<@U999> what next?",
+    eventId: "Ev125",
+    messageTs: "1710000002.000001",
+  };
+  await acceptInbound(storage, mention);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(mention))).value?.joinedId).toBe(inboundId(reply));
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  messages[0]!.parts = [{ type: "text", text }];
+  if (outcome !== "delivered") fixture.transport.post = async () => ({ kind: outcome });
+  finish(1);
+  finish(2);
+  for (let pass = 0; pass < 5; pass++) await drain();
+  if (outcome === "uncertain") {
+    expect((await readInbound(storage, inboundId(mention))).value?.status).toBe("submitted");
+    const { records } = await listDeliveries(storage);
+    const { id, revision } = records.find(({ fields }) => fields.status === "uncertain")!.fields;
+    await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "abandon" });
+    for (let pass = 0; pass < 5; pass++) await drain();
+  }
+  expect(posts.map((p) => p.text)).toEqual(["Final text"]);
+  expect((await readInbound(storage, inboundId(mention))).value).toMatchObject({
+    status: "failed",
+    diagnostic,
+  });
 });

@@ -1,8 +1,8 @@
 import {
   type CollectionBadgeItem,
   type ExtensionResourcesApi,
+  type LinkedResourceResolution,
   type ResourceRef,
-  type ResourceResolution,
   resourceKey,
 } from "@pstdio/sdk/extensions";
 import { resourceLinkTarget } from "./resource-link-target";
@@ -17,7 +17,10 @@ export type TicketLinkedResourceLookup = Map<string, CollectionBadgeItem[]>;
 const badgeLabel = (resource: ResourceRef, saved: ResourceRef) =>
   [resource.label, resource.shorthand, saved.label, saved.shorthand].find((label) => label?.trim());
 
-const badgeItem = (saved: ResourceRef, resolved: ResourceResolution | undefined): CollectionBadgeItem | undefined => {
+const badgeItem = (
+  saved: ResourceRef,
+  resolved: LinkedResourceResolution | undefined,
+): CollectionBadgeItem | undefined => {
   const resource = resolved?.resource ?? saved;
   const label = badgeLabel(resource, saved);
   // A resource with no stored or resolved label has only an opaque id. Hiding its
@@ -99,8 +102,8 @@ export const loadTicketLinkedResources = async (
   for (let offset = 0; offset < refs.length; offset += 100) {
     batches.push(refs.slice(offset, offset + 100));
   }
-  const resolved = new Map<string, ResourceResolution>(
-    (await Promise.all(batches.map((batch) => resources.resolveOpenings(batch))))
+  const resolved = new Map<string, LinkedResourceResolution>(
+    (await Promise.all(batches.map((batch) => resources.resolveOpenings(batch, { includeWeb: true }))))
       .flat()
       .map((item) => [resourceKey(item.resource), item]),
   );
@@ -140,7 +143,10 @@ export const readTicketLinkedResourcePage = async (
     cursor,
   });
   const resolved = new Map(
-    (await resources.resolveOpenings(page.items)).map((item) => [resourceKey(item.resource), item]),
+    (await resources.resolveOpenings(page.items, { includeWeb: true })).map((item) => [
+      resourceKey(item.resource),
+      item,
+    ]),
   );
   return {
     items: page.items

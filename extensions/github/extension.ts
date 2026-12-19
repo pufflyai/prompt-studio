@@ -1,16 +1,26 @@
 import {
   defineCommandPaletteResource,
   defineExtension,
-  definePage,
   defineResourceKind,
-  defineView,
   l10n,
   packageAsset,
-  workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { findMergedPrs, importPr, readPrs, resolvePrs } from "./src/commands";
-import { pullRequestsChanged } from "./src/events";
-import { type PullRequestIdentity, parsePullRequest, pullRequestResource } from "./src/pull-requests";
+import {
+  findMergedPrs,
+  importCi,
+  importPr,
+  readCi,
+  readPrs,
+  resolveOpening,
+  resolvePrs,
+  resolveRuns,
+  targetFor,
+} from "./src/commands";
+import { pullRequestsChanged, runsChanged } from "./src/events";
+import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./src/identity";
+import { link } from "./src/link";
+import { list } from "./src/list";
+import { readStatuses } from "./src/status";
 
 const pullRequest = defineResourceKind({
   id: "pull-request",
@@ -18,69 +28,57 @@ const pullRequest = defineResourceKind({
   icon: "git-pull-request",
   resolveMany: resolvePrs.ref,
 });
-const detail = defineView({
-  id: "pull-request",
-  title: l10n("view.pullRequest", "Pull request"),
-  body: {
-    kind: "file",
-    async load(_ctx, { renderer }) {
-      const pr = parsePullRequest(renderer.resource?.id ?? "");
-      if (!pr) return { emptyState: { title: "Pull request unavailable" } };
-      return {
-        fileName: "pull-request.md",
-        mimeType: "text/markdown",
-        editable: false,
-        content: `# ${pr.repository} #${pr.number}\n\n[Open pull request on ${pr.host}](${pr.id})`,
-      };
+const ciRun = defineResourceKind({
+  id: "ci-run",
+  label: l10n("resource.run", "CI run"),
+  icon: "workflow",
+  resolveMany: resolveRuns.ref,
+});
+const discovery = (id: "pull-requests" | "ci-runs") => {
+  const prs = id === "pull-requests";
+  const parse = prs ? parsePullRequest : parseRun;
+  const resource = prs ? pullRequestResource : runResource;
+  return defineCommandPaletteResource({
+    id,
+    title: prs ? l10n("search.pullRequests", "GitHub pull requests") : l10n("search.runs", "GitHub CI runs"),
+    resourceKind: prs ? pullRequest.ref : ciRun.ref,
+    refreshEvents: [prs ? pullRequestsChanged : runsChanged],
+    async query(ctx, input) {
+      const query = input.query?.trim().toLowerCase() ?? "";
+      const url = parse(query);
+      const terms = query.split(/\s+/);
+      const identities = url ? [url] : await ctx.storage.collection<GithubIdentity>(id).list();
+      const matches = [];
+      for (const identity of identities) {
+        if (matches.length >= Math.min(input.limit ?? 50, 50)) break;
+        const parsed = parse(identity.id);
+        if (!parsed) continue;
+        const ref = resource(parsed, ctx.projectId);
+        const searchText = `${ref.label} ${ref.id}`.toLowerCase();
+        if (!url && !terms.every((term) => searchText.includes(term))) continue;
+        matches.push(ref);
+      }
+      // Resolve only the matching page. Keep the saved label independent of the current status.
+      const statuses = await readStatuses(ctx, matches);
+      const items = matches.map((ref) => {
+        const indicator = statuses.get(ref.id)?.indicator;
+        return {
+          id: ref.id,
+          label: ref.label,
+          icon: ref.icon,
+          indicator: indicator ?? { icon: ref.icon },
+          description: indicator?.label,
+          target: targetFor(ref),
+        };
+      });
+      return { items };
     },
-  },
-});
-const home = definePage({
-  id: "github",
-  title: "GitHub",
-  path: "github",
-  mode: workbenchModes.project,
-  main: { kind: "view", view: detail.ref, cardinality: "one", presentation: "page" },
-  slots: [],
-});
-const page = definePage({
-  id: "pull-request",
-  title: l10n("page.pullRequest", "Pull request"),
-  path: "pull-request",
-  parent: home.ref,
-  mode: workbenchModes.project,
-  resource: { kinds: [pullRequest.ref] },
-  main: { kind: "view", view: detail.ref, cardinality: "one", presentation: "page" },
-  slots: [],
-});
-const discovery = defineCommandPaletteResource({
-  id: "pull-requests",
-  title: l10n("search.pullRequests", "GitHub pull requests"),
-  resourceKind: pullRequest.ref,
-  refreshEvents: [pullRequestsChanged],
-  async query(ctx, input) {
-    const query = input.query?.trim() ?? "";
-    const url = parsePullRequest(query);
-    const saved = await ctx.storage.collection<PullRequestIdentity>("pull-requests").list();
-    const prs = url
-      ? [url]
-      : saved.filter((pr) => `${pr.repository} #${pr.number}`.toLowerCase().includes(query.toLowerCase()));
-    return {
-      items: prs.slice(0, input.limit ?? 50).map((pr) => ({
-        id: pr.id,
-        label: `${pr.repository} #${pr.number}`,
-        icon: "git-pull-request",
-        target: { kind: "page" as const, page: page.ref, resource: pullRequestResource(pr, ctx.projectId) },
-      })),
-    };
-  },
-});
+  });
+};
 export default defineExtension({
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  commands: [findMergedPrs, importPr, readPrs, resolvePrs],
-  resourceKinds: [pullRequest],
-  views: [detail],
-  pages: [home, page],
-  commandPaletteResources: [discovery],
+  commands: [findMergedPrs, importPr, readPrs, resolvePrs, importCi, readCi, resolveRuns, list, link, resolveOpening],
+  resourceKinds: [pullRequest, ciRun],
+  commandPaletteResources: [discovery("pull-requests"), discovery("ci-runs")],
 });

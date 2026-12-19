@@ -4,6 +4,7 @@ import type { DragEvent } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ListRow } from "../list-row/list-row";
 import type { ListRowItem } from "../list-row/list-row.types";
+import { Tooltip } from "../primitives/tooltip";
 import type { FlattenedKanbanRendererListItem, KanbanRendererListItem } from "./kanban-renderer-list";
 
 import { KanbanRendererListBadges } from "./kanban-renderer-list-badges";
@@ -71,6 +72,25 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
   );
 };
 
+// The status label names the row's state, so it is also the icon's tooltip.
+const KanbanRendererListStatusIcon = (props: KanbanRendererListItemContentProps) => {
+  const { item } = props;
+  return (
+    <Tooltip content={item.statusLabel} disabled={!item.statusLabel}>
+      <Icon
+        data-testid={item.isGroup ? "list-status-icon" : "row-status-icon"}
+        as={item.statusIcon}
+        role={item.statusLabel ? "img" : undefined}
+        aria-label={item.statusLabel}
+        aria-hidden={!item.statusLabel}
+        boxSize="1rem"
+        colorPalette={item.statusColorPalette ?? item.countColorPalette ?? "gray"}
+        color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.solid" : "fg.muted")}
+      />
+    </Tooltip>
+  );
+};
+
 // ListRow only reserves end space when endContent is set, so rows without badges pass null.
 const hasEndContent = (item: KanbanRendererListItem) =>
   (item.badges?.length ?? 0) > 0 || (item.customSlots?.length ?? 0) > 0;
@@ -78,15 +98,7 @@ const hasEndContent = (item: KanbanRendererListItem) =>
 const buildListRowItem = (item: KanbanRendererListItem, hasChildren: boolean): ListRowItem => ({
   id: item.id,
   label: <KanbanRendererListLabel item={item} />,
-  icon: item.statusIcon ? (
-    <Icon
-      data-testid={item.isGroup ? "list-status-icon" : "row-status-icon"}
-      as={item.statusIcon}
-      boxSize="1rem"
-      colorPalette={item.statusColorPalette ?? item.countColorPalette ?? "gray"}
-      color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.solid" : "fg.muted")}
-    />
-  ) : undefined,
+  icon: item.statusIcon ? <KanbanRendererListStatusIcon item={item} /> : undefined,
   actions: [
     ...(item.note && item.onNoteClick
       ? [

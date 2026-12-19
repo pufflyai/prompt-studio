@@ -8,12 +8,13 @@ import {
   maxSlackFileBytes,
   type PostResult,
   type SlackFileResult,
+  type SlackTarget,
   slackMessageId,
 } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
 import type { Reaction } from "./gateway-reactions";
 import { reactionMarkers } from "./reaction-markers";
-import { errorCode, postFailure } from "./slack-errors";
+import { errorCode, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
@@ -89,6 +90,10 @@ const downloadFile = async (url: unknown, size: number, token: string, files: Fi
     const after = Number(response.headers.get("retry-after"));
     return { kind: "rateLimited", retryAfterMs: Number.isFinite(after) && after >= 0 ? after * 1000 : 0 } as const;
   }
+  if (response.status >= 500 || response.status === 408) {
+    await response.body?.cancel();
+    return { kind: "retry" } as const;
+  }
   const declared = response.headers.get("content-length");
   if (response.status !== 200 || (declared !== null && Number(declared) !== size)) {
     await response.body?.cancel();
@@ -114,12 +119,11 @@ const slackFileReader =
       const { url, ...metadata } = found;
       if (maxBytes === undefined) return metadata;
       if (metadata.size > Math.min(maxBytes, maxSlackFileBytes)) return { kind: "unavailable" };
-      const data = await downloadFile(url, metadata.size, token, files);
+      const data = await downloadFile(url, metadata.size, token, files).catch(() => ({ kind: "retry" as const }));
       if (!data) return { kind: "unavailable" };
       return "kind" in data ? data : { ...metadata, data };
     } catch (error) {
-      const failure = postFailure(error);
-      return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
+      return fileFailure(error);
     }
   };
 
@@ -215,8 +219,13 @@ export const openSlackOutbound = async ({
       return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
     }
   };
-  const checkWrite = async (channel: string, authorize?: () => Promise<DeliveryAuthorization>) => {
-    const unavailable = await checkThread(channel);
+  const checkWrite = async (
+    target: SlackTarget,
+    authorize?: () => Promise<DeliveryAuthorization>,
+    independent = false,
+  ) => {
+    // Independent destinations need only chat:write. Always recheck local permission.
+    const unavailable = independent && !target.threadTs ? undefined : await checkThread(target.channelId);
     if (unavailable || !authorize) return unavailable;
     const permission = await authorize().catch(() => "pending" as const);
     if (permission === "pending") return { kind: "authorizationPending" } as const;
@@ -281,7 +290,7 @@ export const openSlackOutbound = async ({
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
         return { kind: "rejected" };
       if (target.botUserId !== auth.user_id) return { kind: "accessDenied" };
-      const unavailable = await checkWrite(channel, authorize);
+      const unavailable = await checkWrite(target, authorize);
       if (unavailable) return unavailable;
       try {
         if (action.kind === "start") {
@@ -304,7 +313,7 @@ export const openSlackOutbound = async ({
         return postFailure(error);
       }
     },
-    async post({ target, text, authorize }): Promise<PostResult> {
+    async post({ target, text, authorize, independent }): Promise<PostResult> {
       if (
         target.teamId !== teamId ||
         !slackChannelId.test(target.channelId) ||
@@ -316,7 +325,7 @@ export const openSlackOutbound = async ({
       }
       if (target.threadTs || authorize) {
         if (target.threadTs && target.botUserId !== auth.user_id) return { kind: "accessDenied" };
-        const unavailable = await checkWrite(target.channelId, authorize);
+        const unavailable = await checkWrite(target, authorize, independent);
         if (unavailable) return unavailable;
       }
       try {

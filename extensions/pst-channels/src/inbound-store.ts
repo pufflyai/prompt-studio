@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
-import { alertOccurrence } from "./alert-thread";
+import { outboundRoot } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
 import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
 import type { ThreadConversation } from "./thread-conversation";
@@ -40,7 +40,15 @@ export type InboundFile = {
   name: string;
   fileId?: string;
   sizeBytes?: number;
-  skipped?: "unsupported" | "too_large" | "limit" | "unavailable" | "rate_limited" | "failed";
+  skipped?:
+    | "missing_scope"
+    | "unsupported"
+    | "too_large"
+    | "limit"
+    | "unavailable"
+    | "rate_limited"
+    | "retrieval_failed"
+    | "failed";
 };
 export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   botUserId?: string;
@@ -52,12 +60,15 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   createdAt: number;
   diagnostic?: string;
   alertOccurrenceId?: string;
+  sentRootId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
   requestId?: string;
   /** The earlier message whose running request this message joined. That message posts the answer. */
   joinedId?: string;
+  /** A joined mention still needs a diagnostic if the owner chose silence. */
+  quiet?: true;
   priorSessionId?: string;
   attachments?: InboundFile[];
   /** Slack asked to slow down while this file was read. */
@@ -238,7 +249,7 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   }
   const rootId = inboundId({ ...message, messageTs: message.threadTs });
   const root = await readInbound(storage, rootId);
-  if (root.value) return "accept";
+  if (root.value && !root.value.tooLong) return "accept";
   // A mention can arrive halfway through a conversation. Record only its
   // timestamp so subsequent replies can queue even before a session exists.
   const anchor = await storage.records.read(storage.records.id(`slack-mention/${rootId}`));
@@ -274,6 +285,9 @@ function sourceDisposition(binding: Binding, message: SlackMessage) {
   return allowsInbound(binding, message) ? "accept" : "ignored";
 }
 
+const inboundAsset = (storage: ExtensionStorageApi, message: SlackMessage) =>
+  message.tooLong ? null : stageDeliveryPayload(storage, message.text);
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
@@ -281,15 +295,15 @@ export const acceptInbound = async (
   const id = inboundId(message);
   const existing = await readInbound(storage, id);
   if (existing.value) return "persisted";
-  const { value: binding } = await readBinding(storage, message.channelId);
+  const { value: binding, record } = await readBinding(storage, message.channelId);
   if (!binding) return "ignored";
   const decision = sourceDisposition(binding, message);
   if (decision !== "accept") return decision;
-  const alertOccurrenceId = await alertOccurrence(storage, binding, message);
-  const disposition = alertOccurrenceId ? "accept" : await threadDisposition(storage, message);
+  const root = await outboundRoot(storage, binding, record.revision, message);
+  const disposition = root ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
-  const anchor = disposition === "accept" ? undefined : disposition;
-  const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
+  const newMention = disposition === "accept" || message.tooLong ? undefined : disposition;
+  const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
   const pending = await storage.records.query({
@@ -302,16 +316,17 @@ export const acceptInbound = async (
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
-  const { text, ...identity } = message;
-  const asset = await stageDeliveryPayload(storage, text);
+  const { text: _text, ...identity } = message;
+  const asset = await inboundAsset(storage, message);
   const next: Inbound = {
     ...identity,
-    ...(alertOccurrenceId ? { alertOccurrenceId } : {}),
+    ...root,
     schema: 1,
     id,
     generation: binding.generation,
     conversationId: conversationId(message, binding.generation),
-    status: "queued",
+    status: message.tooLong ? "failed" : "queued",
+    ...(message.tooLong ? { diagnostic: "message_too_long" } : {}),
     createdAt: Math.max(Date.now(), (previous?.lastAcceptedAt ?? 0) + 1),
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot
@@ -324,12 +339,12 @@ export const acceptInbound = async (
         expectedRevision: clock.revision,
         replace: { schema: 1, lastAcceptedAt: next.createdAt },
       },
-      ...(disposition === "accept"
+      ...(!newMention
         ? []
         : [
             {
-              recordId: disposition.anchor.recordId,
-              expectedRevision: disposition.anchor.revision,
+              recordId: newMention.anchor.recordId,
+              expectedRevision: newMention.anchor.revision,
               replace: { schema: 1, messageTs: message.messageTs },
             },
           ]),

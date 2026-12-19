@@ -1,5 +1,25 @@
 # pstdio-planner
 
+## 0.52.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- 464eb73: Show parent tickets in an optional swimlane and select a parent to filter the board to its direct sub-tickets.
+
+### Patch Changes
+
+- ee0f671: Clarify when agents can merge benchmark repairs and when human review and merge are required.
+- e295583: Group linked resources in sessions and tickets by type so tickets, pull requests and CI runs each have their own collapsible heading.
+  Show the same current session status icons on links as in the Sessions view.
+- 40b622e: Find an exact ticket shorthand even when many other tickets mention it in their titles.
+
+  Keep showing matching tickets as the reference picker scrolls.
+
+- d5831e2: Show recently updated tickets first when browsing resources.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+
 ## 0.51.0
 
 _2026-12-16_

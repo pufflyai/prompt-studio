@@ -20,6 +20,6 @@
 
 ## 4. Evidence
 
-- [App lifecycle](../../packages/pstdio-api/src/app-runtime.ts)
-- [Session callbacks](../../packages/pstdio-api/src/services/session-lifecycle-callbacks.ts)
-- [Database cleanup tests](../../packages/pstdio-api/src/app-database-close.p1.test.ts)
+- [App lifecycle](../../packages/pst-api/src/app-runtime.ts)
+- [Session callbacks](../../packages/pst-api/src/services/session-lifecycle-callbacks.ts)
+- [Database cleanup tests](../../packages/pst-api/src/app-database-close.p1.test.ts)

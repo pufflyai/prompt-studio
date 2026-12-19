@@ -45,6 +45,16 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
+
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
+API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
+configured opener commands. Older hosts cannot reopen saved web resources through
+these commands. See [Contributions](0004-contribution-api.md).
+
 API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
 Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
@@ -293,7 +303,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -783,4 +793,4 @@ Declare a `resolveMany` command with `readOnly: true` on the extension-owned res
 
 Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
 
-*Updated at: 2026-12-16*
+*Updated at: 2026-12-18*

@@ -1,5 +1,13 @@
 # pstdio-performance
 
+## 0.2.6
+
+_2026-12-19_
+
+### Patch Changes
+
+- 199d657: Let the Performance popover grow as readings arrive and shrink as content clears.
+
 ## 0.2.5
 
 _2026-12-16_
