@@ -40,7 +40,8 @@ export const listSessionLinks = async (
   input: { renderer?: RendererContext },
 ) => {
   const selected = input.renderer?.resource;
-  if (!selected) return [];
+  // A new session draft has no saved record, so it cannot have links yet.
+  if (!selected || selected.type === "session-draft") return [];
   const resource = {
     ...selected,
     projectId: selected.projectId ?? ctx.projectId,
