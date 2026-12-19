@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import { bucketOf } from "pstdio-records";
 import { sealUpdate } from "pstdio-sync/encryption";
 import { createDocumentRelay } from "pstdio-sync/relay";
-import { syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import { syncDocumentFormatHeader, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
 import { openCluster, recordsFixture, until } from "./relay.fixture";
 import { encode } from "./wire";
 
@@ -126,6 +126,7 @@ test("replayed device counters after compaction cannot overwrite the device's la
       token: async () => cluster.context.token,
       signal: AbortSignal.timeout(30_000),
       protocolVersion: 2,
+      documentFormat: 2,
     });
     const replay = await sealUpdate(
       cluster.space,
@@ -189,7 +190,11 @@ test("an incomplete replica cannot publish a latest state or rebuild an empty re
     });
     const response = await fetch(new URL(path, cluster.server.url), {
       method: "POST",
-      headers: { authorization: `Bearer ${cluster.context.token}`, [syncProtocolHeader]: "2" },
+      headers: {
+        authorization: `Bearer ${cluster.context.token}`,
+        [syncProtocolHeader]: "2",
+        [syncDocumentFormatHeader]: "2",
+      },
       body: JSON.stringify({
         updateId: crypto.randomUUID(),
         payload: Buffer.from([1, 2, 3]).toString("base64"),

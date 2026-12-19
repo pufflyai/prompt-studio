@@ -9,6 +9,7 @@ import {
   stateEnvelopeSchema,
   supportedSyncProtocolVersions,
   syncBlobReferencesFeature,
+  syncDocumentFormatHeader,
   syncProtocolHeader,
   syncProtocolVersion,
   updateEnvelopeSchema,
@@ -81,8 +82,10 @@ const documentOperation = async (
   const { documents } = owners.sync;
   const { limits } = owners;
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
-  const format =
-    request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion) ? (2 as const) : (1 as const);
+  const modern = request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion);
+  const marker = request.headers.get(syncDocumentFormatHeader);
+  if (marker !== null && (marker !== "2" || !modern)) throw rejection(400, "invalid-request");
+  const format = marker === "2" ? (2 as const) : (1 as const);
   const address = { ...space, format, documentId: route.documentId };
   if (route.kind === "state") {
     const state = await documents.readState(address, route.stateId, signal);
@@ -91,7 +94,7 @@ const documentOperation = async (
   }
   if (route.operation === "updates") {
     const envelope = await readJson(request, updateEnvelopeSchema, jsonBound(limits.maxUpdateBytes), signal);
-    return relayResponse(await documents.appendUpdate(address, caller, envelope, signal, format === 2));
+    return relayResponse(await documents.appendUpdate(address, caller, envelope, signal, modern));
   }
   if (route.operation === "state") {
     const bound = jsonBound(limits.maxStateBytes + limits.maxSummaryBytes);

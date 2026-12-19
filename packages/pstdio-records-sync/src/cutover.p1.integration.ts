@@ -81,7 +81,7 @@ test("a lost founding reply resumes from the exact published state without sendi
     const documentId = await space.documentId("records-v2");
     const input = { origin: server.url.origin, space, documentId, signal: new AbortController().signal };
     const token = async () => context.token;
-    const relay = createDocumentRelay({ ...input, token, protocolVersion: 2 });
+    const relay = createDocumentRelay({ ...input, token, protocolVersion: 2, documentFormat: 2 });
     const result = await prepareConvertedSpace(
       {
         ...input,

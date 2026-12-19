@@ -54,6 +54,7 @@ export const readRecordsProjectInfo = async (config: RelayWorkbench, signal: Abo
         signal: attempt,
         token: async () => (await access()).token,
         protocolVersion: 2,
+        documentFormat: 2,
       }),
     });
     if (replica.meta().quarantined.length) throw new Error("Project discovery has unreadable canonical history");

@@ -19,7 +19,7 @@ import {
 import type { connectRelay, RelayTransaction } from "./database";
 import { type DocumentAddress, documentWhere, stateWhere, updateWhere } from "./document-address";
 import { createDocumentReads, stateInfo } from "./document-reads";
-import { syncDocuments, syncObjectDeletions, syncProjects, syncStates, syncUpdates } from "./document-schema";
+import { syncDocuments, syncObjectDeletions, syncStates, syncUpdates } from "./document-schema";
 import type { PayloadObjects } from "./payloads";
 import type { createProjectAccess } from "./project-access";
 
@@ -57,15 +57,8 @@ const lockDocument = async (transaction: RelayTransaction, address: DocumentAddr
   const [document] = await transaction.select().from(syncDocuments).where(documentWhere(address)).for("update");
   // A document stays in the space it was created in. Another space cannot see or write it.
   if (document!.spaceOwner !== address.spaceOwner) throw rejection(404, "not-found");
-  // Before cutover, the HTTP version only selects transport features. Once frozen,
-  // even a modern client cannot append to or replace a legacy document.
-  if (document!.format === 1 && address.format === 2) {
-    const [project] = await transaction
-      .select({ format: syncProjects.format })
-      .from(syncProjects)
-      .where(eq(syncProjects.projectKey, address.projectKey));
-    if (project?.format === 2) throw rejection(400, "invalid-request");
-  }
+  // Protocol versions can mix. A document cannot change its stored format.
+  if (document!.format !== (address.format ?? 1)) throw rejection(400, "invalid-request");
   return document!;
 };
 

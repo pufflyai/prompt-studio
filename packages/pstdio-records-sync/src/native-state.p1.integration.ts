@@ -50,6 +50,7 @@ test("an actual native refound durably prepares recovery before relay CAS and it
       token: async () => access.token,
       signal: controller.signal,
       protocolVersion: 2,
+      documentFormat: 2,
     });
     expect((await actual.read(0)).state).toBeNull();
     let preparedBeforeCas = false;

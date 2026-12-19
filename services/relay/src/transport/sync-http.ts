@@ -93,6 +93,9 @@ const canAccessRoute = (
   identity: Awaited<ReturnType<RelayOwners["verifyAccess"]>>,
   userId: string,
 ) => {
+  // Old team leases without publication metadata cannot write shared documents.
+  // Member grants may restrict extension publication independently of project membership.
+  if (route.kind === "cutover") return userId === identity.accountId || !!identity.publication;
   if ("spaceOwner" in route && route.spaceOwner !== null) return route.spaceOwner === userId;
   if (route.kind !== "document" || route.operation === "read" || userId === identity.accountId) return true;
   return (

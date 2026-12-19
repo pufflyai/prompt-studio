@@ -100,6 +100,7 @@ export class RelayTransport implements Orderer {
           token: async () => (await this.options.access()).token,
           signal: attemptSignal,
           protocolVersion: 2,
+          documentFormat: 2,
         });
         return this.enqueue(() => this.cycle());
       },

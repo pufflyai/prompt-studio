@@ -75,8 +75,14 @@ test("mixed protocol writes work until cutover, then v1 heads stay frozen while 
     token: async () => context.token,
     signal: new AbortController().signal,
   };
-  const client = (documentId: string, protocolVersion: 1 | 2) =>
-    createDocumentRelay({ ...input, space: { projectId, spaceOwner: null }, documentId, protocolVersion });
+  const client = (documentId: string, protocolVersion: 1 | 2, documentFormat: 1 | 2 = 1) =>
+    createDocumentRelay({
+      ...input,
+      space: { projectId, spaceOwner: null },
+      documentId,
+      protocolVersion,
+      documentFormat,
+    });
   const update = () => ({ updateId: crypto.randomUUID(), payload: "AA==", blobIds: [] });
   const documentId = crypto.randomUUID();
   const legacy = client(documentId, 1);
@@ -84,12 +90,22 @@ test("mixed protocol writes work until cutover, then v1 heads stay frozen while 
   try {
     await legacy.update(update());
     await modern.update(update());
+    const reverseId = crypto.randomUUID();
+    await client(reverseId, 2).update(update());
+    await client(reverseId, 1).update(update());
+    const records = client(crypto.randomUUID(), 2, 2);
+    await records.update(update());
     const frozen = await cutoverProject(input);
-    expect(frozen.documents).toEqual([{ documentId, spaceOwner: null, lastSequence: 2 }]);
+    expect(frozen.documents).toHaveLength(2);
+    for (const id of [documentId, reverseId]) {
+      expect(frozen.documents).toContainEqual({ documentId: id, spaceOwner: null, lastSequence: 2 });
+      expect(await client(id, 1).read(0)).toMatchObject({ lastSequence: 2 });
+      await expect(client(id, 2, 2).update(update())).rejects.toThrow("400");
+    }
     await expect(legacy.update(update())).rejects.toBeInstanceOf(ProjectUpgradedError);
-    await expect(modern.update(update())).rejects.toThrow("400");
+    await expect(modern.update(update())).rejects.toThrow("426");
     expect(await legacy.read(0)).toMatchObject({ lastSequence: 2 });
-    expect(await client(crypto.randomUUID(), 2).update(update())).toMatchObject({ sequence: 1 });
+    expect(await records.update(update())).toMatchObject({ sequence: 2 });
     expect(await cutoverProject(input)).toEqual(frozen);
   } finally {
     await server.stop(true);

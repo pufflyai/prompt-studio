@@ -28,7 +28,8 @@ test("only v2 members can freeze a project and legacy readers keep access after 
     assets,
     verifyAccess: async (token: string) => ({
       accountId: "test",
-      workbenchId: token === "member" ? projectId : "unrelated",
+      workbenchId: token === "unrelated" ? "unrelated" : projectId,
+      ...(token === "restricted" && { userId: "restricted" }),
       environmentId: "device",
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
     }),
@@ -62,6 +63,7 @@ test("only v2 members can freeze a project and legacy readers keep access after 
       });
     expect((await request(1, "member")).status).toBe(400);
     expect((await request(2, "unrelated")).status).toBe(401);
+    expect((await request(2, "restricted")).status).toBe(403);
     expect(await cutoverProject(input)).toEqual({ documents: [] });
     const relay = createDocumentRelay({
       ...input,

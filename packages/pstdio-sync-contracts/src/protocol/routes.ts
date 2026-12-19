@@ -7,6 +7,8 @@ export const syncProtocolVersion = 1;
 /** Experimental records transport; version 1 stays supported through project cutover. */
 export const recordsSyncProtocolVersion = 2;
 export const supportedSyncProtocolVersions = [syncProtocolVersion, recordsSyncProtocolVersion] as const;
+/** Logical document format is independent of transport features. Omission means legacy. */
+export const syncDocumentFormatHeader = "pstdio-sync-document-format";
 export const syncProtocolHeader = "pstdio-sync-protocol";
 
 const space = { projectId: identitySchema, spaceOwner: identitySchema.nullable() };

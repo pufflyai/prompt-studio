@@ -5,6 +5,7 @@ import {
   stateResultSchema,
   syncBlobReferencesFeature,
   syncCapabilitiesSchema,
+  syncDocumentFormatHeader,
   syncErrorSchema,
   syncPath,
   syncProtocolHeader,
@@ -39,6 +40,7 @@ export const createDocumentRelay = (input: {
   signal: AbortSignal;
   inactivityMs?: number;
   protocolVersion?: 1 | 2;
+  documentFormat?: 1 | 2;
   progress?: (event: { phase: string; direction: "upload" | "download"; bytes?: number; blobId?: string }) => void;
 }) => {
   input.subscribe?.(input.space.spaceOwner, input.documentId);
@@ -52,6 +54,7 @@ export const createDocumentRelay = (input: {
       const blobId = "blobId" in route ? route.blobId : undefined;
       input.progress?.({ phase: "authorizing", direction, blobId });
       headers.set("authorization", `Bearer ${await input.token()}`);
+      if (input.documentFormat === 2 && route.kind === "document") headers.set(syncDocumentFormatHeader, "2");
       headers.set(syncProtocolHeader, String(input.protocolVersion ?? syncProtocolVersion));
       input.progress?.({ phase: "waiting-for-response", direction, blobId });
       const response = await fetchWithInactivity(
