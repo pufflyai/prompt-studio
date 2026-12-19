@@ -71,7 +71,7 @@ export const createSqliteWorkspacesAppService = (
     softDelete: (id: string, options?: Parameters<typeof raw.softDelete>[1]) =>
       withWorkspaceOperation(db, id, async () => {
         const source = raw.get(id);
-        if (!source) return null;
+        if (!source || source.deleted_at !== null) return null;
         return admitLocalSource(links, "workspace", source, async () => {
           const deleted = raw.softDelete(id, options);
           if (!deleted) return null;
