@@ -77,6 +77,11 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   }, replyStart);
   expect(strip.blocksText).toBe(false);
   expect(strip.right).toBeLessThan(replyStart);
+  // The scrollbar can intercept a turn hover while the narrow rail expands.
+  await rail.hover();
+  await rail.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
   await penultimate.hover();
   await expect(preview.getByRole("tooltip", { name: "Check build 239 Build 239 passed." })).toBeVisible();
   expect(await rail.evaluate((element) => element.getBoundingClientRect().right)).toBeGreaterThan(replyStart);

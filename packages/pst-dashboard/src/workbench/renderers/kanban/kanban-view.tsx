@@ -301,7 +301,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
         renderLane={renderLane}
         laneColumnKeys={laneColumnKeys}
         laneRules={[...(laneBase ? [laneBase.rule] : []), ...(laneSelection ? [laneSelection.rule] : [])]}
-        page={pages.controls(page, read.loading, paged, read.value?.position, mutations.isSaving() || settling)}
+        page={pages.controls(page, read.loading, paged, accepted?.position, mutations.isSaving() || settling)}
         itemLabel={
           contribution.resourceKind ? workbench.resources.getKind(contribution.resourceKind)?.label : undefined
         }
