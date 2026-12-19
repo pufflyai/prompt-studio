@@ -400,3 +400,29 @@ test("a replayed create keeps its late reference across retirement", async () =>
   await recovery;
   expect(await getWorkspace()).toMatchObject({ provider_state: "ready", provider_ref_json: result.providerRef });
 });
+
+test("disabling a provider during recovery preserves the create reference without restoring readiness", async () => {
+  const workspace = makeWorkspace({
+    provider_ref_json: null,
+    provider_state: "provisioning",
+    provider_operation_kind: "create",
+    provider_operation_id: "replay",
+  });
+  const result = readyRemoteResult("ready");
+  const { deps, getWorkspace, disableProvider } = makeDeps(
+    {
+      create: async () => {
+        disableProvider();
+        return result;
+      },
+    },
+    workspace,
+  );
+  await reconcileProviderWorkspaces(deps, "project-1");
+  expect(await getWorkspace()).toMatchObject({
+    provider_state: "provider_missing",
+    provider_ref_json: result.providerRef,
+    provider_operation_id: "replay",
+    provider_operation_kind: "create",
+  });
+});

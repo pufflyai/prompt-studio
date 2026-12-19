@@ -25,6 +25,7 @@ export const makeDeps = (
   runWithSnapshot?: WorkspaceProviderHandle["runWithSnapshot"],
 ) => {
   provider = { params: { repository: { type: "text" } }, ...provider };
+  let available = true;
   let stored = workspace;
   const updateProviderProjection = mock(async (_id: string, patch: Record<string, unknown>) => {
     stored = { ...stored, ...patch };
@@ -77,13 +78,17 @@ export const makeDeps = (
       workspaceSessionService: { listByWorkspace: async () => [] },
       sessionService: { archive: async () => {} },
       workspaceProviderRuntime: {
-        find: async () => ({ runWithSnapshot, context: {} as never, provider: provider as never }),
+        find: async () =>
+          available ? { runWithSnapshot, context: {} as never, provider: provider as never } : undefined,
       },
       extensionRuntimeCatalog: {
         get: async () => ({ runtime: { workspaceTypes: [{ id: "pocketcoder.remote", provider }] } }),
       },
     } as never,
     updateProviderProjection,
+    disableProvider: () => {
+      available = false;
+    },
     getWorkspace: async () => stored,
     beginProviderOperation,
     listByProject,

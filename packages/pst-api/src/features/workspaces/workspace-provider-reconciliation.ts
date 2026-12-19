@@ -2,6 +2,7 @@ import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "
 import type { WorkspacesRouteDeps } from "./deps";
 import { getAcceptedProviderOperation, getLiveProviderWorkspace } from "./workspace-provider-accepted-operation";
 import { finalizeWorkspaceDelete } from "./workspace-provider-lifecycle";
+import { handOffLateCreateProjection, updateCreateProjection } from "./workspace-provider-operation-projection";
 import { missingProviderPatch, projectionBase, type WorkspaceRecord } from "./workspace-provider-projection";
 import {
   pendingStateFor,
@@ -28,13 +29,15 @@ const listReconciliationWorkspaces = async (deps: WorkspacesRouteDeps, projectId
   return workspaceId ? workspaces.filter((workspace) => workspace.id === workspaceId) : workspaces;
 };
 
+const resultPatch = (workspace: WorkspaceRecord, result: WorkspaceProviderResult) => ({
+  ...normalizeResult(workspace.provider_id, result, {
+    providerRef: workspace.provider_ref_json as unknown as WorkspaceProviderRef,
+  }),
+  ...(result.state === "cancelled" ? { root_path: null, branch: null, display_path: null } : {}),
+});
+
 const updateResult = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord, result: WorkspaceProviderResult) => {
-  const updated = await updateReconciledProjection(deps, workspace, {
-    ...normalizeResult(workspace.provider_id, result, {
-      providerRef: workspace.provider_ref_json as unknown as WorkspaceProviderRef,
-    }),
-    ...(result.state === "cancelled" ? { root_path: null, branch: null, display_path: null } : {}),
-  });
+  const updated = await updateReconciledProjection(deps, workspace, resultPatch(workspace, result));
   if (updated?.provider_state === "archived") await finalizeWorkspaceDelete(deps, updated);
 };
 
@@ -117,7 +120,11 @@ const recoverProviderReference = async (
     { intent: "create", signal: options.signal, timeoutMs: options.providerTimeoutMs },
   );
   if (kind === "create") {
-    await updateResult(deps, current, result);
+    const patch = resultPatch(current, result);
+    const projection = await updateCreateProjection(deps, current, operationId, patch);
+    if (!projection.applied) await handOffLateCreateProjection(deps, projection.workspace, patch);
+    else if (projection.workspace.provider_state === "archived")
+      await finalizeWorkspaceDelete(deps, projection.workspace);
     return;
   }
   const normalized = normalizeResult(current.provider_id, result);
