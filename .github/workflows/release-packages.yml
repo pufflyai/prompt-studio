@@ -271,9 +271,9 @@ jobs:
             fi
             changed=$(git diff --name-only "$previous" "$candidate" -- \
               ':(glob)extensions/harness-*/**' \
-              packages/pstdio-api/src/features/extensions \
-              packages/pstdio-extensions/src/distribution \
-              packages/pstdio-extensions/src/runtime \
+              packages/pst-api/src/features/extensions \
+              packages/pst-extensions/src/distribution \
+              packages/pst-extensions/src/runtime \
               scripts/build \
               packages/e2e/src/packaged/packaged-harness-smoke.ts \
               .github/workflows/release-desktop.yml .github/workflows/release-packages.yml)

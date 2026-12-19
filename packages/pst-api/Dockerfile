@@ -27,7 +27,7 @@ RUN bun run --cwd packages/sdk build:js
 FROM source AS deps
 
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter pstdio-api
-RUN bun run --cwd packages/pstdio-db postinstall
+RUN bun run --cwd packages/pst-db postinstall
 COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
 
 # The source stage needs the workspace graph to resolve dependencies. Only host code
@@ -51,7 +51,7 @@ WORKDIR /app
 COPY --from=deps /app /app
 COPY --from=starters /app/__test-tmp__/container-starters /app/extension-seed
 
-WORKDIR /app/packages/pstdio-api
+WORKDIR /app/packages/pst-api
 
 ENV NODE_ENV=production
 ENV PSTDIO_EXTENSION_SEED_MANIFEST=/app/extension-seed/manifest.json
