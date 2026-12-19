@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDocumentRelay, cutoverProject, ProjectUpgradedError } from "pstdio-sync/relay";
 import { syncBlobReferencesFeature, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
 import { startRelay } from "../service";
 import { createTransportFixture } from "./integration-fixture";
@@ -58,6 +59,38 @@ test("protocol 2 stores a verified flat blob in one request while v1 capabilitie
       body: new Uint8Array(8 * 1024 * 1024 + 1),
     });
     expect(oversize.status).toBe(413);
+  } finally {
+    await server.stop(true);
+    await context.close();
+  }
+});
+
+test("mixed protocol writes work until cutover, then v1 heads stay frozen while v2 documents advance", async () => {
+  const context = await fixture.context();
+  const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
+  const projectId = context.scope.workbenchId;
+  const input = {
+    origin: server.url.origin,
+    projectId,
+    token: async () => context.token,
+    signal: new AbortController().signal,
+  };
+  const client = (documentId: string, protocolVersion: 1 | 2) =>
+    createDocumentRelay({ ...input, space: { projectId, spaceOwner: null }, documentId, protocolVersion });
+  const update = () => ({ updateId: crypto.randomUUID(), payload: "AA==", blobIds: [] });
+  const documentId = crypto.randomUUID();
+  const legacy = client(documentId, 1);
+  const modern = client(documentId, 2);
+  try {
+    await legacy.update(update());
+    await modern.update(update());
+    const frozen = await cutoverProject(input);
+    expect(frozen.documents).toEqual([{ documentId, spaceOwner: null, lastSequence: 2 }]);
+    await expect(legacy.update(update())).rejects.toBeInstanceOf(ProjectUpgradedError);
+    await expect(modern.update(update())).rejects.toThrow("400");
+    expect(await legacy.read(0)).toMatchObject({ lastSequence: 2 });
+    expect(await client(crypto.randomUUID(), 2).update(update())).toMatchObject({ sequence: 1 });
+    expect(await cutoverProject(input)).toEqual(frozen);
   } finally {
     await server.stop(true);
     await context.close();
