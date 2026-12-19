@@ -40,7 +40,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
 
   const showPrompt = (started: StartExtensionOAuthResponse) => {
     if (!current()) return;
-    queryClient.setQueryData(queryKey, { status: "authorizing" });
+    queryClient.setQueryData(queryKey, { status: "authorizing", attemptId: started.attemptId });
     setPrompt(started);
     if (!started.userCode) window.open(started.authorizationUrl, "_blank", "noopener,noreferrer");
   };
@@ -50,11 +50,12 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     const expected = accountId && accountOrigin ? { accountId, managerOrigin: accountOrigin } : null;
     clearError();
     setBusy(action);
-    setPrompt(undefined);
     try {
       if (action === "disconnect") {
         await api.disconnectConnectionOAuth(...address, expected);
+        if (current()) setPrompt(undefined);
       } else {
+        setPrompt(undefined);
         const started = await api.startConnectionOAuth(...address, expected);
         showPrompt(started);
       }
@@ -72,6 +73,9 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     }
   };
 
+  const activePrompt =
+    query.data?.status === "authorizing" && query.data.attemptId === prompt?.attemptId ? prompt : undefined;
+
   return (
     <ExtensionOAuthConnectionControls
       label={resolveLocalizableString(definition.label, definition.extensionId, undefined, owner, projectId)}
@@ -79,8 +83,8 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
       authorizationFailed={query.data && query.data.status !== "connected" && query.data.authorizationFailed}
       busy={busy}
       setupUrl={definition.setupUrl}
-      authorizationUrl={prompt?.authorizationUrl}
-      userCode={prompt?.userCode}
+      authorizationUrl={activePrompt?.authorizationUrl}
+      userCode={activePrompt?.userCode}
       error={errorNotice}
       failed={query.isError && !query.data}
       onRetry={() => void query.refetch()}

@@ -203,7 +203,8 @@ export const createOAuthConsent = (deps: {
       flow.device.nextPoll = Number.POSITIVE_INFINITY;
       await poll(flow, flow.device, flow.provider);
     }
-    if (pending.has(slot)) return "authorizing";
+    const active = pending.get(slot);
+    if (active) return { status: "authorizing" as const, attemptId: active.device?.attemptId };
     if (failed.has(slot)) return "failed";
   };
 

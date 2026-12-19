@@ -58,7 +58,9 @@ export const oauthTarget = (contribution: DeclaredExtensionConnection) => {
   if (!config.success) throw new ConnectionInputError("The connection declares invalid OAuth settings.");
   const auth = config.data;
   const endpoint = oauthUrl("resourceUrl" in auth ? auth.resourceUrl : auth.baseUrl);
-  return { auth, endpoint, binding: new Bun.CryptoHasher("sha256").update(JSON.stringify(auth)).digest("hex") };
+  // The setup link is display metadata. Changing it does not change the grant.
+  const binding = new Bun.CryptoHasher("sha256").update(JSON.stringify({ ...auth, setupUrl: undefined })).digest("hex");
+  return { auth, endpoint, binding };
 };
 export type OAuthTarget = ReturnType<typeof oauthTarget>;
 

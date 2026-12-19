@@ -135,7 +135,7 @@ export const createOAuthGrants = (deps: ExtensionConnectionServiceDeps, mutate: 
     await assertOwner(scope.principal);
     const authorization = await consent.status(scope.slot);
     await assertOwner(scope.principal);
-    if (authorization === "authorizing") return { status: "authorizing" };
+    if (authorization && authorization !== "failed") return authorization;
     const saved = await mutate(() => load(scope.key));
     const outcome = authorization === "failed" ? { authorizationFailed: true as const } : {};
     if (!saved) return { status: "disconnected", ...outcome };

@@ -54,7 +54,9 @@ export const startDevice = async (
     interval = Math.max(interval, Math.min(interval * 2, 60000));
     challenge.nextPoll = now() + interval;
   };
+  const attemptId = crypto.randomUUID();
   const challenge = {
+    attemptId,
     expiresAt: start + Math.min(code.expires_in, 900) * 1000,
     nextPoll: now() + interval,
     async read() {
@@ -85,6 +87,6 @@ export const startDevice = async (
       return tokens;
     },
   };
-  return { challenge, prompt: { authorizationUrl: url.href, userCode: code.user_code } };
+  return { challenge, prompt: { attemptId, authorizationUrl: url.href, userCode: code.user_code } };
 };
 export type DeviceChallenge = Awaited<ReturnType<typeof startDevice>>["challenge"];

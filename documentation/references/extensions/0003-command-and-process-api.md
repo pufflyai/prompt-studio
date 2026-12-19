@@ -435,7 +435,12 @@ The issuer, verification page, token endpoint and optional `setupUrl` and revoca
 endpoint must use the device endpoint’s origin. The API can also use its HTTPS
 `api.` subdomain. Use `setupUrl` for the provider’s resource access settings.
 
-With device authorization, the start response includes a short `userCode`.
+Changing only the settings link preserves the existing grant.
+
+With device authorization, the start response includes a short `userCode` and an
+opaque `attemptId`. The host status endpoint returns the same ID while that
+attempt is active. Hide the code and link when a different attempt takes over.
+If cancellation fails, keep them available while the same attempt is active.
 Show the code and let the user open `authorizationUrl` in the browser.
 Keep checking status until authorization completes, expires or is cancelled.
 The host polls the provider at its requested interval and keeps the device code

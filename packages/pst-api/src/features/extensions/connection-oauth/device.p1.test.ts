@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { startExtensionOAuthResponseSchema } from "pstdio-api-contracts";
 import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pstdio-db";
 import { createMemoryConnectionSecretStore } from "../connection-secret-store";
 import { createExtensionConnectionService, createExtensionConnectionsApi } from "../extension-connection-service";
@@ -63,6 +64,8 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     const secretStore = createMemoryConnectionSecretStore();
     const origin = provider.url.origin;
     let baseUrl = origin;
+    let setupUrl: string | undefined;
+    let flow: "device" | undefined = "device";
     let revocationEndpoint: string | undefined;
     const service = createExtensionConnectionService({
       connectionsDBService: createExtensionConnectionsDBService(db.db),
@@ -91,7 +94,8 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
         transport: "http",
         auth: {
           type: "oauth",
-          flow: "device",
+          flow,
+          setupUrl,
           baseUrl,
           revocationEndpoint,
           clientId: "public-id",
@@ -103,7 +107,8 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
       }),
     });
     const api = createExtensionConnectionsApi(service, named);
-    const start = () => service.oauth.start(named, "http://localhost/callback");
+    const start = async () =>
+      startExtensionOAuthResponseSchema.parse(await service.oauth.start(named, "http://localhost/callback"));
     const status = () => service.oauth.status(named);
     baseUrl = "http://127.0.0.1:1";
     await expect(start()).rejects.toThrow("origin");
@@ -111,8 +116,17 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     revocationEndpoint = "https://unrelated.example/revoke";
     await expect(start()).rejects.toThrow("origin");
     revocationEndpoint = undefined;
-    expect(await start()).toEqual({ authorizationUrl: `${origin}/verify`, userCode: "ABC-123" });
-    expect(await status()).toEqual({ status: "authorizing" });
+    const first = await start();
+    expect(first).toMatchObject({
+      authorizationUrl: `${origin}/verify`,
+      userCode: "ABC-123",
+      attemptId: expect.any(String),
+    });
+    expect(await status()).toEqual({ status: "authorizing", attemptId: first.attemptId });
+    const replacement = await start();
+    expect(replacement.attemptId).not.toBe(first.attemptId);
+    expect(await status()).toEqual({ status: "authorizing", attemptId: replacement.attemptId });
+    expect(await api.oauthStatus("example")).toEqual({ status: "authorizing" });
     expect(polls).toBe(0);
     now += 5000;
     await Promise.all([status(), status()]);
@@ -127,6 +141,12 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     now += 5000;
     expect(await status()).toMatchObject({ status: "connected" });
     expect(JSON.stringify(await api.oauthStatus("example"))).not.toContain("private");
+    setupUrl = `${origin}/settings`;
+    expect((await status()).status).toBe("connected");
+    flow = undefined;
+    expect((await status()).status).toBe("reconnect_required");
+    flow = "device";
+    setupUrl = `${origin}/new-settings`;
     now += 2000;
     expect(
       (
@@ -153,13 +173,13 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     expect((await status()).status).toBe("disconnected");
     expect(polls).toBe(4);
     outcome = "broken_body";
-    await start();
+    const interrupted = await start();
     now += 5000;
-    expect(await status()).toEqual({ status: "authorizing" });
+    expect(await status()).toEqual({ status: "authorizing", attemptId: interrupted.attemptId });
     expect(polls).toBe(5);
     outcome = "";
     now += 9999;
-    expect(await status()).toEqual({ status: "authorizing" });
+    expect(await status()).toEqual({ status: "authorizing", attemptId: interrupted.attemptId });
     expect(polls).toBe(5);
     now++;
     expect(await status()).toMatchObject({ status: "connected" });
