@@ -22,7 +22,7 @@ test("built settings frames own independent captures through replacement and dis
     );
     expect(build.status, build.stderr).toBe(0);
     const runtime = readFileSync(
-      join(import.meta.dirname, "../../../pstdio-extensions/src/bridge/webview-runtime/runtime.bundle.js"),
+      join(import.meta.dirname, "../../../pst-extensions/src/bridge/webview-runtime/runtime.bundle.js"),
       "utf8",
     );
     await page.route("http://lifetime-fixture.test/**", (route) => {

@@ -46,7 +46,7 @@ Use `revoke` with the same account ID to remove access. See [Cloud early access]
 
 ## Cloud projects on the host
 
-[`createNativeAccount`](../../../packages/pstdio-api/src/services/account/native-account.ts) keeps the account's cloud project list in memory. It loads the list from `GET /v1/workbenches` at startup, after login, after `pst projects cloud` or `pst projects local`, and when a local project is created or bound. It then hands the relay runtime one connection per cloud project that exists on this device. The relay runtime restarts only the projects whose connection changed.
+[`createNativeAccount`](../../../packages/pst-api/src/services/account/native-account.ts) keeps the account's cloud project list in memory. It loads the list from `GET /v1/workbenches` at startup, after login, after `pst projects cloud` or `pst projects local`, and when a local project is created or bound. It then hands the relay runtime one connection per cloud project that exists on this device. The relay runtime restarts only the projects whose connection changed.
 
 - If the manager cannot be reached, local work goes on and the host tries again every minute.
 - If the manager answers 401 to any account request, another device removed this one. The host clears its login and stops syncing. It clears only the credential that was rejected, so a newer login stays.
@@ -87,7 +87,7 @@ Run the focused Docker checks:
 bun run --cwd services/account-manager test:integration src/native-devices.p1.integration.ts src/native-login.p1.integration.ts src/microsoft-login.p1.integration.ts src/manager-http.p1.integration.ts src/google-library.p1.integration.ts
 ```
 
-`native-devices.p1.integration.ts` starts an owned HTTPS manager and runs [`native-devices.integration.fixture.ts`](../../../packages/pstdio-api/src/services/account/native-devices.integration.fixture.ts) against it. Two host fixtures log in as devices of one Google user. Each sees both devices; one renames and removes the other; the removed device stops renewing and stops syncing. A restarted device keeps its login. A cloud project turns on and off, logout clears the login, a second Google user gets a separate account, and local data written before login stays unchanged. A separate Microsoft case follows the browser callback through the native host, checks the saved account status, and uses the same credential to list the current device after restarting the host.
+`native-devices.p1.integration.ts` starts an owned HTTPS manager and runs [`native-devices.integration.fixture.ts`](../../../packages/pst-api/src/services/account/native-devices.integration.fixture.ts) against it. Two host fixtures log in as devices of one Google user. Each sees both devices; one renames and removes the other; the removed device stops renewing and stops syncing. A restarted device keeps its login. A cloud project turns on and off, logout clears the login, a second Google user gets a separate account, and local data written before login stays unchanged. A separate Microsoft case follows the browser callback through the native host, checks the saved account status, and uses the same credential to list the current device after restarting the host.
 
 The relay runtime test checks that adding a cloud project keeps earlier sockets, that a changed credential discards stale in-flight starts, and that removed projects stop syncing. The packaged smoke checks full-host account wiring and that projects stay local without a login.
 

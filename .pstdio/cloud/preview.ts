@@ -1,6 +1,6 @@
 // The workspace controller checks the preview grant and same-origin policy before
 // forwarding to loopback. Keep this disposable standalone app inside that workspace.
-import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pstdio-api/src/app";
+import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pst-api/src/app";
 
 const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
 const port = Number(process.env.PORT);

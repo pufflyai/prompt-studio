@@ -48,7 +48,7 @@ Agent output decides which links appear in chat, so this route must not become a
 - Requests ask for uncompressed answers (`accept-encoding: identity`), and the runtime does not inflate bodies. A compressed answer is ignored, because Bun inflates a body ahead of the reader and a small compressed body could fill the runtime's memory.
 - Requests send no cookies and forward no headers from the dashboard.
 
-The rules live in [public-address.ts](../../../packages/pstdio-api/src/features/link-icons/public-address.ts) and [link-icon-fetcher.ts](../../../packages/pstdio-api/src/features/link-icons/link-icon-fetcher.ts).
+The rules live in [public-address.ts](../../../packages/pst-api/src/features/link-icons/public-address.ts) and [link-icon-fetcher.ts](../../../packages/pst-api/src/features/link-icons/link-icon-fetcher.ts).
 
 ## Caching
 

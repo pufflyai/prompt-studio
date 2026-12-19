@@ -37,7 +37,7 @@ With `--include-runs`, the command reads the PR's current checks and links each 
 
 ## Setup and live evidence
 
-GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pstdio-api/files/default-project-composition.json).
+GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pst-api/files/default-project-composition.json).
 
 ```sh
 pst extensions add pstdio.github

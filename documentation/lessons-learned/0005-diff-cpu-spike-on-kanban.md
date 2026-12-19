@@ -17,5 +17,5 @@
 
 ## 4. Evidence
 
-- [Diff summary endpoint](../../packages/pstdio-api/src/features/workspaces/endpoints/get-workspace-diff-summary.ts)
+- [Diff summary endpoint](../../packages/pst-api/src/features/workspaces/endpoints/get-workspace-diff-summary.ts)
 - [Shared summary data](../../packages/pst-dashboard/src/shared/workspaces/workspace-diff-summary-data.ts)

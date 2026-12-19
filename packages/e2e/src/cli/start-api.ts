@@ -57,7 +57,7 @@ export const startApi = async (options: StartApiOptions = {}) => {
   mkdirSync(evidenceRoot, { recursive: true });
   const logPath = options.env?.PSTDIO_LOG_PATH ?? join(evidenceRoot, `${basename(homePath)}.jsonl`);
 
-  const child = spawn("bun", ["run", "../../packages/pstdio-api/src/server.ts"], {
+  const child = spawn("bun", ["run", "../../packages/pst-api/src/server.ts"], {
     cwd: join(import.meta.dirname, "../.."),
     env: {
       ...process.env,

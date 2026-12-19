@@ -19,7 +19,7 @@
       "!!packages/e2e/test-results",
       "!!packages/canvas-tests/playwright-report",
       "!!packages/canvas-tests/test-results",
-      "!!packages/pstdio-extensions/src/bridge/webview-runtime/runtime.bundle.js",
+      "!!packages/pst-extensions/src/bridge/webview-runtime/runtime.bundle.js",
       "!!packages/pstdio-agents/src/providers/opencode/mocks/full-conversation.json"
     ]
   },

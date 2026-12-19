@@ -16,9 +16,9 @@
       "exports"
     ],
     "packages/pstdio/src/adapters/cli/commands/notifications/list.ts": ["exports"],
-    "packages/pstdio-api/src/features/extensions/extension-webviews.ts": ["types"],
-    "packages/pstdio-api/src/features/extensions/repo-extensions.ts": ["types"],
-    "packages/pstdio-api/src/services/extension-asset-catalog.ts": ["types"],
+    "packages/pst-api/src/features/extensions/extension-webviews.ts": ["types"],
+    "packages/pst-api/src/features/extensions/repo-extensions.ts": ["types"],
+    "packages/pst-api/src/services/extension-asset-catalog.ts": ["types"],
     "packages/sdk/src/api/workspaces.ts": ["types"],
     "packages/pst-api-contracts/src/workspaces.ts": ["duplicates"]
   },
@@ -200,7 +200,7 @@
         "workbench-fixture"
       ]
     },
-    "packages/pstdio-api": {
+    "packages/pst-api": {
       "entry": [
         // The API and compiled CLI start preparation in an isolated worker by path.
         "src/features/extensions/extension-preparation-worker.ts",
@@ -231,7 +231,7 @@
         "workspaces"
       ]
     },
-    "packages/pstdio-db": {
+    "packages/pst-db": {
       "entry": [
         "drizzle.config.ts",
         "scripts/**/*.ts",
@@ -272,7 +272,7 @@
       "project": ["*.ts", ".canvas/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
-    "packages/pstdio-extensions": {
+    "packages/pst-extensions": {
       "entry": [
         // The source runtime starts this default preparation worker by path.
         "src/runtime/preparation-worker.ts",
