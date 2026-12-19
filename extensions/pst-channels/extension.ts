@@ -2,6 +2,7 @@ import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/ex
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
+import { cancelConnectionEdit, editConnection } from "./src/connection-edit";
 import { inboxIndexes } from "./src/inbound-store";
 import { conversations } from "./src/inspect";
 import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
@@ -16,6 +17,8 @@ export default defineExtension({
     targetOptions,
     conversations,
     queueAlert,
+    editConnection,
+    cancelConnectionEdit,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),
