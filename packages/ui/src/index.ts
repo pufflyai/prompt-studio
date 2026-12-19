@@ -168,4 +168,5 @@ export {
 } from "./components/settings/settings-page";
 export { HostStorageScope } from "./utils/host-storage";
 export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
+export { TooltipPanel } from "./utils/scoped-tooltip";
 export { Portal, UiScopeActivity, UiScopeProvider, UiScopeRoot, useUiScope } from "./utils/ui-scope";

@@ -47,7 +47,7 @@ const createTabPresentationWorkbench = () => {
       },
       getSnapshot: () => ({
         indicator: running
-          ? { icon: "LoaderCircle", color: "fg.info", label: "Session status: in_progress" }
+          ? { icon: "LoaderCircle", color: "fg.info", label: "Session status: in progress" }
           : { icon: "CircleCheck", color: "fg.success", label: "Session status: completed" },
       }),
     },
