@@ -23,7 +23,7 @@ export function* dependencyManifests(path: string, name: string) {
     if (dirname(dir) === dir) return;
   }
 }
-const installed = (path: string, name: string) => {
+export const dependencyInstalled = (path: string, name: string) => {
   for (const manifest of dependencyManifests(path, name)) if (existsSync(manifest)) return true;
   return false;
 };
@@ -62,7 +62,7 @@ export const liveSourceHealth = async (path: string) => {
       cached.resolved = names;
       for (const observe of observers) observe(path, names);
     }
-    const missing = names.filter((name) => !installed(path, name));
+    const missing = names.filter((name) => !dependencyInstalled(path, name));
     if (missing.length)
       return {
         code: "extension_import_failed",

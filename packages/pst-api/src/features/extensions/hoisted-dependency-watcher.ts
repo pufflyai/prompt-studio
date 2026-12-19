@@ -1,6 +1,6 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { dependencyManifests, knownRequirements, observeRequirements } from "./live-source-health";
+import { dependencyInstalled, dependencyManifests, knownRequirements, observeRequirements } from "./live-source-health";
 
 // Include the package, its optional scope and node_modules itself. If a
 // directory is missing, subscribe at the nearest existing parent.
@@ -31,7 +31,7 @@ export const createHoistedDependencyWatcher = (
     if (!source) return;
     clearTimeout(source.timer);
     source.timer = setTimeout(() => {
-      bind(path, source.names);
+      if (process.platform !== "win32") bind(path, source.names);
       const work = changed(path)
         .catch(report)
         .finally(() => running.delete(work));
@@ -52,23 +52,16 @@ export const createHoistedDependencyWatcher = (
     }
   };
 
-  const renamed = (dir: string, file: string | null, interests: Map<string, Set<string>>) => {
-    // On Windows, removing a watched directory can repeatedly report its
-    // own absolute path while the parent only reports a change.
-    if (file === dir) return detach(dir);
-    for (const [path, names] of interests) {
-      if (file && !names.has(file)) continue;
-      schedule(path);
-      for (const name of file ? [file] : names) detach(join(dir, name));
-    }
-  };
-
   const subscribe = (dir: string) => {
     const interests = new Map<string, Set<string>>();
     try {
       const watcher = watch(dir, { persistent: false }, (event, file) => {
-        if (event !== "rename" || handles.get(dir)?.watcher !== watcher) return;
-        renamed(dir, file, interests);
+        if (event !== "rename") return;
+        for (const [path, names] of interests) {
+          if (file && !names.has(file)) continue;
+          schedule(path);
+          for (const name of file ? [file] : names) detach(join(dir, name));
+        }
       });
       watcher.on("error", report);
       const handle = { watcher, interests };
@@ -95,7 +88,26 @@ export const createHoistedDependencyWatcher = (
     }
   };
 
+  // Windows can block replacement of node_modules while descendants are
+  // watched. Track only declared package availability there (ADR 0183).
+  const probes = new Map<string, ReturnType<typeof setInterval>>();
+  const observePresence = (path: string, names: string[]) => {
+    clearInterval(probes.get(path));
+    probes.delete(path);
+    if (!names.length) return;
+    const sample = () => names.map((name) => dependencyInstalled(path, name));
+    let previous = sample();
+    const timer = setInterval(() => {
+      const current = sample();
+      if (current.some((present, index) => present !== previous[index])) schedule(path);
+      previous = current;
+    }, 500);
+    timer.unref();
+    probes.set(path, timer);
+  };
+
   const bind = (path: string, names: string[]) => {
+    if (process.platform === "win32") return observePresence(path, names);
     for (const handle of handles.values()) handle.interests.delete(path);
     for (const name of names) followPackage(path, name);
     for (const [dir, handle] of handles)
@@ -132,6 +144,8 @@ export const createHoistedDependencyWatcher = (
       unsubscribe();
       for (const source of sources.values()) clearTimeout(source.timer);
       sources.clear();
+      for (const timer of probes.values()) clearInterval(timer);
+      probes.clear();
       for (const handle of handles.values()) handle.watcher.close();
       handles.clear();
       await Promise.allSettled(running);
