@@ -28,18 +28,20 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
     const content = (await main.boundingBox())!;
     await page.mouse.move(content.x + content.width / 3, content.y + content.height / 3, { steps: 6 });
-    const target = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
-    await expect(target).toHaveAttribute("data-drop-active", "true");
-    // The targeted edge previews the panel at its docked size and moves the content aside.
+    // The live panel takes its new position before release, without a second placeholder.
+    const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
+    await expect(header).toHaveAttribute("data-panel-dragging", "true");
     await expect
       .poll(async () => {
-        const slot = (await target.boundingBox())!;
-        const shifted = (await main.boundingBox())!;
-        return region === "side" ? slot.x + slot.width <= shifted.x : slot.y + slot.height <= shifted.y;
+        const moved = await panel.boundingBox();
+        const shifted = await main.boundingBox();
+        if (!moved || !shifted) return false;
+        return region === "side"
+          ? moved.x + moved.width <= shifted.x && shifted.x > content.x
+          : moved.y + moved.height <= shifted.y && shifted.y > content.y;
       })
       .toBe(true);
-    const border = await target.evaluate((element) => getComputedStyle(element.firstElementChild!).borderTopColor);
-    expect(border).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
     await page.mouse.up();
     await expect
       .poll(async () => {
@@ -227,7 +229,8 @@ const beginTabDrag = async (page: Page, tab: Locator) => {
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
   await page.mouse.down();
   await page.mouse.move(source.x + source.width / 2 + 12, source.y + source.height / 2, { steps: 3 });
-  await expect(tab).toHaveCSS("opacity", "0.5");
+  await expect(tab.locator("xpath=ancestor::*[@data-workbench-tab]")).toHaveCSS("opacity", "0");
+  await expect(page.locator("[data-drag-image]")).toBeVisible();
 };
 
 const verifyLastTabPanelMove = async (page: Page, region: string, position: "left" | "right" | "top" | "bottom") => {
