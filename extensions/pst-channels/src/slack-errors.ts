@@ -60,7 +60,7 @@ export const fileFailure = (error: unknown): SlackFileResult => {
     typeof error === "object" &&
     "statusCode" in error &&
     typeof error.statusCode === "number" &&
-    error.statusCode >= 500
+    (error.statusCode === 408 || error.statusCode >= 500)
   )
     return { kind: "retry" };
   const failure = postFailure(error);

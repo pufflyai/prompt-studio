@@ -249,6 +249,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
   const downloads: { path: string; authorization: string | null }[] = [];
   const files: Record<string, Record<string, unknown>> = {};
   const fileInfo = (id: string) => {
+    if (id === "F996") return new Response(null, { status: 408 });
     if (id === "F997") return Response.json({ ok: false, error: "service_unavailable" });
     if (id === "F998") return Response.json({ ok: false, error: "missing_scope", detail: "private" });
     return files[id]
@@ -319,6 +320,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
     expect(await transport.slackFile?.({ target: { ...target, teamId: "T999" }, fileId: "F100" })).toEqual({
       kind: "unavailable",
     });
+    expect(await read("F996")).toEqual({ kind: "retry" });
     expect(await read("F997")).toEqual({ kind: "retry" });
     expect(await read("F108", body.length)).toEqual({ kind: "retry" });
     expect(await read("F103", body.length)).toEqual({ kind: "retry" });
