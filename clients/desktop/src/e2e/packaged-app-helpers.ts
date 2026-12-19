@@ -251,7 +251,7 @@ export const forwardPackagedLink = async (home: string, uri: string) => {
       ["-extract", "CFBundleURLTypes", "json", "-o", "-", join(bundle, "Contents/Info.plist")],
       { encoding: "utf8" },
     );
-    expect(JSON.parse(types)).toContainEqual(expect.objectContaining({ CFBundleURLSchemes: ["pst"] }));
+    expect(JSON.parse(types)).toContainEqual(expect.objectContaining({ CFBundleURLSchemes: ["pst", "pstdio"] }));
     const open = spawnPackagedProcess("/usr/bin/open", ["-a", bundle, uri], { stdio: "pipe" });
     await waitForExit(open);
     return;
