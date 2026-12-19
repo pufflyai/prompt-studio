@@ -487,7 +487,7 @@ describe("toTreeListSection end content", () => {
   });
 });
 
-test("resource rows display the owner's state icon and accessible label", () => {
+test("resource rows display the owner's state icon with its label as accessible name and tooltip", () => {
   const workbench = createWorkbench();
   const section = toTreeListSection(
     {
@@ -512,10 +512,11 @@ test("resource rows display the owner's state icon and accessible label", () => 
   );
   const row = section.nodes[0]!;
   expect(row.iconColor).toBe("fg.success");
-  expect((row.icon as import("react").ReactElement).props).toMatchObject({
-    name: "book-open",
-    "aria-label": "Published",
-    role: "img",
+  expect(row.icon).toMatchObject({
+    props: {
+      content: "Published",
+      children: { props: { children: { props: { name: "book-open", "aria-label": "Published", role: "img" } } } },
+    },
   });
   workbench.dispose();
 });
@@ -615,7 +616,12 @@ test("external destinations keep the resource status and add an outbound arrow o
     { workbench },
   );
   expect(section.nodes[0]?.icon).toMatchObject({
-    props: { name: "circle-check", color: "fg.success", "aria-label": "Succeeded" },
+    props: {
+      content: "Succeeded",
+      children: {
+        props: { children: { props: { name: "circle-check", color: "fg.success", "aria-label": "Succeeded" } } },
+      },
+    },
   });
   expect(section.nodes[0]?.endContent).toMatchObject({ props: { children: { props: { name: "arrow-up-right" } } } });
   expect(section.nodes[1]?.endContent).toBeUndefined();

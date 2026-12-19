@@ -200,7 +200,7 @@ test("cancellation during context construction prevents provider callback side e
   expect(call).not.toHaveBeenCalled();
 });
 
-test("a create retired by an index replacement aborts its scope and still returns its reference", async () => {
+test("index replacement cancels creates without losing their references and lets verified cleanup finish", async () => {
   const { createProjectRuntimeExecutions, registerRuntimeAdmission, runWithSelectedRuntimeSnapshot } = await import(
     "../extensions/project-runtime-execution"
   );
@@ -212,25 +212,46 @@ test("a create retired by an index replacement aborts its scope and still return
     () => true,
     async (_extensionId, invoke) => invoke(),
   );
-  const started = Promise.withResolvers<AbortSignal>();
+  const release = mock(() => {});
+  executions.replaceBackends(release);
   const finish = Promise.withResolvers<void>();
-  const created = runWorkspaceProviderOperation(
-    {
-      context: {} as never,
-      provider: {} as never,
-      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
-    },
-    async (_context, signal) => {
-      started.resolve(signal);
-      await finish.promise;
-      return { providerRef: { id: "external-backing" } };
-    },
-    { resourceSignal: new AbortController().signal, timeoutMs: null },
-  );
-  const scopeSignal = await started.promise;
+  const start = (options: Parameters<typeof runWorkspaceProviderOperation>[2]) => {
+    const started = Promise.withResolvers<AbortSignal>();
+    const result = runWorkspaceProviderOperation(
+      {
+        context: {} as never,
+        provider: {} as never,
+        runWithSnapshot: (invoke, policy) => runWithSelectedRuntimeSnapshot(snapshot, invoke, undefined, policy),
+      },
+      async (_context, signal) => {
+        started.resolve(signal);
+        await finish.promise;
+        return "external-backing";
+      },
+      options,
+    ).catch((error) => error);
+    return { signal: started.promise, result };
+  };
+  const create = start({ intent: "create" });
+  const cancellable = start({ intent: "create", resourceSignal: new AbortController().signal });
+  const cleanup = start({ timeoutMs: null });
+  const [ordinarySignal, cancellableSignal, cleanupSignal] = await Promise.all([
+    create.signal,
+    cancellable.signal,
+    cleanup.signal,
+  ]);
   const resume = await executions.pauseInstallation();
-  expect(scopeSignal.aborted).toBe(true);
-  finish.resolve();
-  expect(await created).toEqual({ providerRef: { id: "external-backing" } });
+  executions.replaceBackends();
   resume();
+  finish.resolve();
+  expect(ordinarySignal.aborted).toBe(true);
+  expect(cancellableSignal.aborted).toBe(true);
+  const cleanupAborted = cleanupSignal.aborted;
+  const released = release.mock.calls.length;
+  expect(await create.result).toBe("external-backing");
+  expect(cleanupAborted).toBe(false);
+  expect(released).toBe(0);
+  expect(await cancellable.result).toBe("external-backing");
+  expect(await cleanup.result).toBe("external-backing");
+  expect(release).toHaveBeenCalledTimes(1);
 });

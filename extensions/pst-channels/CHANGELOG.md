@@ -1,5 +1,15 @@
 # channels
 
+## 0.6.1
+
+_2026-12-19_
+
+### Patch Changes
+
+- ab3fa53: Document Slack message and reply limits in the Channels skill.
+- 18e2f98: Retry temporary Slack file lookup and download failures so images can reach the agent, and distinguish failed retries from rate limits.
+- e5aa048: Slack threads wait for extensions to finish reloading instead of retrying Supervisor twice a second.
+
 ## 0.6.0
 
 _2026-12-19_
