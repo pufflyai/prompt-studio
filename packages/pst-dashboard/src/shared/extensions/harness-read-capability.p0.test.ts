@@ -15,6 +15,8 @@ beforeAll(() => {
     fetch(request) {
       const url = new URL(request.url);
       paths.push(url.pathname + url.search);
+      if (url.pathname === "/v1/projects/disabled")
+        return Response.json({ default_agent_id: "disabled", default_agent_model: "old" });
       if (url.pathname === "/v1/projects/project-one")
         return Response.json({ default_agent_id: "codex", default_agent_model: "small" });
       if (url.pathname === "/v1/agents/info")
@@ -74,4 +76,24 @@ test("embedded harness controls restore the last model for a selected harness", 
   expect(await createRead(storage)({ harnessId: "claude", model: "" })).toMatchObject({
     selection: { harnessId: "claude", model: "opus" },
   });
+});
+
+test("project defaults ignore browser history without changing regular harness pickers", async () => {
+  const storage = createMemoryRecentHarnessStorage();
+  saveRecentHarnessSelection("project-one", { harnessId: "codex", model: "large" }, storage);
+  saveRecentHarnessSelection("project-one", { harnessId: "claude", model: "opus" }, storage);
+  const read = createRead(storage);
+  expect(await read({ preferProjectDefault: true })).toMatchObject({
+    usedProjectDefaults: true,
+    selection: { harnessId: "codex", model: "small" },
+    defaults: { effort: "high" },
+  });
+  expect(await read({})).toMatchObject({ selection: { harnessId: "claude", model: "opus" } });
+});
+
+test("a missing project default never silently selects a different provider", async () => {
+  const read = createHarnessReadCapability("disabled", { client: createClient({ baseUrl: server.url.href }) });
+  const result = await read({ preferProjectDefault: true });
+  expect(result).toMatchObject({ usedProjectDefaults: true, models: [] });
+  expect(result).not.toHaveProperty("selection");
 });

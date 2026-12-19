@@ -257,7 +257,7 @@ export interface WebviewResourceActionChoice {
 export interface WebviewHostCapabilityParams {
   "performance.read": PerformanceReadRequest;
   "performance.control": PerformanceControlRequest;
-  "harnesses.read": { harnessId?: string; model?: string };
+  "harnesses.read": { harnessId?: string; model?: string; preferProjectDefault?: boolean };
   "resources.actions":
     | { operation: "list"; resource: ResourceRef }
     | { operation: "execute"; resource: ResourceRef; key: string };
@@ -329,6 +329,8 @@ export interface WebviewHostCapabilityResults {
     schema?: HarnessParamsInfo;
     defaults?: Record<string, string | boolean>;
     selection?: ExtensionHarnessInput;
+    /** Confirms that this host honored preferProjectDefault and ignored picker history. */
+    usedProjectDefaults?: boolean;
   };
   "resources.actions": WebviewResourceAction[];
   "resources.actions.register": void;
