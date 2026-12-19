@@ -46,17 +46,43 @@ test("index installation waits for a nested event after its parent finishes", as
   expect(installed).toBe(true);
 });
 
-test("a deferred replacement retains the original load time including source preparation", async () => {
+test("a hung non-streaming command does not block later index replacement", async () => {
   const { executions, read } = runtime();
-  const lease = executions.start(await read())!;
-  const startedAt = performance.now() - 8000;
-  try {
-    await expect(executions.pauseInstallation(startedAt)).rejects.toThrow("deferred");
-    expect(executions.deferredSince()).toBe(startedAt);
-  } finally {
-    await lease.run(async () => {});
-  }
-  expect(executions.deferredSince()).toBeUndefined();
+  const began = Promise.withResolvers<void>();
+  let commandSignal: AbortSignal | undefined;
+  let nested: (() => Promise<unknown>) | undefined;
+  const command = runWithRuntimeSnapshot(read, {}, async (snapshot, signal) => {
+    commandSignal = signal;
+    const guard = runtimeInvocationGuard(snapshot);
+    nested = () => guard(undefined, async () => "ran on the previous indexes");
+    began.resolve();
+    await new Promise(() => {});
+  }).catch((error: unknown) => error);
+  await began.promise;
+  const resume = await executions.pauseInstallation();
+  expect(commandSignal?.reason).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+  expect(await command).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+  // A retired command keeps running until it notices its signal, but it is no longer admitted.
+  await expect(nested!()).rejects.toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+  resume();
+  (await executions.pauseInstallation())();
+});
+
+test("an aborted caller signal releases its execution", async () => {
+  const { executions, read } = runtime();
+  const began = Promise.withResolvers<void>();
+  const request = new AbortController();
+  void runWithRuntimeSnapshot(read, { signal: request.signal }, async () => {
+    began.resolve();
+    await new Promise(() => {});
+  });
+  await began.promise;
+  request.abort(new Error("The connection was closed"));
+  const installation = executions.pauseInstallation();
+  expect(await Promise.race([installation.then(() => "installed"), Bun.sleep(500).then(() => "held")])).toBe(
+    "installed",
+  );
+  (await installation)();
 });
 
 test("a replacement cancels a held stream and releases its generation", async () => {

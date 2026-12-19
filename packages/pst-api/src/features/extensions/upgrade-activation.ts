@@ -25,6 +25,11 @@ const activationRecord = z.object({
 });
 type ActivationRecord = z.infer<typeof activationRecord>;
 
+// A reload can still be replacing indexes or be superseded by the next invalidation when the
+// upgrade registers its source. Check a few settled reloads before reporting a failure.
+const ACTIVATION_ATTEMPTS = 3;
+const ACTIVATION_RETRY_MS = 500;
+
 const owner = (projectId: string) => ({ scope: "project" as const, scope_id: projectId, extension_id: "pstdio" });
 const refreshing = new Set<string>();
 const keyPrefix = "extension-upgrade-activation:";
@@ -131,9 +136,16 @@ export const completeUpgradeActivation = async (
     workspaceRefresh: needsWorkspaceRefresh,
   };
   await writeRecord(deps, projectId, current.instance.id, pending);
-  const snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
+  let snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
+  for (let attempt = 1; !isUpgradeActivated(snapshot, current) && attempt < ACTIVATION_ATTEMPTS; attempt++) {
+    await Bun.sleep(ACTIVATION_RETRY_MS);
+    snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
+  }
   if (!isUpgradeActivated(snapshot, current))
-    throw new ExtensionRuntimeLoadFailedError(projectId, new Error("The requested source was not published."));
+    throw new ExtensionRuntimeLoadFailedError(
+      projectId,
+      new Error(snapshot.stale?.message ?? "The requested source was not published."),
+    );
 
   const clearRecord = async () => {
     const latest = parseRecord((await deps.preferencesDBService.get(key))?.value);

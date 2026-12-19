@@ -137,7 +137,8 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
-      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+      runWithSnapshot: (invoke) =>
+        runWithSelectedRuntimeSnapshot(snapshot, invoke, undefined, { extensionId: record.extensionId }),
       provider: attributeProvider(
         record.provider,
         { projectId: input.projectId, extensionId: record.extensionId },

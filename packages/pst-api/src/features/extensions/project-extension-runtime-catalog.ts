@@ -99,7 +99,7 @@ const catalogWaitMs = (states: Map<string, ProjectState>) => {
   const now = performance.now();
   let oldest = now;
   for (const state of states.values()) {
-    oldest = Math.min(oldest, state.loadStartedAt ?? now, state.executions.deferredSince() ?? now);
+    oldest = Math.min(oldest, state.loadStartedAt ?? now);
   }
   return Math.floor(now - oldest);
 };
@@ -111,7 +111,6 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   loadSources?: typeof loadExtensionSources;
   extensionStorageService?: ExtensionStorageIndexService;
   observer?: ProjectExtensionRuntimeCatalogObserver;
-  onDeferredReady?: (projectId: string) => void;
 }) => {
   const sources = createExtensionSourceCache({ loadSources: deps.loadSources });
 
@@ -119,11 +118,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   const invalidationListeners = new Set<(input: RuntimeInvalidationInput) => void>();
   let generation = 0;
 
-  const stateFor = (projectId: string) =>
-    projectRuntimeState(states, projectId, () => {
-      invalidate({ projectId, reason: "runtime_refresh" });
-      deps.onDeferredReady?.(projectId);
-    });
+  const stateFor = (projectId: string) => projectRuntimeState(states, projectId);
 
   const discardStaleLoad = (context: LoadContext) => {
     deps.observer?.onDiscard?.({ projectId: context.projectId, code: "extension_runtime_generation_stale" });
@@ -161,7 +156,6 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     )
       state.executionRevision += 1;
     const executionRevision = state.executionRevision;
-    state.executions.clearDeferral();
     state.executions.replaceBackends(loaded.retainBackends());
     state.current = snapshot;
     state.staleView = null;

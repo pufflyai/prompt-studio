@@ -29,6 +29,7 @@ const requestUpgrade = async (input: {
   let reads = 0;
   let upgraded = input.alreadyRegistered ?? false;
   let readinessChecks = 0;
+  let runtimeRecovered = false;
   let availabilityChecks = 0;
   const installedSource = {
     id: "source",
@@ -119,7 +120,13 @@ const requestUpgrade = async (input: {
         ensureReady: async () => {
           readinessChecks++;
           return {
-            stale: input.staleRuntime && readinessChecks === 1 ? { code: "extension_runtime_load_failed" } : null,
+            stale:
+              input.staleRuntime && !runtimeRecovered
+                ? {
+                    code: "extension_runtime_load_failed",
+                    message: "Extension storage indexes could not be installed.",
+                  }
+                : null,
             enabledSources: input.repoOverride ? [current(), override] : [current()],
             runtime: {
               diagnostics: input.repoOverride
@@ -170,14 +177,18 @@ const requestUpgrade = async (input: {
   const response = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
   if (input.staleRuntime || input.missingRuntime) {
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: "extension_runtime_load_failed" });
+    const failure = await response.json();
+    expect(failure).toMatchObject({ code: "extension_runtime_load_failed" });
+    if (input.staleRuntime) expect(failure.error).toContain("Extension storage indexes could not be installed.");
     expect(activation).not.toBeNull();
     if (input.retryActivation) {
       expect(provisions).toBe(0);
+      const checks = readinessChecks;
+      runtimeRecovered = true;
       const retried = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
       expect(retried.status).toBe(200);
       expect(await retried.json()).toMatchObject({ changed: false });
-      expect(readinessChecks).toBe(2);
+      expect(readinessChecks).toBe(checks + 1);
     }
     return provisions;
   }
