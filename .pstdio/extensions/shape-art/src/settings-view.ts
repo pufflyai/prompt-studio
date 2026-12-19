@@ -2,7 +2,7 @@ import { defineView } from "@pstdio/sdk/extensions";
 import { piecesChanged, studioChanged } from "./events";
 import { listPieces } from "./pieces/pieces";
 import { readStudio, updateStudio } from "./studio-state";
-import { recipeGroups } from "./view/recipe-controls";
+import { matchingFormat, matchingPreset, recipeGroups } from "./view/recipe-controls";
 
 export const settingsView = defineView({
   id: "settings",
@@ -32,7 +32,13 @@ export const settingsView = defineView({
           },
           ...recipeGroups(draft.recipe),
         ],
-        values: { piece: draft.selected, id: draft.id, ...draft.recipe },
+        values: {
+          piece: draft.selected,
+          id: draft.id,
+          preset: matchingPreset(draft.recipe),
+          format: matchingFormat(draft.recipe),
+          ...draft.recipe,
+        },
       };
     },
     onValueChange: (ctx, input) => updateStudio(ctx, input.controlId, input.value),

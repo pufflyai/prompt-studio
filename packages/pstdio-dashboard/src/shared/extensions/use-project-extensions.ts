@@ -1,4 +1,4 @@
-import type { CommandExecuteRequest, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
+import type { CommandExecuteRequest, ProjectExtensionInstance, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
@@ -32,25 +32,26 @@ export const useEnabledProjectExtension = (projectId: string | undefined, extens
   const extension = inventory.data?.extensions.find((item) => item.enabled && item.extensionId === extensionId);
   return { inventory, extension };
 };
-export const useProjectExtensions = (projectId: string | undefined) => {
+const needsPolicy = ({ choiceRestriction, sourceRestriction }: ProjectExtensionInstance) =>
+  choiceRestriction === "policy-unavailable" || sourceRestriction === "policy-unavailable";
+
+export const useProjectExtensions = (
+  projectId: string | undefined,
+  purpose: "marketplace" | "webview" = "marketplace",
+) => {
   const queries = getProjectExtensionQueries(projectId);
   const completeQuery = queries.extensions;
   const installedQuery = queries.installed;
-  const complete = useCatalogQuery(completeQuery, Boolean(projectId));
   const installed = useCatalogQuery(installedQuery, Boolean(projectId));
+  // Webviews need only installed rows unless a full read must populate missing team policy.
+  const loadCatalog = purpose === "marketplace" || installed.data?.extensions.some(needsPolicy);
+  const complete = useCatalogQuery(completeQuery, Boolean(projectId && loadCatalog));
   const data = mergeExtensionInventory(installed.data, complete.data);
   useEffect(() => {
     if (!complete.data || complete.fetching || completeQuery.getSnapshot().error || installedQuery.isDisposed()) return;
     const local = installedQuery.getSnapshot().data;
     // The full read may have populated the policy cache after the installed read checked it.
-    if (
-      !local ||
-      local.extensions.some(
-        ({ choiceRestriction, sourceRestriction }) =>
-          choiceRestriction === "policy-unavailable" || sourceRestriction === "policy-unavailable",
-      )
-    )
-      installedQuery.invalidate();
+    if (!local || local.extensions.some(needsPolicy)) installedQuery.invalidate();
   }, [complete.data, complete.fetching, completeQuery, installedQuery]);
   return {
     ...installed,

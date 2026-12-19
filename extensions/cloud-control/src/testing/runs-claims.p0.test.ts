@@ -65,11 +65,8 @@ test("Cloud rejects an unsupported run duration before provisioning", async () =
   ).rejects.toThrow("Cloud workspace commands can last at most 90 minutes.");
 });
 
-test.each([
-  { ref: "HEAD" },
-  { branchTemplate: true },
-  { kind: "preview" as const },
-])("a branch run owns its environment through provisioning and collection (%j)", async (input) => {
+const branchInputs = [{ ref: "HEAD" }, { branchTemplate: true }, { kind: "preview" as const }];
+const checkBranchClaim = async (input: (typeof branchInputs)[number]) => {
   const store = createMemoryStorage();
   const provisioning = Promise.withResolvers<void>();
   const ready = Promise.withResolvers<void>();
@@ -109,6 +106,8 @@ test.each([
   const deps = runDeps(api, store);
   const running = startRun(deps, { root, ...input });
   try {
+    // Report archive failures even when setup never reaches the controller.
+    void running.catch(provisioning.reject);
     await provisioning.promise;
     const claim = await activeRun(store, environment.id);
     expect(claim).toBeString();
@@ -125,7 +124,14 @@ test.each([
     await running.catch(() => {});
     server.stop(true);
   }
-});
+};
+
+// Cold Git and tar processes on Windows can exhaust the 15 s default before provisioning starts.
+test.each(branchInputs)(
+  "a branch run owns its environment through provisioning and collection (%j)",
+  checkBranchClaim,
+  process.platform === "win32" ? 45_000 : undefined,
+);
 
 test.each([
   { branchTemplate: false, otherOwner: false },

@@ -32,6 +32,7 @@
   "sessions.pinDropTarget": "ここにセッションをドロップ",
   "sessions.pinned": "固定済み",
   "links.title": "リンクされたリソース",
+  "links.sessions": "セッション",
   "links.tickets": "チケット",
   "links.workspaces": "ワークスペース",
   "links.related": "関連リソース",

@@ -39,7 +39,7 @@ test("returns only the receipt correlated to the current send", async () => {
     kind: "delivered",
     messageId: "1710000000.123456",
   });
-  expect(posts).toEqual([{ target, text: "Synthetic delivery" }]);
+  expect(posts).toEqual([{ target, text: "Synthetic delivery", independent: false }]);
   expect(writes).toHaveLength(1);
 });
 
@@ -90,6 +90,7 @@ test("Slack file downloads cross the gateway in frames within the protocol limit
       return { kind: "rejected" };
     },
     async slackFile(input) {
+      if (input.fileId === "F999") return { kind: "unavailable", reason: "missing_scope" };
       requests.push(input);
       const metadata = { kind: "file" as const, name: "data.csv", mimeType: "text/csv", size: data.length };
       return input.maxBytes === undefined ? metadata : { ...metadata, data: served };
@@ -105,6 +106,10 @@ test("Slack file downloads cross the gateway in frames within the protocol limit
     }
   });
   const threaded = { ...target, threadTs: "1710000000.000001" };
+  expect(await client.slackFile?.({ target: threaded, fileId: "F999" })).toEqual({
+    kind: "unavailable",
+    reason: "missing_scope",
+  });
   expect(await client.slackFile?.({ target: threaded, fileId: "F123" })).toEqual({
     kind: "file",
     name: "data.csv",

@@ -92,6 +92,18 @@ const buildNodeVisibilityContextMenuItem = (
   };
 };
 
+// A tree reads its rows again whenever its data changes, and unchanged rows keep their nodes. Keeping their copy with
+// the visibility item too lets the list skip rendering them. The item toggles through the latest actions.
+const visibilityRows = new WeakMap<
+  TreeListNode,
+  {
+    label: string;
+    icon: TreeListActionMenuItem["icon"];
+    actions: { current: NodeVisibilityActions };
+    row: TreeListNode;
+  }
+>();
+
 export const addRegionNodeVisibilityContextMenuItems = (
   nodes: TreeListNode[],
   nodeOverrides: Record<string, VisibilityOverride>,
@@ -100,11 +112,24 @@ export const addRegionNodeVisibilityContextMenuItems = (
 ) => {
   let changed = false;
   const next = nodes.map((node) => {
-    const item = buildNodeVisibilityContextMenuItem(node, nodeOverrides, actions, icons);
+    const latest = { current: actions };
+    const item = buildNodeVisibilityContextMenuItem(
+      node,
+      nodeOverrides,
+      { onToggleNode: (id, hiddenByDefault) => latest.current.onToggleNode(id, hiddenByDefault) },
+      icons,
+    );
     if (!item) return node;
 
     changed = true;
-    return { ...node, contextMenuItems: [...(node.contextMenuItems ?? []), item] };
+    const previous = visibilityRows.get(node);
+    if (previous && previous.label === item.label && previous.icon === item.icon) {
+      previous.actions.current = actions;
+      return previous.row;
+    }
+    const row = { ...node, contextMenuItems: [...(node.contextMenuItems ?? []), item] };
+    visibilityRows.set(node, { label: item.label, icon: item.icon, actions: latest, row });
+    return row;
   });
 
   return changed ? next : nodes;

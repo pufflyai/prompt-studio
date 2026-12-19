@@ -20,7 +20,6 @@ test("native chat errors remain in alerts and Retry restores the conversation", 
   expect(alertPosition!.y + alertPosition!.height).toBeLessThanOrEqual(draftPosition!.y);
   await draft.fill("Keep writing while disconnected");
   await expect(send).toBeDisabled();
-  await page.screenshot({ path: test.info().outputPath("conversation-error.png") });
   await alert.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(alert).toHaveCount(0);
   await expect(draft).toHaveText("Keep writing while disconnected");

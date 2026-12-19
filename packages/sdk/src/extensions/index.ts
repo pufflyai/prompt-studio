@@ -68,6 +68,7 @@ export {
   sessionBrowserId,
   sessionEvents,
   sessionSlots,
+  sessionStatusPresentation,
   storageLimits,
   VIEW_FILTER_CONDITIONS,
   viewDataEvents,

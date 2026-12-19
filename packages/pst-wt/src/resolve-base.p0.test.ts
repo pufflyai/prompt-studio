@@ -45,6 +45,7 @@ afterEach(async () => {
 describe("resolveLatestBase", () => {
   test("prefers the tracked upstream when local is behind", async () => {
     const advancedSha = await advanceRemoteMain(remoteDir);
+    expect(await resolveLatestBase(localRepo.dir, "HEAD")).toBe("HEAD");
 
     const base = await resolveLatestBase(localRepo.dir, "main");
 
@@ -81,42 +82,14 @@ describe("resolveLatestBase", () => {
   });
 
   test("works on a repo with no remotes configured", async () => {
-    const standalone = await createTempRepo();
-    try {
-      const base = await resolveLatestBase(standalone.dir, "main");
-      expect(base).toBe("main");
-    } finally {
-      await standalone.cleanup();
-    }
+    await git(localRepo.dir, ["remote", "remove", "origin"]);
+    expect(await resolveLatestBase(localRepo.dir, "main")).toBe("main");
   });
 
   test("follows upstream even when the remote is not named origin", async () => {
-    const secondRemote = await makeBareRemote();
-    const anotherLocal = await createTempRepo();
-    try {
-      await git(anotherLocal.dir, ["remote", "add", "fork", secondRemote]);
-      await git(anotherLocal.dir, ["push", "-u", "fork", "main"]);
-
-      const clone = await realpath(await mkdtemp(join(tmpdir(), "pstdio-wt-fork-clone-")));
-      await git(clone, ["clone", secondRemote, "."]);
-      await git(clone, ["config", "user.email", "c@c.c"]);
-      await git(clone, ["config", "user.name", "c"]);
-      await Bun.write(join(clone, "fork-advance.txt"), "new");
-      await git(clone, ["add", "."]);
-      await git(clone, ["commit", "-m", "fork advance"]);
-      await git(clone, ["push", "origin", "main"]);
-      await rm(clone, { recursive: true, force: true });
-
-      const base = await resolveLatestBase(anotherLocal.dir, "main");
-      expect(base).toBe("fork/main");
-    } finally {
-      await anotherLocal.cleanup();
-      await rm(secondRemote, { recursive: true, force: true });
-    }
-  });
-
-  test("passes HEAD through unchanged", async () => {
-    expect(await resolveLatestBase(localRepo.dir, "HEAD")).toBe("HEAD");
+    await git(localRepo.dir, ["remote", "rename", "origin", "fork"]);
+    await advanceRemoteMain(remoteDir);
+    expect(await resolveLatestBase(localRepo.dir, "main")).toBe("fork/main");
   });
 
   test("passes remote-tracking ref through unchanged", async () => {

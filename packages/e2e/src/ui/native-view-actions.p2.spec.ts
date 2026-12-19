@@ -79,7 +79,7 @@ test.beforeEach(async ({ page, request }) => {
   }, projectId);
 });
 
-test("native view actions load dependent options and submit explicit values", async ({ page }, testInfo) => {
+test("native view actions load dependent options and submit explicit values", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const projectId = cleanup!.projectId!;
   for (const view of ["table", "board"]) {
@@ -172,7 +172,6 @@ test("native view actions load dependent options and submit explicit values", as
       locale: "en",
     });
     await expect(dialog).toHaveCount(0);
-    await testInfo.attach(`${view}-action`, { body: await page.screenshot(), contentType: "image/png" });
   }
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   const submenu = page.getByRole("region", { name: "Settings navigation" }).getByText("Experiments", { exact: true });

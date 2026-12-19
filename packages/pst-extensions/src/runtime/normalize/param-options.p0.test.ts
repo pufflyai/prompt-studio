@@ -150,3 +150,31 @@ test("diagnoses option commands on kanban create-row forms", () => {
   ]);
   expect(runtime.diagnostics.filter((d) => d.code === "unsupported_param_option_source")).toHaveLength(1);
 });
+
+test("standalone controls keep qualified commands for a separately installed extension", () => {
+  const command = { kind: "command" as const, extensionId: "example.routes", id: "save" };
+  const choice = choices("targets");
+  const action = {
+    id: "save",
+    label: "Save",
+    command,
+    input: { target: { ...choice, options: { ...choice.options, command: { ...command, id: "targets" } } } },
+  };
+  const view = defineView({
+    id: "settings",
+    title: "Settings",
+    body: { kind: "controls", query: () => ({}), toolbarActions: [action] },
+  });
+  const form = source(defineExtension({ views: [view] }));
+  const peer = source(defineExtension({}));
+  peer.manifest = { ...peer.manifest, id: "example.routes", name: "routes", publisher: "example" };
+  const alone = normalizeExtensionSources([form], [], { isolatedSource: true });
+  expect(alone.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  const missing = normalizeExtensionSources([form, peer]);
+  expect(missing.diagnostics.filter((d) => d.severity === "error").map((d) => d.code)).toContain(
+    "unknown_toolbar_action_command",
+  );
+  expect(missing.diagnostics.filter((d) => d.severity === "error").map((d) => d.code)).toContain(
+    "unknown_param_option_command",
+  );
+});

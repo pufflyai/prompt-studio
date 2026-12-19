@@ -131,6 +131,7 @@ const toCommandPaletteResource = (provider: ExtensionRuntime["commandPaletteReso
     extensionId: provider.extensionId,
     title: provider.contribution.title,
     resourceKind: provider.contribution.resourceKind?.id,
+    resourceKindExtensionId: provider.contribution.resourceKind?.extensionId,
     queryHandlerId,
     refreshEventIds: refreshEventIds(provider.contribution.refreshEvents, provider.extensionId),
   };

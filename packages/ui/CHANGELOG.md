@@ -1,5 +1,46 @@
 # @pstdio/ui
 
+## 0.53.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- d967aa9: Save collapsible swimlanes by a single-select field in each board view and move cards between lanes, columns and groups.
+- 283072c: Type # in chat or Activity to find a project resource and link it to the conversation when you send.
+
+  Group resources by type and press Enter to select before sending. The # menu uses the same rows as resource search. Click a badge in the chat input to open the selected resource or read the skill instructions before sending. Chat keeps angle-bracket placeholders visible.
+
+  Show up to 20 recent results per resource type in the palette and composer. Search by title or shorthand to find older items. Selected references stay with saved chat drafts. Activity handoffs include references from earlier replies and allow retrying failed links. Slash commands include project skills and available sign-in actions. Resource providers can return a continuation cursor.
+
+- 3aa76c6: Let themes set document text size, line height, heading sizes and heading weight in the rich text editor.
+- d967aa9: Let companion extensions add a compact lane to a native board.
+- ab162a5: Manage scheduled tasks in Settings → Project → Automations. Appearance no longer has a global related-resource switch. Project deletion actions now use danger alerts. Use the same settings rows, visible descriptions and labeled controls across app and extension preferences. Open extension preferences in Settings from the new Configure button and let custom editors declare which fields they handle.
+- 72cce3d: Let extension editors show unsaved changes on their own workbench tabs.
+
+### Patch Changes
+
+- 1b732d8: Keep chat typing, streamed replies and session navigation responsive by skipping unchanged rows. In narrow panels, the outline slides out from the edge and the docked composer has square corners. Prompts scroll with the conversation.
+- 97754ca: Attach JPEG images and text files of any extension, including patches, to chat. When a file fails, chat names it and keeps uploading the rest.
+- e1c89ee: Let extensions group settings in submenus under Project or Workbench, attach prefilled commands to individual groups and show model controls only when needed. Keep credential fields inside the settings form.
+- 355a010: Desktop notifications start on and silent for questions, approvals and completed or failed agent sessions. Choose Never in notification settings to turn them off. Allow individual extensions to request alerts for their own resources with `ctx.notifications.desktop`.
+- 3e2528e: Enter, replace and remove credentials in the extension’s own settings. The host manages the saved values without a separate Environment access page.
+- ef5ad52: Show chat outline previews immediately when hovering over a turn.
+- 464eb73: Keep board search counts and highlights in sync with the displayed results when filtering by parent.
+- b68202e: Keep the Implement Ticket model dropdown open when switching providers.
+- 6fa289b: A message sent to a running agent no longer locks the composer while the agent finishes its current tool, and the running tool keeps its progress spinner above the message until the agent reads it.
+- eda298e: Jump directly between turns in narrow conversations. Hover or focus an outline mark to preview that turn without shifting the transcript.
+- 17aa2b7: Open `pst://` resource links from chat or another app. The desktop app switches to the linked project, even when starting up.
+- 34fda5a: Allow extensions to link web resources to tickets, sessions and other resources and open them directly in the browser. Show status icons and an up-right arrow for external links. Refresh live statuses in visible views, the link picker and the command palette. Show resources on a single line in the command palette.
+  Group saved links by resource type and support collapsible groups that start open and remember their state after refresh.
+  Match linked session icons to the current session status across resource views.
+- 4d88f55: Clicking an image attached to a sent chat message opens a preview of it, and SVG attachments show their thumbnail and preview.
+- 274c356: Keep the copy button, timestamp, and avatar below user messages in sessions.
+- ef5ad52: Drag pinned sessions back to history and keep list spacing stable when pinning or unpinning.
+- 199d657: Size extension status popovers to their content and scroll when they reach the window edge.
+- 5869c01: Reduce layout work while replies stream and keep long messages scrolling with the conversation.
+- 3326249: Open Prompt Studio page links in tickets and other Markdown documents inside the app, with Back returning to the document.
+
 ## 0.52.0
 
 _2026-12-15_

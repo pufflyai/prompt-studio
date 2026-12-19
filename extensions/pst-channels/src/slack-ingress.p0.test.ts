@@ -37,6 +37,12 @@ test("a trusted workspace event carries an exact sender, channel, message and th
   expect(readSlackMessage(root, install)).toMatchObject({ threadTs: root.event.ts, kind: "app_mention" });
 });
 
+test("a reply also sent to the channel keeps its thread and only the sender's own text", () => {
+  const event = { ...input.event, subtype: "thread_broadcast", root: { text: "quoted update" } };
+  expect(readSlackMessage({ ...input, event }, install)).toEqual(readSlackMessage(input, install));
+  expect(readSlackMessage({ ...input, event: { ...event, thread_ts: undefined } }, install)).toBeUndefined();
+});
+
 test("wrong installation, connected workspaces and bot or edit events cannot dispatch", () => {
   for (const body of [
     { ...input, team_id: "T234" },

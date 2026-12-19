@@ -1,4 +1,4 @@
-import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { type ExtensionContextBase, type SessionSubmissionReceipt, splitHistoryTurns } from "@pstdio/sdk/extensions";
 import {
   checkpointReader,
   previewIdentity,
@@ -37,14 +37,69 @@ function conversationAnswer(
   receipt: SessionSubmissionReceipt,
   routine: boolean,
 ) {
+  if (!receipt.assistantMessageIds.length) return undefined;
   const indices: number[] = [];
   for (const id of receipt.assistantMessageIds) {
     const index = assistant.get(id);
     if (index === undefined) return undefined;
     indices.push(index);
   }
-  for (const index of indices.sort((a, b) => b - a)) {
-    const message = messages[index];
+  return finalAnswer(
+    indices.sort((a, b) => b - a).map((index) => messages[index]),
+    routine,
+  );
+}
+
+// The host appends waiting prompts to the transcript. Only a delivered prompt
+// starts a new turn and completes the previous one.
+export function conversationTurns(
+  messages: Conversation["messages"],
+  session: Pick<Conversation["session"], "id" | "status">,
+) {
+  const prefix = `queued-prompt-${session.id}-`;
+  const turns = splitHistoryTurns(messages);
+  const started = turns.filter(([user]) => !user.id.startsWith(prefix));
+  const active = session.status === "queued" && turns.length > started.length ? undefined : started.at(-1);
+  const delivered = new Set(started.map(([user]) => user.sender?.requestId ?? user.harnessRequestId));
+  return turns.flatMap<{
+    turn: Conversation["messages"];
+    status: Conversation["session"]["status"];
+    queuedId?: string;
+  }>((turn) => {
+    const [user] = turn;
+    if (user.role !== "user" || user.sender?.type === "session") return [];
+    if (!user.id.startsWith(prefix))
+      return [
+        {
+          turn,
+          status: turn === active ? session.status : "completed",
+        },
+      ];
+    const queuedId = user.sender?.requestId ?? `${session.id}:${user.id.slice(prefix.length)}`;
+    return delivered.has(queuedId) ? [] : [{ turn, status: "queued", queuedId }];
+  });
+}
+
+// Native history recovery can replace message IDs while retaining the host request ID.
+function recoveredAnswer(
+  { messages }: Pick<Conversation, "messages">,
+  requestId: string,
+  assistantMessageIds: string[] = [],
+) {
+  const turn = splitHistoryTurns(messages).find(
+    ([message]) => message.role === "user" && (message.sender?.requestId ?? message.harnessRequestId) === requestId,
+  );
+  if (!turn) return null;
+  // A partial receipt prefix may only contain progress. Wait for the final message.
+  const last = turn.filter((message) => message.role === "assistant").at(-1);
+  if (!last || assistantMessageIds.slice(0, -1).includes(last.id)) return null;
+  return finalAnswer(turn.reverse()) ?? null;
+}
+
+export function finalAnswer(newestFirst: Conversation["messages"], routine = false) {
+  for (const message of newestFirst) {
+    if (message.role === "tool") return null;
+    if (message.role !== "assistant") continue;
     let afterTool = message.parts.length;
     while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
     const parts = message.parts
@@ -65,7 +120,7 @@ function conversationAnswer(
 }
 
 // A cold or unavailable provider must not block other rows on the page.
-async function activityConversation<T>(read: Promise<T>, timeoutMs: number) {
+export async function activityConversation<T>(read: Promise<T>, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -119,7 +174,16 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     const structured = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
     let answer = structured ?? null;
     if (routine && answer) answer = visibleRoutineReply(answer);
-    if (structured === undefined && !routine && run.triggerKind !== "scheduled") {
+    if (structured === undefined && conversation && run.triggerKind === "manual") {
+      answer = recoveredAnswer(conversation, receipt.requestId, receipt.assistantMessageIds);
+    }
+    if (
+      structured === undefined &&
+      !answer &&
+      receipt.assistantMessageIds.length &&
+      !routine &&
+      run.triggerKind !== "scheduled"
+    ) {
       answer = provisionalReply(identity) ?? (await history(receipt).catch(() => null));
     }
     if (identity && (structured !== undefined || answer)) {
@@ -128,8 +192,30 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     }
     return answer;
   }
-  return async (receipt: SessionSubmissionReceipt, run: AgentRun, session: Session | undefined, defer = false) => {
-    if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
+  async function withoutReceipt(run: AgentRun, session: Session | undefined, defer: boolean) {
+    if (!session) return null;
+    if (run.triggerKind === "routine") return run.routineReply ?? null;
+    if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
+    if (!run.requestId || !run.sessionId || run.triggerKind !== "manual") return null;
+    if (defer) return undefined;
+    const conversation = await readConversation(run.sessionId, session.updatedAt, false);
+    if (!conversation) return null;
+    const turns = conversationTurns(conversation.messages, { id: run.sessionId, status: session.status });
+    const completed = turns.find(
+      ({ turn: [user], status }) =>
+        status === "completed" && (user.sender?.requestId ?? user.harnessRequestId) === run.requestId,
+    );
+    return completed ? (finalAnswer(completed.turn.reverse()) ?? null) : null;
+  }
+  return async (
+    receipt: SessionSubmissionReceipt | null,
+    run: AgentRun,
+    session: Session | undefined,
+    defer = false,
+  ) => {
+    if (!receipt) return withoutReceipt(run, session, defer);
+    if (receipt.status !== "completed") return null;
+    if (!receipt.assistantMessageIds.length && run.triggerKind !== "manual") return null;
     const preview = run.triggerKind === "routine" ? run.routineReply : run.scheduledReply;
     if (preview) return preview;
     const identity = previewIdentity(ctx, run, receipt, session);
@@ -234,11 +320,4 @@ export function activityActions(ctx: ExtensionContextBase) {
     sessionActions.set(id, reading);
     return reading;
   };
-}
-
-export function savedAnswer(run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) {
-  if (!sessionAvailable || receipt) return null;
-  if (run.triggerKind === "routine") return run.routineReply ?? null;
-  if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
-  return null;
 }

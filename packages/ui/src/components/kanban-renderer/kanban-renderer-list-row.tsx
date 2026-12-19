@@ -82,6 +82,9 @@ const buildListRowItem = (item: KanbanRendererListItem, hasChildren: boolean): L
     <Icon
       data-testid={item.isGroup ? "list-status-icon" : "row-status-icon"}
       as={item.statusIcon}
+      role={item.statusLabel ? "img" : undefined}
+      aria-label={item.statusLabel}
+      aria-hidden={!item.statusLabel}
       boxSize="1rem"
       colorPalette={item.statusColorPalette ?? item.countColorPalette ?? "gray"}
       color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.solid" : "fg.muted")}

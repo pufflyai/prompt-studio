@@ -152,7 +152,6 @@ test("session resources use their panel menu and toggle from its opener", async 
   await opener.click();
   const menu = preview.getByRole("region", { name: "Side right menu", exact: true });
   await expect(menu.getByRole("option", { name: "Relationship test", exact: true })).toBeVisible();
-  await test.info().attach("Session resources panel menu", { body: await page.screenshot(), contentType: "image/png" });
   await opener.click();
   await expect(menu).not.toBeVisible();
   await opener.click();

@@ -1,5 +1,14 @@
 # @pstdio/desktop
 
+## 0.53.0
+
+_2026-12-18_
+
+### Patch Changes
+
+- 355a010: Desktop notifications start on and silent for questions, approvals and completed or failed agent sessions. Choose Never in notification settings to turn them off. Allow individual extensions to request alerts for their own resources with `ctx.notifications.desktop`.
+- 17aa2b7: Open `pst://` resource links from chat or another app. The desktop app switches to the linked project, even when starting up.
+
 ## 0.52.0
 
 _2026-12-15_

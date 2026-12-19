@@ -25,9 +25,10 @@ import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../../shell/keybindings/shortcut-hint";
 import { ActivityDot } from "../../shell/resource-changes/activity-dot";
 import { resourceChangesFor } from "../../shell/resource-changes/change-store";
-import { WorkbenchIcon } from "../../shell/shared/icon";
+import { externalLinkIcon, WorkbenchIcon } from "../../shell/shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
 import { createTreeCopyLinkAction } from "./tree-copy-link";
+import { reuseTreeListRow, trackTreeListRow } from "./tree-list-node-reuse";
 import { mergeTreeResourceMenu } from "./tree-resource-menu";
 import { treeTabTarget } from "./tree-tab-drop";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
@@ -36,6 +37,7 @@ interface TreeNodeRenderContext {
   workbench: WorkbenchCore;
   resource?: ResourceRef;
   sectionSource?: { resource?: ResourceRef };
+  sectionId?: string;
   isSidenav?: boolean;
   /** Row and section actions give way to keyboard hints while shortcut mode or its preview shows them. */
   shortcutHints?: boolean;
@@ -119,6 +121,18 @@ const resolveTreeNodeEndContent = (node: TreeNode, resource: ResourceRef | undef
   }
   return <DiffBubble additions={additions} deletions={deletions} variant="ghost" size="small" />;
 };
+const treeEndContentWithLink = (node: TreeNode, resource: ResourceRef | undefined) => {
+  const content = resolveTreeNodeEndContent(node, resource);
+  const arrow = externalLinkIcon(node.target);
+  if (!arrow || !content) return arrow ?? content;
+  return (
+    <>
+      {content}
+      {arrow}
+    </>
+  );
+};
+
 const toTreeListSectionEmptyNode = (section: TreeViewSection): TreeListNode | undefined => {
   if (!section.emptyState || section.nodes.length > 0) return undefined;
   return {
@@ -145,13 +159,19 @@ const toTreeListNode = (
   node: TreeNode,
   childrenByNodeId: Record<string, TreeNode[]>,
   context: TreeNodeRenderContext,
-) => {
+): TreeListNode => {
+  const children = [...(node.children ?? []), ...(childrenByNodeId[node.id] ?? [])].map((child) =>
+    toTreeListNode(child, childrenByNodeId, context),
+  );
   const navigationIntent = resolveTreeNodeNavigationIntent(node);
   const resource = resolveTreeNodeResource(node);
   const owner = getNavigationTreeNodeSource(node);
   const commandContext = {
     resource: resource ?? (owner ? owner.resource : (context.resource ?? context.sectionSource?.resource)),
   };
+  const reused = reuseTreeListRow(node, context, commandContext.resource, children);
+  if (reused) return reused;
+  const { onCommandError, onRequestParams, remember } = trackTreeListRow(node, context, commandContext.resource);
   const customPath = node.contextMenuPath ?? node.menuPath;
   const resourcePath = resource ? resourceContextMenuPath(resource.type) : undefined;
   // Building a row menu resolves commands, context, and shortcuts. Large trees adapt every row but mount only
@@ -167,8 +187,8 @@ const toTreeListNode = (
       menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
       workbench: context.workbench,
       context: commandContext,
-      onCommandError: context.onCommandError,
-      onRequestParams: context.onRequestParams,
+      onCommandError,
+      onRequestParams,
     });
     menuItems = resource
       ? mergeTreeResourceMenu({
@@ -176,8 +196,8 @@ const toTreeListNode = (
           resource,
           actions: node.contextMenuActions,
           treeItems: treeActions,
-          onRequestParams: context.onRequestParams,
-          onCommandError: context.onCommandError,
+          onRequestParams,
+          onCommandError,
         })
       : treeActions;
     return menuItems;
@@ -191,8 +211,8 @@ const toTreeListNode = (
       actions: node.actions,
       workbench: context.workbench,
       context: commandContext,
-      onCommandError: context.onCommandError,
-      onRequestParams: context.onRequestParams,
+      onCommandError,
+      onRequestParams,
     });
     const sideTarget = resolveSideTarget(context.workbench, node.target);
     const openInSide: TreeListActionMenuItem[] = sideTarget
@@ -237,11 +257,11 @@ const toTreeListNode = (
       actions: context.shortcutHints ? undefined : node.actions,
       workbench: context.workbench,
       context: commandContext,
-      onCommandError: context.onCommandError,
-      onRequestParams: context.onRequestParams,
+      onCommandError,
+      onRequestParams,
     }),
     get endContent() {
-      const original = resolveTreeNodeEndContent(node, resource);
+      const original = treeEndContentWithLink(node, resource);
       const existing =
         resource && resourceChangesFor(context.workbench)?.tracks(resource) ? (
           <>
@@ -275,11 +295,9 @@ const toTreeListNode = (
     collapsible: node.collapsible,
     isNavigable: Boolean(navigationIntent),
     navigationIntent,
-    children: [...(node.children ?? []), ...(childrenByNodeId[node.id] ?? [])].map((child) =>
-      toTreeListNode(child, childrenByNodeId, context),
-    ),
+    children,
   } as TreeListNode;
-  return treeNode;
+  return remember(treeNode);
 };
 export const toTreeListSection = (
   section: TreeViewSection,
@@ -289,6 +307,7 @@ export const toTreeListSection = (
   const sectionContext = {
     ...context,
     sectionSource: getNavigationTreeSectionSource(section),
+    sectionId: section.id,
     onRequestParams: (request: TreeActionParamsRequest) =>
       context.onRequestParams?.({ ...request, sectionId: section.id }),
   };

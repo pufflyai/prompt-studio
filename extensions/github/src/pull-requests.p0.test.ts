@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { parseRun } from "./identity";
 import { importPullRequest, parsePullRequest, readPullRequests } from "./pull-requests";
 
 test("PR identity includes host and repository and ignores URL decorations", () => {
@@ -12,6 +13,8 @@ test("PR identity includes host and repository and ignores URL decorations", () 
   expect(parsePullRequest("https://github.com/acme/other/pull/12")?.id).not.toBe(
     parsePullRequest("https://github.com/acme/tools/pull/12")?.id,
   );
+  expect(parsePullRequest("https://github.com/acme/tools/pull/2147483648")).toBeNull();
+  expect(parseRun("https://github.com/acme/tools/actions/runs/2147483648")?.number).toBe(2147483648);
   expect(parsePullRequest("https://github.com/acme/tools/issues/12")).toBeNull();
   expect(parsePullRequest("http://github.com/Acme/Tools/pull/0012")?.id).toBe("https://github.com/acme/tools/pull/12");
 });

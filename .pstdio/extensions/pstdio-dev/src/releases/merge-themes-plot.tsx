@@ -1,5 +1,6 @@
 import { HStack, Text } from "@chakra-ui/react";
-import { AlertMessage, EmptyState, psTheme } from "@pstdio/ui";
+import { AlertMessage, EmptyState } from "@pstdio/ui";
+import { chartColor, chartPalette } from "@pstdio/ui/charts";
 import { barY, defineChart, stack } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -22,9 +23,9 @@ interface MergeThemesPlotProps {
   kind?: "merges" | "bug-failures";
 }
 
-const colors = ["blue.500", "purple.500", "teal.500", "orange.500", "pink.500"];
-const unclassified = { id: "unclassified", label: "Unclassified", color: "fg.subtle" };
-const validation = { id: "validation", label: "Validation or delivery only", color: "pink.500" };
+const colors = chartPalette.slice(0, 5);
+const unclassified = { id: "unclassified", label: "Unclassified", color: chartColor("fg.subtle") };
+const validation = { id: "validation", label: "Validation or delivery only", color: colors[4] };
 const labels = {
   merges: {
     title: "PR merge themes",
@@ -47,7 +48,6 @@ const labels = {
 };
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-const colorVar = (color: string) => (color.startsWith("var(") ? color : psTheme.token.var(`colors.${color}`));
 
 const missingCount = (bucket: PullRequestMergeBucket) =>
   bucket.count - Object.values(bucket.themes ?? {}).reduce((sum, count) => sum + count, 0);
@@ -62,7 +62,7 @@ const themeGroups = (coverage: MergeThemeCoverage, merges: PullRequestMergeBucke
   const themes = coverage.names.map((label, index) => ({
     id: String(index),
     label,
-    color: colors[index] ?? "blue.500",
+    color: colors[index] ?? colors[0],
   }));
   const validationIds = (coverage.validationIndices ?? []).map(String);
   const primary = themes.filter(({ id }) => !validationIds.includes(id));
@@ -70,7 +70,7 @@ const themeGroups = (coverage: MergeThemeCoverage, merges: PullRequestMergeBucke
     .slice(0, validationIds.length ? colors.length - 1 : colors.length)
     .map((theme, index) => ({ ...theme, color: colors[index] }));
   const others = primary.slice(top.length);
-  const other = { id: "other", label: otherLabel, color: "gray.500" };
+  const other = { id: "other", label: otherLabel, color: chartColor("vis.text.secondary") };
   const groups = [...top];
   if (validationIds.length) groups.push(validation);
   if (others.length) groups.push(other);
@@ -158,9 +158,10 @@ export function MergeThemesPlot({ buckets, aggregation, coverage, error, kind = 
         x: "date",
         y: "value",
         z: "id",
+        radius: { end: 2, stack: "outer" },
         layout: stack({ order: visible.map(({ id }) => id) }),
-        fill: ({ color }) => colorVar(color),
-        stroke: psTheme.token.var("colors.bg"),
+        fill: ({ color }) => color,
+        stroke: chartColor("bg"),
         strokeWidth: 1,
         maxThickness: 64,
       }),
@@ -195,7 +196,7 @@ export function MergeThemesPlot({ buckets, aggregation, coverage, error, kind = 
                   ...visible.map(({ id, label, color }) => {
                     const count = countFor(merged, id);
                     const portion = merged.count ? ` · ${percent.format(count / merged.count)}` : "";
-                    return { label, value: `${count.toLocaleString()}${portion}`, color: colorVar(color) };
+                    return { label, value: `${count.toLocaleString()}${portion}`, color };
                   }),
                 ]
               : []),

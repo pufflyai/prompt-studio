@@ -54,6 +54,7 @@ const asMessage = (value: unknown): SlackMessage | undefined => {
     !Number.isSafeInteger(extraFiles) ||
     extraFiles < 0 ||
     (extraFiles + extraFileNames.length > 0 && shared.files.length !== maxSlackFileRefs) ||
+    (message.tooLong !== undefined && message.tooLong !== true) ||
     !validInboundBody(message.text, shared)
   )
     return;

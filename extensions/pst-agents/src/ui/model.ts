@@ -1,5 +1,7 @@
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
 import { agentsChanged } from "../events";
+import { withFreshCursor } from "../query-cursor";
+import type { ActivityTurn } from "./activity-view";
 
 export function mergePage<T extends { id: string }>(fresh: readonly T[], retained: readonly T[]) {
   const ids = new Set(fresh.map((item) => item.id));
@@ -148,29 +150,37 @@ export function createLoader<T>(
   };
 }
 
-export async function readPages<T extends { items: { id: string }[]; nextCursor: string | null }>(
+export function readPages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   read: (cursor?: string) => Promise<T>,
   count: number,
+  previous?: T,
 ) {
-  const first = await read();
-  let items = first.items;
-  let nextCursor = first.nextCursor;
-  for (let page = 1; page < count && nextCursor; page++) {
-    const next = await read(nextCursor);
-    items = mergePage(items, next.items);
-    nextCursor = next.nextCursor;
-  }
-  return { ...first, items, nextCursor };
+  return withFreshCursor(async (restart) => {
+    const retained = restart ? undefined : previous;
+    const first = retained ?? (await read());
+    let { items, nextCursor } = first;
+    for (let page = retained ? count - 1 : 1; page < count && nextCursor; page++) {
+      const next = await read(nextCursor);
+      items = mergePage(items, next.items);
+      nextCursor = next.nextCursor;
+    }
+    return { ...first, items, nextCursor };
+  });
 }
 
 export async function refreshRows<T extends { items: { id: string }[] }>(
   data: T,
   ids: string[],
   read: (ids: string[]) => Promise<T["items"]>,
+  membership?: "sessions",
 ) {
   const updates = new Map<string, T["items"][number]>();
   for (let offset = 0; offset < ids.length; offset += 12) {
     for (const row of await read(ids.slice(offset, offset + 12))) updates.set(row.id, row);
+  }
+  if (membership === "sessions") {
+    const changed = new Set(ids);
+    return { ...data, items: [...updates.values(), ...data.items.filter((row) => !changed.has(row.id))] };
   }
   return { ...data, items: data.items.map((row) => updates.get(row.id) ?? row) };
 }
@@ -183,7 +193,7 @@ export interface ActivityScope {
 export function subscribeAgentData(
   events: WebviewEventsClient,
   refresh: (ids?: string[]) => void,
-  activity: boolean,
+  activity: boolean | "sessions",
   current?: () => ActivityScope[] | undefined,
 ) {
   const stops = [events.subscribe(agentsChanged, () => refresh())];
@@ -191,6 +201,14 @@ export function subscribeAgentData(
   const loaded = () => {
     const items = current?.();
     if (!items || !(pending.sessionId.size || pending.workspaceId.size)) return;
+    // A changed session may have just joined Supervisor or moved up from an older page.
+    // The host checks membership for each ID before returning its messages.
+    if (activity === "sessions") {
+      const ids = [...pending.sessionId];
+      pending.sessionId.clear();
+      if (ids.length) refresh(ids);
+      return;
+    }
     const matches = items.filter(
       (item) =>
         (item.sessionId && pending.sessionId.has(item.sessionId)) ||
@@ -208,10 +226,9 @@ export function subscribeAgentData(
         for (const id of ids) pending[field].add(id);
         loaded();
       });
-    stops.push(
-      watch(viewDataEvents.sessionsChanged, "sessionId"),
-      watch(viewDataEvents.workspacesChanged, "workspaceId"),
-    );
+    stops.push(watch(viewDataEvents.sessionsChanged, "sessionId"));
+    if (activity === "sessions") stops.push(events.subscribe(viewDataEvents.resourceAnchorsChanged, () => refresh()));
+    else stops.push(watch(viewDataEvents.workspacesChanged, "workspaceId"));
   }
   return Object.assign(
     () => {
@@ -262,4 +279,10 @@ export function createReplyLoader<Row extends { id: string }, Answer>(
     }
     return rows.map((row) => replies.get(row)!);
   };
+}
+
+export function mergeActivity(runs: ActivityTurn[], sessions: { turns: ActivityTurn[] }[]) {
+  return [...runs.slice().reverse(), ...sessions.flatMap((session) => session.turns)].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  );
 }

@@ -1,8 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReplyLoader, createTaskSender } from "./model";
+import { createReplyLoader, createTaskSender, mergeActivity } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+
+function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
+  type LinkedPage = Awaited<ReturnType<(typeof client.commands)["ui.activity.sessions"]>>;
+  const linked: ReturnType<typeof usePages<LinkedPage>> = usePages<LinkedPage>(
+    client,
+    async (cursor, ids) => {
+      const page = await client.commands["ui.activity.sessions"]({ agentId, cursor, ids, threadId: queryThread });
+      const previous = linked.snapshot().data;
+      if (previous?.threadId !== queryThread) return page;
+      return {
+        ...page,
+        items: page.items.map((row) => {
+          if (!row.unavailable) return row;
+          const saved = previous?.items.find((item) => item.id === row.id);
+          return saved ? { ...row, turns: saved.turns } : row;
+        }),
+      };
+    },
+    "sessions",
+    queryThread,
+  );
+  return linked;
+}
 
 export function AgentActivity(props: ScreenProps) {
   const { client, agentId, t, pageParams = {} } = props;
@@ -53,6 +76,8 @@ export function AgentActivity(props: ScreenProps) {
     (data) => data.items,
     queryThread,
   );
+  const linked = useLinkedSessions(client, agentId, queryThread);
+  const sessions = linked.data?.threadId === queryThread ? linked.items : [];
   const currentItems = query.data?.threadId === queryThread ? query.items : [];
   const stopSeeking = useLoadThroughReply(restored.reply, {
     ids: restorableIds(query.data, queryThread),
@@ -100,16 +125,25 @@ export function AgentActivity(props: ScreenProps) {
     };
   }, [query.data, queryThread, loadReplies]);
   const currentReplies = replies?.page === query.data ? replies : undefined;
-  const items = visible
-    .map((item) => ({
-      ...item,
-      answer: item.answer ?? replies?.answers.get(item) ?? null,
-    }))
-    .reverse();
+  const runs = visible.map((item) => ({
+    ...item,
+    answer: item.answer ?? replies?.answers.get(item) ?? null,
+  }));
+  const items = mergeActivity(runs, sessions);
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
   );
-  const loadError = query.error ?? currentReplies?.error;
+  const linkedError =
+    linked.error ??
+    (sessions.some((session) => session.unavailable)
+      ? t("agents.unavailableHistory", "Some session messages could not be loaded.")
+      : undefined);
+  const failure = [
+    { error: error?.threadId ? undefined : error?.message, retry: undefined },
+    { error: query.error, retry: query.retry },
+    { error: linkedError, retry: linked.retry },
+    { error: currentReplies?.error, retry: query.retry },
+  ].find((entry) => entry.error);
   const enabled = query.data?.agent.enabled ?? false;
   useDraftGuard(
     Object.values(drafts).some((value) => !!value.trim()) || Object.values(files).some((list) => list.length > 0),
@@ -135,24 +169,23 @@ export function AgentActivity(props: ScreenProps) {
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
       refreshing={query.loading}
-      error={error?.threadId ? loadError : (error?.message ?? loadError)}
+      error={failure?.error}
       replyError={error?.threadId ? error : undefined}
       sentId={sentId}
       name={query.data?.agent.name ?? "Supervisor"}
       drafts={drafts}
       queryThread={queryThread}
-      loading={query.loading && !query.data}
+      loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
       focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
-      end={query.data?.threadId === queryThread ? query.end : undefined}
-      onRetry={
-        error
-          ? undefined
-          : () => {
-              void query.retry();
-            }
+      end={
+        <>
+          {query.data?.threadId === queryThread && query.end}
+          {linked.data?.threadId === queryThread && linked.end}
+        </>
       }
+      onRetry={failure?.retry}
       onDraft={(value, draftKey = "") => {
         setDrafts((current) => ({ ...current, [draftKey]: value }));
       }}
@@ -203,7 +236,9 @@ export function AgentActivity(props: ScreenProps) {
         });
       }}
       onAction={(_actionId, itemId) => {
-        void run(() => client.commands["ui.activity.open"]({ agentId, itemId }));
+        const source = sessions.find((session) => session.turns.some((turn) => turn.id === itemId));
+        if (source) void run(() => client.navigation.open(source.target));
+        else void run(() => client.commands["ui.activity.open"]({ agentId, itemId }));
       }}
     />
   );
