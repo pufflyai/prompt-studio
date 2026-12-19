@@ -1,7 +1,8 @@
 import { extractWWWAuthenticateParams } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { DeclaredExtensionConnection } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
-import { ConnectionInputError, readBoundedBody, validateBaseUrl } from "../extension-connection-transport";
+import { ConnectionInputError, validateBaseUrl } from "../extension-connection-transport";
+import { providerJson } from "./provider-json";
 
 const scopeSchema = z.array(z.string().regex(/^[\x21\x23-\x5B\x5D-\x7E]+$/));
 const restSchema = z.object({
@@ -99,14 +100,6 @@ export const providerRequest = async (fetchFn: typeof fetch, endpoint: URL | str
     return await fetchFn(endpoint, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
   } catch {
     throw new ConnectionInputError("The OAuth provider could not be reached.");
-  }
-};
-
-export const providerJson = async (response: Response) => {
-  try {
-    return JSON.parse(new TextDecoder().decode(await readBoundedBody(response.body))) as unknown;
-  } catch {
-    return null;
   }
 };
 

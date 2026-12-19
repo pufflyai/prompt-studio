@@ -45,6 +45,7 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
       )
         return new Response(null, { status: 400 });
       polls++;
+      if (outcome === "malformed") return new Response("{");
       if (outcome) return Response.json({ error: outcome });
       return Response.json({
         access_token: "private-access",
@@ -66,6 +67,22 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     const service = createExtensionConnectionService({
       connectionsDBService: createExtensionConnectionsDBService(db.db),
       secretStore,
+      fetch: Object.assign(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (String(input) === `${origin}/token` && outcome === "broken_body") {
+            polls++;
+            return new Response(
+              new ReadableStream({
+                pull(controller) {
+                  controller.error(new Error("Connection reset after headers"));
+                },
+              }),
+            );
+          }
+          return fetch(input, init);
+        },
+        { preconnect: fetch.preconnect },
+      ),
       now: () => now,
       getContribution: async () => ({
         id: "example",
@@ -135,6 +152,22 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     now += 901000;
     expect((await status()).status).toBe("disconnected");
     expect(polls).toBe(4);
+    outcome = "broken_body";
+    await start();
+    now += 5000;
+    expect(await status()).toEqual({ status: "authorizing" });
+    expect(polls).toBe(5);
+    outcome = "";
+    now += 9999;
+    expect(await status()).toEqual({ status: "authorizing" });
+    expect(polls).toBe(5);
+    now++;
+    expect(await status()).toMatchObject({ status: "connected" });
+    await service.oauth.disconnect(named);
+    outcome = "malformed";
+    await start();
+    now += 5000;
+    expect(await status()).toEqual({ status: "disconnected", authorizationFailed: true });
     verification = "https://another.example/verify";
     await expect(start()).rejects.toThrow();
     expect(await secretStore.listRefs()).toEqual([]);

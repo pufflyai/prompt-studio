@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ConnectionInputError } from "../extension-connection-transport";
-import { type OAuthProvider, oauthUrl, providerJson, providerRequest, readTokens } from "./provider";
+import { type OAuthProvider, oauthUrl, providerRequest, readTokens } from "./provider";
+import { bodyReadFailure, providerJson } from "./provider-json";
 
 const responseSchema = z.object({
   device_code: z.string().min(1).max(4096),
@@ -49,6 +50,10 @@ export const startDevice = async (
   )
     throw new ConnectionInputError("Invalid device verification URL or code.");
   let interval = code.interval * 1000;
+  const backoff = () => {
+    interval = Math.max(interval, Math.min(interval * 2, 60000));
+    challenge.nextPoll = now() + interval;
+  };
   const challenge = {
     expiresAt: start + Math.min(code.expires_in, 900) * 1000,
     nextPoll: now() + interval,
@@ -59,12 +64,15 @@ export const startDevice = async (
       });
       const answer = await post(provider.tokenEndpoint, body).catch(() => null);
       if (!answer || answer.status >= 500 || answer.status === 429) {
-        await answer?.body?.cancel();
-        interval = Math.max(interval, Math.min(interval * 2, 60000));
-        challenge.nextPoll = now() + interval;
+        await answer?.body?.cancel().catch(() => undefined);
+        backoff();
         return;
       }
       const json = await providerJson(answer);
+      if (json === bodyReadFailure) {
+        backoff();
+        return;
+      }
       const pending = pendingSchema.safeParse(json);
       if (pending.success) {
         if (pending.data.error === "slow_down")
