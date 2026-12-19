@@ -25,14 +25,16 @@ export const createExtensionSourceWatcher = async (
   input: CreateExtensionSourceWatcherInput,
   watchProcess?: ExtensionWatchProcess,
 ) => {
-  if (input.watch || input.includeIgnoredPath)
-    return createLocalWatcher({
+  if (input.watch || input.includeIgnoredPath) {
+    const watcher = await createLocalWatcher({
       ...input,
       onSourceChanged: async (path, change) => {
         await input.onSourceChanged(path, change);
         await input.afterSourceChanged?.(path);
       },
     });
+    return { ...watcher, adopt: (path: string) => watcher.refresh(path) };
+  }
   const id = crypto.randomUUID();
   let disposed = false;
   let registered = false;
@@ -42,6 +44,10 @@ export const createExtensionSourceWatcher = async (
   // Runtime acceptance intentionally retains A after an observed frontend edit B.
   // Worker replacement must not keep promoting that same B as a new live edit.
   const observedHashes = new Map<string, string | undefined>();
+  // Project attachment can repeat without changing the accepted runtime.
+  // Keep that baseline separate from the most recent watched frontend edit.
+  const acceptedHashes = new Map<string, string | undefined>();
+  const adoptions = new Map<string, symbol>();
   let attaching: Promise<void> | undefined;
   const updateFrontend = async (path: string, origin: Change["origin"]) => {
     const refresh = origin === "attachment" ? (input.onSourceAttached ?? input.onSourceChanged) : input.onSourceChanged;
@@ -150,9 +156,15 @@ export const createExtensionSourceWatcher = async (
     for (const path of observedHashes.keys())
       if (!paths.has(path)) {
         observedHashes.delete(path);
+        acceptedHashes.delete(path);
+        adoptions.delete(path);
         attachments.delete(path);
       }
-    for (const path of paths) if (!observedHashes.has(path)) observedHashes.set(path, undefined);
+    for (const row of rows) {
+      if (observedHashes.has(row.source_path)) continue;
+      observedHashes.set(row.source_path, undefined);
+      acceptedHashes.set(row.source_path, row.source_hash ?? undefined);
+    }
     const update: WatchUpdate = { id, kind: "sources", rows, ...refresh };
     if (watchProcess) await watchProcess.run({ task: "watch.update", input: update }, signal);
     else await runExtensionPreparation("watch.update", update, { priority: "background", signal });
@@ -165,6 +177,8 @@ export const createExtensionSourceWatcher = async (
     disposed = true;
     attachments.clear();
     observedHashes.clear();
+    acceptedHashes.clear();
+    adoptions.clear();
     unsubscribe();
     await refreshOwner.dispose();
     await Promise.allSettled([...running.values()].map((change) => change.work));
@@ -172,10 +186,25 @@ export const createExtensionSourceWatcher = async (
   }
   return {
     refresh,
+    // The runtime adopted the accepted bytes and builds their views. A watch event that reports
+    // the same hash, such as an upgrade written into a watched folder, only reconciles like a repeat.
+    adopt: async (path: string) => {
+      // Two upgrades can finish reading the accepted revision out of order.
+      const adoption = Symbol();
+      if (observedHashes.has(path)) adoptions.set(path, adoption);
+      const hash = (await readAcceptedRevision(path))?.sourceHash;
+      if (hash && adoptions.get(path) === adoption) {
+        if (acceptedHashes.get(path) !== hash || observedHashes.get(path) === undefined) observedHashes.set(path, hash);
+        acceptedHashes.set(path, hash);
+      }
+      await refresh(path);
+    },
     dispose: async () => {
       disposed = true;
       attachments.clear();
       observedHashes.clear();
+      acceptedHashes.clear();
+      adoptions.clear();
       unsubscribe();
       await refreshOwner.dispose();
       await Promise.allSettled(

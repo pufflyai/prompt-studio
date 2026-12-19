@@ -110,7 +110,7 @@ const runtimeInput = (f: Awaited<ReturnType<typeof createFixture>>) => ({
   projectRuntimeCatalog: { invalidate: () => {}, readPublishedSnapshot: () => null, loadingHealth: () => [] } as never,
   provisionWorkspacesUsingSource: async () => {},
   createRootWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),
-  createSourceWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),
+  createSourceWatcher: async () => ({ adopt: async () => {}, dispose: () => {}, refresh: async () => {} }),
 });
 
 test("restored metadata stays inactive until a project enables candidate inspection", async () => {
@@ -208,7 +208,7 @@ test("disabling the last project retires a running candidate through real instan
         await input.onSourceChanged(path);
         await input.afterSourceChanged?.(path);
       };
-      return { dispose: () => {}, refresh: async () => {} };
+      return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
     },
   });
   try {
@@ -355,7 +355,7 @@ test("restoration clears rejected source feedback without a runtime event bus", 
       changed = async () => {
         await input.afterSourceChanged?.(f.sourcePath);
       };
-      return { dispose: () => {}, refresh: async () => {} };
+      return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
     },
   });
   try {

@@ -13,6 +13,10 @@ export type ProjectState = {
   /** Revision the current snapshot was built from; differing from revision means dirty. */
   loadedRevision: number;
   dirtyReason: RuntimeInvalidationReason | null;
+  /** When the latest invalidation arrived; a reload during a burst waits for this to go quiet. */
+  invalidatedAt: number;
+  /** An invalidation arrived while a load was pending, so the next load waits for quiet. */
+  invalidatedDuringLoad: boolean;
   current: ProjectExtensionRuntimeSnapshot | null;
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
@@ -37,6 +41,8 @@ const createProjectState = (): ProjectState => ({
   loadedEnablementRevision: -1,
   loadedRevision: -1,
   dirtyReason: null,
+  invalidatedAt: Number.NEGATIVE_INFINITY,
+  invalidatedDuringLoad: false,
   current: null,
   staleView: null,
   loading: null,
@@ -61,6 +67,33 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
     state.enablementRevision += 1;
   state.staleView = null;
   state.dirtyReason = reason;
+  const now = performance.now();
+  // Synchronous changes can join a pending load before its revision is
+  // captured. An isolated change after the quiet period starts a new burst.
+  if (state.loading) state.invalidatedDuringLoad = true;
+  else if (now - state.invalidatedAt >= RUNTIME_RELOAD_QUIET_MS) state.invalidatedDuringLoad = false;
+  state.invalidatedAt = now;
+};
+
+// Upgrading several extensions together sends a burst of invalidations, and each wakes readers that
+// would start their own full reload. When invalidations arrive while a load is pending, the next
+// load waits until they stop for a moment, so the rest of the burst produces one more reload. An
+// isolated change and a first load start at once; the bound keeps a steady stream of invalidations
+// from starving readers.
+const RUNTIME_RELOAD_QUIET_MS = 250;
+const RUNTIME_RELOAD_MAX_WAIT_MS = 2_000;
+
+export const waitForQuietInvalidations = async (state: ProjectState) => {
+  if (state.current && state.invalidatedDuringLoad) {
+    const deadline = performance.now() + RUNTIME_RELOAD_MAX_WAIT_MS;
+    for (;;) {
+      const wait = Math.min(state.invalidatedAt + RUNTIME_RELOAD_QUIET_MS, deadline) - performance.now();
+      if (wait <= 0) break;
+      await Bun.sleep(wait);
+    }
+  }
+  // The load starts at the newest revision, so it covers every invalidation that arrived so far.
+  state.invalidatedDuringLoad = false;
 };
 
 export const invalidateProjectRuntime = (
