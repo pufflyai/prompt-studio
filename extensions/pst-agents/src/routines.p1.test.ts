@@ -7,7 +7,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
-import { wakeAgent } from "./runs";
+import { AgentBusy, wakeAgent } from "./runs";
 
 async function fixture() {
   const f = await routineFixture();
@@ -411,4 +411,38 @@ test("routine conversations stay separate and rotate when approved instructions 
   expect(switched).not.toBe(changed);
   f.ctx.sessions.get = async (id) => ({ ...(await get(id))!, archived: true });
   expect(await check(f.routine.id, 5)).not.toBe(switched);
+});
+
+test("overlapping manual starts cannot invalidate an earlier workspace admission", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  const create = f.ctx.workspaces.create;
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  f.ctx.workspaces.create = async (input) => {
+    entered.resolve();
+    await resume.promise;
+    return create(input);
+  };
+  const first = wakeAgent(f.ctx, { agentId, key: "a", prompt: "A" });
+  await entered.promise;
+  const second = wakeAgent(f.ctx, { agentId, key: "b", prompt: "B" });
+  await Bun.sleep(20);
+  resume.resolve();
+  expect((await Promise.all([first, second])).map((run) => run.status)).toEqual(["submitted", "submitted"]);
+  expect(f.inputs.map((input) => input.prompt).sort()).toEqual(["A", "B"]);
+});
+
+test("finishing a reply on B keeps a routine waiting for earlier work on A", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  await wakeAgent(f.ctx, { agentId, key: "a", prompt: "A" });
+  const b = await wakeAgent(f.ctx, { agentId, key: "b", prompt: "B" });
+  const reply = await wakeAgent(f.ctx, { agentId, key: "reply", prompt: "More", threadId: b.id });
+  f.receipts.get(b.admissionKey!)!.status = "completed";
+  f.receipts.get(reply.admissionKey!)!.status = "completed";
+  await expect(
+    dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true }),
+  ).rejects.toBeInstanceOf(AgentBusy);
+  expect(f.inputs).toHaveLength(3);
 });

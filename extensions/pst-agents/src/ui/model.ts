@@ -65,6 +65,11 @@ export function createTaskSender<T extends { requestId?: string; status?: string
   };
 }
 
+export function errorMessage(cause: unknown) {
+  if (cause instanceof Error) return cause.message.trim() || cause.name || "Error";
+  return String(cause).trim() || "Error";
+}
+
 export function createLoader<T>(
   read: () => Promise<T>,
   subscribe: (
@@ -94,7 +99,11 @@ export function createLoader<T>(
       if (current(request)) state = { data, loading: false };
     } catch (error) {
       if (current(request))
-        state = { ...state, error: error instanceof Error ? error.message : String(error), loading: false };
+        state = {
+          ...state,
+          error: errorMessage(error),
+          loading: false,
+        };
     }
     if (current(request)) {
       publish();

@@ -530,3 +530,16 @@ test("linked Activity picks up an older session when a new message arrives and d
   expect(selected).toBeUndefined();
   stop();
 });
+
+test("failed Activity reads keep an error visible even without a message", async () => {
+  const loader = createLoader(
+    async () => {
+      throw new Error();
+    },
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  expect(loader.get().error).toBeTruthy();
+  stop();
+});

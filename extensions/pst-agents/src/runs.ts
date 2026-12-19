@@ -49,6 +49,7 @@ import {
   AgentBusy,
   checkActiveRun,
   checkCompetingRun,
+  checkPendingReply,
   markUnconfirmedReply,
   matchesThread,
   replyTarget,
@@ -172,18 +173,13 @@ async function inspectRun(
   thread?: AgentRun,
 ): Promise<AvailabilityStep> {
   const pending = admissions.get(flightId(ctx.projectId, saved.id));
-  if (pending && !matchesThread(saved, thread)) {
-    if (!manual) throw new AgentBusy("This agent is starting a request.");
-    return { next: saved.previousRunId ?? null, overlapped: saved };
-  }
+  // Publishing a second intent changes the agent revision. Wait for the host
+  // to accept the first one, without waiting for its conversation to finish.
+  if (pending && !manual) throw new AgentBusy("This agent is starting a request.");
   if (pending) await pending;
   const { run, receipt } = await refreshForAvailability(ctx, saved);
-  if (run.requestStatus === "completed") {
-    // Earlier turns of the same thread finished first. An overlapped thread may still run.
-    const previous = run.previousRunId ? (await loadRun(ctx.storage, run.previousRunId))?.run : undefined;
-    return { next: previous && (previous.threadId ?? previous.id) !== (run.threadId ?? run.id) ? previous.id : null };
-  }
-  // A refused or cancelled tail does not prove that earlier turns finished.
+  if (manual && !receipt && run.status === "uncertain" && !run.requestId) checkPendingReply(run);
+  // A completed reply can still have an unfinished predecessor in another thread.
   if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
     return { next: run.previousRunId ?? null };
   }
