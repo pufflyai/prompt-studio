@@ -1,8 +1,10 @@
+import { Button, Flex } from "@chakra-ui/react";
 import { AttachedMenu, ResizableSplitLayout } from "@pstdio/ui";
 import { type ReactNode, useContext } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchMenuHeaderLayout } from "../header/menu-header-layout";
+import { WorkbenchIcon } from "../shared/icon";
 import { ViewActivityContext } from "../shared/view-activity-context";
 import { useFloatingMenu, WorkbenchMenuHeaderProvider } from "./floating-menu-context";
 import { WorkbenchPanelMenuSlot } from "./panel-menu-hosts";
@@ -24,10 +26,13 @@ const WorkbenchPanelMenu = ({ view }: { view: WorkbenchPanelMenuView }) => {
 const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuView; children: ReactNode }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, view, children } = props;
+  const singlePane = view.collapsed ? "content" : "panel";
   return (
     <ResizableSplitLayout
       minH="0"
       minW="0"
+      layout={view.singlePane ? singlePane : "split"}
+      resizable={!view.singlePane}
       resizableSide={view.side}
       resizablePanel={<WorkbenchPanelMenu view={view} />}
       contentPanel={children}
@@ -50,9 +55,27 @@ const WorkbenchPanelMenuContents = (props: {
   children: ReactNode;
 }) => {
   const { workbench, panel, children } = props;
-  const [left, right, bottom] = useWorkbenchPanelMenus(workbench, panel);
+  const floating = useFloatingMenu();
+  const { t: translate } = useWorkbenchTranslation();
+  const [left, right, bottom] = useWorkbenchPanelMenus(workbench, panel, (view) => {
+    if (!view.collapsed) view.onCollapsedChange(true);
+    if (view.placementId && floating.ids.includes(view.placementId)) floating.setOpen(view.placementId, false);
+  });
+  // This action belongs to the document. At phone widths the trailing
+  // toolbar controls can be clipped by the breadcrumb or moved into overflow.
+  const files = [left, right, bottom].find((view) => view?.singlePane && view.collapsed && view.selectedFile);
+  const treeId = files?.placementId;
+  const navigation =
+    files && treeId ? (
+      <Flex bg="bg" borderBottomWidth="1px" borderColor="border.subtle" px="xs" py="2xs" minW="0">
+        <Button size="2xs" variant="ghost" onClick={() => floating.setOpen(treeId, true)}>
+          <WorkbenchIcon name="ArrowLeft" size={12} />
+          {translate("backToMode", { name: files.title })}
+        </Button>
+      </Flex>
+    ) : null;
   return (
-    <WorkbenchMenuHeaderLayout workbench={workbench} panel={panel}>
+    <WorkbenchMenuHeaderLayout workbench={workbench} panel={panel} navigation={navigation}>
       <MenuSplit workbench={workbench} view={left!}>
         <MenuSplit workbench={workbench} view={right!}>
           <MenuSplit workbench={workbench} view={bottom!}>

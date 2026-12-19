@@ -5,7 +5,7 @@ import { createWorkbench } from "../../../model/index";
 import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
 
 interface MenuWorkbenchOptions {
-  closed?: readonly ("left" | "right")[];
+  open?: readonly ("left" | "right")[];
   both?: boolean;
   menuMinPx?: number;
   tall?: boolean;
@@ -60,9 +60,9 @@ const createMenuWorkbench = (options: MenuWorkbenchOptions) => {
     main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
   });
   workbench.pageLocations.switchProject("menu-stories");
-  for (const side of options.closed ?? []) {
+  for (const side of options.open ?? []) {
     const menu = workbench.layout.getLayout().regions[`main-${side}-menu`].widgets[0];
-    workbench.panelMenuState.setOpen(`panel-menu:${menu.widgetId}`, false);
+    workbench.panelMenuState.setOpen(`panel-menu:${menu.widgetId}`, true);
   }
   return workbench;
 };
@@ -91,33 +91,35 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const ReopenAttached: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--reopen-attached",
-  args: { width: 700, menus: { closed: ["right"] } },
+  args: { width: 700, menus: {} },
 };
 export const FloatingWhenNarrow: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--floating-when-narrow",
-  args: { width: 500, menus: { closed: ["right"], activity: true } },
+  args: { width: 500, menus: { activity: true } },
 };
 export const FloatingEmbeddedContent: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--floating-embedded-content",
-  args: { width: 500, menus: { closed: ["right"], embedded: true } },
+  args: { width: 500, menus: { embedded: true } },
 };
 export const FloatingTallContent: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--floating-tall-content",
-  args: { width: 500, menus: { closed: ["right"], tall: true, activity: true } },
+  args: { width: 500, menus: { tall: true, activity: true } },
 };
 export const BothMenusAttached: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--both-menus-attached",
-  args: { width: 700, menus: { both: true } },
+  description: "Reduce the width below 580 px, then widen the panel. Use the menu buttons to reopen each inspector.",
+  controls: { width: { type: "number", min: 360, max: 1000, step: 20 } },
+  args: { width: 700, menus: { both: true, open: ["left", "right"] } },
 };
 export const OneMenuFits: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--one-menu-fits",
-  args: { width: 650, menus: { both: true, menuMinPx: 300 } },
+  args: { width: 650, menus: { both: true, open: ["left", "right"], menuMinPx: 300 } },
 };
 export const FloatingPeekKeepsAttachedMenu: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--floating-peek-keeps-attached-menu",
-  args: { width: 650, menus: { both: true, closed: ["left"], menuMinPx: 300 } },
+  args: { width: 650, menus: { both: true, open: ["right"], menuMinPx: 300 } },
 };
 export const FloatingPeekKeepsOpenPreference: Story = {
   id: "pstdio-workbench-reference-core-api-panel-menus--floating-peek-keeps-open-preference",
-  args: { width: 240, menus: {} },
+  args: { width: 240, menus: { open: ["right"] } },
 };

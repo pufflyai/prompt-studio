@@ -13,6 +13,7 @@ export const WorkbenchMenuHeaderLayout = (props: {
   workbench: WorkbenchCore;
   panel: WorkbenchPanelRegion;
   children: ReactNode;
+  navigation?: ReactNode;
 }) => {
   const { workbench, panel, children } = props;
   const owner = useWorkbenchActivePanel(workbench, panel);
@@ -34,7 +35,18 @@ export const WorkbenchMenuHeaderLayout = (props: {
       {!menu.page ? (
         <WorkbenchContentHeader workbench={workbench} panel={panel} compact={menu.compact} dockDrag={handlers} />
       ) : null}
-      <Box ref={menu.bounds} data-workbench-menu-bounds={panel} flex="1" minH="0" minW="0" overflow="hidden">
+      <Box
+        ref={menu.bounds}
+        data-workbench-menu-bounds={panel}
+        flex="1"
+        minH="0"
+        minW="0"
+        overflow="hidden"
+        display={props.navigation ? "grid" : undefined}
+        gridTemplateRows={props.navigation ? "auto minmax(0, 1fr)" : undefined}
+        gridTemplateColumns={props.navigation ? "minmax(0, 1fr)" : undefined}
+      >
+        {props.navigation}
         {children}
       </Box>
       {dragging

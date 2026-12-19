@@ -24,7 +24,8 @@ export const captureViewerMenuHosts = (core: WorkbenchCore, source?: WorkbenchWi
   const previous = source
     ? companions(core, source).map((menu) => ({
         ...menu,
-        open: core.panelMenuState.isOpen(`panel-menu:${menu.placement.widgetId}`),
+        // An unset preference lets the destination use its own default, including the Files tree.
+        open: core.panelMenuState.store.getState().openByMenuId[`panel-menu:${menu.placement.widgetId}`],
       }))
     : [];
   return (destination?: WorkbenchWidgetPlacement) => {

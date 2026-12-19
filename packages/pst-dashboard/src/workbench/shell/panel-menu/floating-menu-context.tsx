@@ -65,11 +65,23 @@ export const WorkbenchMenuHeaderProvider = (props: {
       return next.length === current.length && next.every((value, index) => value === current[index]) ? current : next;
     });
   const ownerId = owner?.widgetId;
+  const selectedFile = owner?.resource?.metadata?.workspaceFilePath;
   useEffect(() => {
     void ownerId;
+    void selectedFile;
     void compact;
     setIds([]);
-  }, [ownerId, compact]);
+  }, [ownerId, compact, selectedFile]);
+  useEffect(() => {
+    if (!selectedFile || !ids.length) return;
+    // Reopening the current document does not change the page or file path.
+    const subscription = workbench.navigation.onDidOpenTarget((target) => {
+      if (target.kind !== "viewer" && target.kind !== "page") return;
+      if (target.resource?.id === owner?.resource?.id && target.resource?.metadata?.workspaceFilePath === selectedFile)
+        setIds([]);
+    });
+    return () => subscription.dispose();
+  }, [workbench, ids, owner, selectedFile]);
   useLayoutEffect(() => {
     const content = bounds.current;
     if (!content) return;
