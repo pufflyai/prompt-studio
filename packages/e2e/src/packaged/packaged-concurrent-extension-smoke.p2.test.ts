@@ -79,7 +79,7 @@ const exerciseSharedExtension = async () => {
   const instances: Array<{ projectId: string; instanceId: string }> = [];
   for (const project of projects) {
     expect(project.extension_warnings ?? []).toEqual([]);
-    const response = await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions`, {
+    const response = await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions?installedOnly=true`, {
       headers: runtimeAuthorization(host.descriptor),
     });
     expect(response.status).toBe(200);
@@ -136,7 +136,7 @@ test(
 );
 
 test(
-  "a compiled host validates two independent installs before either evaluation is released",
+  "a compiled host upgrades both installs with the available workers after its executable changes",
   async () => {
     const root = mkdtempSync(join(tmpdir(), "packaged-install-pool-"));
     const repo = join(root, "project");
@@ -193,8 +193,11 @@ test(
     expect(created.status).toBe(201);
     const project = (await created.json()) as { id: string };
     const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
-    const initial = await fetch(path, { headers });
+    const inventoryUrl = `${path}?installedOnly=true`;
+    const initial = await fetch(inventoryUrl, { headers });
     expect(initial.status).toBe(200);
+    const { upgradeConcurrency } = (await initial.json()) as { upgradeConcurrency: number };
+    expect(upgradeConcurrency).toBeGreaterThanOrEqual(1);
     const install = (index: number, force: boolean) =>
       fetch(`${path}/install`, {
         method: "POST",
@@ -222,17 +225,27 @@ test(
       );
       installs.push(install(index, true));
     }
-    // Both native worker evaluations must enter while neither can complete.
-    // The existing whole-test allowance owns failure; this is not a speed budget.
-    await Promise.all(entered.map((entry) => entry.promise));
+    // A one-worker host cannot admit the other evaluation until the first is released.
+    // Surface an early install failure immediately instead of waiting for a gate it never reaches.
+    const evaluations = entered.map((entry, index) =>
+      Promise.race([
+        entry.promise,
+        installs[index]!.then((response) => {
+          throw new Error(`Install ${index} returned HTTP ${response.status} before evaluation`);
+        }),
+      ]),
+    );
+    if (upgradeConcurrency === 1) await Promise.race(evaluations);
+    else await Promise.all(evaluations);
     const ready = await fetch(`${host.baseUrl}/runtime/ready`, { headers });
     expect(ready.status).toBe(200);
     release.resolve();
+    await Promise.all(evaluations);
     for (const response of await Promise.all(installs)) {
       expect(response.status).toBe(201);
       await response.json();
     }
-    const inventory = await fetch(path, { headers });
+    const inventory = await fetch(inventoryUrl, { headers });
     expect(inventory.status).toBe(200);
     const result = (await inventory.json()) as { extensions: { installName: string; enabled: boolean }[] };
     for (let index = 0; index < 2; index++)

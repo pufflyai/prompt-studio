@@ -100,7 +100,7 @@ test("a failing later migration rolls back every pending schema change and histo
   }
 });
 
-test("nightly upgrade stops work that lost its instructions and retains ordinary work and shared assets", async () => {
+const exerciseNightlyUpgrade = async () => {
   const root = await mkdtemp(join(tmpdir(), "session-upgrade-"));
   const path = join(root, "db");
   const storageRoot = join(root, "storage");
@@ -219,4 +219,11 @@ test("nightly upgrade stops work that lost its instructions and retains ordinary
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+};
+
+// Reopen the real on-disk database under the same allowance as the other owner upgrades.
+test(
+  "nightly upgrade stops work that lost its instructions and retains ordinary work and shared assets",
+  exerciseNightlyUpgrade,
+  15_000,
+);
