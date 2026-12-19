@@ -4,13 +4,14 @@ import {
   defineView,
   type ExtensionContextBase,
   l10n,
+  params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { create } from "./commands";
-import { agentsChanged } from "./events";
-import { agentSetupPageReference, openAgent } from "./navigation";
-import { projectAgents, projectSupervisor, settingsSchema } from "./profiles";
+import { agentActivityView } from "./agent-ui-views";
+import { agentsChanged, changed } from "./events";
+import { activityPageReference } from "./navigation";
+import { createAgent, projectSupervisor, settingsSchema } from "./profiles";
 import { supervisorInstructions } from "./supervisor-defaults";
 
 async function availableSupervisor(ctx: ExtensionContextBase) {
@@ -28,60 +29,43 @@ export const openProjectAgent = defineCommand({
   cli: true,
   palette: [{ group: "Supervisor", icon: "bot" }],
   async run(ctx) {
-    const saved = await projectAgents(ctx.storage);
-    if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
-    const supervisor = await availableSupervisor(ctx);
-    openAgent(ctx, { ...supervisor, name: "Supervisor" });
+    if (await projectSupervisor(ctx.storage)) await availableSupervisor(ctx);
+    ctx.navigation.open({ kind: "page", page: activityPageReference });
   },
 });
 
-const setupForm = defineView({
-  id: "agent-setup-form",
-  title: create.title,
-  body: {
-    kind: "controls",
-    refreshEvents: [agentsChanged],
-    async query(ctx) {
-      if ((await projectAgents(ctx.storage)).length) {
-        await availableSupervisor(ctx);
-        return { params: [], readOnly: true, actionBindings: [{ id: "open" }] };
-      }
-      return {
-        actionBindings: [],
-        params: [
-          {
-            type: "harness" as const,
-            id: "harness",
-            name: "Harness and model",
-            description: typeof create.description === "string" ? create.description : create.description?.default,
-            defaultValue: { harnessId: "" },
-          },
-        ],
-      };
-    },
-    async onApply(ctx, { values }) {
-      const input = { ...settingsSchema.parse(values), identity: supervisorInstructions };
-      const outcome = await ctx.commands.execute(create.ref, { params: input });
-      if (!outcome.ok) throw new Error(outcome.reason);
-      openAgent(ctx, outcome.value);
-    },
+// Reading navigation must never create a profile. Only opening Activity
+// requests defaults, and concurrent tabs share the same project record.
+export const ensureSupervisor = defineCommand({
+  id: "ui.activity.ensure",
+  title: "Open Supervisor activity",
+  params: { harness: params.json() },
+  async run(ctx, { harness }) {
+    if (await projectSupervisor(ctx.storage)) return (await availableSupervisor(ctx)).id;
+    if (!harness) return null;
+    let saved: Awaited<ReturnType<typeof createAgent>>;
+    try {
+      saved = await createAgent(
+        ctx,
+        { ...settingsSchema.parse({ harness }), identity: supervisorInstructions },
+        { startProjectCheck: false },
+      );
+    } catch (error) {
+      if (!(await projectSupervisor(ctx.storage))) throw error;
+      return (await availableSupervisor(ctx)).id;
+    }
+    await changed(ctx, saved.id);
+    return saved.id;
   },
 });
 
-export const agentSetupView = {
-  ...setupForm,
-  body: {
-    ...setupForm.body,
-    toolbarActions: [{ id: "open", label: openProjectAgent.title, command: openProjectAgent.ref, icon: "bot" }],
-  },
-};
-
-export const agentSetupPage = definePage({
-  id: agentSetupPageReference.id,
+export const activityPage = definePage({
+  id: activityPageReference.id,
   title: l10n("agents.title", "Supervisor"),
-  path: "setup",
+  path: "activity",
+  params: { thread: { type: "string" }, reply: { type: "string" }, part: { type: "string" } },
   mode: workbenchModes.project,
-  main: { kind: "view", view: agentSetupView.ref, cardinality: "one", presentation: "page" },
+  main: { kind: "view", view: agentActivityView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 

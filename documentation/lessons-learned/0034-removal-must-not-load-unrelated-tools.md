@@ -25,7 +25,7 @@
 
 ## Evidence
 
-- [Extension lifecycle regressions](../../packages/pstdio-api/src/features/extensions/project-extension-lifecycle.p1.test.ts)
-- [Source watcher regressions](../../packages/pstdio-extensions/src/authoring/extension-source-watcher.p0.test.ts)
+- [Extension lifecycle regressions](../../packages/pst-api/src/features/extensions/project-extension-lifecycle.p1.test.ts)
+- [Source watcher regressions](../../packages/pst-extensions/src/authoring/extension-source-watcher.p0.test.ts)
 - [Quit ownership regressions](../../clients/desktop/src/lifecycle/quit-flow.p0.test.ts)
 - [Shutdown response regressions](../../clients/desktop/src/runtime/runtime-manager.p0.test.ts)

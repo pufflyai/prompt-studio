@@ -549,6 +549,42 @@ test.each([
   expect((await readInbound(storage, inboundId(task))).value?.status).toBe(revoke ? "failed" : "completed");
 });
 
+test.each([
+  "extension_runtime_generation_stale",
+  "extension_runtime_load_failed",
+])("a reloading host (%s) pauses the pass and keeps every message pending", async (code) => {
+  const { storage, ctx, transport } = await setup();
+  let calls = 0;
+  const agent = {
+    ...ctx,
+    commands: {
+      ...ctx.commands,
+      execute: (async () => {
+        calls++;
+        const error = { name: "Error", message: "Extension runtime is reloading", code };
+        return { ok: false, status: "error", code: "handler_threw", reason: error.message, error };
+      }) as unknown as CommandContext["commands"]["execute"],
+    },
+  };
+  const drain = () => drainInbound(agent, running, transport, async () => true);
+  const other = { ...root, eventId: "Ev200", messageTs: "1710000002.000001", threadTs: "1710000002.000001" };
+  const read = async () => [
+    (await readInbound(storage, inboundId(root))).value,
+    (await readInbound(storage, inboundId(other))).value,
+  ];
+  await writeBinding(storage, { ...binding, agentTarget: { agentId: "agent-a", revision: "approved" } });
+  await acceptInbound(storage, root);
+  await acceptInbound(storage, other);
+  // The first pass only moves both messages from queued to submitting.
+  await drain();
+  calls = 0;
+  const before = await read();
+  // False lets the worker back off instead of polling again in half a second.
+  expect(await drain()).toBe(false);
+  expect(calls).toBe(1);
+  expect(await read()).toEqual(before);
+});
+
 test("disabling a binding fences a request that has reached host admission", async () => {
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();

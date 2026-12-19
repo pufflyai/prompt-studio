@@ -1,5 +1,20 @@
 # agents
 
+## 0.6.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- b808220: A Supervisor thread continued from Slack sends the new message into the running turn instead of queueing it.
+
+### Patch Changes
+
+- a863394: Answer Slack thread replies to task updates in Supervisor and guide Supervisor to write short Slack and Activity updates with one bullet per work item and descriptive links.
+- 4b17207: Show user messages and their direct replies from Activity, linked sessions and Slack in Supervisor Activity.
+- 4b17207: Keep loading older Supervisor activity and routines when new updates invalidate a page cursor.
+- 47aad64: New Supervisors start ready tickets, pick up stopped handoffs, schedule wakes instead of waiting, keep holds narrow and confirm their updates were delivered.
+
 ## 0.5.1
 
 _2026-12-18_

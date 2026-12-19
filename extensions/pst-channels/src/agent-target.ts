@@ -125,11 +125,21 @@ export function admissionErrorCode(error: unknown) {
   );
 }
 
+// The host is saturated or reloading extensions. The target may already have admitted the
+// request, so callers keep it pending and back off instead of retrying right away.
+const hostBusyCodes = new Set([
+  "extension_overloaded",
+  "extension_runtime_generation_stale",
+  "extension_runtime_load_failed",
+]);
+export const isHostBusy = (error: unknown) =>
+  !!error && typeof error === "object" && "code" in error && hostBusyCodes.has(error.code as string);
+
 const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) => {
   const serialized = outcome.error;
   const code = serialized && "code" in serialized ? serialized.code : outcome.code;
   const reason = serialized?.message ?? outcome.reason;
-  if (code === "extension_overloaded") return null;
+  if (typeof code === "string" && hostBusyCodes.has(code)) throw channelError(code, reason);
   if (typeof code === "string" && terminalSessionErrors.has(code)) throw channelError(code, reason);
   const terminal = sessionErrorCode(reason);
   if (terminal) throw channelError(terminal, reason);
@@ -141,6 +151,13 @@ const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) =>
   // Leave the event pending so its next drain can recover the durable receipt.
   return null;
 };
+
+// Reply permission waits while the host is busy, like any other unconfirmed lookup.
+export const readAgentRequest = (ctx: CommandContext, event: Inbound, binding: Binding) =>
+  resolveAgentRequest(ctx, event, binding, "read").catch((error: unknown) => {
+    if (isHostBusy(error)) return null;
+    throw error;
+  });
 
 export const resolveAgentRequest = async (
   ctx: CommandContext,

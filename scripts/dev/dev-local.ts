@@ -51,7 +51,7 @@ const main = async () => {
       ],
       { cwd: repoRoot, env, stdio: "inherit" },
     ),
-    spawn("bun", ["run", "--cwd", "packages/pstdio-dashboard", "dev", "--", "--host", "localhost", "--port", "5173"], {
+    spawn("bun", ["run", "--cwd", "packages/pst-dashboard", "dev", "--", "--host", "localhost", "--port", "5173"], {
       cwd: repoRoot,
       env,
       stdio: "inherit",

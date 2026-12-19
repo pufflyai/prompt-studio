@@ -1,5 +1,13 @@
 # pstdio-notes
 
+## 0.47.6
+
+_2026-12-19_
+
+### Patch Changes
+
+- 14f511e: Show note edits that agents or other tools write to note files on disk in the open note, its tab title and the Notes tree without a reload.
+
 ## 0.47.5
 
 _2026-12-16_
