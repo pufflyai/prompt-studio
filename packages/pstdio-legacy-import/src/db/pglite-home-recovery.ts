@@ -49,7 +49,7 @@ const writeIdentity = async (path: string, value: unknown) => {
   await flushDirectory(dirname(path));
 };
 export const markCurrentBaseline = (home: string) => writeIdentity(join(home, engineFile), engineIdentity);
-const hasCurrentIdentity = async (home: string) => {
+export const hasCurrentIdentity = async (home: string) => {
   const path = join(home, engineFile);
   if (!(await exists(path))) return false;
   try {

@@ -6,6 +6,7 @@ export { startDeadRowCleanup } from "./db/dead-row-cleanup";
 export { resolveDbPath } from "./db/paths";
 export { bundledSchemaVersion } from "./db/schema-version";
 export * from "./db/schemas.pg";
+export { withSqliteUpgradeClone } from "./db/sqlite-upgrade-clone";
 export { createActivityEventsDBService } from "./services/activity-events/activity-events";
 export { createAssetTransfersDBService } from "./services/asset-transfers/asset-transfers";
 export { createAutomationDBService, RUN_RETENTION_MS } from "./services/automation/automation";
