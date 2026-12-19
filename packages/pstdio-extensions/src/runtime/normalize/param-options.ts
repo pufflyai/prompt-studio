@@ -16,7 +16,7 @@ const validSource = (source: ParamOptionSource) =>
 export const normalizeParamOptions = (
   schema: ParamObjectSchema | undefined,
   owner: { extensionId: string; sourcePath: string },
-  input: { commandIds: ReadonlySet<string>; diagnostics: ExtensionRuntime["diagnostics"] },
+  input: { isolatedSource?: boolean; commandIds: ReadonlySet<string>; diagnostics: ExtensionRuntime["diagnostics"] },
 ) => {
   const { commandIds } = input;
   if (!schema) return schema;
@@ -34,7 +34,10 @@ export const normalizeParamOptions = (
       }
       const command = { ...source.command, extensionId: source.command.extensionId ?? owner.extensionId };
       const commandId = contributionRefId(command, owner.extensionId);
-      if (!commandIds.has(commandId))
+      if (
+        !commandIds.has(commandId) &&
+        !(input.isolatedSource && command.extensionId && command.extensionId !== owner.extensionId)
+      )
         error("unknown_param_option_command", `Parameter "${key}" refers to unknown command "${commandId}".`);
       const dependencies = Object.values(source.params ?? {})
         .filter(isValueRef)
@@ -63,10 +66,10 @@ export const normalizeParamOptions = (
   return normalized as ParamObjectSchema;
 };
 
-export const validateParamOptions = (runtime: ExtensionRuntime) => {
+export const validateParamOptions = (runtime: ExtensionRuntime, isolatedSource = false) => {
   const commandIds = new Set(runtime.commands.map((command) => command.id));
   const normalize = (schema: ParamObjectSchema | undefined, owner: { extensionId: string; sourcePath: string }) =>
-    normalizeParamOptions(schema, owner, { commandIds, diagnostics: runtime.diagnostics });
+    normalizeParamOptions(schema, owner, { isolatedSource, commandIds, diagnostics: runtime.diagnostics });
   const rejectUnsupported = (
     schema: ParamObjectSchema | undefined,
     owner: { extensionId: string; sourcePath: string },
@@ -105,7 +108,10 @@ export const validateParamOptions = (runtime: ExtensionRuntime) => {
     }
     body.toolbarActions = body.toolbarActions?.map((action) => {
       const id = contributionRefId(action.command, view.extensionId);
-      if (!commandIds.has(id))
+      if (
+        !commandIds.has(id) &&
+        !(isolatedSource && action.command.extensionId && action.command.extensionId !== view.extensionId)
+      )
         runtime.diagnostics.push(
           createDiagnostic({
             code: "unknown_toolbar_action_command",

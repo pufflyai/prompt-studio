@@ -6,6 +6,8 @@ import { resolveMessageSender } from "./session-message-sender";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { deliverSteering } from "./steering-delivery";
 
+import { submittedRequestId } from "./submitted-message-identity";
+
 type Submission = NonNullable<
   Parameters<SessionsRouteDeps["sessionQueueEntriesService"]["createSteeredSubmission"]>[2]
 >;
@@ -25,6 +27,7 @@ export const steerSubmission = async (
   input: { prompt: string; attachments?: SessionAttachmentRef[] },
   submission: Submission,
   workbenchOrigin?: WorkbenchOrigin,
+  requestId?: string,
 ) => {
   const expectedRunStartedAt = session.last_request_started;
   if (!session.project_id || !expectedRunStartedAt) return false;
@@ -39,7 +42,7 @@ export const steerSubmission = async (
     if (target.outcome !== undefined) return target;
     const { owner, runtime, steer, settings } = target;
     const requestPosition = owner.submissionCheckpointPosition;
-    if (requestPosition === undefined)
+    if (requestPosition === undefined || (requestId && requestId !== submittedRequestId(session.id, requestPosition)))
       return { outcome: rejectQueuedSteering("unsupported", "The active run has no request to join.") };
     const sender = await resolveMessageSender(deps, projectId, { type: "user" }, workbenchOrigin);
     const attachmentRefs = input.attachments ?? [];
