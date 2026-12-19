@@ -1774,12 +1774,19 @@ jobs:
           node-version: "26.7.0"
       - *a1
       - uses: ./.github/actions/setup-ci-cache
+      # A patch can start on an older tag whose report still reads live main.
+      # Use the trusted workflow's comparison logic with the candidate's SDK.
+      - name: Stage the pinned release comparison
+        if: inputs.stable_tag != ''
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: git show "$WORKFLOW_SHA:scripts/verify/verify-extension-api-report.ts" > scripts/verify/release-api-report.ts
       - name: Compare public APIs with last release
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           PSTDIO_RELEASE_BASELINE: ${{ inputs.stable_tag }}
-          CI_CHECK_COMMAND: bun run verify:extension-api-report
+          CI_CHECK_COMMAND: ${{ inputs.stable_tag != '' && 'bun scripts/verify/release-api-report.ts' || 'bun run verify:extension-api-report' }}
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
