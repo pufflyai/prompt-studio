@@ -235,7 +235,6 @@ const NodeRow = (props: TreeListNodeRowProps) => {
       minW="0"
       maxW="full"
       position="relative"
-      layerStyle={dropPosition === "inside" ? "dropTarget" : undefined}
       draggable={Boolean(onMoveNode && node.canDrag)}
       onDragStart={node.canDrag ? handleDragStart : undefined}
       onDragOver={onMoveNode ? handleDragOver : undefined}
@@ -260,6 +259,7 @@ const MoveContent = ({ id, children }: { id: string; children: React.ReactNode }
   return (
     <Box
       data-tree-preview={active ? "" : undefined}
+      layerStyle={preview.target?.id === id && preview.target.position === "inside" ? "dropTarget" : undefined}
       {...nativeReorderMotion(preview.offsets.get(id) ?? 0, active && preview.source === id, active)}
     >
       {children}

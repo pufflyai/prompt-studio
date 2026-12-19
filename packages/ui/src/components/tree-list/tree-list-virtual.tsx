@@ -1,6 +1,14 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
-import { Component, type ComponentProps, type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
+import {
+  Component,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { TreeListProps } from "./tree-list";
@@ -224,6 +232,11 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     overscan: VIRTUAL_ROW_OVERSCAN,
     getItemKey: (index) => rows[index]?.key ?? index,
   });
+  // Folding a lifted folder must not clamp the viewport before Escape can restore it.
+  const restingHeight = useRef(0);
+  useLayoutEffect(() => {
+    if (!draggedId) restingHeight.current = totalSize;
+  }, [draggedId, totalSize]);
   const keyboard = useTreeListKeyboardNavigation({
     rows,
     activeNodeId,
@@ -251,7 +264,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
       minW="0"
       maxW="full"
       position="relative"
-      style={{ height: totalSize }}
+      style={{ height: totalSize, minHeight: draggedId ? restingHeight.current : undefined }}
       onKeyDown={keyboard.handleKeyDown}
       onKeyDownCapture={keyboard.handleKeyDownCapture}
     >

@@ -77,3 +77,9 @@ test("dragging a child with its selected ancestor keeps the source mounted throu
   expect(layout.offsets.get("end")).toBe(-96);
   expect(treeMoveLayout(tree).expandedNodeIds).toEqual(["folder", "child"]);
 });
+
+test("native moves across sections keep rows clear of stationary section headers", () => {
+  const tree = { sections, expandedSectionIds: ["root", "examples"] };
+  const layout = treeMoveLayout(tree, { id: "sessions", height: 32 }, { id: "scribble", position: "after" });
+  expect(layout.offsets.get("scribble") ?? 0).toBe(0);
+});

@@ -39,9 +39,16 @@ export const treeMoveLayout = (tree: TreeListProps, source?: { id: string; heigh
   if (!target) return { expandedNodeIds, offsets };
   const selected = tree.moveSelection ? [tree.activeNodeId ?? []].flat() : [];
   const moving = new Set(selected.includes(source.id) ? selected : [source.id]);
-  const rows = buildVirtualRows(tree.sections, tree.expandedSectionIds ?? [], expandedNodeIds ?? []).filter(
-    (row): row is VirtualNodeRow => row.kind === "node",
-  );
+  // Keep fixed headings in their own slots. Only displace rows in a
+  // contiguous run of siblings and descendants without a heading between them.
+  const all = buildVirtualRows(tree.sections, tree.expandedSectionIds ?? [], expandedNodeIds ?? []);
+  const index = all.findIndex((row) => row.kind === "node" && row.node.id === source.id);
+  if (index < 0) return { expandedNodeIds, offsets };
+  let start = index;
+  let end = index + 1;
+  while (all[start - 1]?.kind === "node") start--;
+  while (all[end]?.kind === "node") end++;
+  const rows = all.slice(start, end) as VirtualNodeRow[];
   for (const row of rows) {
     if (row.parentNodeId && moving.has(row.parentNodeId)) moving.add(row.node.id);
   }

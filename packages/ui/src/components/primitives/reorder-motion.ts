@@ -27,14 +27,17 @@ interface DragMotion {
 
 export const reorderMotion = (drag: DragMotion, shift: number, horizontal: boolean, gap?: "xs" | "2xs") => {
   const size = horizontal ? drag.activeNodeRect?.width : drag.activeNodeRect?.height;
+  const displacement = (direction: number) =>
+    gap ? `calc(${direction} * (${size}px + {spacing.${gap}}))` : `${direction * (size ?? 0)}px`;
   let offset = "";
   if (drag.isDragging && drag.transform) {
     offset = `${horizontal ? drag.transform.x : drag.transform.y}px`;
   } else if (shift && size) {
-    offset = gap ? `calc(${shift} * (${size}px + {spacing.${gap}}))` : `${shift * size}px`;
+    offset = displacement(shift);
   }
   return {
     transform: offset ? `translate${horizontal ? "X" : "Y"}(${offset})` : undefined,
+    _rtl: horizontal && !drag.isDragging && offset ? { transform: `translateX(${displacement(-shift)})` } : undefined,
     zIndex: drag.isDragging ? "docked" : undefined,
     pointerEvents: drag.isDragging ? "none" : undefined,
     transition: drag.isDragging || !drag.activeNodeRect ? "none" : "transform {durations.fast} {easings.enter}",

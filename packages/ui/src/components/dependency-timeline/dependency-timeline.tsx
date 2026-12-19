@@ -37,6 +37,9 @@ export const DependencyTimeline = (props: DependencyTimelineProps) => {
           <TrackHeader {...props} boxes={projected.tracks} width={canvasWidth} contentLeft={projected.contentLeft} />
           <TimelineContent
             {...props}
+            dropTarget={props.draggedId ? props.dropTarget : undefined}
+            onDropTarget={props.draggedId ? props.onDropTarget : undefined}
+            onDrop={props.draggedId ? props.onDrop : undefined}
             box={box}
             projected={projected}
             viewport={ref}
