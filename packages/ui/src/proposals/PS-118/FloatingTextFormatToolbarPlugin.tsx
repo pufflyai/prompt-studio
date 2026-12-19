@@ -58,6 +58,7 @@ function FloatingTextToolbar({
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
+  const [isStrikethrough, setIsStrikethrough] = useState(false);
   const [isCode, setIsCode] = useState(false);
   const [isLink, setIsLink] = useState(false);
   const isPointerSelectingRef = useRef(false);
@@ -119,6 +120,7 @@ function FloatingTextToolbar({
     setIsBold(selection.hasFormat("bold"));
     setIsItalic(selection.hasFormat("italic"));
     setIsUnderline(selection.hasFormat("underline"));
+    setIsStrikethrough(selection.hasFormat("strikethrough"));
     setIsCode(selection.hasFormat("code"));
 
     const node = getSelectedNode(selection);
@@ -271,6 +273,7 @@ function FloatingTextToolbar({
           isBold={isBold}
           isItalic={isItalic}
           isUnderline={isUnderline}
+          isStrikethrough={isStrikethrough}
           isCode={isCode}
           isLink={isLink}
           formatHeading={formatHeading}
