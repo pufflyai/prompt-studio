@@ -11,6 +11,7 @@ export const TreeViewport = ({
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   levelTransition: {
+    container: RefObject<HTMLDivElement | null>;
     direction?: SidenavLevelDirection;
     onAnimationEnd(event: AnimationEvent<HTMLElement>): void;
   };
@@ -38,6 +39,7 @@ export const TreeViewport = ({
       flex="1 0 auto"
       display="flex"
       flexDirection="column"
+      ref={levelTransition.container}
       data-nav-direction={levelTransition.direction}
       animation={
         levelTransition.direction

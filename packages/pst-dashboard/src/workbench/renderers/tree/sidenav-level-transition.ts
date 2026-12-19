@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@chakra-ui/react";
 import { type AnimationEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import { resolveNavigationLevels } from "../../model/controllers/page-location/navigation-level";
@@ -35,21 +36,36 @@ const useSidenavLevelDepth = (workbench: WorkbenchCore, enabled: boolean) => {
 };
 
 /** The slide for a level change. It waits until the new level's rows have loaded, so it never slides an empty skeleton. */
-export const useLevelTransition = (depth: number, loading: boolean) => {
+export const useLevelTransition = (depth: number, loading: boolean, reduced = false) => {
   const previousDepth = useRef(depth);
-  const [pending, setPending] = useState<SidenavLevelDirection>();
+  const pending = useRef<SidenavLevelDirection | undefined>(undefined);
+  const container = useRef<HTMLDivElement>(null);
   const [direction, setDirection] = useState<SidenavLevelDirection>();
   useLayoutEffect(() => {
     const next = sidenavLevelDirection(previousDepth.current, depth);
     previousDepth.current = depth;
-    if (next) setPending(next);
-  }, [depth]);
-  useLayoutEffect(() => {
-    if (!pending || loading) return;
-    setDirection(pending);
-    setPending(undefined);
-  }, [pending, loading]);
+    if (reduced) {
+      pending.current = undefined;
+      setDirection(undefined);
+      return;
+    }
+    if (next) pending.current = next;
+    if (loading) {
+      setDirection(undefined);
+      return;
+    }
+    const slide = pending.current;
+    if (!slide) return;
+    pending.current = undefined;
+    // A second step in the same direction reuses the CSS animation. Restart it without remounting focused rows.
+    for (const animation of container.current?.getAnimations() ?? []) {
+      if ("animationName" in animation && animation.animationName === `sidenav-level-${slide}`)
+        animation.currentTime = 0;
+    }
+    setDirection(slide);
+  }, [depth, loading, reduced]);
   return {
+    container,
     direction,
     onAnimationEnd: (event: Pick<AnimationEvent<HTMLElement>, "target" | "currentTarget">) => {
       // Row animations bubble; only the level slide itself ends the transition.
@@ -58,5 +74,10 @@ export const useLevelTransition = (depth: number, loading: boolean) => {
   };
 };
 
+export const useLevelMotion = (depth: number, loading: boolean) => {
+  const [reduced] = useMediaQuery(["(prefers-reduced-motion: reduce)"]);
+  return useLevelTransition(depth, loading, reduced);
+};
+
 export const useSidenavLevelTransition = (workbench: WorkbenchCore, enabled: boolean, loading: boolean) =>
-  useLevelTransition(useSidenavLevelDepth(workbench, enabled), loading);
+  useLevelMotion(useSidenavLevelDepth(workbench, enabled), loading);

@@ -219,7 +219,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
 
   useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
-  const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading);
+  const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
   const pinnedFooter = usePinnedTreeState(visibleFooterSections, activeNodeSelection, treeState);
