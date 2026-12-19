@@ -11,6 +11,7 @@ import { createLogReceiver } from "../personal-history/log-receiver";
 import { createPersonalLogStreams } from "../personal-history/log-stream";
 import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
 import { createPersonalHistoryStore, type PersonalHistoryStore } from "../personal-history/store";
+import { legacyBridge } from "./legacy-bridge";
 import type { RelayWorkbench } from "./runtime";
 
 const names = new WeakMap<
@@ -105,6 +106,7 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
     namespace,
     streams,
     logs: deps.extensionStorageService.logs,
+    upgraded: legacyBridge(config).upgraded,
   };
 };
 
@@ -145,6 +147,16 @@ export const createPersonalReaders = (
     return behind;
   };
 
+  const verified = new Set<string>();
+  const verification = (remote: string[]) => {
+    const frozen = context.upgraded();
+    return {
+      needed: frozen ? remote.filter((id) => !verified.has(id)) : [],
+      received(id: string) {
+        if (frozen) verified.add(id);
+      },
+    };
+  };
   const requested = new Map<string, { format?: "append-log-v1" }>();
   // Logs a read left for local changes, and the heads it compared them with.
   let unread: { heads: Map<string, number>; ids: string[] } | undefined;
@@ -202,7 +214,8 @@ export const createPersonalReaders = (
               )),
             ]
           : await receiver.behind(remote, heads);
-        const reading = [...new Set([...requested.keys(), ...behind])];
+        const coverage = verification(remote);
+        const reading = [...new Set([...requested.keys(), ...behind, ...coverage.needed])];
         const incomplete: string[] = [];
         progress.receive(own, remote, new Set(reading));
         statusChanged?.();
@@ -213,6 +226,7 @@ export const createPersonalReaders = (
             unread = { heads, ids: [...reading.slice(index), ...incomplete] };
             return;
           }
+          coverage.received(id);
           incomplete.push(...(await received(id, heads)));
         }
         await verifyReceivedHeads(reading, heads);

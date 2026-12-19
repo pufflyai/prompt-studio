@@ -212,7 +212,8 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       legacyBridge(config).onUpgrade(() => {
         if (!isCurrent(config)) return;
         statusChanged(workbenchId);
-        for (const owner of [coreDocuments, publications, automations, activity, seen]) owner.get(workbenchId)?.wake();
+        for (const owner of [coreDocuments, publications, automations, activity, seen, folderCopies])
+          owner.get(workbenchId)?.wake();
         void personal.get(workbenchId)?.retry();
         for (const connection of connections.values())
           if (connection.owner.workbenchId === workbenchId) connection.wake();

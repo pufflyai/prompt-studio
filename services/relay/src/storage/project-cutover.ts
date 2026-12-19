@@ -2,7 +2,7 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { CutoverResult } from "pstdio-sync-contracts";
 import { admitWrite } from "./accounts";
 import type { connectRelay } from "./database";
-import { syncDocuments, syncProjects } from "./document-schema";
+import { retiredHeads, syncDocuments, syncProjects } from "./document-schema";
 import { projectAdvisoryKey } from "./project-access";
 
 /** Freeze all v1 writers together. Return only heads the authenticated member can read. */
@@ -33,6 +33,21 @@ export const createProjectCutover =
                 eq(syncDocuments.format, 1),
                 or(isNull(syncDocuments.spaceOwner), eq(syncDocuments.spaceOwner, userId)),
               ),
+            )
+            .unionAll(
+              tx
+                .select({
+                  documentId: retiredHeads.documentId,
+                  spaceOwner: retiredHeads.spaceOwner,
+                  lastSequence: retiredHeads.lastSequence,
+                })
+                .from(retiredHeads)
+                .where(
+                  and(
+                    eq(retiredHeads.projectKey, key),
+                    or(isNull(retiredHeads.spaceOwner), eq(retiredHeads.spaceOwner, userId)),
+                  ),
+                ),
             )
             .orderBy(syncDocuments.documentId);
           signal?.throwIfAborted();

@@ -129,3 +129,56 @@ test("a different founding state never turns a returning device's stale copy int
     await cluster.close();
   }
 }, 60_000);
+
+for (const lost of [false, true])
+  test(`converted conditional saves stay atomic when a peer writes before delivery (lost reply ${lost})`, async () => {
+    const { cluster, replica, owner } = await setup();
+    try {
+      const save = replica.save(
+        [
+          { id: "base", kind: "test/ticket", set: { "/title": "conditional" } },
+          { id: "other", kind: "test/ticket", set: { "/title": "must not apply" } },
+        ],
+        { conditional: true },
+      );
+      await replica.store.durable();
+      const { space, server, context } = cluster;
+      const input = {
+        origin: server.url.origin,
+        space,
+        documentId: await space.documentId("records-v2"),
+        signal: new AbortController().signal,
+      };
+      const token = async () => context.token;
+      const relay = createDocumentRelay({ ...input, token, protocolVersion: 2, documentFormat: 2 });
+      const attempt = prepareConvertedSpace(
+        {
+          ...input,
+          replica,
+          relay: {
+            ...relay,
+            replace: async (envelope) => {
+              const won = await relay.replace(envelope);
+              if (won && lost) throw new Error("reply lost");
+              return won;
+            },
+          },
+        },
+        token,
+      );
+      if (lost) await expect(attempt).rejects.toThrow("reply lost");
+      else expect(await attempt).toBe(true);
+      const peer = await cluster.add();
+      peer.replica.saveValue("base", "test/ticket", { title: "peer" });
+      await peer.link.synchronize();
+      await cluster.restart(0);
+      await cluster.settle();
+      expect(await owner.replica.outcome(save.id)).toMatchObject({ status: "refused" });
+      expect(owner.replica.store.get("base")?.val.title).toBe("peer");
+      expect(peer.replica.store.get("other")).toBeUndefined();
+      await cluster.restart(0);
+      expect(await owner.replica.outcome(save.id)).toMatchObject({ status: "refused" });
+    } finally {
+      await cluster.close();
+    }
+  }, 60000);

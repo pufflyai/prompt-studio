@@ -69,6 +69,13 @@ export const createLogReceiver = (input: {
     emitLines(sessionId, lines);
   };
 
+  const finishLegacy = async (source: DocumentRelay, after: number, head: number, frozen?: boolean) => {
+    if (!frozen) return true;
+    if (after !== head) throw new Error("Missing session log entry");
+    await source.bridge?.complete(head);
+    return true;
+  };
+
   // `stop` ends a read between saved pages; the next read continues from the saved position. Returns whether it
   // reached the end of the log.
   const readLegacy = async (
@@ -79,17 +86,19 @@ export const createLogReceiver = (input: {
   ) => {
     const id = await documentId(space, sessionId);
     const source = relay(id);
+    const frozen = source.bridge?.upgraded();
     let after = await position(sessionId);
     while (true) {
       const result = await source.read(after);
       // Logs never publish a latest state, so the relay keeps every entry.
       if (result.status === "state-required") throw new Error("Relay removed session log entries");
       for (const update of result.updates.filter((update) => update.sequence > after)) {
+        if (update.sequence !== after + 1) throw new Error("Missing session log entry");
         const lines = await readLogUpdate(space, id, source, update);
         await savePage(sessionId, lines, update.sequence);
         after = update.sequence;
       }
-      if (!result.more) return true;
+      if (!result.more) return finishLegacy(source, after, result.lastSequence, frozen);
       if (stop?.()) return false;
     }
   };
@@ -119,6 +128,7 @@ export const createLogReceiver = (input: {
       more = page.more;
       if (more && stop?.()) return false;
     }
+    await stream.sync.finishFrozen();
     return true;
   };
 

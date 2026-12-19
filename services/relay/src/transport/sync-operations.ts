@@ -72,6 +72,12 @@ const bytes = (body: ReadableStream<Uint8Array>, headers: Record<string, string>
     },
   });
 
+const documentFormat = (request: Request, modern: boolean) => {
+  const marker = request.headers.get(syncDocumentFormatHeader);
+  if (marker !== null && (marker !== "2" || !modern)) throw rejection(400, "invalid-request");
+  return marker === "2" ? (2 as const) : (1 as const);
+};
+
 const documentOperation = async (
   owners: RelayOwners,
   route: Extract<SyncRoute, { kind: "document" | "state" }>,
@@ -83,9 +89,7 @@ const documentOperation = async (
   const { limits } = owners;
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
   const modern = request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion);
-  const marker = request.headers.get(syncDocumentFormatHeader);
-  if (marker !== null && (marker !== "2" || !modern)) throw rejection(400, "invalid-request");
-  const format = marker === "2" ? (2 as const) : (1 as const);
+  const format = documentFormat(request, modern);
   const address = { ...space, format, documentId: route.documentId };
   if (route.kind === "state") {
     const state = await documents.readState(address, route.stateId, signal);
@@ -123,7 +127,7 @@ export const handleSyncOperation = async (
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
   if (route.kind === "document" || route.kind === "state")
     return documentOperation(owners, route, caller, request, signal);
-  const address = { ...space, format: records ? (2 as const) : (1 as const), blobId: route.blobId };
+  const address = { ...space, format: documentFormat(request, records), blobId: route.blobId };
   if (route.kind === "blob-put") {
     if (!records) throw rejection(400, "invalid-request");
     await putSingleBlob(owners, address, caller, request, signal);

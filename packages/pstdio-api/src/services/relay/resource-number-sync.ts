@@ -16,35 +16,51 @@ export const createResourceNumberSync = async (input: {
   const documentId = await input.space.documentId(JSON.stringify([coreOwnerId, "record-stream-v2"]));
   const relay = input.relay(documentId);
   const cursor = await store.open();
-  if (!cursor.joined) {
-    const remote = await relay.read(0);
-    if (!remote.state && remote.lastSequence === 0) {
-      const legacyId = await input.space.documentId(JSON.stringify([coreOwnerId, resourceNumbersDocumentId]));
-      const legacy = createDocumentSync({
-        owner: input.owner,
-        space: input.space,
-        documentId: legacyId,
-        relay: input.relay(legacyId),
-        store: createMemoryDocumentStore(),
-        quarantine: input.quarantine(legacyId),
-      });
+  const legacyImport = async (frozen: boolean) => {
+    const legacyId = await input.space.documentId(JSON.stringify([coreOwnerId, resourceNumbersDocumentId]));
+    const source = input.relay(legacyId);
+    const head = frozen ? await source.read(Number.MAX_SAFE_INTEGER) : undefined;
+    if (head && !head.state && !head.lastSequence) return;
+    const legacy = createDocumentSync({
+      owner: input.owner,
+      space: input.space,
+      documentId: legacyId,
+      relay: source,
+      store: createMemoryDocumentStore(),
+      quarantine: input.quarantine(legacyId),
+    });
+    try {
+      const document = await legacy.download();
       try {
-        const document = await legacy.download();
-        try {
-          await input.service.importLegacy(input.owner.workbenchId, document);
-        } finally {
-          document.destroy();
-        }
+        await input.service.importLegacy(input.owner.workbenchId, document);
+        if (head) await source.bridge?.complete(head.lastSequence);
       } finally {
-        legacy.close();
+        document.destroy();
       }
+    } finally {
+      legacy.close();
     }
+  };
+  if (!cursor.joined && !relay.bridge?.upgraded()) {
+    const remote = await relay.read(0);
+    if (!remote.state && remote.lastSequence === 0) await legacyImport(false);
   }
-  return createRecordStreamSync({
+  const current = createRecordStreamSync({
     space: input.space,
     documentId,
     store,
     relay,
     quarantine: input.quarantine(documentId),
   });
+  let verified = false;
+  return {
+    ...current,
+    async synchronize() {
+      await current.synchronize();
+      if (!verified && relay.bridge?.upgraded()) {
+        await legacyImport(true);
+        verified = true;
+      }
+    },
+  };
 };

@@ -58,7 +58,7 @@ export const createDocumentRelay = (input: {
       const blobId = "blobId" in route ? route.blobId : undefined;
       input.progress?.({ phase: "authorizing", direction, blobId });
       headers.set("authorization", `Bearer ${await input.token()}`);
-      if (input.documentFormat === 2 && route.kind === "document") headers.set(syncDocumentFormatHeader, "2");
+      if (input.documentFormat === 2) headers.set(syncDocumentFormatHeader, "2");
       headers.set(syncProtocolHeader, String(input.protocolVersion ?? syncProtocolVersion));
       input.progress?.({ phase: "waiting-for-response", direction, blobId });
       const response = await fetchWithInactivity(
@@ -78,7 +78,7 @@ export const createDocumentRelay = (input: {
   };
   const checked = async (response: Response) => {
     if (response.ok) return response;
-    if (response.status === 426 && input.protocolVersion !== 2) {
+    if (response.status === 426 && input.documentFormat !== 2) {
       const error = syncErrorSchema.safeParse(await response.json().catch(() => undefined));
       if (error.success && error.data.error === "project-upgraded") {
         await input.bridge?.freeze();

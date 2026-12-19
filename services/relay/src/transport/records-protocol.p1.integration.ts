@@ -103,7 +103,11 @@ test("mixed protocol writes work until cutover, then v1 heads stay frozen while 
       await expect(client(id, 2, 2).update(update())).rejects.toThrow("400");
     }
     await expect(legacy.update(update())).rejects.toBeInstanceOf(ProjectUpgradedError);
-    await expect(modern.update(update())).rejects.toThrow("426");
+    await expect(modern.update(update())).rejects.toBeInstanceOf(ProjectUpgradedError);
+    await expect(modern.blobs.put(crypto.randomUUID(), new Uint8Array([0]))).rejects.toBeInstanceOf(
+      ProjectUpgradedError,
+    );
+    await records.blobs.put(crypto.randomUUID(), new Uint8Array([0]));
     expect(await legacy.read(0)).toMatchObject({ lastSequence: 2 });
     expect(await records.update(update())).toMatchObject({ sequence: 2 });
     expect(await cutoverProject(input)).toEqual(frozen);

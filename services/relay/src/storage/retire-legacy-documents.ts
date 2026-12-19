@@ -1,7 +1,7 @@
 import { and, eq, exists, gt, inArray, lte } from "drizzle-orm";
 import { lockAccount, removeRows } from "./accounts";
 import type { connectRelay } from "./database";
-import { syncDocuments, syncProjects, syncStates, syncUpdates } from "./document-schema";
+import { retiredHeads, syncDocuments, syncProjects, syncStates, syncUpdates } from "./document-schema";
 import { tryLockProject } from "./project-access";
 
 const retentionMs = 30 * 24 * 60 * 60 * 1000;
@@ -48,14 +48,19 @@ export const retireLegacyDocuments = async (
               if (!(await tryLockProject(tx, key))) return false;
               await lockAccount(tx, account);
               const page = await tx
-                .select({ id: syncDocuments.documentId })
+                .select({
+                  documentId: syncDocuments.documentId,
+                  spaceOwner: syncDocuments.spaceOwner,
+                  lastSequence: syncDocuments.lastSequence,
+                })
                 .from(syncDocuments)
                 .innerJoin(syncProjects, eq(syncProjects.projectKey, syncDocuments.projectKey))
                 .where(and(expired, eq(syncDocuments.projectKey, key), eq(syncDocuments.format, 1)))
                 .orderBy(syncDocuments.documentId)
                 .limit(pageSize);
               if (!page.length) return false;
-              const ids = page.map((row) => row.id);
+              await tx.insert(retiredHeads).values(page.map((row) => ({ ...row, projectKey: key })));
+              const ids = page.map((row) => row.documentId);
               const matches = (table: typeof syncUpdates | typeof syncStates | typeof syncDocuments) =>
                 and(eq(table.projectKey, key), inArray(table.documentId, ids));
               await tx.execute(removeRows("relay_sync_updates", matches(syncUpdates), now));

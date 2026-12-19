@@ -104,12 +104,32 @@ test("publishing persists only completed changes and resumes without republishin
     await receiver.read([session.id], space, peer.relay);
     expect(peer.reads.at(-1)).toBe(2);
     conversation.push({ op: "replace", path: "/messages/0", value: message("first", "after cutover") });
-    await publisher.publish([session.id], space, (id) => ({
+    const frozenHeads: number[] = [];
+    const frozen = (id: string) => ({
       ...peer.relay(id),
-      bridge: { upgraded: () => true, freeze: async () => {}, complete: async () => {} },
-    }));
+      bridge: {
+        upgraded: () => true,
+        freeze: async () => {},
+        complete: async (head: number) => {
+          frozenHeads.push(head);
+        },
+      },
+    });
+    await receiver.read([session.id], space, frozen);
+    expect(frozenHeads).toEqual([2]);
+    await publisher.publish([session.id], space, frozen);
     expect(writes()).toHaveLength(2);
     expect((await files.readPublished("publisher", session.id)).pending).toBeDefined();
+    publisher.close();
+    publisher = create();
+    conversation.push({ op: "add", path: "/messages/3", value: message("fourth", "still live") });
+    await publisher.publish([session.id], space, frozen);
+    await publisher.publish([session.id], space, frozen);
+    const stream = await source.streams.open(session.id, source.writerId, space, frozen);
+    const entries = await stream.store.pending(10);
+    expect(entries.map((entry) => (entry.entry.value as { lines: string[] }).lines.length)).toEqual([1, 1]);
+    expect(frozenHeads.every((head) => head === 2)).toBe(true);
+    expect(writes()).toHaveLength(2);
   } finally {
     publisher.close();
   }

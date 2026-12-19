@@ -86,6 +86,7 @@ test("only frozen v1 documents retire after 30 days and their payloads use the d
     lastSequence: 1,
   });
   const legacy = doc(key, 1),
+    privateDoc = { ...doc(key, 1), spaceOwner: "bob" },
     records = doc(key, 2),
     other = doc(untouched, 1);
   const update = (row: typeof legacy) => ({
@@ -107,18 +108,22 @@ test("only frozen v1 documents retire after 30 days and their payloads use the d
     await control.db
       .insert(syncProjects)
       .values([key, untouched].map((projectKey) => ({ projectKey, accountId, createdAt })));
-    await control.db.insert(syncDocuments).values([legacy, records, other]);
+    await control.db.insert(syncDocuments).values([legacy, privateDoc, records, other]);
     await control.db.insert(syncUpdates).values([removed, retained, update(other)]);
-    await createProjectCutover(control)(key, accountId, accountId);
+    const before = await createProjectCutover(control)(key, accountId, accountId);
     const start = new Date("2020-01-01T00:00:00.000Z");
     await control.db.update(syncProjects).set({ cutoverAt: start }).where(eq(syncProjects.projectKey, key));
     await createProjectCutover(control)(key, accountId, accountId);
     const deadline = start.getTime() + 30 * 86400000;
     await retireLegacyDocuments(control, new Date(deadline - 1));
-    expect(await rows()).toHaveLength(2);
+    expect(await rows()).toHaveLength(3);
     await retireLegacyDocuments(control, new Date(deadline));
     await retireLegacyDocuments(control, new Date(deadline + 1));
     expect(await rows()).toEqual([{ id: records.documentId }]);
+    expect(await createProjectCutover(control)(key, accountId, accountId)).toEqual(before);
+    const late = await createProjectCutover(control)(key, accountId, "bob");
+    expect(late.documents).toContainEqual({ documentId: privateDoc.documentId, spaceOwner: "bob", lastSequence: 1 });
+    expect(late.documents).toHaveLength(2);
     expect(await control.db.select().from(syncDocuments).where(eq(syncDocuments.projectKey, untouched))).toHaveLength(
       1,
     );

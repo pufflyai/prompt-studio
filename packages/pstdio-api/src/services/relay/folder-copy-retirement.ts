@@ -39,7 +39,7 @@ export const retireFolderCopies = (input: {
     // Only the start and reconnect passes matter; other documents' changes do not.
     acceptsChange: () => false,
     synchronize: async (attempt) => {
-      if (retired || legacyBridge(config).upgraded()) return;
+      if (retired && !legacyBridge(config).upgraded()) return;
       const { personal } = await fetchNativeSyncSpaces({ ...config, credential: config.renewalGrant, signal: attempt });
       const documentId = await personal.documentId(folderCopyCatalogName);
       const relay = createDocumentRelay({
@@ -64,6 +64,7 @@ export const retireFolderCopies = (input: {
       ),
   });
   return {
+    wake: connection.wake,
     done: connection.done,
     close: () => controller.abort(),
   };

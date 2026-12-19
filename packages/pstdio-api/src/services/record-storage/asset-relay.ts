@@ -40,6 +40,7 @@ export const createRecordsAssetTransport = (input: {
         token: async () => (await input.access()).token,
         signal,
         protocolVersion: 2,
+        documentFormat: 2,
       });
     },
   });

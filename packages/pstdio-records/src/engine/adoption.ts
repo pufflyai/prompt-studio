@@ -100,8 +100,13 @@ export const planJoin = (store: StoreReadView, device: string, pending: PendingE
 
 export const planAdoption = (store: StoreReadView, device: string, input: Adoption, pending: PendingEntry[]) => {
   const mine = input.devices[device] ?? 0;
+  // A converted device has not sent these saves in any epoch. Keep its atomic conflict checks.
+  const converted = store.meta().legacy?.state === "converted";
   const remaining = input.refound
-    ? pending.map((entry) => ({ save: { ...rebase(entry.save, input.upToPos), conditional: undefined }, batch: null }))
+    ? pending.map((entry) => ({
+        save: { ...rebase(entry.save, input.upToPos), conditional: converted ? entry.save.conditional : undefined },
+        batch: null,
+      }))
     : pending.filter((entry) => entry.batch === null || entry.batch > mine);
   const retained = new Set(remaining.map((entry) => entry.save.id));
   const records = new Map<string, RecordState>();

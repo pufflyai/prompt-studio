@@ -72,6 +72,9 @@ export const createLogStreamSync = (input: LogSyncInput) => {
       return planLogStream(input, transfers, first, state, owned);
     },
     publish: bridge.synchronize,
+    async finishFrozen() {
+      if (relay.bridge?.upgraded()) await finishDownload();
+    },
     async read(options: StorageLogRead = {}) {
       const limit = logPageLimit(options.limit);
       const first = await ensureLogHistory(input, transfers);

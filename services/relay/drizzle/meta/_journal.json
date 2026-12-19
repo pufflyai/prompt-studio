@@ -50,6 +50,13 @@
       "when": 1797677513888,
       "tag": "0006_cultured_mercury",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797678972634,
+      "tag": "0007_lowly_wrecking_crew",
+      "breakpoints": true
     }
   ]
 }

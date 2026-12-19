@@ -33,6 +33,20 @@ export const createPersonalDocuments = (input: {
   let allIndexes = true;
   let downloaded = false;
   const knownIndexes = new Set<string>();
+  const verified = new Set<string>();
+  const verifyOwnLogs = async (space: SyncSpace) => {
+    if (!legacyBridge(config).upgraded()) return;
+    const writerId = await context.streams.writerId();
+    for (const row of await context.history.readRecords("sessions")) {
+      const id = String(row.id);
+      if (verified.has(id)) continue;
+      const source = await context.history.logSource(id);
+      if (source.writerId !== writerId || source.format !== "append-log-v1") continue;
+      const stream = await context.streams.open(id, writerId, space, relayFor(space));
+      await stream.sync.finishFrozen();
+      verified.add(id);
+    }
+  };
   const relayFor = (space: SyncSpace, subscribe?: SubscribeDocument) => {
     const attempt = teamAttempts.get(space);
     return (documentId: string) =>
@@ -173,6 +187,7 @@ export const createPersonalDocuments = (input: {
             );
         }
         await shared!.synchronize();
+        await verifyOwnLogs(spaces!.personal);
         downloaded = true;
       } catch (error) {
         allIndexes = true;

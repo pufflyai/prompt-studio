@@ -80,13 +80,17 @@ export const createLogPublisher = (input: {
     space: SyncSpace,
     relay: (id: string) => DocumentRelay,
     lines: string[],
+    next: string[],
     saved: Awaited<ReturnType<SessionLogFiles["readPublished"]>>,
   ) => {
+    if (!lines.length && saved.pending?.staged) return undefined;
     if (!lines.length) return saved.format ? saved.head : 0;
     const stream = await input.streams.open(sessionId, await input.streams.writerId(), space, relay);
     const digest = createHash("sha256").update(lines.join("\n")).digest("hex");
     const pending =
-      saved.pending?.fingerprint === digest ? saved.pending : { fingerprint: digest, id: crypto.randomUUID() };
+      saved.pending?.fingerprint === digest
+        ? saved.pending
+        : { fingerprint: digest, id: crypto.randomUUID(), staged: saved.pending?.staged };
     // The identity is durable before any append/upload, including a lost response on the final batch.
     await files.writePublished(namespace, sessionId, { ...saved, pending });
     published.set(sessionId, { ...saved, pending });
@@ -95,7 +99,13 @@ export const createLogPublisher = (input: {
       await stream.store.append({ lines: batch }, { id: `${pending.id}:${index++}` });
     await stream.sync.publish();
     // A frozen relay downloaded its last head but left this delivery pending.
-    if ((await stream.store.pending(1)).length) return undefined;
+    if ((await stream.store.pending(1)).length) {
+      // Acknowledge staging separately from delivery. Reopening must not enqueue the same messages again.
+      const staged = { ...saved, pending: { ...pending, staged: next } };
+      await files.writePublished(namespace, sessionId, staged);
+      published.set(sessionId, staged);
+      return undefined;
+    }
     return (await stream.store.status()).head;
   };
 
@@ -119,10 +129,10 @@ export const createLogPublisher = (input: {
     const complete = session.status === "in_progress" ? Math.max(0, messages.length - 1) : messages.length;
     const { lines, next } = changedEntries(
       messages.slice(0, complete),
-      saved.format ? saved.fingerprints : [],
+      saved.pending?.staged ?? (saved.format ? saved.fingerprints : []),
       compared,
     );
-    const head = await publishLines(sessionId, space, relay, lines, saved);
+    const head = await publishLines(sessionId, space, relay, lines, next, saved);
     if (head === undefined) return;
     if (!lines.length && unchanged) {
       published.set(sessionId, saved);
