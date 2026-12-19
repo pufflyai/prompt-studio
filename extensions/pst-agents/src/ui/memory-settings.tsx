@@ -133,7 +133,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                     await refresh();
                     setReviewed(saved.memory.revision);
                   } catch (cause) {
-                    setError(String(cause));
+                    setError(cause instanceof Error ? cause.message : String(cause));
                   } finally {
                     setBusy(false);
                   }
@@ -176,7 +176,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                 setEdit((current) => acknowledgeDraft(current, edit, { revision: saved.revision, isNew: false }));
                 setReviewed(undefined);
               } catch (cause) {
-                setError(String(cause));
+                setError(cause instanceof Error ? cause.message : String(cause));
                 await refresh();
               } finally {
                 setBusy(false);

@@ -154,7 +154,8 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
         query.replaceData(next);
       }
     } catch (cause) {
-      if (query.snapshot() === before) setFailure({ cursor, message: String(cause) });
+      if (query.snapshot() === before)
+        setFailure({ cursor, message: cause instanceof Error ? cause.message : String(cause) });
     } finally {
       finish();
       inFlight.current = false;

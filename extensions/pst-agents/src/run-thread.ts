@@ -1,6 +1,7 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { type Agent, loadAgent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
+import { hasFinishedScheduledSession } from "./run-expiry";
 import { type AgentRun, loadRun } from "./run-schema";
 import { saveRecords } from "./storage";
 
@@ -57,11 +58,13 @@ export async function replyThread(ctx: CommandContext, agentId: string, deviceId
 
 export async function replyTarget(ctx: CommandContext, agent: Agent, run: AgentRun, threadId: string) {
   const thread = await replyThread(ctx, run.agentId, agent.deviceId, threadId, run.triggerKind === "routine");
-  if (
-    run.triggerKind === "manual" &&
-    (agent.activeRunId !== run.id || (run.targetSessionId && run.targetSessionId !== thread.sessionId))
-  ) {
-    throw unavailableThread();
+  if (run.triggerKind === "manual") {
+    if (run.targetSessionId && run.targetSessionId !== thread.sessionId) throw unavailableThread();
+    if (agent.activeRunId !== run.id) {
+      // Another thread may start meanwhile. A newer turn in this thread supersedes the reply.
+      const active = agent.activeRunId ? await loadRun(ctx.storage, agent.activeRunId) : null;
+      if (!active || matchesThread(active.run, thread)) throw unavailableThread();
+    }
   }
   return thread.target;
 }
@@ -75,12 +78,36 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
 export class AgentBusy extends Error {}
 export class PendingReply extends Error {}
 
-export async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
+export async function checkCompetingRun(ctx: CommandContext, agent: Agent, manual: boolean) {
   const current = await loadAgent(ctx.storage, agent.id);
   if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
-  const winner = await loadRun(ctx.storage, current.agent.activeRunId);
-  if (winner && matchesThread(winner.run, thread)) throw new PendingReply();
+  // A person's message waits for the other admission and then starts beside it.
+  if (manual) throw new PendingReply();
   throw new AgentBusy("This agent already has an active request.");
+}
+
+const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
+
+export async function checkActiveRun(
+  ctx: ExtensionContextBase,
+  active: AgentRun,
+  receipt?: SessionSubmissionReceipt,
+  thread?: AgentRun,
+) {
+  const sameThread = matchesThread(active, thread);
+  if (sameThread && active.status === "uncertain" && active.targetSessionId) checkPendingReply(active);
+  if (active.admissionKey) {
+    if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
+    if (sameThread && receipt) return active;
+    throw new AgentBusy("This agent already has an active request.");
+  }
+  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
+  if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
+  if (active.status === "submitted" && active.sessionId) {
+    const session = await ctx.sessions.get(active.sessionId);
+    if (sameThread) return active;
+    if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
+  }
 }
 
 const unconfirmed = "Acceptance is unconfirmed. Review this reply or retry it.";

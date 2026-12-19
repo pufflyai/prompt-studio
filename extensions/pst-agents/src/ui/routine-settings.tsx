@@ -58,7 +58,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     try {
       await operation();
     } catch (cause) {
-      setFailure({ message: String(cause), deletionId });
+      setFailure({ message: cause instanceof Error ? cause.message : String(cause), deletionId });
     } finally {
       setBusy(false);
       setStarting(undefined);
@@ -82,7 +82,8 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
         }
       },
       (cause) => {
-        if (current) setFailure((previous) => previous ?? { message: String(cause) });
+        if (current)
+          setFailure((previous) => previous ?? { message: cause instanceof Error ? cause.message : String(cause) });
       },
     );
     return () => {
