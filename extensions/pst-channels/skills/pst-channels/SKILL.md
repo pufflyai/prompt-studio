@@ -23,3 +23,10 @@ Use qualified Channels commands on the device assigned to the connection. Projec
 - Members can share files in an accepted Slack thread. The bot needs the `files:read` scope. After adding it to an existing app, reinstall the app. If Slack issues a new bot token, turn **Connect to Slack** off and save, enter the new token, then turn **Connect to Slack** on and save. Supported Slack-hosted files up to 25 MB each, and at most 10 files or 50 MB per message, are attached to the same request. The request names any file left out, and Conversations shows a problem for it. Files stored outside Slack are not downloaded.
 - For an uncertain receipt, inspect Slack before recording the result. Confirm the exact message timestamp when found, or abandon the receipt. An unexpected response can follow a successful post.
 - A Supervisor thread first gets the Supervisor's plan as an early reply. The final answer follows as a new reply. If the run stops after its plan, a reply says so; if Slack refuses that note, the conversation shows a problem saying the plan was not finished, so someone can tell the thread.
+
+## Slack message limits
+
+- Keep each outgoing Slack message within 3,000 characters. Both `pst pstdio.channels send --message` and `pst pstdio.channels reply --message` reject longer text.
+- For a Supervisor routine, set `channel` to 1–3,000 characters or use `null` to stay quiet. Supervisor drops longer channel text.
+- For automatic replies, check the saved reply format. **One final message** allows up to 3,000 characters. **Multiple messages** allows up to 23,200 characters total, split into up to eight segments. **Slack streaming** allows up to 12,000 characters.
+- For longer incoming requests, ask the sender to split the request into messages of up to 12,000 characters each.
