@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ExtensionOAuthStatusResponse } from "pstdio-api-contracts";
+import type { ExtensionOAuthStatusResponse, StartExtensionOAuthResponse } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -21,7 +21,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
   const owner = getRuntimeCollections();
   const api = getRuntimeApiClient(owner).extensions;
   const [busy, setBusy] = useState<"connect" | "disconnect">();
-  const [authorizationUrl, setAuthorizationUrl] = useState<string>();
+  const [prompt, setPrompt] = useState<StartExtensionOAuthResponse>();
   const { t } = useTranslation("projects");
   const { clearError, errorNotice, showError } = useActionError();
   const address = [projectId, definition.extensionId, definition.localId] as const;
@@ -38,23 +38,25 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     },
   });
 
+  const showPrompt = (started: StartExtensionOAuthResponse) => {
+    if (!current()) return;
+    queryClient.setQueryData(queryKey, { status: "authorizing" });
+    setPrompt(started);
+    if (!started.userCode) window.open(started.authorizationUrl, "_blank", "noopener,noreferrer");
+  };
   const change = async (action: "connect" | "disconnect") => {
     if (!current() || busy) return;
     const { accountId, accountOrigin } = getDashboardScopedQueries(owner).getScope();
     const expected = accountId && accountOrigin ? { accountId, managerOrigin: accountOrigin } : null;
     clearError();
     setBusy(action);
-    setAuthorizationUrl(undefined);
+    setPrompt(undefined);
     try {
       if (action === "disconnect") {
         await api.disconnectConnectionOAuth(...address, expected);
       } else {
         const started = await api.startConnectionOAuth(...address, expected);
-        if (current()) {
-          queryClient.setQueryData(queryKey, { status: "authorizing" });
-          setAuthorizationUrl(started.authorizationUrl);
-          window.open(started.authorizationUrl, "_blank", "noopener,noreferrer");
-        }
+        showPrompt(started);
       }
     } catch (cause) {
       if (current())
@@ -76,7 +78,9 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
       status={query.data?.status}
       authorizationFailed={query.data && query.data.status !== "connected" && query.data.authorizationFailed}
       busy={busy}
-      authorizationUrl={authorizationUrl}
+      setupUrl={definition.setupUrl}
+      authorizationUrl={prompt?.authorizationUrl}
+      userCode={prompt?.userCode}
       error={errorNotice}
       failed={query.isError && !query.data}
       onRetry={() => void query.refetch()}
