@@ -28,5 +28,5 @@ Use qualified Channels commands on the device assigned to the connection. Projec
 
 - Keep each outgoing Slack message within 3,000 characters. Both `pst pstdio.channels send --message` and `pst pstdio.channels reply --message` reject longer text.
 - For a Supervisor routine, set `channel` to 1–3,000 characters or use `null` to stay quiet. Supervisor drops longer channel text.
-- For automatic replies, check the saved reply format. **One final message** allows up to 3,000 characters. **Multiple messages** splits the reply into up to eight segments. **Slack streaming** allows up to 12,000 characters.
+- For automatic replies, check the saved reply format. **One final message** allows up to 3,000 characters. **Multiple messages** allows up to 23,200 characters total, split into up to eight segments. **Slack streaming** allows up to 12,000 characters.
 - For longer incoming requests, ask the sender to split the request into messages of up to 12,000 characters each.
