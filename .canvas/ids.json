@@ -1,4 +1,4 @@
 {
-  "packages/pstdio-dashboard/src/workbench/canvases/": "packages/pstdio-workbench/src/",
-  "packages/pstdio-dashboard/src/workbench/canvases/compiled-fixtures/": "packages/e2e/src/fixtures/"
+  "packages/pst-dashboard/src/workbench/canvases/": "packages/pstdio-workbench/src/",
+  "packages/pst-dashboard/src/workbench/canvases/compiled-fixtures/": "packages/e2e/src/fixtures/"
 }

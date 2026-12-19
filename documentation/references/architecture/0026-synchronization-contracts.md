@@ -17,7 +17,7 @@ using `storage.records`, the deprecated KV and collection methods, and the file 
 | Extensions | Domain data and validation, without merge rules or relay code. |
 
 The [blind relay](0029-blind-relay.md) stores encrypted payloads. Clients seal them with
-the functions in `packages/pstdio-sync/src/encryption/` and keys from the account manager
+the functions in `packages/pst-sync/src/encryption/` and keys from the account manager
 ([ADR 0085](../../adrs/0085-encrypt-sync-data-with-account-manager-keys.md)). Document
 transport and latest-state uploads run in `pstdio-sync/src/relay/`. The runtime starts
 encrypted document sync for each enabled extension. Local reads and saves do not wait

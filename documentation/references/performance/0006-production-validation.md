@@ -32,7 +32,7 @@ Each family runs one workload at a time on its runner. It streams errors, comple
 
 The full rich/small storage-scale track is explicitly diagnostic under [the maintained contract](0005-storage-scale-diagnostic.md). Its controller returns failure for incomplete or layer-only acceptance. These entrypoints cannot be promoted into a passing release gate by calling workers with missing arguments or treating layer measurements as full user-visible acceptance:
 
-- `packages/pstdio-sync/src/relay/document-scale.diagnostic.ts`
+- `packages/pst-sync/src/relay/document-scale.diagnostic.ts`
 - `packages/pst-db/src/services/extension-storage/document-scale.diagnostic.ts`
 - `packages/pst-db/src/services/extension-storage/record-read-scale.diagnostic.ts`
 - `packages/e2e/src/perf/storage-scale.diagnostic.ts`, its preparation, sample and constrained-runtime controllers

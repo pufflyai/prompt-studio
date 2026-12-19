@@ -848,7 +848,7 @@
         "workspaces": "workspace:*",
       },
     },
-    "packages/pstdio-api-contracts": {
+    "packages/pst-api-contracts": {
       "name": "pstdio-api-contracts",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
@@ -871,7 +871,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-dashboard": {
+    "packages/pst-dashboard": {
       "name": "pstdio-dashboard",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
@@ -998,7 +998,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-paths": {
+    "packages/pst-paths": {
       "name": "pstdio-paths",
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -1016,7 +1016,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-sync": {
+    "packages/pst-sync": {
       "name": "pstdio-sync",
       "dependencies": {
         "fast-diff": "^1.3.0",
@@ -1029,7 +1029,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-sync-contracts": {
+    "packages/pst-sync-contracts": {
       "name": "pstdio-sync-contracts",
       "dependencies": {
         "zod": "^4.3.6",
@@ -4560,13 +4560,13 @@
 
     "pstdio-api": ["pstdio-api@workspace:packages/pst-api"],
 
-    "pstdio-api-contracts": ["pstdio-api-contracts@workspace:packages/pstdio-api-contracts"],
+    "pstdio-api-contracts": ["pstdio-api-contracts@workspace:packages/pst-api-contracts"],
 
     "pstdio-api-runtime-host": ["pstdio-api-runtime-host@workspace:packages/pstdio-api-runtime-host"],
 
     "pstdio-benchmarks": ["pstdio-benchmarks@workspace:packages/benchmarks"],
 
-    "pstdio-dashboard": ["pstdio-dashboard@workspace:packages/pstdio-dashboard"],
+    "pstdio-dashboard": ["pstdio-dashboard@workspace:packages/pst-dashboard"],
 
     "pstdio-db": ["pstdio-db@workspace:packages/pst-db"],
 
@@ -4578,7 +4578,7 @@
 
     "pstdio-logging": ["pstdio-logging@workspace:packages/pstdio-logging"],
 
-    "pstdio-paths": ["pstdio-paths@workspace:packages/pstdio-paths"],
+    "pstdio-paths": ["pstdio-paths@workspace:packages/pst-paths"],
 
     "pstdio-psx": ["pstdio-psx@workspace:services/psx"],
 
@@ -4594,9 +4594,9 @@
 
     "pstdio-storage": ["pstdio-storage@workspace:packages/pstdio-storage"],
 
-    "pstdio-sync": ["pstdio-sync@workspace:packages/pstdio-sync"],
+    "pstdio-sync": ["pstdio-sync@workspace:packages/pst-sync"],
 
-    "pstdio-sync-contracts": ["pstdio-sync-contracts@workspace:packages/pstdio-sync-contracts"],
+    "pstdio-sync-contracts": ["pstdio-sync-contracts@workspace:packages/pst-sync-contracts"],
 
     "pstdio-terminal": ["pstdio-terminal@workspace:extensions/pstdio-terminal"],
 
