@@ -31,12 +31,36 @@ export const createNavigationTreeProjection = (
   registryToken: object,
   assertCurrent: (contribution: NavigationTreeContribution) => void,
 ) => {
+  // Every read projects the whole tree again, such as the session list after one session changes. A node its
+  // renderer kept from the previous read keeps its projection too, so the tree skips rendering that row.
+  const projections = new WeakMap<
+    TreeNode,
+    {
+      contribution: NavigationTreeContribution;
+      moveScope: string;
+      resource: NavigationTreeContext["resource"];
+      projectId: NavigationTreeContext["projectId"];
+      projected: TreeNode;
+    }
+  >();
   const projectNode = (
     node: TreeNode,
     contribution: NavigationTreeContribution,
     moveScope: string,
     context: NavigationTreeContext,
   ): TreeNode => {
+    const children = node.children?.map((child) => projectNode(child, contribution, moveScope, context));
+    const previous = projections.get(node);
+    if (
+      previous &&
+      previous.contribution === contribution &&
+      previous.moveScope === moveScope &&
+      previous.resource === context.resource &&
+      previous.projectId === context.projectId &&
+      previous.projected.children?.length === children?.length &&
+      (children ?? []).every((child, index) => child === previous.projected.children?.[index])
+    )
+      return previous.projected;
     const projected: TreeNode = {
       ...node,
       id: scopedId(contribution.idScope, node.id),
@@ -47,7 +71,7 @@ export const createNavigationTreeProjection = (
       // or sessions, which keep the order their owner gives them unless a row opts in.
       canHide: node.canHide ?? contribution.owner.kind === "mode",
       canReorder: node.canReorder ?? contribution.owner.kind === "mode",
-      children: node.children?.map((child) => projectNode(child, contribution, moveScope, context)),
+      children,
       nextPage: projectNavigationTreePage(
         node.nextPage,
         (child) => projectNode(child, contribution, moveScope, context),
@@ -60,6 +84,13 @@ export const createNavigationTreeProjection = (
       resource: context.resource,
       projectId: context.projectId,
       registryToken,
+    });
+    projections.set(node, {
+      contribution,
+      moveScope,
+      resource: context.resource,
+      projectId: context.projectId,
+      projected,
     });
     return projected;
   };
