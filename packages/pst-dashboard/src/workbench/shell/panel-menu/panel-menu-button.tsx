@@ -82,8 +82,7 @@ export const WorkbenchPanelMenuButton = (props: {
       floatingMenu.setOpen(entry.placement.widgetId, true, peers);
     },
   }));
-  if (view.singlePane && view.placementId === entry.placement.widgetId)
-    return <FilePaneSwitch entry={entry} open={open} selected={view.selectedFile} />;
+  if (view.singlePane && view.placementId === entry.placement.widgetId) return null;
   const button = (
     <Tooltip content={entry.title}>
       <IconButton
@@ -164,24 +163,5 @@ export const WorkbenchPanelMenuButton = (props: {
         )}
       </Box>
     </ResourceContextMenu>
-  );
-};
-
-const FilePaneSwitch = ({ entry, open, selected }: { entry: PanelMenuEntry; open: boolean; selected?: boolean }) => {
-  const { t: translate } = useWorkbenchTranslation();
-  const menu = useFloatingMenu();
-  if (!selected) return null;
-  const hint = open ? translate("closeNamed", { name: entry.title }) : translate("backToMode", { name: entry.title });
-  return (
-    <Tooltip content={hint}>
-      <IconButton
-        aria-label={hint}
-        size={PANEL_HEADER_CONTROL_SIZE}
-        variant="ghost"
-        onClick={() => menu.setOpen(entry.placement.widgetId, !open)}
-      >
-        <WorkbenchIcon name={open ? "ArrowRight" : "ArrowLeft"} size={14} />
-      </IconButton>
-    </Tooltip>
   );
 };
