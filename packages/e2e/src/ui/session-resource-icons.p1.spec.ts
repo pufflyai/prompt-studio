@@ -31,9 +31,11 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   // Moving across a clipped title to the status must give the icon priority.
   await row.hover({ position: { x: 100, y: 12 } });
   await row.getByRole("img", { name: "Session status: failed" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Session status: failed");
+  // The outgoing tooltip stays mounted while its exit animation finishes.
+  const openTooltip = page.getByRole("tooltip").and(page.locator('[data-state="open"]'));
+  await expect(openTooltip).toHaveText("Session status: failed");
   await row.hover({ position: { x: 100, y: 12 } });
-  await expect(page.getByRole("tooltip")).toHaveText(title);
+  await expect(openTooltip).toHaveText(title);
   // Switching to an already displayed resource focuses its existing viewer. Leave Main
   // before selecting this session in Side so the test exercises a real Side placement.
   await page.getByRole("option", { name: "Home", exact: true }).click();
