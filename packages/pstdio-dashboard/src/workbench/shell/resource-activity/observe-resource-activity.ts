@@ -1,4 +1,5 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import type { ActivityTypingEvent } from "pstdio-api-contracts";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 
 const waitForReconnect = (signal: AbortSignal) =>
@@ -19,10 +20,11 @@ export const observeResourceActivity = async (
   signal: AbortSignal,
   refresh: () => void,
   failed: (error: unknown) => void,
+  onTyping?: (event: ActivityTypingEvent) => void,
 ) => {
   while (!signal.aborted) {
     try {
-      await binding.watch(resource, { signal, onReady: refresh, onChange: refresh });
+      await binding.watch(resource, { signal, onTyping, onReady: refresh, onChange: refresh });
     } catch (error) {
       if (!signal.aborted) failed(error);
     }

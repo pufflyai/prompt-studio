@@ -183,6 +183,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         resourceChanges: getApiClient().resourceChanges,
         resourceActivity: {
           api: getApiClient().activity,
+          typing: (resource, signal) => getApiClient().activity.typing(resource, signal),
           watch: (resource, options) => getApiClient().activity.watch(resource, options),
           targets: async () => {
             const api = getApiClient().agents;
