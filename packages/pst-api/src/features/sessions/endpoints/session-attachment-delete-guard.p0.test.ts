@@ -57,6 +57,19 @@ describe("session attachment delete guard", () => {
       });
 
       await marker.waitUntilReached;
+      // A second submission shares the file but fails to resolve another attachment.
+      const rejected = await isolated.app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Rejected submission",
+          prompt: "Use both",
+          agent: FAKE_ID,
+          attachments: [{ file_id: attachment.file_id }, { file_id: crypto.randomUUID() }],
+        }),
+      });
+      expect(rejected.status).toBe(400);
       const deleteRes = await isolated.app.request(
         `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
         { method: "DELETE" },

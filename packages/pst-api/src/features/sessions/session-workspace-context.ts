@@ -11,6 +11,12 @@ type WorkspaceRecord = {
   is_default?: boolean;
 };
 
+// A session may have been queued before its workspace had a local folder.
+export const harnessCwd = (workspace: HarnessWorkspaceContext | undefined, saved?: string | null) => {
+  if (!workspace) return saved ?? undefined;
+  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+};
+
 // A harness that needs no folder runs without one in a project whose folder is not on this device yet.
 export const toHarnessWorkspaceContext = (
   workspace: WorkspaceRecord | null | undefined,

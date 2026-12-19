@@ -4,7 +4,7 @@ import { getSessionHarness } from "./get-session-harness";
 import { getSessionHistory } from "./session-history";
 import { persistSessionMessages } from "./session-messages";
 import { withSchedulingLock } from "./session-scheduler-internals";
-import { toHarnessWorkspaceContext } from "./session-workspace-context";
+import { harnessCwd, toHarnessWorkspaceContext } from "./session-workspace-context";
 
 export class SessionForkError extends Error {
   constructor(
@@ -72,6 +72,7 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
         throw new SessionForkError("This harness does not support forking conversations.", 400);
       if (!source.agent_session_id) throw new SessionForkError("Send a message before forking this conversation.", 409);
       const { workspace, context } = await resolveForkWorkspace(deps, id, harness.cwdRequirement);
+      const cwd = harnessCwd(context, source.cwd);
       const messages = selectForkMessages(
         await getSessionHistory(id, deps),
         messageId,
@@ -82,7 +83,7 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
           sessionId: id,
           agentSessionId: source.agent_session_id,
           messageId,
-          cwd: source.cwd ?? undefined,
+          cwd,
           workspace: context,
           model: source.last_selected_model,
           params: source.params_json ?? undefined,
@@ -93,14 +94,14 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
       const nativeMessages = await harness.getMessages(
         {
           agentSessionId: native.agentSessionId,
-          cwd: source.cwd ?? undefined,
+          cwd,
           workspace: context,
         },
         { projectId: source.project_id },
       );
       // Providers may assign new message IDs while copying their transcript.
       const recovered = await harness.recoverMessages(
-        { knownMessages: messages, nativeMessages, cwd: source.cwd ?? undefined, workspace: context },
+        { knownMessages: messages, nativeMessages, cwd, workspace: context },
         { projectId: source.project_id },
       );
       if (recovered.kind === "conflict")
@@ -113,7 +114,7 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
           title: `${source.title} (fork)`,
           agent: source.agent,
           original_session_id: id,
-          cwd: source.cwd ?? undefined,
+          cwd,
           last_selected_model: source.last_selected_model ?? undefined,
           params_json: source.params_json ?? undefined,
           status: "completed",

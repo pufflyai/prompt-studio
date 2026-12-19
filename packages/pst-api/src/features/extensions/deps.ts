@@ -1,13 +1,11 @@
-import type { ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
 import type { RouteDeps } from "../deps";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 
-export type ExtensionsRouteDeps = Pick<
+// Workspace operations and session hooks dispatch extension events with the same services.
+export type ExtensionRuntimeDeps = Pick<
   RouteDeps,
   | "invocationAuthority"
-  | "runtime"
   | "environmentService"
-  | "accountService"
   | "artifactMountWrites"
   | "personalHistoryService"
   | "accountService"
@@ -36,21 +34,22 @@ export type ExtensionsRouteDeps = Pick<
   | "localDevice"
   | "workspaceCapacityService"
   | "workspaceSessionService"
-> & {
-  automationService: RouteDeps["automationService"];
-  activityEventsService: RouteDeps["activityEventsService"];
-  extensionAutomationPreferencesService: RouteDeps["extensionAutomationPreferencesService"];
-  extensionFileService: RouteDeps["extensionFileService"];
-  extensionStorageService: RouteDeps["extensionStorageService"];
-  fileService: RouteDeps["fileService"];
-  projectService: RouteDeps["projectService"];
-  sessionService: RouteDeps["sessionService"];
-  workspaceService: RouteDeps["workspaceService"];
-  webviewCacheRoot?: string;
-  extensionUpgradeService?: RouteDeps["extensionUpgradeService"];
-  /** Host PTY supervisor api; owned by the app runtime, disposed on app close. */
-  terminal?: ExtensionTerminalApi;
-};
+  | "automationService"
+  | "activityEventsService"
+  | "extensionAutomationPreferencesService"
+  | "extensionFileService"
+  | "extensionStorageService"
+  | "fileService"
+  | "projectService"
+  | "sessionService"
+  | "workspaceService"
+>;
+
+export type ExtensionsRouteDeps = ExtensionRuntimeDeps &
+  Pick<RouteDeps, "runtime" | "terminal"> & {
+    webviewCacheRoot?: string;
+    extensionUpgradeService?: RouteDeps["extensionUpgradeService"];
+  };
 
 export type ExtensionWebviewRouteDeps = Pick<RouteDeps, "extensionWebviewAccess" | "ensureExtensionWebviews">;
 
@@ -58,4 +57,4 @@ export interface ExtensionWebviewMetadataDeps {
   extensionWebviewAccess: ExtensionWebviewUrlIssuer;
 }
 
-export type ScheduleAdmissionDeps = ExtensionsRouteDeps & Pick<RouteDeps, "environmentService">;
+export type ScheduleAdmissionDeps = ExtensionsRouteDeps;

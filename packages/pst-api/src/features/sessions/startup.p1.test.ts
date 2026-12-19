@@ -268,7 +268,7 @@ describe("resolveOrphanedSessions resolution", () => {
     expect(transitionStatus).toHaveBeenCalledWith(staleSession.id, "disconnected", expect.anything());
   });
 
-  test("reattaches orphan when agent advertises SessionReattach", async () => {
+  test.each([null, "/ready"])("reattaches orphan with workspace root %s", async (root) => {
     const staleSession = {
       id: "session-reattach",
       agent: OPENCODE_ID,
@@ -299,7 +299,9 @@ describe("resolveOrphanedSessions resolution", () => {
       ]),
       eventBus: { emit: () => {} },
       fileService: checkpointFileService,
-      workspaceSessionService: { getWorkspaceBySessionId: async () => null },
+      workspaceSessionService: {
+        getWorkspaceBySessionId: async () => root && { id: "ws", provider_state: "ready", root_path: root },
+      },
       sessionQueueEntriesService: {
         recordSubmissionMessages: async () => {},
         listDispatchStarted: async () => [],
@@ -320,7 +322,7 @@ describe("resolveOrphanedSessions resolution", () => {
     expect(reattach).toHaveBeenCalledTimes(1);
     expect(reattach).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ sessionId: "session-reattach", agentSessionId: "oc-xyz", cwd: "/work" }),
+      expect.objectContaining({ sessionId: "session-reattach", agentSessionId: "oc-xyz", cwd: root ?? "/work" }),
     );
     expect(transitionStatus).not.toHaveBeenCalled();
   });

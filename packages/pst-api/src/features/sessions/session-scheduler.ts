@@ -72,7 +72,6 @@ const startScheduledSession = async (
       prompt: input.prompt,
       sender: input.sender,
       attachments: input.attachments,
-      title: input.title,
       model: input.model,
       params: input.params,
       cwd: input.cwd,
