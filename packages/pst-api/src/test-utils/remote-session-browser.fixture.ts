@@ -377,7 +377,7 @@ const admin = async (request: Request) => {
   await mirror();
   return Response.json(await snapshot());
 };
-const dashboard = resolve(import.meta.dirname, "../../../pstdio-dashboard/dist");
+const dashboard = resolve(import.meta.dirname, "../../../pst-dashboard/dist");
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,

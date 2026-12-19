@@ -92,7 +92,27 @@ test("host overload leaves the approved request recoverable", async () => {
         reason: "Try again",
       }) as never,
   );
-  await expect(resolveAgentRequest(overloaded, event, binding, "read")).resolves.toBeNull();
+  // The caller keeps the request pending and backs off; the target may already have admitted it.
+  await expect(resolveAgentRequest(overloaded, event, binding, "read")).rejects.toMatchObject({
+    code: "extension_overloaded",
+  });
+  const reloading = context(
+    async () =>
+      ({
+        ok: false,
+        status: "error",
+        code: "handler_threw",
+        reason: "Reloading",
+        error: {
+          name: "ExtensionRuntimeGenerationStaleError",
+          message: "Reloading",
+          code: "extension_runtime_generation_stale",
+        },
+      }) as never,
+  );
+  await expect(resolveAgentRequest(reloading, event, binding, "start", "Task")).rejects.toMatchObject({
+    code: "extension_runtime_generation_stale",
+  });
 });
 
 test("Supervisor requests carry attachment refs only for new work with files", async () => {

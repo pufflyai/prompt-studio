@@ -9,7 +9,8 @@ import { createWorkspaceGateway } from "./workspaces/gateway";
 import { revokePendingPreviews, startPreviewRevocations } from "./workspaces/preview-revocation";
 
 const fixture = createAuthorityFixture(implementation);
-beforeAll(() => fixture.initialize());
+// Creating two databases and migrating the manager can exceed Bun’s 5s default on shared runners.
+beforeAll(() => fixture.initialize(), 20_000);
 afterAll(() => fixture.close());
 const workspaceId = crypto.randomUUID();
 const principalId = crypto.randomUUID();

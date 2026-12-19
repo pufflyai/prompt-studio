@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("the project picker focuses search and lets the keyboard open a filtered project", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/modules/projects/components/project-selection.canvas.tsx#Browser",
+    "packages/pst-dashboard/src/modules/projects/components/project-selection.canvas.tsx#Browser",
   );
   const picker = preview.getByRole("dialog", { name: "Projects", exact: true });
   await picker.getByRole("option", { name: "Design", exact: true }).click();
@@ -35,7 +35,7 @@ for (const [field, frame] of [
   test(`a form's ${field} selector focuses search and visibly highlights the arrow-key choice`, async ({ page }) => {
     const preview = await openCanvasPreview(
       page,
-      `packages/pstdio-dashboard/src/shared/command-params/dashboard-param-field.canvas.tsx#${frame}`,
+      `packages/pst-dashboard/src/shared/command-params/dashboard-param-field.canvas.tsx#${frame}`,
     );
     await preview.getByRole("button", { name: `Select ${field}`, exact: true }).click();
     const search = preview.getByRole("textbox", { name: `Search ${field}…` });

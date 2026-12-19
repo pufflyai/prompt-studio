@@ -19,7 +19,7 @@ export const runAnchorValidator = async (
 ) => {
   await runWithRuntimeSnapshot(
     () => deps.extensionRuntimeCatalog.get(projectId),
-    {},
+    { commandId },
     async (snapshot) => {
       const workspace = await deps.workspaceService.getDefault(projectId);
       const runner = createCommandRunner(snapshot.runtime, {

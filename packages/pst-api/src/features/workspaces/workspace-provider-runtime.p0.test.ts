@@ -199,3 +199,38 @@ test("cancellation during context construction prevents provider callback side e
   await Bun.sleep(0);
   expect(call).not.toHaveBeenCalled();
 });
+
+test("a create retired by an index replacement aborts its scope and still returns its reference", async () => {
+  const { createProjectRuntimeExecutions, registerRuntimeAdmission, runWithSelectedRuntimeSnapshot } = await import(
+    "../extensions/project-runtime-execution"
+  );
+  const snapshot = { project: { id: "project-1" } } as never;
+  const executions = createProjectRuntimeExecutions();
+  registerRuntimeAdmission(
+    snapshot,
+    executions,
+    () => true,
+    async (_extensionId, invoke) => invoke(),
+  );
+  const started = Promise.withResolvers<AbortSignal>();
+  const finish = Promise.withResolvers<void>();
+  const created = runWorkspaceProviderOperation(
+    {
+      context: {} as never,
+      provider: {} as never,
+      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+    },
+    async (_context, signal) => {
+      started.resolve(signal);
+      await finish.promise;
+      return { providerRef: { id: "external-backing" } };
+    },
+    { resourceSignal: new AbortController().signal, timeoutMs: null },
+  );
+  const scopeSignal = await started.promise;
+  const resume = await executions.pauseInstallation();
+  expect(scopeSignal.aborted).toBe(true);
+  finish.resolve();
+  expect(await created).toEqual({ providerRef: { id: "external-backing" } });
+  resume();
+});
