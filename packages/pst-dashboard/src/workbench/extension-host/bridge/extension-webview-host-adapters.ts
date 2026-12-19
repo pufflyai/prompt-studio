@@ -96,7 +96,9 @@ export interface ExtensionWebviewHostAdapters {
     ): MaybePromise<WebviewHostCapabilityResults["commands.discover"]>;
   };
   harnesses?: {
-    read(input: { harnessId?: string; model?: string }): MaybePromise<WebviewHostCapabilityResults["harnesses.read"]>;
+    read(
+      input: WebviewHostCapabilityParams["harnesses.read"],
+    ): MaybePromise<WebviewHostCapabilityResults["harnesses.read"]>;
   };
   resourceActions?: (
     input: WebviewHostCapabilityParams["resources.actions"],
