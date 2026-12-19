@@ -25,14 +25,16 @@ export const createExtensionSourceWatcher = async (
   input: CreateExtensionSourceWatcherInput,
   watchProcess?: ExtensionWatchProcess,
 ) => {
-  if (input.watch || input.includeIgnoredPath)
-    return createLocalWatcher({
+  if (input.watch || input.includeIgnoredPath) {
+    const watcher = await createLocalWatcher({
       ...input,
       onSourceChanged: async (path, change) => {
         await input.onSourceChanged(path, change);
         await input.afterSourceChanged?.(path);
       },
     });
+    return { ...watcher, adopt: (path: string) => watcher.refresh(path) };
+  }
   const id = crypto.randomUUID();
   let disposed = false;
   let registered = false;
@@ -172,6 +174,13 @@ export const createExtensionSourceWatcher = async (
   }
   return {
     refresh,
+    // The runtime adopted the accepted bytes and builds their views. A watch event that reports
+    // the same hash, such as an upgrade written into a watched folder, only reconciles like a repeat.
+    adopt: async (path: string) => {
+      const hash = (await readAcceptedRevision(path))?.sourceHash;
+      if (hash && observedHashes.has(path)) observedHashes.set(path, hash);
+      await refresh(path);
+    },
     dispose: async () => {
       disposed = true;
       attachments.clear();
