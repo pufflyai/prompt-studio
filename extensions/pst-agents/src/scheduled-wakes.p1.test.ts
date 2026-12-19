@@ -473,6 +473,9 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  await expect(
+    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "blocked", prompt: "Check progress." }),
+  ).rejects.toThrow("could not confirm this wake");
   f.jobs.get("job-1")!.status = "failed";
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
     { wakeId, status: "unconfirmed", error: expect.stringContaining("could not confirm") },

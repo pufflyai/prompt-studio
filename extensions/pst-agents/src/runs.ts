@@ -178,7 +178,10 @@ async function inspectRun(
   if (pending && !manual) throw new AgentBusy("This agent is starting a request.");
   if (pending) await pending;
   const { run, receipt } = await refreshForAvailability(ctx, saved);
-  if (manual && !receipt && run.status === "uncertain" && !run.requestId) checkPendingReply(run);
+  if (manual && !receipt && run.status === "uncertain" && !run.requestId) {
+    if (run.triggerKind === "scheduled" && run.submissionStarted) throw new AgentBusy(unconfirmedScheduledAdmission);
+    checkPendingReply(run);
+  }
   // A completed reply can still have an unfinished predecessor in another thread.
   if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
     return { next: run.previousRunId ?? null };

@@ -66,7 +66,7 @@ export function createTaskSender<T extends { requestId?: string; status?: string
 }
 
 export function errorMessage(cause: unknown) {
-  if (cause instanceof Error) return cause.message.trim() || cause.name || "Error";
+  if (cause instanceof Error) return cause.message.trim() || "Something went wrong. Try again.";
   return String(cause).trim() || "Error";
 }
 

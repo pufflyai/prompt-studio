@@ -534,12 +534,13 @@ test("linked Activity picks up an older session when a new message arrives and d
 test("failed Activity reads keep an error visible even without a message", async () => {
   const loader = createLoader(
     async () => {
-      throw new Error();
+      throw Object.assign(new Error(), { name: "CommandOutcomeError" });
     },
     () => () => {},
   );
   const stop = loader.start();
   await loader.refresh();
   expect(loader.get().error).toBeTruthy();
+  expect(loader.get().error).not.toContain("CommandOutcomeError");
   stop();
 });

@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { type ActivityScope, createLoader, readPages, refreshRows, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, errorMessage, readPages, refreshRows, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -154,8 +154,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
         query.replaceData(next);
       }
     } catch (cause) {
-      if (query.snapshot() === before)
-        setFailure({ cursor, message: cause instanceof Error ? cause.message : String(cause) });
+      if (query.snapshot() === before) setFailure({ cursor, message: errorMessage(cause) });
     } finally {
       finish();
       inFlight.current = false;

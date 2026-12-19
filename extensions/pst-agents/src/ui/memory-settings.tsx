@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { MemoryOperation } from "../memory";
 import { type MemoryCategory, memoryCategories } from "../memory-categories";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList, memoryCategoryLabel } from "./memory-card";
-import { acknowledgeDraft } from "./model";
+import { acknowledgeDraft, errorMessage } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
 
 type Settings = Awaited<ReturnType<Client["commands"]["ui.settings.read"]>>;
@@ -133,7 +133,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                     await refresh();
                     setReviewed(saved.memory.revision);
                   } catch (cause) {
-                    setError(cause instanceof Error ? cause.message : String(cause));
+                    setError(errorMessage(cause));
                   } finally {
                     setBusy(false);
                   }
@@ -176,7 +176,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                 setEdit((current) => acknowledgeDraft(current, edit, { revision: saved.revision, isNew: false }));
                 setReviewed(undefined);
               } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
+                setError(errorMessage(cause));
                 await refresh();
               } finally {
                 setBusy(false);

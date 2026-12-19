@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReplyLoader, createTaskSender, mergeActivity } from "./model";
+import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
@@ -115,7 +115,7 @@ export function AgentActivity(props: ScreenProps) {
             answers.set(rows[index], answer);
           },
           (cause) => {
-            error = cause instanceof Error ? cause.message : String(cause);
+            error = errorMessage(cause);
           },
         )
         .then(publish);
@@ -154,7 +154,7 @@ export function AgentActivity(props: ScreenProps) {
     try {
       await operation();
     } catch (cause) {
-      setError({ message: cause instanceof Error ? cause.message : String(cause), threadId });
+      setError({ message: errorMessage(cause), threadId });
     } finally {
       setBusy(false);
     }

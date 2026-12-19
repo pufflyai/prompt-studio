@@ -117,7 +117,10 @@ export function checkPendingReply(run: AgentRun) {
   // A worker that exits abruptly cannot mark its intent. After the grace period
   // require explicit recovery with the original key, never a new submission.
   if (run.reason || Date.now() - Date.parse(run.createdAt) >= admissionGraceMs) {
-    throw new Error(run.reason ?? unconfirmed);
+    const message = run.targetSessionId
+      ? unconfirmed
+      : "Check the unconfirmed task in Supervisor Activity before sending another message.";
+    throw new Error(run.reason ?? message);
   }
   throw new PendingReply();
 }
