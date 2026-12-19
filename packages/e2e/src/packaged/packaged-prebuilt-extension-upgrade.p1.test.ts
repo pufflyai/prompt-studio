@@ -3,8 +3,9 @@ import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { InstallExtensionResponse, UpgradeProjectExtensionResponse } from "pstdio-api-contracts";
+import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { PreparedExtensionRevision } from "pstdio-extensions";
-import { packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
+import { packExtension, packExtensionReleaseBundle, releaseBundleHost } from "pstdio-extensions/distribution";
 import { revisionDigest } from "pstdio-extensions/prepared-cache";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runPackagedAsync } from "./packaged-helpers";
@@ -50,6 +51,7 @@ test("activates a prebuilt package through the same packaged upgrade API as a so
       const bundle = await packExtensionReleaseBundle(
         { extensionId: packed.manifest.id, version, sourceSha256: packed.sha256, webviews: [] },
         { "runtime.mjs": new TextEncoder().encode(runtime) },
+        legacyExtensionApi,
       );
       await registry.publishBundle(version, bundle.bytes);
     };
@@ -166,3 +168,30 @@ test("a packaged Planner install serves its compiled views and runs a real comma
   }
   // Includes a cold service-image build, database/object-store startup and public CLI preparation.
 }, 180_000);
+
+test("publication targets the shipping host when possible and preserves Records-only bundles", async () => {
+  const root = await mkdtemp(join(tmpdir(), "publication-host-"));
+  try {
+    for (const [name, engines, expected] of [
+      ["shipping", `^${legacyExtensionApi.apiVersion}`, legacyExtensionApi],
+      ["both", `^${legacyExtensionApi.apiVersion} || ^${recordsExtensionApi.apiVersion}`, legacyExtensionApi],
+      ["records", `^${recordsExtensionApi.apiVersion}`, recordsExtensionApi],
+    ] as const) {
+      const source = join(root, name);
+      const output = join(root, `${name}-out`);
+      await writeRegistryNotes(source, "1.0.0");
+      const file = Bun.file(join(source, "package.json"));
+      await Bun.write(file, JSON.stringify({ ...(await file.json()), engines: { pstdio: engines } }));
+      const archive = join(root, `${name}.tgz`);
+      await Bun.write(archive, (await packExtension(source)).bytes);
+      await runPackagedAsync(["extensions", "prepare-publication", archive, "--out-dir", output], root, {
+        PSTDIO_HOME: join(root, "home"),
+        PSX_PUBLISH_TOKEN: "",
+      });
+      const descriptor = await Bun.file(join(output, "runtime.json")).json();
+      expect(descriptor.host).toEqual(releaseBundleHost(expected));
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
