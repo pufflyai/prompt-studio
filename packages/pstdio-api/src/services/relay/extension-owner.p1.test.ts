@@ -377,7 +377,8 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
     if (scenario === "replacement") {
       const watchMount = mountWatcher.watchArtifactMount;
       watchSpy = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) => {
-        const handle = watchMount(input);
+        // Use only the real tree watcher so a second macOS root watch cannot report dir later.
+        const handle = watchMount({ ...input, platform: "linux" });
         watchingDocuments = true;
         return handle;
       });
@@ -443,7 +444,6 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
     }
     if (scenario === "replacement") {
-      // A root file notification can arrive before the directory event on macOS.
       await waitFor(() => watchingDocuments);
       await mkdir(dir);
       await writeFile(join(dir, "child.txt"), "Original");
