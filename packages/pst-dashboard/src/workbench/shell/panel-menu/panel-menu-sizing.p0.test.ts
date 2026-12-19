@@ -16,6 +16,11 @@ describe("panel menu attachment", () => {
   test("lets a closed menu reopen as attached when there is room", () => {
     expect(getWorkbenchPanelMenuAttachment(621, [menu(false)])).toEqual([true]);
   });
+  test("tracks when a saved menu would fit while its tree is still loading", () => {
+    const loading = { ...menu(true, 144), has: false };
+    expect(getWorkbenchPanelMenuAttachment(580, [loading])).toEqual([false]);
+    expect(getWorkbenchPanelMenuAttachment(581, [loading])).toEqual([true]);
+  });
   test("reserves space for each open menu and its resize handle", () => {
     expect(getWorkbenchPanelMenuAttachment(1122, [menu(), menu()])).toEqual([true, true]);
     expect(getWorkbenchPanelMenuAttachment(1121, [menu(), menu()])).toEqual([true, false]);
