@@ -48,7 +48,7 @@ type Upgrade = Parameters<typeof withSqliteUpgradeClone>[0];
 type Plan = { inventory: Inventory; changed: ReturnType<typeof changedUpgradeUnits> };
 export const withPlannedClone = <T>(
   input: Upgrade,
-  use: (plan: Plan, db: Awaited<ReturnType<typeof createDb>>["pglite"]) => Promise<T>,
+  use: (plan: Plan, db: Awaited<ReturnType<typeof createDb>>["pglite"], backup: string) => Promise<T>,
 ) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
     const folder = join(input.home, "upgrade");
@@ -60,7 +60,7 @@ export const withPlannedClone = <T>(
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
-      return await use({ inventory, changed: changedUpgradeUnits(original, inventory) }, clone.pglite);
+      return await use({ inventory, changed: changedUpgradeUnits(original, inventory) }, clone.pglite, backup);
     } finally {
       await clone.close();
     }

@@ -13,5 +13,14 @@ These steps leave the original in place. The full app still requires legacy
 services and cannot safely switch to SQLite yet.
 See [ADR 0183](../../documentation/adrs/0183-local-data-on-sqlite.md).
 
+The staged upgrade writes private `automation-runs.jsonl` and
+`activity-events.jsonl` files in its backup directory. The first file contains
+the original automation rows followed by schedule occurrences with their
+project and timeline. Resume verifies the bytes before accepting either file.
+Treat the backup as private because command inputs and results can contain
+user data. The importer keeps one cursor per schedule in SQLite and returns
+the counts of queued and running commands per project for a later notification.
+Staging never dispatches commands.
+
 The frozen benchmark entry remains at its original catalog address and forwards
 to the same workload in this package. The workload and budgets are unchanged.

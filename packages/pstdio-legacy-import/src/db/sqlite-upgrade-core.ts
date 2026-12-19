@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Transaction } from "@electric-sql/pglite";
+import { stageLegacyHistory } from "./sqlite-upgrade-history";
 import { withPlannedClone } from "./sqlite-upgrade-plan";
 
 // Include admission receipts added since the plan, so a replay cannot submit work twice.
@@ -190,7 +191,7 @@ export const copyLegacyCore = (
   open: () => Target,
   progress?: (p: Progress) => void,
 ) =>
-  withPlannedClone(input, async (plan, engine) => {
+  withPlannedClone(input, async (plan, engine, backup) => {
     const { sqlite, close } = open();
     try {
       const cursors = checkpoints(sqlite, plan);
@@ -204,7 +205,8 @@ export const copyLegacyCore = (
           fingerprints[table] = xxhash64;
         }
         await preserveQueueSequence(tx, sqlite);
-        return { counts, fingerprints };
+        const history = await stageLegacyHistory(tx, sqlite, backup);
+        return { counts, fingerprints, history };
       });
       if (
         sqlite.query("PRAGMA foreign_key_check").get() ||
