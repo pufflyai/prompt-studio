@@ -16,6 +16,6 @@
 
 ## 4. Evidence
 
-- [Host scheduler tests](../../packages/pstdio-api/src/features/extensions/extension-scheduler.p0.test.ts)
+- [Host scheduler tests](../../packages/pst-api/src/features/extensions/extension-scheduler.p0.test.ts)
 - [Slack recovery tests](../../extensions/pst-channels/src/recovery.p0.test.ts)
 - [Supervisor thread tests](../../extensions/pst-agents/src/external-targets.p1.test.ts)

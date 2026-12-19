@@ -7,7 +7,7 @@ const createWorker = () =>
   createPreparationWorker(
     new URL(
       isPackagedRuntime()
-        ? "./packages/pstdio-api/src/features/extensions/extension-preparation-worker.js"
+        ? "./packages/pst-api/src/features/extensions/extension-preparation-worker.js"
         : "./extension-preparation-worker.ts",
       import.meta.url,
     ),
