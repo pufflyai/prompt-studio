@@ -136,18 +136,28 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       setState(initialState);
       return;
     }
-    const result = accepted;
     const saved = projectControlValues(
-      controlsValues(contribution.defaultValues, result),
+      controlsValues(contribution.defaultValues, accepted),
       { id: rowId, resource },
       mutations.pending,
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => reconcileControls(previous, result, saved, editingSettings, credentials.dirty, dirtyGroups));
+    setState((previous) =>
+      reconcileControls(
+        previous,
+        accepted,
+        saved,
+        editingSettings,
+        credentials.dirty,
+        dirtyGroups,
+        contribution.toolbarActions,
+      ),
+    );
   }, [
     accepted,
     dirtyGroups,
+    contribution.toolbarActions,
     credentials.dirty,
     editingSettings,
     contribution.defaultValues,

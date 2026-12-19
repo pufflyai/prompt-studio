@@ -468,6 +468,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   const runs: unknown[] = [];
   let rows = ["first", "second"];
   let retiring = false;
+  let canRename = false;
   let version = "";
   const refresh = () => act(async () => getWorkbenchRenderers(core).refreshControlsRenderer("settings"));
   getWorkbenchRenderers(core).registerControlsRenderer({
@@ -483,6 +484,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
           runs.push(args);
         },
       },
+      { id: "rename", label: "Rename", params: { name: { type: "text", label: "Name" } }, run: () => undefined },
       { id: "remove", label: "Remove", icon: "Trash2", run: () => undefined },
     ],
     executeQuery: () => ({
@@ -495,6 +497,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
       })),
       actionBindings: rows.flatMap((groupId) => [
         ...(retiring ? [] : [{ id: "edit", groupId, params: { name: groupId + version } }]),
+        ...(canRename ? [{ id: "rename", groupId, params: {} }] : []),
         { id: "remove", groupId, params: {} },
       ]),
     }),
@@ -527,6 +530,11 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   await act(async () => button("second").props.onClick());
   await act(async () => button("first").props.onClick());
   await act(async () => fields()[0]!.props.onChange("updated first"));
+  canRename = true;
+  await refresh();
+  expect(fields()[0]?.props.value).toBe("updated first");
+  expect(actions().dirty).toBe(true);
+  canRename = false;
   retiring = true;
   await refresh();
   expect(actions().dirty).toBe(true);
@@ -543,6 +551,14 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   expect(runs).toContainEqual({ name: "updated first" });
   expect(runs).toContainEqual({ name: "updated second" });
   expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  if (!button("first").props["aria-expanded"]) await act(async () => button("first").props.onClick());
+  await act(async () => fields()[0]!.props.onChange("discard on reset"));
+  canRename = true;
+  await refresh();
+  expect(fields()[0]?.props.value).toBe("discard on reset");
+  await act(async () => actions().reset());
+  expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  expect(fields()).toHaveLength(0);
 });
 
 test("opening a row with an unavailable target does not stage a change", async () => {

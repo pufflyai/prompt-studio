@@ -181,13 +181,23 @@ test("Edit connection warns, disconnects and unlocks the tokens until saving rec
   expect(runs).toEqual(["slack:2"]);
 });
 
-test("an interrupted edit cannot mark an enabled connection as editing", async () => {
-  const { ctx, storage, startEditing } = await editable();
+test("an interrupted edit explains how to retry disconnecting and unlock tokens", async () => {
+  const { ctx, storage, startEditing, query } = await editable();
+  const emit = ctx.events.emit;
   ctx.events.emit = async () => {
     throw new Error("interrupted");
   };
   await expect(startEditing()).rejects.toThrow("interrupted");
-  expect((await readConnection(storage)).value).toMatchObject({ editing: true, desired: false });
+  expect((await readConnection(storage)).value).toMatchObject({ editing: true, desired: false, runId: "live" });
+  const interrupted = await query();
+  expect(interrupted.credentialFields).toBeUndefined();
+  expect(interrupted.groups?.[0]?.description).toContain("Turn Connect off and save");
+  ctx.events.emit = emit;
+  await channelSettings.body.onApply(ctx, { renderer, values: { ...interrupted.values, enabled: false } });
+  const saved = (await readConnection(storage)).value;
+  expect(saved).toMatchObject({ desired: false, runId: null });
+  expect(saved).not.toHaveProperty("editing");
+  expect((await query()).credentialFields).toBeDefined();
 });
 
 test("starting Slack outside settings ends a connection edit", async () => {

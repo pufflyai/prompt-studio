@@ -3,8 +3,8 @@ import type { ControlsQueryResult } from "@pstdio/sdk/extensions";
 import type { InputGroup } from "@pstdio/ui/param-editor";
 import type { ReactNode } from "react";
 import { workbenchText } from "../../model/shared/localization";
-import { uniqueToolbarActions, ViewToolbarActions } from "../view-toolbar-actions";
-import { credentialPlacement } from "./control-draft";
+import { ViewToolbarActions } from "../view-toolbar-actions";
+import { controlActions, credentialPlacement } from "./control-draft";
 import type { WorkbenchControlsViewProps } from "./controls-view";
 
 const actionRow = (
@@ -17,16 +17,8 @@ const actionRow = (
   inlineTitle?: string,
 ) => {
   const { contribution } = props;
-  const declared = uniqueToolbarActions(contribution.toolbarActions);
-  const actions =
-    bindings?.flatMap((binding) => {
-      if (binding.groupId !== groupId) return [];
-      const action = declared?.find((item) => item.id === binding.id);
-      if (!action) return [];
-      return [{ ...action, args: { ...(typeof action.args === "object" ? action.args : {}), ...binding.params } }];
-    }) ?? declared;
-  const forms = actions?.filter((action) => action.params && Object.keys(action.params).length);
-  if (inlineTitle && forms?.length !== 1) return null;
+  const { actions, inlineAction } = controlActions(contribution.toolbarActions, bindings, groupId);
+  if (inlineTitle && !inlineAction) return null;
   const toolbar = actions?.length ? (
     <ViewToolbarActions
       workbench={props.workbench}
@@ -40,7 +32,9 @@ const actionRow = (
               disabled,
               group: Boolean(groupId),
               inline:
-                inlineTitle && groupId && forms?.[0] ? { groupId, title: inlineTitle, id: forms[0].id } : undefined,
+                inlineTitle && groupId && inlineAction
+                  ? { groupId, title: inlineTitle, id: inlineAction.id }
+                  : undefined,
             }
           : undefined
       }

@@ -42,6 +42,8 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
   if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
     return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  if (value.editing && value.runId)
+    return t(l10n("settings.editInterrupted", "Slack couldn’t disconnect. Turn Connect off and save to try again."));
   if (value.editing && !value.desired)
     return t(
       l10n(

@@ -1,6 +1,24 @@
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
-
 import type { InputGroup, Param } from "@pstdio/ui/param-editor";
+import type { ViewToolbarAction } from "../../model/registries/renderers/view-toolbar-action";
+import { uniqueToolbarActions } from "../view-toolbar-actions";
+
+export const controlActions = (
+  toolbarActions?: ViewToolbarAction[],
+  bindings?: ControlsQueryResult["actionBindings"],
+  groupId?: string,
+) => {
+  const declared = uniqueToolbarActions(toolbarActions);
+  const actions =
+    bindings?.flatMap((binding) => {
+      if (binding.groupId !== groupId) return [];
+      const action = declared?.find((item) => item.id === binding.id);
+      if (!action) return [];
+      return [{ ...action, args: { ...(typeof action.args === "object" ? action.args : {}), ...binding.params } }];
+    }) ?? declared;
+  const forms = actions?.filter((action) => action.params && Object.keys(action.params).length);
+  return { actions, inlineAction: forms?.length === 1 ? forms[0] : undefined };
+};
 
 export interface ControlsViewState {
   params: Param[];
@@ -72,6 +90,7 @@ export const reconcileControls = (
   editingSettings: boolean,
   credentialDirty: boolean,
   dirtyGroups: ReadonlySet<string>,
+  toolbarActions?: ViewToolbarAction[],
 ) => {
   const readOnly = Boolean(result.readOnly);
   // A partial refresh must not unmount a staged form. Keep it until reset or recovery.
@@ -88,7 +107,8 @@ export const reconcileControls = (
       !next.defaultCollapsed ||
       next.params.length ||
       credentialPlacement(result) === `group/${id}` ||
-      lostAction
+      lostAction ||
+      !controlActions(toolbarActions, result.actionBindings, id).inlineAction
     ) {
       return { ...previous, readOnly: true };
     }
