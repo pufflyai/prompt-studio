@@ -66,12 +66,15 @@ for (const detected of [false, true]) {
       const setup = page.getByRole("dialog", { name: "Setup", exact: true });
       const view = setup.frameLocator("iframe");
       const codex = view.getByRole("checkbox", { name: "Codex" });
-      await expect(codex).toBeAttached();
+      // Setup loads its choices after project creation and may still be detecting installed CLIs.
+      const expectSetup = expect.configure({ timeout: 15_000 });
+      await expectSetup(setup).toBeVisible();
+      await expectSetup(codex).toBeAttached();
       if (detected) {
-        await expect(codex).toBeChecked();
+        await expectSetup(codex).toBeChecked();
         await view.getByText("Codex", { exact: true }).click();
       }
-      await expect(view.getByRole("alert")).toBeVisible();
+      await expectSetup(view.getByRole("alert")).toBeVisible();
       await view.getByRole("button", { name: "Continue" }).click();
       const finish = view.getByRole("button", { name: "Finish" });
       await expect(finish).toBeVisible();

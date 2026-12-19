@@ -155,7 +155,7 @@ export const resolveBaseScope = (input: CiScopeInput) => {
   let affectedOwners = affectedPackages(packages, code);
   if (shared || production) affectedOwners = packages.map((pkg) => pkg.name).sort();
   if (stage === "main") affectedOwners = [];
-  const publicApi = code.some((file) => /^packages\/(sdk|ui|pstdio-api-contracts)\//.test(file));
+  const publicApi = code.some((file) => /^packages\/(sdk|ui|pst-api-contracts)\//.test(file));
   const extensions = code.some((file) => file.startsWith("extensions/"));
   const publishedExtensions = runsFileCheck(stage, shared || publicApi || extensions);
   // One Linux build per run feeds every host job that builds packages; each job still builds what it misses.
