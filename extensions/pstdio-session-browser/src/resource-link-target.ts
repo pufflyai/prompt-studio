@@ -12,9 +12,6 @@ export const resourceLinkTarget = (target: NavigationTarget): NavigationTarget =
     }
     return { ...item, region: "side", open: item.open ?? "preview" };
   };
-  if (target.kind === "compound") {
-    const resources = target.targets.filter((item) => item.resource);
-    return resources.length ? { ...target, targets: resources.map(preview) } : target;
-  }
+  if (target.kind === "compound") return { ...target, targets: target.targets.map(preview) };
   return target.kind === "page" || target.kind === "panel" ? preview(target) : target;
 };

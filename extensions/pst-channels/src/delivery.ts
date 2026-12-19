@@ -18,6 +18,8 @@ export type Delivery = {
   grantId: string;
   grantRevision?: string;
   sourceRevision?: string;
+  /** Independent destinations can keep sending after their inbound source changes. */
+  replySourceRevision?: string;
   alertSource?: string;
   grantSubject?: GrantSubject;
   workerId?: string;
@@ -56,7 +58,7 @@ export const maxSlackFileBytes = 25 * 1024 * 1024;
 /** Metadata comes from Slack's files.info. `data` is present only after a requested download. */
 export type SlackFileResult =
   | { kind: "file"; name: string; mimeType: string | null; size: number; data?: Uint8Array }
-  | { kind: "unavailable" }
+  | { kind: "unavailable"; reason?: "missing_scope" }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 
@@ -65,6 +67,7 @@ export interface DeliveryTransport {
   post(input: {
     target: SlackTarget;
     text: string;
+    independent?: boolean;
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
   stream?(input: {
@@ -157,12 +160,12 @@ const attemptDelivery = async ({
 
   let outcome: PostResult;
   try {
-    const authorizeWrite = () => authorize(sending);
-    outcome = await transport.post(
-      sending.target.threadTs || sending.sourceRevision
-        ? { target: sending.target, text, authorize: authorizeWrite }
-        : { target: sending.target, text },
-    );
+    outcome = await transport.post({
+      target: sending.target,
+      text,
+      independent: !sending.target.threadTs && !sending.sourceRevision,
+      authorize: () => authorize(sending),
+    });
   } catch {
     // A transport exception may occur after Slack accepted the post. Never retry it automatically.
     outcome = { kind: "uncertain" };

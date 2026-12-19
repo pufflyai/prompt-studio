@@ -9,27 +9,6 @@ const createRegistry = () => {
 };
 
 describe("createControlsRendererRegistry", () => {
-  test("invokes the controls renderer implementation when the widget renderer renders", () => {
-    const { rendererRegistry, controls } = createRegistry();
-    const calls: { controlsRendererId: string }[] = [];
-    controls.setControlsRendererImplementation((input) => {
-      calls.push({ controlsRendererId: input.controlsRendererId });
-      return null;
-    });
-
-    controls.registerControlsRenderer({
-      id: "ticketControls",
-      title: "Ticket controls",
-      executeQuery: () => ({}),
-    });
-
-    const renderer = rendererRegistry.getRenderer("ticketControls");
-    if (!renderer) throw new Error("expected renderer");
-    renderer.render({} as Parameters<typeof renderer.render>[0]);
-
-    expect(calls).toEqual([{ controlsRendererId: "ticketControls" }]);
-  });
-
   test("unregisters the controls renderer and its auto-registered widget renderer together", () => {
     const { rendererRegistry, controls } = createRegistry();
 

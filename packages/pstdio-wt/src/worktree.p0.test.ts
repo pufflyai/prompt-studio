@@ -23,12 +23,6 @@ afterEach(async () => {
 });
 
 describe("listWorktrees", () => {
-  test("lists the main worktree", async () => {
-    const entries = await listWorktrees(repo.dir);
-    expect(entries.length).toBe(1);
-    expect(entries[0].branch).toBe("main");
-  });
-
   test("excludes prunable worktrees", async () => {
     const wtPath = join(repo.dir, "wt-prunable");
     await createWorktree({ repoRoot: repo.dir, branch: "task/prunable", path: wtPath });
@@ -38,8 +32,7 @@ describe("listWorktrees", () => {
     rmSync(wtPath, { recursive: true });
 
     const entries = await listWorktrees(repo.dir);
-    const prunable = entries.find((e) => e.branch === "task/prunable");
-    expect(prunable).toBeUndefined();
+    expect(entries.map((entry) => entry.branch)).toEqual(["main"]);
   });
 });
 
@@ -64,22 +57,11 @@ describe("createWorktree", () => {
     expect(result.path).toBe(newPath);
   });
 
-  test("creates a new worktree and branch", async () => {
+  test("creates a branch once and reuses its existing worktree", async () => {
     const wtPath = join(repo.dir, "wt-test");
-    const result = await createWorktree({
-      repoRoot: repo.dir,
-      branch: "task/test-1",
-      path: wtPath,
-    });
-
-    expect(result.created).toBe(true);
-    expect(result.branch).toBe("task/test-1");
-    expect(result.path).toBe(wtPath);
-  });
-
-  test("is idempotent — returns existing worktree", async () => {
-    const wtPath = join(repo.dir, "wt-test");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/test-1", path: wtPath });
+    const created = await createWorktree({ repoRoot: repo.dir, branch: "task/test-1", path: wtPath });
+    expect(created).toMatchObject({ created: true, branch: "task/test-1", path: wtPath });
+    expect(await findWorktreeByBranch(repo.dir, "task/test-1")).toMatchObject({ worktree: wtPath });
 
     const result = await createWorktree({
       repoRoot: repo.dir,
@@ -122,22 +104,6 @@ describe("createWorktree", () => {
   });
 });
 
-describe("findWorktreeByBranch", () => {
-  test("returns null when branch has no worktree", async () => {
-    const result = await findWorktreeByBranch(repo.dir, "nonexistent");
-    expect(result).toBeNull();
-  });
-
-  test("returns entry when found", async () => {
-    const wtPath = join(repo.dir, "wt-test");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/find-me", path: wtPath });
-
-    const result = await findWorktreeByBranch(repo.dir, "task/find-me");
-    expect(result).not.toBeNull();
-    expect(result!.worktree).toBe(wtPath);
-  });
-});
-
 describe("removeWorktreeAndBranch", () => {
   test("removes worktree and branch", async () => {
     const wtPath = join(repo.dir, "wt-test");
@@ -151,28 +117,23 @@ describe("removeWorktreeAndBranch", () => {
 
     const found = await findWorktreeByBranch(repo.dir, "task/rm-me");
     expect(found).toBeNull();
+    expect(await branchExists(repo.dir, "task/rm-me")).toBe(false);
   });
 });
 
 describe("removeWorktree", () => {
-  test("refuses to remove dirty worktree without force", async () => {
+  test("only removes a dirty worktree with force", async () => {
     const wtPath = join(repo.dir, "wt-dirty");
     await createWorktree({ repoRoot: repo.dir, branch: "task/dirty", path: wtPath });
 
     await Bun.write(join(wtPath, "uncommitted.txt"), "dirty");
 
     await expect(removeWorktree({ repoRoot: repo.dir, path: wtPath })).rejects.toThrow("has uncommitted changes");
-  });
 
-  test("removes dirty worktree with force", async () => {
-    const wtPath = join(repo.dir, "wt-dirty");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/dirty-force", path: wtPath });
-
-    await Bun.write(join(wtPath, "uncommitted.txt"), "dirty");
-
+    expect(await findWorktreeByBranch(repo.dir, "task/dirty")).toMatchObject({ worktree: wtPath });
     await removeWorktree({ repoRoot: repo.dir, path: wtPath, force: true });
 
-    const found = await findWorktreeByBranch(repo.dir, "task/dirty-force");
+    const found = await findWorktreeByBranch(repo.dir, "task/dirty");
     expect(found).toBeNull();
   });
 
@@ -188,10 +149,6 @@ describe("removeWorktree", () => {
 });
 
 describe("branchExists", () => {
-  test("returns false for nonexistent branch", async () => {
-    expect(await branchExists(repo.dir, "task/nope")).toBe(false);
-  });
-
   test("returns true for branch without worktree", async () => {
     // create a branch via git directly (no worktree)
     await git(repo.dir, ["branch", "orphan-branch"]);
@@ -204,9 +161,7 @@ describe("branchExists", () => {
   });
 });
 
-describe("worktreePath", () => {
-  test("sanitizes branch name for path", () => {
-    expect(worktreePath("/base", "task/my-feature")).toBe("/base/task_my-feature");
-    expect(worktreePath("/base", "simple")).toBe("/base/simple");
-  });
+test("worktree paths keep branch names inside the base directory", () => {
+  expect(worktreePath("/base", "task/my-feature")).toBe("/base/task_my-feature");
+  expect(worktreePath("/base", "simple")).toBe("/base/simple");
 });

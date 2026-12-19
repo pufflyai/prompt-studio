@@ -9,7 +9,7 @@ import { writeNativeTerminalExtension } from "../helpers/native-terminal-extensi
 test("an installed public terminal accepts input, resizes, moves, hides, and reports exit", async ({
   page,
   request,
-}, info) => {
+}) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "public-native-terminal-")));
   let projectId: string | undefined;
   const opens: unknown[] = [];
@@ -81,14 +81,9 @@ test("an installed public terminal accepts input, resizes, moves, hides, and rep
       { data: {} },
     );
     expect((await status.json()).outcome.value).toEqual({ opens: 1 });
-    await page.screenshot({ path: info.outputPath("native-terminal.png") });
     await input.pressSequentially("exit 7");
     await input.press("Enter");
     await expect.poll(() => exits).toEqual([{ type: "exit", code: 7, signal: null }]);
-    await info.attach("native-terminal.png", {
-      path: info.outputPath("native-terminal.png"),
-      contentType: "image/png",
-    });
   } finally {
     try {
       await page.close();

@@ -6,7 +6,14 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { acceptPreparedRevision, readAcceptedRevision, stopExtensionPreparation } from "pstdio-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
-import { reloadInstalledSourceBySourcePath } from "./extension-reload";
+import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
+import { webviewFailures } from "../features/extensions/webview-failures";
+import {
+  reconcileRestoredSource,
+  reloadInstalledSourceBySourcePath,
+  reportWebviewBuildFailure,
+  reportWebviewBuildSuccess,
+} from "./extension-reload";
 
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
@@ -64,15 +71,21 @@ test("a rejected webview reload reports its build error while retaining the acce
     loaded_revision: "working-revision",
     version: "1.0.0",
   });
-  const reload = () =>
-    reloadInstalledSourceBySourcePath(
-      {
-        installedExtensionSourcesService: sources,
-        emitInstalledSource: () => {},
-        notifyInstalledSourcesChanged: async () => {},
-      },
-      source,
-    );
+  const deps = {
+    installedExtensionSourcesService: sources,
+    emitInstalledSource: () => {},
+    notifyInstalledSourcesChanged: async () => {},
+  };
+  const reload = () => reloadInstalledSourceBySourcePath(deps, source);
+  const currentRow = async () => (await sources.getBySourcePath(source))!;
+  const expected = async () => ({
+    sourcePath: source,
+    sourceHash: accepted.sourceHash,
+    updatedAt: (await currentRow()).updated_at,
+  });
+  const id = (await currentRow()).id;
+  for (const name of ["page", "other"])
+    await reportWebviewBuildFailure(deps, id, name, new Error(`broken ${name}`), await expected());
   writeFileSync(view, "export const broken = ;");
   const rejected = await reload();
   expect(rejected.installedSource).toMatchObject({
@@ -83,6 +96,45 @@ test("a rejected webview reload reports its build error while retaining the acce
   });
   expect((await readAcceptedRevision(source))?.id).toBe(accepted.id);
   expect(readFileSync(oldModule, "utf8")).toContain("Accepted view");
+  const failures = async () => webviewFailures((await currentRow()).last_error_json).map((item) => item.webviewId);
+  expect(await failures()).toEqual(["other", "page"]);
+  await reportWebviewBuildSuccess(deps, id, "page", await expected());
+  expect(await failures()).toEqual(["other"]);
+  const reconcile = async () =>
+    reconcileRestoredSource(sources, await currentRow(), await hashExtensionSourceAsync(source));
+  expect(await reconcile()).toBeUndefined();
+  writeFileSync(view, 'document.body.textContent = "Accepted view";');
+  expect(await reconcile()).toMatchObject({ status: "error", last_error_json: { webviewId: "other" } });
+  await reportWebviewBuildSuccess(deps, id, "other", await expected());
+  expect(await failures()).toEqual([]);
+  expect(await currentRow()).toMatchObject({ status: "loaded", last_error_json: null });
+  writeFileSync(view, "export const broken = ;");
+  const concurrent = await reloadInstalledSourceBySourcePath(
+    {
+      ...deps,
+      checkExtension: async () => {
+        const result = await checkCandidateSource(source);
+        await reportWebviewBuildSuccess(deps, id, "other", await expected());
+        return result;
+      },
+    },
+    source,
+  );
+  expect(concurrent.installedSource.last_error_json?.rejectedSourceHash).toBe(await hashExtensionSourceAsync(source));
+  const late = await reloadInstalledSourceBySourcePath(
+    {
+      ...deps,
+      checkExtension: async () => {
+        const result = await checkCandidateSource(source);
+        writeFileSync(view, 'document.body.textContent = "Accepted view";');
+        await reconcile();
+        return result;
+      },
+    },
+    source,
+  );
+  expect(late.installedSource).toMatchObject({ status: "loaded", last_error_json: null });
+  expect(await currentRow()).toMatchObject({ status: "loaded", last_error_json: null });
   writeFileSync(view, 'document.body.textContent = "Repaired view";');
   const repaired = await reload();
   expect(repaired.installedSource).toMatchObject({ status: "loaded", last_error_json: null });

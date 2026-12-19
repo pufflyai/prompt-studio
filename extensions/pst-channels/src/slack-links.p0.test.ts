@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseMarkdown } from "chat";
-import { planReplySegments } from "./reply-segments";
+import { planReplySegments, resumeReplySegments } from "./reply-segments";
 import { reconcileSlackStream } from "./reply-stream";
 import { fencedBlocks, slackLinkSpans, slackLinks } from "./slack-links";
 
@@ -263,4 +263,22 @@ test("inline code holding shorter backtick runs keeps its links as written", () 
   }
   // An unmatched backtick run is not code.
   expect(slackLinks(`\`\` ${link}`)).toBe(`\`\` [PS-7](${opened})`);
+});
+
+test("legacy links open through pst, with inline and fenced examples left alone", () => {
+  const legacy = opened.replace("pst:", "pstdio:");
+  const direct = `[PS-7](${legacy})`;
+  const code = `\`${direct}\`\n\`\`\`\n${direct}\n\`\`\``;
+  expect(slackLinks(`${direct} [PS-7](${page(legacy)})\n${code}`)).toBe(`[PS-7](${opened}) [PS-7](${opened})\n${code}`);
+});
+
+test("a multipart reply staged when legacy page links became labels keeps that split", async () => {
+  const legacy = opened.replace("pst:", "pstdio:");
+  const body = "a".repeat(3100);
+  const old = planReplySegments("thread", "request", `PS-7 ${body}`);
+  const first = old[0]!;
+  const resumed = await resumeReplySegments("thread", "request", `[PS-7](${page(legacy)}) ${body}`, async (id) =>
+    id === first.id ? Bun.CryptoHasher.hash("sha256", first.text, "hex") : undefined,
+  );
+  expect(resumed).toEqual({ parts: old, linksRewritten: true });
 });

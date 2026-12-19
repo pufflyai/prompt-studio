@@ -154,6 +154,16 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   );
 };
 
+const useHostEvents = (props: ExtensionWebviewFrameProps) => {
+  const [fallback] = useState(createHostEventPublisher);
+  if (!props.workbench || !props.placement) return fallback;
+  return getBridgeWebviewHostEventPublisher(props.workbench, props.placement, {
+    projectId: props.projectId,
+    renderedViewId: props.webviewId,
+    statusBar: props.statusWidget,
+  });
+};
+
 const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
@@ -171,11 +181,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     (notice) => (notice.type === "error" ? showError(notice) : showNotice({ ...notice, type: notice.type })),
     requireReload,
   );
-  const [fallbackHostEvents] = useState(createHostEventPublisher);
-  const hostEvents =
-    props.workbench && props.placement
-      ? getBridgeWebviewHostEventPublisher(props.workbench, props.placement, projectId, props.webviewId)
-      : fallbackHostEvents;
+  const hostEvents = useHostEvents(props);
   const { pageLocation, pageParams } = useWebviewPageProps(props.workbench, props.placement);
   const [lastCommand, setLastCommand] = useState<ExtensionCommandEvent | null>(null);
   const locale = useWebviewLocale();

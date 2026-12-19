@@ -184,6 +184,7 @@ export const extensionCommandPaletteResourceRecordSchema = z.object({
   extensionId: z.string(),
   title: localizableStringSchema,
   resourceKind: z.string().optional(),
+  resourceKindExtensionId: z.string().optional(),
   queryHandlerId: z.string(),
   refreshEventIds: z.array(z.string().min(1)).optional(),
 });

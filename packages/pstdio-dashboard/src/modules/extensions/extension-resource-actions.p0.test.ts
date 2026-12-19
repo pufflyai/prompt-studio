@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { getCollection, getWriter } from "@/lib/sync/collections";
-import { toDashboardExtensionResource } from "./extension-kanban-adapter";
+import { toDashboardExtensionResource, toDashboardRowResource } from "./extension-kanban-adapter";
 
 const workspaceId = "tree-resource-workspace";
 const projectId = "tree-resource-project";
@@ -66,4 +66,12 @@ test("extension workspace resources use current host capabilities and keep their
     workspaceSupportsDelete: false,
     workspaceIsDefault: true,
   });
+});
+
+test("bare resources leave the tree node icon intact and only table rows use the table fallback", () => {
+  for (const type of ["session", "unknown-kind"]) {
+    const resource = { type, id: "bare", extensionId: "pstdio" };
+    expect(toDashboardExtensionResource(resource, projectId, [])?.icon).toBeUndefined();
+    expect(toDashboardRowResource(resource, projectId, [])?.icon).toBe("table-properties");
+  }
 });

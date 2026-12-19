@@ -20,7 +20,7 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
   const [dismissed, setDismissed] = useState<Error>();
   return (
     <>
-      <Box as="header" px="md" py="sm">
+      <Box as="header" ps="md" pe="3xl" py="sm">
         <HStack w="full" justify="space-between" gap="sm">
           <Text textStyle="heading/dialog">{t("onboarding.chooseHarnesses")}</Text>
           <Button size="sm" variant="ghost" onClick={onSkip}>
@@ -73,7 +73,7 @@ export const Onboarding = (props: OnboardingProps) => {
   const { info, update, onComplete } = props;
   const button = useRecipe({ recipe: psTheme.getRecipe("button") });
   const { t } = useTranslation("common");
-  const [step, setStep] = useState<"harnesses" | "work">("harnesses");
+  const [step, setStep] = useState<"harnesses" | "work">(info.resumeWork ? "work" : "harnesses");
   const [harnessSelection, setHarnesses] = useState<OnboardingHarness[]>();
   const harnesses =
     harnessSelection ??
@@ -104,7 +104,7 @@ export const Onboarding = (props: OnboardingProps) => {
   };
   return (
     <>
-      <Box as="header" px="md" py="sm">
+      <Box as="header" ps="md" pe="3xl" py="sm">
         <HStack w="full" justify="space-between" gap="sm">
           <StepHeading
             key={step}
@@ -163,12 +163,16 @@ export const Onboarding = (props: OnboardingProps) => {
             {t("onboarding.back")}
           </Button>
         )}
-        {step === "harnesses" && !props.detectionPending && !harnesses.length ? (
+        {step === "harnesses" &&
+        !props.detectionPending &&
+        !harnesses.some((id) => info.detectedHarnesses.includes(id)) ? (
           <HStack role="alert" gap="xs" color="fg.warning" flex="1" minW="0" alignItems="flex-start">
             <Icon boxSize="icon-xs" flexShrink="0" mt="3xs">
               <TriangleAlert />
             </Icon>
-            <Text textStyle="paragraph/S/regular">{t("onboarding.noHarness")}</Text>
+            <Text textStyle="paragraph/S/regular">
+              {t(harnesses.length ? "onboarding.missingCli" : "onboarding.noHarness")}
+            </Text>
           </HStack>
         ) : (
           <Box flex="1" />

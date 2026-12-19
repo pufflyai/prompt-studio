@@ -199,13 +199,16 @@ test("one Slack connection has independent sources with one target each, includi
     stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
     stderr: "",
   });
+  const add = channelSettings.body.toolbarActions.find((item) => item.id === "add-source");
+  const defaultResponse = add?.input?.respond.defaultValue;
+  expect(defaultResponse).toBe("threads");
   const first = {
     ...(await action(ctx)),
     channel: "https://app.slack.com/client/T123/C123",
     target: "new",
     harness,
     allow: "https://app.slack.com/team/U123",
-    respond: "threads",
+    respond: defaultResponse!,
   };
   await saveSource.run(ctx, first);
   const second = { ...(await action(ctx)), channel: "C456", target: "new", harness, respond: "mentions" };
@@ -243,6 +246,7 @@ test("one Slack connection has independent sources with one target each, includi
   await writeDestination(storage, alias.record, { ...alias.value!, channelId: "C789", channelName: "changed" });
   const changed = await readDestination(storage, "slack-c456");
   await saveSource.run(ctx, { ...(await action(ctx, "edit-source", "C456")), allow: "U777" });
+  expect((await readBinding(storage, "C456")).value?.mentionsOnly).toBe(true);
   expect((await readDestination(storage, "slack-c456")).value).toEqual(changed.value);
   const audiences = await storage.records.query({ index: "destinations", limit: 10 });
   expect(audiences.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456", "C789"]);

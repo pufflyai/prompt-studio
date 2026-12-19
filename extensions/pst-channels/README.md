@@ -1,6 +1,6 @@
 # Channels for Prompt Studio
 
-Channels sets up one Slack connection per Prompt Studio project. The selected device runs it from the project folder, whether or not the project syncs with Cloud. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. Verified project tasks can post to saved destinations.
+Channels sets up one Slack connection per Prompt Studio project. The selected device runs it from the project folder, whether or not the project syncs with Cloud. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. Verified project tasks can post to saved destinations outside Supervisor channels.
 
 ## Install
 
@@ -12,7 +12,7 @@ In the linked project on that device, install this package with `pst extensions 
 2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter **Slack bot token**. To receive messages, also enter **App token (to receive messages)**. Click **Save**. Check the workspace name.
 3. Once Slack shows **Connected** with an app token, click **+** beside **Sources** and paste a Slack channel link or ID. Invite the app to that channel.
 4. In **Allowed users**, enter Slack profile links or member IDs separated by commas. **Leaving this blank allows everyone in the channel to start requests.** Everyone who can see the thread can read replies.
-5. Under **Respond to**, choose **Mentions only** (default) or **Mentions and follow-ups** to continue a thread without another mention.
+5. **Respond to** defaults to **Mentions and follow-ups**. Allowed users can continue a thread without mentioning the app again. Choose **Mentions only** to require a mention for each channel reply.
 6. Choose one **Target**. **New session** starts a session per thread with the provider, model and options you select. An existing session shares context across threads. Choose [Supervisor](#use-supervisor) to use its instructions and project memory. Click **Add source** to save.
 
 Mention the app from an allowed account and verify its reply in the thread. Repeat for each Slack channel. Expand one or more channels to edit their settings inline. Select the model to change its options. Use **Save changes** or **Reset** at the top of Slack settings for all pending edits, including collapsed channels. The trash button (**Remove source**) stops incoming requests for that channel. Routine alerts and sends to destinations created automatically with this source stop too. Independently saved destinations remain available. While connected, expand the workspace name to see masked, read-only tokens. To replace them, click the pencil (**Edit connection**) and confirm. Slack disconnects, the token fields open, and saving reconnects with the new tokens. To discard unsaved token changes, choose **Reset**, then **Cancel editing** to reconnect with the saved tokens. To disconnect, turn **Connect** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. To forget a token, click **Remove** beside its field and save. Removing a token alone leaves Slack disconnected. After removing only the app token, choose **Cancel editing** to reconnect for sending only. If you removed the bot token, enter a replacement and save.
@@ -31,6 +31,10 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 ## Supervisor alerts
 
+Channels reserves automated posts in a Supervisor channel for its routine alerts. Direct task sends and tests to that channel are blocked across all aliases, including during a target change. Owners can still test the connection. For other automated messages, use a separate channel. For an incoming request, answer in its thread.
+
+If `pst pstdio.channels status` shows `supervisorAlerts: off` with Supervisor already selected, edit the source and save it again. Keep the allowed users and response mode. Verify the status becomes `active`. Check the next alert receipt before assuming delivery. If delivery fails, record the problem in Activity and avoid asking another session to resend it.
+
 Save a Slack source with **Supervisor** as its target. An enabled routine can send one message per run to its Supervisor’s default Slack source. If the default doesn’t match, Channels uses the only matching source. When several sources match and none is the default, the message stays in Activity. Use `pst pstdio.channels deliveries list` to check delivery.
 
 To stop alerts, pause the routine, change the target or disable the source. Editing a routine keeps the route and cancels pending posts from the previous revision. If your source predates this change, save it once to enable alerts.
@@ -38,6 +42,10 @@ To stop alerts, pause the routine, change the target or disable the source. Edit
 For a custom routine, ask Supervisor to return only a JSON object such as `{"activity":"Check complete","channel":"Review needed"}`. Use a nonempty Activity summary and a channel message of 1–3,000 characters, or `"channel":null` to stay quiet. A plain text reply stays in Activity.
 
 To answer an alert in its original Supervisor session, set up the destination as a Slack source targeting that Supervisor before the alert is sent. Choose **Mentions and follow-ups** to answer in the thread without mentioning the bot. With **Mentions only**, mention the bot in your reply. Allowed users still apply. A sending-only destination cannot receive replies.
+
+Allowed users can also reply to confirmed task messages in a channel bound to Supervisor. The request includes the original message and starts a separate thread conversation, even when routine alerts are off. The source’s mention settings still apply.
+
+Older messages sent to an independently saved destination may lack a source revision. Channels accepts those replies only if an earlier inbound message confirms that the same legacy project Supervisor source was already in use when the update was queued. Without that evidence, mention the app to start a request. New sends record the source revision and need no earlier conversation.
 
 New alerts with a confirmed Slack timestamp link back to the routine session. Each reply includes the original alert so Supervisor can tell which question you answered. Several alerts can share a session when a routine reuses it. Changing the source retires that link. Update both Supervisor and Channels for this feature.
 
@@ -72,6 +80,10 @@ Grant the bot the read scope for each conversation type it can reply to. Use `ch
 1. Enable Socket Mode and event subscriptions in the Slack app. Give the app token the `connections:write` scope and the bot `users:read` for app lookup.
 2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
 3. [Set up Slack](#set-up-slack) in Settings and mention the bot in the configured channel. In an allowed DM, a top-level message starts a conversation.
+
+Replies also sent to the channel stay in their original thread. Quoting a message does not start a conversation by itself. For a new request, mention the app in a new message. Editing a previous message does not submit it again.
+
+Check Conversations for missing answers and rejected messages. Split long requests into messages of up to 12,000 characters. Very large encoded messages may need shorter parts.
 
 Channels keeps a thread’s session across restarts. Earlier Slack history is never fetched. Changing the target retires the old route. To inspect a prior session, use `pst pstdio.channels conversations list`.
 

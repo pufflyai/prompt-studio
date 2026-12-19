@@ -19,7 +19,12 @@ test("ticket resource badges keep keyboard navigation after a linked session is 
     const board = `/projects/${projectId}/extensions/pstdio.planner/tickets`;
     await page.goto(board);
     const card = page.getByTestId("renderer-card").filter({ hasText: "Linked resource navigation" });
-    await card.getByRole("button", { name: `pstdio · ${session.title}`, exact: true }).focus();
+    const sessionBadge = card.getByRole("button", {
+      name: `pstdio · ${session.title} · Session status: completed`,
+      exact: true,
+    });
+    await expect(sessionBadge).toBeVisible();
+    await sessionBadge.focus();
     // The preview watches exactly the linked session.
     const sessionWatched = page.waitForRequest(
       (sent) =>
@@ -57,7 +62,10 @@ test("ticket resource badges keep keyboard navigation after a linked session is 
     await page.keyboard.press("Escape");
     await workspaceTree;
   } finally {
-    if (projectId) await request.delete(`${uiOrigin}/v1/projects/${projectId}`);
-    rmSync(folder, { recursive: true, force: true });
+    try {
+      if (projectId) await request.delete(`${uiOrigin}/v1/projects/${projectId}`);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   }
 });

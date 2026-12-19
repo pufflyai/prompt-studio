@@ -100,6 +100,9 @@ export const installExtensionResponseSchema = z.object({
   extension: projectExtensionInstanceSchema,
 });
 export const extensionDiagnosticsResponseSchema = z.object({
+  installed: z
+    .array(z.object({ extensionId: z.string(), sourcePath: z.string(), code: z.string(), message: z.string() }))
+    .optional(),
   roots: z.array(
     z.object({
       scope: z.enum(["repo", "user"]),

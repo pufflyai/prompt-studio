@@ -111,12 +111,6 @@ for (const transport of [false, true]) {
     await expect(page.getByText("Archive failed", { exact: true })).toHaveCount(1);
     await expect(page.getByText("Extension command failed", { exact: true })).toHaveCount(0);
     await expect(card).toBeVisible();
-    await test.info().attach("failure-report", {
-      path: await page
-        .screenshot({ path: test.info().outputPath("failure-report.png") })
-        .then(() => test.info().outputPath("failure-report.png")),
-      contentType: "image/png",
-    });
   });
 }
 
@@ -154,12 +148,6 @@ test("a failing keybinding produces one report", async ({ page, request }) => {
   await expect(page.getByText("Archive ticket failed", { exact: true })).toHaveCount(1);
   await expect(page.getByText(failure, { exact: true })).toHaveCount(1);
   expect(errors).toEqual([]);
-  await test.info().attach("failure-report", {
-    path: await page
-      .screenshot({ path: test.info().outputPath("failure-report.png") })
-      .then(() => test.info().outputPath("failure-report.png")),
-    contentType: "image/png",
-  });
 });
 
 test("an unconfirmed Implement ticket has one recovery entry after its dialog closes", async ({ page, request }) => {
@@ -184,10 +172,4 @@ test("an unconfirmed Implement ticket has one recovery entry after its dialog cl
   await expect(details.getByRole("button", { name: "Copy action details", exact: true })).toBeVisible();
   await expect(details.getByRole("button", { name: "Discard attempt", exact: true })).toBeVisible();
   await expect(details.getByRole("button", { name: "Discard draft", exact: true })).toHaveCount(0);
-  await test.info().attach("failure-report", {
-    path: await page
-      .screenshot({ path: test.info().outputPath("failure-report.png") })
-      .then(() => test.info().outputPath("failure-report.png")),
-    contentType: "image/png",
-  });
 });

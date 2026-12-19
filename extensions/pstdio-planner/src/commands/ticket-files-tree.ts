@@ -195,8 +195,8 @@ export const listTicketFilesTree = async (
       ),
       filesSection,
       ...(maybeSubTicketsSection ? [maybeSubTicketsSection] : []),
-      linkedWorkspacesSection,
-      sessionsSection,
+      { ...linkedWorkspacesSection, resourceType: "workspace" },
+      { ...sessionsSection, resourceType: "session" },
     ],
     resourceLinks,
     ctx.projectId,
@@ -207,6 +207,8 @@ export const listTicketFilesTree = async (
   if (typeNodes.length || resourceCursor)
     visibleSections.push({
       id: "related",
+      groupsAsSections: true,
+      defaultExpanded: true,
       collapsible: false,
       nodes: typeNodes,
       ...(resourceCursor ? { nextCursor: resourceCursor } : {}),

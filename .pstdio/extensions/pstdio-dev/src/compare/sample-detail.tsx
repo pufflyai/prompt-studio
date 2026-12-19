@@ -1,7 +1,7 @@
 import { Box, Grid, HStack, Stack, Text } from "@chakra-ui/react";
-import { psTheme, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { Chart, chartColor } from "@pstdio/ui/charts";
 import { defineChart, dot, lineY, ruleX, ruleY } from "@tanstack/charts";
-import { Chart } from "@tanstack/charts/react";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import type { CompareRow } from "../benchmarks/analysis";
@@ -20,9 +20,8 @@ interface Sample {
   value: number;
 }
 
-const token = (name: string) => psTheme.token.var(`colors.${name}`);
 // One color scale keeps base and head in the same colors in both charts and the legend.
-const commitColors = { domain: ["Base", "Head"], range: [token(BASE_COLOR), token(HEAD_COLOR)] };
+const commitColors = { domain: ["Base", "Head"], range: [chartColor(BASE_COLOR), chartColor(HEAD_COLOR)] };
 
 interface LegendProps {
   base: string;
@@ -53,7 +52,7 @@ export const SampleDetail = (props: SampleDetailProps) => {
   // The budget joins the axis range, so its line is always visible.
   const budget = row.budget === undefined ? [] : [row.budget];
   const domain = [Math.min(...values, ...budget) * 0.95, Math.max(...values, ...budget) * 1.05];
-  const budgetLine = { stroke: token("fg.muted"), strokeDasharray: "4 4", strokeWidth: 1 };
+  const budgetLine = { stroke: chartColor("fg.muted"), strokeDasharray: "4 4", strokeWidth: 1 };
   const format = (value: number) => formatValue(value, row.unit);
   const strip = defineChart({
     color: commitColors,
@@ -62,8 +61,8 @@ export const SampleDetail = (props: SampleDetailProps) => {
       dot(samples, { x: "value", y: "commit", color: "commit", r: 4, fillOpacity: 0.85 }),
     ],
     scales: {
-      x: { scale: () => scaleLinear().domain(domain), axis: { ticks: { format } } },
-      y: { scale: () => scaleBand<string>().domain(["Base", "Head"]).padding(0.3) },
+      x: { scale: scaleLinear().domain(domain), axis: { ticks: { format } } },
+      y: { scale: scaleBand<string>().domain(["Base", "Head"]).padding(0.3) },
     },
   });
   const order = defineChart({
@@ -74,8 +73,8 @@ export const SampleDetail = (props: SampleDetailProps) => {
       dot(samples, { x: "sample", y: "value", color: "commit", r: 3 }),
     ],
     scales: {
-      x: { scale: () => scaleLinear().domain([1, Math.max(1, ...samples.map((sample) => sample.sample))]) },
-      y: { scale: () => scaleLinear().domain(domain), grid: true, axis: { ticks: { format } } },
+      x: { scale: scaleLinear().domain([1, Math.max(1, ...samples.map((sample) => sample.sample))]) },
+      y: { scale: scaleLinear().domain(domain), grid: true, axis: { ticks: { format } } },
     },
   });
   return (
@@ -89,9 +88,7 @@ export const SampleDetail = (props: SampleDetailProps) => {
             <Text textStyle="heading/S">{row.label}: every sample</Text>
           </Stack>
           <Legend base={base} head={head} />
-          <Box color="fg.muted" textStyle="label/XS">
-            <Chart definition={strip} height={140} ariaLabel={`Samples of ${row.label} for base and head`} />
-          </Box>
+          <Chart definition={strip} height={140} ariaLabel={`Samples of ${row.label} for base and head`} />
           {(["base", "head"] as const).map((side) =>
             row[side] ? (
               <Text key={side} textStyle="label/S/regular" color="fg.muted">
@@ -111,9 +108,7 @@ export const SampleDetail = (props: SampleDetailProps) => {
             <Text textStyle="heading/S">Samples in run order</Text>
           </Stack>
           <Legend base={base} head={head} />
-          <Box color="fg.muted" textStyle="label/XS">
-            <Chart definition={order} height={180} ariaLabel={`Samples of ${row.label} in run order`} />
-          </Box>
+          <Chart definition={order} height={180} ariaLabel={`Samples of ${row.label} in run order`} />
         </SimpleCardBody>
       </SimpleCard>
     </Grid>

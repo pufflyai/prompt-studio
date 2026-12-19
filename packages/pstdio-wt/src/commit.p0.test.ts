@@ -22,13 +22,16 @@ afterEach(async () => {
 });
 
 describe("commitChanges", () => {
-  test("stages all and commits", async () => {
+  test("stages all files and reports the resulting commit to hooks", async () => {
     const wtPath = join(repo.dir, "wt-commit");
     await createWorktree({ repoRoot: repo.dir, branch: "task/commit", path: wtPath });
 
     await Bun.write(join(wtPath, "new-file.txt"), "content");
 
+    const dispatch = noopDispatch();
     const result = await commitChanges({
+      dispatch,
+      repoPath: repo.dir,
       worktreePath: wtPath,
       message: "add new file",
       stage: "all",
@@ -39,6 +42,24 @@ describe("commitChanges", () => {
 
     const log = await git(wtPath, ["log", "-1", "--format=%s"]);
     expect(log).toBe("add new file");
+
+    expect(dispatch.firePreHook).toHaveBeenCalledWith("preCommit", {
+      repoPath: repo.dir,
+      worktreePath: wtPath,
+      commitMessage: "add new file",
+      stagePolicy: "all",
+    });
+
+    expect(dispatch.firePostHook).toHaveBeenCalledWith(
+      "postCommit",
+      expect.objectContaining({
+        repoPath: repo.dir,
+        worktreePath: wtPath,
+        commitMessage: "add new file",
+        stagePolicy: "all",
+        commitSha: result.sha,
+      }),
+    );
   });
 
   test("stages only tracked files", async () => {
@@ -99,39 +120,5 @@ describe("commitChanges", () => {
     await expect(
       commitChanges({ worktreePath: wtPath, message: "should fail", repoPath: repo.dir, dispatch }),
     ).rejects.toThrow("HOOK preCommit FAILED");
-  });
-
-  test("dispatch ctx contains expected fields", async () => {
-    const wtPath = join(repo.dir, "wt-commit");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/payload", path: wtPath });
-
-    const dispatch = noopDispatch();
-
-    await Bun.write(join(wtPath, "payload.txt"), "payload");
-    await commitChanges({
-      worktreePath: wtPath,
-      message: "payload commit",
-      repoPath: repo.dir,
-      stage: "all",
-      dispatch,
-    });
-
-    expect(dispatch.firePreHook).toHaveBeenCalledWith("preCommit", {
-      repoPath: repo.dir,
-      worktreePath: wtPath,
-      commitMessage: "payload commit",
-      stagePolicy: "all",
-    });
-
-    expect(dispatch.firePostHook).toHaveBeenCalledWith(
-      "postCommit",
-      expect.objectContaining({
-        repoPath: repo.dir,
-        worktreePath: wtPath,
-        commitMessage: "payload commit",
-        stagePolicy: "all",
-        commitSha: expect.stringMatching(/^[0-9a-f]{40}$/),
-      }),
-    );
   });
 });

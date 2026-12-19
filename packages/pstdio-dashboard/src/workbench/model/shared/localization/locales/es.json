@@ -89,6 +89,7 @@
   "newActivity": "Nueva actividad",
   "saveRelatedResourcePagesFailed": "No se pudieron guardar las páginas de recursos elegidas",
   "linkActions": "Acciones del vínculo",
+  "opensInBrowser": "Se abre en el navegador",
   "openResource": "Abrir recurso",
   "removeLink": "Quitar vínculo",
   "firstPage": "Primera página",

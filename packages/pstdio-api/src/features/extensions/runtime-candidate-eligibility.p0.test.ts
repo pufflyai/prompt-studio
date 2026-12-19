@@ -14,6 +14,7 @@ import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
+import { hashExtensionSourceAsync } from "./extension-runtime";
 import { defaultWebviewCacheRoot } from "./extension-webview-build-paths";
 import { resolveManagedWebviewPaths } from "./extension-webviews";
 import { createInstalledExtensionRuntime } from "./installed-extension-runtime";
@@ -106,7 +107,7 @@ const runtimeInput = (f: Awaited<ReturnType<typeof createFixture>>) => ({
   projectService: f.projectService,
   harnessRegistry: {} as never,
   workspaceService: {} as never,
-  projectRuntimeCatalog: { invalidate: () => {} } as never,
+  projectRuntimeCatalog: { invalidate: () => {}, readPublishedSnapshot: () => null, loadingHealth: () => [] } as never,
   provisionWorkspacesUsingSource: async () => {},
   createRootWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),
   createSourceWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),
@@ -337,6 +338,35 @@ test("first explicit enable completes its frontend after acquiring project execu
     });
     expect(existsSync(join(frontend.distDir, "module.js"))).toBe(true);
     expect(existsSync(f.marker)).toBe(false);
+  } finally {
+    await runtime.dispose();
+    await f.close();
+  }
+});
+
+test("restoration clears rejected source feedback without a runtime event bus", async () => {
+  const f = await createFixture();
+  let changed = async () => {};
+  const runtime = createInstalledExtensionRuntime({
+    ...runtimeInput(f),
+    eventBus: undefined,
+    webviewBuilds: false,
+    createSourceWatcher: async (input) => {
+      changed = async () => {
+        await input.afterSourceChanged?.(f.sourcePath);
+      };
+      return { dispose: () => {}, refresh: async () => {} };
+    },
+  });
+  try {
+    await runtime.ready;
+    await f.sources.updateLoadState(f.source.id, {
+      status: "error",
+      source_hash: await hashExtensionSourceAsync(f.sourcePath),
+      last_error_json: { code: "extension_webview_build_failed", rejectedSourceHash: "rejected" },
+    });
+    await changed();
+    expect(await f.sources.get(f.source.id)).toMatchObject({ status: "loaded", last_error_json: null });
   } finally {
     await runtime.dispose();
     await f.close();

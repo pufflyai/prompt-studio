@@ -97,7 +97,6 @@ for (const shell of environments) {
       await sidenav.getByRole("button", { name: "New session", exact: true }).click();
       const main = app.page.getByLabel("Main", { exact: true });
       const modelMenu = main.getByRole("button", { name: "Select model", exact: true });
-      const conversation = main.getByRole("log");
       await expect(modelMenu).not.toContainText("Loading");
       for (const name of ["Claude Code", "OpenCode", "Codex"]) {
         await modelMenu.click();
@@ -105,11 +104,12 @@ for (const shell of environments) {
         const option = app.page.getByTestId("workspace-agent-options").getByRole("menuitem", { name, exact: true });
         await expect(option).toBeEnabled();
         await option.click();
-        await conversation.click();
+        // Selecting a harness leaves the model menu open over the conversation. Toggle it with its own button.
+        await modelMenu.click();
         await expect(app.page.getByRole("menuitem", { name: "Select harness", exact: true })).not.toBeVisible();
         await modelMenu.click();
         await expect(app.page.getByRole("menuitem", { name: "Select harness", exact: true })).toContainText(name);
-        await conversation.click();
+        await modelMenu.click();
         await expect(app.page.getByRole("menuitem", { name: "Select harness", exact: true })).not.toBeVisible();
       }
       await modelMenu.click();

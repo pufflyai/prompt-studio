@@ -105,7 +105,8 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const failed = extension.status === "error";
   // Changed source on disk is adopted by reloading it. Upgrade is only for sources a release replaces.
   const showReload = !extension.canUpgrade && extension.updateAvailable;
-  const hasErrorDiagnostics = diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  const issues = failed ? diagnostics.filter((issue) => issue.metadata?.liveSourcePath) : diagnostics;
+  const hasErrorDiagnostics = issues.some((diagnostic) => diagnostic.severity === "error");
   const connections = metadata?.connections ?? [];
   const hasConnections = projectId && connections.length > 0;
   const [tab, setTab] = useState("management");
@@ -204,13 +205,13 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                 <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />
               )}
 
-              {!failed && diagnostics.length > 0 && (
+              {issues.length > 0 && (
                 <AlertMessage
                   status={hasErrorDiagnostics ? "error" : "warning"}
-                  title={t("projectSettings.extensionsPanel.health.issues", { count: diagnostics.length })}
+                  title={t("projectSettings.extensionsPanel.health.issues", { count: issues.length })}
                   data-testid="extension-detail-issues"
                 >
-                  {diagnostics.slice(0, 4).map((diagnostic, index) => (
+                  {issues.slice(0, 4).map((diagnostic, index) => (
                     <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS">
                       {diagnostic.code}: {diagnostic.message}
                     </Text>

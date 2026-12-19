@@ -133,6 +133,10 @@ export interface TreeViewSection {
   label?: Localizable<string>;
   actions?: TreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
+  /** Render each top-level group as its own section. Pages share a cursor and extend groups by id. */
+  groupsAsSections?: boolean;
   emptyState?: TreeSectionEmptyState;
   nodes: TreeNode[];
   /** Cursor for more nodes, appended automatically when this section's end enters view. Requires `page`. */

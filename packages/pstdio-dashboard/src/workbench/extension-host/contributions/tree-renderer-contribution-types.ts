@@ -75,6 +75,10 @@ export interface ExtensionTreeSection {
   label?: Localizable<string>;
   actions?: ExtensionTreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
+  /** Render each top-level group as its own section. Pages share a cursor and extend groups by id. */
+  groupsAsSections?: boolean;
   emptyState?: ExtensionTreeSectionEmptyState;
   nodes: ExtensionTreeNode[];
   nextCursor?: string;

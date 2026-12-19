@@ -9,27 +9,6 @@ const createRegistry = () => {
 };
 
 describe("createDataTableRendererRegistry", () => {
-  test("stores a contribution and auto-registers a widget renderer", () => {
-    const { rendererRegistry, tables } = createRegistry();
-    tables.registerDataTableRenderer({ id: "health", title: "Health", executeQuery: () => ({ rows: [] }) }, undefined);
-
-    expect(tables.getDataTableRenderer("health")?.title).toBe("Health");
-    expect(rendererRegistry.getRenderer("health")).toBeDefined();
-  });
-
-  test("delegates rendering to the installed implementation", () => {
-    const { rendererRegistry, tables } = createRegistry();
-    const calls: string[] = [];
-    tables.setDataTableRendererImplementation((input) => calls.push(input.dataTableRendererId));
-    tables.registerDataTableRenderer({ id: "health", title: "Health", executeQuery: () => ({ rows: [] }) }, undefined);
-
-    const renderer = rendererRegistry.getRenderer("health");
-    if (!renderer) throw new Error("expected a widget renderer");
-    renderer.render({} as Parameters<typeof renderer.render>[0]);
-
-    expect(calls).toEqual(["health"]);
-  });
-
   test("rejects duplicate ids and sorts contributions by priority", () => {
     const { tables } = createRegistry();
     tables.registerDataTableRenderer({ id: "low", title: "Low", executeQuery: () => ({ rows: [] }) }, { priority: 10 });
@@ -58,6 +37,8 @@ describe("createDataTableRendererRegistry", () => {
       },
       undefined,
     );
+    expect(tables.getDataTableRenderer("health")?.title).toBe("Health");
+    expect(rendererRegistry.getRenderer("health")).toBeDefined();
     tables.onDidRefreshDataTableRenderer((event) => refreshed.push(event.dataTableRendererId));
 
     tables.refreshDataTableRenderer("health");

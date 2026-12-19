@@ -1,5 +1,19 @@
 # pstdio-session-browser
 
+## 0.6.6
+
+_2026-12-18_
+
+### Patch Changes
+
+- e295583: Group linked resources in sessions and tickets by type so tickets, pull requests and CI runs each have their own collapsible heading.
+  Show the same current session status icons on links as in the Sessions view.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+- ef5ad52: Drag pinned sessions back to history and keep list spacing stable when pinning or unpinning.
+- 40b622e: Show session nicknames beside titles and find sessions by nickname in resource searches.
+
+  Keep resource labels readable in new session titles.
+
 ## 0.6.5
 
 _2026-12-16_

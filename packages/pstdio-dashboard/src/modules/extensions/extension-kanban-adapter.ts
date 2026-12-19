@@ -58,10 +58,15 @@ export const toDashboardExtensionResource = (
   return {
     ...resolved,
     label: workspace?.resource.label ?? ref.label ?? ref.id,
-    icon: workspace?.resource.icon ?? ref.icon ?? kind?.icon ?? standardResourceIcons.kanbanRenderer,
+    icon: workspace?.resource.icon ?? ref.icon ?? kind?.icon,
     ...(metadata ? { metadata } : {}),
   };
 };
+export const toDashboardRowResource = (...args: Parameters<typeof toDashboardExtensionResource>) => {
+  const resource = toDashboardExtensionResource(...args);
+  return resource && !resource.icon ? { ...resource, icon: standardResourceIcons.kanbanRenderer } : resource;
+};
+
 const sameMenuPath = (left: MenuPath, right: MenuPath) =>
   left.length === right.length && left.every((entry, index) => entry === right[index]);
 const rowResource = (
@@ -70,7 +75,7 @@ const rowResource = (
   projectId: string,
   kinds: Parameters<typeof canonicalDashboardResource>[2],
 ) => {
-  const resolved = toDashboardExtensionResource(row.resource, projectId, kinds);
+  const resolved = toDashboardRowResource(row.resource, projectId, kinds);
   if (resolved || !record.resourceKind) return resolved;
   return {
     type: record.resourceKind,
@@ -175,7 +180,7 @@ export const createDashboardKanbanAdapter = (input: {
   ).registrations;
   const adapter: WorkbenchExtensionKanbanRendererAdapter = {
     createViewsProvider: (record) => createSharedBoardViews(projectId, record, metadata),
-    resolveRowResource: (_record, row) => toDashboardExtensionResource(row.resource, projectId, metadata.resourceKinds),
+    resolveRowResource: (_record, row) => toDashboardRowResource(row.resource, projectId, metadata.resourceKinds),
     resolveRowActionResource: (record, row) => rowResource(record, row, projectId, metadata.resourceKinds),
     executeRowAction: ({ record, action, row, resource, runDefault }) => {
       const registration = matchingRowAction(menuRegistrations, record, action.commandId);

@@ -29,7 +29,7 @@ import {
 } from "./extension-webview-build-reporters";
 import {
   expectedWebviewBuildSource,
-  failedWebviewId,
+  failedWebviewIds,
   type InstalledSourceWithManifest,
 } from "./extension-webview-build-runner";
 import { buildExtensionWebview } from "./extension-webview-builder";
@@ -279,7 +279,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     if (!validatedSource && !input.loadSource && !input.buildWebview) {
       const row = await getInstalledSource(installedExtensionId);
       const retained = await retainAcceptedWebviews(row, webviewCacheRoot);
-      if (retained && !retained.includes(failedWebviewId(row) ?? "")) return retained;
+      if (retained && !failedWebviewIds(row).some((id) => retained.includes(id))) return retained;
     }
     let current = await loadCurrentSource(installedExtensionId, validatedSource);
     if (!current || disposed) return null;
