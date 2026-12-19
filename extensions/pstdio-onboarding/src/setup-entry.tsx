@@ -1,31 +1,48 @@
 import { Stack } from "@chakra-ui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { resolveHarnessIcons } from "./catalog";
 import { createSetupView, type SetupClient } from "./create-view";
 import { Onboarding, OnboardingLoadError } from "./onboarding";
 import { SetupLoading } from "./setup-loading";
 
 const Setup = ({ client }: { client: SetupClient }) => {
+  const start = useQuery({
+    queryKey: ["setup-start"],
+    queryFn: () => client.commands.update({ request: { step: "start" } }),
+    staleTime: Infinity,
+    retry: false,
+  });
   const query = useQuery({
     queryKey: ["setup"],
+    enabled: start.isSuccess,
     queryFn: () => client.commands.read(),
     refetchInterval: (current) => (current.state.data?.detectionPending ? 500 : false),
   });
   const close = () => {
     void client.placement.close();
   };
-  let content = <SetupLoading onSkip={close} />;
-  if (query.error)
+  const skip = useMutation({
+    mutationFn: () => client.commands.update({ request: { step: "skip" } }),
+    onSuccess: close,
+  });
+  const dismiss = () => {
+    if (!skip.isPending) skip.mutate();
+  };
+  let content = <SetupLoading onSkip={dismiss} />;
+  const error = skip.error ?? start.error ?? query.error;
+  if (error)
     content = (
       <OnboardingLoadError
-        error={query.error}
+        error={error}
         onRetry={async () => {
-          await query.refetch();
+          skip.reset();
+          if (start.error) await start.refetch();
+          else await query.refetch();
         }}
-        onSkip={close}
+        onSkip={dismiss}
       />
     );
-  if (query.data)
+  if (query.data && !skip.isPending && !skip.error)
     content = (
       <Onboarding
         info={query.data.info}

@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
 import type { DeviceCommand, DeviceCommandAttachment } from "pstdio-api-contracts";
+import { sessionAttachmentMimeType } from "pstdio-api-contracts/session-attachment-types";
 import { DeviceCommandInputError } from "pstdio-sync/relay";
 import { deviceCommandInputLimit, type Json } from "pstdio-sync-contracts";
 import { uploadSessionAttachment } from "../../features/sessions/session-attachment-upload";
@@ -57,7 +58,14 @@ const importDeviceAttachment = async (deps: RelayDeps, projectId: string, comman
   if (existing) {
     const scoped = await getProjectSessionAttachment(deps, projectId, command.fileId);
     const hash = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
-    if (!scoped || scoped.hash !== hash || scoped.file_name !== command.name || scoped.mime_type !== command.mimeType)
+    // Older drafts kept the caller's MIME hint, even for known extensions.
+    const type = (hint: string | null) => sessionAttachmentMimeType(command.name, hint) ?? hint;
+    if (
+      !scoped ||
+      scoped.hash !== hash ||
+      scoped.file_name !== command.name ||
+      type(scoped.mime_type) !== type(command.mimeType)
+    )
       return { status: 400, body: { error: "The attachment identity is already used by different content" } };
     return { status: 201, body: { ...toSessionAttachment(projectId, scoped), created: false } };
   }

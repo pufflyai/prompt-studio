@@ -1,12 +1,33 @@
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
+import type { NavigationTargetHref } from "../navigation/navigation-registry";
+
+export const resourcePickerLimit = 20;
+
+export const limitResourceTypes = <T>(
+  entries: readonly T[],
+  typeOf: (entry: T) => string,
+  limit = resourcePickerLimit,
+  counts = new Map<string, number>(),
+) => {
+  return entries.filter((entry) => {
+    const type = typeOf(entry);
+    const count = counts.get(type) ?? 0;
+    if (count >= limit) return false;
+    counts.set(type, count + 1);
+    return true;
+  });
+};
 
 export interface CommandPaletteResourceQueryContext {
+  /** Identity of the open search. Only that presentation may reuse live results on a transient failure. */
+  liveScope?: object;
   query: string;
   limit: number;
   signal?: AbortSignal;
   resourceType?: string;
+  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string>; requireComplete?: boolean };
 }
 
 // A single dynamic palette result. `activate` is supplied by whoever registers the
@@ -15,6 +36,7 @@ export interface CommandPaletteResourceQueryContext {
 export interface CommandPaletteResourceResult {
   id: string;
   resource?: ResourceRef;
+  target?: NavigationTargetHref;
   label: string;
   description?: string;
   icon?: string;
@@ -46,13 +68,46 @@ export interface CommandPaletteResourceRegistryStoreState {
   refreshToken: number;
 }
 
+interface RecentResources {
+  list(): ResourceRef[];
+  resolve(refs: ResourceRef[], signal?: AbortSignal): Promise<CommandPaletteResourceResult[]>;
+}
 export interface CommandPaletteResourceRegistry {
   store: WorkbenchStore<CommandPaletteResourceRegistryStoreState>;
+  recentFirst<T extends { resource: ResourceRef }>(entries: readonly T[]): readonly T[];
+  registerRecentResources(read: RecentResources): Disposable;
   registerProvider(provider: CommandPaletteResourceProvider): Disposable;
   listProviders(): CommandPaletteResourceProvider[];
   queryProviders(context: CommandPaletteResourceQueryContext): Promise<CommandPaletteResourceProviderResult[]>;
   refresh(): void;
 }
+
+// Only reuse available destinations from the same owner and kind. Prefer
+// current provider data when an item appears in both lists.
+const withRecent = async (
+  live: readonly CommandPaletteResourceResult[],
+  provider: CommandPaletteResourceProvider,
+  recent: RecentResources,
+  refs: ResourceRef[],
+  signal?: AbortSignal,
+) => {
+  const keys = new Map(live.flatMap((item) => (item.resource ? [[resourceKey(item.resource), item] as const] : [])));
+  const owners = new Set(
+    live.flatMap(({ resource }) => (resource && resource.type === provider.resourceKind ? [resource.extensionId] : [])),
+  );
+  const entries = refs.filter((ref) => ref.type === provider.resourceKind && owners.has(ref.extensionId));
+  const missing = entries.filter((ref) => !keys.has(resourceKey(ref)));
+  if (missing.length) {
+    const resolved = await recent.resolve(missing, signal).catch(() => []);
+    for (const item of resolved)
+      if (item.resource && item.resource.metadata?.archived !== true) keys.set(resourceKey(item.resource), item);
+  }
+  const first = new Set(entries.flatMap((ref) => keys.get(resourceKey(ref)) ?? []));
+  return [...first, ...live.filter((item) => !first.has(item))];
+};
+
+const isLiveGroup = (group: CommandPaletteResourceProviderResult) =>
+  group.results.some((item) => item.target && item.indicator);
 
 export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRegistry => {
   const store = createWorkbenchStore<CommandPaletteResourceRegistryStoreState>({
@@ -60,8 +115,25 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
     initialState: { providers: {}, refreshToken: 0 },
   });
 
+  const previous = new WeakMap<
+    object,
+    { query: string; groups: WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult> }
+  >();
+  let readRecent: RecentResources | undefined;
   return {
     store,
+    recentFirst(entries) {
+      const ranks = new Map((readRecent?.list() ?? []).map((item, i) => [resourceKey(item), i]));
+      if (!ranks.size) return entries;
+      const rank = (resource: ResourceRef) => ranks.get(resourceKey(resource)) ?? ranks.size;
+      return [...entries].sort((a, b) => rank(a.resource) - rank(b.resource));
+    },
+    registerRecentResources(read) {
+      readRecent = read;
+      return createDisposable(() => {
+        if (readRecent === read) readRecent = undefined;
+      });
+    },
 
     registerProvider(provider) {
       const snapshot = store.getState();
@@ -98,19 +170,52 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
 
     async queryProviders(context) {
       const providers = Object.values(store.getState().providers).filter(
-        (provider) => !context.resourceType || provider.resourceKind === context.resourceType,
+        (provider) =>
+          (!context.resourceType || provider.resourceKind === context.resourceType) &&
+          (!context.page?.cursors || context.page.cursors.has(provider.id)),
       );
-      return Promise.all(
+      const recent = !context.query.trim() && !context.page && !context.resourceType ? readRecent : undefined;
+      const refs = recent?.list() ?? [];
+      const cache = context.liveScope ? previous.get(context.liveScope) : undefined;
+      const retainedGroups = cache?.query === context.query ? cache.groups : undefined;
+      const next = new WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult>();
+      const groups = await Promise.all(
         providers.map(async (provider) => {
           try {
-            const results = await provider.query(context);
-            return { providerId: provider.id, title: provider.title, results };
-          } catch {
+            const live = await provider.query(context);
+            const results =
+              recent && provider.resourceKind && live.length
+                ? await withRecent(live, provider, recent, refs, context.signal)
+                : live;
+            const group = { providerId: provider.id, title: provider.title, results };
+            if (isLiveGroup(group)) next.set(provider, group);
+            return group;
+          } catch (error) {
+            // Binding a typed shorthand requires proving that there is no second match.
+            if (context.page?.requireComplete) throw error;
+            const retained = retainedGroups?.get(provider);
+            if (retained) {
+              next.set(provider, retained);
+              return retained;
+            }
             // Error isolation: a failing provider must not blank the palette or break peers.
             return { providerId: provider.id, title: provider.title, results: [] };
           }
         }),
       );
+      if (context.page?.requireComplete) return groups;
+      if (context.liveScope && !context.signal?.aborted)
+        previous.set(context.liveScope, { query: context.query, groups: next });
+      const counts = new Map<string, number>();
+      return groups.map((group) => ({
+        ...group,
+        results: limitResourceTypes(
+          group.results,
+          () => store.getState().providers[group.providerId]?.resourceKind ?? group.providerId,
+          context.limit,
+          counts,
+        ),
+      }));
     },
 
     refresh() {

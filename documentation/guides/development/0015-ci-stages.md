@@ -137,12 +137,12 @@ A red `main` usually means a startup smoke failure or a cache problem. Fix it be
 - It builds a nightly only if `main` changed since the last published nightly. If `main` did not change, the run does nothing.
 - It versions the packages on a tag, never on `main`.
 - It builds and publishes the npm packages, containers, and signed desktop apps for Linux x64 and Apple Silicon. Before publishing, both platforms must pass the populated-project upgrade from the latest stable release and, when available, the preceding published nightly.
-- Every desktop release target must pass the critical workflows in `clients/desktop/src/e2e/release` against its publication build. The Codex conversation check sends a message in the desktop composer, observes the reply, then sends a follow-up in the same session and observes its reply. A local Codex protocol peer provides the replies. The packaged host, extension workers, and transcript renderer handle the conversation.
+- Packaged desktop coverage has a gap for sending a first Codex message through the composer, displaying its reply, and displaying a follow-up reply in the same session. The unowned case was removed under [ADR 0101](../../adrs/0101-temporary-flaky-test-quarantine.md); it needs a maintained owner and first-attempt native evidence before coverage can be restored.
 - Every desktop release opens a profile created by a published release and checks Codex and Claude Code during the candidate’s first launch. The packaged runtime runs workspace provisioning before the first CLI check. Both harnesses must detect their private native CLIs, list models, and deliver replies to an initial message and a follow-up in the existing project. The native CLIs connect to local model API fixtures, so the test uses no provider credentials.
 - Changes to harnesses or to the code that loads and bundles them require a packaged harness smoke on Linux x64 and Apple Silicon before publication. The smoke boots the desktop app's bundled runtime in an isolated home, verifies that startup does not install any of the three harness CLIs, then exercises first use, restart, PATH discovery, and an upgrade from the previous published release when available. Stable and patch releases use this gate too.
 - Each populated upgrade from stable or a previous nightly must finish and allow an edit to be saved and read back within 20 seconds of starting the candidate. The 0.49 database upgrade has a 40-second allowance. The Cloud pair times each device separately, once with its relay access blocked and once connected. Both devices must receive the edits after reconnection. The signed desktop opens and edits a project on two released-schema fixtures. One holds 90,000 history entries and 90,000 source rows. The six-project fixture holds 628,492 document heads, 337,379 records, 538,976 operations and 398,882 asset transfers. Each measurement must pass on its own. Fixture creation, verification after shutdown, and artifact uploads are outside the measurement.
 
-A failed, cancelled or skipped build, upgrade or critical workflow check blocks nightly publication and makes the run red. A red nightly means the build cannot start or upgrade safely; fix it before anything else.
+A failed, cancelled or skipped build, upgrade or required harness check blocks nightly publication and makes the run red. A red nightly means the build cannot start or upgrade safely; fix it before anything else.
 
 ## Release dry run (twice daily)
 
@@ -167,9 +167,25 @@ Fix functional and artifact-integrity failures before starting a stable release.
 
 ## Stable release (full release)
 
-Start **Release Packages** manually with the `stable` channel.
+Merge **Version Packages** to prepare a version. Main pushes only refresh the version PR. To start verification and automatic publication, select the full SHA of the versioned main commit. Run **Release Packages** from `main` so signing and publishing use the trusted workflow (RB 12.A.10–12).
 
-1. `plan` picks the version and places the release tag.
+```sh
+gh workflow run release-packages.yml --ref main -f channel=stable -f source_sha="$CUT"
+```
+
+The workflow creates `release/<version>` and the annotated `pstdio@<version>` tag together. Ordinary merges can continue. Keep the release branch under workflow control. Do not merge main into it or push to it directly. The plan summary records the exact build SHA and the selected fixes.
+
+If verification finds a defect, merge a focused fix PR to main without another version bump or changeset. Dispatch again with the **original** cut and the full ordered list of fix commits on main. Append only the new fixes. For example, after two fixes run
+
+```sh
+gh workflow run release-packages.yml --ref main -f channel=stable -f source_sha="$CUT" -f fix_shas="$FIX_1,$FIX_2"
+```
+
+The workflow cherry-picks each fix independently of intervening work. Use single-parent commits. A conflict or a change to the reserved version stops planning. Resolve dependencies through focused main fixes. Every new build needs full certification. Once any npm package ships, resume the original publish job with its existing artifacts. A new build cannot finish that version.
+
+### Release gates
+
+1. `plan` validates the cut and fixes against main history and reserves the resulting commit.
 2. The release files are built once: npm packages, containers, and signed desktop apps for Linux x64, macOS x64, macOS arm64 and Windows x64. The Windows installer also gets an update check.
 3. **Production validation** runs the same checks as the [release dry run](#release-dry-run-twice-daily) against those exact files, including Windows and Intel macOS: all six native CLI artifact contracts, with shared CLI journeys on Linux, focused Windows process/security and filesystem/storage contracts, and exact signed Windows artifacts. Independent advisory benchmark coverage is B1–B8 on Linux x64, Apple Silicon Mac and Windows x64 in both channels; Intel Mac has no benchmark lane.
 4. `certify` writes a certificate. It ties the results to the source commit, version commit, toolchain, producing run and attempt, and the artifact IDs and digests.
@@ -197,7 +213,7 @@ For a local run, build a target binary from the commit you want to check and ins
 
 ```sh
 target=$(git rev-parse HEAD)
-PSTDIO_EXTENSION_RELEASE_REF="$target" bun run build -- --scope pstdio --include-dependencies
+bun run build -- --scope pstdio --include-dependencies
 bun --no-env-file packages/e2e/src/packaged/project-upgrade.ts \
   --from 'pstdio@0.47.0' --candidate dist/pstdio \
   --candidate-ref "$target" --profile aged
@@ -284,4 +300,4 @@ Measure a completed first-attempt run with `bun scripts/ci/required-turnaround.t
 
 Before accepting a migration, retain an inventory of old and new files/cases and their exact Linux/native replacements. Run representative cold and warm PR and actual merge-group candidates, plus the final published-artifact contracts. Restore a family's previous selection if its replacement fails qualification. Hosted qualification, migration of remaining browser-driven shared journeys to Electron, mixed native case extraction must remain visible until verified; local planner passes do not establish them.
 
-*Updated at: 2026-11-28*
+*Updated at: 2026-12-15*

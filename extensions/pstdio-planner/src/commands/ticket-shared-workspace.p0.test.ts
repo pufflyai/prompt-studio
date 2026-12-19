@@ -3,7 +3,6 @@ import type { ExtensionWorkspace } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { archiveArgs, workspaceArgs } from "./archive-context.fixture";
 import { archiveTicketCommand } from "./archive-ticket";
-import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { sessionQuery } from "./session-query.fixture";
 import { listTicketFilesTreeCommand } from "./ticket-files";
@@ -73,7 +72,6 @@ describe("ticket work in shared folders", () => {
       anchors_json: [{ type: "ticket", id: ticket.id, shorthand: ticket.shorthand }],
     };
     const deleteWorkspace = mock(async () => undefined);
-    const action = mock(makeCommandArgs({ storage, params: {} })[0].notify.action);
     const result = await archiveTicketCommand.run(
       ...(await archiveArgs({
         storage,
@@ -81,13 +79,11 @@ describe("ticket work in shared folders", () => {
         overrides: {
           resource: { type: "ticket", id: ticket.id },
           workspaces: { list: async () => [remote], delete: deleteWorkspace } as never,
-          notify: { action } as never,
         },
       })),
     );
     expect(result?.archived).toBe(true);
     expect(deleteWorkspace).toHaveBeenCalledTimes(supportsDelete ? 1 : 0);
-    expect(action).not.toHaveBeenCalled();
   });
 
   test("keeps unlinked project folders and other tickets' sessions off a ticket", async () => {

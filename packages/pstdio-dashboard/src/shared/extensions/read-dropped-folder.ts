@@ -1,5 +1,5 @@
 // Installed dependencies are not uploaded. The host installs them itself.
-const skippedDirectories = new Set(["node_modules"]);
+const skippedDirectories = new Set(["node_modules", ".git"]);
 
 const readBatch = (reader: FileSystemDirectoryReader) =>
   new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));

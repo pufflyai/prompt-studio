@@ -22,7 +22,7 @@ import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
 import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
-import { createExtensionLogger } from "./extension-logger";
+import { createExtensionLogger, logCommandFailure } from "./extension-logger";
 import {
   type ProjectExtensionRuntimeSnapshot,
   resolveEnabledSourceForRecord,
@@ -152,7 +152,7 @@ const commandAuthority = (
     return {
       rejection: {
         code: "owner_confirmation_required",
-        reason: "Confirm this action in the signed-in owner's workbench.",
+        reason: "Run this action directly in the Prompt Studio desktop app.",
       },
     };
   }
@@ -206,6 +206,7 @@ const executeCommand = async (
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,
+    onCommandFailure: logCommandFailure,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
       const event = { ...queryChangeEnvelopeSchema.parse({ ...refresh, projectId }), id };

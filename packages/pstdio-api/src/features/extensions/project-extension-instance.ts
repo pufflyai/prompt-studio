@@ -1,9 +1,20 @@
+import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectExtensionInstance } from "pstdio-api-contracts";
+import { gitSourceSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId, type ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
+import { parseLinkedFolderRef } from "./linked-folder-source";
+import { requestedNames } from "./process-environment/credential-scope";
+import { currentPackDetails } from "./retired-extensions";
+import { isWebviewFailure, webviewFailures } from "./webview-failures";
+
+// Uninstall can retain the database row to restore user data on reinstall.
+export const hasInstalledSource = (record: { installedSource: { source_path: string } }) =>
+  existsSync(record.installedSource.source_path);
 
 export const publicExtensionVisibility = (extensionId: string | undefined, sourceRef?: string | null) =>
   extensionId && parseRegistrySourceRef(sourceRef)?.id === extensionId ? ("public" as const) : ("unknown" as const);
@@ -17,6 +28,8 @@ export const extensionSourceAuthor = (extensionId: string, sourceKind: string) =
 type InstanceLike = {
   id: string;
   scope_id: string;
+  updated_at?: string;
+  created_at?: string;
   display_name_override: string | null;
   enabled: boolean;
   config_json: unknown;
@@ -69,7 +82,7 @@ export const compatibilityError = (
 // User-global sources live directly in `<pstdio home>/extensions`. The home folder is usually
 // named `.pstdio` itself, so the repo pattern `<repo>/.pstdio/extensions/` alone would misread
 // global installs as repo-local.
-const sourceScope = (sourcePath: string) => {
+export const sourceScope = (sourcePath: string) => {
   const parent = dirname(resolve(sourcePath));
   if (parent === join(resolvePstdioHome({ env: process.env }), "extensions")) return "global" as const;
   return basename(parent) === "extensions" && basename(dirname(parent)) === ".pstdio"
@@ -81,6 +94,17 @@ const sourceScope = (sourcePath: string) => {
 export const nameFromSource = (installedSource: InstalledSourceLike) => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
   return optionalString(manifest.name) ?? installedSource.install_name;
+};
+
+// Both the installed check and dashboard render one message for a failed
+// instance. Keep the individual records intact for asset requests and repair.
+const instanceError = (source: InstalledSourceLike) => {
+  const error = source.last_error_json as Record<string, unknown> | null;
+  const views = webviewFailures(error);
+  if (!error || !views.length) return error ?? null;
+  const causes = views.map((view) => `${view.webviewId} (${source.source_path}): ${view.message}`);
+  if (!isWebviewFailure(error) && typeof error.message === "string") causes.unshift(error.message);
+  return { ...error, message: causes.join("\n") };
 };
 
 /**
@@ -99,7 +123,8 @@ export const toProjectExtensionInstance = (
     upgradable: options.canUpgrade,
     extensionApiMode: options.extensionApiMode,
   });
-  const processEnvironment = (manifest.pstdio as { processEnvironment?: string[] } | undefined)?.processEnvironment;
+  const processEnvironment = requestedNames(installedSource);
+  const linkedFolder = parseLinkedFolderRef(installedSource.source_ref)?.path;
   return {
     id: instance.id,
     projectId: instance.scope_id,
@@ -112,13 +137,16 @@ export const toProjectExtensionInstance = (
     description: optionalString(manifest.description),
     icon: instanceIcon(installedSource, manifest.icon),
     sourcePath: installedSource.source_path,
+    gitSource: gitSourceSchema.safeParse(parseExtensionSourceRef(installedSource.source_ref ?? null)).data,
     scope: sourceScope(installedSource.source_path),
     author: extensionSourceAuthor(installedSource.extension_id, installedSource.source_kind),
     ownership: installedSource.source_kind === "local_path" ? "mine" : "unknown",
     visibility: publicExtensionVisibility(installedSource.extension_id, installedSource.source_ref),
     status: incompatible ? "error" : installedSource.status,
+    instanceUpdatedAt: instance.updated_at,
+    instanceCreatedAt: instance.created_at,
     lastLoadedAt: installedSource.last_loaded_at,
-    lastError: incompatible ?? ((installedSource.last_error_json ?? null) as Record<string, unknown> | null),
+    lastError: incompatible ?? instanceError(installedSource),
     enabled: instance.enabled,
     config: (instance.config_json ?? {}) as Record<string, unknown>,
     canUpgrade: options.canUpgrade === true,
@@ -126,9 +154,13 @@ export const toProjectExtensionInstance = (
     updateAvailable: Boolean(
       diskSourceHash && installedSource.source_hash && diskSourceHash !== installedSource.source_hash,
     ),
-    ...(processEnvironment ? { processEnvironment } : {}),
+    ...(linkedFolder ? { linkedFolder } : {}),
+    ...(processEnvironment.length ? { processEnvironment } : {}),
     ...(Array.isArray(manifest.extensionPack)
-      ? { extensionPack: manifest.extensionPack.filter((id): id is string => typeof id === "string") }
+      ? currentPackDetails(
+          installedSource.extension_id,
+          manifest.extensionPack.filter((id): id is string => typeof id === "string"),
+        )
       : {}),
   };
 };

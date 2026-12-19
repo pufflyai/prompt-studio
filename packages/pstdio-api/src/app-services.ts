@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createStoragePositions } from "pstdio-api-contracts";
@@ -18,7 +19,6 @@ import {
   startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
-  startNotificationWakeTimer,
 } from "./app-runtime";
 import { createAppSessions } from "./app-sessions";
 import { createAppSkillService } from "./app-skills";
@@ -34,6 +34,7 @@ import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { EventBus } from "./features/sync/event-bus";
+import { startNotificationWakeTimer } from "./notification-wake-timer";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
 import { nativeAccountFile } from "./services/account/native-account";
@@ -78,6 +79,12 @@ const registerAppRuntime = (
   });
 };
 
+const localDevice = (environmentId: string) => ({
+  deviceId: environmentId,
+  get deviceName() {
+    return hostname();
+  },
+});
 const extensionApiMode = legacyExtensionApi;
 
 const createCoreWithAccount = async (
@@ -91,7 +98,7 @@ const createCoreWithAccount = async (
     withLocalWorkspaceRoot: (root, bind) => withPrivateWorkspaceRoot(accountFile, root, bind),
   });
   await core.fileService.recoverRemovals();
-  await core.assetTransferService.recoverProjectInstructionRemovals();
+
   const account = createAppAccount(config, input.dbs.environmentDBService, core.projectService, core.workspaceService);
   await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
     core.projectService.work.suspend(id);
@@ -115,7 +122,7 @@ export const buildApp = async (
   const storageRoot = input.config.storage.root;
   ensureStorageRoot(storageRoot);
 
-  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize });
+  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize, desktopKey: runtimeHost?.token });
   const work = createProjectWork();
   let historyLifetime: ReturnType<typeof createAppHistoryLifetime> | undefined;
   try {
@@ -249,6 +256,7 @@ export const buildApp = async (
         join(storageRoot, "session-imports"),
       ),
       settingsService,
+      localDevice: localDevice(environmentId),
       workspaceCapacityService,
       skillService,
       boardViewsService: dbs.boardViewsDBService,

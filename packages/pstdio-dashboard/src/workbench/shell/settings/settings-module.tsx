@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { getWorkbenchLocalization, workbenchText } from "@/workbench/model/shared/localization";
 import {
   type PreferenceScope,
   standardResourceIcons,
@@ -7,6 +8,7 @@ import {
 } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 import { SettingsOverlay } from "./settings-overlay";
+import type { SettingsHostFields } from "./settings-page-context";
 import {
   isSettingsScopeVisible,
   settingsItemResource,
@@ -16,7 +18,7 @@ import {
 import { SettingsSurfacePanel } from "./settings-surface-panel";
 import { buildSettingsTreeBody, FALLBACK_SECTION_ID } from "./settings-tree";
 
-export interface WorkbenchSettingsModuleOptions {
+export interface WorkbenchSettingsModuleOptions extends SettingsHostFields {
   /** Maps a preference scope (e.g. "project") to its scope id; project entries hide until this resolves. */
   resolveScopeId?: (scope: PreferenceScope) => string | undefined;
   /** Heading shown at the top of the settings overlay. */
@@ -87,7 +89,7 @@ const openSettings = async (input: {
 export const createWorkbenchSettingsModule = (
   options: WorkbenchSettingsModuleOptions = {},
 ): WorkbenchModuleContribution => {
-  const title = options.title ?? "Settings";
+  const title = options.title ?? workbenchText("settings");
   const hasProjectScope = () => options.resolveScopeId?.("project") !== undefined;
 
   return {
@@ -96,7 +98,7 @@ export const createWorkbenchSettingsModule = (
       let navigationRevision = 0;
       ctx.views.registerView({
         id: WORKBENCH_SETTINGS_NAV_WIDGET_ID,
-        title: `${title} navigation`,
+        title: workbenchText("settingsNavigation"),
         body: {
           kind: "tree",
           // Settings sections read as a single scannable list, so every section starts expanded.
@@ -104,6 +106,7 @@ export const createWorkbenchSettingsModule = (
           getBody: ({ signal, onProgress }) =>
             buildSettingsTreeBody({
               settings: ctx.settings,
+              renderExtensionIcon: options.renderExtensionIcon,
               hasProjectScope: hasProjectScope(),
               matchesWhen: (when) => ctx.context.matches(when),
               signal,
@@ -119,7 +122,13 @@ export const createWorkbenchSettingsModule = (
         body: {
           kind: "react",
           render: (input) => (
-            <SettingsSurfacePanel input={input} settings={ctx.settings} resolveScopeId={options.resolveScopeId} />
+            <SettingsSurfacePanel
+              credentialFields={options.credentialFields}
+              renderExtensionIcon={options.renderExtensionIcon}
+              input={input}
+              settings={ctx.settings}
+              resolveScopeId={options.resolveScopeId}
+            />
           ),
         },
       });
@@ -131,10 +140,12 @@ export const createWorkbenchSettingsModule = (
           kind: "react",
           render: (input) => (
             <SettingsOverlay
+              credentialFields={options.credentialFields}
+              renderExtensionIcon={options.renderExtensionIcon}
               input={input}
               settings={ctx.settings}
               navTreeId={WORKBENCH_SETTINGS_NAV_WIDGET_ID}
-              title={title}
+              title={options.title}
               resolveScopeId={options.resolveScopeId}
             />
           ),
@@ -159,8 +170,12 @@ export const createWorkbenchSettingsModule = (
       ctx.commands.registerCommand(
         {
           id: WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
-          label: "Open settings",
-          category: "Settings",
+          get label() {
+            return workbenchText("openSettings");
+          },
+          get category() {
+            return workbenchText("settings");
+          },
           icon: standardResourceIcons.settings,
         },
         {
@@ -178,11 +193,14 @@ export const createWorkbenchSettingsModule = (
           ctx.views.refreshView(WORKBENCH_SETTINGS_NAV_WIDGET_ID);
         }
       };
+      const localization = getWorkbenchLocalization();
+      localization.on("languageChanged", refreshNavigation);
       const unsubscribeSettings = ctx.settings.store.subscribe(refreshNavigation);
       const unsubscribeContext = ctx.context.store.subscribe(refreshNavigation);
       return {
         dispose() {
           unsubscribeSettings();
+          localization.off("languageChanged", refreshNavigation);
           unsubscribeContext();
         },
       };

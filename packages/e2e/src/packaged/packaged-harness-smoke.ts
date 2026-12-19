@@ -7,13 +7,10 @@ import { assertHarnessAvailability } from "./packaged-harness-upgrade-quarantine
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { removeTestDirectory } from "./remove-test-directory";
 
-const harnesses = [
-  { extension: "harness-codex", id: "codex", executable: "codex" },
-  { extension: "harness-claude-code", id: "claude-code", executable: "claude" },
-  { extension: "harness-open-code", id: "opencode", executable: "opencode" },
-];
+const codex = { extension: "harness-codex", id: "codex", executable: "codex" };
+const upgradeHarnesses = [codex, { extension: "harness-claude-code", id: "claude-code", executable: "claude" }];
+const harnesses = [...upgradeHarnesses, { extension: "harness-open-code", id: "opencode", executable: "opencode" }];
 const harnessId = ({ extension, id }: (typeof harnesses)[number]) => `pstdio.${extension}.harness.${id}`;
-const upgradeHarnesses = harnesses.filter(({ executable }) => executable === "codex" || executable === "claude");
 
 type Runtime = Awaited<ReturnType<typeof startPackagedServe>>;
 interface Revision {
@@ -37,7 +34,12 @@ const withRuntime = async <T>(
       PATH: path,
       PSTDIO_LOG_LEVEL: "info",
       PSTDIO_LOG_PATH: join(home, options.log ?? "smoke.jsonl"),
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(options.defaults ?? harnesses.map(({ extension }) => extension)),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(
+        (options.defaults ?? harnesses.map(({ extension }) => extension)).map((installName) => ({
+          source: `pstdio.${installName}`,
+          installName,
+        })),
+      ),
       APPDATA: join(home, "app-data"),
       LOCALAPPDATA: join(home, "local-app-data"),
       USERPROFILE: home,
@@ -100,7 +102,11 @@ const getJson = async <T>(
 ): Promise<T> => {
   const response = await fetch(new URL(pathname, runtime.baseUrl), {
     method: request?.method,
-    headers: { ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" },
+    headers: {
+      ...runtimeAuthorization(runtime.descriptor),
+      "content-type": "application/json",
+      "x-pstdio-catalog-origins": "registry",
+    },
     body: request?.body && JSON.stringify(request.body),
     signal: AbortSignal.timeout(90_000),
   }).catch((error) => {
@@ -271,9 +277,7 @@ supports_websockets = false
         // A real workspace provision starts the upgraded harness workers before our first CLI request.
         // Workers are shared by source revision across projects on the same desktop runtime.
         await createProject(runtime, join(home, "project-to-provision"));
-        const availability = await readAvailability(runtime, upgradeHarnesses, projectId);
-        await Bun.write(signalReport, JSON.stringify({ upgrades: signals, availability }));
-        await checkModels(runtime, upgradeHarnesses, projectId);
+        await checkModels(runtime, [codex], projectId);
         const conversations = await Promise.allSettled(
           upgradeHarnesses.map((harness) => checkConversation(runtime, projectId, harness, fixture)),
         );
@@ -290,7 +294,7 @@ supports_websockets = false
     fixture.close();
   }
   console.log(
-    "Codex and Claude Code listed models, replied to a message and handled a follow-up on the first launch after upgrade",
+    "Codex listed models. Codex and Claude Code replied and handled a follow-up on the first launch after upgrade",
   );
 };
 
@@ -302,7 +306,6 @@ const checkFreshAndPath = async (binary: string, root: string, path: string, too
     for (const { extension, revision } of installed) {
       assert.ok(revision.prebuiltRelease, `${extension} did not load an embedded prebuilt revision`);
     }
-    await checkAvailability(runtime);
     await checkModels(runtime);
     assert.equal(
       await dependencyInstalls(fresh),

@@ -53,7 +53,6 @@ import type { ProjectExtensionRuntimeCatalog } from "./extensions/project-extens
 import type { HarnessRegistryService } from "./harnesses/harness-registry-service";
 import type { RuntimeRouteDeps } from "./runtime/routes";
 import type { createSessionImportService } from "./sessions/imports/service";
-import type { createSessionInstructionFiles } from "./sessions/session-instruction-files";
 import type { createSessionQueueLifecycle } from "./sessions/session-queue-lifecycle";
 import type { EventBus } from "./sync/event-bus";
 import type { createWorkspaceMergeReceipts } from "./workspaces/workspace-merge-receipts";
@@ -91,13 +90,14 @@ export interface RouteDeps {
   harnessRegistry: HarnessRegistryService;
   projectService: ReturnType<typeof createProjectService>;
   sessionService: ReturnType<typeof createSessionService<ReturnType<typeof createSessionsDBService>>>;
-  sessionInstructionFiles: ReturnType<typeof createSessionInstructionFiles>;
+
   sessionImports: ReturnType<typeof createSessionImportService>;
   sessionQueueEntriesService: ReturnType<
     typeof createSessionQueueService<ReturnType<typeof createSessionQueueEntriesDBService>>
   >;
   sessionQueueLifecycle: ReturnType<typeof createSessionQueueLifecycle>;
   settingsService: ReturnType<typeof createSettingsService>;
+  localDevice: { deviceId: string; deviceName: string };
   workspaceCapacityService: ReturnType<typeof createWorkspaceCapacityService>;
   workspaceService: ReturnType<typeof createWorkspaceService>;
   workspaceMergeReceipts: ReturnType<typeof createWorkspaceMergeReceipts>;

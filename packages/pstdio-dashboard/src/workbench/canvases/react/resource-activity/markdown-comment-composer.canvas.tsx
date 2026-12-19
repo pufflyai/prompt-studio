@@ -8,8 +8,7 @@ import {
 } from "../../../shell/resource-activity/markdown-comment-composer";
 
 const quote = "fuller pipeline (with listening and demand)";
-const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) => {
-  const [busy, setBusy] = useState(false);
+const SelectionCommentExample = () => {
   const [open, setOpen] = useState(false);
   const [posted, setPosted] = useState<string>();
   const [draft, setDraft] = useState<PassageCommentDraft>(() => ({
@@ -35,9 +34,7 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
       <HStack layerStyle="floatingBar" w="fit-content">
         <Popover.Root
           open={open}
-          onOpenChange={({ open }) => {
-            if (!busy) setOpen(open);
-          }}
+          onOpenChange={({ open }) => setOpen(open)}
           initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
           positioning={{ placement: "bottom-start" }}
         >
@@ -53,14 +50,9 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
               <Popover.Content ref={content} aria-label="Comment on selection" w="popover-panel" p="0" borderWidth="0">
                 <MarkdownCommentComposer
                   draft={draft}
-                  busy={busy}
-                  onBusyChange={setBusy}
                   onChange={setDraft}
                   onPosted={() => setOpen(false)}
-                  publish={async ({ body }) => {
-                    if (failPost) throw new Error("Your text is kept. Try again.");
-                    setPosted(body);
-                  }}
+                  publish={({ body }) => setPosted(body)}
                 />
               </Popover.Content>
             </Popover.Positioner>
@@ -74,6 +66,5 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
 export default {
   title: "Resource Activity/Markdown selection comment",
   component: SelectionCommentExample,
-  controls: { failPost: { type: "boolean", label: "Fail posting" } },
 };
-export const Compose = { render: (args: { failPost?: boolean }) => <SelectionCommentExample {...args} /> };
+export const Compose = { render: () => <SelectionCommentExample /> };

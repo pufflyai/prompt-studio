@@ -4,6 +4,7 @@ import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, type RefObject, Suspense, useLayoutEffect } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { FileRendererContent } from "../../model";
 import type { NativeDocumentSession } from "../../model/native-documents/native-document-session";
 import type { WorkbenchPresence } from "../../model/presence/workbench-presence";
@@ -22,6 +23,7 @@ export interface FileRendererContentViewProps {
   errorNotice: ReactNode;
   contributionCanSave: boolean;
   selectionToolbar?: MarkdownEditorProps["selectionToolbar"];
+  onOpenLink?: MarkdownEditorProps["onOpenLink"];
   onSourceSelection?: MarkdownEditorProps["onSourceSelection"];
   onActiveSectionChange?: (sectionId: string | null) => void;
   onChange: (value: string) => void;
@@ -36,6 +38,7 @@ export interface FileRendererContentViewProps {
 }
 
 export const FileRendererContentView = (props: FileRendererContentViewProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const {
     content,
     position,
@@ -67,7 +70,7 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
   const presentation = resolveFileRendererPresentation(content, contributionCanSave);
   const positionNotice =
     position && presentation.kind !== "code" && presentation.kind !== "empty" ? (
-      <AlertMessage status="info" title="Source location unavailable">
+      <AlertMessage status="info" title={translate("sourceUnavailable")}>
         This preview does not support source line selection.
       </AlertMessage>
     ) : null;
@@ -79,7 +82,7 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
         <EmptyState
           flex="1"
           minH="0"
-          title={content.emptyState?.title ?? "Select a file"}
+          title={content.emptyState?.title ?? translate("selectFile")}
           description={content.emptyState?.description}
         />
         {errorNotice}
@@ -91,7 +94,7 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
     if (!content.dataUrl) {
       return (
         <Center h="full" minH="0" bg="bg" p="md">
-          <Text color="fg.muted">This image preview is unavailable.</Text>
+          <Text color="fg.muted">{translate("imagePreviewUnavailable")}</Text>
         </Center>
       );
     }

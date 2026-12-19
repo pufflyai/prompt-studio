@@ -28,15 +28,18 @@ export const createNativeLoginRequests = (
     changed();
   };
   return {
-    start: async (origin: string, provider?: AccountSignInProvider) => {
+    start: async (target: string | (() => Promise<string>), provider?: AccountSignInProvider) => {
       if (closed) throw new Error("Account is closed");
       const requested = ++requestOrder;
+      const resolving = typeof target !== "string";
+      const origin = typeof target === "string" ? target : await mutations.then(target);
       const validate = provider === "microsoft" ? validateMicrosoft : undefined;
       // Capability checks must not block cancellation or logout for the active callback.
       if (validate) await validate(origin);
       const assertCurrent = () => {
         if (closed) throw new Error("Account is closed");
-        if (validate && requested < acceptedOrder) throw new Error("A newer account action superseded sign-in");
+        if ((resolving || validate) && requested < acceptedOrder)
+          throw new Error("A newer account action superseded sign-in");
       };
       assertCurrent();
       // A rejected capability check must leave earlier sign-in requests eligible.

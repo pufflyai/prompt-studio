@@ -11,6 +11,7 @@ import { findFreePort } from "../extension-process-api";
 import { createActivityApi } from "./activity";
 import { createAutomationApi } from "./automation";
 import { createCommonCommandApis } from "./common-apis";
+import { createDesktopApi } from "./desktop";
 import { createNotifyApi } from "./notifications";
 import { createRecordsCommandEnvironment } from "./records-environment";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
@@ -41,6 +42,7 @@ export const createCommandEnvironment = (
     project: input.project,
     workspaceId: input.workspaceId,
     ...hostApis,
+    notifications: createDesktopApi(deps, input, enabledSource),
     views: createViewsApi(deps, input),
     run: input.runId ? { id: input.runId } : undefined,
     schedule: input.scheduleOccurrence ? { occurrence: input.scheduleOccurrence } : undefined,

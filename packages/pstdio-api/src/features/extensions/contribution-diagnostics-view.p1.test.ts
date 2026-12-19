@@ -27,6 +27,7 @@ test("invalid saved skills are visible in project extension diagnostics without 
       extensionDiagnosticsRoute,
       extensionDiagnosticsHandler({
         extensionApiMode: recordsExtensionApi,
+        extensionService: { listProjectExtensionInstances: async () => [] },
         extensionRuntimeCatalog: f.catalog,
         workspaceService: f.workspaces,
       }),

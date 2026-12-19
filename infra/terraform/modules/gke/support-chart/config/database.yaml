@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pstdio-cloud-sql
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    iam.gke.io/gcp-service-account: {{ required "database.proxyServiceAccount is required" .Values.database.proxyServiceAccount }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pstdio-cloud-sql
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: pstdio-cloud-sql
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pstdio-cloud-sql
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-sql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pstdio-cloud-sql
+    spec:
+      serviceAccountName: pstdio-cloud-sql
+      nodeSelector:
+        cloud.google.com/gke-nodepool: {{ .Values.systemPool.name }}
+      tolerations:
+        - key: pstdio.cloud/pool
+          operator: Equal
+          value: {{ .Values.systemPool.label }}
+          effect: NoSchedule
+      containers:
+        - name: proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy@sha256:5cf206e6b9609aaa666db20c6c6632521985a5412ebbe4835e83d39bc76501e9
+          args:
+            - --private-ip
+            - --address=0.0.0.0
+            - --port=5432
+            - --health-check
+            - --http-address=0.0.0.0
+            - --http-port=9801
+            - {{ required "database.connectionName is required" .Values.database.connectionName }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+            - name: health
+              containerPort: 9801
+          readinessProbe:
+            httpGet:
+              path: /readiness
+              port: health
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pstdio-cloud-sql
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-sql
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+        - podSelector:
+            matchLabels:
+              pstdio.cloud/role: database-bootstrap
+        {{- if .Values.monitoring.workers }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor-workers
+        {{- end }}
+        - podSelector:
+            matchExpressions:
+              - key: batch.kubernetes.io/job-name
+                operator: In
+                values:
+                  - {{ .Values.applicationRelease }}-manager-migrate
+                  - {{ .Values.applicationRelease }}-relay-migrate
+                  - {{ .Values.applicationRelease }}-psx-migrate
+      ports:
+        - port: postgres
+          protocol: TCP

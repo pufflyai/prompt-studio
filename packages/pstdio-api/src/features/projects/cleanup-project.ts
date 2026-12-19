@@ -1,3 +1,4 @@
+import { apiLogger } from "../../lib/logger";
 import { removeProjectAfterProvisioning } from "../workspaces/provision-coordinator";
 import { removeWorkspaceConfig } from "../workspaces/workspace-config";
 import { cleanupProviderBackedWorkspace } from "../workspaces/workspace-provider-lifecycle";
@@ -31,7 +32,6 @@ export const cleanupProjectArtifacts = async (
   }
 
   await options.removeProjectStorage(projectId);
-  await deps.sessionInstructionFiles?.removeProject(projectId);
   await deps.workspaceMergeReceipts.removeProject(projectId);
   const home = projectWorkspaces.find((workspace) => workspace.is_default);
   if (home?.root_path) await removeWorkspaceConfig(home.root_path, projectId, home.id);
@@ -50,6 +50,17 @@ export const summarizeProjectCopyCleanup = async (
     providerWorkspaceNames: providers.map(({ name }) => name),
   };
 };
+
+export async function revokeProjectEnvironment(deps: ProjectsRouteDeps, id: string) {
+  await deps.extensionProcessEnvironment
+    .revokeProject(id)
+    .catch((error) =>
+      apiLogger.error(
+        { err: error, event: "extension.project_environment_cleanup.failed", projectId: id },
+        "Could not remove environment grants for the deleted project",
+      ),
+    );
+}
 
 export const evictProjectCopy = (
   deps: ProjectsRouteDeps & Pick<import("../deps").RouteDeps, "assetTransferService">,
@@ -73,6 +84,7 @@ export const evictProjectCopy = (
         await removeManagedProjectFolder(id, home?.root_path);
         // Delete local rows only after retryable external cleanup succeeds.
         await deps.projectService.delete(id);
+        await revokeProjectEnvironment(deps, id);
         await removeSecrets();
       }),
     );

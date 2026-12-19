@@ -101,6 +101,7 @@ export interface ExtensionSkillsApi {
   list(): Promise<Skill[]>;
 }
 
+export type { SessionHistoryApi, SessionHistoryHit, SessionHistoryPage, SessionHistoryQuery } from "./session-history";
 export type {
   ExtensionHarnessInput,
   ExtensionSession,
@@ -137,17 +138,20 @@ export interface ExtensionActivityApi extends ResourceActivityApi {
 
 export interface ExtensionNotifyApi {
   toast(notice: CommandNotice): Promise<void>;
+  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   action(input: Omit<CreateNotificationInput, "projectId">): Promise<Notification>;
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   resolve(input: {
     id?: string;
     dedupeKey?: string;
-    /** @deprecated Use setStatus or setStatusByKey. Expiry belongs to the host. */
+    /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
     status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
   }): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey with "dismissed". */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   dismiss(input: { id?: string; dedupeKey?: string }): Promise<Notification[]>;
 }
 
@@ -244,6 +248,15 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   workspaces: ExtensionWorkspacesApi;
   commands: CommandHelpersApi;
   events: ExtensionEventsApi;
+  /** Request a live, opt-in desktop alert for a resource owned by this extension. */
+  notifications: {
+    desktop(input: {
+      title: string;
+      body?: string;
+      target: { type: string; id: string };
+      dedupeKey: string;
+    }): Promise<void>;
+  };
   activity: ExtensionActivityApi;
   notify: ExtensionNotifyApi;
   automation: ExtensionAutomationApi;

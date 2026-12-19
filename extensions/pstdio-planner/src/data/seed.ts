@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { sortedBySortOrder } from "../utils/sort";
 import { putStatus, putTag } from "./collections";
-import { readStatusDefinitions, readTagDefinitions } from "./definition-query";
+import { indexedTags, readStatusDefinitions, readTagDefinitions } from "./definition-query";
 import type { StoredStatus, StoredTag, StoredTagOption } from "./types";
 
 const statusSeedPromises = new WeakMap<ExtensionStorageApi, Promise<StoredStatus[]>>();
@@ -156,23 +156,29 @@ export const DEFAULT_TAGS: TagSeed[] = [
 const defaultTagIds = new Set(DEFAULT_TAGS.map((seed) => seed().id));
 const isOnlyDefaultTags = (tags: StoredTag[]) => tags.every((tag) => defaultTagIds.has(tag.id));
 
-// Idempotent: seeds default tag definitions only when the project has none yet.
+const missingDefaultTags = (existing: StoredTag[]) => {
+  if (!isOnlyDefaultTags(existing)) return [];
+  const existingIds = new Set(existing.map((tag) => tag.id));
+  return DEFAULT_TAGS.map((seed) => seed()).filter((tag) => !existingIds.has(tag.id));
+};
+
+export const previewTicketTags = async (storage: ExtensionStorageApi) => {
+  const [tags, seeded] = await Promise.all([indexedTags(storage), storage.get(TAG_SEED_MARKER)]);
+  return sortedBySortOrder(seeded ? tags : [...tags, ...missingDefaultTags(tags)]);
+};
+
 export const seedDefaultTags = async (storage: ExtensionStorageApi) => {
   const pending = tagSeedPromises.get(storage);
   if (pending) return pending;
 
   const promise = (async () => {
     const [existing, seeded] = await Promise.all([readTagDefinitions(storage), storage.get(TAG_SEED_MARKER)]);
-    if (seeded || (existing.length > 0 && !isOnlyDefaultTags(existing))) {
-      if (!seeded) await storage.set(TAG_SEED_MARKER, true);
-      return sortedBySortOrder(existing);
-    }
+    if (seeded) return sortedBySortOrder(existing);
 
-    const existingIds = new Set(existing.map((tag) => tag.id));
-    const missing = DEFAULT_TAGS.map((seed) => seed()).filter((tag) => !existingIds.has(tag.id));
+    const missing = missingDefaultTags(existing);
     await Promise.all(missing.map((tag) => putTag(storage, tag)));
     await storage.set(TAG_SEED_MARKER, true);
-    return sortedBySortOrder(await readTagDefinitions(storage));
+    return sortedBySortOrder(missing.length ? await readTagDefinitions(storage) : existing);
   })();
   tagSeedPromises.set(storage, promise);
   try {

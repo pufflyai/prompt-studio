@@ -1,24 +1,32 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
-import { configurationCommands, configurationPages, configurationViews } from "./src/configuration";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
+import { inboxIndexes } from "./src/inbound-store";
+import { conversations } from "./src/inspect";
+import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
-import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
+import { queueAlert } from "./src/supervisor-alerts";
 
+import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    saveSource,
+    removeSource,
+    targetOptions,
+    conversations,
+    queueAlert,
     ...Object.values(connectionCommands),
+    ...Object.values(inboundCommands),
     ...Object.values(channelCommands),
-    ...Object.values(configurationCommands),
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: [...channelViews, ...configurationViews],
-  pages: [...channelPages, ...configurationPages],
-  navigationItems: channelNavigation,
-  keybindings: channelKeybindings,
+  views: [channelSettings],
+  settingsSections: [channelsSection],
+  settingsPanels: [settingsPanel],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  storageIndexes: channelIndexes,
+  storageIndexes: [...channelIndexes, ...inboxIndexes],
   skills: [
     defineSkill({
       id: "pst-channels",

@@ -1,3 +1,4 @@
+import { drainLogWrites } from "pstdio-logging";
 import { waitForAppDatabaseWorkersIdle } from "./database-worker-idle";
 import { apiLogger } from "./lib/logger";
 
@@ -12,9 +13,9 @@ export const closeBeforeFatalExit = async (close: () => Promise<void>, timeoutMs
   const deadline = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, timeoutMs);
   });
-  const closing = close().catch((err) =>
-    apiLogger.error({ err, event: "api.fatal_close.error" }, "API failed to close before a fatal exit"),
-  );
+  const closing = close()
+    .catch((err) => apiLogger.error({ err, event: "api.fatal_close.error" }, "API failed to close before a fatal exit"))
+    .finally(drainLogWrites);
   await Promise.race([closing, deadline]);
   clearTimeout(timer);
   await waitForAppDatabaseWorkersIdle(FATAL_STATEMENT_WAIT_MS);

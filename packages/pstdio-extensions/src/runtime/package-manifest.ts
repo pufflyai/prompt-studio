@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { type ExtensionApiOptions, getExtensionApiVersionError } from "./extension-api-admission";
 
@@ -14,7 +15,6 @@ import { createDiagnostic } from "./diagnostics";
 import { readExtensionPack } from "./extension-pack";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
-const ID_SEGMENT_PATTERN = /^[a-z][a-z0-9-]*$/;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
 export const isRuntimeCliName = (value: unknown): value is string =>
@@ -36,6 +36,7 @@ export interface PackageManifest {
     scope?: ExtensionLoadScope;
     /** A CLI the host checks before provisioning a prebuilt harness's dependencies. */
     runtimeCli?: string;
+    desktopNotifications?: boolean;
     projectFiles?: { tracked: boolean };
     /** Host variable names the extension may ask the host to pass to the children it starts. */
     processEnvironment?: string[];
@@ -136,18 +137,28 @@ const validatePstdioMetadata = (
     return null;
   }
 
+  const desktopNotifications = value.desktopNotifications;
+  if (desktopNotifications !== undefined && typeof desktopNotifications !== "boolean") {
+    diagnostics.push(
+      createDiagnostic({
+        code: "extension_manifest_invalid_value",
+        message: "pstdio.desktopNotifications must be a boolean",
+        sourcePath: packagePath,
+      }),
+    );
+    return null;
+  }
+
   const projectFiles = value.projectFiles;
-  if (projectFiles !== undefined) {
-    if (!isStringRecord(projectFiles) || typeof projectFiles.tracked !== "boolean") {
-      diagnostics.push(
-        createDiagnostic({
-          code: "extension_manifest_invalid_value",
-          message: "pstdio.projectFiles.tracked must be a boolean",
-          sourcePath: packagePath,
-        }),
-      );
-      return null;
-    }
+  if (projectFiles !== undefined && (!isStringRecord(projectFiles) || typeof projectFiles.tracked !== "boolean")) {
+    diagnostics.push(
+      createDiagnostic({
+        code: "extension_manifest_invalid_value",
+        message: "pstdio.projectFiles.tracked must be a boolean",
+        sourcePath: packagePath,
+      }),
+    );
+    return null;
   }
 
   // Every backend runs in its worker. `backendRuntime` chose that before it became the only
@@ -165,9 +176,16 @@ const validatePstdioMetadata = (
     return null;
   }
 
-  if (scope === undefined && runtimeCli === undefined && projectFiles === undefined && !processEnvironment)
+  if (
+    scope === undefined &&
+    runtimeCli === undefined &&
+    projectFiles === undefined &&
+    desktopNotifications === undefined &&
+    !processEnvironment
+  )
     return undefined;
   return {
+    ...(desktopNotifications !== undefined ? { desktopNotifications } : {}),
     ...(scope ? { scope } : {}),
     ...(runtimeCli ? { runtimeCli } : {}),
     ...(processEnvironment ? { processEnvironment: processEnvironment.names } : {}),
@@ -175,11 +193,14 @@ const validatePstdioMetadata = (
   };
 };
 
-export const readPackageManifestMetadata = (packageDir: string): ReadPackageManifestResult => {
+export const readPackageManifestMetadata = (
+  packageDir: string,
+  tree?: { json: string; hasFile: (path: string) => boolean },
+): ReadPackageManifestResult => {
   const diagnostics: ExtensionDiagnostic[] = [];
   const packagePath = join(packageDir, "package.json");
 
-  if (!existsSync(packagePath)) {
+  if (!tree && !existsSync(packagePath)) {
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_not_found",
@@ -192,7 +213,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
 
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(packagePath, "utf8"));
+    raw = JSON.parse(tree?.json ?? readFileSync(packagePath, "utf8"));
   } catch (error) {
     diagnostics.push(
       createDiagnostic({
@@ -258,7 +279,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
 
   let icon = optionalString(raw.icon);
   try {
-    readExtensionIcon(packageDir, icon);
+    if (!tree) readExtensionIcon(packageDir, icon);
   } catch (error) {
     diagnostics.push(
       createDiagnostic({
@@ -271,7 +292,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
     icon = undefined;
   }
 
-  const entryPath = resolveEntry(diagnostics, packagePath, packageDir, main as string);
+  const entryPath = resolveEntry(diagnostics, packagePath, packageDir, main as string, tree?.hasFile);
   if (!entryPath) return { manifest: null, entryPath: null, diagnostics };
 
   const manifest: PackageManifest = {

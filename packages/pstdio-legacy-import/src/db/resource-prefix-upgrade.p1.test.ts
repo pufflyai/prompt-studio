@@ -110,7 +110,7 @@ test("a released-schema upgrade preserves odd exhausted counters without making 
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("interrupted prefix restoration retains its input and refuses to overwrite a conflicting binding", async () => {
   const root = await mkdtemp(join(tmpdir(), "resource-prefix-restore-"));

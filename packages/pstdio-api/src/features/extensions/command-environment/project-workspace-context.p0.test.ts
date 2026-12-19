@@ -35,6 +35,7 @@ const fixture = async () => {
   const workspaces = [home, selected];
   const env = createTestCommandEnvironment(
     {
+      localDevice: { deviceId: "device-1", deviceName: "Laptop" },
       workspaceService: {
         getDefault: async () => home,
         get: async (id: string) => workspaces.find((workspace) => workspace.id === id) ?? null,
@@ -90,6 +91,11 @@ test("project file mounts recheck capabilities and never fall back from remote t
   home.execution_kind = "remote";
   await expectRejection(env.projectFiles!.readText("notes.md")).toThrow("local");
   expect(await readFile(join(root, "notes.md"), "utf8")).toBe("home");
+});
+
+test("workspace identity is available offline and exposes only the executing device", async () => {
+  const { env } = await fixture();
+  expect(await env.workspaces.getDevice()).toEqual({ deviceId: "device-1", deviceName: "Laptop" });
 });
 
 test("provider discovery includes declared remote parameters without requiring a Git source", async () => {

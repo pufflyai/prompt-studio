@@ -14,7 +14,7 @@ import {
 } from "./extension-artifact-assets";
 import { type AuthorizedExtensionWebviewRequest, withWebviewAssetRevision } from "./extension-webview-access";
 import {
-  findWebviewBuildError,
+  blockingWebviewError,
   renderWebviewBuildErrorModule,
   resolveWebviewAssetFile,
 } from "./extension-webview-assets";
@@ -97,7 +97,7 @@ const serveAuthorizedRequest = async (c: Context<AppBindings>, deps: WebviewAsse
       : undefined;
   // A failed replacement can leave a previous bundle on disk.
   if (authorized.kind === "stylesheet" || authorized.assetPath === "module.js") {
-    const buildError = await findWebviewBuildError(deps, { installedExtensionId, webviewId }, source);
+    const buildError = await blockingWebviewError(deps, source, webviewId);
     if (buildError) {
       if (authorized.kind === "stylesheet") return notFound(c);
       return new Response(renderWebviewBuildErrorModule(buildError), {

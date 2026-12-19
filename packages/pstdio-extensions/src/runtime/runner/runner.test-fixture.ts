@@ -95,6 +95,7 @@ export const stubEnvironment = (
       followup: async () => {},
       stop: async () => {},
       submissions: { submit: queuedRequestsRequireHost, get: async () => null },
+      history: { search: queuedRequestsRequireHost, read: queuedRequestsRequireHost },
       getQueuedFollowUps: queuedRequestsRequireHost,
       updateQueuedFollowUp: queuedRequestsRequireHost,
       combineQueuedFollowUps: queuedRequestsRequireHost,
@@ -138,6 +139,7 @@ export const stubEnvironment = (
       },
       addAnchors: async () => {},
       removeAnchors: async () => {},
+      getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
       getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
       updateCapacity: async ({ limit }) => ({
         deviceId: "test-device",
@@ -224,7 +226,11 @@ export function buildRuntime(definition: HostExtensionDefinition) {
   ]);
 }
 
-type RunnerFixtureOptions = { maxDepth?: number; onDidDispatchEvent?: (eventId: string) => void };
+type RunnerFixtureOptions = {
+  onCommandFailure?: (extensionId: string, commandId: string, err: unknown) => void;
+  maxDepth?: number;
+  onDidDispatchEvent?: (eventId: string) => void;
+};
 export function makeRunner(definition: LegacyExtensionDefinition, opts?: RunnerFixtureOptions): CommandRunner;
 export function makeRunner(definition: HostExtensionDefinition, opts?: RunnerFixtureOptions): CommandRunner;
 export function makeRunner(definition: HostExtensionDefinition, opts: RunnerFixtureOptions = {}) {
@@ -234,5 +240,6 @@ export function makeRunner(definition: HostExtensionDefinition, opts: RunnerFixt
     buildEnvironment: () => stubEnvironment(storage),
     maxDepth: opts.maxDepth,
     onDidDispatchEvent: opts.onDidDispatchEvent,
+    onCommandFailure: opts.onCommandFailure,
   });
 }

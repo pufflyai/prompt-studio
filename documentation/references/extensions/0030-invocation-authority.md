@@ -19,7 +19,11 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
   produce normal browser sessions without owner authority. Cloud login is not
   required. Declare `requiresOwnerConfirmation: true` on commands that need an
   explicit owner action. The workbench shows the command and captured inputs for
-  approval, then submits that invocation. Background browser calls,
+  approval, then submits that invocation. A Settings toolbar action with
+  an explicit `submitLabel` and a required, always visible input marked with
+  `metadata: { confirmOnSubmit: true }` uses its form submission as approval
+  for its own extension's command. Show all decision-relevant inputs in the
+  form. Actions without a form still require separate approval. Background browser calls,
   subscriptions, CLI-created browser links and runtime bearers have no owner
   confirmation.
 - `session-request` identifies one project, device, session and canonical queued
@@ -31,11 +35,14 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
   reference. The executor checks machine credentials again before starting
   queued work. Extension-owned automations use their host-owned run as well.
 
-Task and automation identity carry across nested `ctx.commands.execute` calls,
-subject to the existing dependency rules. Owner identity applies to the command
-the person approved. Nested commands require their own owner confirmation, and
-middleware changes to the confirmed invocation cause rejection. Isolated workers
-receive identity as data; changing the worker's copy cannot change host authority.
+Verified command handlers can pass their task or automation identity through
+nested `ctx.commands.execute` calls under the existing dependency rules. Middleware,
+lifecycle callbacks, and their nested calls have no verified subject. Middleware
+can observe or reject a verified invocation. The host rejects attempts to change
+a verified task's inputs or an owner-confirmed invocation. Owner identity applies
+to the command the person approved. Each command that requires owner
+confirmation needs its own confirmed workbench invocation. Isolated workers
+receive identity as data. The host retains authority over its use.
 `source`, metadata, environment session IDs and command parameters never prove
 identity. This trust boundary does not isolate hostile code running as the same
 OS user with access to the owner's host credentials.
@@ -59,10 +66,10 @@ prevents later input from borrowing an earlier task grant.
 
 ## Release qualification
 
-The host and SDK containing this API have **not yet been published**. The first
-supporting versions must be recorded before separately released consumers enable
-sends. The last published SDK alone does not provide this contract. A local
-source build or packed candidate establishes development compatibility only.
+Separately released consumers must record the supporting host and SDK versions
+before enabling sends. SDK declarations describe the authority contract. The
+installed host enforces subject propagation and protects verified inputs. A local
+source build or packed candidate establishes development compatibility.
 
 Harness adoption is released separately. Providers that ignore `invocationToken`
 continue working but their tools cannot claim a task subject. Codex requires

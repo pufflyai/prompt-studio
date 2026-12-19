@@ -274,6 +274,18 @@ The target chooses the destination. A resource supplies identity and input only.
 dashboard does not search for a matching screen by resource kind. The bridge rejects
 the call if the view did not declare `navigation.open` or the target is invalid.
 
+To follow a Prompt Studio link from webview content, such as a ticket link in Markdown,
+pass it as an `href` target. Webview content runs on its own origin, so do not open these
+links with `window.open` or a plain anchor:
+
+```ts
+await client.navigation.open({ kind: "href", href: "/projects/<project-id>/extensions/pstdio.planner/ticket?resource=…" });
+await client.navigation.open({ kind: "href", href: "pst://extension-resource/ticket/<id>?extensionId=pstdio.planner&projectId=<project-id>" });
+```
+
+The host opens the destination in the app, switching projects when the link names another
+one. The call rejects with a message when the link is malformed or its resource cannot be opened.
+
 `@pstdio/sdk/extensions/react` ships react-query hooks built on the client. `react` and
 `@tanstack/react-query` are optional peer dependencies used only by this entry.
 
@@ -343,6 +355,26 @@ their separate `CommandOutcomeError.outcome` contract.
 Declare bare capability names. Versioned declarations such as `"clipboard.write@1"` remain
 accepted but are deprecated through 0.44. Typed clients still require the declarations they use.
 `client.placement.close()` needs `placement.close`. Use `notification.show` for system notices in the status bar.
+
+Declare `placement.setUnsavedChanges` on an editor webview to report unsaved edits.
+Call `host.call("placement.setUnsavedChanges", { unsaved: true })` to show a warning
+dot before Close, or pass `false` to clear it. The call returns `Promise<void>`.
+The host accepts only the required boolean. It selects the calling editor's tab
+and rejects extra fields, including placement and resource IDs.
+
+The tab keeps its label, leading icon or contributed indicator, and activity marker.
+Its accessible description includes “Unsaved changes” while the dot is visible.
+The report follows the live editor through tab switches and moves. Disconnecting,
+closing or binding to another resource ends it. When multiple webviews share
+a tab, the dot remains until every reporting webview clears or disconnects.
+Declaring this capability scopes the webview to its document. A different
+document or device gets a fresh guest, so a delayed save from the previous
+document cannot clear its indicator. The report never saves the document,
+changes close behavior or restores a draft.
+
+Require `engines.pstdio` of `^0.6.7` and a published SDK and host with this capability.
+See [Reporting unsaved edits](../../guides/extensions/0002-workbench-cookbook.md#reporting-unsaved-edits).
+
 The compatibility method `client.notify.toast({ type, title?, message })` uses the same host routing.
 The older `{ level, title, message? }` input shape is deprecated.
 
@@ -467,6 +499,17 @@ See [watched mounts](0021-artifact-mounts-and-storage.md#watched-mounts).
 ## Client events and workspace scope
 
 `createWebviewClient` also exposes `page`, `files`, navigation, placement, notices and preferences. Subscribe through the events client and dispose subscriptions when the view unmounts. Pass `{ workspaceId }` when commands need a specific workspace; omitted commands use the project's default workspace. The client defaults to the host's calling extension ID; a type-only import does not change routing. See the [client contract](../../../packages/sdk/src/extensions/webview-client.ts) for signatures and options.
+
+### Discover providers
+
+Declare `commandsDiscover(search)` in the view's capabilities for each shared
+contract. The grant covers only that ID. Call `await client.contracts.discover(search)`
+for localized titles and descriptions. To run a provider, declare `commands.execute`
+and use `await client.contracts.execute(entry, params)`. Failures throw.
+
+Subscribe with `client.events.subscribe(viewDataEvents.extensionsChanged, refresh)`.
+On `view.extensions.changed`, repeat discovery for the current project. Call the
+returned unsubscribe function when the view closes. See [Shared contracts](0002-manifest-and-installation.md#shared-contracts).
 
 ## Streamed commands
 
@@ -666,4 +709,4 @@ Agents use the same authenticated API:
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-18*

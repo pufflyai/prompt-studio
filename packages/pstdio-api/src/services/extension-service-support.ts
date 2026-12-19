@@ -22,6 +22,7 @@ type JsonRecord = Record<string, unknown>;
 export type SourceKind = "git" | "local_path" | "registry";
 
 export type EnableInstalledSourceInput = {
+  verifyBeforeActivation?: () => Promise<unknown>;
   installation?: ExtensionInstallTransaction;
   preparedRevision?: PreparedExtensionRevision;
   displayName: string;
@@ -71,6 +72,7 @@ export type ExtensionServiceDeps = ExtensionChoicePolicy & {
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
+  removeWithCredentials?: (projectId: string, extensionId: string, remove: () => Promise<void>) => Promise<void>;
   extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
   /** Deleting an extension's data waits for a running capture or restore of its project. */
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;
@@ -144,14 +146,18 @@ export const createExtensionSourceReaders = (
     if (!project) throw new ProjectNotFoundError(projectId);
 
     const instances = await deps.extensionInstancesService.list({ scope_type: "project", scope_id: projectId });
-    const records = [];
-
-    for (const instance of instances) {
-      const installedSource = await deps.installedExtensionSourcesService.get(instance.installed_extension_id);
-      if (installedSource) records.push({ instance, installedSource });
-    }
-
-    return records;
+    if (!instances.length) return [];
+    // Agent, extension and runtime listings all call this. Read the sources once instead of once per extension.
+    const sources = new Map(
+      (await deps.installedExtensionSourcesService.list()).map((installedSource) => [
+        installedSource.id,
+        installedSource,
+      ]),
+    );
+    return instances.flatMap((instance) => {
+      const installedSource = sources.get(instance.installed_extension_id);
+      return installedSource ? [{ instance, installedSource }] : [];
+    });
   };
 
   const getProjectExtensionInstance = async (projectId: string, instanceId: string) => {

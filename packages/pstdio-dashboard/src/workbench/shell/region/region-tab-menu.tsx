@@ -1,6 +1,7 @@
 import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useContext, useId, useRef } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
@@ -10,7 +11,6 @@ import { runUserAction } from "../../model/shared/run-user-action";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
-import { getPanelLabel } from "./panel-widget-open";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
 
 interface RegionTabMenuProps {
@@ -22,6 +22,7 @@ interface RegionTabMenuProps {
   workbench: WorkbenchCore;
 }
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { menu, label, groups, placement, region, workbench } = props;
   const labelId = useId();
   useWorkbenchResourceActionResolver(workbench);
@@ -37,7 +38,7 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
     else workbench.layout.updatePanel(placement.widgetId, { strategy: { kind: pinned ? "persistent" : "preview" } });
   };
   const close = () =>
-    runUserAction(workbench, "Close tab", () =>
+    runUserAction(workbench, translate("closeTab"), () =>
       closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
     );
   const tabAction = (
@@ -49,7 +50,7 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
     key,
     label: title,
     icon: <WorkbenchIcon name={icon} size={14} />,
-    group: { id: "tab", label: "Tab" },
+    group: { id: "tab", label: translate("tab") },
     ...action,
   });
   const reopenContext = { region, projectId: workbench.pages.store.getState().projectId };
@@ -58,37 +59,46 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
     ...(openWindow && panel
       ? [
           {
-            ...tabAction("open-new-window", "Open in new window", "AppWindow", {
+            ...tabAction("open-new-window", translate("openNewWindow"), "AppWindow", {
               onClick: () =>
-                runUserAction(workbench, "Open tab in new window", () =>
+                runUserAction(workbench, translate("openTabNewWindow"), () =>
                   openWindow(createWorkbenchTabTarget(workbench, placement, panel)),
                 ),
             }),
-            group: { id: "window", label: "Window" },
+            group: { id: "window", label: translate("window") },
           },
         ]
       : []),
     ...createWorkbenchResourceMenu(workbench, placement.resource, { menu: groups }, placement),
     ...(placement.tabRetention
-      ? [tabAction("pin", placement.tabRetention === "preview" ? "Pin tab" : "Unpin tab", "pin", { onSelect: pin })]
+      ? [
+          tabAction("pin", placement.tabRetention === "preview" ? translate("pinTab") : translate("unpinTab"), "pin", {
+            onSelect: pin,
+          }),
+        ]
       : []),
     ...destinations.map((region) =>
-      tabAction(`move-${region}`, `Move to ${getPanelLabel(region)}`, "ArrowRight", {
-        onClick: () => workbench.movePanel(placement.widgetId, region),
-      }),
+      tabAction(
+        `move-${region}`,
+        translate({ side: "moveToSide", secondary: "moveToSecondary", main: "moveToMain" }[region]),
+        "ArrowRight",
+        {
+          onClick: () => workbench.movePanel(placement.widgetId, region),
+        },
+      ),
     ),
-    ...(placement.closable ? [tabAction("close", "Close tab", "x", { onClick: close })] : []),
+    ...(placement.closable ? [tabAction("close", translate("closeTab"), "x", { onClick: close })] : []),
     ...(canReopen
       ? [
-          tabAction("reopen", "Reopen closed tab", "RotateCcw", {
+          tabAction("reopen", translate("reopenTab"), "RotateCcw", {
             onClick: () =>
-              runUserAction(workbench, "Reopen closed tab", () =>
+              runUserAction(workbench, translate("reopenTab"), () =>
                 workbench.commands.executeCommand(reopenClosedTabCommandId, undefined, reopenContext),
               ),
           }),
         ]
       : []),
-    tabAction("reset-layout", "Reset layout", "RotateCcw", { onClick: () => workbench.resetLayout() }),
+    tabAction("reset-layout", translate("resetLayout"), "RotateCcw", { onClick: () => workbench.resetLayout() }),
   ];
   return (
     <Menu.RootProvider
@@ -119,7 +129,7 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
       <Portal>
         <Menu.Positioner>
           <Menu.Content aria-labelledby={labelId}>
-            <VisuallyHidden id={labelId}>{label} context menu</VisuallyHidden>
+            <VisuallyHidden id={labelId}>{translate("namedContextMenu", { name: label })}</VisuallyHidden>
             {menu.api.open ? (
               <ResourceMenuItems
                 actions={actions}

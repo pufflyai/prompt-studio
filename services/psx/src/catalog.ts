@@ -1,7 +1,22 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, gt, inArray, sql } from "drizzle-orm";
 import { supportsExtensionApiVersion } from "pstdio-extensions/distribution";
 import type { PsxDatabase } from "./database";
 import { extensionReleases } from "./schema";
+
+const availableRelease = and(eq(extensionReleases.withdrawn, false), sql`${extensionReleases.version} !~ '-'`);
+
+export const catalogMetrics = async (database: PsxDatabase) => {
+  const [row] = await database
+    .select({ extensions: countDistinct(extensionReleases.extensionId) })
+    .from(extensionReleases)
+    .where(availableRelease);
+  return new Response(
+    `# TYPE pstdio_psx_available_extensions gauge\npstdio_psx_available_extensions ${row!.extensions}\n`,
+    {
+      headers: { "content-type": "text/plain; version=0.0.4", "cache-control": "no-store" },
+    },
+  );
+};
 
 /** Page identities in SQL; the registry never loads the entire release catalog to paginate it. */
 export const catalogRequest = async (database: PsxDatabase, url: URL) => {
@@ -16,11 +31,7 @@ export const catalogRequest = async (database: PsxDatabase, url: URL) => {
     (cursor && !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(cursor))
   )
     return Response.json({ error: "Invalid catalog page" }, { status: 400 });
-  const available = and(
-    gt(extensionReleases.extensionId, cursor),
-    eq(extensionReleases.withdrawn, false),
-    sql`${extensionReleases.version} !~ '-'`,
-  );
+  const available = and(gt(extensionReleases.extensionId, cursor), availableRelease);
   const identities = await database
     .selectDistinctOn([extensionReleases.extensionId], { id: extensionReleases.extensionId })
     .from(extensionReleases)
@@ -62,6 +73,7 @@ export const catalogRequest = async (database: PsxDatabase, url: URL) => {
     return [
       {
         id,
+        version: row.version,
         displayName: (row.displayName?.trim() || id).slice(0, 200),
         description: row.description ?? "",
         icon: row.icon?.startsWith("./") ? `./api/${id.replace(".", "/")}/${row.version}/icon` : row.icon,

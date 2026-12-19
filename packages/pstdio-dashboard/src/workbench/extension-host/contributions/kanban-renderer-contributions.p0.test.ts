@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import { viewFilterGroupSchema } from "pstdio-api-contracts";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { registerWorkbenchExtensionKanbanRenderers } from "./kanban-renderer-contributions";
 
@@ -326,4 +327,75 @@ describe("registerWorkbenchExtensionKanbanRenderers row activation", () => {
     });
     expect(getWorkbenchRenderers(workbench).getKanbanRenderer("inertTickets")?.onRowActivate).toBeUndefined();
   });
+});
+
+test("only the targeted board uses the lane and passes transient selection to its query", async () => {
+  const workbench = createWorkbench();
+  const calls: unknown[] = [];
+  const rule = { attributeId: "parentId", condition: "is" as const, value: "a" };
+  const board = { id: "notes.view.board", extensionId: "notes", title: "Notes", queryHandlerId: "cards" };
+  const lane = {
+    extensionId: "labels",
+    viewId: board.id,
+    queryHandlerId: "labels.query",
+    disclosureHandlerId: "labels.details",
+  };
+  const registration = registerWorkbenchExtensionKanbanRenderers(
+    {
+      projectId: "p",
+      workbench,
+      executeCommand: (id, request) => {
+        calls.push(request.params);
+        if (id === "labels.query")
+          return { rows: [{ id: "a", columnKey: "open", title: "A", rule }], nextCursor: null };
+        if (id === "labels.details") return { fields: [] };
+        return { rows: [] };
+      },
+    },
+    [
+      { ...board, lane },
+      { ...board, id: "notes.view.other" },
+    ],
+  );
+  const views = getWorkbenchRenderers(workbench);
+  const target = views.getKanbanRenderer(board.id)!;
+  const other = views.getKanbanRenderer("notes.view.other")!;
+  const signal = new AbortController().signal;
+  expect(other.lane).toBeUndefined();
+  expect((await target.lane!.query({ columnKeys: ["open"], limit: 1 }, signal)).rows[0]?.id).toBe("a");
+  await target.lane!.disclose!({ columnKeys: ["open"], rowId: "a" }, signal);
+  const laneSelection = { extensionId: lane.extensionId, rowId: "a", rule };
+  await target.executeQuery({ ...queryState, laneSelection }, signal);
+  await other.executeQuery({ ...queryState, laneSelection }, signal);
+  expect(calls[0]).toMatchObject({ projectId: "p", viewId: board.id, limit: 1 });
+  expect(calls[1]).toMatchObject({ projectId: "p", viewId: board.id, rowId: "a" });
+  expect(calls[2]).toMatchObject({ laneSelection, filter: { conjunction: "and", rules: [rule] } });
+  expect(calls[3]).not.toHaveProperty("laneSelection");
+  const priority = { attributeId: "priority", condition: "is" as const, value: "high" };
+  const status = { attributeId: "status", condition: "is" as const, value: "open" };
+  await target.executeQuery(
+    {
+      ...queryState,
+      laneSelection,
+      filter: { conjunction: "or", rules: [status, priority] },
+    },
+    signal,
+  );
+  expect(viewFilterGroupSchema.parse((calls[4] as { filter: unknown }).filter)).toEqual({
+    conjunction: "and",
+    rules: [rule],
+    groups: [{ conjunction: "or", rules: [status, priority] }],
+  });
+  const groups = [{ conjunction: "or" as const, rules: [status, priority] }];
+  await target.executeQuery(
+    { ...queryState, laneSelection, filter: { conjunction: "and", rules: [], groups } },
+    signal,
+  );
+  expect(viewFilterGroupSchema.parse((calls[5] as { filter: unknown }).filter)).toEqual({
+    conjunction: "and",
+    rules: [rule],
+    groups,
+  });
+  registration.dispose();
+  expect(views.getKanbanRenderer(board.id)).toBeUndefined();
 });

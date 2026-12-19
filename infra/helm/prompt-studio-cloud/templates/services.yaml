@@ -1,0 +1,150 @@
+{{- $ports := dict "manager" 8443 "relay" 8080 "workspaces" 8080 -}}
+{{- if .Values.psx.enabled -}}
+{{- $_ := set $ports "psx" 8080 -}}
+{{- end -}}
+{{- range $service, $port := $ports }}
+{{- $values := index $.Values $service }}
+{{- $name := printf "%s-%s" $.Release.Name $service }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "prompt-studio-cloud.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    # Relay and the other service processes must finish before the replacement takes traffic.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: {{ $service }}
+  template:
+    metadata:
+      labels:
+        {{- include "prompt-studio-cloud.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $service }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $service }}
+          image: {{ include "prompt-studio-cloud.image" (dict "service" $service "image" $values.image) | quote }}
+          {{- if eq $service "workspaces" }}
+          command: ["bun", "container-entrypoint.ts", "bun", "dist/workspace-server.js"]
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+          envFrom:
+            - secretRef:
+                name: {{ required (printf "%s.runtimeSecret is required" $service) $values.runtimeSecret | quote }}
+          env:
+            {{- include "prompt-studio-cloud.env" (dict "root" $ "service" $service) | nindent 12 }}
+          {{- if and (eq $service "workspaces") $.Values.workspaces.monitoringSecret }}
+          volumeMounts:
+            - name: cloud-monitoring
+              mountPath: /run/secrets/workspaces-monitoring
+              readOnly: true
+          {{- end }}
+          resources:
+            {{- toYaml $values.resources | nindent 12 }}
+          securityContext:
+            {{- include "prompt-studio-cloud.securityContext" . | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+      {{- if and (eq $service "workspaces") $.Values.workspaces.monitoringSecret }}
+      volumes:
+        - name: cloud-monitoring
+          secret:
+            secretName: {{ $.Values.workspaces.monitoringSecret | quote }}
+            optional: true
+            items:
+              - key: config.json
+                path: config.json
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "prompt-studio-cloud.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/component: {{ $service }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+{{- if $.Values.gateway.ingressPeers }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: {{ $service }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- toYaml $.Values.gateway.ingressPeers | nindent 8 }}
+        {{- if eq $service "manager" }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+              app.kubernetes.io/component: workspaces
+        {{- else if eq $service "psx" }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $port }}
+{{- end }}
+{{- if $.Values.gateway.gkeHealthChecks }}
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "prompt-studio-cloud.labels" $ | nindent 4 }}
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        portSpecification: USE_SERVING_PORT
+        requestPath: /health
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $name }}
+{{- end }}
+{{- end }}

@@ -37,6 +37,8 @@ jobs:
         with:
           node-version: "26.7.0"
       - run: bun install --frozen-lockfile
+      - name: Isolate public Docker pulls (ADR 0180)
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/public-test-docker" >> "$GITHUB_ENV"
       - run: bun run --cwd services/psx test:integration
       - run: docker build -f infra/psx/Dockerfile -t pstdio-psx-smoke .
       - name: Build the packaged host for the delivery smoke
@@ -80,6 +82,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref || github.sha }}
+      - name: Isolate public Docker pulls (ADR 0180)
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/public-test-docker" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/metadata-action@v5
         id: metadata
@@ -163,6 +167,50 @@ jobs:
           SPACES_ACCESS_KEY_ID: validation-only
           SPACES_SECRET_ACCESS_KEY: validation-only
         run: terraform -chdir=infra/terraform/validation plan -refresh=false -input=false
+  kubernetes_terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        platform: [gke, digitalocean]
+    defaults:
+      run:
+        working-directory: infra/terraform/examples/${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.7"
+      - run: terraform init -input=false -backend=false -lockfile=readonly
+      - run: terraform validate
+      - if: matrix.platform == 'gke'
+        run: terraform test
+      - if: matrix.platform == 'gke'
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - if: matrix.platform == 'gke'
+        name: Render the GKE support chart
+        run: |
+          values=(
+            --set-string database.proxyServiceAccount=sql-proxy@example.iam.gserviceaccount.com
+            --set-string database.connectionName=example:us-central1:cloud
+            --set-string monitoring.image=example.org/monitor:fixture
+            --set-string monitoring.relayHealthUrl=https://cloud.example.org/relay/health
+          )
+          chart=../../modules/gke/support-chart
+          helm lint "$chart" "${values[@]}"
+          helm lint "$chart" "${values[@]}" \
+            --set-string monitoring.workers.observerSecret=observer,monitoring.workers.probeSecret=probe \
+            --set edge.enabled=true \
+            --set-string edge.address=192.0.2.10 \
+            --set-string edge.host=cloud.example.org \
+            --set-string 'edge.previewHost=*.preview.example.net' \
+            --set-string edge.monitoringHost=monitor.example.org \
+            --set-string edge.tlsSecret=public-tls \
+            --set-string edge.previewTlsSecret=preview.example.net \
+            --set-string edge.monitorTlsSecret=monitor-tls
   portable_smoke:
     # Production validation consumes the exact archives in production-services.yml.
     # This source rebuild is an explicit manual deployment diagnostic only.
@@ -176,3 +224,5 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun infra/relay/smoke-portable.ts
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker

@@ -69,7 +69,7 @@ const buildTargets = resolveBuildTargets(
 for (const { target, pkg, bin } of buildTargets) {
   const seed = await bundledStarters(process.cwd(), registryRef, target);
   const starter = compiledStarterInputs(process.cwd(), seed, target);
-  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
@@ -86,7 +86,7 @@ for (const { target, pkg, bin } of buildTargets) {
     chmodSync(outfile, 0o755);
   } else {
     console.log(`\nCompiling for ${target}...`);
-    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
+    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
   }
   assertCoreBinarySize(outfile);
   console.log(`  → ${relative(".", outfile)}`);

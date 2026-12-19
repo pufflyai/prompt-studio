@@ -14,7 +14,11 @@ export const session_queue_entries = sqliteTable(
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
     model: text("model"),
-    steering_delivery_json: jsonText("steering_delivery_json").$type<{ id: string; runStartedAt: string }>(),
+    steering_delivery_json: jsonText("steering_delivery_json").$type<{
+      id: string;
+      runStartedAt: string;
+      requestPosition?: number;
+    }>(),
     revision: text("revision").notNull(),
     prompt: text("prompt").notNull(),
     sender_json: jsonText("sender_json").$type<SessionMessageSender & { afterTurn?: number; runStartedAt?: string }>(),

@@ -1,6 +1,7 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { commandRefId } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   Disposable,
   NavigationTarget,
@@ -212,6 +213,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       label: text(section.label),
       actions: section.actions?.map((action) => mapAction(action, undefined, ctx)),
       collapsible: section.collapsible,
+      defaultExpanded: section.defaultExpanded,
+      groupsAsSections: section.groupsAsSections,
       emptyState: mapEmptyState(section),
       nodes: section.nodes.map((node) => mapNode(node, ctx)),
       nextPage: treePageLoader(input, record, ctx, { kind: "section", id: section.id }, mapNode, section.nextCursor),
@@ -259,7 +262,7 @@ const registerTree = (input: RegisterWorkbenchExtensionTreeRenderersInput, recor
       subscribe: subscribe ? (ctx, invalidate) => subscribe(ctx.resource, invalidate) : undefined,
       getStructure: record.structure ? (ctx) => extensionTreeStructure(record, ctx.resource) : undefined,
       searchable: record.searchable,
-      searchPlaceholder: text(record.searchPlaceholder, "Search files"),
+      searchPlaceholder: text(record.searchPlaceholder, workbenchText("searchFiles")),
       defaultExpandedNodeIds: record.defaultExpandedNodeIds,
       defaultExpandedSectionIds: record.defaultExpandedSectionIds,
       getHeader: async (ctx) => {

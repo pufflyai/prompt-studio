@@ -2,6 +2,7 @@ import { prepareWorkbenchNavigation } from "./controllers/navigation/compound-na
 import { openPageDialog } from "./controllers/navigation/page-dialog";
 import { canOpenCorePanel } from "./controllers/navigation/panel-target";
 import { resolveResourceTabTarget } from "./controllers/navigation/resource-page-tab";
+import { activeMainTrayScope } from "./controllers/page-runtime/page-main-scope";
 import { currentViewerSource } from "./controllers/resource-viewers/viewer-source";
 import type { WorkbenchRegion } from "./registries/layout/layout-model";
 import {
@@ -24,7 +25,11 @@ const sidePreviewSource = (core: WorkbenchCore, context?: NavigationInvocationCo
   return source?.region === "side" && source.widget.tabRetention === "preview" ? source : undefined;
 };
 
-export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =>
+export const createCoreNavigationRegistry = (
+  resolveCore: () => WorkbenchCore,
+  openHref: (href: string, context?: NavigationInvocationContext) => unknown = (href) =>
+    globalThis.open(href, "_blank", "noopener,noreferrer"),
+) =>
   createNavigationRegistry({
     getProjectId: () => resolveCore().pages.store.getState().projectId,
     resolveDispatcher: () => {
@@ -32,7 +37,9 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
       return {
         prepareNavigation: (targets, context) =>
           prepareWorkbenchNavigation(core, targets, {
-            resourceTabs: true,
+            insertInMainTabs: Boolean(context?.trayAction),
+            mainTabScope: context?.trayAction ? activeMainTrayScope(core.pages.store.getState()) : undefined,
+            targetMainTray: Boolean(context?.trayAction) && context?.trayRegion === "main",
             previewSource: sidePreviewSource(core, context),
             onCommit: context?.onNavigationCommit,
           }),
@@ -49,7 +56,9 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         },
         openDialogTarget: (target) => openPageDialog(core, target),
         openPageTarget: (target, context) => {
-          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), { resourceTabs: true });
+          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), {
+            insertInMainTabs: Boolean(context?.trayAction),
+          });
           if (resolved.target.kind === "panel" || context?.onNavigationCommit)
             return prepareWorkbenchNavigation(core, [resolved.target], {
               location: resolved.location,
@@ -64,13 +73,15 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         },
         executeCommand: (commandId, args, region, context) =>
           core.commands.executeCommand(commandId, args, {
-            ...(region ? { region, source: "panel-add" as const } : {}),
+            ...(region ? { region } : {}),
+            ...(context?.trayAction === "panel-add" ? { source: context.trayAction } : {}),
             ...(context?.viewer ? { placement: context.viewer } : {}),
             ...(context?.projectId ? { projectId: context.projectId } : {}),
             removalVersion: context?.removalVersion,
             isViewerCurrent: context?.isViewerCurrent,
+            mainAdd: context?.mainAdd,
           }),
-        openHref: (href) => globalThis.open(href, "_blank", "noopener,noreferrer"),
+        openHref,
       };
     },
   });

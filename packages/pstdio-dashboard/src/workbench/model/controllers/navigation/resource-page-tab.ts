@@ -6,10 +6,11 @@ import type { WorkbenchPageContribution, WorkbenchPageRegistryStoreState } from 
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
+import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel, portablePageSlotPanel } from "../page-runtime/portable-page-panel";
 import { workbenchPanelPolicy } from "../shell/workbench-panel-policy";
 
-const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
+export const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
   if (page.main.kind === "view") return page.main.cardinality === "many";
   if (page.main.kind !== "panels" || typeof page.main.landing !== "object") return false;
   const landing = core.modePlacements.getPlacement(page.main.landing);
@@ -20,18 +21,29 @@ const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContributi
   );
 };
 
+const isDocumentLanding = (page: WorkbenchPageContribution, resource?: ResourceRef) => {
+  const document = page.document && resource?.metadata?.[page.document.metadataKey];
+  return (
+    page.main.kind === "panels" &&
+    typeof page.main.landing === "string" &&
+    typeof document === "string" &&
+    document.length > 0
+  );
+};
+
 const resourcePanel = (
   core: WorkbenchCore,
   page: WorkbenchPageContribution,
   resource: ResourceRef | undefined,
   region: "main" | "side" | "secondary",
 ) => {
-  if (region === "main" && page.slots.some((slot) => slot.region === "main")) return;
+  const documentLanding = isDocumentLanding(page, resource);
+  if (region === "main" && page.slots.some((slot) => slot.region === "main") && !documentLanding) return;
   if (page.main.kind === "view") return portablePagePanel(page, core.modePlacements);
   if (page.main.kind !== "panels") return;
   const panelView = region !== "main" ? page.panelView : undefined;
   const ref = panelView ?? page.main.landing;
-  if (typeof ref === "string" && region !== "main") {
+  if (typeof ref === "string" && (region !== "main" || documentLanding)) {
     const landing = page.slots.find((slot) => slot.id === ref && slot.region === "main");
     const portable = landing && portablePageSlotPanel(page, landing.id);
     if (portable && core.modePlacements.getPlacement(portable)) return portable;
@@ -65,7 +77,11 @@ export const resourcePageTab = (
     return;
   const { location, pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
   const page = state.pages[pageId];
-  if (!page?.resource || (region === "main" && pageId === state.activePageId) || page.modeId !== state.activeModeId)
+  if (
+    !page?.resource ||
+    (region === "main" && pageId === state.activePageId && !isDocumentLanding(page, location.resource)) ||
+    page.modeId !== state.activeModeId
+  )
     return;
   const panel = resourcePanel(core, page, location.resource, region);
   if (!panel) return;
@@ -86,15 +102,28 @@ export const resourcePageTab = (
   };
 };
 
+export interface ResourceTabTargetOptions {
+  insertInMainTabs?: boolean;
+  mainTabScope?: string;
+  targetMainTray?: boolean;
+  location?: ViewLocation;
+}
+
 export const resolveResourceTabTarget = (
   core: WorkbenchCore,
-  target: NavigationTargetPage | NavigationTargetPanel,
+  requested: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  options: { resourceTabs?: boolean; location?: ViewLocation },
+  options: ResourceTabTargetOptions,
 ) => {
+  const inRequestedTray = options.mainTabScope === undefined || activeMainTrayScope(state) === options.mainTabScope;
+  const target =
+    options.targetMainTray && inRequestedTray && (requested.kind === "panel" || requested.resource)
+      ? { ...requested, region: "main" as const }
+      : requested;
   const panelPage = target.kind === "page" && target.region && target.region !== "main";
+  const insertInMainTabs = options.insertInMainTabs && inRequestedTray;
   const tab =
-    target.kind === "page" && (options.resourceTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
+    target.kind === "page" && (insertInMainTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
   if (panelPage && !tab) {
     const { pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
     if (state.pages[pageId]?.modeId !== state.activeModeId) {

@@ -161,6 +161,14 @@ test("data writes use the admitted native policy snapshot without a manager roun
   await expect(f.service.cachedProjectPolicy("project")).rejects.toThrow("Connect to Cloud");
 });
 
+test("installed inventory can use a cached team policy without waiting for Cloud", async () => {
+  const f = await fixture();
+  await expect(f.service.cachedProjectPolicy("project", { cacheOnly: true })).rejects.toThrow("Connect to Cloud");
+  await f.service.projectPolicy("project");
+  f.offline();
+  expect(await f.service.cachedProjectPolicy("project", { cacheOnly: true })).toEqual(policy);
+});
+
 test("an unknown or different signed-in user cannot borrow another user's cached team policy", async () => {
   const f = await fixture();
   f.respond(async () => {

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="766" viewBox="0 0 640 766" role="img" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+<title>Supervisor diagram: Supervisor’s chat in Prompt Studio, Slack threads, the pst CLI and routines that run every two hours reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks on pull requests, proposes memory changes you approve, and posts updates in Prompt Studio and Slack threads.</title>
+<rect width="640" height="766" rx="20" fill="#07090E"/>
+<text x="20" y="32" font-size="15" font-weight="600" letter-spacing="1.2" fill="#9DA0A6">ASK OR SCHEDULE</text>
+<rect x="20" y="48" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="165" y="80" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Prompt Studio</text>
+<text x="165" y="106" text-anchor="middle" font-size="16" fill="#9DA0A6">chat with Supervisor</text>
+<rect x="330" y="48" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="475" y="80" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Slack thread</text>
+<text x="475" y="106" text-anchor="middle" font-size="16" fill="#9DA0A6">mention once</text>
+<rect x="20" y="140" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="165" y="172" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">pst CLI</text>
+<text x="165" y="198" text-anchor="middle" font-size="16" fill="#9DA0A6">wake from a script</text>
+<rect x="330" y="140" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="475" y="172" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Routines</text>
+<text x="475" y="198" text-anchor="middle" font-size="16" fill="#9DA0A6">check every 2 hours</text>
+<line x1="320" y1="228" x2="320" y2="260" stroke="#5A5F67" stroke-width="2.5"/>
+<path d="M 312 258 L 320 268 L 328 258" fill="none" stroke="#5A5F67" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="20" y="272" width="600" height="128" rx="16" fill="#171A22" stroke="#2B82FF" stroke-width="2.5"/>
+<text x="320" y="318" text-anchor="middle" font-size="28" font-weight="700" fill="#F5F5F5">Supervisor</text>
+<text x="320" y="352" text-anchor="middle" font-size="18" fill="#F5F5F5">Every session starts with your approved</text>
+<text x="320" y="378" text-anchor="middle" font-size="18" fill="#F5F5F5">instructions and project memory</text>
+<line x1="320" y1="404" x2="320" y2="436" stroke="#5A5F67" stroke-width="2.5"/>
+<path d="M 312 434 L 320 444 L 328 434" fill="none" stroke="#5A5F67" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="20" y="470" font-size="15" font-weight="600" letter-spacing="1.2" fill="#9DA0A6">KEEPS THE PROJECT MOVING</text>
+<rect x="20" y="486" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="165" y="518" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Tickets</text>
+<text x="165" y="544" text-anchor="middle" font-size="16" fill="#9DA0A6">creates and updates them</text>
+<rect x="330" y="486" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="475" y="518" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Agent sessions</text>
+<text x="475" y="544" text-anchor="middle" font-size="16" fill="#9DA0A6">starts agents on ready tickets</text>
+<rect x="20" y="578" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="165" y="610" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Stalled work</text>
+<text x="165" y="636" text-anchor="middle" font-size="16" fill="#9DA0A6">resumes or replaces it</text>
+<rect x="330" y="578" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="475" y="610" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Pull requests</text>
+<text x="475" y="636" text-anchor="middle" font-size="16" fill="#9DA0A6">diagnoses failing checks</text>
+<rect x="20" y="670" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="165" y="702" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Project memory</text>
+<text x="165" y="728" text-anchor="middle" font-size="16" fill="#9DA0A6">learns, with your approval</text>
+<rect x="330" y="670" width="290" height="76" rx="14" fill="#171A22"/>
+<text x="475" y="702" text-anchor="middle" font-size="21" font-weight="600" fill="#F5F5F5">Updates</text>
+<text x="475" y="728" text-anchor="middle" font-size="16" fill="#9DA0A6">in Prompt Studio and Slack</text>
+</svg>

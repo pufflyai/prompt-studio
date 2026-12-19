@@ -60,11 +60,12 @@ const startRelayArtifactWatches = (input: {
   deps: RelayDeps;
   owner: AssetOwner;
   repoRoot: string;
-  roots: ReadonlySet<string>;
+  mounts: { root: string; matchesImport: (paths: string[]) => Promise<boolean> }[];
   signal: AbortSignal;
   wake: () => void;
 }) => {
   const { deps, owner, signal } = input;
+  const mounts = new Map(input.mounts.map((mount) => [mount.root, mount]));
   const watches = new Map<string, ReturnType<typeof watchArtifactMount>>();
   let retry: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
@@ -115,7 +116,7 @@ const startRelayArtifactWatches = (input: {
         root,
         workspaceRoot: input.repoRoot,
         ledger: deps.artifactMountWrites,
-        onChange: input.wake,
+        onChange: async (paths) => (await mounts.get(root)!.matchesImport(paths)) || input.wake(),
         onError: input.wake,
         onRootRetryError: (error) =>
           apiLogger.warn(
@@ -148,14 +149,14 @@ const startRelayArtifactWatches = (input: {
       return;
     }
 
-    for (const root of input.roots) {
+    for (const root of mounts.keys()) {
       if (!watches.has(root)) openWatch(root);
     }
-    if (watches.size < input.roots.size) scheduleRetry();
+    if (watches.size < mounts.size) scheduleRetry();
   };
 
   const refresh = () => {
-    if (signal.aborted || retry || watches.size === input.roots.size) return;
+    if (signal.aborted || retry || watches.size === mounts.size) return;
     if (opening) {
       requested = true;
       return;
@@ -181,8 +182,7 @@ const startRelayArtifactWatches = (input: {
   refresh();
   return {
     resume: refresh,
-    watching: () =>
-      watches.size === input.roots.size && [...watches.values()].every((watch) => watch.hasFullCoverage()),
+    watching: () => watches.size === mounts.size && [...watches.values()].every((watch) => watch.hasFullCoverage()),
   };
 };
 
@@ -194,12 +194,15 @@ export const startRelayExtension = async (input: {
   signal: AbortSignal;
   statusChanged: () => void;
   contextKey: string;
+  beforeStart?: () => Promise<void>;
   snapshot: RelaySnapshot;
   access: () => Promise<{ token: string; expiresAt: string }>;
 }) => {
   const { config, deps } = input;
   const extensionId = input.source.installedSource.extension_id;
   const owner = { workbenchId: config.workbenchId, extensionId };
+  const repoRoot = await resolveWorkspaceFilesPath(deps, { projectId: owner.workbenchId }, "read").catch(() => null);
+  await input.beforeStart?.();
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, input.signal]);
   const access = () => createReadBoundary(signal)(input.access);
@@ -214,7 +217,6 @@ export const startRelayExtension = async (input: {
     beforeDownload: () => traceRelayOwnerPhase(owner, "files-before", refreshFiles),
   });
   const snapshot = input.snapshot;
-  const repoRoot = await resolveWorkspaceFilesPath(deps, { projectId: owner.workbenchId }, "read").catch(() => null);
   const mounts = repoRoot
     ? snapshot.runtime.artifactMounts
         .filter((mount) => mount.extensionId === extensionId)
@@ -247,7 +249,8 @@ export const startRelayExtension = async (input: {
   };
   // Reconciling a mount reads every file and record it holds. Access renewals rerun owner passes
   // without changing either, so a pass reconciles only after a watched edit, a stored file change,
-  // a restart or a failed reconcile, or while a mount lacks full watch coverage.
+  // a restart or a failed reconcile, or while a mount lacks full watch coverage. macOS can report
+  // a write from before its watch opened, so a watched path counts only when unlike its last import.
   let filesStale = true;
   let watchingFiles = () => false;
   const refreshFiles = async () => {
@@ -320,7 +323,7 @@ export const startRelayExtension = async (input: {
             deps,
             owner,
             repoRoot,
-            roots: new Set(mounts.map(({ root }) => root)),
+            mounts,
             signal,
             wake: () => {
               filesStale = true;

@@ -22,6 +22,7 @@ import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
 import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
+import { type FrameAssets, withFrameAssets } from "./preview-assets";
 import { frameThemeInit } from "./theme";
 import { useFrameSizing } from "./use-frame-sizing";
 import { useFrameTheme } from "./use-frame-theme";
@@ -46,6 +47,7 @@ export interface ExtensionFrameProps {
   onRestart?: () => void;
   onReady?: () => void;
   /** Reports a load or runtime failure. The frame draws no error UI; the caller shows the failure once. */
+  onClientError?: GuestApi["clientError"];
   onError?: (error: { message: string; stack?: string }) => void;
   onDiagnostics?: (diagnostics: WebviewCapabilityDiagnostic[]) => void;
   title?: string;
@@ -96,10 +98,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     keyboardShortcuts = NO_KEYBOARD_SHORTCUTS,
     onShortcut,
     hostEvents,
-    onRestart,
-    onReady,
-    onError,
-    onDiagnostics,
     title,
     sizing,
     visible = true,
@@ -124,7 +122,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const keyboardRef = useRef({ shortcuts: keyboardShortcuts, onShortcut });
   const hostEventsRef = useRef(hostEvents);
   const declaredCapabilitiesRef = useRef(view.webview.capabilities);
-  const lifecycleRef = useRef({ onRestart, onReady, onError, onDiagnostics });
+  const lifecycleRef = useRef(props);
   // Bumped when the browser reloads the iframe (e.g. a DOM reparent while the Side
   // Panel floats). The bump remounts a fresh iframe so a single clean connection
   // owns the new browsing context.
@@ -140,7 +138,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   keyboardRef.current = { shortcuts: keyboardShortcuts, onShortcut };
   hostEventsRef.current = hostEvents;
   declaredCapabilitiesRef.current = view.webview.capabilities;
-  lifecycleRef.current = { onRestart, onReady, onError, onDiagnostics };
+  lifecycleRef.current = props;
 
   // Keep one connection per browsing context across StrictMode and unstable parent props.
   // biome-ignore lint/correctness/useExhaustiveDependencies: frameEpoch remounts the iframe this effect reads through iframeRef.
@@ -174,11 +172,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     frameCurrentRef.current = isCurrent;
     const lifetime = createFrameConnectionLifetime(isCurrent);
     connectionLifetimeRef.current = lifetime;
-
-    // Snapshot styles at connect time so subsequent parent re-renders that produce a
-    // new array reference don't affect what we send in init.
-    const stylesAtConnect = view.webview.styles;
-    const moduleUrlAtConnect = view.webview.moduleUrl;
 
     const reportDiagnostics = (diagnostics: WebviewCapabilityDiagnostic[]) => {
       if (diagnostics.length > 0) lifecycleRef.current.onDiagnostics?.(diagnostics);
@@ -228,22 +221,32 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
       },
       ready: guestReady,
-      runtimeError: (payload: { message: string; stack?: string }) => {
+      clientError: (payload) => {
+        if (isCurrent()) lifecycleRef.current.onClientError?.(payload);
+      },
+      runtimeError: (payload) => {
+        mountFailed = true;
         if (isCurrent()) lifecycleRef.current.onError?.(payload);
       },
       call: (request: HostCapabilityRequest) =>
         callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
     } satisfies GuestApi;
 
-    const connect = () => {
+    let mountFailed = false;
+    const reportError = (error: unknown) => {
+      if (!mountFailed && isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
+    };
+    const connect = ({ runtimeUrl, moduleUrl, styles, html }: FrameAssets) => {
+      if (!isCurrent()) return;
       initializedRef.current = false;
       remoteRef.current = null;
 
-      const connection = host.connect(iframe, hostApi);
+      const connection = host.connect(iframe, hostApi, lifetime.signal);
       // A sandboxed iframe without allow-same-origin posts messages with origin "null".
       // Leaving the iframe src attribute empty lets rimless validate the guest by
       // contentWindow identity while still loading the API-owned runtime document.
-      iframe.contentWindow?.location.replace(view.webview.runtimeUrl);
+      if (html !== undefined) iframe.srcdoc = html;
+      else iframe.contentWindow?.location.replace(runtimeUrl);
 
       connection
         .then(async (conn) => {
@@ -257,8 +260,8 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
             visible: visibleRef.current,
             keyboardShortcuts: keyboardRef.current.shortcuts,
             sizing: sizingRef.current,
-            moduleUrl: moduleUrlAtConnect,
-            styles: stylesAtConnect,
+            moduleUrl,
+            styles,
             props: initialProps,
             ...frameThemeInit(themeRef.current, themeRootRef.current?.()),
             extensionId: view.extensionId,
@@ -272,12 +275,10 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           await remote.keyboardUpdate?.(keyboardRef.current.shortcuts);
           if (isCurrent()) lifecycleRef.current.onReady?.();
         })
-        .catch((error) => {
-          if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
-        });
+        .catch(reportError);
     };
 
-    connect();
+    withFrameAssets(view.webview, connect, reportError);
 
     return releaseFrame;
   }, [frameEpoch, view.extensionId, view.webview.runtimeUrl, view.webview.moduleUrl, view.webview.styles]);

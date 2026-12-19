@@ -13,7 +13,6 @@ export const writeSmokeExtension = (
     | "invalid"
     | "repo"
     | "malformed"
-    | "environment"
     | "forged-diagnostic"
     | "panels"
     | "empty-panels" = "pass",
@@ -56,7 +55,6 @@ export const writeSmokeExtension = (
       : `
 import { label } from "smoke-dependency";
 console.log("Extension import output belongs on stderr");
-${behavior === "environment" ? 'if (process.env.SMOKE_TEST_CALLER_SECRET) throw new Error("Caller environment reached extension code");' : ""}
 export default {
  views:["overview","details","empty"].map(id=>({id,ref:{kind:"view",id},title:label,body:{kind:"webview",entry:{kind:"package-asset",path:"./view.ts",baseUrl:import.meta.url}}})),
  pages:[{id:"overview",ref:{kind:"page",id:"overview"},title:label,path:"overview",mode:{extensionId:"pstdio",kind:"mode",id:${JSON.stringify(hostMode)}},main:${JSON.stringify(main)},slots:${JSON.stringify(slots)},panels:{}}]

@@ -36,6 +36,30 @@ for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selecti
 These need the supporting host and published SDK; older calls retain their declared
 Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
 
+In API 0.6.6 a staged Settings form using `onApply` without `onValueChange`
+can return `credentialFields` when the host passes
+`supportsCredentialFields: true`. Map names declared in `pstdio.processEnvironment`
+to input labels. In Settings the host calls `onApply` with `validateOnly: true`
+before saving any credentials. Validate without writing during this pass. The
+ordinary apply follows a successful credential save. Neither call receives the
+credentials. When the only change is removing credentials, the host handles it
+directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
+
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
+API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
+configured opener commands. Older hosts cannot reopen saved web resources through
+these commands. See [Contributions](0004-contribution-api.md).
+
+API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
+`workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
+Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
+
+API 0.6.6 adds optional `turnIdle` to [native chat snapshots](0028-native-chat.md#snapshot-and-stream-handoff).
+The watch command receives `renderer.supportsTurnIdle` on hosts that accept this field.
+
 API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 `baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
 published SDK containing these declarations and a host that supports API 0.6.6.
@@ -49,6 +73,14 @@ API 0.6.6 also lets Activity `implementation` and `review` entries omit `revisio
 so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.
 API 0.6.6 also adds `reviewFinding` for a comment that starts a discussion on a specific finding. Earlier hosts omit that link when saving the comment. Require `^0.6.6` for revisionless outcomes and finding discussions. For prerelease testing, use a host build that includes these Activity changes.
+
+API 0.6.6 adds `account.deployment()` and `account.selectDeployment()` to
+commands and the account webview capabilities. Commands use
+`ctx.account.workspaceSession()` to pin the current sign-in, then pass that
+identity to `ctx.account.workspaceRequest()`. Workspace credentials stay with
+the native host. Require
+`^0.6.6`, use an SDK with these declarations, and use a host build that includes
+these operations during prerelease testing.
 
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
@@ -177,7 +209,7 @@ and saved views keep their behavior. See [inline charts and row height](0004-con
 
 Command, settings panel, settings section and appearance records on `main` include optional `localId` metadata so clients can resolve historical references from structured identity without parsing runtime IDs. Registered UI theme options can supply historical choices through optional `aliases`; pickers still expose one canonical option. These additions share API 0.5.0.
 
-The CLI `globalAliases` declaration is removed in API 0.5.0. Root shortcuts such as `pst tickets write` and `pst reports write` are replaced by `pst pstdio.planner write-ticket` and `pst pstdio.reports reports write`. Deprecated namespace migration paths are separate and remain available.
+The CLI `globalAliases` declaration is removed in API 0.5.0. Use `pst pstdio.planner write-ticket` in place of the old `pst tickets write` shortcut. Deprecated namespace migration paths are separate and remain available.
 
 The shorter first-party extension identities also share API 0.5.0. Canonical discovery and output use names such as `pstdio.notes`; historical invocations remain deprecated aliases. Ship the migration-capable host before renamed packages. See [identity upgrades](../../guides/extensions/0011-identity-upgrades.md).
 
@@ -696,4 +728,67 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
-*Updated at: 2026-12-11*
+## Deprecations for API 0.7
+
+API 0.6.7 is the migration window for the inbox, machine credentials and capacity controls. The API 0.7 upgrade deletes all inbox records and machine credentials. It does not copy notifications to Activity. Before upgrading, record outstanding work in the relevant resource’s Activity. For notifications without a target, save any information you need separately.
+
+Use `ctx.activity.publish` for durable feedback on a resource and extension-owned jobs for internal automation. Retire integrations using machine credentials. Remove references to workspace limits and the terminal session webview bridge.
+
+HTTP clients can publish durable feedback through `client.activity.publish`. Read the local device ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Extension commands can read the local name through `ctx.workspaces.getDevice()`. The deprecated HTTP method `client.workspaces.getCapacity()` still returns `deviceName` in API 0.6.7 and goes away in API 0.7.
+
+Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
+
+## Local device identity (API 0.6.7)
+
+Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.
+
+## Installed project extension inventory (API 0.6.7)
+
+`client.extensions.listProject(projectId, { installedOnly: true })` reads the installed instances while the
+network is unavailable. The response has an empty marketplace list and includes local source and policy
+status. Use the default list to discover available extensions and published upgrades.
+
+## Commands in controls views (API 0.6.7)
+
+A native `controls` view can declare `toolbarActions` with the same command references and input schemas as a data table. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
+
+A settings section can set `submenuIcon` to a Lucide icon name to group its panels in a submenu. Project panels appear under Project and global panels under Workbench. The submenu starts collapsed like Templates. Omit the field for a fixed heading.
+
+A controls query may return `actionBindings` to show a subset of its declared actions, optionally per group. For example, `{ id: "edit", groupId: "service", params: { revision: "v1" } }` places the declared Edit action under that group and passes the saved revision to its command. Bind each action at most once per group. Omit `groupId` for the form toolbar. Omit `actionBindings` to show all declared actions together. Validate the arguments and current authority again in the command.
+
+In a command dialog, set `metadata: { visibleWhen: { key: "target", equals: "new" } }` on an optional input to show it only for that selection. Required inputs and selectors backed by option commands always stay visible. Hidden fields keep their draft locally and are omitted on submit. Command handlers still validate all inputs from other callers.
+
+Extensions using these features require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.
+
+## Compact board lanes (API 0.6.7)
+
+A companion can declare a `boardLanes` contribution targeting a qualified kanban view and optionally a column grouping. The lane is available for enum column groups, such as workflow status. The host supplies the project, visible column keys, view filter and sort context, and a bounded cursor request. When the request supplies a row ID, return a complete page containing just that eligible row or no rows. It aligns the returned rows with the existing columns. The lane provider returns stable row IDs, titles and a filter rule for each row. It can supply a base filter on the first page, applied before selection and a disclosure command for one row at a time. Return null from disclosure when the row no longer belongs in the lane.
+
+The board applies these rules before paginating and counting cards. Selection belongs to the current view and is never saved with its settings. The target view controls its own ordinary cards. Extensions without a lane continue to use their existing board queries.
+
+Lane providers require `^0.6.7` and a host that includes the contribution. Use a published SDK that exports the matching lane types. The lane target and its commands must resolve in the current project. Declare dedicated handlers with `readOnly: true`. They cannot stream, mutate, request confirmation, copy to the clipboard, or expose CLI, menu, palette or automation entry points.
+
+## Live replies to a running session (API 0.6.7)
+
+`ctx.sessions.submit` accepts `steer: true` on an existing-session target. When the session's agent accepts live input, the reply joins the running request and its receipt reports that request. Otherwise the host queues it as before. Hosts before this change, including earlier API 0.6.7 nightlies, reject the field and refuse the submission. Require `^0.6.7`, use a published SDK that declares `steer`, and test against a host that includes it.
+
+## Desktop notifications (API 0.6.7)
+
+Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
+
+Declare `"pstdio": { "desktopNotifications": true }` in package.json and use an SDK with desktop notification support. Check the method at runtime before requesting delivery. Hosts with the same API version may lack this optional capability, including builds before or after inbox retirement. A backend command can request delivery after saving its resource.
+
+```ts
+await ctx.notifications?.desktop?.({
+  title: "Proposal ready for review",
+  body: "Open the proposal to review it.",
+  target: { type: "proposal", id: proposal.id },
+  dedupeKey: `review-${proposal.id}`,
+})
+```
+
+Declare a `resolveMany` command with `readOnly: true` on the extension-owned resource kind. Resolve the current project’s resource to its own page, including the same resource identity on the target. Core checks that resolution before delivery and again on click. Missing resources, writable resolvers, unrelated pages and command targets are ineligible. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
+
+Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
+
+*Updated at: 2026-12-18*

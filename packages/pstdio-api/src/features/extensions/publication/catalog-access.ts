@@ -1,4 +1,4 @@
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageRecord, TeamExtensionPolicy } from "pstdio-sync-contracts";
 import type { createCorePublishedExtensions } from "../../../services/core-records/published-extension";
 import type { PublishedExtensionChoice } from "../../../services/core-records/published-extension-types";
 import type { createPublicationCatalog } from "./catalog-store";
@@ -40,9 +40,19 @@ export const readPublishedChoice = async (catalog: PublishedCatalog, id: string)
   const record = await catalog.read(id);
   return legacyChoice(record, await catalog.records.read(id));
 };
+/** A removed selector is still an explicit choice and must suppress default installation. */
+export const hasPublishedChoice = async (catalog: PublishedCatalog, id: string) => {
+  if (catalog.storage === "legacy") {
+    const row = await catalog.records.read(id);
+    return row.exists || row.deleted;
+  }
+  const choice = await catalog.read(id);
+  return choice.exists || choice.removed;
+};
+
 /** Activation needs the selected set; only the records provider's indexed selector windows are traversed. */
-export const listPublishedChoices = async (catalog: PublishedCatalog) => {
-  if (catalog.storage === "legacy") return (await catalog.list()).map((row) => legacyChoice(row));
+export const listPublishedChoices = async (catalog: PublishedCatalog, policy?: TeamExtensionPolicy[]) => {
+  if (catalog.storage === "legacy") return (await catalog.list(policy)).map((row) => legacyChoice(row));
   const rows: PublishedExtensionChoice[] = [];
   let after: string | undefined;
   do {

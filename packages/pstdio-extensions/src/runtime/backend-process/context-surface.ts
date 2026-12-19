@@ -170,7 +170,7 @@ export const extensionContextSurface = (context: ContextData) => {
     }),
     stream: object(calls("write")),
     commands: object({
-      ...calls("execute"),
+      ...calls("execute", "discover"),
       ...Object.fromEntries(
         (["continue", "patchParams", "replaceParams", "replaceInvocation", "reject"] as const).map((type) => [
           type,

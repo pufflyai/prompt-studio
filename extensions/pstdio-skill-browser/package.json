@@ -1,12 +1,12 @@
 {
   "name": "pstdio-skill-browser",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "displayName": "Skill Browser",
   "description": "Browse project skills and read their instructions and supporting files.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.5.0 || ^0.6.0"
+    "pstdio": "^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "pstdio": {
     "scope": "user"

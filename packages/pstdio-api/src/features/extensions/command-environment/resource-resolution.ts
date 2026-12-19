@@ -2,10 +2,11 @@ import { extensionResourceRefSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import {
   isNavigationTarget,
+  type LinkedResourceResolution,
   qualifyNavigationTarget,
   type ResourceRef,
-  type ResourceResolution,
   resourceKey,
+  sessionStatusPresentation,
   workbenchPages,
 } from "pstdio-api-contracts/extension-kernel";
 import {
@@ -55,7 +56,15 @@ export const resolveHostResource = async (
   if (ref.type === "session") {
     const session = await read(() => deps.sessionService.get(ref.id));
     if (!session || session.project_id !== ref.projectId) return;
-    const resource = { ...ref, label: session.title || session.id, icon: "message-circle" };
+    const resource = {
+      ...ref,
+      label: session.title || session.id,
+      ...sessionStatusPresentation({
+        status: session.status,
+        lastRequestStarted: session.last_request_started,
+        lastRequestEnded: session.last_request_ended,
+      }),
+    };
     return { resource, target: { kind: "page" as const, page: workbenchPages.session, resource } };
   }
 };
@@ -63,7 +72,7 @@ export const resolveHostResource = async (
 const ownerResolutions = (batch: ResourceRef[], value: unknown, runtime: ExtensionRuntime) => {
   const owner = batch[0]!;
   if (!Array.isArray(value)) return [];
-  const results = new Map<string, ResourceResolution>();
+  const results = new Map<string, LinkedResourceResolution>();
   const allowed = new Set(batch.map(resourceKey));
   for (const item of value) {
     const parsed = extensionResourceRefSchema.safeParse(item?.resource);
@@ -81,7 +90,7 @@ const ownerResolutions = (batch: ResourceRef[], value: unknown, runtime: Extensi
     results.set(key, {
       resource,
       ...(target && isRuntimeNavigationTargetAvailable(runtime, target)
-        ? { target: target as ResourceResolution["target"] }
+        ? { target: target as LinkedResourceResolution["target"] }
         : {}),
     });
   }
@@ -95,6 +104,7 @@ export const resolveResourceRecords = async (
     extensionId?: string;
     signal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    requireReadOnly?: boolean;
     strict?: boolean;
   },
   resources: ResourceRef[],
@@ -108,7 +118,7 @@ export const resolveResourceRecords = async (
   const requested = new Map(refs.map((ref) => [resourceKey(ref), ref]));
   const { runtime } = await read(() => deps.extensionRuntimeCatalog.get(input.projectId));
   const groups = new Map<string, ResourceRef[]>();
-  const resolved: ResourceResolution[] = [];
+  const resolved: LinkedResourceResolution[] = [];
   for (const ref of requested.values()) {
     if (ref.extensionId === "pstdio") {
       const host = await read(() => resolveHostResource(deps, ref, input.signal));
@@ -134,7 +144,11 @@ export const resolveResourceRecords = async (
           commandId,
           signal: input.signal,
           resourceLinksReadOnly: input.resourceLinksReadOnly,
-          body: { params: { resources: batch }, source: "api" },
+          body: {
+            params: { resources: batch },
+            source: "api",
+            ...(input.requireReadOnly ? { requireReadOnly: true } : {}),
+          },
         });
         if (input.strict && !response.outcome.ok) throw new Error(response.outcome.reason);
         value = response.outcome.ok ? response.outcome.value : undefined;

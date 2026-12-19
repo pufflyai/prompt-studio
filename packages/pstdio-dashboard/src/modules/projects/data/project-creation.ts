@@ -4,7 +4,12 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
+import {
+  classifyApiWrite,
+  getWorkbenchOperations,
+  operationSubject,
+  rememberSubmittedLabel,
+} from "@/workbench/public/index";
 
 export interface ProjectReceipt {
   id: string;
@@ -117,8 +122,6 @@ export const getProjectCreation = createRuntimeState((owner) => {
           const project = { id, name, created, ...(setupPending && { setupPending }) };
           draft.project = project;
           if (created && setupPending && onSetupAvailable) {
-            // A retry can recover the same folder without replaying its onboarding.
-            draft.project = { ...project, created: false };
             earlyProjects.add(project.id);
             onSetupAvailable(project);
           }
@@ -135,6 +138,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
           if (home?.setup_error) throw new Error(home.setup_error);
           if (!home?.root_path || home.initializing || home.provider_state !== "ready")
             throw new Error("The project folder is not ready. Open it again to retry setup.");
+          if (draft.team?.name === project.name) rememberSubmittedLabel("project", project.id, project.name);
         },
       })
       .result.finally(() => {

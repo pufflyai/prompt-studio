@@ -248,7 +248,7 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
   const composition = createCoreCompositionController(() => core);
   const viewers = createWorkbenchViewerController(() => core);
   const modules = createWorkbenchModuleRegistry(() => core);
-  const { getTreeState, setLoading, setNodeExpanded, setSectionExpanded, setSelectedNode } = renderers;
+  const { expandSections, getTreeState, setLoading, setNodeExpanded, setSectionExpanded, setSelectedNode } = renderers;
 
   core = {
     activation,
@@ -277,11 +277,11 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
     placeholders,
     pageLocations,
     pages,
-    navigation: createCoreNavigationRegistry(() => core),
+    navigation: createCoreNavigationRegistry(() => core, input.openHref),
     navigationTrees,
     panelMenuState,
     preferences: createPreferenceRegistry({ persistence: input.preferencePersistence }),
-    treeViews: { getTreeState, setLoading, setNodeExpanded, setSectionExpanded, setSelectedNode },
+    treeViews: { expandSections, getTreeState, setLoading, setNodeExpanded, setSectionExpanded, setSelectedNode },
     commandPaletteResources: createCommandPaletteResourceRegistry(),
     resources,
     views,

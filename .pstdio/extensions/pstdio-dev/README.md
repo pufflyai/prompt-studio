@@ -2,6 +2,17 @@
 
 This repository-local extension prepares Prompt Studio worktrees, controls isolated development stacks, discovers high-impact issues, and tracks benchmark performance.
 
+## Feature flags
+
+Use a dashboard with extension API 0.6.6 or later in the 0.6 series. Open **Flags** in the status bar. The switches apply to every project on this installation.
+
+- **Notifications** shows the inbox and its shortcut.
+- **Machine tokens** shows token management in project settings.
+- **Teams** shows team accounts in the project picker and the Teams panel when Prompt Studio Cloud is enabled.
+- **Managed Extensions** adds the policy tab to Teams. Enable both flags to see it. Hiding the tab leaves existing requirements in force.
+
+Changes persist after closing the widget. Turning off a flag leaves saved notifications, issued tokens, team memberships and project access intact.
+
 ## CLI commands
 
 ```sh
@@ -10,7 +21,9 @@ pst pstdio-dev workspace open-in-isolation --workspace-id <id>
 pst pstdio-dev workspace stop-isolation --workspace-id <id>
 ```
 
-`open-in-vscode` opens the workspace worktree in VS Code. `open-in-isolation` starts the repository's isolated development stack and opens its dashboard. `stop-isolation` stops that stack.
+`open-in-vscode` opens the workspace worktree in VS Code. `open-in-isolation` opens the existing preview, starts it if stopped, or creates one if needed. It links its containers, volumes, network, image, build cache, and scratch to the workspace. Open **Related resources** in Workspaces to inspect them. `stop-isolation` reclaims the whole preview.
+
+Prompt Studio Dev also cleans up registered previews after workspace deletion or worktree removal. It records the Docker daemon and scratch location before startup and queues a durable cleanup retry before teardown. Opening the project also recovers incomplete cleanup. New preview scratch lives under `scratch/<workspace-id>/pstdio-dev/` in Prompt Studio runtime storage, outside the checkout. Open an existing preview once after updating Prompt Studio Dev to register it for cleanup. Its existing scratch remains available until the preview is cleaned up.
 
 Workspace creation does not install dependencies or start a build. Run targeted setup and validation explicitly with the repository’s `bun run test:review` command.
 
@@ -133,6 +146,8 @@ The Release Dry Run workflow verifies the next stable candidate at 09:00 and 21:
 Only one repair or escalation session runs at a time, and a session waiting for input still counts. A failed run gets at most one repair session. A newer run, including a rerun that is still going, replaces older failures. When the same job fails three dry runs in a row with a repair after each, the automation starts an escalation session instead. That session changes no code: it files a planner ticket with the evidence and asks the maintainer to decide. Escalated jobs stay with the maintainer until a green dry run ends the red streak: later repairs in that streak leave them alone, and other failing jobs still get repaired. The command needs an authenticated `gh` CLI.
 
 ## Skills
+
+[Prune tests](skills/prune-tests/SKILL.md) removes duplicate tests and checks that guard no intended behavior. Pass an optional path to limit the review.
 
 [Patch release](skills/patch-release/SKILL.md) prepares and verifies fixes for the current stable release, then publishes them when requested. It keeps unrelated main changes out of the patch and uses the existing signing identity.
 

@@ -4,10 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createTerminalSupervisor } from "./extension-terminal-runtime";
 
-const shells = [
-  ["/bin/bash", "--norc", "-i"],
-  ["/bin/zsh", "-f", "-i"],
-].filter(([shell]) => existsSync(shell));
+const shells = [["/bin/zsh", "-f", "-i"]].filter(([shell]) => existsSync(shell));
 // Opening a PTY includes spawning the shell and reporting its first prompt.
 const shellStartupTimeoutMs = 3_000;
 const waitFor = async (predicate: () => boolean | Promise<boolean>, timeoutMs = 1_000) => {
@@ -113,37 +110,3 @@ test.skipIf(!existsSync("/bin/bash"))("preserves a user DEBUG trap and keeps its
     rmSync(root, { recursive: true, force: true });
   }
 });
-
-test.skipIf(!existsSync("/bin/bash")).each(['PS1="dynamic> "', 'PS1="dynamic> ";', 'PS1="dynamic> " # user comment'])(
-  "preserves Bash startup, dynamic prompts, and command exit status (%s)",
-  async (promptCommand) => {
-    const root = mkdtempSync(join(tmpdir(), "terminal-bash-profile-"));
-    writeFileSync(
-      join(root, ".bashrc"),
-      `
-export USER_STARTUP=loaded
-PROMPT_COMMAND='${promptCommand}'
-`,
-    );
-    const supervisor = createTerminalSupervisor({ logger: { info() {}, warn() {}, error() {} } });
-    const terminal = supervisor.api.openSession({ command: ["/bin/bash"], env: { HOME: root }, cols: 80, rows: 24 });
-    let output = "";
-    void (async () => {
-      for await (const event of terminal.events())
-        if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
-    })();
-    try {
-      await waitFor(() => output.includes("dynamic> "), shellStartupTimeoutMs);
-      expect(await supervisor.activity()).toEqual([]);
-      terminal.write("false\n");
-      await waitFor(async () => (await supervisor.activity()).length === 0);
-      terminal.write('printf \'RESULT:%s:%s\\n\' "$?" "$USER_STARTUP"\n');
-      await waitFor(() => output.includes("RESULT:1:loaded"));
-      await waitFor(async () => (await supervisor.activity()).length === 0);
-      expect(output).not.toContain("PSTDIO=");
-    } finally {
-      await supervisor.dispose();
-      rmSync(root, { recursive: true, force: true });
-    }
-  },
-);

@@ -2,7 +2,7 @@
 
 Extensions can report events as activity, contextual feedback, or inbox notifications. This page explains when to use each and how notifications work.
 
-The dashboard's notification center starts off. Users enable it in **Settings → Experimental → Beta features → Notifications**. Producers and CLI commands still work while it is off.
+The dashboard's notification center starts off. Users enable it in **Flags → Notifications** in the status bar with Prompt Studio Dev enabled. Producers and CLI commands still work while it is off.
 
 ## Choose a surface
 
@@ -43,7 +43,7 @@ await ctx.notify.action({
 });
 ```
 
-Dedupe keys identify the producer's source condition. Planner uses keys such as
+Dedupe keys identify the producer's source condition. Earlier Planner versions used keys such as
 `pstdio-planner:ticket:<ticket ID>:blocked`. Use a stable resource ID, not a display number such as `PS-42`,
 because a number can change after an offline merge. Re-emitting the same live key updates the
 existing row instead of creating duplicates. A dedupe key is not a command ID.

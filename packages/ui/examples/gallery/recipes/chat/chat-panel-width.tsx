@@ -60,6 +60,20 @@ export const WidePane: Story = {
   ),
 };
 export const NarrowPane: Story = {
+  args: {
+    messages: Array.from({ length: 12 }, (_, index): SessionMessage[] => [
+      { id: `check-${index}`, role: "user", parts: [{ type: "text", text: `Review release check ${index + 1}.` }] },
+      {
+        id: `result-${index}`,
+        role: "assistant",
+        parts: [
+          { type: "text", text: `Check ${index + 1} passed. The service is responding and error rates are stable.` },
+        ],
+      },
+    ]).flat(),
+  },
+  description:
+    "The turn marks fit in the left margin. Hover or focus a mark to expand the list and preview that turn. Click or tap to jump there.",
   id: "patterns-chat-chat-panel-width--narrow-pane",
   render: (args) => (
     <Box w="420px" maxW="full" h="680px" bg="bg">
@@ -110,7 +124,7 @@ const pollingMessages = Array.from({ length: 2 }, (_, index): SessionMessage[] =
 
 export const ConversationOutline: Story = {
   description:
-    "A wide transcript exposes each turn in its outline. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns; Enter selects a turn, and narrowing the panel hides the gutter.",
+    "The marks scale with the text and keep their vertical spacing when the outline expands. A wide panel fits more turns by bringing the marks closer together in long conversations. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In a narrow panel, the outline widens over the transcript. Hover or focus a mark to preview that turn.",
   render: (args) => {
     const [wide, setWide] = useState(true);
     const [polling, setPolling] = useState(false);

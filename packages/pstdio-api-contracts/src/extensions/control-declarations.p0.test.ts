@@ -54,3 +54,18 @@ test("native harness controls preserve an unselected picker before a harness is 
   };
   expect(controlsQueryResultSchema.parse(result)).toEqual(result);
 });
+
+test("controls can bind a declared action to a returned group and its saved values", () => {
+  const result = {
+    actionBindings: [{ id: "edit", groupId: "service", params: { name: "Mail", revision: "v1" } }, { id: "add" }],
+  };
+  expect(controlsQueryResultSchema.parse(result)).toEqual(result);
+});
+
+test("an action may be bound once per group to avoid ambiguous command arguments", () => {
+  const edit = { id: "edit", groupId: "a", params: { id: 1 } };
+  expect(controlsQueryResultSchema.safeParse({ actionBindings: [edit, { ...edit, params: { id: 2 } }] }).success).toBe(
+    false,
+  );
+  expect(controlsQueryResultSchema.safeParse({ actionBindings: [edit, { ...edit, groupId: "b" }] }).success).toBe(true);
+});

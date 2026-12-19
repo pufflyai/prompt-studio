@@ -4,6 +4,7 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
+import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { getResourceLinkAuthority } from "./resource-link-authority";
@@ -26,9 +27,13 @@ export const resolveLinkedResources = async (
       }),
     ).values(),
   ];
-  const resolved = await getRuntimeApiClient(owner).projects.resolveResourceOpenings(projectId, refs, { signal });
+  const resolved = await getRuntimeApiClient(owner).projects.resolveResourceOpenings(projectId, refs, {
+    signal,
+    includeWeb: true,
+  });
   authority.throwIfAborted();
   signal?.throwIfAborted();
+  const kinds = getCachedDashboardExtensionMetadata(projectId)?.resourceKinds;
   const order = new Map(refs.map((ref, index) => [resourceKey(ref), index]));
   return resolved
     .sort((a, b) => order.get(resourceKey(a.resource))! - order.get(resourceKey(b.resource))!)
@@ -36,6 +41,8 @@ export const resolveLinkedResources = async (
       const fallback = target && resourceLinkFallback(target);
       return {
         resource,
+        group: kinds?.find((kind) => kind.extensionId === resource.extensionId && kind.localId === resource.type)
+          ?.label,
         target: target ? toWorkbenchNavigationTarget(target) : undefined,
         fallbackLabel: fallback && (fallback.kind === "page" ? "Open in Main" : "Open using default placement"),
         open: target

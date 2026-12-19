@@ -8,6 +8,14 @@ Open **Tickets** in the project sidebar. The board shows one column for each [st
 
 To reach off-screen columns, hold the primary mouse button and drag empty board space or a column heading. You can also use the horizontal scrollbar or your trackpad. Dragging a card moves the ticket instead.
 
+### Swimlanes
+
+In **Display settings → Swimlanes**, choose a single-select field such as **Priority** or **Type** to split the board into horizontal lanes. Choose a field that isn't already used for grouping or sub-grouping. Drag a lane name to reorder it. Moving a card into a named lane updates that field. Choose **Save view** to remember the layout or **None** to turn lanes off.
+
+On a board grouped by **Status**, choose **Extension lane** to show parent tickets above the cards. Select a parent to see only its direct sub-tickets. Clearing the selection keeps your search and filters. The view saves the lane, but the selected parent is temporary.
+
+By default, the lane lists tickets with sub-tickets. To use a tag such as **Type → Epic**, set **Parent lane tag option** under **Settings → Project Planner → General**. Matching tickets appear in the lane even when they have no children, and leave the card list while the lane is enabled. Renaming the tag or option preserves the choice. Deleting the option clears the lane filter. Clear the setting to return to automatic parent detection.
+
 ### Cards
 
 Each card shows the ticket's title and these properties:
@@ -41,9 +49,9 @@ The display menu switches between **Board** and **List**. It also sets the group
 
 Every view, including **All**, can be edited and renamed. Save your filter and display changes with **Save view**. Right-click a view to rename, duplicate, or delete it. At least one view must remain.
 
-Use **Linked resources** in Display settings to show or hide the complete badge list, including workspaces, in Board, List, and Project Timeline. Link, unlink, rename, and owner availability changes refresh the list. The existing workspace display choice now controls this complete list.
+Use **Linked resources** in Display settings to show or hide the complete badge list, including workspaces, in Board and List. Link, unlink, rename, and owner availability changes refresh the list. The existing workspace display choice now controls this complete list.
 
-Existing saved display choices are preserved. Enable **Needs attention** in Display settings if a saved view hides it. In Project Timeline, a card with pending decisions or its attention count opens a modal scoped to that ticket. Closing the modal returns focus to its card control.
+Existing saved display choices are preserved. Enable **Needs attention** in Display settings if a saved view hides it.
 
 The board starts with a **Ticket is Active** filter. Remove it to show both active and archived tickets, or choose **Archived** to show only archived tickets. Use the filter menu to filter by status, parent, or tag.
 
@@ -91,14 +99,9 @@ The ticket's actions menu, in the page header, has these actions:
 
 Implement ticket, Refine ticket, and Break into sub-tickets let you choose the agent. Refine ticket and Break into sub-tickets open their new session when it starts.
 
-Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
+## Ticket activity
 
-## Notifications
-
-Planner sends a notification when a ticket needs you:
-
-- **Needs input**, when an agent session linked to the ticket waits for your answer. Choose **Reply to agent** to open the session.
-- **Review proposal**, when an agent marks a proposal ticket as refined. Choose **Review proposal** to open the ticket. Choose **Approve** when the proposal is ready, which clears the notification.
+Read the blocked reason in Properties. Open Activity for proposal review requests and approvals. Use the ticket’s actions to approve a proposal.
 
 ## Settings
 
@@ -115,6 +118,6 @@ The Ticket tags header keeps **Save** and **Reset** visible while you scroll thr
 
 Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
 
-**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. The host processes up to two workspace deletions at a time across archive batches, API requests, and extension commands. If a deletion fails, cleanup continues with the remaining workspaces and sends a failure notification. The tickets stay archived.
+**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. Failures are recorded in the archived ticket’s Activity. After a ticket is deleted, check the workspace list for any remaining folders and use `pst logs` to diagnose cleanup failures.
 
-*Updated at: 2026-12-09*
+*Updated at: 2026-12-17*

@@ -63,26 +63,6 @@ describe("createTreeRendererRegistry", () => {
     await expect(trees.getHeader("settings.tree")).resolves.toEqual([]);
     await expect(trees.getFooter("settings.tree")).resolves.toEqual([]);
   });
-  test("invokes the tree renderer implementation when the widget renderer renders", () => {
-    const { rendererRegistry, trees } = createRegistry();
-    const calls: {
-      treeId: string;
-    }[] = [];
-    trees.setTreeRendererImplementation((input) => {
-      calls.push({ treeId: input.treeId });
-      return null;
-    });
-    trees.registerTreeRenderer({
-      id: "sessions.tree",
-      title: "Sessions",
-      getBody: () => [],
-      getChildren: () => [],
-    });
-    const renderer = rendererRegistry.getRenderer("sessions.tree");
-    if (!renderer) throw new Error("expected renderer");
-    renderer.render({} as Parameters<typeof renderer.render>[0]);
-    expect(calls).toEqual([{ treeId: "sessions.tree" }]);
-  });
   test("unregisters the tree renderer and its auto-registered widget renderer together", () => {
     const { rendererRegistry, trees } = createRegistry();
     const disposable = trees.registerTreeRenderer({
@@ -232,6 +212,25 @@ describe("createTreeRendererRegistry persistence", () => {
       getChildren: () => [],
     });
     expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["general", "templates"]);
+  });
+  test("restores a user collapse while applying defaults for newly available sections", () => {
+    const { trees } = createRegistry({
+      persistence: {
+        statesByTreeId: {
+          "settings.tree": { expandedNodeIds: [], expandedSectionIds: [], collapsedSectionIds: ["general"] },
+        },
+      },
+    });
+    trees.registerTreeRenderer({
+      id: "settings.tree",
+      title: "Settings",
+      defaultExpandedSectionIds: ["general", "templates"],
+      getBody: () => [],
+      getChildren: () => [],
+    });
+    expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["templates"]);
+    trees.setSectionExpanded("settings.tree", "general", true);
+    expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["templates", "general"]);
   });
   test("uses defaults when persisted state lacks an entry", () => {
     const { trees } = createRegistry({ persistence: { statesByTreeId: {} } });

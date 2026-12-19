@@ -4,15 +4,17 @@ Keep project data in sync between your computers. Cloud access is available to a
 
 ## Sign in
 
-Install **Prompt Studio Cloud** from **Extensions**.
+Open **Settings → Cloud → Cloud settings** and sign in in your browser. You can open Settings from the project picker even if you have no local projects. The project picker lists the Cloud projects available to that account. Select the existing project and choose its folder or let Prompt Studio manage one. A project marked **Cloud only** has no downloaded copy on this device. Choose **Download** on that entry.
 
-Open **Settings → Cloud → Cloud settings**, or open the Cloud status item in the status bar and choose **Cloud settings**. Choose **Sign in** and finish signing in in the browser. You can close and reopen settings while sign-in is pending, or choose **Cancel sign-in** to cancel it.
+To stop syncing on this device, choose **Sign out** in **Settings → Cloud → Cloud settings**. For a self-hosted deployment, set **Deployment URL** in **Settings → Cloud → Cloud settings → Advanced** before signing in.
 
-If the status says **Sign in again**, open Cloud settings and sign in again. An account without early access shows **Coming soon** and does not show device or project sync controls.
+Cloud sign-in and project sync are built in. The **Prompt Studio Cloud** extension provides team administration and managed-extension settings. An account without early access cannot download or publish Cloud projects.
+
+For a legacy project with an unpublished custom tool, sync once from an upgraded device where that tool is enabled. That device announces the tool’s data so a new device can download it.
 
 ## Sync a project
 
-Open the project, then open Cloud settings from its status item. Choose **Sync with Cloud**. Wait for **Synced** before relying on another computer's copy.
+To publish a local project, open **Settings → Cloud → Cloud settings** and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
 
 The status describes this project's current state:
 
@@ -32,28 +34,21 @@ Cloud synchronizes project data used by your tools: records, documents and exten
 
 When you open a Cloud project on another computer and choose a folder, Prompt Studio clones the project's Git remote there, or the folder starts empty. If you do not choose a folder, files go to a folder Prompt Studio manages. Nothing is restored from another computer's project folder.
 
-Open Cloud details for **Files** and **Project data**. Files shows recent queued, active,
-completed and failed transfers, their direction, available names and encrypted byte counts.
-An unnamed file is labeled as such. Internal sync documents are counted separately; an
-unknown total stays unknown. “No files are downloading” can appear while records are syncing.
+Open **Cloud sync** in the status bar and expand **Sync activity** to see project data sources
+and recent file transfers. Active transfers show progress when the file size is known.
+If a source stalls and offers **Retry**, retry it from this list. Other sources keep working.
 
-Project data identifies each source, its pending action and last progress. Choose **Retry**
-beside the waiting source to cancel its old attempt and wait for cleanup before starting
-again. Other sources keep working. Local edits, received bytes and saved checkpoints stay.
-Download requests with no progress for 30 seconds cancel and retry automatically. Receiving
-bytes resets that interval; it is not a limit on the whole transfer's duration. Upload
-counters advance when Cloud acknowledges each part. While an upload is still awaiting its
-response headers, use the source's **Retry** control to recover a silent wait. It has no
-automatic duration limit because the client cannot observe progress after bytes enter
-the network buffer. Response bodies still have the same inactivity recovery.
+Downloads with no progress for 30 seconds cancel and retry automatically. Receiving bytes
+resets the timer. Upload progress advances when Cloud acknowledges each part. If an upload
+stalls while waiting for a response, retry its source from **Sync activity**.
 
 ## Manage devices
 
-Cloud settings lists your devices when early access is enabled. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
+Open **Settings → Cloud → Cloud settings → Your devices**. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
 
 ## Make a project local
 
-In Cloud settings, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
+In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
 
 Choose **Sync with Cloud** to enable syncing again. The copies merge. Where both copies changed the same thing, one change is kept.
 
@@ -66,6 +61,8 @@ In a Cloud project's Danger zone, **Delete local version** removes this device's
 **Make local** stops syncing and preserves the option to merge with Cloud later. A permanently retired project identity cannot reconnect to Cloud.
 
 ## Create a team project
+
+The [Teams flag](../features/0017-settings.md#feature-flags) controls the team account picker and the Cloud extension’s Teams panel. It starts off. CLI commands and existing team projects remain available.
 
 After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a new folder. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
 

@@ -1,5 +1,31 @@
 # pstdio-onboarding
 
+## 0.4.3
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- f825359: Rename Artifacts to Pages in the workbench, extension catalog, and onboarding.
+
+## 0.4.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+- 41a2c5f: Show only individual extensions on the Extensions page and preview the tools in each selected onboarding pack. Skill Browser and Artifacts are now optional installs outside the Coding pack.
+
+## 0.4.1
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.4.0
 
 _2026-12-12_

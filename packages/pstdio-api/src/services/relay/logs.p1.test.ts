@@ -18,7 +18,7 @@ test("an extension's active log follower reads encrypted changes through its reg
     keys: [{ generation: 1, secret: "A".repeat(43) }],
   });
   const relays = numberRelayFixture();
-  const peer = async () => {
+  const peer = async (readOnly = false) => {
     const { db, close } = await createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
@@ -30,6 +30,7 @@ test("an extension's active log follower reads encrypted changes through its reg
       owner,
       space,
       service: service.logs,
+      readOnly,
       signal: controller.signal,
       relay: (documentId) => {
         return relays.relay(documentId);
@@ -42,8 +43,18 @@ test("an extension's active log follower reads encrypted changes through its reg
       controller.abort();
       await transport.close();
     });
-    return { transport, subscriptions, log: service.logs.open(owner, { name: "comments" }, "project"), controller };
+    return {
+      service,
+      transport,
+      subscriptions,
+      log: service.logs.open(owner, { name: "comments" }, "project"),
+      controller,
+    };
   };
+  const offline = await peer(true);
+  await offline.log.append("waiting", { id: "waiting" });
+  await offline.transport.publish();
+  expect((await offline.transport.status()).pending).toBe(true);
   const first = await peer();
   const second = await peer();
   await first.log.append("first", { id: "first" });
@@ -58,4 +69,35 @@ test("an extension's active log follower reads encrypted changes through its reg
   expect(second.transport.has("another-owner-document")).toBe(false);
   second.controller.abort();
   expect((await iterator.next()).done).toBe(true);
+  const device = first.service.logs.open(owner, { name: "device", writer: "device" }, "project");
+  await device.append("local", { id: "local" });
+  await first.transport.publish();
+  await first.transport.close();
+  const empty = numberRelayFixture();
+  const reader = createRelayLogs({
+    owner,
+    space,
+    service: first.service.logs,
+    readOnly: true,
+    signal: first.controller.signal,
+    relay: (documentId) => empty.relay(documentId),
+  });
+  try {
+    expect((await device.read()).entries.map((entry) => entry.id)).toEqual(["local"]);
+    expect(await reader.status()).toMatchObject({ needsAttention: true, pending: true });
+  } finally {
+    await reader.close();
+  }
+  const retained = await peer(true);
+  expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
+  const idOnRelay = retained.subscriptions[0]!;
+  const missing = numberRelayFixture();
+  const original = { ...relays.relay(idOnRelay) };
+  Object.assign(relays.relay(idOnRelay), missing.relay(idOnRelay));
+  expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
+  expect(await retained.transport.status()).toMatchObject({ needsAttention: true, pending: true });
+  expect(missing.requests(idOnRelay).writes).toBe(0);
+  Object.assign(relays.relay(idOnRelay), original);
+  await retained.log.read();
+  expect(await retained.transport.status()).toMatchObject({ needsAttention: false, pending: false });
 });

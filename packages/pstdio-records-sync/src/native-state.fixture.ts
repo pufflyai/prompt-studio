@@ -33,7 +33,16 @@ export const nativeStateFixture = async (scope: { projectId: string; spaceKey: s
   const store = openStore({ path: join(root, "records.db"), schema });
   const files = new NativeEvidenceFiles(root);
   const replica = new Replica({ store, device: scope.device, schema, nativeEvidence: files, foldThreshold: 1 });
-  const engine = new NativeEngine({ replica, files });
+  const controller = new AbortController();
+  const admission = { signal: controller.signal, assertCurrent: () => controller.signal.throwIfAborted() };
+  const engine = new NativeEngine({
+    replica,
+    files,
+    finalize: async (request, mutate) => {
+      request.admission.assertCurrent();
+      return mutate({ assertCurrent: admission.assertCurrent, validateChanges() {} });
+    },
+  });
   const key = randomBytes(32);
   let active = true;
   const homeId = nativeHash(root);
@@ -67,6 +76,7 @@ export const nativeStateFixture = async (scope: { projectId: string; spaceKey: s
   };
   const close = async () => {
     try {
+      controller.abort();
       await engine.close();
     } finally {
       active = false;
@@ -85,6 +95,7 @@ export const nativeStateFixture = async (scope: { projectId: string; spaceKey: s
     await store.durable();
     replica.orderer = null;
     const opened = await engine.open({
+      admission,
       binding,
       signer,
       lineageId: "writer",
@@ -92,7 +103,7 @@ export const nativeStateFixture = async (scope: { projectId: string; spaceKey: s
       draftUUID: crypto.randomUUID(),
     });
     const update = textEdit(opened.state, "abcA", opened.context.writer.clientID);
-    const ready = await engine.submit({ context: opened.context, signer, memberSequence: 1, update });
+    const ready = await engine.submit({ admission, context: opened.context, signer, memberSequence: 1, update });
     if (ready.kind !== "ready") throw new Error("Expected the ordinary native relay carrier");
     return {
       root,

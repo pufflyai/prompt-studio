@@ -71,9 +71,20 @@ const kanbanRenderers = (metadata: WorkbenchExtensionMetadata): InternalWorkbenc
   metadata.views.flatMap((view) => {
     const body = view.body;
     if (body.kind !== "kanban" && body.kind !== "resourceList") return [];
+    const lane = metadata.boardLanes?.find((lane) => lane.viewId === view.id);
     return [
       {
         ...body,
+        lane,
+        ...(lane && {
+          refreshEventIds: [
+            ...new Set([
+              ...(body.refreshEventIds ?? []),
+              ...(body.schemaRefreshEventIds ?? []),
+              ...(lane.refreshEventIds ?? []),
+            ]),
+          ],
+        }),
         id: view.id,
         headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
         extensionId: view.extensionId,
@@ -165,6 +176,7 @@ const controlsRenderers = (
       ? [
           {
             ...view.body,
+            toolbarActions: commandActions(view.body.toolbarActions),
             id: view.id,
             headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
             extensionId: view.extensionId,
@@ -243,6 +255,7 @@ export const toInternalWorkbenchExtensionMetadata = (
       activityHandoff: kind.activityHandoff,
       id: kind.localId,
       relatedOpeningsCommand: kind.relatedOpeningsCommand,
+      resolveCommand: kind.resolveCommand,
       extensionId: kind.extensionId,
       label: kind.label,
       icon: kind.icon,
@@ -273,6 +286,7 @@ export const toInternalWorkbenchExtensionMetadata = (
           viewId: view.id,
           extensionId: panel.extensionId,
           slotId: panel.slot.id,
+          settingKeys: panel.settingKeys,
           scope: ["global.settings", "global.settingsPanels", "developer.settings"].includes(panel.slot.id)
             ? ("global" as const)
             : ("project" as const),

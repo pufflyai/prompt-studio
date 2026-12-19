@@ -84,7 +84,9 @@ export const prepareRuntimePublication = (input: {
       state.executionRevision = previous.executionRevision;
       state.dirtyReason = previous.dirtyReason;
     },
-    notify: () =>
+    notify: () => {
+      state.executions.clearDeferral();
+      state.executions.replaceBackends(loaded.retainBackends());
       notifyRuntimePublished({
         observer: input.observer,
         projectId: context.projectId,
@@ -93,6 +95,7 @@ export const prepareRuntimePublication = (input: {
         startedAt: context.startedAt,
         reason: context.reason,
         sourceCount: loaded.enabledSources.length,
-      }),
+      });
+    },
   };
 };

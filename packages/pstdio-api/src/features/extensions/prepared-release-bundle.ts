@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { type PreparedExtensionRevision, readPackageManifest } from "pstdio-extensions";
 import {
+  compatibleReleaseHost,
   type ExtensionReleaseBundle,
   packExtensionReleaseBundle,
   releaseBundleEntry,
@@ -12,6 +13,7 @@ import {
   unpackExtensionReleaseBundle,
 } from "pstdio-extensions/distribution";
 import {
+  PreparedEntryUnavailableError,
   preparationHostIdentity,
   preparedCacheRoot,
   retainPreparedRevision,
@@ -68,19 +70,39 @@ const revisionRoot = (id: string) => join(preparedCacheRoot(), "revisions", id);
 const warmedMetadata = (root: string) => join(root, "warmed-release.json");
 const warmedSource = (root: string) => join(root, "editable-source");
 
+// A successful local rebuild replaces the accepted webview paths. The verified
+// install cache still records the original mapping for this exact release.
+export const readOriginalReleaseWebviews = async (accepted: PreparedExtensionRevision) => {
+  try {
+    const { revision } = (await Bun.file(warmedMetadata(dirname(accepted.packagePath))).json()) as {
+      revision: PreparedExtensionRevision;
+    };
+    if (revision.id !== accepted.id || revision.packagePath !== accepted.packagePath) return;
+    const ids = Object.keys(accepted.webviews ?? {});
+    if (ids.length !== Object.keys(revision.webviews ?? {}).length || !ids.every((id) => revision.webviews?.[id]))
+      return;
+    return revision.webviews;
+  } catch {
+    return;
+  }
+};
+
 export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
   extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+  signal?: AbortSignal,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const id = warmedRevisionId(descriptor, extensionApiMode);
   const root = revisionRoot(id);
+  let revision: PreparedExtensionRevision;
   try {
     const metadata = (await Bun.file(warmedMetadata(root)).json()) as {
       sourceSha256: string;
       revision: PreparedExtensionRevision;
     };
-    const { revision } = metadata;
+    revision = metadata.revision;
     if (
       metadata.sourceSha256 !== release.sha256 ||
       revision.id !== id ||
@@ -95,10 +117,20 @@ export const readWarmedExtensionRelease = async (
       access(revision.entryPath),
       ...Object.values(revision.webviews ?? {}).map((view) => access(join(view.distDir, "module.js"))),
     ]);
-    return { path: warmedSource(root), preparedRelease: revision };
   } catch {
+    signal?.throwIfAborted();
     return;
   }
+  if (purpose === "install") {
+    try {
+      await retainPreparedRevision(revision, signal);
+    } catch (error) {
+      // Only eviction makes this a cache miss. Preserve cancellation and lock failures.
+      if (error instanceof PreparedEntryUnavailableError) return;
+      throw error;
+    }
+  }
+  return { path: warmedSource(root), preparedRelease: revision };
 };
 
 /** Import verified artifacts into the existing prepared revision cache before activation. */
@@ -109,7 +141,7 @@ export const importPreparedReleaseBundle = async (
   warmOnly = false,
   extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ): Promise<PreparedExtensionRevision> => {
-  if (bundle.descriptor.host !== releaseBundleHost(extensionApiMode))
+  if (!compatibleReleaseHost(bundle.descriptor.host, releaseBundleHost(extensionApiMode)))
     throw new Error("Extension runtime bundle is for a different host.");
   const { manifest, diagnostics } = readPackageManifest(sourcePath, { extensionApiMode });
   if (!manifest) throw new Error("Extension manifest could not be read for its runtime bundle.");
@@ -170,7 +202,7 @@ export const importPreparedReleaseBundle = async (
     } catch (error) {
       if (!(await Bun.file(entryPath).exists())) throw error;
     }
-    if (!warmOnly) retainPreparedRevision(revision);
+    if (!warmOnly) await retainPreparedRevision(revision);
     return revision;
   } finally {
     await rm(stage, { recursive: true, force: true });

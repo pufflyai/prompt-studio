@@ -24,13 +24,15 @@ Most hooks do follow-up work after a change was accepted. Provisioning is differ
 
 ## Schedules and durable work
 
-Use `defineSchedule` to bind a cron schedule to a command. A project's automation toggle overrides the author's enabled default.
+Use `defineSchedule` to bind a cron schedule to a command. Register it in the extension’s `schedules` array. The host lists schedules from enabled extensions in **Settings → Project → Automations** under the extension’s name (RB 5.A.2). No separate settings panel is required. A project's automation toggle overrides the author's enabled default.
 
 In a cloud project, assign each schedule to one device with
 [`pst extensions automations`](../cli/0010-scheduled-automations.md). Only that device
 runs it. Unassigned cloud schedules stay idle. Missed occurrences are recorded as
 skipped when the device returns; they are not caught up. The assigned device never
 falls back to another one. Assignment and enablement sync as normal project records.
+
+For maintenance tied to an existing device, set `deviceRecordKey` on the schedule to the key passed to `ctx.storage.records.id(key)`. The host checks the `deviceId` in the extension’s project record before dispatch. A device assignment made through the host takes precedence. Without either assignment, only a confirmed local project can run the schedule. Deleted records and records with an invalid device block dispatch. Maintenance skips missed ticks. The command should recheck ownership before starting work (RB 9.A.53).
 
 Use `ctx.automation.enqueue` for accepted work that needs a durable run record beyond the invoking request. See [durable automation](0007-durable-automation.md) for limits, cancellation, retries, and restart behavior. An unawaited promise is not durable execution.
 

@@ -64,9 +64,34 @@ Extension management and other available navigation remain usable. The public
 
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
-panel, or compound navigation target. It can belong to another extension than the
+panel, compound target, or HTTP(S) `href`. It can belong to another extension than the
 data owner. A missing opener or unavailable target makes the operation unavailable.
 Explicit navigation targets keep their declared destination.
+
+For a linkable web resource, declare the command palette provider's `resourceKind`
+and use the same canonical URL for the item's `id` and its `href` target. This lets
+the link picker preserve the resource identity. The owner's `resolveMany` can
+return metadata and the same web target. Configure a command opener for saved
+links in the project composition. Pass `{ includeWeb: true }` as the second
+argument to `ctx.resources.resolveMany` or `ctx.resources.resolveOpenings` to
+receive web targets. Callers that omit it still receive the reference and
+metadata, with no target for a web destination.
+
+For a tree group created at query time, return `collapsible: true` and
+`defaultExpanded: true` on its section. Use a stable ID so a refresh respects
+a person's decision to collapse the group.
+
+When one paginated query supplies several groups, set `groupsAsSections: true`
+on the source section. Return one top-level node per group with a unique section
+ID, a label and its rows in `children`. Reuse that ID on subsequent pages to
+append rows. Each group uses the standard section header and inherits
+`defaultExpanded`. The source section owns the shared cursor.
+
+For changing statuses, return `icon`, `iconColor`, `iconLabel` and
+`metadata.liveStatus: true` on the resolved resource. Visible linked views
+refresh these resources every 30 seconds and when the tab becomes visible.
+Return an `indicator` with an icon, color and accessible label on web results
+to refresh their status in the command palette and link picker too.
 
 Use `ctx.resources.resolveOpenings(refs)` or the SDK client's
 `projects.resolveResourceOpenings(projectId, refs)` for bare resource links.
@@ -98,14 +123,16 @@ Do not return `metadata.resourceParent` or infer a view from a resource type. Re
 
 ## Settings
 
-`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. The Settings tab on the extension's page shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
+Use the shared settings components for extension preferences (RB 5.A.3). The host renders declared fields and settings views with a `controls` body automatically. In custom webviews, use `SettingsList` from `@pstdio/ui` for groups of fields or compose `SettingsGroup` and `SettingsRow` for custom controls. Spread the row’s control props onto the focusable input so its label and description remain accessible.
 
-Use `workbenchSlots.extensionSettings` for native controls in the owning extension's Settings tab. A `controls` view supplies fields to the shared parameter editor, next to the extension's ordinary settings. It follows normal page flow and shares the settings page's scrollbar. It does not add an entry to project settings navigation. Use `workbenchSlots.projectSettings` for a separate project settings entry, such as a shared status editor. A project settings panel without `section` appears in the host's Project group.
+`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. **Settings → Extensions** shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
 
-A `string` setting can offer choices in two ways:
+Use `workbenchSlots.extensionSettings` or `workbenchSlots.projectSettings` for project panels. A single page opens directly. Multiple pages appear under the extension in declaration order. List the properties a panel edits with `settingKeys`, for example `settingKeys: ["board.columns"]`. The host omits those keys from the generated form for this extension. Older hosts ignore this optional field.
+
+A string setting can offer two kinds of choices.
 
 - `enum` lists fixed values. The host refuses any other value.
-- `options` loads the choices from a command when the Settings tab opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
+- `options` loads the choices from a command when the settings page opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
 
 A setting with `options` shows as a searchable dropdown, with the same loading and error states as command dialogs. Clearing it removes the saved value, so the setting falls back to its `default`. The host does not check saved values against the options, because choices such as remote branches can disappear after a value is saved. The dropdown keeps showing a saved value that the command no longer lists. Check the value where the extension uses it.
 
@@ -127,11 +154,7 @@ Extensions declare metadata and handlers; the host owns installation, project en
 
 ## App-wide settings
 
-On `main` (planned extension API 0.3.0, after 0.45.0), a settings panel can target
-`workbenchSlots.globalSettings`. The host registers it with global scope in every
-project where the extension is enabled. Use `workbenchSlots.projectSettings` for
-project settings and `workbenchSlots.extensionSettings` for the owner's extension
-detail Settings tab. Panel placement does not change a setting's storage scope.
+Use `workbenchSlots.globalSettings` for a global panel in each project where the extension is enabled. Panel placement does not change a setting's storage scope.
 
 ```ts
 const panel = defineSettingsPanel({
@@ -169,11 +192,11 @@ When extension UI needs dashboard placement, attach it to a host-owned target an
 
 Keybindings bind app-level keyboard shortcuts to a navigation `action`. The action is any navigation target: a command, a page, a panel, an href, or a compound target. Pages and panels bind directly; no wrapper command is needed. Chords use `@tanstack/hotkeys` syntax and are validated by the extension runtime. Invalid chords, modifier-only chords, direct chords whose first step types text (a printable key or Space, alone or with only Shift), and duplicate platform-aware chords are reported by extension checks and dropped from metadata. Single keys belong in a shortcut-mode `layer`.
 
-Help → Keyboard shortcuts manages assigned, inactive, disabled, and unassigned actions. It supports personal bindings, disabling, resetting, Leader, and extension aliases. Menus, the command palette, and navigation items supply readable action labels. Repeated placements of the same target and parameters share one row. Different parameters remain separate. The reference updates when extensions change. Hidden row actions release label space; labels truncate only when visible content needs that space. Navigation rows show effective shortcut hints while keyboard mode is active. Row actions use the existing hover fade and remain visible while keyboard focus is inside the row. Command shortcuts without supplied parameters open the shared parameter form before execution.
+Help → Keyboard shortcuts lists assigned actions. Change direct shortcuts in Settings → Workbench → Keyboard shortcuts. Menus, the command palette, and navigation items supply readable action labels. Repeated placements of the same target and parameters share one row. Different parameters remain separate. The reference updates when extensions change. Hidden row actions release label space; labels truncate only when visible content needs that space. Navigation rows show effective shortcut hints while keyboard mode is active. Row actions use the existing hover fade and remain visible while keyboard focus is inside the row. Command shortcuts without supplied parameters open the shared parameter form before execution.
 
 Layered bindings add `layer` (`view`, `go`, `create`, `current`, or `settings`; `extensions` and `help` are deprecated and join `current`) and `targetScope` (`project`, `resource`, or `panel`). Their keys are letters or numbers relative to the group. Shared keys open an action or target chooser. Completed actions exit shortcut mode; tab navigation remains active until Enter or Escape. The deprecated `sticky` field is accepted for older declarations but no longer retains mode after completion. Existing direct bindings can declare `allowInInputs`; use it only for explicit workbench chords that must be consumed before editors. It applies only to chords that hold Alt, Ctrl, or Cmd; plain keys always reach the editor. See [Keyboard shortcuts](../workbench/0006-keyboard.md) for navigation, target rules, preferences, and nested webviews.
 
-The main destinations use `Alt+Shift`: Sessions `S`, Workspaces `W`, Notes `O`, Tickets `P`, and Artifacts `A`. Notes uses `O` because notifications already uses `N`. Creation uses `Mod+Alt`: session `S`, workspace `W`, note `N`, and ticket `P`. Settings uses `Mod+,`. Command palette placements use their source command and exact parameters to resolve shortcut hints. Sessions, Workspaces, and Tickets bind their existing open commands so the command palette shows their navigation shortcuts. These extension defaults live in their own contributions; the host does not assign shortcuts to third-party tools.
+Press Alt+Shift+Space to enter shortcut mode. Enabled extensions contribute destinations under Go (G) and creation actions under Create (C). For example, G then N opens Notes and C then N creates a note. Planner uses C then T for a ticket and Pages uses C then A for an artifact. Alt+Shift+S toggles the navigation panel, Alt+Shift+O opens Extensions, Mod+Alt+S starts a new session and Mod+, opens Settings. See the [extension shortcut reference](../workbench/0007-extension-shortcuts.md) for shared keys and destinations.
 
 Prefer `Mod+...` so the chord maps to `Cmd` on macOS and `Ctrl` on Windows/Linux without an override. Avoid chords already claimed by browsers, OSes, or developer tooling (`Mod+T`, `Mod+W`, `Mod+R`, `Mod+P`, `Mod+S`, `Mod+Shift+P`, `Mod+Shift+I`, `F5`, `F11`, `F12`, …); the extension runtime emits a `reserved_keybinding_chord` warning when a contribution hits a reserved chord on any platform. Reach for multi-step chords like `mod+k mod+t` if no single chord is safe.
 
@@ -674,7 +697,51 @@ defineView({
 });
 ```
 
+### Board swimlanes
+
+In a board view, set `settings.swimlanes` to `{ field: "track", values: ["web", "mobile"] }` to show one horizontal lane per selected option. Use a groupable, single-select enum field different from `columnGrouping` and `rowGrouping`. Omit `values` to follow all options in field order. Views default to **None**. Set `swimlanes` to `null` to turn lanes off. Choose **Extension lane** (`"extension"`) to show the optional extension row under the same status grouping.
+
+In **Display settings**, choose **Swimlanes** and the field. Drag a lane by its name or grip to move it up or down. On a touch screen, press and hold before dragging. Use **×** to remove a lane and **+** beside its name to add it back. Removing the last lane turns swimlanes off. Select the field again to restore its lanes. **Other** collects options without a dedicated lane. Tickets without a value have a separate lane. **Save view** remembers the layout. List mode keeps the setting for the next switch to the board.
+
+Each cell retains its own sub-groups. A drop into a named lane updates the lane field together with the destination column and any targeted sub-group. **Other** accepts moves only within that lane. Lane counts reflect loaded cards, with a plus sign while another page is available. The board uses the view's existing filters and sorting. A configured swimlane layout replaces the optional compact extension lane in that view.
+
 Data table columns can declare `type` (`"string"`, `"number"`, or `"date"`) and `groupable: true`. Without a type, a column whose values are all numbers is a number field and every other column is text. Columns are filterable by default. Declare `filterable: false` on a column to exclude it from Filter and reject saved rules for it. Query-returned columns use the same option and take precedence over declared columns. Disabling filtering keeps display, sorting, and grouping available. Only groupable columns appear under Grouping in the table's Display menu. Tables group by exact value; empty values form a last "No <column>" group.
+
+### Extension lane example
+
+A companion can supply a compact row above the board. Select **Extension lane** in **Display settings** to show it. This example targets a board with a `ready` status and a string field named `team`. Selecting **Design** filters the cards by team.
+
+```ts
+import { defineCommand, defineExtension } from "@pstdio/sdk/extensions";
+
+const teams = defineCommand({
+  id: "teams",
+  title: "Teams",
+  readOnly: true,
+  run: async (_ctx, params: Record<string, unknown>) => {
+    const design = {
+      id: "design",
+      title: "Design",
+      columnKey: "ready",
+      rule: { attributeId: "team", condition: "is", value: "design" },
+    };
+    const visible = Array.isArray(params.columnKeys) && params.columnKeys.includes("ready");
+    const matches = !params.rowId || params.rowId === design.id;
+    return { rows: visible && matches ? [design] : [], nextCursor: null };
+  },
+});
+
+export default defineExtension({
+  commands: [teams],
+  boardLanes: [{
+    target: { kind: "view", extensionId: "example.tasks", id: "tickets" },
+    columnGrouping: "status",
+    query: teams.ref,
+  }],
+});
+```
+
+Use dedicated read-only commands for the query and optional disclosure. For paged boards, the target query must apply the supplied lane rules before computing counts and pages. See [Compact board lanes](0014-api-versioning.md#compact-board-lanes-api-067) for compatibility and request limits.
 
 ### Inline charts and row height (on main)
 
@@ -1014,7 +1081,7 @@ An optional `projectSetup: { view, hiddenSetting? }` on `defineExtension` offers
 declared view after a newly created project opens. The host waits for authoritative enabled
 setup contributions before opening anything; absent, disabled or hidden setup shows no setup UI.
 Multiple contributions run in declaration order;
-closing one advances to the next. Ordinary project navigation does not replay setup.
+closing one advances to the next. An interrupted setup can resume when the project opens again.
 
 `hiddenSetting` names a declared boolean extension setting. When true it suppresses automatic
 setup; a device-scoped setting shares this preference across projects. Unknown or nonboolean
@@ -1023,11 +1090,21 @@ The host owns the dialog and focus trap: webviews render standalone content with
 providers, without nested dialogs. Declare `placement.close` to let Skip/Finish close the calling
 overlay; that capability cannot close another placement.
 
-Reopening a folder that already has a project does not offer setup. Disabled or removed
-extensions contribute no setup. These additions require a published SDK and host containing
-API 0.3.1 and `project-setup.v1`.
+To support recovery, declare a command with the local ID `project-setup-status` in the same extension. Define it with `readOnly: true` and no parameters. Read the progress from the extension’s project storage. Return one of these strings.
+
+- `new` opens setup for a newly created project, including a retry of its first opening.
+- `started` also opens setup on reload or when returning to the project.
+- `skipped` and `completed` prevent automatic opening.
+
+A setup without this command keeps the new-project behavior. Older hosts do not call the command automatically.
+**Open project setup** in the command palette or the contributing extension’s settings opens eligible views on demand, even after Skip or Finish. The host supplies
+a close button even if the view fails to load. Leave space for it at the top right.
+The extension owns progress and decides which step to show. Disabled or removed
+extensions contribute no setup. Basic setup requires API 0.3.1 and `project-setup.v1`.
 
 ## Dashboard commands and session ordering (API 0.3.1 on main)
+
+Webviews with `commands.execute` can read installation flags with `workbenchCommands.readFeatureFlags` (`workbench.featureFlags.read`) and change them with `workbenchCommands.updateFeatureFlags` (`workbench.featureFlags.update`). Pass a nonempty subset of the booleans `notifications_enabled`, `machine_tokens_enabled`, `teams_enabled`, and `managed_extensions_enabled` to update. Both commands return the confirmed flags by default. Pass `{ includePending: true }` to the read command to preview changes being saved. Failed and unconfirmed writes are excluded from the preview. Subscribe to `viewDataEvents.featureFlagsChanged` (`view.feature-flags.changed`) to refresh the current project’s view after changes.
 
 Dashboard webviews with `commands.execute` can use public `workbenchCommands` refs: `newConversation`, `openToolSearch`, `retryProjectSetup`, and `recentResources`. Pass the ref's `id` to the host capability. Commands run in the webview's selected project; stale project invocations are rejected. Setup retry uses the existing project setup service and returns only after it finishes. `recentResources` returns the five most recently opened resources in the selected project with their explicit navigation targets. It uses this device’s saved navigation activity, preserves resource ownership, and uses live built-in metadata and last-seen extension presentation refreshed by the normal view lifecycle. Removed or unavailable resources are omitted. Subscribe to `viewDataEvents.recentResourcesChanged` to refresh while a view remains open. These are dashboard commands, not server-side extension commands or CLI actions. Publish the SDK and host before extensions adopt these additions.
 

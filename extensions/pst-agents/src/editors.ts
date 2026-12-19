@@ -8,19 +8,17 @@ import type {
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import {
-  configure,
-  identityUpdate,
-  localWorkspaces,
-  memoryApply,
-  ownedAgent,
-  reconciliationChoices,
-  runsReconcile,
-  selectedAgentId,
-} from "./commands";
-import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
-import { agentsPageReference } from "./navigation";
+  agentSettingsView,
+  agentSettingsPage as richSettingsPage,
+  settingsSections,
+  settingsTarget,
+} from "./agent-ui-views";
+import { configure, identityUpdate, memoryApply, ownedAgent, selectedAgentId } from "./commands";
+import { type MemoryOperation, readMemory } from "./memory";
+import { agentSetupPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { readRun, runKind } from "./runs";
+import { runView } from "./run-review";
+import { runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -37,7 +35,7 @@ function presentEditor(ctx: ExtensionContextBase, pageId: string, resource: Reso
   });
 }
 
-const settingsPageId = "agent-settings";
+const settingsPageId = "agent-configuration";
 const identityPageId = "agent-identity";
 const memoryPageId = "agent-memory";
 
@@ -47,32 +45,14 @@ const resourceId = (renderer: RendererContext) => z.string().parse(renderer.reso
 
 const settingsView = defineView({
   id: settingsPageId,
-  title: l10n("agents.settings", "Agent settings"),
+  title: l10n("agents.configuration", "Supervisor configuration"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
-      const workspaces = await localWorkspaces(ctx);
-      if (!workspaces.some(({ id }) => id === agent.workspaceId)) {
-        const current = await ctx.workspaces.get(agent.workspaceId);
-        workspaces.push({ id: agent.workspaceId, label: current?.name ?? "Workspace unavailable" });
-      }
       return {
-        params: [
-          { type: "text", name: "Name", id: "name", singleLine: true, defaultValue: agent.name },
-          { type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness },
-          {
-            type: "selection",
-            name: "Workspace",
-            description: "Choose from recent workspaces or enter a workspace ID or shorthand.",
-            id: "workspaceId",
-            options: workspaces.map(({ id, label }) => ({ id, name: label })),
-            defaultValue: agent.workspaceId,
-            allowCustomValues: true,
-            searchable: true,
-          },
-        ],
+        params: [{ type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness }],
       };
     },
     async onApply(ctx, { renderer, values }) {
@@ -89,7 +69,7 @@ const settingsView = defineView({
 
 const identityView = defineView({
   id: identityPageId,
-  title: l10n("agents.identity", "Identity (SOUL.md)"),
+  title: l10n("agents.identity", "Instructions"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -124,7 +104,7 @@ const reviewedRevision = "reviewedRevision";
 
 const memoryView = defineView({
   id: memoryPageId,
-  title: l10n("agents.memory", "Project memory (MEMORY.md)"),
+  title: l10n("agents.memory", "Memory"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -179,17 +159,7 @@ const memoryView = defineView({
         ];
       });
       return {
-        params: [
-          {
-            type: "readOnly",
-            id: "capacity",
-            name: "Saved characters",
-            value: `${(latest ?? memory).used} / ${memoryLimit}`,
-          },
-          ...review,
-          ...fields,
-          { type: "markdown", id: newEntry, name: "Add an entry", defaultValue: "" },
-        ],
+        params: [...review, ...fields, { type: "markdown", id: newEntry, name: "Add an entry", defaultValue: "" }],
       };
     },
     async onApply(ctx, { renderer, values }) {
@@ -230,55 +200,6 @@ const memoryView = defineView({
   },
 });
 
-const runView = defineView({
-  id: "run-reconciliation",
-  title: l10n("agents.runDetails", "Run details"),
-  body: {
-    kind: "controls",
-    async query(ctx, { renderer }) {
-      const run = await readRun(ctx.storage, resourceId(renderer));
-      await ownedAgent(ctx, run.agentId);
-      const canAbandon = run.submissionStarted === false;
-      const decision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
-      const uncertainMessage = canAbandon
-        ? "This wake was saved before it reached the session service."
-        : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
-      return {
-        readOnly: run.status !== "uncertain",
-        params: [
-          {
-            id: "admission",
-            type: "readOnly",
-            name: "Session creation",
-            value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
-          },
-          ...(run.status === "uncertain"
-            ? [
-                {
-                  id: "decision",
-                  type: "selection" as const,
-                  name: "Resolution",
-                  options: [{ id: decision.value, name: decision.label }],
-                  defaultValue: decision.value,
-                },
-              ]
-            : []),
-        ],
-      };
-    },
-    async onApply(ctx, { renderer, values }) {
-      commandValue(
-        await ctx.commands.execute(runsReconcile.ref, {
-          params: {
-            runId: resourceId(renderer),
-            decision: z.enum(["adopt", "abandon"]).parse(values.decision),
-          },
-        }),
-      );
-    },
-  },
-});
-
 const editorPage = (
   id: string,
   view: typeof settingsView | typeof identityView | typeof memoryView | typeof runView,
@@ -289,7 +210,7 @@ const editorPage = (
     title: view.title,
     path: id,
     mode: workbenchModes.project,
-    parent: agentsPageReference,
+    parent: agentSetupPageReference,
     resource: { kinds: [{ kind: "resource-kind", id: resourceKind }] },
     params: { revision: { type: "string" } },
     main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
@@ -316,9 +237,28 @@ const openEditor = (
     },
   });
 
-export const openSettings = openEditor("open-settings", settingsPage, "configRevision");
+export const openConfiguration = openEditor("open-configuration", settingsPage, "configRevision");
+export const openSettings = defineCommand({
+  id: "open-settings",
+  title: richSettingsPage.title,
+  params: {
+    agentId: agentParam,
+    section: params.select({
+      options: settingsSections.map(({ id, label }) => ({
+        value: id,
+        label: label.default ?? id,
+        localizedLabel: label,
+      })),
+    }),
+  },
+  async run(ctx, { agentId, section }) {
+    const agent = await ownedAgent(ctx, selectedAgentId(ctx, agentId));
+    const tab = section === "memory" || section === "routines" ? section : "instructions";
+    ctx.navigation.open({ ...settingsTarget(agentRef(ctx, agent), tab), region: "side", open: "pin" });
+  },
+});
 export const openIdentity = openEditor("open-identity", identityPage, "identityRevision");
 export const openMemory = openEditor("open-memory", memoryPage, "memoryRevision");
-export const editorCommands = [openSettings, openIdentity, openMemory];
-export const editorViews = [settingsView, identityView, memoryView, runView];
-export const editorPages = [settingsPage, identityPage, memoryPage, runPage];
+export const editorCommands = [openSettings, openConfiguration, openIdentity, openMemory];
+export const editorViews = [agentSettingsView, settingsView, identityView, memoryView, runView];
+export const editorPages = [richSettingsPage, settingsPage, identityPage, memoryPage, runPage];

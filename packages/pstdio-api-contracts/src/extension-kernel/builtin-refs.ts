@@ -1,3 +1,4 @@
+import type { FeatureFlags } from "../settings";
 import { commandRef } from "./refs";
 import { dockedWorkbenchRegions, type ResourceKindDefinition } from "./types/composition";
 import type { ContributionKind } from "./types/contribution-identity";
@@ -129,7 +130,7 @@ export const workbenchSlots = {
   /** App-wide settings available from every project. */
   globalSettings: hostRef("settings-panel", "global.settings"),
   projectSettings: hostRef("settings-panel", "project.settings"),
-  /** Custom controls shown in the owner's extension detail Settings tab. */
+  /** Custom controls in the owner's project-scoped Settings entry. */
   extensionSettings: hostRef("settings-panel", "extension.settings"),
   statusBarLeading: hostRef("status-bar-item", "status-bar.leading"),
   statusBarCenter: hostRef("status-bar-item", "status-bar.center"),
@@ -160,6 +161,14 @@ export const workbenchCommands = {
   revealWorkspaceEntry: commandRef<{ path: string }, void>({
     extensionId: "pstdio",
     id: "workbench.workspace.revealEntry",
+  }),
+  readFeatureFlags: commandRef<{ includePending?: boolean }, FeatureFlags>({
+    extensionId: "pstdio",
+    id: "workbench.featureFlags.read",
+  }),
+  updateFeatureFlags: commandRef<Partial<FeatureFlags>, FeatureFlags>({
+    extensionId: "pstdio",
+    id: "workbench.featureFlags.update",
   }),
   recentResources: commandRef<
     Record<string, never>,

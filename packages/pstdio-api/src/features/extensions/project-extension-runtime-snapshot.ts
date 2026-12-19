@@ -13,6 +13,7 @@ export type RuntimeInvalidationReason =
   | "source_reloaded"
   | "webviews_built"
   | "enablement_changed"
+  | "project_deleted"
   | "project_workspace_changed"
   | "runtime_refresh";
 

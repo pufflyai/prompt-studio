@@ -179,6 +179,7 @@ const schemas = {
   "navigation.open": z.object({ target: z.custom<NavigationTarget>(isNavigationTarget, "Invalid navigation target.") }),
   "page.params.update": z.object({ params: z.record(z.string(), pageParamValueSchema.nullable()) }),
   "placement.close": empty,
+  "placement.setUnsavedChanges": z.object({ unsaved: z.boolean() }).strict(),
   "notification.show": z.union([
     z.object({
       type: z.enum(["info", "success", "warning", "error"]),
@@ -250,10 +251,12 @@ const schemas = {
     z.object({ op: z.literal("readText"), mount: identifier, path: z.string() }),
     z.object({ op: z.literal("imageUrl"), mount: identifier, path: z.string() }),
   ]),
+  "commands.discover": z.strictObject({ contractId: z.string().min(1) }),
   "account.read": z.discriminatedUnion("op", [
     z.object({ op: z.literal("projectPrivacyStatus"), ...projectId }),
     z.strictObject({ op: z.literal("query"), query: accountQuery }),
     z.object({ op: z.literal("status") }),
+    z.strictObject({ op: z.literal("deployment") }),
     z.object({ op: z.literal("loginStatus"), id: identifier }),
     z.object({ op: z.literal("devices") }),
     z.strictObject({
@@ -273,6 +276,10 @@ const schemas = {
     }),
     z.object({ op: z.literal("cancelLogin"), id: identifier }),
     z.object({ op: z.literal("logout") }),
+    z.strictObject({
+      op: z.literal("selectDeployment"),
+      selection: z.strictObject({ deploymentOrigin: z.url().nullable(), confirmed: z.boolean().optional() }),
+    }),
     z.strictObject({
       op: z.literal("writeTeamMembership"),
       request: teamMembershipWriteSchema,

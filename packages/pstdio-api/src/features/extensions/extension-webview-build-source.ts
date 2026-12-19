@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { isPreparationHost } from "pstdio-extensions";
+import { workspaceExtensions } from "pstdio-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import { collectLocalCssInputs } from "./extension-webview-css-inputs";
 import { hashWebviewDependencyInputs } from "./webview-dependency-inputs";
@@ -91,7 +92,12 @@ const hasUsableNodeModules = (nodeModulesPath: string, dependencyNames: string[]
 const candidateSourceRoots = (installName: string, packageName: string) => {
   const names = [...new Set([installName, packageName])];
   const repoRoots = [process.cwd(), resolve(import.meta.dirname, "../../../../../")];
-  return repoRoots.flatMap((root) => names.map((name) => join(root, "extensions", name)));
+  const roots = repoRoots.flatMap((root) => names.map((name) => join(root, "extensions", name)));
+  // A copied source-mode default can have a different directory in the host checkout.
+  const root = resolve(import.meta.dirname, "../../../../../");
+  const entry = workspaceExtensions(root).find((entry) => entry.name === packageName);
+  if (entry) roots.push(join(root, entry.dir));
+  return roots;
 };
 
 const packageNameMatches = (packagePath: string, packageName: string) => {

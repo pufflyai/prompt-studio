@@ -67,7 +67,34 @@ if (process.platform !== "darwin") {
   );
 }
 
+const notifications: PromptStudioDesktopApi["notifications"] = {
+  read: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationRead),
+  save: (settings, previous) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSave, settings, previous),
+  test: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationTest),
+  submit: async (signal, visible) => {
+    const key = await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSubmit, signal);
+    if (key) await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationDecision, key, visible());
+  },
+  onUnavailable: (listener) => {
+    const changed = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationUnavailable, changed);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationUnavailable, changed);
+  },
+  activate: (token) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationActivate, token),
+  onChange: (listener) => {
+    const changed = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationChange, changed);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationChange, changed);
+  },
+  onOpen: (listener) => {
+    const open = (_: Electron.IpcRendererEvent, ...args: Parameters<typeof listener>) => listener(...args);
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationOpen, open);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationOpen, open);
+  },
+};
+
 const desktopApi: PromptStudioDesktopApi = Object.freeze({
+  notifications,
   saveFile: (input: Parameters<PromptStudioDesktopApi["saveFile"]>[0]) =>
     ipcRenderer.invoke(DESKTOP_CHANNELS.saveFile, input),
   cancelQuit: () => ipcRenderer.invoke(DESKTOP_CHANNELS.cancelQuit),
@@ -101,6 +128,9 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   retryRuntime: () => ipcRenderer.invoke(DESKTOP_CHANNELS.retryRuntime),
   openLogs: () => ipcRenderer.invoke(DESKTOP_CHANNELS.openLogs),
   revealInFinder: (path: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.revealInFinder, path),
+  chooseFolder: (input?: Parameters<PromptStudioDesktopApi["chooseFolder"]>[0]) =>
+    ipcRenderer.invoke(DESKTOP_CHANNELS.chooseFolder, input),
+  exportDiagnostics: () => ipcRenderer.invoke(DESKTOP_CHANNELS.exportDiagnostics),
   copyDiagnostics: () => ipcRenderer.invoke(DESKTOP_CHANNELS.copyDiagnostics),
   checkForUpdates: () => ipcRenderer.invoke(DESKTOP_CHANNELS.checkForUpdates),
   restartToInstallUpdate: () => ipcRenderer.invoke(DESKTOP_CHANNELS.restartToInstallUpdate),
@@ -116,6 +146,14 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   setUpdateChannel: (channel: UpdateChannel) => ipcRenderer.invoke(DESKTOP_CHANNELS.setUpdateChannel, channel),
   quitApp: () => ipcRenderer.invoke(DESKTOP_CHANNELS.quitApp),
   openWindow: (launch: DesktopWindowLaunch) => ipcRenderer.invoke(DESKTOP_CHANNELS.openWindow, launch),
+  takeResourceLink: () => ipcRenderer.invoke(DESKTOP_CHANNELS.takeResourceLink),
+  onResourceLink: (listener: () => void) => {
+    const receive = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.resourceLink, receive);
+    return () => {
+      ipcRenderer.removeListener(DESKTOP_CHANNELS.resourceLink, receive);
+    };
+  },
   takeWindowLaunch: () => ipcRenderer.invoke(DESKTOP_CHANNELS.takeWindowLaunch),
   confirmProjectWindow: () => ipcRenderer.invoke(DESKTOP_CHANNELS.confirmProjectWindow),
   getWorkbenchState: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getWorkbenchState),

@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -175,6 +176,102 @@ test("switch-off racing a guarded admission rolls it back and existing receipts 
     expect((await f.app.deps.sessionService.get(saved.sessionId))?.params_json).toEqual({ planning: true });
   } finally {
     resumeAdmission.resolve();
+    await f.app.close();
+  }
+});
+
+test("admission atomically checks every owned record and recovers receipts before stale guards", async () => {
+  const f = await fixture();
+  const storage = await f.app.deps.extensionStorageService.open({
+    owner: { workbenchId: f.project.id, extensionId: f.scope.extensionId },
+  });
+  const save = async (recordId: string, enabled: boolean) => {
+    await storage.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId, replace: { enabled } }] });
+    const record = await storage.records.read(recordId);
+    return { recordId, revision: record.revision };
+  };
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const loadWorkspace = f.app.deps.workspaceService.get;
+  try {
+    const agent = await save("agent", true);
+    const routine = await save("routine", true);
+    const lookup = spyOn(f.app.deps.workspaceService, "get").mockImplementationOnce(async (id) => {
+      held.resolve();
+      await release.promise;
+      return loadWorkspace(id);
+    });
+    const input = { ...f.request, precondition: agent, preconditions: [routine] };
+    const pending = f.api.submissions.submit(input);
+    await held.promise;
+    await save("routine", false);
+    release.resolve();
+    await expectRejection(pending).toThrow("saved state changed");
+    lookup.mockRestore();
+    expect(await f.api.submissions.get({ key: input.key })).toBeNull();
+    expect(await f.app.deps.sessionService.list(f.project.id)).toHaveLength(0);
+    expect(f.starts()).toBe(0);
+    const accepted = await f.api.submissions.submit({ ...input, preconditions: [await save("routine", true)] });
+    await save("agent", false);
+    await save("routine", false);
+    expect(await f.api.submissions.submit(input)).toMatchObject({ requestId: accepted.requestId });
+    await settled(f, accepted.sessionId);
+    expect(f.starts()).toBe(1);
+    const guards = [await save("agent", true), await save("routine", true)];
+    await save("routine", false);
+    const previousSession = await f.app.deps.sessionService.update(accepted.sessionId, {
+      params_json: { retiredOption: true },
+    });
+    const continuation = {
+      key: "continuation",
+      target: { kind: "existing" as const, sessionId: accepted.sessionId },
+      prompt: "Next task",
+      preconditions: guards,
+    };
+    await expectRejection(f.api.submissions.submit(continuation)).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(accepted.sessionId)).toEqual(previousSession!);
+    expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(accepted.sessionId)).toHaveLength(0);
+    expect(await f.api.submissions.get({ key: "continuation" })).toBeNull();
+    expect(f.starts()).toBe(1);
+
+    await f.api.submissions.submit({ ...continuation, preconditions: [guards[0]!, await save("routine", true)] });
+    await settled(f, accepted.sessionId);
+    expect((await f.app.deps.sessionService.get(accepted.sessionId))?.params_json).toEqual({});
+  } finally {
+    release.resolve();
+    await f.app.close();
+  }
+});
+
+test("submission guards cannot read another extension and reject missing, deleted or unbounded records", async () => {
+  const f = await fixture();
+  const open = (extensionId: string) =>
+    f.app.deps.extensionStorageService.open({
+      owner: { workbenchId: f.project.id, extensionId },
+    });
+  try {
+    const foreign = await open("pstdio.foreign");
+    await foreign.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: "foreign", replace: {} }] });
+    const record = await foreign.records.read("foreign");
+    const guard = { recordId: record.recordId, revision: record.revision };
+    await expectRejection(f.api.submissions.submit({ ...f.request, preconditions: [guard] })).toThrow(
+      "saved state changed",
+    );
+    const own = await open(f.scope.extensionId);
+    await own.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: "deleted", replace: {} }] });
+    await own.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: "deleted", deleted: true }] });
+    const deleted = await own.records.read("deleted");
+    await expectRejection(
+      f.api.submissions.submit({
+        ...f.request,
+        preconditions: [{ recordId: deleted.recordId, revision: deleted.revision }],
+      }),
+    ).toThrow("saved state changed");
+    await expectRejection(f.api.submissions.submit({ ...f.request, preconditions: [] })).toThrow();
+    await expectRejection(f.api.submissions.submit({ ...f.request, preconditions: Array(33).fill(guard) })).toThrow();
+    expect(await f.api.submissions.get({ key: f.request.key })).toBeNull();
+    expect(f.starts()).toBe(0);
+  } finally {
     await f.app.close();
   }
 });
@@ -540,6 +637,7 @@ test("a keyed continuation queues without answering an active host question", as
     title: "Waiting",
     agent: testHarnessId("receipts"),
     status: "awaiting_input",
+    params_json: { retiredOption: true },
   });
   const owner = f.app.deps.sessionService.store.create(session.id, {
     onApprovalRequest: () => {},
@@ -555,9 +653,14 @@ test("a keyed continuation queues without answering an active host question", as
       target: { kind: "existing" as const, sessionId: session.id },
       prompt: "Another task",
     };
+    await expectRejection(
+      f.api.submissions.submit({ ...request, precondition: { recordId: "missing", revision: "stale" } }),
+    ).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(session.id)).toEqual(session);
     const result = await f.api.submissions.submit(request).catch((error) => error);
     expect(owner.questionService.hasPending()).toBe(true);
     expect(result).toMatchObject({ sessionId: session.id, status: "queued" });
+    expect((await f.app.deps.sessionService.get(session.id))?.params_json).toEqual({});
     expect(await f.api.submissions.submit(request)).toMatchObject({ requestId: result.requestId, status: "queued" });
     expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
   } finally {
@@ -724,6 +827,50 @@ test("Stop after a dispatch claim prevents the provider from starting", async ()
     release.resolve();
     gate.mockRestore();
     retirement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("an exact prerelease retry recovers an existing receipt without admitting new work", async () => {
+  const f = await fixture();
+  try {
+    const { sessionService, sessionQueueEntriesService: queue } = f.app.deps;
+    const { key, prompt, target } = f.request;
+    const request = {
+      key,
+      prompt,
+      target: {
+        harness: target.harness,
+        instructions: "Approved",
+        kind: target.kind,
+        title: target.title,
+        workspaceId: target.workspaceId,
+      },
+    };
+    const session = await sessionService.createQueuedWithEntry({
+      project_id: f.project.id,
+      title: target.title,
+      agent: target.harness.harnessId,
+      request_kind: "start",
+      prompt,
+      sender_json: { type: "user", id: "owner", name: "Owner" },
+      submission: {
+        project_id: f.project.id,
+        owner_id: "local",
+        extension_id: f.scope.extensionId,
+        device_id: f.app.deps.workspaceCapacityService.deviceId,
+        key,
+        fingerprint: createHash("sha256").update(JSON.stringify(request)).digest("hex"),
+      },
+    });
+    const [entry] = await queue.listPendingBySession(session.id);
+    await queue.removePending(entry.queue_position);
+    expect(await f.api.submissions.submit(request)).toMatchObject({ sessionId: session.id, status: "cancelled" });
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("idempotency_conflict");
+    await expectRejection(f.api.submissions.submit({ ...request, key: "fresh" })).toThrow("workspace");
+    expect(await f.api.submissions.get({ key: "fresh" })).toBeNull();
+    expect(f.starts()).toBe(0);
+  } finally {
     await f.app.close();
   }
 });

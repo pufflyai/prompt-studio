@@ -20,6 +20,7 @@ export default defineExtension({
     ko: packageAsset("./l10n/ko.json", import.meta.url),
     "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
+    sv: packageAsset("./l10n/sv.json", import.meta.url),
   },
   views: [setup],
   commands: Object.values(commands),
@@ -32,7 +33,6 @@ export default defineExtension({
         default: false,
         title: l10n("onboarding.dontShow", "Don’t show onboarding"),
       },
-      choices: { type: "object", scope: "device", default: { completed: false, harnesses: null, workAreas: null } },
     },
   },
 });

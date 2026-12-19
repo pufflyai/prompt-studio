@@ -13,6 +13,7 @@ import { createLocalSession, SessionCreateRefused } from "./create-local-session
 import { recoverDispatchSender } from "./recover-dispatch-sender";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
+import { steerSubmission } from "./submission-steering";
 import { submittedRequestId } from "./submitted-message-identity";
 
 const runSchema = z
@@ -34,6 +35,7 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          // Preserve the fingerprint of an admitted prerelease request during recovery.
           instructions: z
             .string()
             .min(1)
@@ -54,11 +56,22 @@ const inputSchema = z
         })
         .strict(),
       z
-        .object({ kind: z.literal("existing"), sessionId: z.string().min(1), expectedRun: runSchema.optional() })
+        .object({
+          kind: z.literal("existing"),
+          sessionId: z.string().min(1),
+          expectedRun: runSchema.optional(),
+          steer: z.boolean().optional(),
+          steerIfRequestId: z.string().min(1).max(256).optional(),
+        })
         .strict(),
     ]),
     prompt: z.string().min(1).max(2_000_000),
     precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
+    preconditions: z
+      .array(z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }))
+      .min(1)
+      .max(32)
+      .optional(),
     attachments: z
       .array(z.object({ file_id: z.string().min(1) }).strict())
       .max(100)
@@ -143,6 +156,26 @@ export const createSessionSubmissionsApi = (
     if (recovered.status === "queued") scheduleAdmittedSessionDispatch(deps);
     return recovered;
   };
+  /** Join the running request when asked and possible; otherwise queue a follow-up. */
+  const admitExisting = async (
+    target: Extract<SessionSubmissionInput["target"], { kind: "existing" }>,
+    input: Pick<SessionSubmissionInput, "prompt" | "attachments">,
+    submission: Parameters<typeof steerSubmission>[3],
+  ) => {
+    const session = await read(() => access.requireProjectSession(target.sessionId));
+    const steered =
+      (target.steer || target.steerIfRequestId) &&
+      !target.expectedRun &&
+      (await steerSubmission(deps, session, input, submission, scope.workbenchOrigin, target.steerIfRequestId));
+    if (!steered)
+      await sendSessionFollowUp(
+        deps,
+        session,
+        { prompt: input.prompt, attachments: input.attachments, source: { type: "user" } },
+        { signal: scope.signal, submission, expectedRun: target.expectedRun, workbenchOrigin: scope.workbenchOrigin },
+      );
+    scheduleAdmittedSessionDispatch(deps);
+  };
   const get = async ({ key }: { key: string }) => {
     z.string().min(1).max(256).parse(key);
     const owner = await identity(key);
@@ -153,14 +186,18 @@ export const createSessionSubmissionsApi = (
     get,
     submit: async (raw: SessionSubmissionInput) =>
       withAdmissionLock(async () => {
-        const { precondition, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
+        const { precondition, preconditions, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
         const fingerprint = createHash("sha256")
           .update(JSON.stringify(canonical(input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
-        const submission = { ...owner, fingerprint, precondition };
+        if (input.target.kind === "new" && "instructions" in input.target && input.target.instructions !== undefined)
+          throw new SessionCreateRefused(
+            "Place AGENTS.md in an extension-owned workspace and submit its workspace ID.",
+          );
+        const submission = { ...owner, fingerprint, precondition, preconditions };
         const target = input.target;
         if (target.kind === "new") {
           const workspace = await read(() => access.requireProjectWorkspace(target.workspaceId));
@@ -180,28 +217,10 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            {
-              kind: "extension",
-              signal: scope.signal,
-              submission,
-              instructions: target.instructions,
-              workbenchOrigin: () => scope.workbenchOrigin,
-            },
+            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
           );
         } else {
-          const session = await read(() => access.requireProjectSession(target.sessionId));
-          await sendSessionFollowUp(
-            deps,
-            session,
-            { prompt: input.prompt, attachments: input.attachments, source: { type: "user" } },
-            {
-              signal: scope.signal,
-              submission,
-              expectedRun: target.expectedRun,
-              workbenchOrigin: scope.workbenchOrigin,
-            },
-          );
-          scheduleAdmittedSessionDispatch(deps);
+          await admitExisting(target, input, submission);
         }
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");

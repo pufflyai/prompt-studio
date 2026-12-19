@@ -41,7 +41,6 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
         settings: {
           get: async () => true,
           all: async () => ({
-            "automation.maxInProgress": 2,
             "workflow.statuses": {
               completedStatusIds: ["done"],
               blockedStatusIds: ["blocked"],

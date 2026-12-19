@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type Delivery,
+  type DeliveryAuthorization,
   type DeliveryJournal,
   type DeliveryTransport,
   dispatchDelivery,
@@ -36,7 +37,10 @@ const fixture = () => {
       return true;
     },
   };
-  const attempt = (post: DeliveryTransport["post"], authorize = async () => true) =>
+  const attempt = (
+    post: DeliveryTransport["post"],
+    authorize: () => Promise<DeliveryAuthorization> = async () => true,
+  ) =>
     dispatchDelivery({
       id: current.id,
       journal,
@@ -54,7 +58,7 @@ describe("outbound delivery journal", () => {
     let posts = 0;
     const post: DeliveryTransport["post"] = async (input) => {
       expect(writes).toEqual(["sending"]);
-      expect(input).toEqual({ target, text: "Hi" });
+      expect(input).toEqual({ target, text: "Hi", independent: true, authorize: expect.any(Function) });
       posts++;
       return { kind: "delivered", messageId: "1710000000.000001" };
     };
@@ -91,6 +95,53 @@ describe("outbound delivery journal", () => {
     expect(await journal.read("delivery-1")).toMatchObject({ status: "uncertain", attempts: 1 });
   });
 
+  test("a worker's own sending delivery whose outcome failed to save becomes uncertain without another post", async () => {
+    const { journal } = fixture();
+    let failSave = true;
+    const failing: DeliveryJournal = {
+      read: journal.read,
+      async save(previous, next) {
+        if (next.status === "delivered" && failSave) {
+          failSave = false;
+          throw new Error("storage unavailable");
+        }
+        return journal.save(previous, next);
+      },
+    };
+    let posts = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const post: DeliveryTransport["post"] = async () => {
+      posts++;
+      await held;
+      return { kind: "delivered", messageId: "1710000000.000001" };
+    };
+    const attempt = () =>
+      dispatchDelivery({
+        id: "delivery-1",
+        journal: failing,
+        transport: { post },
+        authorize: async () => true,
+        loadText: async () => "Hi",
+        workerId: "run-1",
+        now: () => 1,
+      });
+
+    const first = attempt();
+    while (posts === 0) await Bun.sleep(1);
+    // The attempt in progress keeps its claim.
+    expect(await attempt()).toMatchObject({ status: "sending" });
+    release();
+    await expect(first).rejects.toThrow("storage unavailable");
+    expect(await journal.read("delivery-1")).toMatchObject({ status: "sending", workerId: "run-1" });
+
+    expect(await attempt()).toMatchObject({ status: "uncertain", error: "delivery_uncertain", attempts: 1 });
+    expect(await attempt()).toMatchObject({ status: "uncertain" });
+    expect(posts).toBe(1);
+  });
+
   test("revoked authority after the durable claim prevents any external call", async () => {
     const { attempt, journal } = fixture();
     let checks = 0;
@@ -118,4 +169,40 @@ describe("outbound delivery journal", () => {
     });
     expect(posts).toBe(1);
   });
+});
+
+test("an unavailable receipt before or after a claim keeps the delivery queued", async () => {
+  const { attempt, writes } = fixture();
+  let posts = 0;
+  const post: DeliveryTransport["post"] = async () => {
+    posts++;
+    return { kind: "delivered", messageId: "1710000000.000001" };
+  };
+  expect(await attempt(post, async () => "pending")).toMatchObject({ status: "queued", attempts: 0 });
+  let checks = 0;
+  expect(await attempt(post, async () => (++checks === 1 ? true : "pending"))).toMatchObject({
+    status: "queued",
+    attempts: 0,
+  });
+  expect(posts).toBe(0);
+  expect(writes).toEqual(["sending", "queued"]);
+  expect(await attempt(post)).toMatchObject({ status: "delivered", attempts: 1 });
+  expect(posts).toBe(1);
+});
+
+test.each(["append", "stop"] as const)("a timestamp cannot confirm an uncertain stream %s", async (streamAction) => {
+  const { journal } = fixture();
+  const previous = (await journal.read("delivery-1"))!;
+  const messageId = "1710000000.000001";
+  await journal.save(previous, {
+    ...previous,
+    revision: 2,
+    status: "uncertain",
+    streamAction,
+    expectedReceipt: messageId,
+  });
+  await expect(resolveDelivery(journal, "delivery-1", 2, { kind: "confirm", messageId })).rejects.toThrow(
+    "only confirms the start",
+  );
+  expect(await resolveDelivery(journal, "delivery-1", 2, { kind: "abandon" })).toMatchObject({ status: "abandoned" });
 });

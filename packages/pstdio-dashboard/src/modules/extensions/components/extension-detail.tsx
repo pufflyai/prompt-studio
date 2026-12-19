@@ -1,12 +1,7 @@
-import { Flex, HStack, Icon, Stack, Tabs, Text } from "@chakra-ui/react";
-import type {
-  ExtensionDiagnostic,
-  ExtensionSettingValueRecord,
-  ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
-} from "@pstdio/sdk/api";
-import { AlertMessage, Switch } from "@pstdio/ui";
-import { Blocks, SlidersHorizontal, Timer } from "lucide-react";
+import { Button, Flex, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
+import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
+import { AlertMessage } from "@pstdio/ui";
+import { Blocks, SlidersHorizontal } from "lucide-react";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,33 +10,26 @@ import { PageContentLayout } from "@/shared/components/page-content-layout";
 import { createExtensionStringResolver } from "@/shared/extensions/extension-localization";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchCore } from "@/workbench/public/index";
-import type { ExecuteOptionCommand } from "@/workbench/public/react";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
+import { ExtensionConnectionsCard } from "./extension-connections-card";
 import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
 import { ExtensionDetailHealth } from "./extension-detail-health";
 import { ExtensionExportSection } from "./extension-export-section";
 import { ExtensionHealthPopover } from "./extension-health-popover";
-import { ExtensionHostAccess, hasExtensionHostAccess } from "./extension-host-access";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
 import { ExtensionManagementNotice } from "./extension-management-notice";
-import { ExtensionPackMembers } from "./extension-pack-members";
-import { ExtensionSettingsForm } from "./extension-settings-form";
-import { settingsToParams } from "./extension-settings-params";
 
 export interface ExtensionDetailProps {
   projectId?: string;
   workbench?: WorkbenchCore;
-  extension: ProjectExtensionInstance & { extensionPack?: readonly string[] };
+  extension: ProjectExtensionInstance;
   metadata: DashboardExtensionMetadata | undefined;
-  hasStaleEnvironmentGrant?: boolean;
-  automations: WorkbenchExtensionAutomationRecord[];
   diagnostics: ExtensionDiagnostic[];
   unavailableHarnesses?: AgentInfo[];
-  settings: ExtensionSettingValueRecord[];
-  settingsViews?: ReactNode;
+  onConfigure?: () => void;
   actionFeedback?: ReactNode;
   upgradeAction?: ExtensionActionState;
   onDismissUpgrade?: (action: ExtensionActionState) => void;
@@ -55,28 +43,45 @@ export interface ExtensionDetailProps {
   uninstalling?: boolean;
   exporting?: boolean;
   onExport?: () => void;
-  togglingAutomation?: boolean;
   onToggle: (enabled: boolean) => void;
-  onToggleAutomation: (automation: WorkbenchExtensionAutomationRecord, enabled: boolean) => void;
-  /** Runs the commands that load a setting's choices. */
-  executeOptionCommand: ExecuteOptionCommand;
-  /** `undefined` removes the saved value. */
-  onChangeSetting: (key: string, value: unknown) => void;
   onReload: () => void;
   onUpgrade: () => void;
   onUninstall: () => void;
 }
+
+const InstalledSource = ({ extension }: { extension: ProjectExtensionInstance }) => {
+  const { t } = useTranslation("projects");
+  return (
+    <Stack gap="3xs">
+      {extension.gitSource && (
+        <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+          GitHub · {extension.gitSource.url} · {extension.gitSource.path} · {extension.gitSource.commit}
+        </Text>
+      )}
+      <Text textStyle="label/XS" color="fg.subtle">
+        {t("projectSettings.extensionsPanel.detail.sourcePath")}
+      </Text>
+      <Text
+        textStyle="label/XS"
+        fontFamily="mono"
+        color="fg.muted"
+        wordBreak="break-all"
+        data-testid="extension-detail-source-path"
+      >
+        {extension.sourcePath}
+      </Text>
+    </Stack>
+  );
+};
 
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
     extension,
     projectId,
     metadata,
-    automations,
     diagnostics,
     unavailableHarnesses = [],
-    settings,
-    settingsViews,
+    onConfigure,
     actionFeedback,
     upgradeAction,
     onDismissUpgrade,
@@ -88,11 +93,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
     sourceChanging,
     upgrading,
     uninstalling,
-    togglingAutomation,
     onToggle,
-    onToggleAutomation,
-    executeOptionCommand,
-    onChangeSetting,
     onReload,
     onUpgrade,
     onUninstall,
@@ -104,21 +105,15 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const failed = extension.status === "error";
   // Changed source on disk is adopted by reloading it. Upgrade is only for sources a release replaces.
   const showReload = !extension.canUpgrade && extension.updateAvailable;
-  const hasErrorDiagnostics = diagnostics.some((diagnostic) => diagnostic.severity === "error");
-  const hasSettings = settingsToParams(settings, {}, resolveString).length > 0;
-  const hostAccess = {
-    projectId,
-    extensionId: extension.extensionId,
-    connections: metadata?.connections ?? [],
-    showEnvironment: Boolean(extension.processEnvironment?.length || props.hasStaleEnvironmentGrant),
-  };
-  const hasHostAccess = hasExtensionHostAccess(hostAccess);
-  const hasSettingsContent = hasSettings || Boolean(settingsViews) || hasHostAccess || automations.length > 0;
-  const [tab, setTab] = useState("settings");
+  const issues = failed ? diagnostics.filter((issue) => issue.metadata?.liveSourcePath) : diagnostics;
+  const hasErrorDiagnostics = issues.some((diagnostic) => diagnostic.severity === "error");
+  const connections = metadata?.connections ?? [];
+  const hasConnections = projectId && connections.length > 0;
+  const [tab, setTab] = useState("management");
 
   return (
     <Tabs.Root
-      value={hasSettingsContent ? tab : "contributions"}
+      value={hasConnections ? tab : "contributions"}
       onValueChange={({ value }) => setTab(value)}
       size="sm"
       tray
@@ -163,6 +158,12 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                     onUpgrade={onUpgrade}
                   />
                 )}
+                {onConfigure && !failed && extension.enabled && (
+                  <Button size="2xs" variant="outline" onClick={onConfigure} disabled={changingSource}>
+                    <SlidersHorizontal size={12} />
+                    {t("projectSettings.extensionsPanel.detail.configure")}
+                  </Button>
+                )}
                 <ExtensionDetailControls
                   extension={extension}
                   upgradeAction={upgradeAction}
@@ -198,32 +199,19 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                 </Text>
               )}
 
-              <Stack gap="3xs">
-                <Text textStyle="label/XS" color="fg.subtle">
-                  {t("projectSettings.extensionsPanel.detail.sourcePath")}
-                </Text>
-                <Text
-                  textStyle="label/XS"
-                  fontFamily="mono"
-                  color="fg.muted"
-                  wordBreak="break-all"
-                  data-testid="extension-detail-source-path"
-                >
-                  {extension.sourcePath}
-                </Text>
-              </Stack>
+              <InstalledSource extension={extension} />
 
               {failed && (
                 <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />
               )}
 
-              {!failed && diagnostics.length > 0 && (
+              {issues.length > 0 && (
                 <AlertMessage
                   status={hasErrorDiagnostics ? "error" : "warning"}
-                  title={t("projectSettings.extensionsPanel.health.issues", { count: diagnostics.length })}
+                  title={t("projectSettings.extensionsPanel.health.issues", { count: issues.length })}
                   data-testid="extension-detail-issues"
                 >
-                  {diagnostics.slice(0, 4).map((diagnostic, index) => (
+                  {issues.slice(0, 4).map((diagnostic, index) => (
                     <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS">
                       {diagnostic.code}: {diagnostic.message}
                     </Text>
@@ -232,10 +220,10 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               )}
             </Stack>
             <Tabs.List>
-              {hasSettingsContent && (
-                <Tabs.Trigger value="settings">
+              {hasConnections && (
+                <Tabs.Trigger value="management">
                   <SlidersHorizontal size={14} />
-                  {t("projectSettings.extensionsPanel.detail.tabs.settings")}
+                  {t("projectSettings.extensionsPanel.detail.tabs.management")}
                 </Tabs.Trigger>
               )}
               <Tabs.Trigger value="contributions" onClick={() => setTab("contributions")}>
@@ -247,73 +235,21 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
         }
       >
         <Stack gap="lg">
-          {hasSettingsContent && (
-            <Tabs.Content value="settings">
+          {hasConnections && (
+            <Tabs.Content value="management">
               <Stack gap="lg" paddingX="lg">
-                {hasSettings ? (
-                  <ExtensionSettingsForm
-                    resolveString={resolveString}
-                    settings={settings}
-                    executeOptionCommand={executeOptionCommand}
-                    onChangeSetting={onChangeSetting}
-                  />
-                ) : null}
-                {settingsViews}
-
-                {hasHostAccess ? <ExtensionHostAccess {...hostAccess} /> : null}
-
-                {automations.length > 0 && (
-                  <Stack gap="2xs">
-                    <HStack gap="2xs">
-                      <Icon boxSize="3" color="fg.subtle">
-                        <Timer />
-                      </Icon>
-                      <Text
-                        textStyle="label/XS/medium"
-                        color="fg.subtle"
-                        textTransform="uppercase"
-                        letterSpacing="0.06em"
-                      >
-                        {t("projectSettings.extensionsPanel.automations.title")}
-                      </Text>
-                    </HStack>
-                    {automations.map((automation) => (
-                      <HStack key={automation.id} gap="md" minH="7" data-testid="extension-automation-row">
-                        <Stack gap="0" flex="1" minW="0">
-                          <Text textStyle="label/S/regular" truncate>
-                            {resolveString(automation.title, automation.extensionId)}
-                          </Text>
-                          <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle" truncate>
-                            {automation.commandId} ·{" "}
-                            {t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron })}
-                          </Text>
-                        </Stack>
-                        <Switch
-                          size="sm"
-                          checked={automation.enabled}
-                          disabled={togglingAutomation || changingSource}
-                          onCheckedChange={(details) => onToggleAutomation(automation, details.checked)}
-                          aria-label={t("projectSettings.extensionsPanel.automations.toggleAriaLabel", {
-                            name: resolveString(automation.title, automation.extensionId),
-                          })}
-                        />
-                      </HStack>
-                    ))}
-                  </Stack>
-                )}
+                <ExtensionConnectionsCard projectId={projectId} definitions={connections} />
               </Stack>
             </Tabs.Content>
           )}
 
           <Tabs.Content value="contributions">
             <Stack paddingX="lg">
-              <ExtensionPackMembers members={extension.extensionPack} />
               <ExtensionContributions
                 resolveString={resolveString}
                 workbench={props.workbench}
                 metadata={metadata}
                 extensionId={extension.extensionId}
-                automations={automations}
               />
             </Stack>
           </Tabs.Content>

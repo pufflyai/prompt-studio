@@ -4,6 +4,48 @@ import { readDeviceAutomation } from "../device-automations";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "../extension-automations";
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
 
+// Read the same project-scoped record as ctx.storage.records.id(key). An extension can
+// bind a maintenance command to its own device, never another extension's records.
+const recordOwner = async (deps: ScheduleAdmissionDeps, projectId: string, extensionId: string, key: string) => {
+  const { records } = await deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId } });
+  const record = await records.read(deps.extensionStorageService.recordId("project", projectId, key));
+  if (record.deleted) return false;
+  if (!record.exists) return undefined;
+  const value = record.value;
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "deviceId" in value &&
+    value.deviceId === (await deps.environmentService.get()).environmentId
+  );
+};
+
+// Discovery failure must not disarm other, assigned jobs.
+const confirmedLocal = async (deps: ScheduleAdmissionDeps, projectId: string) => {
+  try {
+    return (await deps.accountService.projectSyncStatus(projectId)).state === "local";
+  } catch {
+    return false;
+  }
+};
+
+const canRunUnassigned = async (
+  deps: ScheduleAdmissionDeps,
+  projectId: string,
+  schedule: RuntimeScheduleRecord,
+  phase: "register" | "dispatch",
+) => {
+  if (schedule.deviceRecordKey) {
+    // Setup can create the record after startup. Arm only the timer here and
+    // check ownership at both dispatch boundaries, including after a sync import.
+    if (phase === "register") return true;
+    const owns = await recordOwner(deps, projectId, schedule.extensionId, schedule.deviceRecordKey);
+    if (owns !== undefined) return owns;
+  }
+  // Legacy profiles can still run locally without a singleton record.
+  return confirmedLocal(deps, projectId);
+};
+
 export const createScheduleAdmission = async (
   deps: ScheduleAdmissionDeps,
   projectId: string,
@@ -11,16 +53,15 @@ export const createScheduleAdmission = async (
 ) => {
   const preferences = await deps.extensionAutomationPreferencesService.list(projectId);
   const instanceIds = instanceIdsByExtensionId(snapshot.enabledSources);
-  return async (schedule: RuntimeScheduleRecord) => {
-    const definition = await readDeviceAutomation(deps, projectId, schedule.id);
+  return async (schedule: RuntimeScheduleRecord, phase: "register" | "dispatch" = "dispatch") => {
+    const definition = await readDeviceAutomation(deps, projectId, schedule.id, snapshot);
     if (definition) {
       if (!definition.enabled || definition.deviceId !== (await deps.environmentService.get()).environmentId)
         return null;
-      return { definition, workspaceId: schedule.workspaceId };
+      return { definition, workspaceId: schedule.workspaceId, skipCatchup: true };
     }
-    // First download and account discovery must not turn an unassigned copy into a local job.
-    if ((await deps.accountService.projectSyncStatus(projectId)).state !== "local") return null;
     if (!isAutomationEnabled(schedule, instanceIds.get(schedule.extensionId), preferences)) return null;
-    return { definition: null, workspaceId: schedule.workspaceId };
+    if (!(await canRunUnassigned(deps, projectId, schedule, phase))) return null;
+    return { definition: null, workspaceId: schedule.workspaceId, skipCatchup: Boolean(schedule.deviceRecordKey) };
   };
 };

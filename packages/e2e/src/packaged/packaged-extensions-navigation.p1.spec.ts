@@ -1,10 +1,9 @@
-import { type ChildProcess, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
@@ -45,17 +44,11 @@ const createRepository = (root: string) => {
     writeFileSync(${JSON.stringify(join(root, "fixture-entry-imported"))}, "");
     export default ${JSON.stringify({ commands }).replaceAll('"() => null"', "() => null")};`,
   );
-  for (const args of [
-    ["init", "-q"],
-    ["add", "."],
-    ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "Fixture"],
-  ]) {
-    const result = spawnSync("git", args, { cwd: repo });
-    expect(result.status, result.stderr.toString()).toBe(0);
-  }
   return repo;
 };
 
+const longId = `acme.${"extension-".repeat(40)}tools`;
+const longName = `Example ${"long extension name ".repeat(9)}tools`;
 const startPreviewRegistry = async (repo: string, root: string) => {
   const path = await runPackagedAsync(["extensions", "pack", join(repo, "tool"), "--out-dir", root], root, {
     PSTDIO_HOME: root,
@@ -83,7 +76,19 @@ const startPreviewRegistry = async (repo: string, root: string) => {
   const server = createServer((request, response) => {
     const path = request.url ?? "";
     requests.push(path);
-    if (path === "/api/acme/tool/versions") {
+    if (path.startsWith("/api/catalog?")) {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({
+          items: Array.from({ length: 40 }, (_, index) => ({
+            id: ["acme.tool", longId][index] ?? `acme.tool-${index}`,
+            displayName: index === 1 ? longName : `Example tool ${index}`,
+            description: "Example extension",
+          })),
+          nextCursor: null,
+        }),
+      );
+    } else if (path === "/api/acme/tool/versions") {
       response.setHeader("content-type", "application/json");
       response.end(
         JSON.stringify({
@@ -124,10 +129,9 @@ const startPreviewRegistry = async (repo: string, root: string) => {
   };
 };
 
-const extensionsRuntime = (root: string, catalog: string, registry: string) =>
+const extensionsRuntime = (root: string, registry: string) =>
   startPackagedServe(root, {
     PSTDIO_DEFAULT_EXTENSIONS: "[]",
-    PSTDIO_EXTENSION_CATALOG: catalog,
     PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
   });
 
@@ -146,29 +150,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
   try {
     const repo = createRepository(root);
     registry = await startPreviewRegistry(repo, root);
-    const longId = `acme.${"extension-".repeat(40)}tools`;
-    const longName = `Example ${"long extension name ".repeat(40)}tools`;
-    const catalog = join(root, "catalog.json");
-    writeFileSync(
-      catalog,
-      JSON.stringify({
-        version: 1,
-        extensions: Array.from({ length: 40 }, (_, index) => ({
-          installName: `tool-${index}`,
-          extensionId: ["acme.tool", longId][index] ?? `acme.tool-${index}`,
-          displayName: index === 1 ? longName : `Example tool ${index}`,
-          description: "Example extension",
-          default: false,
-          origin: {
-            kind: "git",
-            url: pathToFileURL(repo).href,
-            ref: index === 0 ? "{hostRelease}" : "HEAD",
-            path: "tool",
-          },
-        })),
-      }),
-    );
-    const runtime = await extensionsRuntime(root, catalog, registry.origin);
+    const runtime = await extensionsRuntime(root, registry.origin);
     child = runtime.child;
     mkdirSync(join(root, "project"));
     const created = await fetch(`${runtime.baseUrl}/v1/projects`, {

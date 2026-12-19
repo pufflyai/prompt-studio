@@ -3,24 +3,30 @@ import type { ResourceActivityEntry, ResourceRef } from "@pstdio/sdk/extensions"
 import { Activity, AlertMessage, EmptyState, LazyRichMessage } from "@pstdio/ui";
 import { X } from "lucide-react";
 import { useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
-import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
+import { activityActor, activityChangeSummary, activityTime, discussionSession } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
+import { isPendingActivity } from "./resource-activity-outbox";
 import { FindingResolutionButton, ReviewFindingRows } from "./review-finding-rows";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
 const EntryBody = (props: {
   entry: ResourceActivityEntry;
+  root?: ResourceActivityEntry;
   controller: ReturnType<typeof useResourceActivity>;
   workbench: WorkbenchCore;
   ownerInstanceId?: string;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { entry, controller, workbench, ownerInstanceId } = props;
   const [passageMissing, setPassageMissing] = useState(false);
   const passage = entry.passage;
+  const sessionId = discussionSession(entry, props.root);
+  const post = controller.posts.get(entry.id);
   return (
     <Stack gap="xs">
       {entry.quote &&
@@ -38,7 +44,7 @@ const EntryBody = (props: {
             </Button>
             {passageMissing ? (
               <Text role="status" color="fg.muted">
-                Passage unavailable
+                {translate("passageUnavailable")}
               </Text>
             ) : null}
           </Stack>
@@ -57,10 +63,12 @@ const EntryBody = (props: {
           }
         </Text>
       )}
-      {entry.body && <LazyRichMessage defaultState={entry.body} fullWidth />}
+      {entry.body && (
+        <LazyRichMessage linkHandler={controller.references?.linkHandler} defaultState={entry.body} fullWidth />
+      )}
       {entry.revision && (
         <Text color="fg.muted">
-          Revision {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}
+          {translate("revision")} {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}
         </Text>
       )}
       {entry.validation?.map((validation, index) => (
@@ -94,7 +102,7 @@ const EntryBody = (props: {
           <Text truncate>{file.name}</Text>
         </Button>
       ))}
-      {entry.sessionId && (
+      {sessionId && (
         <Button
           variant="ghost"
           alignSelf="start"
@@ -104,20 +112,36 @@ const EntryBody = (props: {
               page: { kind: "page", extensionId: "pstdio", id: "session" },
               resource: {
                 type: "session",
-                id: entry.sessionId!,
+                id: sessionId,
                 projectId: entry.resource.projectId,
                 extensionId: "pstdio",
               },
             })
           }
         >
-          Open session
+          {translate("openSession")}
         </Button>
+      )}
+      {post?.error && (
+        <AlertMessage
+          role="alert"
+          status="error"
+          title={translate("messageNotSent")}
+          dismissible={false}
+          endElement={
+            <>
+              <Button onClick={() => controller.discardPost(post)}>{translate("discard")}</Button>
+              <Button onClick={() => controller.retryPost(post)}>{translate("retry")}</Button>
+            </>
+          }
+        >
+          {post.error}
+        </AlertMessage>
       )}
       {entry.handoffError && (
         <AlertMessage
           status="error"
-          title="Session could not start"
+          title={translate(entry.sessionId ? "linkResource" : "sessionStartFailed")}
           endElement={
             <Button
               disabled={controller.busy}
@@ -128,7 +152,7 @@ const EntryBody = (props: {
                 })
               }
             >
-              Retry handoff
+              {translate(entry.sessionId ? "retry" : "retryHandoff")}
             </Button>
           }
         >
@@ -144,6 +168,7 @@ const ActivityEntries = (props: {
   workbench: WorkbenchCore;
   ownerInstanceId?: string;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { binding, controller, workbench, ownerInstanceId } = props;
   const replies = new Map<string, ResourceActivityEntry[]>();
   const findingThreads = new Map<string, ResourceActivityEntry[]>();
@@ -185,12 +210,13 @@ const ActivityEntries = (props: {
                   actor={activityActor(reply)}
                   timestamp={activityTime(reply.createdAt)}
                 >
-                  <EntryBody entry={reply} controller={controller} workbench={workbench} />
+                  <EntryBody root={entry} entry={reply} controller={controller} workbench={workbench} />
                 </Activity.Reply>
               ))}
               actions={
                 entry.kind === "comment" &&
                 !entry.replyToId &&
+                !isPendingActivity(entry) &&
                 (controller.capabilities.comments || (entry.reviewFinding && controller.capabilities.resolve)) ? (
                   <HStack gap="xs">
                     {entry.reviewFinding && controller.capabilities.resolve && (
@@ -227,7 +253,7 @@ const ActivityEntries = (props: {
             </Activity.Comment>
           ),
         )}
-      {!controller.items.length && !controller.error && <EmptyState title="No activity yet" py="md" />}
+      {!controller.items.length && !controller.error && <EmptyState title={translate("noActivity")} py="md" />}
     </Activity.Feed>
   );
 };
@@ -239,16 +265,17 @@ export const WorkbenchResourceActivity = (props: {
   menu?: boolean;
   ownerInstanceId?: string;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, binding, resource, visible } = props;
   const controller = useResourceActivity(workbench, binding, resource, visible);
   const history = useActivityHistory(controller.items, Boolean(controller.cursor), visible, () =>
     controller.refresh(true),
   );
-  const error = controller.error ?? (history.failed ? "Cannot retrieve earlier activity." : undefined);
+  const error = controller.error ?? (history.failed ? translate("activityHistoryFailed") : undefined);
   return (
     <Box layerStyle={props.menu ? undefined : "markdownEditorInset"} p={props.menu ? "sm" : undefined} flexShrink="0">
       <Activity.Root
-        aria-label="Resource activity"
+        aria-label={translate("resourceActivity")}
         layerStyle={props.menu ? undefined : "documentContent"}
         overflowAnchor="none"
       >
@@ -269,13 +296,13 @@ export const WorkbenchResourceActivity = (props: {
                 size="xs"
                 onClick={() => void (history.failed ? history.retry() : controller.refresh())}
               >
-                Retry
+                {translate("retry")}
               </Button>
             )}
             <IconButton
               variant="ghost"
               size="xs"
-              aria-label="Dismiss Activity error"
+              aria-label={translate("dismissActivityError")}
               onClick={() => {
                 history.clearError();
                 controller.clearError();
@@ -286,7 +313,7 @@ export const WorkbenchResourceActivity = (props: {
           </HStack>
         )}
         {controller.cursor && (
-          <Box ref={history.boundary} role="status" aria-label="Loading earlier activity" minH="px" />
+          <Box ref={history.boundary} role="status" aria-label={translate("loadingEarlierActivity")} minH="px" />
         )}
         <ActivityEntries
           binding={binding}

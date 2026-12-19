@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
+import { legacyProjectInfo } from "./legacy-project-info";
 import { reconcileProjectInfo } from "./project-info-owner";
 
 const roots: string[] = [];
@@ -29,16 +30,17 @@ test("a device adopts the synced name and fills in the remote the project info l
     const checked = new Set<string>();
 
     await reconcileProjectInfo(app.deps, id, checked);
-    expect(await app.deps.projectInfoService.read(id)).toEqual({
+    expect(await legacyProjectInfo(app.deps).read(id)).toEqual({
       name: "Notes",
+      dataOwnerInventoryComplete: true,
       gitRemote: "git@example.test:acme/notes.git",
     });
 
     // Another device renamed the project and recorded its own remote; both win over local values.
-    await app.deps.projectInfoService.write(id, { name: "Team notes", gitRemote: "https://example.test/acme/notes" });
+    await legacyProjectInfo(app.deps).write(id, { name: "Team notes", gitRemote: "https://example.test/acme/notes" });
     await reconcileProjectInfo(app.deps, id, checked);
     expect((await app.deps.projectService.get(id))?.name).toBe("Team notes");
-    expect((await app.deps.projectInfoService.read(id)).gitRemote).toBe("https://example.test/acme/notes");
+    expect((await legacyProjectInfo(app.deps).read(id)).gitRemote).toBe("https://example.test/acme/notes");
   } finally {
     await app.close();
   }

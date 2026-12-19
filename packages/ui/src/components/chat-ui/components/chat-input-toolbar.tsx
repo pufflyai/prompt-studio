@@ -51,6 +51,7 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
         </Button>
       ) : (
         <SendButton
+          variant={questionPrompt ? "primary" : "ghost"}
           canInterrupt={buttonAction === "interrupt"}
           title={buttonAction === "interrupt" ? "Interrupt response" : (submitTitle ?? messageTitle)}
           shortcut={buttonAction === "submit" ? "Enter" : undefined}

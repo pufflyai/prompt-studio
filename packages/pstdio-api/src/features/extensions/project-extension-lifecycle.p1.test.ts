@@ -43,6 +43,11 @@ const createDeps = (input: { skills?: unknown[] } = {}) => {
   const provisionProjectWorkspaces = mock(async () => {});
   return {
     deps: {
+      projectService: { get: async (id: string) => ({ id }) },
+      accountService: {
+        readManagedProjectPolicy: async () => null,
+        projectSyncStatus: mock(async (_id: string) => ({ state: "local" })),
+      },
       eventBus: { emit: mock(() => {}) },
       extensionAutomationPreferencesService: { list: mock(async () => []), set: mock(async (row: unknown) => row) },
       extensionConnectionService: { removeExtension: mock(async () => {}) },
@@ -62,6 +67,7 @@ const createDeps = (input: { skills?: unknown[] } = {}) => {
         })),
       },
       extensionService: {
+        installedSourceProjectIds: mock(async () => ["project-1"]),
         enableInstalledSourceForProject: async () => ({ instance: extensionInstance(true), installedSource }),
         getProjectExtensionInstance: mock(async () => ({ instance: extensionInstance(true), installedSource })),
         listProjectExtensionInstances: mock(async () => []),
@@ -306,6 +312,24 @@ describe("project extension lifecycle", () => {
         deleteUserData: false,
       }),
     ).toBe("removed");
+  });
+
+  test("refuses to delete shared data when a different project still syncs the only copy", async () => {
+    const { deps } = createDeps();
+    deps.extensionService.installedSourceProjectIds.mockResolvedValue(["project-1", "project-2"]);
+    deps.accountService.projectSyncStatus.mockImplementation(async (id) => ({
+      state: id === "project-2" ? "synced" : "local",
+    }));
+
+    await expectRejection(
+      createProjectExtensionLifecycle(deps as never).uninstall({
+        projectId: "project-1",
+        instanceId: "instance-1",
+        deleteUserData: true,
+      }),
+    ).toThrow("make the synced project local first");
+    expect(deps.extensionService.uninstallProjectExtension).not.toHaveBeenCalled();
+    expect(deps.extensionConnectionService.removeExtension).not.toHaveBeenCalled();
   });
 
   test("keeps connection credentials when extension uninstall fails", async () => {

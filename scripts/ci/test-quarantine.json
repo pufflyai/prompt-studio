@@ -1,5 +1,152 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/ui/data-table-columns.p1.spec.ts",
+    "name": "editable table moves column data using the keyboard and keeps its resize after a move",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345100163",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300979137",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254364871"
+    ],
+    "removalCriteria": "Restore after first-attempt Linux Chromium evidence in the quarantine lane verifies #3230 with the original five-second drop-target wait, keyboard move, data, focus and resize checks. The same test passed twice before ArrowRight raced listener attachment.",
+    "failureMessageIncludes": [
+      "toHaveAttribute",
+      "getByRole('columnheader', { name: 'Role', exact: true })",
+      "Expected: \"true\"",
+      "Received: \"\"",
+      "timeout 5000ms",
+      "unexpected value \"null\""
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/keyboard-shortcuts.p2.spec.ts",
+    "name": "direct panel shortcuts open, focus, move and close tabs without entering shortcut mode",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300980772",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254365729",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345100710"
+    ],
+    "removalCriteria": "Restore after first-attempt Linux Chromium evidence in the quarantine lane confirms the #3225 editor selection with both menu and editor present. Keep the focus, move, close and panel shortcut assertions. Only the original two-match ambiguity qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Error: strict mode violation",
+      "getByRole('dialog', { name: 'Focus panel', exact: true })",
+      "getByRole('button', { name: /Secondary/ }) resolved to 2 elements",
+      "New session · Secondary 1",
+      "New session · Secondary 2"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/bash",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/bash. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/csh",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/csh. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/tcsh",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/tcsh. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with Windows PATH",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628698",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073729",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796252"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on Windows PATH. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pstdio-dashboard/panel-drag-open.p1.spec.ts",
+    "name": "reopen the navigation, side, and bottom panels from their closed dividers",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2956#issuecomment-7678620044",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49140165803/job/151169908799",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49119530674/job/151104486867"
+    ],
+    "removalCriteria": "Repair the intermittent closed-divider preview observation in PS-919, then restore stable execution with first-attempt Darwin arm64 Chromium evidence. Preserve the complete navigation, Side and Bottom drag workload, pre-release geometry, retained draft, sizing, keyboard and fullscreen assertions and original allowances. The case and covered drag/preview implementation passed both linked dry runs and the initial local owning-runner reproduction without changes. Execute the complete case once in its separate lane; other assertions, setup, cleanup, retries and missing or incomplete execution remain blocking. Remove the diagnostic assertion message when restoring stable execution.",
+    "failureMessageIncludes": [
+      "Closed divider drag must preview its panel before release",
+      "toBeGreaterThan",
+      "Expected: > 0",
+      "Received:   0"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
     "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
@@ -60,6 +207,27 @@
   },
   {
     "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-empty-panels.p2.spec.ts",
+    "name": "adding a tool keeps the other empty panel open",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49212419667/job/151401043656",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49204134873/job/151374895154",
+      "https://github.com/pufflyai/prompt-studio/pull/2988"
+    ],
+    "removalCriteria": "Repair the initial Bottom whole-panel drag observation in PS-919, then restore stable execution with first-attempt Darwin arm64 Chromium evidence. The unchanged spec, insertion/addition helpers, browser fixtures, menu fixture and covered workbench code passed both linked dry runs on Linux x64; immutable Darwin review of 1b72e30201a9a87f8dbd12afbc3b5cdc7ddf5a7e failed at the original 5000 ms panel-top visibility assertion after the Side drag completed. Preserve every panel addition, gesture, drop, cancellation, reload, navigation, retained-content assertion and original allowance. Run the complete case once in the native UI quarantine lane and require its report. Other assertions, differently failing cases, setup, cleanup, missing or incomplete execution and retries remain blocking.",
+    "failureMessageIncludes": [
+      "toBeVisible",
+      "locator('[data-workbench-edge-hit=\"panel-top\"]')",
+      "Expected: visible",
+      "Timeout: 5000ms",
+      "Error: element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
     "platforms": ["linux"],
@@ -86,20 +254,6 @@
     ],
     "removalCriteria": "Repair the tree group gesture fixture so late layout updates cannot move the hit-tested hover before native pointerdown; retain actual pointer target validation, group persistence/rename/removal and panel-drag assertions. Restore the unchanged case to the stable lane after first-attempt native proof. Until then execute once in quarantine and reject missing, skipped, retried, incomplete or differently failing coverage.",
     "failureMessageIncludes": ["the gesture starts on the group header (target: null)"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-api/src/services/account/project-local-removal.p1.test.ts",
-    "name": "provider failure leaves removal resumable and keeps the managed folder until retry succeeds",
-    "platforms": ["win32"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/44664852770",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/44714747741",
-      "https://github.com/pufflyai/prompt-studio/pull/2187"
-    ],
-    "removalCriteria": "Find why the retried remove-local returns 503 (LocalRemovalPending) only on Windows, likely a folder or lease still held open during cleanup, and fix it. Then restore this unchanged case to the stable lane with first-attempt native Windows evidence. Keep every assertion."
   },
   {
     "runner": "playwright-ui",
@@ -178,20 +332,6 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/backend-process/callback-lifecycle.p1.test.ts",
-    "name": "forwarded signals preserve the cancellation reason and detach listeners on settlement",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-525",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46540727461/job/142278406864",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627954"
-    ],
-    "removalCriteria": "Diagnose why forwarded AbortSignal cancellation sometimes never settles: the unchanged case and covered backend-process, process-environment and test-runner code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 137.86 ms, then timed out at 5001.01 ms in isolated review of bd92c105c4. Restore the case after a cause repair and first-attempt Linux x64 evidence through the owning Extensions runner, preserving the cancellation reason, detached-listener assertions and 5000 ms execution allowance. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking. The original timeout also killed a dangling worker and logged an unhandled BackendUnavailableError between tests; quarantine does not waive that non-case error, and cleanup must be verified separately. The quarantined worker fixture now bounds its body wait at 2000 ms using its existing functional deadline helper, then stops the worker before Bun can abandon it at the unchanged 5000 ms case limit. The bounded wait reports Host work did not settle. Cleanup accepts only the exact backend-stopped rejection caused by that deliberate fixture stop after its deadline; spontaneous disconnects and late assertion failures remain blocking. The case stays quarantined until the cancellation cause is repaired.",
-    "failureMessageIncludes": ["Host work did not settle"]
-  },
-  {
-    "runner": "bun",
     "file": "packages/pstdio-api/src/features/automation/automation-runs.p1.test.ts",
     "name": "automation run cancellation and credentials > cancels remote provisioning before a session is created and cleans up an accepted workspace",
     "platforms": ["linux"],
@@ -203,20 +343,6 @@
     ],
     "removalCriteria": "Merge #2616, which makes a cancelled command wait for the accepted-workspace cleanup it started before the run reports cancelled (reproduced 3/3 with a 100 ms provider cancel delay before the fix). Then restore this unchanged case to the stable lane with first-attempt evidence. Keep every assertion.",
     "failureMessageIncludes": ["providerCancelCount"]
-  },
-  {
-    "runner": "packaged-desktop",
-    "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
-    "name": "local-storage > completes the upgrade, opens the project and persists an edit within the upgrade budget",
-    "platforms": ["win32"],
-    "arch": "x64",
-    "owner": "PS-1430",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46535586458/job/142271069708",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142192254714"
-    ],
-    "removalCriteria": "Diagnose the intermittent local-storage upgrade timing: stable run 46535586458 completed launch, project opening and the persisted edit in 41423.213 ms against the unchanged 40000 ms budget after the same case passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a. The case, upgrade seed fixture, native launch and project helpers, upgrade budget, API startup and recovery code, and database implementation are unchanged in source 6a283e33ac5cc4f1be60555ee99306f74ca8b36d. Restore this case to stable after a cause repair and first-attempt native Windows x64 evidence preserving the local-storage fixture, launch/open/save/read workload, all assertions, the 40000 ms budget and every execution allowance. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking. The history variant remains in the stable lane.",
-    "failureMessageIncludes": ["expect(received).toBeLessThanOrEqual(expected)", "Expected: <= 40000", "Received:"]
   },
   {
     "runner": "playwright-ui",
@@ -464,6 +590,30 @@
     "runner": "bun",
     "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
     "name": "a device index appends only changed rows and readers resume from their durable cursor",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50363405685/job/155380893972",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345099405",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300979201"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Windows reader log-cache replacement denial. Restore after a first-attempt Windows x64 run with all 2,000 rows, changed-row append, durable cursor resume, restart, deletion and head checks intact at the original 30-second limit. The unchanged case and storage code passed in 11.65 s and 13.00 s before the rename failed at 15.46 s. Keep timeouts, receipt writes and other paths blocking.",
+    "failureMessageIncludes": [
+      "EPERM: operation not permitted, rename",
+      "\\index-log-",
+      "\\reader\\database-index-nodes\\",
+      "\\logs\\",
+      ".tmp' -> '",
+      "extension-storage/index-node-files.ts:154:26",
+      "extension-storage/ordered-receipts-blobs.ts:62:21",
+      "pstdio-sync/src/logs/log-transfer.ts:80:23"
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
+    "name": "a device index appends only changed rows and readers resume from their durable cursor",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1195",
@@ -603,34 +753,6 @@
   {
     "runner": "bun",
     "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
-    "name": "record consolidation keeps confirmed and query facets across normal and reopening",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
-    ],
-    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3715.84 ms; cloud review ef464f8b of the same product code failed after 5055.69 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
-    "name": "record consolidation keeps confirmed and query facets across schema and reopening",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
-    ],
-    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 2747.68 ms; cloud review ef464f8b of the same product code failed after 5020.79 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across restore and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -685,23 +807,6 @@
     "failureMessageIncludes": ["test timed out"]
   },
   {
-    "runner": "packaged-harness-upgrade",
-    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
-    "name": "Codex and Claude Code are available on the first launch after upgrade",
-    "platforms": ["darwin"],
-    "arch": "x64",
-    "owner": "PS-1371",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46613152711/job/142523904666",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142379211111",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46617565186"
-    ],
-    "removalCriteria": "Diagnose why the unchanged first availability probe for Claude Code exceeded its 3000 ms deadline on hosted Intel macOS after passing candidate 84de163ca912756a95ff4f8bec6532671f7029a5 against pstdio@0.49.0; the failing run used the newly published pstdio@0.50.0 baseline. The smoke, harness packages and CLI versions, detection and extension host code are unchanged in candidate ba720d4c4230a7e0da929abdcc1950af48fe9276. Restore the original assertion after a cause repair and first-attempt native Intel macOS proof, preserving the probe deadline, upgrade profile, model discovery, first reply and same-session follow-up. Every other availability signature, missing observation, setup failure, skipped case, retry or incomplete execution remains blocking. The original immutable candidate and pstdio@0.50.0 baseline also passed all four native targets in diagnostic 46617565186.",
-    "failureMessageIncludes": [
-      "pstdio.harness-claude-code.harness.claude-code: The availability check failed or took longer than 3 seconds. Run pst logs for details."
-    ]
-  },
-  {
     "runner": "bun",
     "file": "packages/pstdio-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
     "name": "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
@@ -717,17 +822,22 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/runtime-cache.p0.test.ts",
-    "name": "loading a newer version never removes a version that is still loading",
-    "platforms": ["darwin"],
-    "arch": "arm64",
-    "owner": "PS-1438",
+    "file": "packages/pstdio-api/src/features/extensions/catalog-installation.p1.test.ts",
+    "name": "public selection resolves installed extensions by full ID across publishers: {\"publisher\":\"alice\",\"repoScoped\":true}",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1526",
     "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250450",
-      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309277148"
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50027819735/job/154229075581",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49927087462/job/153891380199"
     ],
-    "removalCriteria": "Diagnose the unchanged five-second contract variance on Darwin arm64. Both cases passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 (3054.62 ms prepared host, 2316.62 ms in-flight versions), then exceeded 5000 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401 without changes to these tests or covered runtime/bundler code. Restore stable execution after a cause repair and first-attempt native Darwin arm64 evidence, preserving every assertion, the original 5000 ms case allowance and main-thread scenario. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring the case. Late assertions, child failures, missing or incomplete execution, retries, setup failures and unknown or cleanup errors remain blocking; quarantine never waives Extension preparation is stopping or an unexpected exit 143.",
-    "failureMessageIncludes": ["test timed out"]
+    "removalCriteria": "Synchronize repository source discovery with selection of alice.tool. The unchanged repository case and catalog selection code passed on 09c97e2b90a8e1c8f3bb080e456180ab5bd411c0 and fell through to registry installation on a7f15a107b020410063d89a4e34166e79247d9b1. Delaying repository discovery reproduced that failure locally. Restore stable execution after a first-attempt Windows x64 API run proves selection by full ID, provisioning and peer isolation with the original 30000 ms allowance. Keep both user-home cases stable.",
+    "failureMessageIncludes": [
+      "ExtensionRegistryError: Remove the Git PSTDIO_EXTENSION_RELEASE_REF and restart.",
+      "requireExtensionRegistry",
+      "extension-source-installer.ts:96:17",
+      "catalog-installation.ts:64:60"
+    ]
   },
   {
     "runner": "bun",
@@ -772,19 +882,41 @@
     "failureMessageIncludes": ["test timed out"]
   },
   {
-    "runner": "bun",
-    "file": "packages/pstdio-api/src/services/relay/extension-owner.p1.test.ts",
-    "name": "access renewal skips unchanged mounts with full watch coverage",
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports empty-panels outside the checkout",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "au-re",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50272363387/job/155102264826",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50262467491/job/155038816537"
+    ],
+    "removalCriteria": "Track the Windows readiness repair in pufflyai/prompt-studio#3190. Repair the project extensions request that kept the dashboard busy and restore this case after a first-attempt Windows x64 packaged CLI run reports the empty view and completes cleanup with the original 10000 ms readiness deadline and 30000 ms case allowance. The unchanged case passed in 8441.69 ms and failed after 17810.70 ms. Only a complete exit-1 report with page-load as the sole failure qualifies. Other readiness phases, setup, incomplete execution and cleanup failures remain blocking.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for network idle; pending: GET http://127.0.0.1:",
+      "/extensions. (only project extensions GET pending)"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/packaged-queued-requests-smoke.p2.test.ts",
+    "name": "packaged queued requests > editor cancellation with steering",
     "platforms": ["darwin"],
     "arch": "arm64",
-    "owner": "PS-1460",
+    "owner": "PS-1530",
     "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/47190699611/job/144571478423",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/47424849453/job/145373819792",
-      "https://github.com/pufflyai/prompt-studio/pull/2751#issuecomment-7425971332"
+      "https://github.com/pufflyai/prompt-studio/pull/3106",
+      "https://github.com/pufflyai/prompt-studio/pull/2928"
     ],
-    "removalCriteria": "Diagnose the extra mount refresh across complete-watch access renewal on Darwin arm64. The unchanged test and covered Relay, mount, watcher and extension runtime code passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 3697.29 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4107.72 ms, then expected 2 refreshes but received 3 after 2156.65 ms in local review run-RMsDLg at source 4cedf916497b27a98c6a15880a339b419c1434fd. Restore this exact case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving full watch coverage, zero renewal rescans, continued live file publication, the original workload and 15000 ms case allowance. Other platforms and the incomplete-watch variant remain stable. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
-    "failureMessageIncludes": ["expect(received).toBe(expected)", "Expected: 2", "Received: 3"]
+    "removalCriteria": "Diagnose why the second queued message sometimes remains inactive on the first pointer drag after closing the editor. On Darwin arm64, local review run-U4FgzH at c49220c630 failed after 7238.79 ms. The same test, drag helper and queue implementation passed in 3514.85 ms on main at 33affa3fa9. Restore this case after repairing activation and verifying first-attempt Darwin arm64 packaged CLI coverage. Keep the gestures, acknowledgement race, draft and ordering assertions, time limits and cleanup. Other failures and missing execution remain blocking.",
+    "failureMessageIncludes": [
+      "expect(locator).toHaveAttribute(expected) failed",
+      "Edit queued message: Second",
+      "Expected: \"true\"",
+      "Received: \"false\"",
+      "data-drag-source=\"false\""
+    ]
   },
   {
     "runner": "packaged-bun",
@@ -811,6 +943,21 @@
   {
     "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "interruption stops the browser and host while retaining requested evidence",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1527",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49639223951/job/152883580384",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49595380679/job/152724476136",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49642963057"
+    ],
+    "removalCriteria": "Repair the Chromium 1223 launch crash and restore this exact case after a first-attempt Linux x64 packaged run reaches the held webview, interrupts through the terminal, verifies exit 130 and reopens the retained profile. Keep the 30000 ms limit, workload and cleanup. The same test and browser launcher passed in 5234 ms and failed in 3163 ms before Ctrl+C. Missing reports, skipped execution, retries, other crashes, post-interrupt failures and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["Chromium 1223 crashed before interruption: browser-setup SI_KERNEL SIGSEGV (exit 3)"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
     "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
     "platforms": ["linux"],
     "arch": "x64",
@@ -832,6 +979,22 @@
   {
     "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1540",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50107107033/job/154494731895",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50122061399/job/154546774029"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Linux x64 dashboard readiness miss, then restore this exact case with first-attempt native evidence through the owning packaged CLI runner. The forged-diagnostic case missed the deadline in the quarantine lane of run 50107107033 (job 154494731895, 13737.11 ms), directly after the pass-mode case failed the same way. The unchanged case passed the merge-queue quarantine lane at 5869c014b749d53fbcedc191e271dc7568c53cab in about 5.2 s (run 50122061399, job 154546774029). Stable-lane smoke cases passed on the failing hosts. The page-load check waits up to 10000 ms each for host registration, an idle network and webview readiness. Every readiness deadline error now names the stalled condition and the pending request methods, origins and paths; use the first recurrence to find the cause. The signature is emitted only for a complete retained exit-1 report with Chromium metadata, a dashboard duration and exactly these checks: install-check, host-registration and runtime-diagnostics passed, webview-load not run, and page-load failed at the exact 10000 ms deadline. Keep the original assertions, workload, 10000 ms readiness deadline and 30000 ms case allowance. Execute this case once in the separate lane. Other cases and platforms, other or additional failed checks, incomplete reports, different deadlines, global setup, missing browsers, browser crashes outside the existing Chromium 1223 entry, cleanup failures, skipped cases, retries and missing or incomplete execution remain blocking. Quarantine does not certify dashboard readiness.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for "
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
     "name": "packaged extension smoke reports pass outside the checkout",
     "platforms": ["linux"],
     "arch": "x64",
@@ -847,6 +1010,22 @@
       "\"phase\":\"browser-setup\"",
       "Received signal 11 SI_KERNEL",
       "Possibly a General Protection Fault"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports pass outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1540",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50107107033/job/154494731895",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50122061399/job/154546774029"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Linux x64 dashboard readiness miss, then restore this exact case with first-attempt native evidence through the owning packaged CLI runner. The pass-mode case missed the deadline as the first case of the quarantine lane in run 50107107033 (job 154494731895, 13769.09 ms). Isolated review run 49284520344 (job 151636192587) failed the same case after reaching the dashboard phase, but its older classifier reported only an unclassified unexpected exit, so it is not signature evidence. The unchanged case passed the merge-queue quarantine lane at 5869c014b749d53fbcedc191e271dc7568c53cab in about 5.2 s (run 50122061399, job 154546774029). Stable-lane smoke cases passed on the failing hosts. The page-load check waits up to 10000 ms each for host registration, an idle network and webview readiness. Every readiness deadline error now names the stalled condition and the pending request methods, origins and paths; use the first recurrence to find the cause. The signature is emitted only for a complete retained exit-1 report with Chromium metadata, a dashboard duration and exactly these checks: install-check, host-registration and runtime-diagnostics passed, webview-load not run, and page-load failed at the exact 10000 ms deadline. Keep the original assertions, workload, 10000 ms readiness deadline and 30000 ms case allowance. Execute this case once in the separate lane. Other cases and platforms, other or additional failed checks, incomplete reports, different deadlines, global setup, missing browsers, browser crashes outside the existing Chromium 1223 entry, cleanup failures, skipped cases, retries and missing or incomplete execution remain blocking. Quarantine does not certify dashboard readiness.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for "
     ]
   },
   {

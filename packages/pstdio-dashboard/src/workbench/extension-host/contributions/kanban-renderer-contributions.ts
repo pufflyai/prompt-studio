@@ -6,6 +6,7 @@ import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
 import { kanbanBuiltInViews, type WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
 import { text } from "pstdio-extensions/workbench";
 import { createElement } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { Disposable, ResourceRef } from "../../model";
 import type { KanbanRendererPlacementBinding } from "../../model/registries/renderers/kanban-renderer-registry";
 import { acceptRendererPage } from "../../model/registries/renderers/renderer-page";
@@ -33,6 +34,7 @@ import {
   toCreateFields,
 } from "./kanban-renderer-contribution-helpers";
 import { toCreateRowHandler } from "./kanban-renderer-creation";
+import { createBoardLane } from "./kanban-renderer-lane";
 import { createKanbanRendererQuery } from "./kanban-renderer-query";
 import { createKanbanQueryPresentation } from "./kanban-renderer-query-result";
 import { mapViewToolbarActions } from "./view-toolbar-actions";
@@ -50,10 +52,10 @@ const toCreateRowConfig = (record: WorkbenchExtensionKanbanRendererRecord, local
     submitLabel: localize(record.createRow.submitLabel, "Create"),
     fields: toCreateFields(record, localize),
     labels: {
-      cancel: localize(record.createRow.labels?.cancel, "Cancel"),
+      cancel: localize(record.createRow.labels?.cancel, workbenchText("cancel")),
       properties: localize(record.createRow.labels?.properties, "Properties"),
-      submitError: localize(record.createRow.labels?.submitError, "Could not create resource."),
-      removeFile: localize(record.createRow.labels?.removeFile, "Remove file"),
+      submitError: localize(record.createRow.labels?.submitError, workbenchText("createResourceFailed")),
+      removeFile: localize(record.createRow.labels?.removeFile, workbenchText("removeFile")),
       submitWithoutOpening: localize(undefined, "Create without opening"),
     },
   };
@@ -174,7 +176,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
       context.workbench.notifications.show({
         id: `workbench.extension.${record.extensionId}.kanban.${record.id}.display.${attributeId}`,
         level: "error",
-        title: "Extension display is not available",
+        title: workbenchText("extensionDisplayUnavailable"),
         message: `Attribute "${attributeId}" in renderer "${record.id}" uses unknown display kind "${kind}".`,
       });
     // Each placement reads and writes its own resource and keeps its own query metadata.
@@ -190,7 +192,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
             extensionId: record.extensionId,
             projectId: context.projectId,
           });
-          void runUserAction(context.workbench, "Open group action", () =>
+          void runUserAction(context.workbench, workbenchText("openGroupAction"), () =>
             context.workbench.navigation.openTarget(mapped, { projectId: context.projectId }),
           );
         },
@@ -221,6 +223,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
       ) => runMutation(target, commandId, params, resource, feedback);
       const onRowActivate = toRowClick(context, record, adapter, resolveRowResource, query.original);
       return {
+        lane: createBoardLane(context, record, resource),
         attributes: attributes.source,
         getBoardColumnConfig: (groupKey: string) => toWorkbenchBoardColumnConfig(columnConfigs?.[groupKey], localize),
         onRowActivate,
@@ -255,7 +258,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
             target.resource?.id === row.id &&
             (!target.resource.projectId || target.resource.projectId === context.projectId)
           ) {
-            await runUserAction(context.workbench, "Open command result", () =>
+            await runUserAction(context.workbench, workbenchText("openCommandResult"), () =>
               context.workbench.navigation.openTarget(
                 toWorkbenchNavigationTarget(target, {
                   extensionId: record.extensionId,
@@ -267,7 +270,9 @@ export const registerWorkbenchExtensionKanbanRenderers = (
             return true;
           }
           if (!record.rowActivationHandlerId || !onRowActivate) return false;
-          await runUserAction(context.workbench, "Open command result", () => onRowActivate(row, invocation));
+          await runUserAction(context.workbench, workbenchText("openCommandResult"), () =>
+            onRowActivate(row, invocation),
+          );
           return true;
         }),
         onColumnAction: record.columnActionHandlerId

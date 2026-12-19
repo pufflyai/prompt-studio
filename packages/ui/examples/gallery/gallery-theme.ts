@@ -4,7 +4,6 @@ import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";
 import { canvasVsCodeThemes } from "@/theme/custom/vscode-theme.canvas-fixture";
 import { defaultThemePreferences, type ThemePreferenceOption } from "@/utils/apply-theme-preference";
 // Copies of the Prompt Studio Dev themes: `@pstdio/ui` may not depend on an extension package.
-// `.pstdio/extensions/pstdio-dev/src/gallery-theme-copies.p1.test.ts` fails when they drift from the originals.
 import eightBit from "./retro-themes/8-bit-color-theme.json";
 import windows98 from "./retro-themes/windows-98-color-theme.json";
 
@@ -20,7 +19,16 @@ export const retroThemes = [
 /** A sans-serif interface with serif display and document typefaces and its own link color. */
 export const documentSerifTheme = bundledTheme("document-serif", "Document serif", "light", {
   colors: { "textLink.foreground": "#8A3FFC" },
-  pstdio: { uiCore: { displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] } },
+  pstdio: {
+    uiCore: {
+      displayFontFamily: ["Georgia", "serif"],
+      documentFontFamily: ["Georgia", "serif"],
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentH2Size: 22,
+      documentHeadingWeight: 600,
+    },
+  },
 });
 
 /**

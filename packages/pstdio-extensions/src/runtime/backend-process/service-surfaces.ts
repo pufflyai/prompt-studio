@@ -51,6 +51,7 @@ export const serviceSurfaces: Members = {
   workspaceFiles: object(calls(...mountCalls, "syncDir")),
   files: object(calls("readText", "writeText", "createText", "delete")),
   skills: object(calls("list")),
+  notifications: object(calls("desktop")),
   activity: object(
     calls(
       "capabilities",
@@ -97,6 +98,10 @@ export const serviceSurfaces: Members = {
     projectPrivacy: object(calls("status")),
     ...calls(
       "status",
+      "deployment",
+      "selectDeployment",
+      "workspaceSession",
+      "workspaceRequest",
       "createTeam",
       "readTeamMembership",
       "writeTeamMembership",
@@ -128,6 +133,7 @@ export const serviceSurfaces: Members = {
       "diffFiles",
       "diffFile",
       "diffSummary",
+      "getDevice",
       "getCapacity",
       "updateCapacity",
       "listProviders",
@@ -147,6 +153,7 @@ export const serviceSurfaces: Members = {
   ),
   sessions: object({
     submissions: object(calls("submit", "get")),
+    history: object(calls("search", "read")),
     ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",

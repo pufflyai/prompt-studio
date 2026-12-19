@@ -32,15 +32,13 @@
 
 8. For the Prompt Studio 0.49 post, commit final PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-49*`, plus workflow GIFs and the performance chart and its recipe under `documentation/images/prompt-studio-0-49-*`. Keep raw captures and site build output excluded.
 9. For the Home idea carousel, commit the requested light and dark screenshots under `clients/landing-page/public/images/home-ideas/`. Keep capture builds and raw image-generation outputs excluded.
+10. For the Prompt Studio 0.51 post, commit the PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-51*` and the table GIFs and window and chat screenshots under `documentation/images/prompt-studio-0-51-*`. Keep raw captures and site build output excluded.
+11. For the Prompt Studio 0.52 post, commit the PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-52*` and the Slack thread GIFs and the Supervisor diagram under `documentation/images/prompt-studio-0-52-*`. Keep raw captures, capture scripts and site build output excluded.
 
 ## 4. Large changes
 
-1. Changes adding 5,000 or more lines to a PR need human approval before writing code. This includes designs that commit the project to that much code later.
-2. Count every added line, including lockfiles, translations, tests, copied code, generated output, and fixtures. This also covers designs that keep adding files with every change.
-3. Stop before writing the code and create a decision request with `pst pstdio.planner request-review --request '{"kind":"decision"}'`.
-4. Explain the expected size, why it is needed, and the smaller alternatives considered.
-5. Wait for approval. Implement only after approval, and link the request in the PR description.
-6. If the change grows past the limit while working, stop and request approval the same way. Check size with `git diff --shortstat origin/main...HEAD`.
+1. Work may start without size approval. PRs adding 8,000 or more lines require human review before merge under [004.1.14](0004-ci.md#1-finishing-a-pull-request).
+2. Count every added line, including lockfiles, translations, tests, copied code, generated output, and fixtures. Check size with `git diff --shortstat origin/main...HEAD`. GitHub's PR additions determine the `large-change` label.
 
 ## 5. Changesets
 

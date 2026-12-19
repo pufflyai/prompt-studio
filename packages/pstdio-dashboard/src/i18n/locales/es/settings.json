@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notificaciones",
+    "intro": "Los nombres de sesión y proyecto que introduzcas pueden aparecer en la pantalla bloqueada.",
+    "unsupported": "Notificaciones no disponibles en este dispositivo.",
+    "mode": "Avisarme",
+    "away": "Cuando no esté viendo la sesión",
+    "background": "Con la aplicación en segundo plano",
+    "always": "Siempre",
+    "never": "Nunca",
+    "question": "El agente necesita una respuesta",
+    "approval": "Se requiere aprobación",
+    "success": "El agente ha terminado",
+    "failure": "El agente ha fallado",
+    "sound": "Reproducir sonido",
+    "extensions": "Extensiones",
+    "trust": "Permite solo extensiones de confianza. Sus mensajes pueden aparecer en la pantalla bloqueada.",
+    "noBanner": "¿No aparece el aviso? Revisa los permisos de notificación, el modo de concentración y los ajustes de pantalla compartida del sistema.",
+    "blocked": "Prompt Studio no pudo enviar la notificación. Comprueba los permisos de notificación del sistema e inténtalo de nuevo.",
+    "test": "Enviar notificación de prueba",
+    "unavailable": "No se pudo abrir el destino de la notificación.",
+    "error": "No se pudieron actualizar las notificaciones."
+  },
   "runtimeSettings": {
     "title": "Configuración de ejecución",
     "description": "Configura el valor global de concurrencia usado por la cola de sesiones.",
@@ -12,23 +34,31 @@
       "label": "Máximo de sesiones concurrentes",
       "limit": "Limitar sesiones simultáneas",
       "helper": "Desactiva esta opción para permitir sesiones simultáneas ilimitadas.",
-      "placeholder": "none",
-      "none": "ninguno",
+      "placeholder": "sin límite",
+      "none": "sin límite",
       "current": "Valor actual: {{value}}",
       "invalid": "Introduce un número entero mayor que 0."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "Modelo predeterminado",
+    "defaultModelDescription": "Se usa cuando una sesión nueva se inicia sin un entorno de agente o modelo explícito. Las opciones de ejecución de abajo se aplican a todas las sesiones de ese entorno.",
+    "runDefaultsSaveError": "No se pudieron guardar las opciones de ejecución predeterminadas"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "No se pudo establecer el harness predeterminado",
-    "failedToSetDefaultModel": "No se pudo establecer el modelo predeterminado"
+    "defaultHarnessSelect": "Seleccionar entorno de agente",
+    "defaultHarnessNone": "Ningún entorno de agente seleccionado",
+    "harnessLoading": "Cargando entornos de agente…",
+    "defaultModelSelect": "Seleccionar modelo",
+    "defaultModelNone": "Ningún modelo seleccionado",
+    "modelLoading": "Cargando modelos…",
+    "modelNoneAvailable": "No hay modelos disponibles",
+    "modelSearch": "Buscar modelos…",
+    "failedToSetDefaultHarness": "No se pudo establecer el entorno de agente predeterminado",
+    "failedToSetDefaultModel": "No se pudo establecer el modelo predeterminado",
+    "defaultsLabel": "Agente y modelo predeterminados"
   },
-  "betaFeatures": {
-    "title": "Funciones beta",
-    "description": "Prueba funciones beta. Este ajuste se aplica a todos los proyectos y paneles conectados a esta instalación.",
-    "notifications": "Notificaciones",
-    "machineTokens": "Tokens de máquina",
-    "loading": "Cargando ajustes…"
-  },
+  "machineTokens": "Tokens de máquina",
   "developerTools": {
     "title": "Herramientas para desarrolladores",
     "description": "Herramientas para revisar cómo funciona esta app. Estos ajustes se guardan solo en este dispositivo."
@@ -46,8 +76,8 @@
     "description": "Elige cómo se ve Prompt Studio. También puedes cambiar el tema con Alt+Shift+T.",
     "theme": "Tema",
     "themeHelper": "Se aplica a todos los proyectos.",
-    "openRelatedResources": "Abrir recursos relacionados",
-    "openRelatedResourcesHelper": "Abrir automáticamente un recurso relacionado reciente de cada tipo como vista previa sin fijar.",
+    "language": "Idioma",
+    "systemLanguage": "Idioma del sistema",
     "defaultSidePanel": "Panel lateral predeterminado",
     "defaultSidePanelHelper": "Se abre al hacer clic en la burbuja.",
     "defaultPanel": "Predeterminado ({{panel}})",
@@ -56,7 +86,8 @@
     "unavailableSidePanel": "Panel no disponible",
     "floatingPanelMovement": "Movimiento del panel flotante",
     "snapToAlignment": "Ajustar a la alineación",
-    "moveFreely": "Mover libremente"
+    "moveFreely": "Mover libremente",
+    "languageHelper": "Se aplica a Prompt Studio y a las extensiones que admiten este idioma."
   },
   "updates": {
     "title": "Canal de actualización",

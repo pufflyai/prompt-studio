@@ -40,13 +40,13 @@ const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   } satisfies Ticket);
-describe("pstdio planner extension contributions", () => {
+describe("pst planner extension contributions", () => {
   test("registers each command once", () => {
     const ids = (extension.commands ?? []).map(({ id }) => id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 });
-describe("pstdio planner workspace contributions", () => {
+describe("pst planner workspace contributions", () => {
   test("copies the linked ticket file when a ticket worktree is created", async () => {
     const storage = createMemoryStorage();
     const ticket = await seedBacklogTicket(storage);
@@ -120,36 +120,6 @@ describe("pstdio planner workspace contributions", () => {
       rmSync(repoPath, { recursive: true, force: true });
       rmSync(worktreePath, { recursive: true, force: true });
     }
-  });
-});
-describe("pstdio planner notification hooks", () => {
-  test("creates blocked notifications from session anchors when workspace anchors are empty", async () => {
-    const storage = createMemoryStorage();
-    const ticket = await seedBacklogTicket(storage);
-    const notifications: unknown[] = [];
-    await hook("session-awaiting-input")?.run(
-      {
-        ...ticketContext(storage),
-        notify: {
-          action: async (input: unknown) => {
-            notifications.push(input);
-            return {};
-          },
-        },
-      } as never,
-      {
-        projectId: "project-1",
-        sessionId: "session-1",
-        workspace: { anchors_json: [] },
-        anchors: [{ type: "ticket", id: ticket.id, label: ticket.shorthand }],
-      } as never,
-    );
-    expect(notifications).toEqual([
-      expect.objectContaining({
-        dedupeKey: `pstdio-planner:ticket:${ticket.id}:blocked`,
-        kind: "blocked",
-      }),
-    ]);
   });
 });
 

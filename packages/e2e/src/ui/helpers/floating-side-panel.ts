@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { homePage } from "../../helpers/home-loading";
 import { expect } from "../../scripts/session-test";
 
@@ -68,7 +68,7 @@ const verifySnappedResize = async (page: Page, panel: Locator, openHeaderMenu: (
 };
 
 // Critical risk: moving and resizing a live Side iframe must keep its draft and controls reachable.
-export const verifyFreeFloatingSidePanel = async (page: Page, info: TestInfo) => {
+export const verifyFreeFloatingSidePanel = async (page: Page) => {
   const bubble = page.getByRole("button", { name: "Open Side Panel", exact: true });
   await bubble.click();
   const panel = page.getByTestId("workbench-side-panel-floating");
@@ -134,7 +134,6 @@ export const verifyFreeFloatingSidePanel = async (page: Page, info: TestInfo) =>
   await page.mouse.up();
   await expect.poll(() => panel.boundingBox()).toEqual(beforeResizeCancel);
   await expect(draft).toContainText("Keep this draft through free movement and resizing");
-  await page.screenshot({ path: info.outputPath("free-floating-panel.png") });
   const saved = (await panel.boundingBox())!;
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
   await bubble.click();
@@ -149,7 +148,7 @@ export const verifyFreeFloatingSidePanel = async (page: Page, info: TestInfo) =>
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await page.getByRole("option", { name: "Appearance", exact: true }).click();
-  await page.getByRole("button", { name: "Move freely", exact: true }).click();
+  await page.getByRole("button", { name: "Floating panel movement Move freely", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Snap to alignment", exact: true }).click();
   await expect(panel).toHaveAttribute("data-floating-panel-movement", "snap");
   await page.keyboard.press("Escape");

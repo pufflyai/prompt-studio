@@ -37,9 +37,9 @@ export type {
 export type * from "./extension-kernel/types/storage-records";
 
 /** Chosen once by the app database provider. It is not an extension-declared capability. */
-export type ExtensionApiMode = { storage: "legacy"; apiVersion: "0.6.6" } | { storage: "records"; apiVersion: "0.7.0" };
+export type ExtensionApiMode = { storage: "legacy"; apiVersion: "0.6.8" } | { storage: "records"; apiVersion: "0.7.0" };
 
-export const legacyExtensionApi = Object.freeze({ storage: "legacy", apiVersion: "0.6.6" } as const);
+export const legacyExtensionApi = Object.freeze({ storage: "legacy", apiVersion: "0.6.8" } as const);
 export const recordsExtensionApi = Object.freeze({ storage: "records", apiVersion: "0.7.0" } as const);
 export const extensionContextApi = Symbol.for("pstdio.extensionContext.api");
 export const recordsContextData = Symbol.for("pstdio.records.contextData");

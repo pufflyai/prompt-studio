@@ -1,0 +1,43 @@
+{{- $commands := dict
+  "manager" (list "dist/database-migration.js" "./dist/index.js" "migrateAccountManager" "manager")
+  "relay" (list "database-migration.js" "./storage.js" "migrateRelayStorage" "relay")
+-}}
+{{- if .Values.psx.enabled -}}
+{{- $_ := set $commands "psx" (list "dist/database-migration.js" "./dist/index.js" "migratePsx" "psx") -}}
+{{- end -}}
+{{- range $service, $args := $commands }}
+{{- $values := index $.Values $service }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-%s-migrate" $.Release.Name $service }}
+  labels:
+    {{- include "prompt-studio-cloud.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "prompt-studio-cloud.image" (dict "service" $service "image" $values.image) | quote }}
+          command: ["bun", "container-entrypoint.ts"]
+          args: {{ prepend $args "bun" | toJson }}
+          envFrom:
+            - secretRef:
+                name: {{ required (printf "%s.migrationSecret is required" $service) $values.migrationSecret | quote }}
+          resources:
+            {{- toYaml $values.resources | nindent 12 }}
+          securityContext:
+            {{- include "prompt-studio-cloud.securityContext" . | nindent 12 }}
+{{- end }}

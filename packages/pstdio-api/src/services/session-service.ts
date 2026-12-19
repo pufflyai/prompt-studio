@@ -6,6 +6,7 @@ import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import { createWithChosenId } from "./creation-id";
 import { publishCreatedResourceAnchors, publishResourceAnchorChanges } from "./resource-anchor-events";
+import { sessionNotifications } from "./session-notifications";
 import { removeSession } from "./session-removal";
 import { releasesCapacity, type TransitionStatusOptions, writeSessionTransition } from "./session-status-transition";
 
@@ -26,7 +27,6 @@ export type CapacityAvailableInput = { releasedSessionId?: string };
 type SessionDatabase = ReturnType<typeof createSessionsDBService> | ReturnType<typeof createSqliteSessionsAppService>;
 
 export type SessionServiceDeps<T extends SessionDatabase = SessionDatabase> = {
-  removeInstructionFiles?: (projectId: string, sessionId: string) => Promise<void>;
   sessionsDb: T;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
@@ -34,6 +34,7 @@ export type SessionServiceDeps<T extends SessionDatabase = SessionDatabase> = {
   onSessionStatusChanged?: (session: HookSessionRecord) => void;
   onSessionResumed?: (session: HookSessionRecord) => void;
   onCapacityAvailable?: (input: CapacityAvailableInput) => Promise<void>;
+  hasQueuedFollowUp?: (id: string) => Promise<boolean>;
   /** A running session's turn ended while its run stays open, so queued follow-ups can go in. */
   onIdleTurn?: (sessionId: string) => Promise<void>;
 };
@@ -82,6 +83,33 @@ const createSessionAnchorMethods = (
   },
 });
 
+const waitForStop = async (stop: Promise<void> | void, options?: { shutdownGraceMs: number }) => {
+  if (stop && options) {
+    // Only confirmed shutdown can hand an unresponsive harness to worker cleanup.
+    // A late reply must not publish a cancellation after the database closes.
+    const deadline = Promise.withResolvers<never>();
+    const timer = setTimeout(
+      () => deadline.reject(new Error("Session did not stop before shutdown.")),
+      options.shutdownGraceMs,
+    );
+    try {
+      await Promise.race([stop, deadline.promise]);
+    } finally {
+      clearTimeout(timer);
+    }
+  } else await stop;
+};
+
+// Transition-seam contract: log when a DB write was a no-op so a missing sync
+// event or hook fan-out is never invisible. The seam owns the trio of DB
+// write, sync emit, and hook dispatch; a `null` return means none of the
+// downstream side effects will run, and that fact must be observable.
+const logNoOpSet = (op: string, id: string) =>
+  apiLogger.warn(
+    { event: "sync_emit_skipped", table: "sessions", op, id, reason: "no_row_updated" },
+    "Sync emit skipped: no row updated",
+  );
+
 const validateCreationAnchors =
   (deps: SessionServiceDeps, input: { anchors?: ResourceAnchor[] }) =>
   (row: { id: string; project_id: string | null }) =>
@@ -94,26 +122,12 @@ export const createSessionService = <T extends SessionDatabase>(deps: SessionSer
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
 
-  // Transition-seam contract: log when a DB write was a no-op so a missing sync
-  // event or hook fan-out is never invisible. The seam owns the trio of DB
-  // write, sync emit, and hook dispatch; a `null` return means none of the
-  // downstream side effects will run, and that fact must be observable.
-  const logNoOpSet = (op: string, id: string) =>
-    apiLogger.warn(
-      { event: "sync_emit_skipped", table: "sessions", op, id, reason: "no_row_updated" },
-      "Sync emit skipped: no row updated",
-    );
-
+  const alerts = sessionNotifications(deps, store);
   // --- reads ---
-  const get = raw.get;
-  const list = raw.list;
-  const listByStatus = raw.listByStatus;
-  const listActive = raw.listActive;
-  const listByAgentSession = raw.listByAgentSession;
-  const countActive = raw.countActive;
+  const { get, list, listByStatus, listActive, listByAgentSession, countActive } = raw;
 
   // --- mutations (orchestrated) ---
-  const cancel = async (id: string) => {
+  const cancel = async (id: string, options?: { shutdownGraceMs: number }) => {
     const expectedOwner = store.get(id);
     const existing = await raw.get(id);
     if (existing?.status === "queued") {
@@ -135,7 +149,7 @@ export const createSessionService = <T extends SessionDatabase>(deps: SessionSer
 
     if (store.get(id) !== expectedOwner) return null;
     const entry = store.markCancellationRequested(id);
-    await entry?.session?.stop();
+    await waitForStop(entry?.session?.stop(), options);
 
     const owner = store.get(id);
     if (owner && owner !== entry) return null;
@@ -232,13 +246,16 @@ export const createSessionService = <T extends SessionDatabase>(deps: SessionSer
     return updated;
   };
 
-  const update = async (id: string, input: Parameters<T["update"]>[1]) => {
+  const update = async (id: string, input: Parameters<T["update"]>[1], request?: "approval" | "question") => {
+    const owner = store.get(id);
     const updated = await raw.update(id, input);
     if (!updated) {
       logNoOpSet("update", id);
       return null;
     }
     deps.eventBus.emit("sessions", "set", updated);
+    if (request && input.contentEvent?.kind === "input" && owner === store.get(id))
+      alerts.request(updated, request, input.contentEvent.id);
     return updated;
   };
 
@@ -269,9 +286,12 @@ export const createSessionService = <T extends SessionDatabase>(deps: SessionSer
     deps.eventBus.emit("sessions", "set", updated);
     emitStatusChanged(updated);
 
+    // Observe queued follow-ups before dispatch. Never delay receipt settlement behind an alert.
+    const notification = options.agentOutcome ? alerts.terminal(updated).catch(() => undefined) : undefined;
     if (releasesCapacity(status) && options.drainCapacity !== false) {
       await deps.onCapacityAvailable?.({ releasedSessionId: id });
     }
+    if (notification) await notification;
     return updated;
   };
 
@@ -321,6 +341,7 @@ export const createSessionService = <T extends SessionDatabase>(deps: SessionSer
     update,
     ...createSessionAnchorMethods(raw, deps.eventBus, logNoOpSet),
     transitionStatus,
+    notifyIdleReply: alerts.idle,
     cancel,
     archive,
     remove: (id: string, files: Parameters<typeof removeSession>[3]) => removeSession(deps, store, id, files),

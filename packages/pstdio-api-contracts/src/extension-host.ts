@@ -1,5 +1,3 @@
-import { canonicalExtensionId } from "./extension-identity.ts";
-
 export * from "./extension-host-context.ts";
 // Private host contracts. These are not re-exported through the public SDK.
 export * from "./extension-identity.ts";
@@ -22,18 +20,10 @@ export const extensionUpgradeNeedsReviewCode = "extension_upgrade_needs_review";
 export const extensionReloadRequiredCode = "extension_reload_required";
 export type ExtensionReloadTarget = { extensionId: string; instanceId?: string };
 
-export const selectExtensionUpgradeCandidates = <
-  T extends { extensionId: string; canUpgrade: boolean; hasPublishedAlternative?: boolean },
->(
-  extensions: T[],
-) => {
-  const localProviders = new Set(
-    extensions
-      .filter((extension) => extension.hasPublishedAlternative)
-      .map(({ extensionId }) => canonicalExtensionId(extensionId)),
-  );
-  return extensions.filter(
-    ({ extensionId, canUpgrade, hasPublishedAlternative }) =>
-      hasPublishedAlternative || (canUpgrade && !localProviders.has(canonicalExtensionId(extensionId))),
-  );
-};
+// A published alternative requires a separate decision to switch sources.
+export const selectExtensionUpgradeCandidates = <T extends { canUpgrade: boolean }>(extensions: T[]) =>
+  extensions.filter(({ canUpgrade }) => canUpgrade);
+
+// A reviewed switch can leave a published installation alongside a local checkout.
+export const isReviewedInstallName = (name: string) =>
+  /^published-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(name);

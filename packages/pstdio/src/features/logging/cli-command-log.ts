@@ -1,4 +1,4 @@
-import { createLogger, redactSensitiveText } from "pstdio-logging";
+import { createLogger, errorDetails } from "pstdio-logging";
 
 const normalized = (token: string) => (token === "workspaces" ? "workspace" : token);
 const normalizeCommandPath = (tokens: string[]) => tokens.map(normalized).join(" ").trim();
@@ -118,15 +118,11 @@ export const createCliCommandTracker = (input: TrackerInput) => {
         return;
       }
 
-      const redact = (value: string) => redactSensitiveText(value, [process.env.PSTDIO_API_TOKEN ?? ""]);
       logger().error(
         {
           command: commandPath(),
           duration_ms: Math.max(0, now() - startedAt),
-          error:
-            error instanceof Error
-              ? { message: redact(error.message), stack: error.stack ? redact(error.stack) : undefined }
-              : redact(String(error)),
+          err: errorDetails(error, [process.env.PSTDIO_API_TOKEN ?? ""]),
           event: "cli.command.failed",
           session_id: input.sessionId,
         },

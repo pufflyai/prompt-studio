@@ -43,6 +43,47 @@ const next = async (loaded: Awaited<ReturnType<typeof loadBackendDefinition>>) =
   });
 };
 
+test.each(["success", "failure"])("reacquisition waits for idle retirement %s", async (outcome) => {
+  const { revision } = await fixture();
+  const { entryPath } = await revision("idle");
+  const stopping = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  let starts = 0;
+  const pool = createBackendWorkerPool(
+    () => {
+      starts++;
+      return { entryPath, env: createExtensionProcessEnvironment() };
+    },
+    { idleMs: 20 },
+  );
+  const worker = await pool.acquire("same");
+  const stop = worker.stop;
+  const hold = spyOn(worker, "stop").mockImplementation(async () => {
+    entered.resolve();
+    await stopping.promise;
+    await stop();
+  });
+  try {
+    await entered.promise;
+    const nextWorker = pool.acquire("same");
+    expect(starts).toBe(1);
+    if (outcome === "failure") {
+      stopping.reject(new Error("Idle cleanup failed"));
+      await expect(nextWorker).rejects.toThrow("Idle cleanup failed");
+      await expect(pool.acquire("same")).rejects.toThrow("Idle cleanup failed");
+      expect(starts).toBe(1);
+    } else {
+      stopping.resolve();
+      expect(await nextWorker).not.toBe(worker);
+      expect(starts).toBe(2);
+    }
+  } finally {
+    stopping.resolve();
+    hold.mockRestore();
+    await Promise.allSettled([stop(), pool.close()]);
+  }
+});
+
 test("an unused candidate leaves the active worker running until a new generation is used", async () => {
   const { root, revision } = await fixture();
   const active = await loadBackendDefinition(root, await revision("active"));
@@ -122,7 +163,15 @@ test("reloading unchanged source starts it fresh without restarting a worker ano
   const replacement = await loadBackendDefinition(firstPath, await revision("replacement"));
   expect(await next(replacement)).toBe(1);
   await reloadedWorker.exited;
-  expect(await next(second)).toBe(4);
+  // A deferred project republishes the cached definition after its private
+  // worker exited. The other folder must keep its own module state.
+  const release = first.retain!();
+  try {
+    expect(await next(first)).toBe(1);
+    expect(await next(second)).toBe(4);
+  } finally {
+    release();
+  }
 });
 
 test("a shared worker starting during reload cannot answer for the reloaded folder", async () => {

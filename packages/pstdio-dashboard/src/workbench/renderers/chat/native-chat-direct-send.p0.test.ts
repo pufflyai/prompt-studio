@@ -46,7 +46,7 @@ const directSendFixture = (
   return { session, handlers };
 };
 
-test("a direct send captures the active run and waits for its own transcript echo", async () => {
+test("a direct send captures the active run, shows at once and adopts its own transcript echo", async () => {
   const response = Promise.withResolvers<QueuedSteeringResult>();
   const { session, handlers } = directSendFixture((input) => {
     expect(input).toEqual({
@@ -60,7 +60,15 @@ test("a direct send captures the active run and waits for its own transcript ech
   const send = handlers().onSubmitNow!;
   const pending = send(draft.text, []);
   expect(session.getSnapshot().queuedFollowUps).toEqual([]);
-  expect(session.getSnapshot().messages).toHaveLength(0);
+  expect(session.getSnapshot().messages).toMatchObject([
+    {
+      role: "user",
+      parts: [
+        { type: "text", text: draft.text },
+        { type: "file", fileId: "file" },
+      ],
+    },
+  ]);
 
   const otherQueueItem = { id: "other", prompt: draft.text, attachments: draft.attachments };
   session.accept({ revision: 1, snapshot: { queuedFollowUps: [otherQueueItem] } });

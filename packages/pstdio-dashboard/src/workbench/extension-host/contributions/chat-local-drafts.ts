@@ -1,6 +1,7 @@
 import type { ChatDraft } from "@pstdio/sdk/extensions";
 import { chatDraftSchema } from "pstdio-api-contracts";
 import type { WorkbenchStorageLike } from "../../persistence/local-storage-persistence-helpers";
+import { restoreReferenceSelections, savedReferenceSelections } from "../../shell/resource-links/composer-references";
 
 const draftStorageKey = (key: string) => `pstdio-workbench:chat-draft:${key}`;
 
@@ -21,7 +22,14 @@ const readDraft = (storage: WorkbenchStorageLike | undefined, key: string) => {
   if (!raw) return undefined;
   try {
     // Older releases stored a restore list with the draft; parsing drops it.
-    return chatDraftSchema.parse(JSON.parse(raw));
+    const saved = JSON.parse(raw);
+    const draft = chatDraftSchema.parse(saved);
+    const offsets = saved.skillOffsets;
+    return {
+      draft,
+      references: saved.references as unknown,
+      offsets: Array.isArray(offsets) && offsets.every(Number.isSafeInteger) ? offsets : undefined,
+    };
   } catch {
     return undefined;
   }
@@ -34,6 +42,8 @@ const owners = new WeakMap<WorkbenchStorageLike, Map<string, symbol>>();
 export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) => {
   const storage = resolveStorage(input);
   const storageKey = draftStorageKey(key);
+  let referenceDraft: object | undefined;
+  let choices: { text: string; offsets: number[] } | undefined;
   const owner = Symbol(key);
   const scoped = storage && (owners.get(storage) ?? new Map<string, symbol>());
   if (storage && scoped) {
@@ -41,13 +51,35 @@ export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) 
     scoped.set(storageKey, owner);
   }
   return {
-    read: () => readDraft(storage, key),
+    skills: {
+      getSkillOffsets: (text: string) => (choices?.text === text ? choices.offsets : undefined),
+      setSkillOffsets(text: string, offsets: number[]) {
+        choices = offsets.length ? { text, offsets } : undefined;
+      },
+    },
+    read(source?: { session: object; projectId: string }) {
+      const saved = readDraft(storage, key);
+      if (source) {
+        referenceDraft = source.session;
+        if (saved) restoreReferenceSelections(source.session, saved.draft.text, source.projectId, saved.references);
+      }
+      if (saved?.offsets) choices = { text: saved.draft.text, offsets: saved.offsets };
+      return saved?.draft;
+    },
     // Written on every change, as desktop layout is, so quitting right after typing keeps it.
     // The desktop main process batches the disk writes.
     save(draft: ChatDraft) {
       if (!storage || scoped?.get(storageKey) !== owner) return;
       if (isEmpty(draft)) storage.removeItem?.(storageKey);
-      else storage.setItem(storageKey, JSON.stringify(draft));
+      else
+        storage.setItem(
+          storageKey,
+          JSON.stringify({
+            ...draft,
+            skillOffsets: choices?.text === draft.text ? choices.offsets : undefined,
+            references: referenceDraft ? savedReferenceSelections(referenceDraft, draft.text) : undefined,
+          }),
+        );
     },
     dispose() {
       if (scoped?.get(storageKey) === owner) scoped.delete(storageKey);

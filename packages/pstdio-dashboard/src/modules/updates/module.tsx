@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 import type { Disposable, WorkbenchModuleContribution } from "@/workbench/public/index";
 import { UpdateChannelPanel } from "./components/update-channel-panel";
 import { hasUpdateChannelBridge } from "./update-channel-bridge";
@@ -24,13 +25,17 @@ export const createUpdatesModule = (
           registered = [
             ctx.views.registerView({
               id: SETTINGS_VIEW_ID,
-              title: "Update channel",
+              get title() {
+                return i18n.t("updates.title", { ns: "settings" });
+              },
               body: { kind: "react", render: () => <UpdateChannelPanel bridge={bridge} /> },
             }),
             ctx.settings.registerPanel({
               kind: "view",
               id: SETTINGS_PANEL_ID,
-              title: "Update channel",
+              get title() {
+                return i18n.t("updates.title", { ns: "settings" });
+              },
               section: "workbench",
               scope: "global",
               order: 30,

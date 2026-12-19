@@ -17,10 +17,23 @@ Each setting has a scope that decides where its value is stored:
 Open **Settings** from the footer of the sidebar, or press **Mod+,** (Cmd+, on macOS, Ctrl+, elsewhere). Settings has these groups:
 
 - **Workbench** holds app settings such as **Runtime**, with the project's default harness and model and **Max concurrent sessions**, and **Appearance**, where you choose the theme.
-- **Project** holds settings for the current project, such as **Project folder** and **Templates**.
-- **Experimental → Beta features** turns on features that start off, such as **Notifications**.
+- **Project** holds settings for the current project, such as **Project folder**, **Automations** and **Templates**.
+- **Extensions** lists enabled tools that have settings. Expand a tool to see its pages.
+- **Cloud** holds account and sync settings. **Teams** appears when the Cloud extension and the Teams flag are both enabled.
 
-A tool's own settings are on its page in **Extensions**: choose the tool and open its **Settings** tab. Changing a field saves it. Some tools add their own section to Settings. For example, Planner adds **Settings → Project Planner** for workflow options, ticket tags, and statuses.
+## Scheduled automations
+
+Open **Settings → Project → Automations** to see scheduled tasks grouped by extension. Each switch saves immediately for this project. Turning a schedule off keeps the rest of the extension available.
+
+## Feature flags
+
+With **Prompt Studio Dev** enabled, select **Flags** in the status bar. Turn on **Notifications**, **Machine tokens**, **Teams**, or **Managed Extensions**. Enable both **Teams** and **Managed Extensions** to see the policy tab under **Settings → Cloud → Teams**. Hiding the tab leaves existing team requirements in force. Each flag starts off and applies to all projects on this installation. You can also read and update the flags with `GET /v1/settings` and `PATCH /v1/settings` using `notifications_enabled`, `machine_tokens_enabled`, `teams_enabled`, and `managed_extensions_enabled`.
+
+## Extension settings
+
+Choose **Settings → Extensions** and select a tool. For example, expand **Project Planner** to change its workflow, ticket statuses, tags or milestones. You can also choose **Configure** on the tool’s page in **Extensions**. Closing Settings returns to that page.
+
+Generated fields save as you edit them. A custom editor can offer **Save** and **Reset** for changes you want to make together.
 
 ## Add settings to your tool
 
@@ -39,11 +52,11 @@ settings: {
 },
 ```
 
-The tool's **Settings** tab shows a field for each `boolean`, `number`, and `string` setting. A `string` setting can offer fixed choices with `enum`, or load them from a command with `options`.
+The shared Settings overlay shows a field for each `boolean`, `number`, and `string` setting. A `string` setting can offer fixed choices with `enum`, or load them from a command with `options`.
 
 Commands read and write values with `ctx.settings.all()`, `get(key)`, `set(key, value)`, and `delete(key)`. Deleting a value restores its default. Webviews use the same methods on `client.settings` and declare the matching `extension.settings.*` capabilities.
 
-For array or object settings, or a custom editor, write a view and place it with `defineSettingsPanel` in the `settingsPanels` contribution. Its `slot` chooses where it appears: `workbenchSlots.extensionSettings` for the tool's Settings tab, `workbenchSlots.projectSettings` for a project settings entry, or `workbenchSlots.globalSettings` for app-wide settings.
+For arrays, objects or custom controls, contribute a view with `defineSettingsPanel`. Use `workbenchSlots.extensionSettings` or `workbenchSlots.projectSettings` for project panels and `workbenchSlots.globalSettings` for app-wide panels. Set `settingKeys` on a panel to list the properties it edits. Prompt Studio generates fields for the remaining scalar properties.
 
 ## Learn more
 

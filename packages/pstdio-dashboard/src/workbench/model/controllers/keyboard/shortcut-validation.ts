@@ -8,6 +8,7 @@ import {
   validateHotkey,
 } from "@tanstack/hotkeys";
 import { listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {
   readShortcutPreferences,
@@ -143,7 +144,7 @@ export const validateShortcutAssignment = (core: WorkbenchCore, id: string, assi
     return;
   }
   for (const step of steps) if (!validateHotkey(step).valid) throw new Error(`Invalid shortcut: ${step}`);
-  if (isTypingKeybinding(steps)) throw new Error("Add Ctrl, Cmd or Alt. A key alone or with Shift types text.");
+  if (isTypingKeybinding(steps)) throw new Error(workbenchText("shortcutNeedsModifier"));
   const platform = detectPlatform();
   const reservedPlatform = platform === "windows" ? "win" : platform;
   const reserved = listReservedKeybindings().find(

@@ -1,9 +1,5 @@
 import { expect, test } from "bun:test";
-import type {
-  MarketplaceExtension,
-  ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
-} from "@pstdio/sdk/api";
+import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExtensionActionButton } from "./extension-action-button";
@@ -38,7 +34,6 @@ test("installed extensions expose author and scope independently", () => {
         extensions={[extension]}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
         filters={{ search: "" }}
         onFiltersChange={() => {}}
       />
@@ -49,44 +44,6 @@ test("installed extensions expose author and scope independently", () => {
   expect(markup.indexOf('data-testid="extensions-group-enabled"')).toBeLessThan(
     markup.indexOf('data-testid="extension-entry"'),
   );
-});
-
-test("automation controls belong to their installed extension instance", () => {
-  const active: ProjectExtensionInstance = {
-    id: "active-instance",
-    projectId: "project-1",
-    extensionId: "example.tool",
-    installedExtensionId: "installed-tool",
-    installName: "tool",
-    name: "tool",
-    displayName: "Example tool",
-    sourcePath: "/extensions/tool",
-    scope: "global",
-    status: "loaded",
-    enabled: true,
-    config: {},
-    canUpgrade: false,
-    updateAvailable: false,
-  };
-  const automation: WorkbenchExtensionAutomationRecord = {
-    id: "example.tool.schedule.daily",
-    localId: "daily",
-    extensionId: active.extensionId,
-    extensionInstanceId: active.id,
-    title: "Daily task",
-    cron: "0 6 * * *",
-    commandId: "example.tool.command.run",
-    enabled: true,
-  };
-  const hasAutomationControls = (extension: ProjectExtensionInstance) =>
-    renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <ExtensionsPanelView extensions={[extension]} marketplace={[]} diagnostics={[]} automations={[automation]} />
-      </ChakraProvider>,
-    ).includes('data-testid="extension-automations-trigger"');
-
-  expect(hasAutomationControls(active)).toBe(true);
-  expect(hasAutomationControls({ ...active, id: "other-instance", scope: "repo", enabled: false })).toBe(false);
 });
 
 test("installed and available extensions are listed alphabetically by display name", () => {
@@ -128,7 +85,6 @@ test("installed and available extensions are listed alphabetically by display na
           availableExtension("marketplace-banana", "banana marketplace"),
         ]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -181,7 +137,7 @@ test("team requirements disable the project switch while a shared source preserv
   };
   const markup = renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} automations={[]} />
+      <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} />
     </ChakraProvider>,
   );
   const switches = [...markup.matchAll(/<input\b[^>]*type="checkbox"[^>]*>/g)].map(([tag]) => tag);
@@ -231,7 +187,6 @@ test.each([
         batch={batch}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -251,7 +206,6 @@ test.each(["running", "queued"] as const)("does not count an individual %s updat
         actionStates={{ one: { status, label: "Upgrading" } }}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -272,7 +226,6 @@ test("groups enabled before other installed extensions and searches across autho
           extensions={extensions}
           marketplace={[]}
           diagnostics={[]}
-          automations={[]}
           filters={{ search }}
           onFiltersChange={() => {}}
         />
@@ -302,4 +255,93 @@ test.each([false, true])("shows conflict controls only with a confirmed edit (%s
   );
   expect(markup.includes('data-testid="extension-upgrade-conflict"')).toBe(localEditsConfirmed);
   expect(markup.includes("Choose version")).toBe(!localEditsConfirmed);
+});
+
+test("hides packs from installed and available rows, search and bulk upgrades", () => {
+  const extensionPack = ["example.notes"];
+  const available = {
+    installName: "zeta",
+    displayName: "Zeta tool",
+    description: "",
+    installed: false,
+    origin: { kind: "git" as const, url: "https://example.com/tools", path: "tools", ref: "main" },
+  };
+  const panel = (search: string) =>
+    renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionsPanelView
+          extensions={[
+            groupedExtension("notes", true, "global", false),
+            { ...groupedExtension("empty-kit", true, "global", false), extensionPack: [] },
+            {
+              ...groupedExtension("alpha-kit", true, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
+            {
+              ...groupedExtension("beta-kit", false, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
+          ]}
+          marketplace={[available, { ...available, installName: "kit", displayName: "Available kit", extensionPack }]}
+          diagnostics={[]}
+          filters={{ search }}
+        />
+      </ChakraProvider>,
+    );
+  const all = panel("");
+  expect(all).toContain(">notes<");
+  expect(all).toContain(">Zeta tool<");
+  expect(all).not.toContain("empty-kit");
+  expect(all).not.toContain("alpha-kit");
+  expect(all).not.toContain("beta-kit");
+  expect(all).not.toContain("Available kit");
+  expect(all).not.toContain("extensions-upgrade-all");
+  expect(panel("Zeta")).not.toContain("extensions-empty");
+  expect(panel("kit")).toContain("extensions-empty");
+});
+
+test("the list keeps the enabled published copy and a separate checkout after repeated upgrades", () => {
+  const copy = (id: string, enabled: boolean, lastLoadedAt: string) => ({
+    ...groupedExtension(id, enabled, "global", true),
+    extensionId: "example.tool",
+    displayName: "Tool",
+    installName: `published-${crypto.randomUUID()}`,
+    lastLoadedAt,
+    instanceUpdatedAt: lastLoadedAt,
+    canUpgrade: true,
+  });
+  const active = copy("active", true, "2026-12-16T00:00:00Z");
+  const newer = copy("newer", false, "2026-12-17T00:00:00Z");
+  const older = copy("older", false, "2026-12-11T00:00:00Z");
+  const checkout = { ...groupedExtension("checkout", false, "repo", false), extensionId: active.extensionId };
+  const disabled = (copy: typeof older) => ({
+    ...copy,
+    instanceCreatedAt: copy.lastLoadedAt,
+    instanceUpdatedAt: "2026-12-19T00:00:00Z",
+  });
+  const rows = (extensions: ProjectExtensionInstance[]) => {
+    const html = renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionsPanelView extensions={extensions} marketplace={[]} diagnostics={[]} />
+      </ChakraProvider>,
+    );
+    return Array.from(html.matchAll(/data-extension-id="([^"]+)"/g), (match) => match[1]).sort();
+  };
+  expect(rows([older, active, newer, checkout])).toEqual(["active", "checkout"]);
+  const local = { ...checkout, enabled: true };
+  expect(rows([disabled(older), disabled(newer), local])).toEqual(["checkout", "newer"]);
+  expect(rows([disabled(newer), disabled(older), local])).toEqual(["checkout", "newer"]);
+  const original = { ...older, visibility: "public" as const, installName: active.extensionId };
+  expect(rows([original, active, checkout])).toEqual(["active", "checkout"]);
+  expect(rows([{ ...original, installName: original.name }, active])).toEqual(["active"]);
+  expect(rows([{ ...original, installName: "custom" }, active])).toEqual(["active", "older"]);
+  expect(rows([older, { ...active, updateAvailable: true }, newer])).toEqual(["active"]);
+  expect(rows([active, { ...older, updateAvailable: true }])).toEqual(["active", "older"]);
+  expect(
+    rows([older, { ...active, enabled: false, instanceUpdatedAt: "2026-12-18T00:00:00Z" }, newer, checkout]),
+  ).toEqual(["active", "checkout"]);
 });

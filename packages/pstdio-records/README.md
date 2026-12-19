@@ -1,6 +1,6 @@
 # pstdio-records
 
-Local SQLite records engine and merge rules, staged under [ADR 0178](../../documentation/adrs/0178-records-on-items-per-space.md).
+Local SQLite records engine and merge rules, staged under [ADR 0184](../../documentation/adrs/0184-records-on-items-per-space.md).
 The supported runtime has no consumer of this package. Opening or converting existing homes belongs to later PS-1476 phases.
 
 Each space has one SQLite file with an `items` table, durable pending saves, bounded refused/dropped

@@ -9,6 +9,12 @@ export interface ResourceResolution {
   target?: Extract<NavigationTarget, { kind: "page" | "panel" | "compound" }>;
 }
 
+/** Resolution for a consumer that explicitly supports browser navigation. */
+export interface LinkedResourceResolution {
+  resource: ResourceRef;
+  target?: Extract<NavigationTarget, { kind: "page" | "panel" | "compound" | "href" }>;
+}
+
 export interface RelatedResourceOpening {
   readonly resource: ResourceRef;
   /** Only explicit true opens the target automatically. */
@@ -104,8 +110,10 @@ export interface ExtensionResourcesApi {
   /** Seal the exact committed change represented by content this owner has authorized and read. */
   observeChange?(resource: ResourceRef, stamp: import("../../resource-changes").ChangeStamp): Promise<string>;
   resolveMany(resources: ResourceRef[]): Promise<ResourceResolution[]>;
+  resolveMany(resources: ResourceRef[], options: { includeWeb: true }): Promise<LinkedResourceResolution[]>;
   /** Resolve bare-resource navigation through the project's configured public openers. */
   resolveOpenings(resources: ResourceRef[]): Promise<ResourceResolution[]>;
+  resolveOpenings(resources: ResourceRef[], options: { includeWeb: true }): Promise<LinkedResourceResolution[]>;
   addAnchors(resource: ResourceRef, anchors: ResourceAnchor[]): Promise<void>;
   removeAnchors(resource: ResourceRef, refs: ResourceRef[]): Promise<void>;
   queryAnchors(input: ResourceAnchorQuery): Promise<ResourceAnchorQueryPage>;

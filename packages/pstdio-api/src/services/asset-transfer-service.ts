@@ -1,11 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pstdio-api-contracts";
 import type { createAssetTransfersDBService } from "pstdio-db";
 import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storage";
 import { createAssetCollection } from "./asset-collection";
 import { AssetTransferError } from "./asset-transfer-errors";
 import { createAssetTransferOperations } from "./asset-transfer-operations";
-import { createAssetTransferProjectRemoval } from "./asset-transfer-project-removal";
 import { openAssetTransferSource } from "./asset-transfer-source";
 import { createProjectWork } from "./project-work";
 
@@ -16,7 +15,6 @@ interface AssetTransferServiceDeps {
   bytes: ReturnType<typeof createAssetBytesStorage>;
   projectWork?: ReturnType<typeof createProjectWork>;
   now?: () => number;
-  instructionRemovals?: { root: string; projectExists(projectId: string): Promise<boolean> };
 }
 
 const sameReference = (first: AssetReference, second: AssetReference) =>
@@ -27,88 +25,10 @@ type AssetStagingSource = Pick<Blob, "size" | "type" | "stream"> & {
   slice(offset: number): Pick<Blob, "stream">;
 };
 
-const createAssetVersionPublisher =
-  (
-    operations: ReturnType<typeof createAssetTransferOperations>,
-    scoped: <Result>(
-      owner: AssetOwner,
-      signal: AbortSignal | undefined,
-      action: (signal?: AbortSignal) => Promise<Result>,
-    ) => Promise<Result>,
-    verify: (owner: AssetOwner, assets: AssetReference[], signal?: AbortSignal) => Promise<void>,
-  ) =>
-  <Result>(owner: AssetOwner, asset: AssetReference, publish: () => Promise<Result>, signal?: AbortSignal) =>
-    scoped(owner, signal, (active) =>
-      operations.run(
-        owner,
-        randomUUID(),
-        async (current) => {
-          await verify(owner, [asset], current);
-          current.throwIfAborted();
-          return publish();
-        },
-        active,
-      ),
-    );
-const hashAssetSource = async (source: AssetStagingSource, signal?: AbortSignal) => {
-  const hash = createHash("sha256");
-  const reader = source.stream().getReader();
-  const abort = () => {
-    void reader.cancel(signal?.reason).catch(() => undefined);
-  };
-  signal?.addEventListener("abort", abort, { once: true });
-  try {
-    while (true) {
-      signal?.throwIfAborted();
-      const chunk = await reader.read();
-      signal?.throwIfAborted();
-      if (chunk.done) break;
-      hash.update(chunk.value);
-    }
-  } finally {
-    signal?.removeEventListener("abort", abort);
-    reader.releaseLock();
-  }
-  return {
-    sha256: hash.digest("hex"),
-    byteLength: source.size,
-    mediaType: source.type || "application/octet-stream",
-  };
-};
-
-const createAssetRemovalBoundary = (deps: AssetTransferServiceDeps) => {
-  const assets = createProjectWork();
-  const removals =
-    deps.instructionRemovals && createAssetTransferProjectRemoval({ ...deps, ...deps.instructionRemovals });
-  return {
-    run: <Result>(
-      owner: AssetOwner,
-      signal: AbortSignal | undefined,
-      action: (signal?: AbortSignal) => Promise<Result>,
-    ) =>
-      assets.run(
-        owner.workbenchId,
-        (current) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, current) : action(current)),
-        signal,
-      ),
-    recover: () => removals?.recover(),
-    async retire<Result>(id: string, remove: (prepare: () => Promise<() => Promise<void>>) => Promise<Result>) {
-      if (!removals) throw new Error("Instruction asset removal storage is unavailable.");
-      assets.freeze(id);
-      try {
-        await assets.drain(id);
-        return await remove(() => removals.prepare(id));
-      } finally {
-        assets.release(id);
-      }
-    },
-  };
-};
-
 export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   const operations = createAssetTransferOperations();
+  const assetWork = createProjectWork();
   const collect = createAssetCollection(deps, operations);
-  const projectAssets = createAssetRemovalBoundary(deps);
   const get = async (owner: AssetOwner, operationId: string, signal?: AbortSignal) => {
     assetOwnerSchema.parse(owner);
     const record = await deps.transfers.get(owner, operationId);
@@ -138,19 +58,13 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
     if (transfer.status === "cancelled") throw new AssetTransferError("ASSET_TRANSFER_CANCELLED");
     return transfer;
   };
-  const begin = async (
-    owner: AssetOwner,
-    operationId: string,
-    expected: AssetReference,
-    signal?: AbortSignal,
-    sessionInstruction?: true,
-  ) => {
+  const begin = async (owner: AssetOwner, operationId: string, expected: AssetReference, signal?: AbortSignal) => {
     assetOwnerSchema.parse(owner);
     assetReferenceSchema.parse(expected);
     // A cleared owner can reuse an operation ID. Its orphaned upload prefix belongs
     // to the removed identity; a retained metadata row alone permits resuming it.
     if (!(await deps.transfers.get(owner, operationId))) await deps.bytes.removeTransfer(owner, operationId);
-    const record = await deps.transfers.begin(owner, operationId, expected, sessionInstruction);
+    const record = await deps.transfers.begin(owner, operationId, expected);
     if (!sameReference(record.expected, expected)) throw new AssetTransferError("ASSET_OPERATION_CONFLICT");
     return (await get(owner, operationId, signal))!;
   };
@@ -226,13 +140,12 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
     expected: AssetReference,
     source: (offset: number, signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>,
     requestSignal?: AbortSignal,
-    sessionInstruction?: true,
   ) =>
     operations.run(
       owner,
       operationId,
       async (signal) => {
-        const transfer = await begin(owner, operationId, expected, signal, sessionInstruction);
+        const transfer = await begin(owner, operationId, expected, signal);
         if (transfer.status === "cancelled") throw new AssetTransferError("ASSET_TRANSFER_CANCELLED");
         if (transfer.status === "staging") {
           const offset = transfer.uploadedByteLength;
@@ -248,42 +161,65 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
     operationId: string,
     source: AssetStagingSource,
     signal?: AbortSignal,
-    assertWriteLocations?: (paths: readonly string[]) => Promise<void>,
-    sessionInstruction?: true,
+    assertWritable?: () => Promise<void>,
   ) => {
-    const expected = await hashAssetSource(source, signal);
-    await assertWriteLocations?.(deps.bytes.writeLocations(owner, operationId, expected.sha256));
-    return receive(
-      owner,
-      operationId,
-      expected,
-      async (offset) => source.slice(offset).stream(),
-      signal,
-      sessionInstruction,
-    );
+    const hash = createHash("sha256");
+    const reader = source.stream().getReader();
+    const abort = () => {
+      void reader.cancel(signal?.reason).catch(() => undefined);
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      while (true) {
+        signal?.throwIfAborted();
+        const chunk = await reader.read();
+        signal?.throwIfAborted();
+        if (chunk.done) break;
+        hash.update(chunk.value);
+      }
+    } finally {
+      signal?.removeEventListener("abort", abort);
+      reader.releaseLock();
+    }
+    const expected = {
+      sha256: hash.digest("hex"),
+      byteLength: source.size,
+      mediaType: source.type || "application/octet-stream",
+    };
+    await assertWritable?.();
+    return receive(owner, operationId, expected, async (offset) => source.slice(offset).stream(), signal);
   };
-  const scoped = projectAssets.run;
+  const scoped = <Result>(
+    owner: AssetOwner,
+    signal: AbortSignal | undefined,
+    action: (signal?: AbortSignal) => Promise<Result>,
+  ) =>
+    assetWork.run(
+      owner.workbenchId,
+      (current) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, current) : action(current)),
+      signal,
+    );
 
   return {
-    withVerifiedVersion: createAssetVersionPublisher(operations, scoped, verifyComplete),
     collect: (...[owner, input, signal]: Parameters<typeof collect>) =>
       scoped(owner, signal, (active) => collect(owner, input, active)),
     purgeOwner: (owner: AssetOwner, clear: () => Promise<boolean>, afterPurge?: () => Promise<void>) =>
       scoped(owner, undefined, () =>
         operations.retire(owner, async () => {
-          if (await clear()) {
-            await deps.bytes.purgeOwner(
-              owner,
-              async (hashes) =>
-                new Set((await deps.transfers.sessionAssetPins(owner, hashes)).map(({ sha256 }) => sha256)),
-            );
-          }
+          if (await clear()) await deps.bytes.purgeOwner(owner);
           await afterPurge?.();
         }),
       ),
+    async withProjectRemoval<Result>(id: string, remove: () => Promise<Result>) {
+      assetWork.freeze(id);
+      try {
+        await assetWork.drain(id);
+        return await remove();
+      } finally {
+        assetWork.release(id);
+      }
+    },
     removeProjectBytes: deps.bytes.removeProject,
-    recoverProjectInstructionRemovals: projectAssets.recover,
-    withProjectInstructionRemoval: projectAssets.retire,
     begin: (owner: AssetOwner, id: string, asset: AssetReference, signal?: AbortSignal) =>
       scoped(owner, signal, (active) =>
         operations.run(owner, id, (current) => begin(owner, id, asset, current), active),
@@ -294,14 +230,8 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       scoped(owner, signal, (active) => complete(owner, id, active)),
     receive: (...[owner, id, asset, source, signal]: Parameters<typeof receive>) =>
       scoped(owner, signal, (active) => receive(owner, id, asset, source, active)),
-    stage: (...[owner, id, source, signal, assertWriteLocations]: Parameters<typeof stage>) =>
-      scoped(owner, signal, (active) => stage(owner, id, source, active, assertWriteLocations)),
-    stageSessionInstructions: (
-      owner: AssetOwner,
-      source: AssetStagingSource,
-      signal: AbortSignal | undefined,
-      assertWriteLocations: (paths: readonly string[]) => Promise<void>,
-    ) => scoped(owner, signal, (active) => stage(owner, randomUUID(), source, active, assertWriteLocations, true)),
+    stage: (...[owner, id, source, signal, assertWritable]: Parameters<typeof stage>) =>
+      scoped(owner, signal, (active) => stage(owner, id, source, active, assertWritable)),
     cancel,
     get,
     read,

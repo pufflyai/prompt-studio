@@ -116,6 +116,9 @@ const runSetup = (run: Parameters<typeof testPlanSetup>[1][number], input: PlanI
   }
   return steps;
 };
+export const usesPlaywrightSharding = (runner: string) =>
+  ["app", "component", "desktop", "packaged-browser", "vite"].includes(runner);
+
 const ordinaryTestPlan = (input: PlanInput) => {
   const selections = input.independentFiles ? [...new Set(input.files)].sort().map((file) => [file]) : [input.files];
   const groups = selections.flatMap((files) =>
@@ -123,7 +126,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
   );
   const shardGroups = groups
     .map((group) =>
-      input.shard && !["app", "component", "desktop", "packaged-browser", "vite"].includes(group.runner)
+      input.shard && !usesPlaywrightSharding(group.runner)
         ? {
             ...group,
             files: shardTestFiles(group.files, {
@@ -167,6 +170,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
           matchesPlatform(entry, input.target.platform, input.target.arch),
       )
       .map((entry) => `${entry.file}:${entry.name}`)
+      .filter((id, index, ids) => ids.indexOf(id) === index)
       .sort();
     const identity = {
       priority: run.priority,
@@ -225,12 +229,7 @@ export const createTestPlan = (input: PlanInput) => {
     const files = [
       ...new Set(
         ordinary.runs
-          .filter(
-            (run) =>
-              !input.shard ||
-              input.shard.startsWith("1/") ||
-              !["app", "component", "desktop", "packaged-browser", "vite"].includes(run.runner),
-          )
+          .filter((run) => !input.shard || input.shard.startsWith("1/") || !usesPlaywrightSharding(run.runner))
           .flatMap((run) => run.files.filter((file) => run.quarantineIds.some((id) => id.startsWith(`${file}:`)))),
       ),
     ];

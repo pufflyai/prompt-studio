@@ -124,11 +124,15 @@ export interface SettingsPanelContribution extends ContributionDefinition<"setti
   view: ViewRef;
   slot: SettingsSlotRef;
   section?: SettingsSectionRef;
+  /** Own settings edited here. The host generates controls only for the remaining keys. */
+  settingKeys?: readonly string[];
 }
 
 /** A named group in the settings navigation that an extension's panels can sit under. */
 export interface SettingsSectionContribution extends ContributionDefinition<"settings-section"> {
   title: Localizable<string>;
+  /** Display the panels in a submenu with this icon under Project or Workbench, according to panel scope. */
+  submenuIcon?: string;
   /** Lower sorts first among sibling sections. */
   order?: number;
 }
@@ -145,6 +149,8 @@ export interface CommandPaletteResourceQueryParams {
   providerId: string;
   query: string;
   limit: number;
+  /** A continuation from this provider for the same query. */
+  cursor?: string;
 }
 
 export type CommandPaletteResourceTarget = NavigationTarget;
@@ -162,6 +168,7 @@ export interface CommandPaletteResourceItem {
 
 export interface CommandPaletteResourceQueryResult {
   items: CommandPaletteResourceItem[];
+  nextCursor?: string;
 }
 
 export interface CommandPaletteResourceContribution extends ContributionDefinition<"command-palette-resource"> {

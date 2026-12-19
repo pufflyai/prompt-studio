@@ -1,134 +1,95 @@
-import { existsSync } from "node:fs";
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
 import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
-import { type ExtensionCatalogEntry, getExtensionCatalog } from "./extension-catalog";
-import { runExtensionPreparation } from "./extension-preparation";
-import { publicExtensionVisibility, toProjectExtensionInstance } from "./project-extension-instance";
+import type { ExtensionCatalog } from "./extension-catalog";
+import { readExtensionSourceHashes } from "./extension-source-hashes";
+import { linkedFolderChanged, parseLinkedFolderRef } from "./linked-folder-source";
+import { hasInstalledSource, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
 import { listPendingUpgradeActivations } from "./upgrade-activation";
-
-const catalogRegistry = (entry: ExtensionCatalogEntry, registry?: string) => {
-  if (entry.origin.kind === "registry") return { url: entry.origin.url, extensionId: entry.origin.path };
-  if (registry && entry.extensionId && entry.origin.ref === "{hostRelease}")
-    return { url: registry, extensionId: entry.extensionId };
-};
 
 export const listProjectExtensionInventory = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
   signal?: AbortSignal,
   registryOrigins = false,
+  installedOnly = false,
 ) => {
   signal?.throwIfAborted();
   // Every availability decision and marketplace row belongs to the same verified catalog read.
-  const catalog = await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
-  const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
-  const hashes = new Map<string, string | null>();
-  let records = await deps.extensionService.listProjectExtensionInstances(projectId);
-  let installedRecords = records.filter(({ installedSource }) => existsSync(installedSource.source_path));
-  while (true) {
-    const missing = installedRecords.filter(({ installedSource }) => !hashes.has(key(installedSource)));
-    if (!missing.length) break;
-    // Inventory checks discover edits; polling status must not repeatedly retire a
-    // live frontend validation as though every source were a requested tool.
-    // Each request owns at most one queued inspection, including while live work
-    // holds admission. Abandoning its read releases that waiter's queue ownership.
-    for (const { installedSource } of missing) {
-      hashes.set(
-        key(installedSource),
-        await runExtensionPreparation<string>(
-          "source.hash",
-          { sourcePath: installedSource.source_path },
-          { preserveActiveContinuation: true, signal },
-        ),
-      );
+  let catalog: ExtensionCatalog | undefined;
+  let marketplaceError: string | undefined;
+  if (!installedOnly && registryOrigins) {
+    try {
+      catalog = await deps.extensionUpgradeService?.getCatalog?.();
+    } catch (error) {
+      marketplaceError = error instanceof Error ? error.message : "PSX is unavailable. Try again.";
     }
+  }
+  const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
+  const hashes = new Map<string, string>();
+  let records = await deps.extensionService.listProjectExtensionInstances(projectId);
+  let installedRecords = records.filter(hasInstalledSource);
+  while (true) {
+    const missing = installedRecords
+      .map(({ installedSource }) => installedSource)
+      .filter((source) => !hashes.has(key(source)));
+    if (!missing.length) break;
+    const current = await readExtensionSourceHashes(
+      missing.map((source) => source.source_path),
+      signal,
+    );
+    for (const source of missing) hashes.set(key(source), current.get(source.source_path)!);
     // A build or source replacement can finish while inspection waits. Read its
     // current feedback, and inspect any new source before describing its edits.
     records = await deps.extensionService.listProjectExtensionInstances(projectId);
-    // Uninstall retains data-bearing rows for same-path restore.
-    installedRecords = records.filter(({ installedSource }) => existsSync(installedSource.source_path));
+    installedRecords = records.filter(hasInstalledSource);
   }
   const restrictions = await readProjectExtensionRestrictions(
     deps,
     projectId,
     installedRecords.map(({ installedSource }) => installedSource),
+    installedOnly,
   );
   const pendingActivation = await listPendingUpgradeActivations(deps, projectId);
   const extensions = await Promise.all(
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);
+      const linked = parseLinkedFolderRef(installedSource.source_ref);
       return {
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
           extensionApiMode: deps.extensionApiMode,
           canUpgrade:
             !restriction?.sourceRestriction &&
             (pendingActivation({ instance, installedSource }) ||
-              (await deps.extensionUpgradeService?.canUpgrade(installedSource, catalog))),
+              (!installedOnly && !marketplaceError
+                ? await deps.extensionUpgradeService?.canUpgrade(installedSource)
+                : Boolean(linked && (await linkedFolderChanged(linked))))),
           hasPublishedAlternative:
             !restriction?.sourceRestriction &&
             instance.enabled &&
+            !!catalog &&
             (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource, catalog)),
         }),
-        ...(catalog.extensions.some(
-          (entry) => entry.extensionId === installedSource.extension_id && entry.origin.kind === "registry",
-        ) && { visibility: "public" as const }),
         ...restriction,
       };
     }),
   );
-  const installedNames = new Set(installedRecords.map(({ installedSource }) => installedSource.install_name));
   const installedIds = new Set(installedRecords.map(({ installedSource }) => installedSource.extension_id));
-  const releaseRef = deps.extensionUpgradeService?.registry ? undefined : deps.extensionUpgradeService?.releaseRef;
-  // Older SDKs only declared Git origins. Preserve their known catalog rows;
-  // clients opting into registry origins can also discover registry-only tools.
-  const legacy = registryOrigins ? undefined : await getExtensionCatalog();
-  const entries = registryOrigins
-    ? catalog.extensions
-    : catalog.extensions.filter(
-        (entry) =>
-          entry.origin.kind === "git" ||
-          legacy!.extensions.some((old) => old.extensionId === entry.extensionId && old.origin.kind === "git"),
-      );
   const marketplace = await Promise.all(
-    entries
-      .filter((extension) => extension.listed !== false)
-      .map(async (extension) => {
-        // Resolve display bytes against their real provenance before shaping the legacy origin.
-        const recorded = legacy?.extensions.find(
-          (old) => old.extensionId === extension.extensionId && old.origin.kind === "git",
-        );
-        const origin = extension.origin.kind === "registry" && recorded ? recorded.origin : extension.origin;
-        return {
-          installName: extension.installName,
-          extensionId: extension.extensionId,
-          icon: await resolveCatalogIcon(extension),
-          displayName: extension.displayName,
-          ...(extension.extensionPack ? { extensionPack: extension.extensionPack } : {}),
-          description: extension.description,
-          origin: {
-            kind: origin.kind,
-            path: origin.path,
-            // Catalog entries that follow the host release show the release they install.
-            ref: origin.ref === "{hostRelease}" ? (releaseRef ?? origin.ref) : origin.ref,
-            url: origin.url,
-          },
-          publisher: extension.extensionId?.split(".")[0] ?? extension.publisher,
-          author:
-            extension.extensionId || extension.publisher
-              ? { kind: "publisher" as const, publisher: extension.extensionId?.split(".")[0] ?? extension.publisher! }
-              : undefined,
-          visibility:
-            extension.origin.kind === "registry"
-              ? ("public" as const)
-              : publicExtensionVisibility(extension.extensionId),
-          registry: catalogRegistry(extension, deps.extensionUpgradeService?.registry),
-          installed:
-            installedNames.has(extension.installName) ||
-            Boolean(extension.extensionId && installedIds.has(extension.extensionId)),
-        };
-      }),
+    (catalog?.extensions ?? []).map(async (entry) => ({
+      ...entry,
+      icon: await resolveCatalogIcon(entry),
+      author: { kind: "publisher" as const, publisher: entry.extensionId.split(".")[0]! },
+      visibility: "public" as const,
+      registry: { url: entry.origin.url, extensionId: entry.extensionId },
+      installed: installedIds.has(entry.extensionId),
+    })),
   );
-  return { extensions, marketplace, upgradeConcurrency: extensionUpgradeConcurrency };
+  return {
+    extensions,
+    marketplace,
+    ...(marketplaceError && { marketplaceError }),
+    upgradeConcurrency: extensionUpgradeConcurrency,
+  };
 };

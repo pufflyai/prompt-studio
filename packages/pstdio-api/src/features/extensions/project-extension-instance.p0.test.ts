@@ -39,6 +39,29 @@ const installedSource = {
 };
 
 describe("toProjectExtensionInstance", () => {
+  test("invalid stored declarations do not advertise environment access", () => {
+    const result = toProjectExtensionInstance(instance, {
+      ...installedSource,
+      manifest_json: { pstdio: { processEnvironment: ["API_KEY", "API_KEY"] } },
+    });
+    expect(result.processEnvironment ?? []).toEqual([]);
+  });
+
+  test("displays the effective membership and description of an older installed host pack", () => {
+    const manifest = {
+      description: "Includes a retired tool",
+      extensionPack: ["pstdio.pstdio-reports", "pstdio.notes"],
+    };
+    const result = toProjectExtensionInstance(instance, {
+      ...installedSource,
+      extension_id: "pstdio.planning",
+      manifest_json: manifest,
+    });
+    expect(result.extensionPack).toEqual(["pstdio.notes"]);
+    expect(result.description).toBe(manifest.description);
+    expect(manifest.extensionPack).toHaveLength(2);
+  });
+
   test("reports each publisher by the same source and scope rules", () => {
     const previousHome = process.env.PSTDIO_HOME;
     process.env.PSTDIO_HOME = "/home/user/.pstdio";
@@ -202,4 +225,12 @@ describe("toProjectExtensionInstance", () => {
       else process.env.PSTDIO_HOME = previousHome;
     }
   });
+});
+
+test("the project change time stays independent of global source loads", () => {
+  const updated_at = "2026-12-18T00:00:00.000Z";
+  const created_at = "2026-12-10T00:00:00.000Z";
+  const result = toProjectExtensionInstance({ ...instance, updated_at, created_at }, installedSource);
+  expect(result.instanceCreatedAt).toBe(created_at);
+  expect(result.instanceUpdatedAt).toBe(updated_at);
 });

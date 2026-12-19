@@ -1,36 +1,27 @@
 import { Box, Flex, HStack, Stack, Text } from "@chakra-ui/react";
-import type {
-  ExtensionDiagnostic,
-  ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
-} from "@pstdio/sdk/api";
+import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { ExtensionActionButton } from "./extension-action-button";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
-import { ExtensionAutomationsPopover } from "./extension-automations-popover";
 import { ExtensionHealthPopover } from "./extension-health-popover";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionIdentity } from "./extension-identity";
-import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
+import { ExtensionAuthorBadge, ExtensionLinkedFolderBadge, ExtensionScopeBadge } from "./extension-labels";
 import { wideExtensionPanel } from "./extension-layout";
 import { ExtensionManagementNotice } from "./extension-management-notice";
 import { ExtensionToggle } from "./extension-toggle";
 
 export interface ExtensionListRowProps {
-  projectId?: string;
   rowRef?: (node: HTMLDivElement | null) => void;
   extension: ProjectExtensionInstance;
   diagnostics: ExtensionDiagnostic[];
-  automations: WorkbenchExtensionAutomationRecord[];
   unavailableHarnesses?: AgentInfo[];
   action?: ExtensionActionState;
   sourceChanging?: boolean;
   onDismissAction?: (action: ExtensionActionState) => void;
   onRetryAction?: () => void;
-  togglingAutomation?: boolean;
   onToggle: (enabled: boolean) => void;
-  onToggleAutomation: (automation: WorkbenchExtensionAutomationRecord, enabled: boolean) => Promise<unknown>;
   onUpgrade: () => void;
   onOpen: () => void;
 }
@@ -41,15 +32,12 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
   const {
     extension,
     diagnostics,
-    automations,
     unavailableHarnesses = [],
     action,
     sourceChanging,
     onDismissAction,
     onRetryAction,
-    togglingAutomation,
     onToggle,
-    onToggleAutomation,
     onUpgrade,
     onOpen,
   } = props;
@@ -122,21 +110,6 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
         <ExtensionManagementNotice extension={extension} />
       </Stack>
 
-      <Box
-        display={automations.length ? "flex" : "none"}
-        flexShrink="0"
-        justifyContent="flex-end"
-        onClick={stopRowClick}
-        data-testid="extension-automation-status"
-      >
-        <ExtensionAutomationsPopover
-          projectId={props.projectId}
-          automations={automations}
-          togglingAutomation={togglingAutomation || changing}
-          onToggleAutomation={onToggleAutomation}
-        />
-      </Box>
-
       <Box flexShrink="0" onClick={stopRowClick} onKeyDown={stopRowClick}>
         {(extension.canUpgrade || extension.hasPublishedAlternative || upgradeAction) && (
           <ExtensionActionButton
@@ -157,7 +130,11 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
       </Box>
 
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0" flexShrink="1">
-        <ExtensionAuthorBadge author={extension.author} />
+        {extension.linkedFolder ? (
+          <ExtensionLinkedFolderBadge path={extension.linkedFolder} />
+        ) : (
+          <ExtensionAuthorBadge author={extension.author} />
+        )}
       </Box>
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} flexShrink="0">
         <ExtensionScopeBadge scope={extension.scope} />

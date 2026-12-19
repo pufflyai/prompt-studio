@@ -1,9 +1,9 @@
 import type { RuntimeInvalidationInput } from "./project-extension-runtime-snapshot";
 import { canonicalSourcePath, type createExtensionSourceCache } from "./project-extension-runtime-sources";
-import { markDirty, type ProjectState } from "./project-runtime-state";
+import { invalidateProjectRuntime, markDirty, type ProjectState } from "./project-runtime-state";
 
 export const invalidateRuntimeSources = (
-  states: ReadonlyMap<string, ProjectState>,
+  states: Map<string, ProjectState>,
   sources: ReturnType<typeof createExtensionSourceCache>,
   input: RuntimeInvalidationInput,
 ) => {
@@ -20,10 +20,7 @@ export const invalidateRuntimeSources = (
     return affected;
   }
   if (input.projectId) {
-    const state = states.get(input.projectId);
-    if (!state) return 0;
-    markDirty(state, input.reason);
-    return 1;
+    return invalidateProjectRuntime(states, input.projectId, input.reason);
   }
   sources.recheckAll();
   for (const state of states.values()) markDirty(state, input.reason);

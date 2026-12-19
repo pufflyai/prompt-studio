@@ -1,8 +1,5 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import type { ProjectExtensionInstance, WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
-import { SelectionInput } from "@pstdio/ui/param-editor";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { ExtensionDetail } from "./extension-detail";
 
 const extension: ProjectExtensionInstance = {
@@ -25,28 +22,6 @@ const extension: ProjectExtensionInstance = {
   canUpgrade: false,
   updateAvailable: false,
 };
-const automations: WorkbenchExtensionAutomationRecord[] = [
-  {
-    id: "pstdio-planner.refine-tickets",
-    localId: "refine-tickets",
-    extensionId: "pstdio.planner",
-    extensionInstanceId: "planner-instance",
-    title: "Refine open tickets",
-    cron: "0 6 * * *",
-    commandId: "pstdio-planner.refine",
-    enabled: true,
-  },
-  {
-    id: "pstdio-planner.implement-tickets",
-    localId: "implement-tickets",
-    extensionId: "pstdio.planner",
-    extensionInstanceId: "planner-instance",
-    title: "Implement Todo tickets",
-    cron: "0 7 * * *",
-    commandId: "pstdio-planner.implement",
-    enabled: false,
-  },
-];
 const noop = () => {};
 const metadata = {
   extensions: [],
@@ -90,29 +65,6 @@ const metadata = {
   settingsPanels: [],
   diagnostics: [],
 } as never;
-const settings = [
-  {
-    key: "automation.enabled",
-    extensionId: "pstdio.planner",
-    type: "boolean",
-    scope: "project",
-    default: false,
-    title: "Enable automations",
-    description: "Allow scheduled planner loops to run in this project.",
-    value: true,
-    source: "stored",
-  },
-  {
-    key: "board.defaultView",
-    extensionId: "pstdio.planner",
-    type: "string",
-    scope: "project",
-    enum: ["board", "list"],
-    default: "board",
-    title: "Default view",
-    source: "default",
-  },
-] as never;
 const meta: CanvasMeta<typeof ExtensionDetail> = {
   title: "Product/Settings/Extensions/Installed extension",
   component: ExtensionDetail,
@@ -120,13 +72,9 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
   args: {
     extension,
     metadata,
-    automations,
     diagnostics: [],
-    settings,
+    onConfigure: noop,
     onToggle: noop,
-    onToggleAutomation: noop,
-    executeOptionCommand: async () => [],
-    onChangeSetting: noop,
     onReload: noop,
     onUpgrade: noop,
     onUninstall: noop,
@@ -134,17 +82,6 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
 };
 export default meta;
 type Story = CanvasFrame<typeof ExtensionDetail>;
-export const ExtensionPack: Story = {
-  description: "Installed packs keep their member list visible; deleting the pack keeps those tools.",
-  args: {
-    extension: {
-      ...extension,
-      extensionId: "pstdio.planning",
-      displayName: "Planning",
-      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.reports"],
-    },
-  },
-};
 export const HarnessUnavailable: Story = {
   id: "projectsettings-extensiondetail--harness-unavailable",
   args: {
@@ -174,34 +111,7 @@ export const Loaded: Story = {
   id: "projectsettings-extensiondetail--loaded",
 };
 export const NoSettingsRegistered: Story = {
-  args: { settings: [], automations: [] },
-};
-export const AutomationsWithoutSettings: Story = {
-  args: { settings: [] },
-};
-export const CustomWorkflowSettings: Story = {
-  id: "projectsettings-extensiondetail--custom-workflow-settings",
-  args: {
-    settingsViews: (
-      <Stack gap="md" padding="lg">
-        <Text textStyle="heading/S/semibold">Planner workflow</Text>
-        <SelectionInput
-          id="completed"
-          name="Completed statuses"
-          description="Statuses used for dependency completion."
-          defaultValue={["done"]}
-          multiSelect
-          searchable
-          fullWidth
-          onChange={noop}
-          options={[
-            { id: "building", name: "Building", icon: "status-progress", color: "blue" },
-            { id: "done", name: "Delivered", icon: "status-done", color: "green" },
-          ]}
-        />
-      </Stack>
-    ),
-  },
+  args: { onConfigure: undefined },
 };
 // A local source is fixed where it lives, so the alert offers only Copy error.
 export const FailedToLoad: Story = {
@@ -220,6 +130,7 @@ export const FailedToLoad: Story = {
 export const Disabled: Story = {
   id: "projectsettings-extensiondetail--disabled",
   args: {
+    onConfigure: undefined,
     extension: { ...extension, enabled: false, status: "disabled" },
   },
 };
@@ -305,65 +216,6 @@ export const IncompatibleLocalSource: Story = {
         message:
           'Extension "font-editor" targets extension API ^0.0.9 but this host provides 0.1.0. Fix the extension source: make it work with extension API 0.1.0, then add "^0.1.0" to engines.pstdio in its package.json.',
       },
-    },
-  },
-};
-
-export const RestartAfterQuotaReset: Story = {
-  args: {
-    extension: {
-      ...extension,
-      displayName: "Claude Code",
-      extensionId: "pstdio.harness-claude-code",
-      name: "harness-claude-code",
-    },
-    automations: [],
-    settings: [
-      {
-        key: "restartAfterQuotaReset",
-        extensionId: "pstdio.harness-claude-code",
-        type: "boolean",
-        scope: "device",
-        default: false,
-        title: "Restart after quota reset",
-        description:
-          "Resume conversations stopped by quota limits 15 seconds after the limits reset. Manual stops stay stopped.",
-        value: false,
-        source: "default",
-      },
-    ],
-  },
-};
-
-const environmentQueries = new QueryClient({ defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY } } });
-environmentQueries.setQueryData(["extension-process-environment", "project-1", "acme.agent"], {
-  extensionId: "acme.agent",
-  projectId: "project-1",
-  sourceIdentity: "source-1",
-  requested: ["ANTHROPIC_API_KEY"],
-  granted: [],
-  stale: false,
-});
-// Without pstdio.processEnvironment, as in Loaded, the details show no environment access section.
-export const EnvironmentAccessRequested: Story = {
-  id: "projectsettings-extensiondetail--environment-access-requested",
-  decorators: [
-    (Story) => (
-      <QueryClientProvider client={environmentQueries}>
-        <Story />
-      </QueryClientProvider>
-    ),
-  ],
-  args: {
-    projectId: "project-1",
-    settings: [],
-    automations: [],
-    extension: {
-      ...extension,
-      extensionId: "acme.agent",
-      displayName: "Agent",
-      description: "Starts a coding agent with the provider key you allow.",
-      processEnvironment: ["ANTHROPIC_API_KEY"],
     },
   },
 };

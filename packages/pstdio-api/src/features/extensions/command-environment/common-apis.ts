@@ -162,12 +162,7 @@ export const createCommonCommandApis = (
         // Accepted selections continue after the command ends, so cancellation applies only before acceptance.
         install: async (names: string[]) => {
           signal?.throwIfAborted();
-          await enqueueCatalogExtensions(
-            deps.extensionInstallations,
-            names,
-            input.projectId,
-            deps.extensionUpgradeService,
-          );
+          await enqueueCatalogExtensions(deps.extensionInstallations, names, input.projectId, input.extensionId);
         },
       },
       ...createScopedHostApis(

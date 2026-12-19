@@ -1,12 +1,13 @@
 import type { TextEditingSession } from "@pstdio/sdk/extensions";
 import { useEffect, useRef, useState } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { createRetainedTextPresentation } from "../../extension-host/bridge/retained-text-presentation";
 import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 
 const textConnectionErrorMessage = (error: unknown) => {
   if (typeof error === "string") return error;
   const message = (error as { message?: unknown })?.message;
-  return typeof message === "string" ? message : "Could not connect to the document.";
+  return typeof message === "string" ? message : workbenchText("connectDocumentFailed");
 };
 
 export const usePublicTextPresentation = (connect: () => NativeTextPresentation, open: boolean) => {

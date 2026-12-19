@@ -8,7 +8,7 @@ Prompt Studio calls this kind of extension a harness: it starts an agent program
 
 Prompt Studio installs a private Codex CLI with this extension. It uses an existing CLI on the runtime's PATH first, then its private copy. You do not need a global Node.js installation or a separate terminal to set up the private CLI.
 
-1. Enable **Codex** in **Settings → Project → Extensions**.
+1. Enable **Codex** in **Extensions**.
 2. Open a chat and choose **Sign in** in the session background, or run `/login`.
 3. Choose ChatGPT or API key. For ChatGPT, Prompt Studio opens the sign-in page in your browser; enter the one-time code shown in the session background.
 4. The session updates when Codex confirms sign-in. Choose a model and start chatting.
@@ -19,12 +19,12 @@ The CLI stores its own credentials; Prompt Studio does not copy them into extens
 
 Prompt Studio supports Codex 0.157.0 and newer. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
 
-If you removed the extension, install it again from **Settings → Project → Extensions** or run `pst extensions add harness-codex`.
+If you removed the extension, install it again from **Extensions** or run `pst extensions add harness-codex`.
 
 ## Choose Codex
 
 - In a new session, open the model menu in the message box, switch the harness to **Codex**, and pick a model. Prompt Studio remembers your choice for the next session in the project. A session keeps its agent once it has started.
-- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default model**.
+- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default agent and model**.
 - Planner actions that start agent work, such as **Run attempt**, let you choose the agent in their form.
 - From a terminal, pass its ID to `pst sessions create`:
 
@@ -52,13 +52,14 @@ The **Reasoning effort** option sets how much Codex thinks before it answers: Mi
 - Each thread starts in the session's folder with approvals turned off and full file access (`approvalPolicy: "never"`, `sandbox: "danger-full-access"`). Codex can edit files and run commands there without asking first. Use a separate workspace, such as a Git worktree, when you want to keep your project folder unchanged.
 - Prompt Studio saves the conversation itself. When it needs Codex's own record, for example after a restart or before it continues an interrupted turn, it asks the app-server with `thread/read`. It does not read Codex's session files directly.
 - When Prompt Studio prepares a workspace, it copies the project's enabled skills into `.agents/skills` there. These are copies; edit a skill in the extension that ships it. To install them with the CLI, run `pst agents setup pstdio.harness-codex.harness.codex`. See [Give the agent skills](../../documentation/guides/getting-started/0004-run-agents.md#give-the-agent-skills) for how existing skill files are kept or replaced in each release.
+- A supporting host can delegate an exact task through `PSTDIO_INVOCATION_TOKEN`. The credential stays in that request’s thread shell policy, outside the shared app-server environment. When it changes, the harness waits for confirmed native unload before cold-resuming the saved thread. Active or uncertain native work prevents rotation. This requires the separately published supporting host and SDK.
 - Commands that Codex runs get `PSTDIO_SESSION_ID` and `PSTDIO_PROJECT_ID` in their environment. When the agent runs `pst` commands, they act for that session and project.
 
 OpenAI labels the Codex app-server as experimental. [ADR 0064](../../documentation/adrs/0064-codex-app-server-runtime.md) explains why Prompt Studio uses it, and how threads, history, and stopping work.
 
 ## What is tested
 
-The harness tests replay recorded app-server traffic from Codex 0.157.0 and 0.162.0, and use local test servers for threads, history, questions, goals, and cleanup. Tests also check private executable discovery, PATH precedence, and the sign-in request without global PATH tools. CI also starts the installed Codex CLI, at the minimum supported version and, before a release, the latest one, without signing in. These tests check detection, protocol handling, real MCP child cleanup, and resuming a saved thread with a paused goal. They do not sign in to OpenAI or prove that a real, signed-in Codex turn works on your computer. A live run needs an available Codex CLI and sign-in, as described in [Install and sign in](#install-and-sign-in).
+The harness tests replay recorded app-server traffic from Codex 0.157.0 and 0.162.0, and use local test servers for threads, history, questions, goals, and cleanup. Tests also check private executable discovery, PATH precedence, and the sign-in request without global PATH tools. CI also starts the installed Codex CLI, at the minimum supported version and, before a release, the latest one, without signing in. These tests check detection, protocol handling, real MCP child cleanup, and resuming a saved thread with a paused goal. The installed-CLI tests also run a synthetic shell credential through confirmed unload and cold resume, keeping another session on the shared transport. They cover the minimum supported CLI and the private CLI without real credentials or model inference. They do not sign in to OpenAI or prove that a real, signed-in Codex turn works on your computer. A live run needs an available Codex CLI and sign-in, as described in [Install and sign in](#install-and-sign-in).
 
 ## Account quotas
 
@@ -69,4 +70,4 @@ Run `pst harness-codex quotas` to inspect remaining account allowance and reset 
 
 In this extension's settings, enable **Restart after quota reset** to resume conversations stopped by quota errors. The setting is off by default and applies only to this device. Sessions resumes the unchanged failed conversation 15 seconds after the latest exhausted quota window resets. It checks the preference and native quota again before continuing. Manual stops, archived conversations, changed runs and unrelated failures stay stopped. A running host is required; queued restarts survive host restart. Unknown reset times cannot schedule a restart.
 
-*Updated at: 2026-11-17*
+*Updated at: 2026-12-11*

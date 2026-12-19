@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchPanelRegion, WorkbenchTabPosition } from "../../registries/layout/layout-types";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageContentRecovery } from "../page-runtime/page-content-recovery";
@@ -10,13 +11,21 @@ export const registerArrangementCommands = (core: WorkbenchCore) => {
   registerReopenTab(core);
   registerPositionCommands(core);
   core.commands.registerCommand(
-    { id: "workbench.reopenPageContent", label: "Restore page content to Main", category: "Workbench" },
+    {
+      id: "workbench.reopenPageContent",
+      get label() {
+        return workbenchText("restoreMain");
+      },
+      category: "Workbench",
+    },
     { execute: () => getPageContentRecovery(core)?.open?.() },
   );
   core.commands.registerCommand(
     {
       id: "workbench.resetLayout",
-      label: "Reset workbench layout",
+      get label() {
+        return workbenchText("resetWorkbenchLayout");
+      },
       category: "Workbench",
       icon: "RotateCcw",
     },
@@ -25,19 +34,44 @@ export const registerArrangementCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ instanceId: string; region: WorkbenchPanelRegion; position?: WorkbenchTabPosition }>(
     {
       id: "workbench.movePanel",
-      label: "Move workbench tab",
+      get label() {
+        return workbenchText("moveWorkbenchTab");
+      },
       category: "Workbench",
       icon: "PanelsTopLeft",
       params: {
-        instanceId: { type: "string", label: "Tab instance", required: true },
+        instanceId: {
+          type: "string",
+          get label() {
+            return workbenchText("tabInstance");
+          },
+          required: true,
+        },
         region: {
           type: "string",
-          label: "Destination",
+          get label() {
+            return workbenchText("destination");
+          },
           required: true,
           options: [
-            { label: "Main", value: "main" },
-            { label: "Side", value: "side" },
-            { label: "Secondary", value: "secondary" },
+            {
+              get label() {
+                return workbenchText("main");
+              },
+              value: "main",
+            },
+            {
+              get label() {
+                return workbenchText("side");
+              },
+              value: "side",
+            },
+            {
+              get label() {
+                return workbenchText("secondary");
+              },
+              value: "secondary",
+            },
           ],
         },
       },

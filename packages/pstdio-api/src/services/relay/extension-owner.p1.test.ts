@@ -308,7 +308,8 @@ test.each([
   }
 }, 10_000);
 
-const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
+const checkRenewal = async (_description: string, scenario: "full" | "limited" | "replacement") => {
+  const incompleteWatch = scenario === "limited";
   const root = await mkdtemp(join(tmpdir(), "relay-renewal-files-"));
   const app = await createTestApp({ storageRoot: join(root, "home") });
   const peer = documentPeer();
@@ -316,13 +317,19 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
   let relay: RelayOwner | undefined;
   let live: LiveConnection | undefined;
   let refreshes = 0;
-  let cappedWatch: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
+  const reports: { paths: string[]; matches: boolean }[] = [];
+  let watchSpy: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
   let folderLimitFlushed = false;
   const createMount = artifactMount.createSharedArtifactMount;
   const mounts = spyOn(artifactMount, "createSharedArtifactMount").mockImplementation((...args) => {
     const mount = createMount(...args);
     return {
       ...mount,
+      matchesImport: async (paths: string[]) => {
+        const matches = await mount.matchesImport(paths);
+        reports.push({ paths, matches });
+        return matches;
+      },
       refresh: () => {
         refreshes++;
         return mount.refresh();
@@ -364,11 +371,23 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
     const { records } = await app.deps.extensionStorageService.open({
       owner: { workbenchId: project.id, extensionId: source.metadata.id },
     });
+    const dir = join(documentsRoot, "dir");
+    const child = () => records.read('["artifact-file","documents/dir/child.txt"]');
+    let watchingDocuments = false;
+    if (scenario === "replacement") {
+      const watchMount = mountWatcher.watchArtifactMount;
+      watchSpy = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) => {
+        // Use only the real tree watcher so a second macOS root watch cannot report dir later.
+        const handle = watchMount({ ...input, platform: "linux" });
+        watchingDocuments = true;
+        return handle;
+      });
+    }
     const unwatchedFolder = join(documentsRoot, "unwatched");
     if (incompleteWatch) {
       await mkdir(unwatchedFolder);
       const watchMount = mountWatcher.watchArtifactMount;
-      cappedWatch = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) =>
+      watchSpy = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) =>
         watchMount({
           ...input,
           maxFolders: 1,
@@ -424,6 +443,14 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
       await waitFor(async () => !(await relay!.status()).busy);
       await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
     }
+    if (scenario === "replacement") {
+      await waitFor(() => watchingDocuments);
+      await mkdir(dir);
+      await writeFile(join(dir, "child.txt"), "Original");
+      await waitFor(() => reports.some(({ paths }) => paths.includes("dir")));
+      await waitFor(async () => (await child()).exists);
+      await waitFor(async () => !(await relay!.status()).busy);
+    }
     const settledRefreshes = refreshes;
     const settledConnections = readyCount;
     keepRenewing = false;
@@ -431,6 +458,21 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
       const status = await relay!.status();
       return readyCount > settledConnections && status.connected && !status.busy;
     });
+    if (scenario === "replacement") {
+      expect(await child()).toMatchObject({ exists: true, deleted: false });
+      reports.length = 0;
+      await writeFile(join(dir, "child.txt"), "Original");
+      await waitFor(() => reports.some(({ paths }) => paths.includes("dir/child.txt")));
+      expect(refreshes).toBe(settledRefreshes);
+      expect(reports.some(({ matches }) => !matches)).toBe(false);
+
+      // Replace the directory before the watcher flushes, without touching its children.
+      fs.renameSync(dir, join(root, "moved"));
+      fs.mkdirSync(dir);
+      await waitFor(async () => (await child()).deleted === true);
+      expect(refreshes).toBeGreaterThan(settledRefreshes);
+      return;
+    }
     if (incompleteWatch) {
       expect((await records.read('["artifact-file","documents/unwatched/changed.txt"]')).exists).toBe(true);
     } else {
@@ -439,7 +481,7 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
       await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
     }
   } finally {
-    cappedWatch?.mockRestore();
+    watchSpy?.mockRestore();
     mounts.mockRestore();
     relay?.close();
     controller.abort();
@@ -451,6 +493,7 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
 };
 
 test.each([
-  ["skips unchanged mounts with full watch coverage", false],
-  ["publishes changes in unwatched folders", true],
+  ["skips unchanged mounts with full watch coverage", "full"],
+  ["publishes changes in unwatched folders", "limited"],
+  ["keeps watching for directory replacements", "replacement"],
 ] as const)("access renewal %s", checkRenewal, 15_000);

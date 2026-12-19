@@ -11,6 +11,7 @@ import { expectClipboardPermissions } from "./clipboard-permissions";
 import { waitForLifecyclePage, waitForWorkbenchPage } from "./desktop-pages";
 import { startElectronTrace } from "./electron-trace";
 import { focusWorkbench } from "./focus-workbench";
+import { expectNativeNotifications } from "./native-notifications";
 import { expectNativeWindowActions } from "./native-window-actions";
 
 const require = createRequire(import.meta.url);
@@ -40,9 +41,11 @@ test.afterEach(async () => {
 const desktopPublicMethods = [
   "cancelQuit",
   "checkForUpdates",
+  "chooseFolder",
   "confirmProjectWindow",
   "confirmQuit",
   "copyDiagnostics",
+  "exportDiagnostics",
   "getAppInfo",
   "getPerformanceMonitoring",
   "getPerformanceRecordings",
@@ -52,7 +55,9 @@ const desktopPublicMethods = [
   "getStartupState",
   "getUpdateChannel",
   "getWorkbenchState",
+  "notifications",
   "onCommand",
+  "onResourceLink",
   "onStartupAppearance",
   "onStartupState",
   "onUpdateNotice",
@@ -74,6 +79,7 @@ const desktopPublicMethods = [
   "setStartupAppearance",
   "setUpdateChannel",
   "setWorkbenchItem",
+  "takeResourceLink",
   "takeUpdateNotice",
   "takeWindowLaunch",
 ];
@@ -276,9 +282,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       }),
     ).toBeUndefined();
 
-    await window.evaluate(() =>
-      (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["second", "first"] }),
-    );
+    await expectNativeNotifications(electronApp, window, token);
     expect(await window.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.getProjectTabs())).toEqual(
       {
         projectIds: ["second", "first"],
@@ -369,6 +373,7 @@ test("keeps startup failures in an actionable recovery window", async () => {
     await expect(window.getByRole("alert")).toBeVisible();
     expect(await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(true);
     await expect(window.getByRole("button", { name: "Open logs" })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Export diagnostics" })).toBeVisible();
     await expect(window.getByRole("button", { name: "Copy logs", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Quit" })).toBeVisible();
     expect(

@@ -1,5 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
@@ -60,7 +61,7 @@ export const runWorkspaceWebviewMutation = async (input: {
         {
           projectId,
           subjects: [subject],
-          title: "Create workspace",
+          title: workbenchText("createWorkspace"),
           draft: { commandId, params },
           write,
         },
@@ -80,7 +81,7 @@ export const runWorkspaceWebviewMutation = async (input: {
       return workbench.resources.preview.submit(resource, write, { label: name.trim() }, "Rename workspace");
     }
     if (commandId === `${commandPrefix}delete` && params?.confirmed === true) {
-      return workbench.resources.preview.submit(resource, write, { removed: true }, "Delete workspace");
+      return workbench.resources.preview.submit(resource, write, { removed: true }, workbenchText("deleteWorkspace"));
     }
   }
   return input.execute(input.signal);

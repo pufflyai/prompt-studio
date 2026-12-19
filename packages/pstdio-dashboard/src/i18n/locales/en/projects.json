@@ -90,26 +90,38 @@
         "failed": "Local changes refused"
       },
       "dropZone": {
-        "title": "Drop an extension folder here",
-        "hint": "The host installs it in the scope declared by the extension.",
+        "title": "Drop an extension folder here to install",
         "uploading": "Adding {{name}}…",
         "failed": "Could not add the extension folder",
-        "notFolder": "Drop a folder, not a single file."
+        "notFolder": "Drop a folder, not a single file.",
+        "choose": "Choose folder",
+        "chooseTitle": "Choose an extension folder",
+        "install": "Install",
+        "choiceTitle": "Add {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Linking {{name}}…",
+        "failed": "Could not link the shared folder",
+        "badge": "Shared folder",
+        "select": "Link folder",
+        "tooltip": "Keeps following this folder, such as one in OneDrive, and offers its changes as updates."
       },
       "automations": {
         "title": "Automations",
-        "toggleAriaLabel": "Toggle automation {{name}}",
-        "listStatus": "{{enabled}} of {{count}} automations enabled",
         "cron": "cron {{cron}}",
-        "stateOn": "on",
-        "stateOff": "off"
+        "everyMinute": "Every minute",
+        "everyHour": "Every hour",
+        "dailyAt": "Daily at {{time}}",
+        "empty": "No scheduled automations",
+        "emptyHint": "Schedules from enabled extensions appear here.",
+        "loadFailed": "Could not load automations"
       },
       "connections": {
         "title": "Connections",
         "description": "Connect this extension to its remote services. Credentials stay in the Prompt Studio host.",
         "fileSecretStorage": "Secrets are stored in files on this machine because the keychain is unavailable for this runtime.",
         "globalScope": "Shared across all local projects on this device.",
-        "endpoint": "Endpoint",
+        "endpoint": "Service URL",
         "credential": "Credential",
         "apiToken": "API token",
         "credentialUnchanged": "Leave blank to keep the current credential",
@@ -134,24 +146,23 @@
         "saved": "Connection saved",
         "actionFailed": "Connection action failed"
       },
-      "environmentAccess": {
-        "title": "Environment access",
-        "description": "Named values from the environment that started Prompt Studio, passed to programs this extension starts. Allowing a name lets this extension use its value.",
-        "notAllowed": "Not allowed",
-        "partlyAllowed": "{{count}} of {{total}} allowed",
-        "allowed": "Allowed",
-        "stale": "The extension changed since access was allowed. Allow the names again.",
-        "allow": "Allow selected",
-        "revoke": "Revoke",
-        "fileAccess": "This does not limit file access. The extension can still read and change any file your account can.",
-        "actionFailed": "Environment access was not changed",
-        "loadError": "Environment access could not be loaded."
+      "credentials": {
+        "title": "Credentials",
+        "remove": "Remove",
+        "undo": "Undo",
+        "removeLabel": "Remove {{label}}",
+        "undoLabel": "Undo removal of {{label}}",
+        "serverValue": "Use server value",
+        "pendingRemoval": "Removed on save",
+        "actionFailed": "Could not save credentials",
+        "loadError": "Could not load credentials"
       },
       "detail": {
         "back": "Extensions",
         "sourcePath": "Source folder",
+        "configure": "Configure",
         "tabs": {
-          "settings": "Settings",
+          "management": "Management",
           "contributions": "Contributions"
         },
         "noContributions": "This extension declares no contributions.",
@@ -225,7 +236,7 @@
       "noMatches": "No extensions match your search.",
       "clearSearch": "Clear search",
       "management": {
-        "required": "Required by your team owner. Manage requirements in Settings → Managed extensions.",
+        "required": "Required by your team owner.",
         "source": "This source is required by a team project. Its owner manages updates and removal.",
         "unavailable": "Connect to Cloud to verify extension controls."
       }

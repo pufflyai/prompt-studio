@@ -6,7 +6,10 @@ import { refinementPolicyCommand } from "./refinement-policy";
 describe("ticket refinement policy", () => {
   test("requires canvas designs by default", async () => {
     const settings = Object.fromEntries(
-      Object.entries(extension.settings?.properties ?? {}).map(([key, definition]) => [key, definition.default]),
+      Object.entries(extension.settings?.properties ?? {}).map(([key, definition]) => [
+        key,
+        "default" in definition ? definition.default : undefined,
+      ]),
     );
     const ctx = makeCommandContext({
       storage: createMemoryStorage(),

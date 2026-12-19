@@ -43,9 +43,10 @@ export const cleanupDeletedTicketCommand = defineCommand({
       if (!(await isDeletedTicket(ctx.storage, ticketId, legacyRecordId))) return;
       await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true, ...(legacyRecordId ? { legacyRecordId } : {}) });
       // The linked workspaces are discovered before removing the ticket's anchor links.
-      await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }]);
+      const warning = await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }], true);
       await ctx.resources.removed({ type: "ticket", id: ticketId });
       await deleteTicketBlobs(ctx.storage, ticketId);
+      if (warning) throw new Error(warning);
     });
   },
 });
@@ -55,7 +56,7 @@ export const deleteTicketCommand = defineCommand({
   mutating: true,
   resourceMutation: { kind: "remove", resourceType: "ticket", idParam: "id" },
   title: "Delete ticket",
-  cli: { examples: ["pstdio pstdio.planner delete-ticket --id PS-1"] },
+  cli: { examples: ["pst pstdio.planner delete-ticket --id PS-1"] },
   menus: [
     {
       slot: ticketMenuSlots.headerOverflow,
@@ -105,7 +106,7 @@ export const deleteTicketCommand = defineCommand({
       cleanup = await readLegacyCleanup(ctx, id);
       if (!cleanup) throw new Error(`Could not read cleanup for ticket ${id}`);
     });
-    if (ticket || cleanup) await deleteUnusedLinkedWorkspaces(ctx, [{ id }]);
+    const warning = ticket || cleanup ? await deleteUnusedLinkedWorkspaces(ctx, [{ id }], true) : undefined;
     await emitPlannerTicketsChanged(ctx, {
       ticketId: id,
       deleted: true,
@@ -119,6 +120,7 @@ export const deleteTicketCommand = defineCommand({
         edits: [{ recordId, expectedRevision: revision, deleted: true }],
       });
     }
-    return { id };
+    if (warning) await ctx.notify.toast({ type: "warning", message: warning });
+    return { id, ...(warning ? { warning } : {}) };
   },
 });

@@ -9,6 +9,27 @@ import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { hashExtensionSource } from "./hash-extension-source";
 import { createTestSkillExtensionSource } from "./test-utils/create-test-extension-source";
 
+const waitForNativeWatch = async (path: string) => {
+  let liveWatchReady = false;
+  const unsubscribe = subscribePreparationEvents((event) => {
+    if (event.sourcePath === path && !event.attachment && typeof event.sourceHash === "string") liveWatchReady = true;
+  });
+  try {
+    const skill = join(path, "SKILL.md");
+    const readinessDeadline = Date.now() + 3_000;
+    // A metadata touch proves native event delivery while the original attachment remains held.
+    while (!liveWatchReady && Date.now() < readinessDeadline) {
+      const now = new Date();
+      await utimes(skill, now, now);
+      await Bun.sleep(150);
+    }
+    expect(liveWatchReady).toBe(true);
+    return skill;
+  } finally {
+    unsubscribe();
+  }
+};
+
 test("source edits overtake pending attachment reconciliation without losing offline checks", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "source-attachment-admission-")));
   const previousHome = process.env.PSTDIO_HOME;
@@ -37,23 +58,10 @@ test("source edits overtake pending attachment reconciliation without losing off
     },
     onError: (error) => errors.push(error),
   });
-  let liveWatchReady = false;
-  const unsubscribe = subscribePreparationEvents((event) => {
-    if (event.sourcePath === paths[2] && !event.attachment && typeof event.sourceHash === "string")
-      liveWatchReady = true;
-  });
   try {
     await entered.promise;
     expect(observed).toEqual([paths[0]!]);
-    const skill = join(paths[2]!, "SKILL.md");
-    const readinessDeadline = Date.now() + 3_000;
-    // A metadata touch proves native event delivery while the original attachment remains held.
-    while (!liveWatchReady && Date.now() < readinessDeadline) {
-      const now = new Date();
-      await utimes(skill, now, now);
-      await Bun.sleep(150);
-    }
-    expect(liveWatchReady).toBe(true);
+    const skill = await waitForNativeWatch(paths[2]!);
     await writeFile(skill, "live edit");
     await edited.promise;
     expect(observed).toEqual([paths[0]!, paths[2]!]);
@@ -62,7 +70,6 @@ test("source edits overtake pending attachment reconciliation without losing off
     expect(observed).toEqual([paths[0]!, paths[2]!, paths[1]!]);
     expect(errors).toEqual([]);
   } finally {
-    unsubscribe();
     release.resolve();
     await watcher.dispose();
     await stopExtensionPreparation();
@@ -116,7 +123,6 @@ test("later edits do not extend the attachment barrier beyond its requested gene
   }
   const entered = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   const released = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-  const notified = Promise.withResolvers<void>();
   const offline = Promise.withResolvers<void>();
   let calls = 0;
   const watcher = await createExtensionSourceWatcher({
@@ -133,22 +139,18 @@ test("later edits do not extend the attachment barrier beyond its requested gene
       }
     },
   });
-  const unsubscribe = subscribePreparationEvents((event) => {
-    if (event.sourcePath === paths[0] && !event.attachment) notified.resolve();
-  });
   try {
     await entered[0]!.promise;
-    await writeFile(join(paths[0]!, "SKILL.md"), "later edit");
-    await notified.promise;
-    released[0]!.resolve();
+    const skill = await waitForNativeWatch(paths[0]!);
+    await writeFile(skill, "later edit");
     await entered[1]!.promise;
+    released[0]!.resolve();
     expect(await Promise.race([offline.promise.then(() => "reconciled"), Bun.sleep(1000).then(() => "stalled")])).toBe(
       "reconciled",
     );
     expect(calls).toBe(2);
   } finally {
     for (const release of released) release.resolve();
-    unsubscribe();
     await watcher.dispose();
     await stopExtensionPreparation();
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;

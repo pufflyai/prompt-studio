@@ -5,6 +5,8 @@ import { automationRunId } from "./occurrence";
 
 export { automationRunId, automationRunSchema } from "./occurrence";
 
+import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
+
 const automationRunsId = "pstdio.automation-runs";
 
 import type { ExtensionsRouteDeps } from "../deps";
@@ -51,9 +53,15 @@ const createRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
     queue = result;
     return result;
   };
-  const advance = async (definition: DeviceAutomation, cron: string, through: Date, dispatch: boolean) => {
+  const advance = async (
+    definition: DeviceAutomation,
+    cron: string,
+    through: Date,
+    dispatch: boolean,
+    snapshot?: ProjectExtensionRuntimeSnapshot,
+  ) => {
     const storage = await openAutomationRuns(deps, projectId);
-    const identity = await scheduleIdentity(deps, projectId, definition.scheduleId);
+    const identity = await scheduleIdentity(deps, projectId, definition.scheduleId, snapshot);
     const { timelineId, cursor } = await readTimeline(storage.records, identity);
     const cursorId = JSON.stringify(["cursor", timelineId]);
     const from = typeof cursor?.value === "string" ? new Date(cursor.value) : new Date(definition.startsAt);
@@ -87,8 +95,8 @@ const createRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
     return dispatch && edits.some((edit) => edit.recordId === runId) ? runId : null;
   };
   return {
-    skipThrough: (definition: DeviceAutomation, cron: string, now: Date) =>
-      serialize(() => advance(definition, cron, now, false)),
+    skipThrough: (definition: DeviceAutomation, cron: string, now: Date, snapshot: ProjectExtensionRuntimeSnapshot) =>
+      serialize(() => advance(definition, cron, now, false, snapshot)),
     claim: (definition: DeviceAutomation, cron: string, now: Date) =>
       serialize(() => advance(definition, cron, now, true)),
     finish: (runId: string | null, status: "completed" | "failed" | "skipped") =>

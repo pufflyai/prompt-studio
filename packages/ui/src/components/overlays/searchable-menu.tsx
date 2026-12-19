@@ -65,7 +65,6 @@ interface SearchableMenuProps<T extends SearchableMenuItem> {
   maxListHeight?: string;
   showSearch?: boolean;
   closeOnSelect?: MenuRootProps["closeOnSelect"];
-  lazyMount?: MenuRootProps["lazyMount"];
   open?: MenuRootProps["open"];
   positioning?: MenuRootProps["positioning"];
   onOpenChange?: MenuRootProps["onOpenChange"];
@@ -134,6 +133,70 @@ export const groupSearchableMenuItems = <T extends SearchableMenuItem>(items: T[
 const menuSizing = (fixed: boolean, maxHeight: string) =>
   fixed ? { content: { h: "harness-menu" }, list: { flex: "1" } } : { content: {}, list: { maxH: maxHeight } };
 
+const SearchableMenuGroupHeader = (props: {
+  parentList: Pick<
+    SearchableMenuParentList<SearchableMenuItem>,
+    "selectedLabel" | "selectedIcon" | "ariaLabel" | "disabled"
+  >;
+  searchable: boolean;
+  switchList(): void;
+}) => {
+  const { parentList, searchable, switchList } = props;
+  const layout = {
+    variant: "narrow",
+    px: "0",
+    borderBottomWidth: "1px",
+    borderColor: "border.subtle",
+    flexShrink: 0,
+  } as const;
+  const label = (
+    <ListRow
+      asChild
+      role="presentation"
+      variant="full-width"
+      id="__parent-toggle"
+      label={parentList.selectedLabel}
+      icon={parentList.selectedIcon ? <Icon as={parentList.selectedIcon} boxSize="14px" /> : undefined}
+      disabled={parentList.disabled}
+      endContent={parentList.disabled ? undefined : <Icon as={ChevronDown} boxSize="14px" />}
+    />
+  );
+  // Keep the group switch outside the searchable results' arrow-key order.
+  if (searchable)
+    return (
+      <Header {...layout} asChild>
+        <button
+          type="button"
+          role="menuitem"
+          aria-label={parentList.ariaLabel}
+          disabled={parentList.disabled}
+          onPointerDownCapture={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+          }}
+          onClickCapture={(event) => {
+            event.stopPropagation();
+            switchList();
+          }}
+        >
+          {label}
+        </button>
+      </Header>
+    );
+  return (
+    <Menu.Item
+      asChild
+      value="__parent-toggle"
+      aria-label={parentList.ariaLabel}
+      disabled={parentList.disabled}
+      closeOnSelect={false}
+      onSelect={switchList}
+    >
+      <Header {...layout}>{label}</Header>
+    </Menu.Item>
+  );
+};
+
 export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMenuProps<T>) => {
   const {
     trigger,
@@ -147,7 +210,6 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     maxListHeight = "18rem",
     showSearch = true,
     closeOnSelect = true,
-    lazyMount = false,
     open,
     positioning,
     onOpenChange,
@@ -164,6 +226,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
   const [query, setQuery] = useState("");
   const [activeList, setActiveList] = useState<"child" | "parent">("child");
   const inputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const isOpen = open ?? internalOpen;
   const isShowingParent = hasParentList && activeList === "parent";
 
@@ -194,16 +257,16 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     }
 
     previousListIdRef.current = config.listId;
-  }, [isOpen, config.listId]);
-
-  useEffect(() => {
-    if (!isOpen || !config.showSearch) {
+    if (!config.showSearch && !hasParentList) {
       return;
     }
 
-    const timeout = setTimeout(() => inputRef.current?.focus(), 0);
+    const timeout = setTimeout(() => {
+      const target = config.showSearch ? inputRef.current : contentRef.current;
+      target?.focus({ preventScroll: true });
+    }, 0);
     return () => clearTimeout(timeout);
-  }, [isOpen, config.showSearch]);
+  }, [isOpen, config.listId, config.showSearch, hasParentList]);
 
   const handleOpenChange: NonNullable<MenuRootProps["onOpenChange"]> = (details) => {
     if (open === undefined) {
@@ -219,49 +282,31 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     onOpenChange?.(details);
   };
 
+  const switchList = (next: "child" | "parent") => {
+    // Keep focus inside the menu while the active list replaces its header and search input.
+    contentRef.current?.focus({ preventScroll: true });
+    setActiveList(next);
+  };
+
   const handleMenuItemSelect = (details: { value: string }) => {
     if (!isShowingParent || !parentList) return;
 
     const item = parentList.items.find((i) => i.id === details.value);
     if (!item) return;
 
+    switchList("child");
     parentList.onSelect?.(item);
-    setActiveList("child");
   };
 
-  const parentListHeader = parentList ? (
-    <Header
-      as="div"
-      role="menuitem"
-      aria-label={parentList.ariaLabel}
-      aria-disabled={parentList.disabled || undefined}
-      tabIndex={parentList.disabled ? -1 : 0}
-      variant="narrow"
-      px="0"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-      flexShrink={0}
-      onPointerDownCapture={(event) => event.stopPropagation()}
-      onClickCapture={(event) => {
-        event.stopPropagation();
-        if (parentList.disabled) return;
-        setActiveList((current) => (current === "child" ? "parent" : "child"));
-      }}
-    >
-      <ListRow
-        asChild
-        role="presentation"
-        variant="full-width"
-        id="__parent-toggle"
-        label={parentList.selectedLabel}
-        icon={parentList.selectedIcon ? <Icon as={parentList.selectedIcon} boxSize="14px" /> : undefined}
-        disabled={parentList.disabled}
-        endContent={parentList.disabled ? undefined : <Icon as={ChevronDown} boxSize="14px" />}
-      />
-    </Header>
-  ) : null;
-
-  const resolvedHeader = parentList ? parentListHeader : header;
+  const resolvedHeader = parentList ? (
+    <SearchableMenuGroupHeader
+      parentList={parentList}
+      searchable={config.showSearch}
+      switchList={() => switchList(isShowingParent ? "child" : "parent")}
+    />
+  ) : (
+    header
+  );
   const shouldShowSeparator = Boolean(resolvedHeader) && !config.showSearch;
 
   const searchInput = config.showSearch ? (
@@ -276,6 +321,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
   const menuPositioner = (
     <Menu.Positioner>
       <Menu.Content
+        ref={contentRef}
         w={width}
         minW="0"
         maxW="var(--available-width)"
@@ -317,9 +363,12 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     </Menu.Positioner>
   );
 
+  // A closed menu mounts nothing. Composer menus list every workspace or model, and every
+  // streamed session event re-renders the composer, so mounted rows cost each update.
   return (
     <Menu.Root
-      lazyMount={lazyMount}
+      lazyMount
+      unmountOnExit
       closeOnSelect={config.closeOnSelect}
       open={open}
       positioning={positioning}

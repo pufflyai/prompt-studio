@@ -1,4 +1,8 @@
-import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pstdio-api-contracts/extension-kernel";
+import type {
+  ResourceRef,
+  WebviewFilesDownloadParams,
+  WebviewFilesSaveResult,
+} from "pstdio-api-contracts/extension-kernel";
 import type { PerformanceRecordingExport, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
 import type { UpdateChannel } from "pstdio-paths";
 import type { DesktopState } from "./lifecycle/lifecycle-machine";
@@ -53,7 +57,13 @@ export type DesktopUpdateNotice =
       upgrade?: DesktopUpgradeAvailability | null;
     };
 
+export interface DesktopChooseFolderInput {
+  title?: string;
+  buttonLabel?: string;
+}
+
 export interface PromptStudioDesktopApi {
+  notifications: import("pstdio-api-contracts").DesktopNotificationBridge;
   saveFile: (input: WebviewFilesDownloadParams) => Promise<WebviewFilesSaveResult>;
   cancelQuit: () => Promise<void>;
   confirmQuit: () => Promise<void>;
@@ -67,6 +77,9 @@ export interface PromptStudioDesktopApi {
   retryRuntime: () => Promise<void>;
   openLogs: () => Promise<void>;
   revealInFinder: (path: string) => Promise<void>;
+  /** Opens the system folder dialog. Resolves to the chosen absolute path, or `null` when the person cancels. */
+  chooseFolder: (input?: DesktopChooseFolderInput) => Promise<string | null>;
+  exportDiagnostics: () => Promise<void>;
   copyDiagnostics: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
   restartToInstallUpdate: () => Promise<void>;
@@ -77,6 +90,8 @@ export interface PromptStudioDesktopApi {
   setUpdateChannel: (channel: UpdateChannel) => Promise<void>;
   quitApp: () => Promise<void>;
   openWindow: (launch: DesktopWindowLaunch) => Promise<void>;
+  takeResourceLink: () => Promise<ResourceRef | undefined>;
+  onResourceLink: (listener: () => void) => () => void;
   takeWindowLaunch: () => Promise<DesktopWindowLaunch | null>;
   confirmProjectWindow: () => Promise<void>;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
@@ -96,6 +111,15 @@ export interface PromptStudioDesktopApi {
 }
 
 export const DESKTOP_CHANNELS = {
+  notificationRead: "pstdio:desktop:notification-read",
+  notificationSave: "pstdio:desktop:notification-save",
+  notificationTest: "pstdio:desktop:notification-test",
+  notificationSubmit: "pstdio:desktop:notification-submit",
+  notificationActivate: "pstdio:desktop:notification-activate",
+  notificationDecision: "pstdio:desktop:notification-decision",
+  notificationUnavailable: "pstdio:desktop:notification-unavailable",
+  notificationOpen: "pstdio:desktop:notification-open",
+  notificationChange: "pstdio:desktop:notification-change",
   saveFile: "pstdio:desktop:save-file",
   command: "pstdio:desktop:command",
   isFullScreen: "pstdio:desktop:is-full-screen",
@@ -115,6 +139,8 @@ export const DESKTOP_CHANNELS = {
   retryRuntime: "pstdio:desktop:retry-runtime",
   openLogs: "pstdio:desktop:open-logs",
   revealInFinder: "pstdio:desktop:reveal-in-finder",
+  chooseFolder: "pstdio:desktop:choose-folder",
+  exportDiagnostics: "pstdio:desktop:export-diagnostics",
   copyDiagnostics: "pstdio:desktop:copy-diagnostics",
   checkForUpdates: "pstdio:desktop:check-for-updates",
   restartToInstallUpdate: "pstdio:desktop:restart-to-install-update",
@@ -124,6 +150,8 @@ export const DESKTOP_CHANNELS = {
   setUpdateChannel: "pstdio:desktop:set-update-channel",
   quitApp: "pstdio:desktop:quit-app",
   openWindow: "pstdio:desktop:open-window",
+  resourceLink: "pstdio:desktop:resource-link",
+  takeResourceLink: "pstdio:desktop:take-resource-link",
   takeWindowLaunch: "pstdio:desktop:take-window-launch",
   confirmProjectWindow: "pstdio:desktop:confirm-project-window",
   getWorkbenchState: "pstdio:desktop:get-workbench-state",

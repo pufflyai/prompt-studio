@@ -9,6 +9,7 @@ import {
   type WebviewEditingSnapshot,
 } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 
 import { editingSequence } from "./editing-sequence";
@@ -219,7 +220,7 @@ export const createLegacyEditingSessions = (retiring: () => boolean) => {
         const draft = document;
         joined.changed = owner.settings.changed;
         joined.unregister = owner.settings.register({
-          title: owner.title ?? "Settings",
+          title: owner.title ?? workbenchText("settings"),
           get dirty() {
             return diffEditingState(draft.saved, snapshot(draft).value).length > 0;
           },

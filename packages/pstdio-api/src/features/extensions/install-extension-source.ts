@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { isPreparationHost, type PreparationOptions } from "pstdio-extensions";
-import { ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pstdio-extensions/distribution";
 import { GitUnavailableError } from "pstdio-wt";
 import {
   ExtensionAlreadyInstalledError,
@@ -34,12 +34,7 @@ export {
   resolvePstdioHome,
   toExtensionEnableInput,
 } from "./extension-install-preparation";
-export {
-  createSharedNamedSourceCheckout,
-  namedSourceRef,
-  prepareGitExtensionSource,
-  prepareReleaseExtensionSource,
-} from "./extension-source-checkout";
+export { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 export type {
   ExtensionEnableInput,
   InstallExtensionSourceInput,
@@ -55,6 +50,7 @@ const installErrorTypes = {
   ExtensionUpgradeNeedsReviewError,
   RepoScopedExtensionNeedsProjectFolderError,
   ExtensionRegistryError,
+  ExtensionRegistryUnavailableError,
   GitUnavailableError,
 };
 export const installExtensionSource = async (

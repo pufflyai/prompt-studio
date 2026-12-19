@@ -1,5 +1,6 @@
 import type { NavigationTarget, PlacementIdentity, PlacementRef } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchLayout,
   WorkbenchPanelRegion,
@@ -81,14 +82,12 @@ const openPlacementAddTarget = async (
       await core.navigation.openTarget({ ...target, region });
       return;
     }
-    if (target.kind === "compound") {
-      await core.navigation.openTarget({
-        ...target,
-        targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)),
-      });
-      return;
-    }
-    await core.navigation.openTarget(target);
+    await core.navigation.openTarget(
+      target.kind === "compound" && region !== "main"
+        ? { ...target, targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)) }
+        : target,
+      region === "main" ? { trayAction: "panel-add", trayRegion: region } : undefined,
+    );
   }
 };
 const canAddItem = (core: WorkbenchCore, item: WorkbenchOwnedPlacementItem) => {
@@ -226,7 +225,7 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
     const openResource =
       item.kind === "binding" && item.binding.cardinality === "many"
         ? (resource: ResourceRef) =>
-            runUserAction(core, "Open resource", () =>
+            runUserAction(core, workbenchText("openResource"), () =>
               core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
             )
         : undefined;
@@ -237,7 +236,7 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
         contribution: command
           ? { ...contribution, title: command.label, icon: command.icon ?? contribution.icon }
           : contribution,
-        open: (resource) => runUserAction(core, "Add panel", () => open?.(resource)),
+        open: (resource) => runUserAction(core, workbenchText("addPanel"), () => open?.(resource)),
         openResource,
       });
   };

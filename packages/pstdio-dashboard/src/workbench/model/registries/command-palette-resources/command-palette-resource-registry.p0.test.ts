@@ -7,32 +7,24 @@ import {
 const result = (id: string): CommandPaletteResourceResult => ({ id, label: id, activate: () => {} });
 
 describe("createCommandPaletteResourceRegistry", () => {
-  test("registers and lists providers", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    expect(registry.listProviders().map((provider) => provider.id)).toEqual(["a"]);
-  });
-
   test("throws on duplicate provider id", () => {
     const registry = createCommandPaletteResourceRegistry();
     registry.registerProvider({ id: "a", title: "A", query: async () => [] });
     expect(() => registry.registerProvider({ id: "a", title: "A2", query: async () => [] })).toThrow();
   });
 
-  test("an open palette lists again when a provider registers or unregisters", () => {
+  test("an open palette sees providers appear, refresh and disappear", () => {
     const registry = createCommandPaletteResourceRegistry();
-    const before = registry.store.getState().refreshToken;
-    const disposable = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    expect(registry.store.getState().refreshToken).toBe(before + 1);
-    disposable.dispose();
-    expect(registry.store.getState().refreshToken).toBe(before + 2);
-  });
-
-  test("unregisters via disposable", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    const disposable = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    disposable.dispose();
-    expect(registry.listProviders()).toEqual([]);
+    const listings: string[][] = [];
+    const unsubscribe = registry.store.subscribeSelector(
+      (state) => state.refreshToken,
+      () => listings.push(registry.listProviders().map((provider) => provider.id)),
+    );
+    const provider = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
+    registry.refresh();
+    provider.dispose();
+    unsubscribe();
+    expect(listings).toEqual([["a"], ["a"], []]);
   });
 
   test("queries providers and aggregates results per provider", async () => {
@@ -59,18 +51,14 @@ describe("createCommandPaletteResourceRegistry", () => {
     });
 
     const results = await registry.queryProviders({ query: "x", limit: 5 });
+    await expect(
+      registry.queryProviders({ query: "x", limit: 5, page: { next: new Map(), requireComplete: true } }),
+    ).rejects.toThrow("provider exploded");
 
     expect(results).toEqual([
       { providerId: "ok", title: "Ok", results: [ok] },
       { providerId: "boom", title: "Boom", results: [] },
     ]);
-  });
-
-  test("refresh bumps the refresh token", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    const before = registry.store.getState().refreshToken;
-    registry.refresh();
-    expect(registry.store.getState().refreshToken).toBe(before + 1);
   });
 });
 
@@ -96,4 +84,36 @@ test("resource parameter queries only invoke providers for that declared kind", 
   const context = { query: "saved", limit: 100, resourceType: "session" };
   expect((await registry.queryProviders(context)).map((group) => group.providerId)).toEqual(["sessions"]);
   expect(queried).toEqual(["sessions"]);
+});
+
+test("failed refreshes preserve live results only within the same search", async () => {
+  const registry = createCommandPaletteResourceRegistry();
+  const live = {
+    ...result("build"),
+    target: { kind: "href" as const, href: "https://example.org/run" },
+    indicator: { icon: "timer" },
+  };
+  let failed = false;
+  let items = [live];
+  registry.registerProvider({
+    id: "builds",
+    title: "Builds",
+    query: async () => {
+      if (failed) throw Error("offline");
+      return items;
+    },
+  });
+  const scope = {};
+  const read = async (query = "run", liveScope = scope) =>
+    (await registry.queryProviders({ query, limit: 10, liveScope }))[0]?.results;
+  expect(await read()).toEqual([live]);
+  failed = true;
+  expect(await read()).toEqual([live]);
+  expect(await read("run", {})).toEqual([]);
+  expect(await read("new")).toEqual([]);
+  failed = false;
+  items = [];
+  expect(await read()).toEqual([]);
+  failed = true;
+  expect(await read()).toEqual([]);
 });

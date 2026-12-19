@@ -1,5 +1,44 @@
 # pstdio-cloud
 
+## 0.6.1
+
+_2026-12-16_
+
+### Patch Changes
+
+- 320ddf3: Use shared settings controls for Cloud deployment and team preferences. Open Planner workflow settings first and keep fields managed by that editor out of the generated form.
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.6.0
+
+_2026-12-14_
+
+### Minor Changes
+
+- 69085f3: Choose a custom Cloud deployment in Cloud settings. Switching deployments signs out the active Cloud account on this device and lets you sign in on the selected deployment.
+
+### Patch Changes
+
+- e22f2a5: Hide team account selection, team project creation and project sharing in Cloud settings while Teams is off. Personal Cloud access and project sync stay available. The Managed Extensions tab requires a separate opt-in and existing policies stay in force.
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+
+## 0.5.0
+
+_2026-12-13_
+
+### Minor Changes
+
+- d2cafd9: Group Cloud settings and Teams together, with members, managed extensions and project access available through shared parameter editors. Load advanced membership details when requested. Keep team tabs compact, size member rows to their contents, and place administration beside the member list.
+
+  Use a team header, separate searchable tabs and plain tables for members, projects and managed extensions. Open project membership in a searchable resource modal.
+
+- d0e3520: Invite teammates with desktop codes, manage members in Team settings, and choose owner-managed tools for team projects. The sign-in dialog also shows the available providers with their icons.
+
+### Patch Changes
+
+- 05e901e: Say in Cloud settings that Cloud syncs the project's `.pstdio` folder and that other project files stay on each device.
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.4.1
 
 _2026-12-03_

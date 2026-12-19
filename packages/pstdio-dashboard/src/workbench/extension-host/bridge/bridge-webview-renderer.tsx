@@ -2,12 +2,14 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
 import type { ThemePreference, WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher, type HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,
   WorkbenchPanelRenderInput,
   WorkbenchRendererRegistration,
 } from "../../model";
+import { captureViewerHost } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { BridgeWebviewFrame } from "./bridge-webview-frame";
@@ -89,15 +91,24 @@ export const reconcileBridgeWebviewHostEventPublishers = (
 export const getBridgeWebviewHostEventPublisher = (
   workbench: WorkbenchCore,
   instance: WorkbenchPanelInstance,
-  projectId = workbench.pages.store.getState().projectId ?? undefined,
-  renderedViewId = instance.viewId ?? instance.panelId,
+  options: { projectId?: string; renderedViewId?: string; statusBar?: boolean } = {},
 ) => {
+  const {
+    projectId = workbench.pages.store.getState().projectId ?? undefined,
+    renderedViewId = instance.viewId ?? instance.panelId,
+    statusBar,
+  } = options;
   let owners = hostEventPublishersByWorkbench.get(workbench.layout.store);
   if (!owners) {
     owners = new Map();
     hostEventPublishersByWorkbench.set(workbench.layout.store, owners);
   }
-  const key = JSON.stringify([projectId, instance.instanceId, renderedViewId]);
+  // Movable panels follow their host across widget IDs. Status items and popovers
+  // live outside the panel inventory, so panel cleanup must not replace their publisher.
+  const host = statusBar
+    ? { key: ["status", instance.instanceId], widgetId: instance.instanceId }
+    : captureViewerHost(workbench, instance.instanceId);
+  const key = JSON.stringify([projectId, host.key, renderedViewId]);
   const retained = owners.get(key);
   if (retained) return retained.hostEvents;
   const hostEvents = createHostEventPublisher();
@@ -106,16 +117,18 @@ export const getBridgeWebviewHostEventPublisher = (
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    void runUserAction(workbench, "Close terminal", () => disposeWebviewTerminalOwner(hostEvents));
+    void runUserAction(workbench, workbenchText("closeTerminal"), () => disposeWebviewTerminalOwner(hostEvents));
     hostEvents.unbind();
     owners.delete(key);
     watch.dispose();
   };
   const watch = watchClosedTerminalPlacements(workbench, viewId, undefined, projectId, {
-    instanceId: instance.instanceId,
+    get instanceId() {
+      return host.widgetId;
+    },
     captureStop: () => captureWebviewTerminalOwnerStop(hostEvents),
     closePlacement(closedId) {
-      if (closedId === instance.instanceId) dispose();
+      if (closedId === host.widgetId) dispose();
     },
   });
   owners.set(key, { hostEvents, projectId, viewId: renderedViewId, dispose });
@@ -191,16 +204,17 @@ const renderBridgeWebview = (
   const { workbench, panel, instance } = input;
   const webview = isBridgeWebviewConfig(panel.config) ? panel.config : null;
   if (!webview) return null;
+  const statusBar = input.statusBar ?? panel.region === "status";
 
   return renderBridgeWebviewFrame({
     visible: input.visible,
-    statusBar: input.statusBar ?? panel.region === "status",
+    statusBar,
     sizing: input.sizing ?? (panel.region === "status" ? "content-width" : undefined),
     context: {
       workbench,
       webviewId: instance.panelId,
       placement: instance,
-      hostEvents: getBridgeWebviewHostEventPublisher(workbench, instance),
+      hostEvents: getBridgeWebviewHostEventPublisher(workbench, instance, { statusBar }),
     },
     createHostAdapters,
     createProps,

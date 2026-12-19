@@ -66,6 +66,7 @@ export const selectCiTests = (
   priorities: TestPriority[],
   timingSnapshot?: TestTimingSnapshot,
   coverage = false,
+  requiredProfile = false,
 ) => {
   const functional = priorities.filter((priority) => priority !== "P0");
   const selected = files.filter((file) => {
@@ -87,7 +88,7 @@ export const selectCiTests = (
           target = 100;
         }
         if (api && priority === "P1") {
-          maximum = 5;
+          maximum = requiredProfile ? 6 : 5;
           target = 50;
         }
         const timings = compatibleTestTimings(timingSnapshot, {
@@ -141,8 +142,9 @@ export const selectCiTests = (
     ["packaged-cli", "packaged-browser", "vite"].flatMap((runner) => {
       const matching = selected.filter((file) => testRunner(file) === runner && priorityFromFile(file) === priority);
       let shards = 1;
+      if (requiredProfile && priority === "P1" && runner === "packaged-cli") shards = 2;
       if (priority === "P2" && runner === "packaged-cli") shards = 4;
-      if (priority === "P2" && runner === "packaged-browser") shards = 3;
+      if (priority === "P2" && runner === "packaged-browser") shards = requiredProfile ? 6 : 3;
       const suite = runner.replace("packaged-", "");
       return fileRows(matching, shards, priority).map((row) => ({ ...row, suite, shard: `${row.shard}/${row.total}` }));
     }),
@@ -220,8 +222,9 @@ export const selectEditedTests = (files: string[], packages: Packages, coveredFi
       let selected = covered ? group.files.filter((file) => quarantined.has(file)) : group.files;
       if (["desktop", "packaged-cli", "packaged-browser"].includes(group.runner))
         selected = selectIntegrationFiles(selected, platform);
-      return Array.from({ length: Math.ceil(selected.length / 8) }, (_, index) => {
-        const files = selected.slice(index * 8, (index + 1) * 8);
+      // Each edited file starts an isolated runner. Spread that startup cost
+      // over the same number of jobs, even when the last batch is small.
+      return partition(selected, Math.ceil(selected.length / 8), 8, {}).map((files, index) => {
         return {
           name: `${group.owner} ${group.runner} ${group.subgroup} ${group.priority} ${index + 1} ${platform.os}`,
           ...platform,

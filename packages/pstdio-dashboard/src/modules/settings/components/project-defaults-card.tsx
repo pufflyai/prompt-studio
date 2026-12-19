@@ -1,10 +1,6 @@
 import { Box, Stack } from "@chakra-ui/react";
-import {
-  filterHarnessParamValues,
-  HarnessParamEditor,
-  type HarnessParamValues,
-  ParamEditorRow,
-} from "@pstdio/ui/param-editor";
+import { SettingsGroup, SettingsRow } from "@pstdio/ui";
+import { filterHarnessParamValues, HarnessParamEditor, type HarnessParamValues } from "@pstdio/ui/param-editor";
 import { findAgentModel } from "pstdio-api-contracts/agent-model-params";
 import { useTranslation } from "react-i18next";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
@@ -38,14 +34,20 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
     icon: agent.icon ? () => <ExtensionIcon name={agent.icon} size="xs" /> : undefined,
   }));
   const storedDefault = project?.default_agent_id ?? "";
-  const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault) ? storedDefault : "";
+  // Without an enabled saved default, sessions use the only enabled harness. The menu
+  // locks a single-harness list, so select it here or its models can never be picked.
+  const onlyHarnessId = harnessOptions.length === 1 ? harnessOptions[0].value : "";
+  const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault)
+    ? storedDefault
+    : onlyHarnessId;
   const selectedHarness = agents.find((agent) => agent.id === selectedHarnessId);
 
   const { data: models = [], isLoading: isModelsLoading } = useAgentModels(selectedHarnessId, {
     enabled: Boolean(selectedHarnessId),
     projectId,
   });
-  const storedModelId = project?.default_agent_model ?? "";
+  // A saved model belongs to the saved harness; sessions ignore it for the fallback harness.
+  const storedModelId = storedDefault === selectedHarnessId ? (project?.default_agent_model ?? "") : "";
   const selectedModelId = models.some((model) => model.id === storedModelId)
     ? storedModelId
     : (findAgentModel(models, undefined)?.id ?? "");
@@ -116,45 +118,43 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   return (
     <Stack position="relative" gap="sm" data-testid="project-defaults-card">
       {errorNotice}
-      <ParamEditorRow
-        param={{
-          id: "agent-model",
-          name: "Default agent and model",
-          type: "property",
-          value: (
-            <WorkspaceAgentMenu
-              agentOptions={harnessOptions}
-              selectedAgent={selectedHarnessId}
-              onSelectAgent={handleSelectHarness}
-              modelOptions={modelOptions}
-              selectedModel={selectedModelId}
-              onSelectModel={handleSelectModel}
-              offersModels={selectedHarness?.supportsModels ?? true}
-              isDisabled={updateProjectDefaults.isPending}
-              isAgentsLoading={isAgentsLoading}
-              isModelsLoading={isModelsLoading}
-              labels={{
-                agentSelect: t("agentRow.defaultHarnessSelect"),
-                agentUnknown: t("agentRow.defaultHarnessNone"),
-                agentLoading: t("agentRow.harnessLoading"),
-                modelSelect: t("agentRow.defaultModelSelect"),
-                modelNone: t("agentRow.defaultModelNone"),
-                modelNoneAvailable: t("agentRow.modelNoneAvailable"),
-                modelLoading: t("agentRow.modelLoading"),
-                modelSearchPlaceholder: t("agentRow.modelSearch"),
-              }}
-            />
-          ),
-        }}
-      />
-      <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
-        <HarnessParamEditor
-          schema={Object.fromEntries(Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"))}
-          overrides={paramValues}
-          onOverridesChange={handleParamsChange}
-          disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
-        />
-      </Box>
+      <SettingsGroup>
+        <SettingsRow label={t("agentRow.defaultsLabel")} wide>
+          <WorkspaceAgentMenu
+            agentOptions={harnessOptions}
+            selectedAgent={selectedHarnessId}
+            onSelectAgent={handleSelectHarness}
+            modelOptions={modelOptions}
+            selectedModel={selectedModelId}
+            onSelectModel={handleSelectModel}
+            offersModels={selectedHarness?.supportsModels ?? true}
+            isDisabled={updateProjectDefaults.isPending}
+            isAgentsLoading={isAgentsLoading}
+            isModelsLoading={isModelsLoading}
+            labels={{
+              agentSelect: t("agentRow.defaultHarnessSelect"),
+              agentUnknown: t("agentRow.defaultHarnessNone"),
+              agentLoading: t("agentRow.harnessLoading"),
+              modelSelect: t("agentRow.defaultModelSelect"),
+              modelNone: t("agentRow.defaultModelNone"),
+              modelNoneAvailable: t("agentRow.modelNoneAvailable"),
+              modelLoading: t("agentRow.modelLoading"),
+              modelSearchPlaceholder: t("agentRow.modelSearch"),
+            }}
+          />
+        </SettingsRow>
+        <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
+          <HarnessParamEditor
+            variant="settings"
+            schema={Object.fromEntries(
+              Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"),
+            )}
+            overrides={paramValues}
+            onOverridesChange={handleParamsChange}
+            disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
+          />
+        </Box>
+      </SettingsGroup>
     </Stack>
   );
 };

@@ -3,6 +3,7 @@ import { canonicalRuntimeId } from "pstdio-extensions";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "./deps";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "./extension-automations";
+import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
 
 export const deviceAutomationsOwnerId = "pstdio.automations";
 export const deviceAutomationSchema = z.object({
@@ -28,8 +29,13 @@ export const listDeviceAutomations = async (deps: ExtensionsRouteDeps, projectId
   });
 };
 
-export const scheduleIdentity = async (deps: ExtensionsRouteDeps, projectId: string, id: string) => {
-  const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
+export const scheduleIdentity = async (
+  deps: ExtensionsRouteDeps,
+  projectId: string,
+  id: string,
+  snapshot?: ProjectExtensionRuntimeSnapshot,
+) => {
+  const { runtime } = snapshot ?? (await deps.extensionRuntimeCatalog.get(projectId));
   const scheduleId = canonicalRuntimeId(runtime, id);
   const schedule = runtime.schedules.find((entry) => entry.id === scheduleId);
   return {
@@ -41,8 +47,13 @@ export const scheduleIdentity = async (deps: ExtensionsRouteDeps, projectId: str
   };
 };
 
-export const readDeviceAutomation = async (deps: ExtensionsRouteDeps, projectId: string, scheduleId: string) => {
-  const identity = await scheduleIdentity(deps, projectId, scheduleId);
+export const readDeviceAutomation = async (
+  deps: ExtensionsRouteDeps,
+  projectId: string,
+  scheduleId: string,
+  snapshot?: ProjectExtensionRuntimeSnapshot,
+) => {
+  const identity = await scheduleIdentity(deps, projectId, scheduleId, snapshot);
   const record = await readAssignment((await openDeviceAutomations(deps, projectId)).records, identity);
   return record.exists && !record.deleted
     ? { ...deviceAutomationSchema.parse(record.value), scheduleId: identity.scheduleId }
@@ -95,7 +106,7 @@ export const assignDeviceAutomation = async (
 ) =>
   serializeAutomationChange(deps, projectId, async () => {
     const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
-    const identity = await scheduleIdentity(deps, projectId, input.scheduleId);
+    const identity = await scheduleIdentity(deps, projectId, input.scheduleId, snapshot);
     input = { ...input, scheduleId: identity.scheduleId };
     const schedule = snapshot.runtime.schedules.find((schedule) => schedule.id === input.scheduleId);
     if (!schedule) throw new Error("Automation not found.");

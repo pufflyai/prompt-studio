@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isNavigationHref } from "../extension-kernel/navigation-href";
+import { isNavigationHref, isPromptStudioHref } from "../extension-kernel/navigation-href";
 import { isFileSourcePosition } from "../extension-kernel/source-position";
 import type { FileSourcePosition, PageParams } from "../extension-kernel/types/pages";
 import { pageParamValueSchema } from "./page-params-schema";
@@ -111,6 +111,14 @@ export const navigationTargetSchema = z.union([
     )
     .refine((value) => !(value.position && value.section), "Choose a source position or a heading section"),
   z.object({ kind: z.literal("command"), target: commandTargetSchema }),
-  z.object({ kind: z.literal("href"), href: z.string().refine(isNavigationHref, "Expected an HTTP or HTTPS URL") }),
+  z.object({
+    kind: z.literal("href"),
+    href: z
+      .string()
+      .refine(
+        (href) => isNavigationHref(href) || isPromptStudioHref(href),
+        "Expected an HTTP or HTTPS URL or a Prompt Studio link",
+      ),
+  }),
   z.object({ kind: z.literal("compound"), targets: z.array(navigationOperationSchema).min(1) }),
 ]);

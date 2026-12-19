@@ -31,5 +31,7 @@ export const loadExtensionRuntime = async (input: LoadExtensionRuntimeInput = {}
     definitionOnly: input.definitionOnly,
   });
 
-  return normalizeExtensionSources(loaded.sources, loaded.diagnostics);
+  return normalizeExtensionSources(loaded.sources, loaded.diagnostics, {
+    isolatedSource: input.definitionOnly && roots.length === 0 && input.extensionPackages?.length === 1,
+  });
 };

@@ -64,7 +64,7 @@ test("a mutation survives inactive eviction and retains its invocation authority
       await new Promise<void>((resolve) => setImmediate(resolve));
     });
     expect(calls).toEqual(["run:first:project-a"]);
-    expect(root.inspect().active).toBe(4);
+    expect(root.inspect().active).toBe(5);
     root.setAuthority({ accountId: "second" });
     const replacement = getProjectExtensionQueries("project-a", { owner, queries: root });
     replacement.metadata.accept(emptyWorkbenchExtensionMetadata);

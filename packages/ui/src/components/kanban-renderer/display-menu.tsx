@@ -16,6 +16,7 @@ interface DisplayMenuProps {
   onShowChildrenChange?: (show: boolean) => void;
   onSubGroupingsChange?: (subGroupings: string[]) => void;
   sortControl?: ReactNode;
+  swimlaneControl?: ReactNode;
   groupingOptions: MenuOption[];
   displayPropertyOptions: MenuOption[];
   onViewModeChange: (value: KanbanRendererSettings["viewMode"]) => void;
@@ -143,6 +144,7 @@ export const DisplayMenu = (props: DisplayMenuProps) => {
               />
             )}
 
+            {settings.viewMode === "board" && !props.resourceList && props.swimlaneControl}
             {props.sortControl}
             <SectionLabel>PROPERTIES</SectionLabel>
             <HStack paddingX="xs" paddingBottom="xs" flexWrap="wrap" gap="2xs">

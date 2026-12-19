@@ -1,5 +1,7 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchModuleContribution, workbenchCommandPaletteMenuPath } from "../../model";
+import { registerComposerReferences } from "./composer-references";
 import { registerRelatedResourcePreviews } from "./related-resource-previews";
 import { RelatedResources } from "./related-resources";
 import { closeResourceLinksOnProjectChange } from "./resource-links-project-scope";
@@ -24,7 +26,7 @@ export const createWorkbenchResourceLinksModule = (options: WorkbenchResourceLin
       };
       ctx.views.registerView({
         id: viewId,
-        title: "Related resources",
+        title: workbenchText("relatedResources"),
         body: {
           kind: "react",
           render: (input) => {
@@ -46,7 +48,7 @@ export const createWorkbenchResourceLinksModule = (options: WorkbenchResourceLin
         config: { size: "md", placement: "center", scrollBehavior: "inside" },
       });
       ctx.commands.registerCommand(
-        { id: resourceLinksCommandId, label: "Related resources", icon: "link", category: "Resources" },
+        { id: resourceLinksCommandId, label: workbenchText("relatedResources"), icon: "link", category: "Resources" },
         {
           isEnabled: (args) => Boolean(currentResource((args as { resource?: ResourceRef } | undefined)?.resource)),
           isVisible: () => Boolean(currentResource()),
@@ -59,7 +61,7 @@ export const createWorkbenchResourceLinksModule = (options: WorkbenchResourceLin
               ctx.getActiveResource() ??
               ctx.getPrimaryResource();
             const resource = current && options.canonicalize(current);
-            if (resource) ctx.overlays.openOverlay(viewId, { resource, title: "Related resources" });
+            if (resource) ctx.overlays.openOverlay(viewId, { resource, title: workbenchText("relatedResources") });
           },
         },
       );
@@ -68,6 +70,6 @@ export const createWorkbenchResourceLinksModule = (options: WorkbenchResourceLin
         args: { source: "active-resource" },
         group: "Resources",
       });
-      return [previews, closeResourceLinksOnProjectChange(ctx, viewId)];
+      return [registerComposerReferences(ctx, options), previews, closeResourceLinksOnProjectChange(ctx, viewId)];
     },
   }) satisfies WorkbenchModuleContribution;

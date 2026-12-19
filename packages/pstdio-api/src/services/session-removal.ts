@@ -1,6 +1,5 @@
 import { withSchedulingLock } from "../features/sessions/session-scheduler-internals";
 import type { ActiveSession, createSessionStore } from "../features/sessions/session-store";
-import { sessionLogger } from "../lib/logger";
 import type { createFileService } from "./file-service";
 import { publishRemoval } from "./removal-publication";
 import { publishResourceAnchorChanges } from "./resource-anchor-events";
@@ -54,13 +53,7 @@ const completeSessionRemoval = async (
       resource: { type: "session", id, extensionId: "pstdio", projectId: result.session.project_id },
     });
   });
-  if (result.session.project_id)
-    await deps.removeInstructionFiles?.(result.session.project_id, id).catch((err) => {
-      sessionLogger.warn(
-        { err, sessionId: id },
-        "Could not remove materialized agent instructions after session deletion.",
-      );
-    });
+  await cleanup;
   return result;
 };
 

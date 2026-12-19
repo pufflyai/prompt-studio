@@ -3,7 +3,9 @@ import { resourceKey } from "@pstdio/sdk/extensions";
 import { useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
+import { useComposerReferences } from "../resource-links/composer-references";
 import { type ActivityDraft, emptyActivityDraft, resourceActivityDraft } from "./resource-activity-drafts";
+import { resourceActivityOutbox } from "./resource-activity-outbox";
 
 export const useResourceActivityComposer = (
   workbench: WorkbenchCore,
@@ -19,8 +21,12 @@ export const useResourceActivityComposer = (
   const { replyToId, reviewFinding, onPublished, onAction } = options;
   const draftKey = reviewFinding ? `finding:${reviewFinding.reviewId}:${reviewFinding.index}` : replyToId;
   const store = resourceActivityDraft(workbench, resourceKey(resource), draftKey);
+  const references = useComposerReferences(workbench, resource, store, true);
   const draft = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const changeDraft = (next: ActivityDraft) => store.set(next);
+  const changeDraft = (next: ActivityDraft) => {
+    references?.prune(next.body);
+    store.set(next);
+  };
   const action = async <T>(run: () => Promise<T>, upload?: string) => {
     const lease = store.begin(upload);
     if (!lease) return;
@@ -56,23 +62,31 @@ export const useResourceActivityComposer = (
       files.length === 1 ? files[0]!.name : `${files.length} files`,
     );
   };
-  const publish = async () =>
-    action(async () => {
-      const current = store.get();
-      const input: PublishResourceActivity = {
-        key: current.key,
-        kind: "comment",
-        body: current.body,
-        replyToId,
-        ...(reviewFinding ? { reviewFinding } : {}),
-        attachmentIds: current.attachments.map((file) => file.id),
-      };
-      const entry = await binding.api.publish(resource, input);
-      if (store.get().key === input.key) store.set(emptyActivityDraft());
-      await onPublished?.();
-      return entry;
-    });
+  // Clear the draft and show the comment at once; it saves in the background, so the next can follow immediately.
+  const publish = () => {
+    const current = store.get();
+    // An upload still running belongs to this draft, so it must finish before the draft can be sent.
+    if (store.uploading() || (!current.body.trim() && !current.attachments.length)) return Promise.resolve(undefined);
+    const input: PublishResourceActivity = {
+      key: current.key,
+      kind: "comment",
+      body: current.body,
+      replyToId,
+      ...(reviewFinding ? { reviewFinding } : {}),
+      attachmentIds: current.attachments.map((file) => file.id),
+    };
+    store.set(emptyActivityDraft());
+    store.setError(undefined);
+    onAction?.();
+    return resourceActivityOutbox(workbench, resource)
+      .send(binding.api, input, current.attachments, references)
+      .then(async (entry) => {
+        if (entry) await onPublished?.();
+        return entry;
+      });
+  };
   return {
+    references,
     draft,
     attach,
     changeDraft,

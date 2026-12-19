@@ -1,5 +1,57 @@
 # pstdio-planner
 
+## 0.52.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- 464eb73: Show parent tickets in an optional swimlane and select a parent to filter the board to its direct sub-tickets.
+
+### Patch Changes
+
+- ee0f671: Clarify when agents can merge benchmark repairs and when human review and merge are required.
+- e295583: Group linked resources in sessions and tickets by type so tickets, pull requests and CI runs each have their own collapsible heading.
+  Show the same current session status icons on links as in the Sessions view.
+- 40b622e: Find an exact ticket shorthand even when many other tickets mention it in their titles.
+
+  Keep showing matching tickets as the reference picker scrolls.
+
+- d5831e2: Show recently updated tickets first when browsing resources.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+
+## 0.51.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- ee00e53: Remove the Project Timeline page, its saved views, keyboard shortcut and agent gates. Milestones stay: set them on tickets, filter and group by them, and manage them in Milestones settings.
+
+### Patch Changes
+
+- 320ddf3: Use shared settings controls for Cloud deployment and team preferences. Open Planner workflow settings first and keep fields managed by that editor out of the generated form.
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.50.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- baa3f9d: Remove references to the retired Reports extension from the bundled Planner guide.
+
+## 0.50.1
+
+_2026-12-13_
+
+### Patch Changes
+
+- 0bff08c: Keep collection titles visible when badges overflow, reveal clipped navigation labels, and open existing Planner tickets in Side.
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+- 03abd4d: Add help to Planner workflow settings, align the reviewer model picker, and default the automation limit to eight tickets. Planner uses Done, Blocked, In Progress, and In Review for new workflow configurations.
+- 765c2e3: Open Supervisor in the project navigation to reply in a thread, edit instructions, manage memories, schedule routines, and approve Channels destinations. Show ticket changes alongside the conversation.
+
 ## 0.50.0
 
 _2026-12-12_

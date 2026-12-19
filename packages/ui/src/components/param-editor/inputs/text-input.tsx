@@ -1,5 +1,6 @@
 import { Box, Flex, Input, Textarea } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
+import type { SettingsControlProps } from "../../settings/settings-list";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 
@@ -13,6 +14,7 @@ interface TextInputProps {
   readOnly?: boolean;
   singleLine?: boolean;
   hideLabel?: boolean;
+  controlProps?: SettingsControlProps;
   fullWidth?: boolean;
   size?: "xs" | "sm";
 }
@@ -30,6 +32,8 @@ export const TextInput = (props: TextInputProps) => {
     fullWidth = false,
     size = "sm",
   } = props;
+  const placeholder = hideLabel ? name : undefined;
+  const inputLabel = props.controlProps ?? { "aria-label": name };
   const [value, setValue] = useState(defaultValue);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleChange = (nextValue: string) => {
@@ -96,14 +100,14 @@ export const TextInput = (props: TextInputProps) => {
         <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
-            aria-label={name}
+            {...inputLabel}
             className="nodrag"
             readOnly={readOnly}
             flex="1"
             maxW="12.5rem"
             size={size}
             type="text"
-            placeholder={hideLabel ? name : undefined}
+            placeholder={placeholder}
             value={value}
             onChange={(e) => handleChange(e.target.value)}
             onBlur={handleBlur}
@@ -123,13 +127,13 @@ export const TextInput = (props: TextInputProps) => {
           )}
           {singleLine ? (
             <Input
-              aria-label={name}
+              {...inputLabel}
               className="nodrag"
               readOnly={readOnly}
               width="100%"
               size={size}
               type="text"
-              placeholder={hideLabel ? name : undefined}
+              placeholder={placeholder}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
               onBlur={handleBlur}
@@ -141,12 +145,12 @@ export const TextInput = (props: TextInputProps) => {
             />
           ) : (
             <Textarea
-              aria-label={name}
+              {...inputLabel}
               className="nodrag"
               readOnly={readOnly}
               width="100%"
               size={size}
-              placeholder={hideLabel ? name : undefined}
+              placeholder={placeholder}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
               onBlur={handleBlur}

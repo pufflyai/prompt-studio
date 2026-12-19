@@ -1,17 +1,19 @@
 import type { ResourceAnchor, ResourceAnchorPage, ResourceAnchorQuery, ResourceRef } from "@pstdio/sdk/extensions";
-import type { NavigationTarget } from "../../model";
+import type { NavigationTarget, ResourceBrowseEntry } from "../../model";
 import type { OperationStatus } from "../../model/registries/mutations/operation-types";
 
 export interface ResourceLinkCandidate {
   resource: ResourceRef;
   target?: NavigationTarget;
   description?: string;
+  indicator?: ResourceBrowseEntry["indicator"];
+  group?: string;
   fallbackLabel?: string;
   open?: (placement?: "registered", source?: ResourceRef) => void | Promise<void>;
 }
 
 export type ResourceLinkChange = { source: ResourceRef } & (
-  | { kind: "add"; targets: ResourceAnchor[] }
+  | { kind: "add"; targets: ResourceAnchor[]; preserveExisting?: boolean }
   | { kind: "remove"; targets: ResourceRef[] }
 );
 
@@ -29,9 +31,18 @@ export interface ResourceLinksService {
     observe(refresh: (signal: AbortSignal) => Promise<void>): () => void;
   };
   list(input: ResourceAnchorQuery): Promise<ResourceAnchorPage>;
-  add(source: ResourceRef, targets: ResourceAnchor[]): Promise<void>;
+  add(source: ResourceRef, targets: ResourceAnchor[], options?: { preserveExisting?: boolean }): Promise<void>;
   remove(source: ResourceRef, targets: ResourceRef[]): Promise<void>;
-  search(query: string, signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
+  search(
+    query: string,
+    signal?: AbortSignal,
+    page?: {
+      liveScope?: object;
+      cursors?: ReadonlyMap<string, string>;
+      next: Map<string, string>;
+      requireComplete?: boolean;
+    },
+  ): Promise<ResourceLinkCandidate[]>;
   resolve(resources: ResourceRef[], signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
   subscribe(listener: () => void): () => void;
 }

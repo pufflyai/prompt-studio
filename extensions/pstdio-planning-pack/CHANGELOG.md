@@ -1,5 +1,21 @@
 # planning
 
+## 0.2.2
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.2.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+
 ## 0.2.0
 
 _2026-12-12_

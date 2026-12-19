@@ -27,6 +27,7 @@ interface CheckResult {
   id: string;
   outcome: "success" | "failure" | "cancelled";
   exitCode: number | null;
+  storageError?: "ENOSPC";
 }
 
 const terminateWindowsTree = (pid: number) =>
@@ -94,10 +95,31 @@ const terminateChildTree = async (child: ChildProcess, inheritProcessGroup = fal
   if (errors.length) throw new AggregateError(errors, `Incomplete descendant cleanup for ${group}`);
 };
 
-const openCheckLog = (check: Check, index: number, directory: string | undefined, stop: () => void) => {
+const openCheckLog = (
+  check: Check,
+  index: number,
+  directory: string | undefined,
+  stop: () => void,
+  monitorStorage = false,
+) => {
   const stream = directory
     ? createWriteStream(join(directory, `${index}-${check.id.replaceAll(/[^a-zA-Z0-9_-]/g, "_")}.log`))
     : undefined;
+  // A worker can release its fixtures before the supervisor next samples free space.
+  const storage = () => {
+    let tail = "";
+    return (data: Buffer) => {
+      if (diskFull || !monitorStorage) return;
+      const output = tail + data.toString();
+      diskFull = /ENOSPC: no space left on device,? (write|open|copyfile|mkdir|rename|link|create|ftruncate)\b/i.test(
+        output,
+      );
+      tail = output.slice(-64);
+    };
+  };
+  let diskFull = false;
+  const stdout = storage();
+  const stderr = storage();
   let error: unknown;
   stream?.on("error", (failure) => {
     error = failure;
@@ -114,9 +136,14 @@ const openCheckLog = (check: Check, index: number, directory: string | undefined
       }
     }
     if (error) console.error(`Could not retain ${check.id} output: ${error}`);
-    return !error;
+    return { error: error as NodeJS.ErrnoException | undefined, diskFull };
   };
-  return { stream, close };
+  return { stream, close, stdout, stderr };
+};
+
+const checkResult = (result: CheckResult, diskFull: boolean, logError?: NodeJS.ErrnoException) => {
+  if (logError?.code === "ENOSPC" || (diskFull && result.outcome !== "success")) result.storageError = "ENOSPC";
+  return result;
 };
 
 export const runCiChecks = async (checks: Check[], options: Options) => {
@@ -154,7 +181,12 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
     console.log(`::group::${options.priority} ${check.id}`);
     if (options.logDirectory) await mkdir(options.logDirectory, { recursive: true });
     if (stopped) return;
-    const { stream: log, close: closeLog } = openCheckLog(check, index, options.logDirectory, stop);
+    const {
+      stream: log,
+      close: closeLog,
+      stdout,
+      stderr,
+    } = openCheckLog(check, index, options.logDirectory, stop, options.inheritProcessGroup || options.cleanupOnExit);
     const child = spawn(command, args, {
       cwd: check.cwd,
       env: { ...process.env, ...options.env, CI_PRIORITY: options.priority },
@@ -163,10 +195,12 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
     });
     child.stdout?.on("data", (data) => {
       log?.write(data);
+      stdout(data);
       process.stdout.write(data);
     });
     child.stderr?.on("data", (data) => {
       log?.write(data);
+      stderr(data);
       process.stderr.write(data);
     });
     child.once("exit", () => {
@@ -181,12 +215,12 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
       });
       child.once("close", (code) => resolve(code));
     });
-    const logSucceeded = await closeLog();
+    const { error: logError, diskFull } = await closeLog();
     children.delete(child);
     let outcome: CheckResult["outcome"] = "failure";
     if (cancelled.has(child)) outcome = "cancelled";
-    else if (exitCode === 0 && logSucceeded) outcome = "success";
-    results[index] = { id: check.id, outcome, exitCode };
+    else if (exitCode === 0 && !logError) outcome = "success";
+    results[index] = checkResult({ id: check.id, outcome, exitCode }, diskFull, logError);
     console.log(`::endgroup::\n${check.id}: ${outcome}`);
     if (outcome === "failure" && stopsAtFirstFailure(options.priority)) stop();
   };

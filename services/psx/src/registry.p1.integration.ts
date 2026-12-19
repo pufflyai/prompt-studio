@@ -124,6 +124,7 @@ test("independent publishers use the same release, discovery and withdrawal cont
   const second = await (await request(`/api/catalog?limit=1&cursor=${first.nextCursor}`)).json();
   expect(second.items).toMatchObject([{ id: "pstdio.notes" }]);
   expect(second.nextCursor).toBeNull();
+  expect(await (await request("/api/catalog/metrics")).text()).toContain("pstdio_psx_available_extensions 2\n");
   expect((await request("/api/catalog?limit=10000")).status).toBe(400);
   expect(
     (
@@ -141,6 +142,7 @@ test("publishes immutable prereleases for exact nightly installation without sta
   expect((await request("/api/alice/notes/1.0.0-nightly.20261209/file")).status).toBe(200);
   const catalog = await (await request("/api/catalog")).json();
   expect(catalog.items.some((item: { id: string }) => item.id === "alice.notes")).toBe(false);
+  expect(await (await request("/api/catalog/metrics")).text()).toContain("pstdio_psx_available_extensions 1\n");
 });
 
 test.each([
@@ -294,6 +296,7 @@ test("pack discovery matches semantic version order and the requesting host API"
     expect.objectContaining({
       id: "alice.writing",
       displayName: "Writing 2.0.0",
+      version: "2.0.0",
       extensionPack: ["alice.current"],
     }),
   );
@@ -302,6 +305,7 @@ test("pack discovery matches semantic version order and the requesting host API"
     expect.objectContaining({
       id: "alice.writing",
       displayName: "Writing 3.0.0",
+      version: "3.0.0",
       extensionPack: ["alice.future"],
     }),
   );
@@ -324,4 +328,11 @@ test("independent publishers retain their packaged SVG icons in public discovery
   expect(await icon.text()).toBe(svg);
   expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
   expect(await (await request(row.icon.slice(1))).text()).toBe(svg);
+});
+
+test("the optional GitHub extension appears in the public catalog after publication", async () => {
+  const packed = await pack("export default {};", "0.2.0", "pstdio", "github");
+  expect((await publish(packed.bytes)).status).toBe(201);
+  const page = await (await request("/api/catalog?apiVersion=0.2.0")).json();
+  expect(page.items).toContainEqual(expect.objectContaining({ id: "pstdio.github", version: "0.2.0" }));
 });

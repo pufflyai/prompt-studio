@@ -1,18 +1,25 @@
-import { basename } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
+import { resolvePstdioHome } from "pstdio-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { adoptWorkspacesTool } from "../extensions/adopt-workspaces-tool";
 import { AlwaysEnabledExtensionError } from "../extensions/always-on-extensions";
+import { sourceFor, sourceModeDefaultEntry, starterIdentity } from "../extensions/default-extension-entries";
 import {
   installMissingDefaultExtensions,
   registerInstalledExtensionSources,
   resolveDefaultExtensionsConfig,
   syncInstalledExtensionsForProject,
 } from "../extensions/default-extensions";
+import { hashExtensionSourceAsync } from "../extensions/extension-preparation";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
+import { openPublishedCatalog } from "../extensions/publication/catalog";
+import { hasPublishedChoice } from "../extensions/publication/catalog-access";
+import { matchesInstalledRelease } from "../extensions/verified-install-origin";
+import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
 
 const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved: Set<string>, instanceId: string) =>
@@ -43,40 +50,82 @@ const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved
       return;
     }
     await deps.preferencesDBService.set({ ...key, project_id: projectId, sync: "device", value: true });
-    const enabled = await createProjectExtensionLifecycle(deps).setEnabled(projectId, instance.id, true, {
+    // Default setup can already own the workspace queue. Never await another pass on that queue.
+    const enabled = await createProjectExtensionLifecycle({
+      ...deps,
+      provisionProjectWorkspaces: async () => scheduleProjectWorkspaceProvisioning(deps, projectId),
+    }).setEnabled(projectId, instance.id, true, {
       defaultSelection: true,
     });
     if (enabled) await deps.preferencesDBService.remove(key);
   });
 
+type InstalledSource = Awaited<
+  ReturnType<ProjectsRouteDeps["extensionService"]["listProjectExtensionInstances"]>
+>[number]["installedSource"];
+
+const matchesWorkspaceStarter = async (source: InstalledSource, registry?: string) => {
+  if (
+    process.env.PSTDIO_DISABLE_EMBED_MANIFEST !== "1" ||
+    source.source_kind !== "local_path" ||
+    source.source_ref ||
+    !source.source_hash
+  )
+    return false;
+  const path = sourceFor(await sourceModeDefaultEntry(source.extension_id, false, registry && `psx:${registry}`));
+  return (
+    isAbsolute(path) &&
+    source.source_hash === (await hashExtensionSourceAsync(path)) &&
+    source.source_hash === (await hashExtensionSourceAsync(source.source_path))
+  );
+};
+
+const canAdoptDefault = async (
+  names: { name: string; source: string }[],
+  source: InstalledSource,
+  restored: boolean,
+  registry?: string,
+) => {
+  // Restored repo folders have a separate, restricted discovery pass.
+  if (restored && dirname(resolve(source.source_path)) !== join(resolvePstdioHome(), "extensions")) return false;
+  const candidate = { extensionId: source.extension_id, installName: source.install_name };
+  const selected = names.find(({ name }) => matchesExtensionInstallName(candidate, name));
+  if (!selected) return false;
+  const starter = starterIdentity(selected.source);
+  if (!starter) return true;
+  if (source.extension_id !== starter) return false;
+  if (await matchesWorkspaceStarter(source, registry)) return true;
+  return matchesInstalledRelease(source, starter, registry, true);
+};
+
 const enableDefaultProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   existingExtensionIds: Set<string>,
+  recoveredChoices: Set<string> | undefined,
 ) => {
   const defaults = await resolveDefaultExtensionsConfig();
-  const names = new Set(
-    defaults.defaultExtensions.map((entry) =>
-      typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(entry.source)),
-    ),
-  );
+  const names = defaults.defaultExtensions
+    .map((entry) => {
+      const source = sourceFor(entry);
+      const name = typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(source));
+      return { name, source };
+    })
+    .reverse();
   const extensions = await deps.extensionService.listProjectExtensionInstances(projectId);
   for (const { instance, installedSource } of extensions) {
     const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
-    if (
-      (instance.enabled && !pack) ||
-      ![...names].some((name) =>
-        matchesExtensionInstallName(
-          { extensionId: installedSource.extension_id, installName: installedSource.install_name },
-          name,
-        ),
-      )
-    )
+    if (recoveredChoices?.has(installedSource.extension_id) || (instance.enabled && !pack)) continue;
+    if (!(await canAdoptDefault(names, installedSource, !!recoveredChoices, deps.extensionUpgradeService?.registry)))
       continue;
-    if (!pack && existingExtensionIds.has(installedSource.extension_id)) continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
-      else await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
+      else if (recoveredChoices) {
+        // Discovery creates disabled instances before validation. Only adopt a device default
+        // after validation succeeds and if no one has chosen a provider or disabled it.
+        await deps.extensionService.adoptDefaultSourceForProject(projectId, installedSource.id);
+      } else if (!existingExtensionIds.has(installedSource.extension_id))
+        await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
     } catch (error) {
       // Discovery has already enabled the required provider. Leave alternate copies off.
       if (!(error instanceof AlwaysEnabledExtensionError)) throw error;
@@ -128,11 +177,22 @@ export const prepareDefaultProjectExtensions = async (deps: ProjectsRouteDeps) =
   return warnings;
 };
 
+// Read selectors individually after discovery. A removed tool has a tombstone that list() omits.
+export const publishedChoices = async (deps: ProjectsRouteDeps, projectId: string, ids: string[]) => {
+  const catalog = await openPublishedCatalog(deps, projectId);
+  const preserved = new Set<string>();
+  for (const id of new Set(ids)) {
+    if (await hasPublishedChoice(catalog, id)) preserved.add(id);
+  }
+  return preserved;
+};
+
 export const setupProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   installDefaults: boolean,
   preservedExtensionIds = new Set<string>(),
+  preservePublished = false,
 ) => {
   const warnings = installDefaults ? await prepareDefaultProjectExtensions(deps) : [];
   const addWarning = (warning: ExtensionSetupWarning) => {
@@ -148,9 +208,15 @@ export const setupProjectExtensions = async (
       projectId,
     }),
   );
-  await traceSetupPhase("project.extension_enable", { project_id: projectId }, () =>
-    enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds),
-  );
+  await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
+    let published: Set<string> | undefined;
+    if (preservePublished) {
+      const instances = await deps.extensionService.listProjectExtensionInstances(projectId);
+      const ids = instances.map(({ installedSource }) => installedSource.extension_id);
+      published = await publishedChoices(deps, projectId, ids);
+    }
+    await enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds, published);
+  });
   await adoptWorkspacesTool(deps, projectId);
 
   return warnings;
@@ -161,13 +227,19 @@ export const recordNewProjectExtensionDefaults = async (deps: ProjectsRouteDeps,
   await deps.extensionService.recordDefaultSourceChoice(projectId, "pstdio.pstdio-terminal");
 };
 
-export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string) => {
-  // Discovery can register disabled instances before first setup; only retries have prior choices to preserve.
+export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string, preservePublished = false) => {
+  // Cloud recovery may stop between discovery and the first enable. Pack retries check
+  // explicit disables under the choice lock, so only preserve already enabled providers.
   const existingInstances = await deps.extensionService.listProjectExtensionInstances(projectId);
   return setupProjectExtensions(
     deps,
     projectId,
     true,
-    new Set(existingInstances.map(({ installedSource }) => installedSource.extension_id)),
+    new Set(
+      existingInstances
+        .filter(({ instance }) => !preservePublished || instance.enabled)
+        .map(({ installedSource }) => installedSource.extension_id),
+    ),
+    preservePublished,
   );
 };

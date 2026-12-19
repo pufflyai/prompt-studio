@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "알림",
+    "intro": "입력한 세션 및 프로젝트 이름이 잠금 화면에 표시될 수 있습니다.",
+    "unsupported": "이 기기에서 알림을 사용할 수 없습니다.",
+    "mode": "알림 시점",
+    "away": "세션을 보고 있지 않을 때",
+    "background": "앱이 백그라운드에 있을 때",
+    "always": "항상",
+    "never": "안 함",
+    "question": "에이전트 입력 필요",
+    "approval": "승인 필요",
+    "success": "에이전트 완료",
+    "failure": "에이전트 실패",
+    "sound": "소리 재생",
+    "extensions": "확장 프로그램",
+    "trust": "신뢰할 수 있는 확장 프로그램만 허용하세요. 메시지가 잠금 화면에 표시될 수 있습니다.",
+    "noBanner": "배너가 보이지 않으면 시스템 설정에서 알림 권한, 집중 모드, 화면 공유 설정을 확인하세요.",
+    "blocked": "Prompt Studio에서 알림을 보낼 수 없습니다. 시스템 설정에서 알림 권한을 확인한 후 다시 시도하세요.",
+    "test": "테스트 알림 보내기",
+    "unavailable": "알림 대상을 열지 못했습니다.",
+    "error": "알림을 업데이트하지 못했습니다."
+  },
   "runtimeSettings": {
     "title": "런타임 설정",
     "description": "세션 큐 스케줄링에서 사용할 전역 동시 실행 값을 설정합니다.",
@@ -12,23 +34,31 @@
       "label": "최대 동시 세션 수",
       "limit": "동시 세션 수 제한",
       "helper": "끄면 동시 세션 수를 제한하지 않습니다.",
-      "placeholder": "none",
-      "none": "없음",
+      "placeholder": "제한 없음",
+      "none": "제한 없음",
       "current": "현재 값: {{value}}",
       "invalid": "0보다 큰 정수를 입력하세요."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "기본 모델",
+    "defaultModelDescription": "새 세션을 시작할 때 하니스나 모델을 지정하지 않으면 사용됩니다. 아래 실행 옵션은 이 하니스의 모든 세션에 적용됩니다.",
+    "runDefaultsSaveError": "기본 실행 옵션을 저장하지 못했습니다"
+  },
   "agentRow": {
+    "defaultHarnessSelect": "하니스 선택",
+    "defaultHarnessNone": "선택한 하니스 없음",
+    "harnessLoading": "하니스 불러오는 중…",
+    "defaultModelSelect": "모델 선택",
+    "defaultModelNone": "선택한 모델 없음",
+    "modelLoading": "모델 불러오는 중…",
+    "modelNoneAvailable": "사용 가능한 모델 없음",
+    "modelSearch": "모델 검색…",
     "failedToSetDefaultHarness": "기본 하니스를 설정하지 못했습니다",
-    "failedToSetDefaultModel": "기본 모델을 설정하지 못했습니다"
+    "failedToSetDefaultModel": "기본 모델을 설정하지 못했습니다",
+    "defaultsLabel": "기본 에이전트 및 모델"
   },
-  "betaFeatures": {
-    "title": "베타 기능",
-    "description": "베타 기능을 사용해 보세요. 이 설정은 이 설치에 연결된 모든 프로젝트와 대시보드에 적용됩니다.",
-    "notifications": "알림",
-    "machineTokens": "머신 토큰",
-    "loading": "설정 불러오는 중…"
-  },
+  "machineTokens": "머신 토큰",
   "developerTools": {
     "title": "개발자 도구",
     "description": "이 앱의 동작을 확인하는 도구입니다. 이 설정은 이 기기에만 저장됩니다."
@@ -46,8 +76,8 @@
     "description": "Prompt Studio의 모양을 선택합니다. Alt+Shift+T로도 테마를 바꿀 수 있습니다.",
     "theme": "테마",
     "themeHelper": "모든 프로젝트에 적용됩니다.",
-    "openRelatedResources": "관련 리소스 열기",
-    "openRelatedResourcesHelper": "각 유형의 최근 관련 리소스를 고정되지 않은 미리보기로 자동으로 엽니다.",
+    "language": "언어",
+    "systemLanguage": "시스템 언어",
     "defaultSidePanel": "기본 사이드 패널",
     "defaultSidePanelHelper": "버블을 클릭하면 열립니다.",
     "defaultPanel": "기본값 ({{panel}})",
@@ -56,7 +86,8 @@
     "unavailableSidePanel": "사용할 수 없는 패널",
     "floatingPanelMovement": "플로팅 패널 이동",
     "snapToAlignment": "정렬 위치에 맞추기",
-    "moveFreely": "자유롭게 이동"
+    "moveFreely": "자유롭게 이동",
+    "languageHelper": "Prompt Studio와 이 언어를 지원하는 확장에 적용됩니다."
   },
   "updates": {
     "title": "업데이트 채널",

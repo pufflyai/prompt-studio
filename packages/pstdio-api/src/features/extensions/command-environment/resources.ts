@@ -1,5 +1,6 @@
 import type { LegacyExtensionResourcesApi as ExtensionResourcesApi } from "pstdio-api-contracts/extension-host";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import type { LinkedResourceResolution, ResourceRef, ResourceResolution } from "pstdio-api-contracts/extension-kernel";
 import { createReadBoundary, resourceChangeProviders } from "pstdio-extensions";
 import { issueReceipt } from "../../activity/change-receipt";
 import { admitChangeResource } from "../../activity/change-resource";
@@ -39,6 +40,18 @@ export const readOwnedKind = async <T>(
   if (!runtime.resourceKinds.some((record) => record.extensionId === input.extensionId && record.localId === kind))
     throw new Error(`Resource kind "${kind}" is not owned by ${input.extensionId}.`);
   return read(load);
+};
+
+// Existing callers may exhaustively handle only page, panel and compound targets.
+const resourceReader = (read: (refs: ResourceRef[]) => Promise<LinkedResourceResolution[]>) => {
+  function resolve(refs: ResourceRef[]): Promise<ResourceResolution[]>;
+  function resolve(refs: ResourceRef[], options: { includeWeb: true }): Promise<LinkedResourceResolution[]>;
+  async function resolve(refs: ResourceRef[], options?: { includeWeb: true }) {
+    const results = await read(refs);
+    if (options?.includeWeb === true) return results;
+    return results.map((item) => (item.target?.kind === "href" ? { resource: item.resource } : item));
+  }
+  return resolve;
 };
 
 export const createResourceCommonApi = (
@@ -83,8 +96,8 @@ export const createResourceCommonApi = (
         principal,
       });
     },
-    resolveMany: (resources) => resolveResources(deps, input, resources),
-    resolveOpenings: (resources) => resolveResourceOpenings(deps, input, resources),
+    resolveMany: resourceReader((resources) => resolveResources(deps, input, resources)),
+    resolveOpenings: resourceReader((resources) => resolveResourceOpenings(deps, input, resources)),
     ...createResourceLinksApi(deps, input),
     removed: async (resource) => {
       if (resource.projectId && resource.projectId !== input.projectId)

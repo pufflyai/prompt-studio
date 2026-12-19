@@ -38,6 +38,8 @@ export interface ProjectSyncStatus {
   folder?: ProjectFolderRecoveryStatus;
   /** Independent data owners, pending internal work and recent file transfers. */
   sources?: ProjectSyncSource[];
+  /** Installing or activating the published tool set is independent of data transport. */
+  toolSetup?: { state: "setting-up" | "needs-attention"; error?: string };
   /**
    * Changes this device made while signed out, or a return held for review. Signed-out changes upload
    * when the device signs in again; held changes upload only after someone applies them here.
@@ -75,6 +77,7 @@ export interface ProjectSyncSource {
   completedAt?: string;
   connected: boolean;
   busy: boolean;
+  pending?: boolean;
   downloaded: boolean;
   download?: { completed: number; total: number | null };
   error?: string;

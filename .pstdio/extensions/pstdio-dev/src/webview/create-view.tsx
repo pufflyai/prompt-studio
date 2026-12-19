@@ -15,9 +15,9 @@ const subscribeVisibility = (listener: () => void) => {
 };
 const isVisible = () => !document.hidden;
 
-export const createView = (Component: ComponentType) =>
+export const createView = (Component: ComponentType, sizing: "page" | "popover" = "page") =>
   defineExtensionView({
-    render({ mount, host }) {
+    render({ mount, host, t }) {
       const queryClient = new QueryClient();
       const client = createWebviewClient<typeof devCommands>(host);
       const root = createRoot(mount);
@@ -33,9 +33,17 @@ export const createView = (Component: ComponentType) =>
         <ChakraProvider value={psTheme}>
           <HostTheme>
             <QueryClientProvider client={queryClient}>
-              <BenchmarksContext.Provider value={{ host, client }}>
-                <Box h="100dvh" w="full" minH="0" minW="0" overflow="hidden" bg="bg" color="fg">
-                  <Content />
+              <BenchmarksContext.Provider value={{ host, client, t }}>
+                <Box
+                  h={sizing === "popover" ? "auto" : "100dvh"}
+                  w="full"
+                  minH="0"
+                  minW="0"
+                  overflow="hidden"
+                  bg={sizing === "page" ? "bg" : undefined}
+                  color="fg"
+                >
+                  {sizing === "page" ? <Content /> : <Component />}
                 </Box>
               </BenchmarksContext.Provider>
             </QueryClientProvider>

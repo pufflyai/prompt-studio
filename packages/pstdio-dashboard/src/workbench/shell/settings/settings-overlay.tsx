@@ -1,17 +1,19 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ResizableSplitLayout, SettingsNavigationSkeleton } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { PreferenceScope, SettingsRegistry, WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchTreeView } from "../../renderers/tree/tree-view";
 import { WorkbenchIcon } from "../shared/icon";
 import { SettingsLeaveWarning } from "./settings-leave-warning";
+import type { SettingsHostFields } from "./settings-page-context";
 import { SettingsSurfacePanel } from "./settings-surface-panel";
 import { useSettingsRevision } from "./use-settings-revision";
-export interface SettingsOverlayProps {
+export interface SettingsOverlayProps extends SettingsHostFields {
   input: WorkbenchPanelRenderInput;
   settings: SettingsRegistry;
   navTreeId: string;
-  title: string;
+  title?: string;
   resolveScopeId?: (scope: PreferenceScope) => string | undefined;
 }
 // The settings surface rendered inside the overlay dialog: a titled header bar,
@@ -20,6 +22,7 @@ export interface SettingsOverlayProps {
 // overlay with the new resource — selection stays resource-driven and the dialog
 // never closes mid-navigation.
 export const SettingsOverlay = (props: SettingsOverlayProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { input, settings, navTreeId, title, resolveScopeId } = props;
   useSettingsRevision(settings);
   const resource = input.instance.resource;
@@ -37,6 +40,8 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
   const content = (
     <Box flex="1" h="full" minH="0" minW="0">
       <SettingsSurfacePanel
+        credentialFields={props.credentialFields}
+        renderExtensionIcon={props.renderExtensionIcon}
         key={resourceKey(resource)}
         input={input}
         settings={settings}
@@ -62,7 +67,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
           <WorkbenchIcon name="settings" size={16} />
         </Box>
         <Text fontWeight="semibold" textStyle="sm">
-          {title}
+          {title ?? translate("settings")}
         </Text>
       </Flex>
       <Box flex="1" minH="0" minW="0" position="relative" overflow="hidden">
@@ -79,7 +84,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
           maxSizePx={280}
           contentMinSizePx={360}
           collapsible={false}
-          resizeLabel="Resize settings navigation"
+          resizeLabel={translate("resizeSettingsNavigation")}
           separator="line"
         />
       </Box>

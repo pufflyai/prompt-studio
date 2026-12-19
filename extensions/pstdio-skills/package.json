@@ -1,12 +1,12 @@
 {
   "name": "skills",
-  "version": "0.46.4",
+  "version": "0.46.7",
   "displayName": "Prompt Studio Skills",
   "description": "Built-in Prompt Studio skills for using Prompt Studio and authoring extensions.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.5.0 || ^0.6.0"
+    "pstdio": "^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "pstdio": {
     "scope": "user"

@@ -10,14 +10,14 @@ Planner is not installed by default. Open **Settings → Project → Extensions*
 pst extensions add pstdio-planner
 ```
 
-Agents publish implementation and independent review outcomes to the ticket’s core Activity feed. Keep the [Reports compatibility extension](../pstdio-reports/README.md) only while reading or migrating historical evidence.
+Agents publish implementation and independent review outcomes to the ticket’s core Activity feed.
 
-Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, Notes, and Reports. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
+Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, and Notes. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
 
 
 ## What Planner adds
 
-- A **Project Timeline** for milestones, tracks, dependencies, and review gates. See [Timeline](docs/0005-timeline.md).
+- Dated **milestones** for groups of tickets. See [Milestones](docs/0005-milestones.md).
 - A **Tickets** board in the project sidebar, and a page for each ticket. See [Dashboard](docs/0003-dashboard.md).
 - Statuses and tags for each project. See [Tags and statuses](docs/0001-tags-and-statuses.md).
 - **Implement ticket** (`start-work`): Planner creates a workspace linked to the ticket and starts an agent there. The agent does version control, keeps the ticket status current, and records hand-ins and reviews in the ticket's Activity. See [Starting work](docs/0002-starting-work.md).
@@ -41,20 +41,22 @@ Open Settings → Project Planner → Workflow & automation. **Update canvas des
 
 The ticket skills read the project option with `pst pstdio.planner refinement-policy`. The result contains `updateCanvasDesign`. When enabled, the agent follows the project's canvas skill and updates the live design before completing the ticket or changing production UI. The ticket links the canvas page, exact preview names, source paths, and a short walkthrough. This replaces the artifact prototype requirement. If the option is off, the agent records why it skipped the design step. If Canvas is unavailable, the agent uses the project's existing design workflow and records why no canvas was linked. Tickets without UI changes do not require one.
 
-Install the optional **Artifacts** extension from Extensions to use prototypes. Its package name is `artifacts`. Refinement does not install it automatically. Shared ticket workflow options belong to Planner alongside its refinement and implementation skills.
+Install the optional **Pages** extension from Extensions to use prototypes. Its extension ID is `pstdio.artifacts`. Refinement does not install it automatically. Shared ticket workflow options belong to Planner alongside its refinement and implementation skills.
 
 ## Implementation options
 
 Open Settings → Project Planner → Workflow & automation, to configure the `implement-ticket` workflow:
 
 - **Adversarial review** runs a review automatically before the final commit and handoff.
-- **Reviewer model** selects the provider, model and options for that review, which runs in its own session. Until you select one, it uses **Default agent and model** from Runtime settings. Saving with **Adversarial review** off returns it to the default and locks it until you save with the review on. If the reviewer cannot run, the agent reports the blocker in the handoff and follows the project’s review rules.
+- **Reviewer model** selects the provider, model and options for that review, which runs in its own session. Until you choose a provider, it uses **Default agent and model** from Runtime settings. Saving with **Adversarial review** off returns it to the default and locks it until you save with the review on. If the reviewer cannot run, the agent reports the blocker in the handoff and follows the project’s review rules.
 - **Open PR** opens a draft pull request after validation and links it to the ticket.
 - **Target branch** is free text, such as `origin/main`, that the agent rebases onto. Leave it empty to use the repository's default branch.
 
 The options apply only to the current project. Adversarial review and Open PR are on by default. Projects without a local Git folder can still set the review and pull request options.
 
 The skill reads these options with `pst pstdio.planner implementation-policy` and follows them without asking. Instructions you give for a specific task take precedence.
+
+**Maximum in-progress tickets** defaults to 8. Automations that start ticket work can read the limit with `pst pstdio.planner automation-policy`. A limit of 0 pauses new automated starts for callers that use this policy.
 
 Ticket tags have their own panel in **Settings → Project**.
 

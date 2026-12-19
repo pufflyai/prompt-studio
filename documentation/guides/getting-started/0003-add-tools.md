@@ -6,52 +6,43 @@ Tools come from extensions. Install an extension once, then turn it on in each p
 
 Prompt Studio publishes these tools as extensions. They use the public extension API and own their workflows and data. Install the ones you want:
 
-| Extension | What it adds | Install name |
+| Extension | What it adds | PSX ID |
 | --- | --- | --- |
-| [Planner](../../../extensions/pstdio-planner/README.md) | Tickets, agent attempts, and reviews | `pstdio-planner` |
-| [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio-notes` |
-| [Reports](../../../extensions/pstdio-reports/README.md) | Reports that agents hand to each other | `pstdio-reports` |
-| [Artifacts](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio-artifacts` |
+| [Planner](../../../extensions/pstdio-planner/README.md) | Tickets, agent attempts, and reviews | `pstdio.planner` |
+| [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio.notes` |
+| [Pages](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio.artifacts` |
 
-New projects start with Home, Onboarding, base themes, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
+New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
 
 ## Install from the dashboard
 
-In 0.43.x, open **Settings → Extensions**. The footer entry and direct shortcut below apply to builds with the dedicated Extensions page.
-
-1. Choose **Browse extensions** on the project's Start page. You can also choose **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
-2. Find the extension under **Available**.
+1. Open **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
+2. Find the tool under **Available**.
 3. Choose **Install**.
 
 The extension is installed and turned on for this project. Its tools appear in the sidebar, in menus, or in the command palette.
 
 ![Extensions page filtered to Artifacts, showing an Available row with an Install button.](../../images/install-extension.png)
 
-Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. This example shows Artifacts before installation. The list changes as you add extensions.
+Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. The screenshot shows Pages under its former name, Artifacts. The list changes as you add extensions.
 
 ## Install from the terminal
 
-`pst extensions add` needs a linked project: a folder you opened as a project, which has a `.pstdio/config.json` file. Run the command in that folder or one of its subfolders. If you have no project yet, run `pst projects create` in the folder first. See [Open a project](0002-open-a-project.md). Outside a linked project, the command stops before it installs anything. In 0.43.x the error is "Run `pst extensions add` inside a linked project." From the release after 0.43.x, it starts with `No linked project found from <folder>`, followed by the command to run instead.
-
-Run it with the install name:
+Run `pst extensions add` with the full PSX ID inside a [linked project](0002-open-a-project.md) or one of its subfolders. Look for `.pstdio/config.json` at the project root. If you have no project yet, run `pst projects create` in the folder first. Your project folder does not need to be a Git repository.
 
 ```sh
 cd ~/my-tools
-pst extensions add pstdio-planner
+pst extensions add pstdio.planner
 ```
 
-The command installs the release that matches your Prompt Studio version and turns the extension on for the project. Prompt Studio uses the `git` command to download first-party extensions from GitHub. Your project folder does not need to be a Git repository.
-
-To install an extension from a folder on your computer, pass a path that starts with `./`, `../`, or `~/`, or an absolute path. The extension folder can be outside the project folder; run the command from the project folder:
+The command installs a compatible release and turns it on for this project. You can also install an unpublished extension from a folder or a GitHub repository.
 
 ```sh
-cd ~/my-tools
 pst extensions add ~/extensions/my-extension
+pst extensions add https://github.com/acme/tools --path extensions/bookmarks
 ```
 
-A source counts as a folder path when it is `.`, `..`, or starts with `./`, `../`, `~/`, or `/` (or a drive letter on Windows). Anything else is an install name from the catalog. From the release after 0.43.x, `pst extensions add .` installs the folder you are in, as long as that folder is inside a linked project. Outside one, the command prints the absolute-path command to run from your project folder. In 0.43.x, a bare `.` is read as an install name and fails with "Project not found: .", so pass the folder's absolute path instead.
-
-The CLI sends the folder to the Prompt Studio runtime it is connected to. The runtime installs the extension in the scope its manifest declares and turns it on for the project. In the dashboard, dropping the same folder uses the same installation path. When files already exist, the dashboard asks before replacing them; the CLI requires `--force`.
+Choose the folder containing the extension’s `package.json`. Use `.` for the current folder, a relative path starting with `./`, `../` or `~/`, or an absolute path. The folder can be outside the project. For GitHub, check the selected extension and exact revision before approving it. The host installs the extension in the scope its manifest declares. Review any existing copy before replacing it. Only install code you trust. See [folder and GitHub options](../../references/cli/0011-extensions.md#install-from-a-folder-or-github).
 
 ## Turn extensions on and off
 
@@ -108,4 +99,4 @@ If you want to write the code yourself, read [Write an extension](../extensions/
 
 Next, [run agents](0004-run-agents.md).
 
-*Updated at: 2026-11-07*
+*Updated at: 2026-12-15*

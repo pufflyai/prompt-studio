@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { readReviewSource } from "./local-review-source";
 import { runCiChecks } from "./run-ci-checks";
 import { executePlan } from "./run-test-plan";
 import type { TestPriority } from "./test-policy";
+import { writeCheckpoint } from "./write-checkpoint";
 
 type ReviewCheck = { id: string; command: string[]; cwd: string; priority?: TestPriority };
 const runSequence = async (
@@ -39,7 +39,16 @@ export const executeLocalReview = async (
   buildCache?: string,
   desktopInCi = false,
 ) => {
-  const { head, plan } = readReviewSource(root, base, tests, desktopInCi);
+  return executeReview(root, readReviewSource(root, base, tests, desktopInCi), report, buildCache);
+};
+
+export const executeReview = async (
+  root: string,
+  { head, plan }: ReturnType<typeof readReviewSource>,
+  report: string,
+  buildCache?: string,
+  runIds?: string[],
+) => {
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.on("SIGINT", stop);
@@ -47,7 +56,7 @@ export const executeLocalReview = async (
   const results: { id: string; priority: TestPriority; command: string[]; outcome: string; elapsedMs: number }[] = [];
   let outcome = "incomplete";
   const save = () =>
-    writeFile(
+    writeCheckpoint(
       report,
       `${JSON.stringify({ head, plan, results, outcome: controller.signal.aborted ? "interrupted" : outcome }, null, 2)}\n`,
     );
@@ -78,6 +87,7 @@ export const executeLocalReview = async (
       elapsedMs: Date.now() - start,
     });
     await save();
+    if (result.results[0]?.storageError) throw Object.assign(new Error(check.id), { code: "ENOSPC" });
     return result.outcome === "success";
   };
   try {
@@ -95,6 +105,8 @@ export const executeLocalReview = async (
       await runSequence(plan.packageChecks, run, controller.signal);
       const execution = await executePlan(plan.testPlan, {
         root,
+        runIds,
+        fixtureParent: process.env.PSTDIO_LOCAL_REVIEW_FIXTURES,
         prebuilt: true,
         signal: controller.signal,
         inheritProcessGroup: true,
@@ -120,12 +132,18 @@ if (import.meta.main) {
   const tests = args.flatMap((arg, index) => (arg === "--test" ? [args[index + 1]!] : []));
   if (!base || !report) throw new Error("Local review worker requires --base and --report");
   const buildCache = args.includes("--build-cache") ? args[args.indexOf("--build-cache") + 1] : undefined;
-  process.exitCode = await executeLocalReview(
-    resolve(import.meta.dir, "../.."),
-    base,
-    tests,
-    report,
-    buildCache,
-    args.includes("--desktop-in-ci"),
-  );
+  try {
+    process.exitCode = await executeLocalReview(
+      resolve(import.meta.dir, "../.."),
+      base,
+      tests,
+      report,
+      buildCache,
+      args.includes("--desktop-in-ci"),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOSPC") throw error;
+    console.error(error);
+    process.exitCode = 73; // EX_CANTCREAT: supervisor records the worker's storage failure.
+  }
 }

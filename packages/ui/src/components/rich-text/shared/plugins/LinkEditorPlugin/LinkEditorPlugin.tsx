@@ -6,20 +6,20 @@ import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
-  CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   type LexicalEditor,
   SELECTION_CHANGE_COMMAND,
 } from "lexical";
 import type React from "react";
-import { type Dispatch, useEffect, useState } from "react";
+import { type Dispatch, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useUiScope } from "@/utils/ui-scope";
+import { useMarkdownLinkOpener } from "../../markdown-link-opener-context";
 import { TOGGLE_LINK_EDIT_MODE_COMMAND } from "./commands";
+import { registerLinkActivation } from "./link-activation";
 import { LinkEditor } from "./link-editor";
 import { getSelectedNode } from "./utils/getSelectedNode";
-import { sanitizeUrl } from "./utils/url";
 
 function useLinkEditorToolbar(
   editor: LexicalEditor,
@@ -30,6 +30,9 @@ function useLinkEditorToolbar(
   const surfaceActive = useUiScope()?.active ?? true;
   const [activeEditor, setActiveEditor] = useState(editor);
   const [isLink, setIsLink] = useState(false);
+  const opener = useMarkdownLinkOpener();
+  const openLink = useRef(opener);
+  openLink.current = opener;
 
   useEffect(() => {
     if (!surfaceActive) return;
@@ -79,22 +82,7 @@ function useLinkEditorToolbar(
         },
         COMMAND_PRIORITY_CRITICAL,
       ),
-      editor.registerCommand(
-        CLICK_COMMAND,
-        (payload) => {
-          const selection = $getSelection();
-          if ($isRangeSelection(selection)) {
-            const node = getSelectedNode(selection);
-            const linkNode = $findMatchingParent(node, $isLinkNode);
-            if ($isLinkNode(linkNode) && (payload.metaKey || payload.ctrlKey)) {
-              window.open(sanitizeUrl(linkNode.getURL()), "_blank", "noopener,noreferrer");
-              return true;
-            }
-          }
-          return false;
-        },
-        COMMAND_PRIORITY_LOW,
-      ),
+      registerLinkActivation(editor, () => openLink.current),
       editor.registerCommand(
         TOGGLE_LINK_EDIT_MODE_COMMAND,
         (payload) => {

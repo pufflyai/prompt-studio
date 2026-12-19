@@ -8,7 +8,9 @@ test("the command palette stays available while editing a note, including inside
   const workbench = createWorkbench();
   workbench.context.set("inputFocus", true);
   const shortcuts = createWebviewKeyboardShortcuts(workbench);
-  const shortcut = shortcuts.shortcuts.find((shortcut) => shortcut.key === "P");
+  const shortcut = shortcuts.shortcuts.find(
+    ({ key, ctrlKey, metaKey, altKey, shiftKey }) => key === "P" && (ctrlKey || metaKey) && !altKey && !shiftKey,
+  );
   expect(shortcut).toBeDefined();
   await shortcuts.dispatch({ id: shortcut!.id, repeat: false });
   expect(workbench.commandPalette.isOpen()).toBe(true);

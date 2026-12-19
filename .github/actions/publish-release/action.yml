@@ -258,6 +258,8 @@ runs:
 
     - name: Create the draft GitHub release with CLI assets
       uses: ./.github/actions/create-pstdio-release
+      env:
+        PSTDIO_STABLE_TAG: ${{ inputs.previous-tag }}
       with:
         version: ${{ inputs.version }}
         prerelease: ${{ inputs.channel == 'nightly' }}

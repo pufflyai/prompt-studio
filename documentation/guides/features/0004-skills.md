@@ -24,11 +24,11 @@ The installed folders are copies. The source of a skill is the extension that sh
 - `pst agents install-skills <agent-id> --force` replaces the folders of enabled skills with their source and discards local edits.
 - The automatic copy updates only files that Prompt Studio wrote and that nobody edited.
 
-To read skills in the dashboard, install the Skill Browser extension from the extension catalog, or choose **Coding** during onboarding. Then choose **Skills** above **Settings** in the navigation footer. It groups skills by the extension that provides them.
+To read skills in the dashboard, install the Skill Browser extension from the extension catalog. Then choose **Skills** above **Settings** in the navigation footer. It groups skills by the extension that provides them.
 
 ## Ship a skill with your tool
 
-Put the skill folder in the extension package and declare it with `defineSkill`. This is how the Artifacts extension ships its skill:
+Put the skill folder in the extension package and declare it with `defineSkill`. This is how the Pages extension ships its skill:
 
 ```ts
 defineSkill({

@@ -10,8 +10,13 @@ import {
   prepareExtensionRevision,
   stopExtensionPreparation,
 } from "pstdio-extensions";
+import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
+import { acquireFileMutationLock, isProcessAlive } from "pstdio-paths";
+import { EventBus } from "../sync/event-bus";
+import { subscribeExtensionEnablementInvalidation } from "./extension-enablement-invalidation";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { createExtensionSourceCache } from "./project-extension-runtime-sources";
+import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 const tempDirs: string[] = [];
 let previousPstdioHome: string | undefined;
@@ -229,14 +234,24 @@ describe("project extension runtime catalog with real sources", () => {
     expect(imports).toBe(1);
   });
 
-  test("an adopted source is imported once more on the next read", async () => {
+  test("an adopted source is imported once on the next read while a maintenance lock release is pending", async () => {
     const path = join(createTempDir(), "counter");
     writeRuntimeExtension(path, "count");
     let imports = 0;
+    let released: Promise<void> | undefined;
     const catalog = createCatalog({
       sources: () => [sourceRow({ id: "counter", extensionId: "pstdio.hello", path })],
       countImport: () => {
         imports += 1;
+        if (imports !== 2) return;
+        // A retiring worker's exit callback needs a host event-loop turn to release ownership.
+        const release = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+        released = new Promise<void>((resolve) => {
+          setImmediate(() => {
+            release();
+            resolve();
+          });
+        });
       },
     });
 
@@ -244,9 +259,10 @@ describe("project extension runtime catalog with real sources", () => {
     writeRuntimeExtension(path, "recount");
     await acceptPreparedRevision(path, await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi }));
     catalog.invalidate({ sourcePath: path, reason: "source_changed" });
-    const second = await catalog.get("p1");
+    const second = await catalog.get("p1").finally(() => released);
     const third = await catalog.get("p1");
 
+    expect(released).toBeDefined();
     expect(second.generation).toBe(2);
     expect(second.runtime.commands.map((command) => command.id)).toEqual(["pstdio.hello.command.recount"]);
     expect(third).toBe(second);
@@ -445,4 +461,128 @@ test("a conflict-gated source cannot fall back to retained code while its folder
       { installedSource: { ...source, last_error_json: { code: "extension_identity_conflict" } } },
     ] as never),
   ).toEqual([]);
+});
+
+test.each([
+  "upgrade",
+  "rollback",
+  "deletion",
+])("a deferred project keeps its backend through a shared %s", async (scenario) => {
+  const path = createTempDir();
+  const writeVersion = (version: string) => {
+    writeRuntimeExtension(path, "read");
+    writeFileSync(
+      join(path, "extension.ts"),
+      `export default {
+      commands: [{ id: "read", ref: { kind: "command", id: "read" }, title: "Read",
+        run: () => ({ version: "${version}", pid: process.pid }) }],
+    };`,
+    );
+  };
+  writeVersion("old");
+  let blocked = false;
+  const catalog = createProjectExtensionRuntimeCatalog({
+    extensionService: {
+      listEnabledSourcesForProject: async () => [sourceRow({ id: "hello", extensionId: "pstdio.hello", path })],
+    } as never,
+    projectService: { get: async (id: string) => ({ id, name: "Project", shorthand: "PS" }) } as never,
+    workspaceService: { list: async () => [], getDefault: async () => null } as never,
+    extensionStorageService: {
+      installIndexes: async (entries) => {
+        if (blocked && entries[0]?.owner.workbenchId === "busy") throw new Error("Index replacement deferred");
+      },
+    },
+  });
+  const read = async (id: string) =>
+    runWithRuntimeSnapshot(
+      () => catalog.get(id),
+      {},
+      async ({ runtime }) => {
+        const command = runtime.extensions[0]!.definition.commands![0]!;
+        return (command.run as () => Promise<{ version: string; pid: number }>)();
+      },
+    );
+  try {
+    const original = await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi });
+    await acceptPreparedRevision(path, original);
+    const old = await read("busy");
+    expect(await read("ready")).toEqual(old);
+    writeVersion("new");
+    const replacement = await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi });
+    await acceptPreparedRevision(path, replacement);
+    blocked = true;
+    catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+    const upgraded = await read("ready");
+    expect(upgraded.version).toBe("new");
+    expect(upgraded.pid).not.toBe(old.pid);
+    expect((await catalog.get("busy")).stale).not.toBeNull();
+    expect(await read("busy")).toEqual(old);
+    expect(await read("ready")).toEqual(upgraded);
+
+    if (scenario === "deletion") {
+      const eventBus = new EventBus();
+      subscribeExtensionEnablementInvalidation({ eventBus, invalidate: catalog.invalidate });
+      await runWithRuntimeSnapshot(
+        () => catalog.get("busy"),
+        {},
+        async ({ runtime }) => {
+          eventBus.emit("projects", "delete", { id: "busy" });
+          expect(await read("ready")).toEqual(upgraded);
+          const command = runtime.extensions[0]!.definition.commands![0]!;
+          expect(await (command.run as () => Promise<unknown>)()).toEqual(old);
+        },
+      );
+      for (let attempt = 0; attempt < 150 && isProcessAlive(old.pid); attempt++) await Bun.sleep(10);
+      expect(isProcessAlive(old.pid)).toBe(false);
+      expect(await read("ready")).toEqual(upgraded);
+      return;
+    }
+    blocked = false;
+    const deferred = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const pending = runWithRuntimeSnapshot(
+      () => catalog.get("ready"),
+      {},
+      async () => {
+        started.resolve();
+        await deferred.promise;
+        return read("ready");
+      },
+    );
+    try {
+      await started.promise;
+      if (scenario === "rollback") {
+        await acceptPreparedRevision(path, original);
+        catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+        expect(await read("ready")).toEqual(old);
+        expect(await read("busy")).toEqual(old);
+      } else {
+        expect(await read("busy")).toEqual(upgraded);
+      }
+    } finally {
+      deferred.resolve();
+      expect(await pending).toEqual(upgraded);
+    }
+    const current = scenario === "rollback" ? old : upgraded;
+    const replaced = scenario === "rollback" ? upgraded : old;
+    expect(await read("ready")).toEqual(current);
+    for (let attempt = 0; attempt < 150 && isProcessAlive(replaced.pid); attempt++) await Bun.sleep(10);
+    expect(isProcessAlive(replaced.pid)).toBe(false);
+
+    if (scenario === "upgrade") {
+      // Republish a cached revision without invoking it. Its previous process
+      // already stopped, and a second upgrade overtakes the first call.
+      await acceptPreparedRevision(path, original);
+      catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+      expect((await catalog.get("busy")).stale).toBeNull();
+      await acceptPreparedRevision(path, replacement);
+      blocked = true;
+      catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+      expect(await read("ready")).toEqual(upgraded);
+      expect((await read("busy")).version).toBe("old");
+    }
+  } finally {
+    await extensions.closeBackendWorkers();
+    await stopExtensionPreparation();
+  }
 });

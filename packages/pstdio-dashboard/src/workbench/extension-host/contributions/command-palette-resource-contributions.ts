@@ -1,5 +1,6 @@
 import type { WorkbenchExtensionCommandPaletteResourceRecord } from "@pstdio/sdk/api";
 import type { NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
 import { text } from "pstdio-extensions/workbench";
 import type { CommandPaletteResourceResult, Disposable } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
@@ -17,6 +18,7 @@ interface ResourceItem {
 }
 interface ProviderQueryResult {
   items?: ResourceItem[];
+  nextCursor?: string;
 }
 const isProviderQueryResult = (value: unknown): value is ProviderQueryResult =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -61,26 +63,44 @@ const toResult = (
   record: WorkbenchExtensionCommandPaletteResourceRecord,
   groupLabel: string,
   item: ResourceItem,
-): CommandPaletteResourceResult => ({
-  id: `${record.id}:${item.id}`,
-  resource: (() => {
-    const resource = targetResource(item.target);
-    return resource
-      ? {
-          ...resource,
-          projectId: resource.projectId ?? context.projectId,
-          extensionId: resource.extensionId ?? record.extensionId,
-        }
+): CommandPaletteResourceResult => {
+  const target =
+    item.target.kind === "href" && isNavigationHref(item.target.href, globalThis.location?.origin)
+      ? item.target
       : undefined;
-  })(),
-  label: item.label,
-  description: item.description,
-  icon: item.icon,
-  indicator: item.indicator,
-  keywords: item.keywords,
-  group: groupLabel,
-  activate: () => activateTarget(context, record, item),
-});
+  return {
+    id: `${record.id}:${item.id}`,
+    target,
+    resource: (() => {
+      // A URL can be both the resource ID and its external destination.
+      if (target && record.resourceKind && item.id === target.href) {
+        return {
+          type: record.resourceKind,
+          id: item.id,
+          extensionId: record.resourceKindExtensionId ?? record.extensionId,
+          projectId: context.projectId,
+          label: item.label,
+          icon: item.icon,
+        };
+      }
+      const resource = targetResource(item.target);
+      return resource
+        ? {
+            ...resource,
+            projectId: resource.projectId ?? context.projectId,
+            extensionId: resource.extensionId ?? record.extensionId,
+          }
+        : undefined;
+    })(),
+    label: item.label,
+    description: item.description,
+    icon: item.icon,
+    indicator: item.indicator,
+    keywords: item.keywords,
+    group: groupLabel,
+    activate: () => activateTarget(context, record, item),
+  };
+};
 export const registerWorkbenchExtensionCommandPaletteResources = (
   context: WorkbenchExtensionCommandContext,
   records: readonly WorkbenchExtensionCommandPaletteResourceRecord[],
@@ -95,7 +115,8 @@ export const registerWorkbenchExtensionCommandPaletteResources = (
         title: groupLabel,
         resourceKind: record.resourceKind,
         refreshEventIds: record.refreshEventIds,
-        query: async ({ query, limit, signal }) => {
+        query: async ({ query, limit, signal, page }) => {
+          const cursor = page?.cursors?.get(record.id);
           const activeResource = context.workbench.getActiveResource();
           const value = await executeWorkbenchExtensionCommand(context, record.queryHandlerId, {
             signal,
@@ -106,9 +127,12 @@ export const registerWorkbenchExtensionCommandPaletteResources = (
               providerId: record.id,
               query,
               limit,
+              ...(cursor ? { cursor } : {}),
             },
           });
           if (!isProviderQueryResult(value)) return [];
+          if (typeof value.nextCursor === "string" && value.nextCursor && value.nextCursor !== cursor)
+            page?.next.set(record.id, value.nextCursor);
           return (value.items ?? []).map((item) => toResult(context, record, groupLabel, item));
         },
       }),

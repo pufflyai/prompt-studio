@@ -9,7 +9,13 @@ import { createNotificationsModule, DASHBOARD_NOTIFICATIONS_KEYBINDING } from ".
 
 describe("createNotificationsModule", () => {
   test("foreign notification changes do not refresh the selected project navigation", async () => {
-    receiveSettings({ notifications_enabled: true, machine_tokens_enabled: false, max_concurrent_sessions: null });
+    receiveSettings({
+      notifications_enabled: true,
+      machine_tokens_enabled: false,
+      teams_enabled: false,
+      managed_extensions_enabled: false,
+      max_concurrent_sessions: null,
+    });
     const workbench = createWorkbench();
     selectDashboardProject(workbench, { id: "selected", name: "Selected" });
     const view = workbench.views.registerView({
@@ -49,7 +55,13 @@ describe("createNotificationsModule", () => {
     }
   });
   test("registers a shortcut for opening notifications", () => {
-    receiveSettings({ notifications_enabled: true, machine_tokens_enabled: false, max_concurrent_sessions: null });
+    receiveSettings({
+      notifications_enabled: true,
+      machine_tokens_enabled: false,
+      teams_enabled: false,
+      managed_extensions_enabled: false,
+      max_concurrent_sessions: null,
+    });
     const workbench = createWorkbench();
     const module = workbench.registerModule(createNotificationsModule());
 

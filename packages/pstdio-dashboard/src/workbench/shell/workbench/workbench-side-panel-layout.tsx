@@ -2,6 +2,7 @@ import { Box, Stack } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
@@ -21,6 +22,7 @@ interface WorkbenchSidePanelRegionPortalProps {
 }
 
 export const WorkbenchSidePanelRegionPortal = (props: WorkbenchSidePanelRegionPortalProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, sidePanelHost } = props;
 
   if (!sidePanelHost) return null;
@@ -28,7 +30,7 @@ export const WorkbenchSidePanelRegionPortal = (props: WorkbenchSidePanelRegionPo
   return createPortal(
     <Stack gap="0" flex="1" minH="0" h="full">
       <WorkbenchPanelMenuLayout workbench={workbench} panel="side">
-        <WorkbenchRegion workbench={workbench} region="side" title="Side Panel" transparent />
+        <WorkbenchRegion workbench={workbench} region="side" title={translate("sidePanel")} transparent />
       </WorkbenchPanelMenuLayout>
     </Stack>,
     sidePanelHost,
@@ -41,6 +43,7 @@ interface WorkbenchSidePanelRegionHeaderProps {
 }
 
 export const WorkbenchSidePanelRegionHeader = (props: WorkbenchSidePanelRegionHeaderProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasSideHeader } = props;
 
   return (
@@ -48,7 +51,12 @@ export const WorkbenchSidePanelRegionHeader = (props: WorkbenchSidePanelRegionHe
       <WorkbenchRegionTabs workbench={workbench} region="side" />
       {hasSideHeader ? (
         <Box flex="1" h="full" minW="0" overflow="hidden">
-          <WorkbenchRegion workbench={workbench} region="side-header" title="Side Panel header" transparent />
+          <WorkbenchRegion
+            workbench={workbench}
+            region="side-header"
+            title={translate("sidePanelHeader")}
+            transparent
+          />
         </Box>
       ) : null}
     </Box>
@@ -66,6 +74,7 @@ interface WorkbenchAttachedSidePanelLayoutProps {
 }
 
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onReopenPreview } = props;
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
   const policy = usePanelPolicy(workbench, "side");
@@ -97,7 +106,7 @@ export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePan
         onReopenPreview={onReopenPreview}
         onSizeChange={(width) => workbench.shell.setRegionSize("side", width)}
         contentMinSizePx={contentMinSizePx}
-        resizeLabel="Resize Side Panel"
+        resizeLabel={translate("resizeSidePanel")}
         onCollapsedChange={(collapsed) => workbench.shell.setRegionOpen("side", !collapsed)}
       />
     </WorkbenchPanelDropFrame>

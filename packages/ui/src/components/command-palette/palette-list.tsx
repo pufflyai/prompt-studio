@@ -10,6 +10,12 @@ type PaletteRow<T extends PaletteEntry> =
   | { type: "group"; id: string; label: string }
   | { type: "entry"; id: string; entry: T; entryIndex: number };
 
+export const PaletteGroupLabel = ({ label }: { label: string }) => (
+  <Text textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs" pb="2xs">
+    {label}
+  </Text>
+);
+
 const GROUP_ROW_HEIGHT = 24;
 const ENTRY_ROW_HEIGHT = 40;
 const INITIAL_VIEWPORT_HEIGHT = 384;
@@ -100,9 +106,7 @@ export const PaletteList = <T extends PaletteEntry>(props: PaletteListProps<T>) 
             style={{ top: virtualRow.start }}
           >
             {row.type === "group" ? (
-              <Text textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs" pb="2xs">
-                {row.label}
-              </Text>
+              <PaletteGroupLabel label={row.label} />
             ) : (
               <ListRow
                 variant="full-width"

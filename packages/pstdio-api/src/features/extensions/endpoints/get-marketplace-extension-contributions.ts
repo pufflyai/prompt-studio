@@ -48,14 +48,10 @@ export const getMarketplaceExtensionContributionsHandler = (
     if (!marketplace) return c.json({ error: "This Prompt Studio host does not provide available extensions." }, 409);
 
     const unavailable = () => c.json({ error: "Contribution preview is unavailable for this release." }, 409);
-    const entry = selectExtensionCatalogEntry(await marketplace.getCatalog(), installName);
-    let registryUrl: string | undefined;
-    if (entry?.origin.kind === "registry") registryUrl = entry.origin.url;
-    else if (entry?.origin.ref === "{hostRelease}") registryUrl = marketplace.registry;
-    if (!registryUrl || !entry?.extensionId) return unavailable();
-
     try {
-      const registry = createRegistryClient(registryUrl);
+      const entry = selectExtensionCatalogEntry(await marketplace.getCatalog(), installName);
+      if (!entry) return unavailable();
+      const registry = createRegistryClient(entry.origin.url);
       const release = await registry.latest(entry.extensionId, deps.extensionApiMode.apiVersion, c.req.raw.signal);
       const preview = await registry.preview(release, c.req.raw.signal);
       if (!preview) return unavailable();

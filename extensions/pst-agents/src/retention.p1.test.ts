@@ -1,15 +1,37 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { agentIndex, identityIndex, memoryIndex, runIndex } from "./indexes";
+import {
+  agentIndex,
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  identityIndex,
+  learningIndex,
+  learningPolicyKey,
+  memoryIndex,
+  runIndex,
+  scheduledWakeIndex,
+} from "./indexes";
 import { readMemory } from "./memory";
 import { createAgent, loadAgent, readIdentity } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
 import { retentionCommands } from "./retention-commands";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { identityKey, memoryKey, runKey, saveRecords, stageMarkdown } from "./storage";
 
 async function fixture() {
   const storage = createMemoryStorage();
-  await storage.records.defineIndexes([agentIndex, identityIndex, memoryIndex, runIndex]);
+  await storage.records.defineIndexes([
+    routineIndex,
+    occurrenceIndex,
+    channelApprovalIndex,
+    externalWorkspaceIndex,
+    learningIndex,
+    agentIndex,
+    identityIndex,
+    memoryIndex,
+    runIndex,
+    scheduledWakeIndex,
+  ]);
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -18,14 +40,14 @@ async function fixture() {
       extensionId: "pstdio.agents",
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        get: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
-        getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
+        getDefault: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
+        getDevice: async () => ({ deviceId: "device", deviceName: "Local" }),
       },
     },
   });
   const agent = await createAgent(ctx, {
     name: "Keeper",
-    harness: { harnessId: "test" },
+    harness: { harnessId: "pstdio.harness-codex.harness.codex" },
     workspaceId: "workspace",
     identity: "Current identity",
   });
@@ -114,7 +136,7 @@ test("a concurrent publication fences cleanup before it can delete a newly curre
 test("owner deletion is repeatable and removes associations without deleting host sessions", async () => {
   const { ctx, storage, agent } = await fixture();
   await deleteAgent(ctx, agent.id, agent.configRevision);
-  await expect(loadAgent(storage, agent.id)).rejects.toThrow("Agent not found");
+  await expect(loadAgent(storage, agent.id)).rejects.toThrow("Supervisor not found");
   expect(
     (
       await storage.records.query({
@@ -134,6 +156,19 @@ test("owner deletion is repeatable and removes associations without deleting hos
     ).records,
   ).toHaveLength(0);
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
+});
+
+test("deleting a Supervisor erases records left by removed memory proposals", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const review = storage.records.id("learning:review");
+  const policy = storage.records.id(learningPolicyKey(agent.id));
+  await saveRecords(storage, [
+    { recordId: review, replace: { id: "review", agentId: agent.id, createdAt: "2026-01-01T00:00:00Z" } },
+    { recordId: policy, replace: { agentId: agent.id, enabled: true } },
+  ]);
+  await deleteAgent(ctx, agent.id, agent.configRevision);
+  expect((await storage.records.read(review)).deleted).toBe(true);
+  expect((await storage.records.read(policy)).deleted).toBe(true);
 });
 
 test("converted projects cannot clean or erase agent records", async () => {
@@ -407,7 +442,7 @@ test("deletion fences an already-read wake even while submitted session pins kee
   await entered.promise;
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
   resume.resolve();
-  await expect(wake).rejects.toThrow("saved revision changed");
+  await expect(wake).rejects.toThrow("deletion is in progress");
   expect(created).toBe(0);
 });
 
@@ -445,4 +480,56 @@ test("a host that protects a reachable root reports the block without undoing ag
     assetsCollected: false,
     assetCollection: { blocked: "unverified_sync_roots" },
   });
+});
+
+test("an unapproved snapshot left by removed memory proposals expires with ordinary history", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const recordId = storage.records.id(memoryKey("candidate"));
+  await saveRecords(storage, [
+    { recordId, replace: { agentId: agent.id, createdAt: "2026-01-01T00:00:00Z", pendingLearning: true } },
+  ]);
+  await cleanupHistory(ctx, agent.id, now);
+  expect((await storage.records.read(recordId)).deleted).toBe(true);
+});
+
+test("an external session in a bound workspace retains its snapshots after receipt expiry", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const recordId = storage.records.id("external-workspace:outside");
+  await saveRecords(storage, [
+    {
+      recordId,
+      replace: {
+        key: "outside",
+        agentId: agent.id,
+        workspaceId: "folder",
+        identityRevision: agent.identityRevision,
+        memoryRevision: agent.memoryRevision,
+      },
+    },
+  ]);
+  ctx.sessions.submissions.get = async () => null;
+  ctx.sessions.query = async (input) => {
+    expect(input).toMatchObject({ workspaceId: "folder", includeArchived: true });
+    return { items: [{ id: "archived" }] } as never;
+  };
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
+  ctx.sessions.query = async () => ({ items: [] }) as never;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
+});
+
+test("a retired channel workspace removed after refusal does not block deletion", async () => {
+  const { ctx, storage, agent } = await fixture();
+  await saveRecords(storage, [
+    {
+      recordId: storage.records.id("external-workspace:refused"),
+      replace: { key: "refused", agentId: agent.id, workspaceId: "gone", retired: true },
+    },
+  ]);
+  ctx.sessions.submissions.get = async () => null;
+  ctx.sessions.query = async () => {
+    throw new Error("Workspace not found");
+  };
+  ctx.workspaces.get = async () => null;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
 });

@@ -66,6 +66,74 @@ describe("registerWorkbenchExtensionRendererRefreshEvents", () => {
     expect(refresh).toHaveBeenCalledWith("pstdio.lab.view.outline", undefined);
   });
 
+  test("refreshes the target board's lane when its companion publishes a project-scoped event", async () => {
+    const workbench = createWorkbench();
+    const viewId = "pstdio.lab.view.tickets";
+    const eventId = "pstdio.epics.event.changed";
+    let listener: ((event: WorkbenchExtensionRefreshEvent) => void) | undefined;
+    workbench.registerModule({
+      id: "test.board-lane-refresh",
+      activate(ctx) {
+        ctx.views.registerView({
+          id: viewId,
+          title: "Tickets",
+          body: { kind: "kanban", attributes: [], executeQuery: () => [] },
+        });
+        return registerWorkbenchExtensionRendererRefreshEvents({
+          metadata: {
+            ...metadata,
+            views: [
+              ...metadata.views,
+              {
+                id: viewId,
+                localId: "tickets",
+                extensionId: "pstdio.lab",
+                title: "Tickets",
+                body: { kind: "kanban", queryHandlerId: "pstdio.lab.query" },
+              },
+            ],
+            boardLanes: [
+              {
+                extensionId: "pstdio.epics",
+                viewId,
+                queryHandlerId: "pstdio.epics.query",
+                refreshEventIds: [eventId],
+              },
+            ],
+          },
+          subscribe: (next) => {
+            listener = next;
+            return { dispose() {} };
+          },
+          workbench: ctx,
+        });
+      },
+    });
+    const targetRefreshed = Promise.withResolvers<void>();
+    const calls = { a: 0, b: 0 };
+    const owners = (["a", "b"] as const).map((projectId) => ({
+      binding: workbench.views.reads.bind(`lane:${projectId}`),
+      request: {
+        queryKey: "lane",
+        sourceId: viewId,
+        queryScope: { projectId, extensionId: "pstdio.lab" },
+        load: () => ++calls[projectId],
+        onValue: (revision: number) => {
+          if (projectId === "a" && revision === 2) targetRefreshed.resolve();
+        },
+        onError: targetRefreshed.reject,
+      },
+    }));
+    try {
+      await Promise.all(owners.map(({ binding, request }) => binding.request(request)));
+      listener?.({ id: eventId, projectId: "a", extensionId: "pstdio.epics" });
+      await targetRefreshed.promise;
+      expect(calls).toEqual({ a: 2, b: 1 });
+    } finally {
+      for (const { binding } of owners) binding.dispose();
+    }
+  });
+
   test("an open palette lists a provider's results again when an event it declares arrives", () => {
     const workbench = createWorkbench();
     let listener: ((event: WorkbenchExtensionRefreshEvent) => void) | undefined;

@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import type { PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
@@ -28,7 +28,6 @@ export const launchProject = async (
   name: string,
   options: {
     monitoring?: boolean;
-    webview?: boolean;
     harness?: boolean;
     extraExtension?: { installName: string; source: string };
     homeReadyTimeoutMs?: number;
@@ -40,9 +39,6 @@ export const launchProject = async (
       defaultExtensions: [
         ...(options.extraExtension ? [options.extraExtension] : []),
         ...(options.harness ? [benchmarkExtension("workbench-fixture", fixturePath)] : []),
-        ...(options.webview
-          ? [{ source: join(fixturePath, "fixtures/webview-host"), installName: "webview-host" }]
-          : []),
         benchmarkExtension("pstdio-home", homePath),
         benchmarkExtension("pstdio-session-browser", sessionsPath),
         ...(options.monitoring ? [benchmarkExtension("pstdio-performance", performancePath)] : []),
@@ -61,22 +57,6 @@ export const homePage = (page: Page) => page.frameLocator('iframe[title="Home"]'
 export const readSnapshot = (page: Page) =>
   page.evaluate(() => (window as unknown as MonitoringBridge).promptStudioDesktop.getPerformanceSnapshot());
 
-// The Performance extension's status meter and the details view it opens.
-export const performanceMeter = (page: Page) =>
-  page.frameLocator('iframe[title="Performance"]:visible').getByTestId("performance-status-item");
-export const performanceTrigger = (page: Page) =>
-  page.locator("footer").getByRole("button", { name: "Performance", exact: true });
-export const performanceDetails = (page: Page) =>
-  page.frameLocator('iframe[title="Performance details"]').getByTestId("performance-popover");
-
-// The details view runs in its own renderer process, and the browser routes input to it from the
-// window's last painted frame. Until the opened popover is painted, a click lands on the host
-// iframe element instead. A trial click waits for the iframe to stay put across painted frames.
-export const openPerformanceDetails = async (page: Page) => {
-  await performanceTrigger(page).click();
-  await page.locator('iframe[title="Performance details"]').click({ trial: true });
-};
-
 // Turns the device switch off directly, as a test fixture rather than a person.
 export const stopMonitoring = async (page: Page) => {
   await page.evaluate(() =>
@@ -85,13 +65,4 @@ export const stopMonitoring = async (page: Page) => {
     ).promptStudioDesktop.setPerformanceMonitoring(false),
   );
   await expect.poll(async () => readSnapshot(page)).toBeNull();
-};
-
-export const openHostPreview = async (page: Page) => {
-  const destination = new URL(page.url());
-  destination.pathname = `/projects/${destination.pathname.split("/")[2]}/extensions/test.webview-host/host`;
-  await page.goto(destination.href);
-  await expect(
-    page.frameLocator('iframe[title="Host page"]').getByRole("heading", { name: "Host contract" }),
-  ).toBeVisible();
 };

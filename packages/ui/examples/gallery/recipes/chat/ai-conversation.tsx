@@ -63,7 +63,7 @@ const tallStatusColorPrompt = [
   "",
   "Keep the result typed, preserve the existing status order, and explain the mapping after the code change.",
 ].join("\n");
-const tallStickyUserMessageConversation: SessionMessage[] = [
+const tallUserMessageConversation: SessionMessage[] = [
   {
     id: "tall-status-color-user-message",
     role: "user",
@@ -76,26 +76,6 @@ const tallStickyUserMessageConversation: SessionMessage[] = [
       {
         type: "text",
         text: "I'll replace the raw color palette map with the status color tokens and keep the mapping stable.",
-      },
-    ],
-  },
-  {
-    id: "tall-status-color-assistant-message-2",
-    role: "assistant",
-    parts: [
-      {
-        type: "text",
-        text: "The important behavior is that the expanded prompt can be reviewed without losing access to the rest of the conversation below it.",
-      },
-    ],
-  },
-  {
-    id: "tall-status-color-assistant-message-3",
-    role: "assistant",
-    parts: [
-      {
-        type: "text",
-        text: "Once the prompt scroll reaches its boundary, the conversation should continue scrolling so the assistant responses remain reachable.",
       },
     ],
   },
@@ -126,6 +106,7 @@ export const FullConversationPreview: Story = {
 };
 export const MultilineUserMessageShowMore: Story = {
   id: "patterns-chat-ai-conversation--multiline-user-message-show-more",
+  name: "Multiline user message",
   render: () => (
     <Box h="520px" maxW="960px" w="full" borderWidth="1px" borderRadius="md" bg="bg" overflow="hidden">
       <ChatPanel
@@ -139,10 +120,11 @@ export const MultilineUserMessageShowMore: Story = {
 };
 export const TallUserMessageScrollHandoff: Story = {
   id: "patterns-chat-ai-conversation--tall-user-message-scroll-handoff",
+  name: "Long user message with code",
   render: () => (
     <Box h="520px" maxW="960px" w="full" borderWidth="1px" borderRadius="md" bg="bg" overflow="hidden">
       <ChatPanel
-        messages={tallStickyUserMessageConversation}
+        messages={tallUserMessageConversation}
         emptyStateTitle="No messages yet"
         emptyStateDescription="Send a message to start this session."
         chatInputPlaceholder="Type a message..."

@@ -5,12 +5,11 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "@pstdio/canvas": [],
   canvas: ["@pstdio/sdk", "@pstdio/ui", "@pstdio/canvas"],
   "social-radar": ["@pstdio/sdk", "@pstdio/ui", "@pstdio/canvas"],
-  "relay-monitor": ["@pstdio/sdk", "@pstdio/ui"],
   "pstdio-service-telemetry": [],
   // The benchmark result writer is a dependency-free leaf. Packages declare it only as a development
   // dependency for their benchmark files.
   "pstdio-benchmarks": [],
-  "pstdio-account-manager": ["pstdio-sync-contracts", "pstdio-service-telemetry"],
+  "pstdio-account-manager": ["pstdio-logging", "pstdio-sync-contracts", "pstdio-service-telemetry"],
   "pstdio-psx": ["pstdio-extensions"],
   "pstdio-relay": ["pstdio-account-manager", "pstdio-sync", "pstdio-sync-contracts", "pstdio-service-telemetry"],
   "pstdio-relay-monitoring": ["pstdio-relay", "pstdio-service-telemetry", "pstdio-sync", "pstdio-sync-contracts"],
@@ -130,7 +129,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "cloud",
     "performance",
     "planner",
-    "reports",
     "skills",
     "pstdio-skill-browser",
     "workbench-fixture",
@@ -139,7 +137,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-scripts",
     "pstdio-legacy-import",
   ],
-  "canvas-tests": ["@pstdio/ui", "pstdio-dashboard"],
+  "canvas-tests": ["@pstdio/ui", "pstdio-dashboard", "pstdio-scripts"],
   "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
   "@pstdio/desktop": [
     "@pstdio/canvas",

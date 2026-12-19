@@ -37,7 +37,6 @@
     "dev:playwright": "bun ./scripts/dev/dev-isolated.ts --name pstdio-playwright",
     "dev:playwright:down": "bun ./scripts/dev/dev-isolated.ts --name pstdio-playwright --down",
     "dev:planner-stress": "bun ./scripts/dev/dev-planner-stress.ts",
-    "test:planner-stress": "bun run --cwd packages/e2e test:planner-stress",
     "dev:api": "bun run --cwd packages/pstdio-api dev",
     "dev:landing-page": "bun run --cwd clients/landing-page dev",
     "studio:db": "bun run --cwd packages/pstdio-legacy-import studio",
@@ -70,8 +69,7 @@
     ".pstdio/extensions/extension-lab",
     ".pstdio/extensions/font-editor",
     ".pstdio/extensions/pstdio-dev",
-    ".pstdio/extensions/relay-monitor",
-    ".pstdio/extensions/pstdio-requirement-book",
+    ".pstdio/extensions/pstdio-decision-book",
     "scripts",
     ".pstdio/extensions/social-radar",
     ".pstdio/extensions/shape-art",
@@ -101,6 +99,7 @@
     "react-scan@0.5.3": "patches/react-scan@0.5.3.patch",
     "use-stick-to-bottom@1.1.3": "patches/use-stick-to-bottom@1.1.3.patch",
     "@monaco-editor/react@4.7.0": "patches/@monaco-editor%2Freact@4.7.0.patch",
-    "@zag-js/presence@1.49.0": "patches/@zag-js%2Fpresence@1.49.0.patch"
+    "@zag-js/presence@1.49.0": "patches/@zag-js%2Fpresence@1.49.0.patch",
+    "rimless@0.8.3": "patches/rimless@0.8.3.patch"
   }
 }

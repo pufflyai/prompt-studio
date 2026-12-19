@@ -39,7 +39,7 @@ const attach = (deps: ProjectsRouteDeps, projectId: string, path: string, gitRem
       });
       if (await deps.workspaceService.findByPath(initial.path!))
         throw new Error("This folder already belongs to another workspace.");
-      await initializeProjectWorkspace(deps, projectId, initial.initial);
+      await initializeProjectWorkspace(deps, projectId, initial.initial, undefined, { backgroundTools: true });
     }),
   );
 

@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notifications",
+    "intro": "Session and project names you enter may appear on your lock screen.",
+    "unsupported": "Desktop notifications are unavailable on this device.",
+    "mode": "Notify me",
+    "away": "When not viewing the session",
+    "background": "When the app is in the background",
+    "always": "Always",
+    "never": "Never",
+    "question": "Agent needs input",
+    "approval": "Approval required",
+    "success": "Agent finished",
+    "failure": "Agent failed",
+    "sound": "Play sound",
+    "extensions": "Extensions",
+    "trust": "Allow only trusted extensions. Their messages may appear on your lock screen.",
+    "noBanner": "No banner? Check system notification permissions, Focus, and screen sharing settings.",
+    "blocked": "Prompt Studio couldn’t send the notification. Check notification permissions in system settings and try again.",
+    "test": "Send test notification",
+    "unavailable": "Could not open this notification’s destination.",
+    "error": "Could not update desktop notifications."
+  },
   "runtimeSettings": {
     "title": "Runtime Settings",
     "description": "Configure the global concurrency value used by session queue scheduling.",
@@ -12,8 +34,8 @@
       "label": "Max concurrent sessions",
       "limit": "Limit concurrent sessions",
       "helper": "Turn off to allow unlimited concurrent sessions.",
-      "placeholder": "none",
-      "none": "none",
+      "placeholder": "unlimited",
+      "none": "unlimited",
       "current": "Current value: {{value}}",
       "invalid": "Enter a whole number greater than 0."
     }
@@ -33,17 +55,10 @@
     "modelNoneAvailable": "No models available",
     "modelSearch": "Search models...",
     "failedToSetDefaultHarness": "Failed to set default harness",
-    "failedToSetDefaultModel": "Failed to set default model"
+    "failedToSetDefaultModel": "Failed to set default model",
+    "defaultsLabel": "Default agent and model"
   },
-  "betaFeatures": {
-    "title": "Beta features",
-    "description": "Try beta features. This setting applies to every project and dashboard connected to this installation.",
-    "notifications": "Notifications",
-    "notificationsDescription": "Show notifications when work needs your attention or finishes.",
-    "machineTokens": "Machine tokens",
-    "machineTokensDescription": "Create project tokens that let another machine connect to this installation.",
-    "loading": "Loading settings…"
-  },
+  "machineTokens": "Machine tokens",
   "developerTools": {
     "title": "Developer tools",
     "description": "Tools for checking how this app runs. These settings are saved on this device only."
@@ -64,8 +79,6 @@
     "language": "Language",
     "languageHelper": "Applies to Prompt Studio and extensions that support the language.",
     "systemLanguage": "Use system language",
-    "openRelatedResources": "Open related resources",
-    "openRelatedResourcesHelper": "Automatically open a recent related resource of each kind as an unpinned preview.",
     "defaultSidePanel": "Default Side Panel",
     "defaultSidePanelHelper": "Opens when you click the bubble.",
     "defaultPanel": "Default ({{panel}})",

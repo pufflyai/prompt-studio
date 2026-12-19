@@ -9,6 +9,7 @@ import type {
   ExtensionArtifactApi,
   ExtensionAutomationApi,
   ExtensionConnectionsApi,
+  ExtensionContextBase,
   ExtensionDiagnosticsApi,
   ExtensionFilesApi,
   ExtensionLoggerApi,
@@ -94,6 +95,7 @@ export interface CommandRunnerEnvironment {
   extensions?: ExtensionManagementApi;
   sessions: LegacyExtensionSessionsApi;
   workspaces: ExtensionWorkspacesApi;
+  notifications?: ExtensionContextBase["notifications"];
   activity: LegacyExtensionActivityApi;
   /** Attribute command-generated Activity to the invocation rather than its resource owner. */
   activityForInvocation?: (source?: CommandSource) => LegacyExtensionActivityApi;
@@ -160,6 +162,7 @@ export interface CommandRunnerHostDeps {
   /** Rechecks the selected source at the point where its handler is invoked. */
   authorizeInvocation?: ExtensionInvocationAuthorization;
   /** Reports the source that needs a reload, including failures inside nested commands. */
+  onCommandFailure?: (extensionId: string, commandId: string, err: unknown) => void;
   onExtensionReloadRequired?: (extensionId: string, reason: string) => void;
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
@@ -214,6 +217,7 @@ export interface InternalExecuteInput extends CommandExecuteInput {
   collectionQuery?: import("./collection-query").CollectionQueryPolicy;
   navigationScope?: NavigationScope;
   depth: number;
+  withoutInvocationSubject?: boolean;
 }
 
 export interface ExtensionEventDispatchInput {

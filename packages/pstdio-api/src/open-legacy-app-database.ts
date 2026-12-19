@@ -46,6 +46,7 @@ export const openLegacyAppDatabase = async (
         }),
     });
   } catch (err) {
+    if (process.env.PSTDIO_DESKTOP_SIDECAR === "1") process.stdout.write('{"event":"db.open.failed"}\n');
     const hint = pgliteRecoveryHint(err, path);
     apiLogger.error({ dataDir: path, err, event: "db.open.failed", hint }, hint ?? "PGlite database failed to open");
     if (!hint) throw err;

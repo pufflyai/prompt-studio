@@ -23,7 +23,7 @@ import {
   type CreateExtensionWebviewBuildManagerInput,
   createBuildReporters,
 } from "./extension-webview-build-reporters";
-import { failedWebviewId, type InstalledSourceWithManifest } from "./extension-webview-build-runner";
+import { failedWebviewIds, type InstalledSourceWithManifest } from "./extension-webview-build-runner";
 import { buildExtensionWebview } from "./extension-webview-builder";
 import { createWebviewSourceAccess } from "./extension-webview-source-access";
 import type { loadCurrentWebviewSource } from "./extension-webview-source-load";
@@ -205,7 +205,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
         webviewCacheRoot,
         input.extensionApiMode ?? legacyExtensionApi,
       );
-      if (retained && !retained.includes(failedWebviewId(row) ?? "")) return retained;
+      if (retained && !failedWebviewIds(row).some((id) => retained.includes(id))) return retained;
     }
     let current = await loadCurrentSource(installedExtensionId, validatedSource);
     if (!current || disposed) return null;

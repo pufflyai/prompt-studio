@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { projectEvents } from "pstdio-api-contracts/extension-kernel";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+
 import { closeBackendWorkers, withBackgroundPreparation } from "pstdio-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
@@ -15,14 +15,14 @@ import { prepareQueuedSessionRecovery } from "./features/sessions/session-queue-
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { prepareOrphanedSessionRecovery } from "./features/sessions/startup";
 import { apiLogger, shutdownLogger } from "./lib/logger";
-import type { createNotificationService } from "./services/notification-service";
+
 import type { createProjectService } from "./services/project-service";
 import type { createSessionService } from "./services/session-service";
 import { runStartupTasks } from "./startup";
 
 const EXTENSION_SCHEDULE_WATERMARK_FILE = "extension-schedule-watermarks.json";
 // Leave time to stop backend workers before the outer fatal shutdown deadline.
-const HARNESS_SHUTDOWN_GRACE_MS = 1_000;
+const WORKER_SHUTDOWN_GRACE_MS = 1_000;
 
 export { closeBeforeFatalExit } from "./fatal-close";
 
@@ -64,7 +64,9 @@ export const createRuntimeRouteDeps = (input: {
     cancelActivity: async () => {
       const sessions = await activeSessions();
       // A harness that fails to stop must not keep the runtime up; shutdown closes its worker anyway.
-      const cancelled = await Promise.allSettled(sessions.map((session) => input.sessionService.cancel(session.id)));
+      const cancelled = await Promise.allSettled(
+        sessions.map((session) => input.sessionService.cancel(session.id, { shutdownGraceMs: 5_000 })),
+      );
       for (const [index, result] of cancelled.entries())
         if (result.status === "rejected")
           shutdownLogger.warn(
@@ -74,18 +76,6 @@ export const createRuntimeRouteDeps = (input: {
       await Promise.all([input.terminalSupervisor.dispose(), input.extensionScheduler.dispose()]);
     },
   };
-};
-
-export const startNotificationWakeTimer = (notificationService: ReturnType<typeof createNotificationService>) => {
-  const timer = setInterval(() => {
-    withRuntimeOperationOrigin({ kind: "background", name: "notifications.wake-due-snoozed" }, () =>
-      notificationService.wakeDueSnoozed(),
-    ).catch((err) =>
-      apiLogger.error({ err, event: "notifications.snooze_wakeup.error" }, "Failed to wake notifications"),
-    );
-  }, 30_000);
-  timer.unref?.();
-  return timer;
 };
 
 export const startAppExtensionScheduler = (
@@ -137,17 +127,20 @@ const traceShutdownPhase = async <T>(phase: string, close: () => Promise<T>) => 
   }
 };
 
-// Slow harness cleanup is not a shutdown failure: after the allowance, shutdown stops
-// waiting and only logs what the cleanup reports later, so the process can still exit cleanly.
-const drainHarnesses = async (close: () => Promise<void>, graceMs: number) => {
-  const deadline = Promise.withResolvers<"timed_out">();
-  const timer = setTimeout(() => deadline.resolve("timed_out"), graceMs);
-  const disposal = close();
+const completedWithinGrace = async (task: Promise<unknown>, graceMs: number) => {
+  const deadline = Promise.withResolvers<boolean>();
+  const timer = setTimeout(() => deadline.resolve(false), graceMs);
   try {
-    if ((await Promise.race([disposal, deadline.promise])) !== "timed_out") return;
+    return await Promise.race([task.then(() => true), deadline.promise]);
   } finally {
     clearTimeout(timer);
   }
+};
+
+// Late harness cleanup can finish after the host closes, so only log its eventual result.
+const drainHarnesses = async (close: () => Promise<void>, graceMs: number) => {
+  const disposal = close();
+  if (await completedWithinGrace(disposal, graceMs)) return;
   const fields = { event: "runtime.shutdown.phase", phase: "harnesses", grace_ms: graceMs };
   shutdownLogger.warn({ ...fields, state: "timed_out" }, "Harness cleanup is still running; stopping backend workers");
   disposal.then(
@@ -155,6 +148,13 @@ const drainHarnesses = async (close: () => Promise<void>, graceMs: number) => {
     (err) =>
       shutdownLogger.warn({ ...fields, state: "late_failed", err }, "Harness cleanup failed after its allowance"),
   );
+};
+
+const throwShutdownFailures = (failures: Set<unknown>) => {
+  const [firstFailure] = failures;
+  if (failures.size > 1)
+    throw new AggregateError(failures, `Shutdown failed: ${String(firstFailure)}`, { cause: firstFailure });
+  if (failures.size === 1) throw firstFailure;
 };
 
 export const createAppCloser = (input: {
@@ -192,7 +192,18 @@ export const createAppCloser = (input: {
       deadRowCleanupStopped.catch(() => {});
       const setupsStopped = traceShutdownPhase("project_setup", input.drainProjectSetups);
       setupsStopped.catch(() => {});
-      const hooksStopped = traceShutdownPhase("session_hooks", () => input.closeSessionHooks());
+      input.startupAbort.abort();
+      // Stop admission together. Project activation, hook deliveries and queued launches
+      // can all be waiting for a worker that needs to be stopped to release them.
+      const consumersStopped = Promise.allSettled([
+        traceShutdownPhase("session_hooks", () => input.closeSessionHooks()),
+        traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose()),
+        traceShutdownPhase("session_queue", () => input.sessionQueueLifecycle.close()),
+        traceShutdownPhase("queue_readiness", () => input.stopQueueReadiness()),
+        traceShutdownPhase("startup", () => input.startupDone).then(() =>
+          traceShutdownPhase("startup_background", () => input.getStartupBackgroundDone()),
+        ),
+      ]);
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
       const skillsStopped = traceShutdownPhase("skill_catalog", () => input.skillService?.close() ?? Promise.resolve());
@@ -222,31 +233,24 @@ export const createAppCloser = (input: {
           await traceShutdownPhase("extension_backends", input.closeBackendWorkers);
         })());
       try {
-        input.startupAbort.abort();
         const preparationStopped = input.extensionRuntime.stopPreparation?.() ?? Promise.resolve();
         preparationStopped.catch(() => {});
-        const queueStopped = traceShutdownPhase("session_queue", () => input.sessionQueueLifecycle.close());
-        // A queued startup can need worker disposal to settle. Stop admission first,
-        // then begin cleanup before waiting for those dispatches to finish.
         harnessesStopped = traceShutdownPhase("harnesses", () =>
           drainHarnesses(
             () => input.harnessRegistry.dispose(),
-            input.harnessShutdownGraceMs ?? HARNESS_SHUTDOWN_GRACE_MS,
+            input.harnessShutdownGraceMs ?? WORKER_SHUTDOWN_GRACE_MS,
           ),
         );
         harnessesStopped.catch(() => {});
-        await traceShutdownPhase("queue_readiness", () => input.stopQueueReadiness());
-        await queueStopped;
-        await traceShutdownPhase("startup", () => input.startupDone);
-        await traceShutdownPhase("startup_background", () => input.getStartupBackgroundDone());
-        await hooksStopped;
+        if (!(await completedWithinGrace(consumersStopped, WORKER_SHUTDOWN_GRACE_MS)))
+          await stopBackendWorkers().catch(recordFailure);
+        await consumersStopped;
         await nativeDocumentsStopped;
         await skillsStopped;
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
         await stopRuntime();
-        await traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose());
         await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
         await processesStopped;
         // Workers call back into host storage, so they stop before the database closes.
@@ -260,25 +264,23 @@ export const createAppCloser = (input: {
         recordFailure(error);
       } finally {
         // A part that fails to stop must not leave PGlite open (lessons 0002 and 0014).
-        for (const result of await Promise.allSettled([hooksStopped, installationsStopped])) {
-          if (result.status === "rejected") recordFailure(result.reason);
-        }
+        await installationsStopped.catch(recordFailure);
         await nativeDocumentsStopped.catch(recordFailure);
         await skillsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
         await stopRuntime().catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
+        for (const result of await consumersStopped) {
+          if (result.status === "rejected") recordFailure(result.reason);
+        }
         await setupsStopped.catch(recordFailure);
         // Final hook/worker writes still need managed-policy authority. Drain account
         // work after those writers, while its startup reads can still use the database.
         await traceShutdownPhase("account", input.closeAccount).catch(recordFailure);
         await traceShutdownPhase("database", () => input.closeDb()).catch(recordFailure);
       }
-      const [firstFailure] = failures;
-      if (failures.size > 1)
-        throw new AggregateError(failures, `Shutdown failed: ${String(firstFailure)}`, { cause: firstFailure });
-      if (failures.size === 1) throw firstFailure;
+      throwShutdownFailures(failures);
     })();
     await closePromise;
   };

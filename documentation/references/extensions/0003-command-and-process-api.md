@@ -193,8 +193,7 @@ await ctx.diagnostics.capture({
 
 A child started with `ctx.process` gets a small set of runtime variables, such as `PATH` and
 `HOME`, plus the `env` you pass. It never gets the rest of the host environment. To pass a value
-the user keeps in the environment that starts Prompt Studio, such as a provider key, request it by
-name:
+such as a provider key, request it by name.
 
 1. List the name in `package.json` under `pstdio.processEnvironment`. See
    [Manifest and installation](0002-manifest-and-installation.md#host-environment-names).
@@ -205,18 +204,24 @@ name:
    ```
 
 `run`, `runOrThrow`, `spawnDetached` and `spawn` accept `envFromHost`. Before starting the child, the host
-checks each name against the declaration and against the user's grant for this project and this
-exact extension source. The call then fails, and no child starts, when:
+checks each name against the declaration and against the user's [grant for this project and source](0002-manifest-and-installation.md#host-environment-names). The call then fails, and no child starts, when:
 
 - a name is not in `pstdio.processEnvironment` (`process_environment_not_requested`);
-- the user has not allowed the name for this project, or the extension source changed since they
-  did (`process_environment_not_granted`);
-- the host environment does not have the variable (`process_environment_unavailable`);
+- the user has not allowed the name for this project, or the update needs fresh permission (`process_environment_not_granted`);
+- the host cannot supply the variable (`process_environment_unavailable`);
 - `env` also sets the name. `env` cannot replace a value requested with `envFromHost`.
+
+A value saved in a project Settings credential field takes precedence over the launch
+environment. The host stores it in the operating system credential manager, scoped to this
+project and extension. Verified updates from the same registry in the same folder keep saved
+values when the requested names are unchanged. If that entry is missing or locked, the child cannot start. Unlock the
+credential manager or enter the value again in Settings. To forget the value, choose **Remove** next to the credential in the
+extension’s settings and click **Save**. The host also revokes the name, so the child cannot
+fall back to the launch environment.
 
 Processes the host starts for a harness or a workspace provider in a project, such as an
 availability check or a model list, get the names the user allowed for that extension and source in
-that project without asking. A name the host environment does not have is left out. Outside a
+that project without asking. A name with neither a saved entry nor a launch value is omitted. Outside a
 project, for example at startup, they get none.
 
 The value goes into the child's environment, and no `ctx` API returns it. The backend's own
@@ -307,6 +312,20 @@ a Git worktree. The command receives `{ providerId, params }` and passes it to `
 `providers` to offer every workspace type. On the CLI, pass the value as JSON:
 `--workspace '{"providerId":"pstdio.worktree","params":{"base":"main"}}'`. `harness` and `resource` params also accept
 JSON on the CLI.
+
+### Discover commands
+
+Call `const entries = await ctx.commands.discover(search)` in a command, hook or
+other extension context with command helpers. Results include your own matching
+commands and are sorted by extension ID and local command ID. Each entry has
+`extensionId`, `extensionName`, `title`, optional `description` and a qualified
+`command`. Use `await ctx.commands.execute(entry.command, { params })` for normal
+validation, middleware and a typed outcome. An empty list means no provider matches.
+
+API clients can filter the project command list with
+`client.extensions.listCommands(projectId, { implements: contractRefId(search) })`.
+The HTTP query parameter is `implements`. It matches a full contract ID such as
+`example.dashboard.contract.data-source.query`.
 
 ## CLI contributions
 
@@ -1055,11 +1074,15 @@ const recovered = await ctx.sessions.submissions.get({ key: request.key });
 
 For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun? }`. The optional guard contains `status`, `startedAt` and `endedAt` from the observed session. A first submission checks the guard atomically with queue admission; an identical retry recovers the admitted request without reapplying a stale guard. An existing target executes on this host. Remote forwarding and exclusive session reservations are outside this capability.
 
-A caller can include `precondition: { recordId, revision }` with the revision of a saved record in its own extension storage. The host checks that record inside the queue-admission transaction. A changed or removed record refuses a fresh request. Repeating an accepted key recovers its existing receipt, even if the record has changed.
+Set `steer: true` on an existing target to send the prompt into the session's running request instead of queueing a new turn, for example when a person replies in a thread while the agent works. It applies when the harness accepts live input, the run uses the session's current model and settings, and no question or approval is open. The submission then joins that request: its receipt has the same `requestId`, status and assistant messages, so a caller posting one reply per request posts one reply for the run. `submit` returns once the delivery is reserved; the agent takes the input at its next step, which can follow a long tool call. If the run cannot take live input, the prompt is queued as usual with its own request. If the agent refuses it after reservation, it becomes an ordinary queued follow-up and the receipt changes to that request. `steer` requires extension API **0.6.7** and is ignored together with `expectedRun`.
 
-To bind approved instructions to a new session, pass the frozen Markdown in `target.instructions`. The host checks both the owning project and the execution workspace before it stores any approved Markdown. It materializes an `AGENTS.md` for the exact local session in host-managed storage outside those trees. The harness must declare `SessionInstructionFile` and load that file through native discovery with the original working directory and permissions. The host sends `prompt` verbatim as the user task and reuses the saved instruction revision across continuations and recovery. A harness without this capability refuses admission before a session is created.
+With extension API **0.6.8**, set `steerIfRequestId` to a previous receipt’s `requestId` to join only that request. The host checks the ID when it reserves live input. If another request is active, the prompt queues separately. The ID constraint also applies when `steer` is true. Setting `expectedRun` disables live input. Older hosts reject the field.
 
-The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. The host checks a storage `precondition` only at first admission and excludes it from the request fingerprint. It canonicalizes the remaining payload before hashing. Changing the fingerprinted payload under an admitted key throws `idempotency_conflict`. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
+For admission that depends on extension storage, pass `precondition: { recordId, revision }` or `preconditions: [{ recordId, revision }, ...]` (1–32 entries). When both are present every guard applies. Guards only address records owned by the invoking extension and project. The host checks all revisions under the storage owner lock inside the queue-admission transaction; a missing, deleted or changed record refuses new work. Guards are excluded from the request fingerprint, so an accepted receipt remains recoverable after those records change.
+
+For harnesses that discover `AGENTS.md` in the working directory, write the approved file in an extension-owned workspace and submit its `workspaceId`. Keep the task itself in `prompt`. The host accepts the prerelease `target.instructions` field only to recover an exact prior request. Upgrade retires host-generated files and fails unfinished work that depended on them. Check the receipt and session history before starting a replacement task with a new key.
+
+The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing. Changing the fingerprinted payload under an admitted key throws `idempotency_conflict`. Save and reuse the key and the same payload. Storage guards can change on a retry. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
 
 A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, `assistantMessageIds` and, on termination, `exitCause`. The device identity matches local workspace capacity, including when signed out. Status is `queued`, `running`, `awaiting-input`, `completed`, `failed` or `cancelled`; `accepted` is reserved for admission acknowledgement. Read assistant messages through the existing conversation API and select only the receipt's IDs. These IDs exclude user, tool-role and unrelated request messages. Assistant messages retain their normal parts, so consumers deliver only the supported assistant text parts. A completed request can have no output. Terminal receipts survive queue cleanup.
 
@@ -1067,4 +1090,54 @@ Submissions keep immutable queue payloads and wait for the preceding native exec
 
 Keys remain while their session is retained. Deleting a session clears output references and retains a no-content tombstone for 90 days; a known tombstoned key throws `expired_submission_key`. Expired tombstones are removed on the next read in that owner/extension/project scope. Use a fresh key for genuinely new work. Project erasure removes its receipt metadata with the project.
 
-*Updated at: 2026-12-11*
+## Bounded saved-history reads
+
+`ctx.sessions.history.search(input)` searches a selection of at most 50 authorized
+session IDs. `ctx.sessions.history.read({sessionId,messageId?,cursor?,limit?,maxBytes?})`
+reads source messages from the named message onward. These additive methods need
+the host and SDK containing `SessionHistoryApi`; publish both before adopting them
+in an independently released extension. Existing conversation reads are unchanged.
+
+```ts
+const page = await ctx.sessions.history.search({
+  selection: { sessionIds: [sessionId] },
+  query: "approved change",
+  limit: 50,
+  maxBytes: 65536,
+});
+// Repeat the same selection and filters with page.nextCursor for the next page.
+```
+
+Each call scans at most 256 KiB of host-owned checkpoint bytes and returns at most
+200 hits with at most 64 KiB of UTF-8 excerpt text. Each excerpt is at most 4 KiB.
+Only user and assistant text parts are returned; reasoning, tools and attachments
+are excluded. Hits retain original session/message IDs. `requestId` is included
+only where the saved source explicitly records it; absence is unknown correlation,
+never a guessed request. Optional inclusive date filters apply to message timestamps.
+Bounds use UTC ISO timestamps with zero to three fractional second digits
+(milliseconds); finer precision is rejected instead of rounded. `outcome` selects
+the session's current completed, failed or cancelled state.
+
+The host does not read every transcript or call an unbounded native-history
+backend. Saved messages larger than 64 KiB are skipped within the scan budget and
+reported as `coverage: partial` with `oversized_message`. A local session without
+a readable checkpoint, or a remote/native-only source without a bounded backend,
+returns `coverage: unavailable` and an explicit per-session reason. Consumers must
+keep these limits visible and must not present partial coverage as complete recall.
+No transcript index, cache or duplicate content authority is created.
+
+Continuation cursors contain only authenticated parser/snapshot metadata, scoped
+to the invoking extension, project, selection and filters. Snapshot replacement,
+forgery, query changes or host restart cause `stale_history_cursor`; restart the
+bounded query. Every page rechecks session access and snapshot identity before
+returning text. Closing or cancelling an invocation stops its reads.
+
+## Deprecated restricted review declaration
+
+The SDK retains the deprecated `ctx.sessions.restricted` types for compatibility.
+Prompt Studio hosts do not implement this draft API. Use
+`ctx.sessions.submissions` to submit and recover an ordinary review session, and
+`ctx.sessions.history` to read bounded, request-correlated text. These sessions
+use the chosen harness's usual tool and workspace permissions.
+
+*Updated at: 2026-12-13*

@@ -5,28 +5,16 @@ import {
   createRegistryClient,
   inspectExtensionReleaseBundle,
   type PackageIdentity,
-  packageCatalogMetadata,
   packageSha256,
   packExtension,
-  type RegistryRelease,
   readExtensionPackage,
   releaseBundleHost,
 } from "pstdio-extensions/distribution";
 import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact";
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { verifyPublishedExtension } from "../verify/verify-published-extensions";
-import { extensionReleaseTargets } from "./extension-release-targets";
+import { currentCatalogMetadata, extensionReleaseTargets } from "./extension-release-targets";
 import { extensionRuntimeHost, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
-
-const currentCatalogMetadata = (existing: RegistryRelease | undefined, manifest: Record<string, unknown>) => {
-  const expected = packageCatalogMetadata(manifest);
-  return (
-    existing?.displayName === expected.displayName &&
-    existing.description === expected.description &&
-    existing.icon === expected.icon &&
-    JSON.stringify(existing.extensionPack ?? null) === JSON.stringify(expected.extensionPack)
-  );
-};
 
 type ExtensionTarget = Awaited<ReturnType<typeof extensionReleaseTargets>>[number];
 

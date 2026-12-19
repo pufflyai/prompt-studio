@@ -1,0 +1,86 @@
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import type { ExtensionViewRenderContext } from "@pstdio/sdk/extensions";
+import {
+  AlertMessage,
+  PopoverHeader,
+  ReadErrorRecovery,
+  ScrollArea,
+  SettingsContentSkeleton,
+  Switch,
+} from "@pstdio/ui";
+import { Flag } from "lucide-react";
+import { type Flags, flagDefinitions } from "./definitions";
+
+interface FlagControl {
+  pending?: boolean;
+  onChange: (checked: boolean) => void;
+  failure?: { message: string; dismiss(): void; retry(): void } | null;
+}
+
+interface FeatureFlagsProps {
+  t: ExtensionViewRenderContext["t"];
+  flags?: Flags;
+  error?: string;
+  onRetry: () => void;
+  controls: Record<keyof Flags, FlagControl>;
+}
+
+export const FeatureFlags = (props: FeatureFlagsProps) => {
+  const { t, flags, error, onRetry, controls } = props;
+  const alert = (message: string, retry: () => void, onDismiss: () => void) => (
+    <AlertMessage
+      compact
+      position="absolute"
+      insetInline="0"
+      width="full"
+      maxH="4rem"
+      status="error"
+      title={message}
+      onClose={onDismiss}
+      closeLabel={t("flags.dismiss", "Dismiss alert")}
+      endElement={
+        <Button size="xs" onClick={retry}>
+          {t("flags.retry", "Retry")}
+        </Button>
+      }
+    />
+  );
+  return (
+    <Stack gap="0" maxH="100dvh" minH="0" overflow="hidden">
+      <PopoverHeader flexShrink="0" icon={<Flag size="1em" />} title={t("flags.title", "Feature flags")} />
+      <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
+        <Stack gap="xs">
+          <Text color="fg.muted" textStyle="paragraph/S/regular">
+            {t("flags.scope", "Changes apply to all projects on this installation.")}
+          </Text>
+          {flags &&
+            flagDefinitions.map(({ key, name: label, description }) => {
+              const name = t(...label);
+              const { pending, onChange, failure } = controls[key];
+              const checked = pending ?? flags[key];
+              return (
+                <HStack key={key} gap="md" justify="space-between">
+                  <Stack flex="1" minW="0" minH="4rem" justify="center" position="relative">
+                    <Stack gap="2xs" visibility={failure ? "hidden" : "visible"}>
+                      <Text textStyle="label/S/medium">{name}</Text>
+                      <Text textStyle="paragraph/S/regular" color="fg.muted">
+                        {t(...description)}
+                      </Text>
+                    </Stack>
+                    {failure && alert(`${name} — ${failure.message}`, failure.retry, failure.dismiss)}
+                  </Stack>
+                  <Switch
+                    checked={checked}
+                    inputProps={{ "aria-label": name, checked }}
+                    onCheckedChange={({ checked }) => onChange(checked)}
+                  />
+                </HStack>
+              );
+            })}
+          {!flags && !error && <SettingsContentSkeleton />}
+          {error && <ReadErrorRecovery title={error} retry={onRetry} retryLabel={t("flags.retry", "Retry")} />}
+        </Stack>
+      </ScrollArea>
+    </Stack>
+  );
+};

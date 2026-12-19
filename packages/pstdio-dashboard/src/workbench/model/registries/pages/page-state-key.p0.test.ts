@@ -17,6 +17,8 @@ test("static page views use the document identity across section and parent chan
   const resource = { type: "workspace", id: "one", metadata: { file: "a.ts" } };
   const owner = staticPageInstanceKey(page, resource, defaultPageResourceCodec);
   const other = staticPageInstanceKey(page, { ...resource, metadata: { file: "b.ts" } }, defaultPageResourceCodec);
+  expect(owner).toBe('file|["pstdio://extension-resource/workspace/one","a.ts"]');
+  expect(defaultPageResourceCodec.toUri(resource)).toBe("pst://extension-resource/workspace/one");
   expect(owner).not.toBe(other);
   for (const section of ["one", "two"]) {
     const key = pageStateKey(

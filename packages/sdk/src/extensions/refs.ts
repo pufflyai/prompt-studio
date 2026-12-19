@@ -7,7 +7,7 @@ import type {
   Struct,
 } from "pstdio-api-contracts/extension-kernel";
 
-export { commandRef, eventRef } from "pstdio-api-contracts/extension-kernel";
+export { commandRef, contractRef, contractRefId, eventRef } from "pstdio-api-contracts/extension-kernel";
 
 /**
  * Build an `EventRef` for a command lifecycle phase (`requested`, `started`, `completed`,

@@ -37,6 +37,6 @@ credential unique expression uses `CASE` with the same null-to-empty mapping as
 `coalesce(project_id, '')`; drizzle-kit 0.31.9 splits commas inside SQLite index
 expressions, so this equivalent schema expression keeps generation valid.
 
-This is the Phase 3 core boundary in [ADR 0177](../../documentation/adrs/0177-local-data-on-sqlite.md).
+This is the Phase 3 core boundary in [ADR 0183](../../documentation/adrs/0183-local-data-on-sqlite.md).
 Existing API P0/P1 tests remain legacy tests. SQLite core tests do not establish
 full app, desktop startup, memory, or existing-home upgrade qualification.

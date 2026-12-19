@@ -8,6 +8,7 @@ export const resolveEntry = (
   packagePath: string,
   packageDir: string,
   main: string,
+  hasFile?: (path: string) => boolean,
 ) => {
   if (isAbsolute(main)) {
     diagnostics.push(
@@ -33,7 +34,7 @@ export const resolveEntry = (
     return null;
   }
 
-  if (!existsSync(resolved)) {
+  if (hasFile ? !hasFile(rel.split("\\").join("/")) : !existsSync(resolved)) {
     diagnostics.push(
       createDiagnostic({
         code: "extension_entry_not_found",
@@ -44,6 +45,7 @@ export const resolveEntry = (
     return null;
   }
 
+  if (hasFile) return resolved;
   const realPackageDir = realpathSync(packageDir);
   const realResolved = realpathSync(resolved);
   const realRel = relative(realPackageDir, realResolved);

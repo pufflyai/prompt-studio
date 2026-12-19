@@ -5,10 +5,15 @@ import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
 
 export type TicketCleanupContext = Pick<
   ExtensionContextBase,
-  "storage" | "settings" | "workspaces" | "notify" | "resources"
+  "storage" | "settings" | "workspaces" | "activity" | "logger" | "resources"
 > & { extensionId?: string; projectId?: string };
 
-const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId: string) => {
+const workspaceHasActiveTickets = async (
+  ctx: TicketCleanupContext,
+  workspaceId: string,
+  linked: Set<string>,
+  selected: Set<string>,
+) => {
   const ids: string[] = [];
   const active = async () =>
     (
@@ -28,6 +33,7 @@ const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId:
       (ctx.projectId && ref.projectId && ref.projectId !== ctx.projectId)
     )
       return true;
+    if (selected.has(ref.id)) linked.add(ref.id);
     ids.push(ref.id);
     if (ids.length === 100) {
       if (await active()) return true;
@@ -37,7 +43,36 @@ const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId:
   return ids.length > 0 && (await active());
 };
 
-export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, tickets: { id: string }[]) => {
+export const reportCleanupFailure = async (
+  ctx: Pick<TicketCleanupContext, "activity" | "logger" | "projectId" | "extensionId">,
+  ids: string[],
+  body = "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
+) => {
+  const { projectId, extensionId } = ctx;
+  if (!projectId || !extensionId) return;
+  await inBatches(ids, async (id) => {
+    try {
+      await ctx.activity.publish(
+        { projectId, extensionId, type: "ticket", id },
+        {
+          kind: "comment",
+          key: crypto.randomUUID(),
+          body,
+        },
+      );
+    } catch {
+      ctx.logger.warn("Could not record workspace cleanup failure.", { id });
+    }
+  });
+};
+
+export const deleteUnusedLinkedWorkspaces = async (
+  ctx: TicketCleanupContext,
+  tickets: { id: string }[],
+  deleted = false,
+) => {
+  const selected = new Set(tickets.map(({ id }) => id));
+  const affected = new Set<string>();
   try {
     if ((await ctx.settings.get("tickets.deleteLinkedWorkspaces")) === false) return;
     const failures: unknown[] = [];
@@ -51,8 +86,10 @@ export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, ti
           workspace.provider_capabilities_json?.delete === false
         )
           return;
-        if (!(await workspaceHasActiveTickets(ctx, workspace.id)))
+        const linked = new Set<string>();
+        if (!(await workspaceHasActiveTickets(ctx, workspace.id, linked, selected)))
           await ctx.workspaces.delete(workspace.id).catch((error) => {
+            for (const id of linked) affected.add(id);
             failureCount++;
             if (failures.length < 20) failures.push(error);
           });
@@ -60,18 +97,19 @@ export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, ti
     }
     if (failureCount) throw new AggregateError(failures, `${failureCount} workspace deletions failed`);
   } catch (error) {
-    // The ticket change has already persisted. Notify even when the column action returned.
     const errors = error instanceof AggregateError ? error.errors : [error];
-    try {
-      await ctx.notify.action({
-        title: "Workspace cleanup failed",
-        body: `Linked workspace cleanup failed after changing the ticket: ${error instanceof AggregateError ? `${error.message}. ` : ""}${errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ")}`,
-        kind: "failed",
-        priority: "normal",
-      });
-    } catch {
-      // A notification failure must not undo the ticket change.
-    }
+    const body =
+      "Workspace cleanup failed. " +
+      errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ");
+    ctx.logger.warn(body);
+    if (deleted) return "Ticket deleted. Workspace cleanup failed. Check the workspace list for any remaining folders.";
+    if (error instanceof AggregateError) await reportCleanupFailure(ctx, [...affected]);
+    else
+      await reportCleanupFailure(
+        ctx,
+        [...selected],
+        "Workspace cleanup could not be verified for this archive operation.",
+      );
   }
 };
 

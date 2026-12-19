@@ -2,6 +2,7 @@ import { Box, Flex, type NumberInputValueChangeDetails, type SliderValueChangeDe
 import { useEffect, useRef, useState } from "react";
 import { NumberInputField, NumberInputRoot } from "@/components/primitives/number-input";
 import { Slider } from "@/components/primitives/slider";
+import type { SettingsControlProps } from "../../settings/settings-list";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 import { NumberEditingInput } from "./number-editing-input";
@@ -24,6 +25,7 @@ export interface NumberInputProps {
   readOnly?: boolean;
   disabled?: boolean;
   hideLabel?: boolean;
+  controlProps?: SettingsControlProps;
   hideSlider?: boolean;
   tooltipPlacement?: "top" | "right" | "bottom" | "left";
   fullWidth?: boolean;
@@ -50,6 +52,14 @@ const NumberFormInput = (props: NumberInputProps) => {
     fullWidth = false,
     size = "sm",
   } = props;
+  const placeholder = hideLabel ? name : undefined;
+  // Keep the number input's own id so the stepper can find its input.
+  const inputLabel = props.controlProps
+    ? {
+        "aria-labelledby": props.controlProps["aria-labelledby"],
+        "aria-describedby": props.controlProps["aria-describedby"],
+      }
+    : { "aria-label": name };
   const [value, setValue] = useState(defaultValue);
   const isRange = min !== undefined && max !== undefined;
   const showSlider = isRange && !hideSlider;
@@ -133,9 +143,9 @@ const NumberFormInput = (props: NumberInputProps) => {
           >
             <NumberInputField
               className="nodrag"
-              aria-label={name}
+              {...inputLabel}
               readOnly={readOnly}
-              placeholder={hideLabel ? name : undefined}
+              placeholder={placeholder}
               onBlur={flushChange}
               onKeyUp={(e) => {
                 if (e.key === "Enter") {
@@ -164,9 +174,9 @@ const NumberFormInput = (props: NumberInputProps) => {
           >
             <NumberInputField
               className="nodrag"
-              aria-label={name}
+              {...inputLabel}
               readOnly={readOnly}
-              placeholder={hideLabel ? name : undefined}
+              placeholder={placeholder}
               onBlur={flushChange}
               onKeyUp={(e) => {
                 if (e.key === "Enter") {

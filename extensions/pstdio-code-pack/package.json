@@ -1,20 +1,17 @@
 {
   "name": "code",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "displayName": "Code",
   "description": "Workspaces, Terminal and tools for building software.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.6"
+    "pstdio": "^0.6.6 || ^0.7.0"
   },
   "extensionPack": [
     "pstdio.workspaces",
     "pstdio.pstdio-terminal",
     "pstdio.planner",
-    "pstdio.reports",
-    "pstdio.artifacts",
-    "pstdio.pstdio-skill-browser",
     "pstdio.base-themes"
   ],
   "private": true,

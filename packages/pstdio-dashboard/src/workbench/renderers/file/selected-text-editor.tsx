@@ -1,6 +1,7 @@
 import type { PageParams } from "@pstdio/sdk/extensions";
 import { AlertMessage } from "@pstdio/ui";
 import type { ReactNode } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { FileRendererContent, RegisteredFileRendererContribution, WorkbenchPanelRenderInput } from "../../model";
 
 export const selectedTextEditorInput = (
@@ -30,8 +31,9 @@ interface SelectedTextEditorProps {
 }
 
 export const SelectedTextEditor = (props: SelectedTextEditorProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   if (!props.open) return null;
-  if (!props.presentationInput) return <AlertMessage status="error" title="The text source has no open presentation" />;
+  if (!props.presentationInput) return <AlertMessage status="error" title={translate("textSourceNotOpen")} />;
   const input = selectedTextEditorInput(
     props.presentationInput,
     props.contribution.id,
@@ -41,6 +43,6 @@ export const SelectedTextEditor = (props: SelectedTextEditorProps) => {
   );
   const view = input.workbench.views.getView(input.instance.viewId);
   if (view?.body.kind !== "react" && view?.body.kind !== "webview")
-    return <AlertMessage status="error" title="The selected text editor is unavailable" />;
+    return <AlertMessage status="error" title={translate("selectedEditorUnavailable")} />;
   return view.body.render(input) as ReactNode;
 };

@@ -262,6 +262,7 @@ export {
   headerTrailingMenuPath,
   isWorkbenchModePanelAvailable,
   isWorkbenchViewHierarchyNode,
+  limitResourceTypes,
   matchesContextExpression,
   type RendererReadBinding,
   type RendererReadRegistry,
@@ -271,6 +272,7 @@ export {
   resolveAnchorRegion,
   resourceContextMenuPath,
   resourceHierarchyCycleCode,
+  resourcePickerLimit,
   runUserAction,
   settleReadBatch,
   sidePanelBubblePreferences,
@@ -314,3 +316,4 @@ export {
   type WorkbenchOperations,
 } from "../model/registries/mutations/operations";
 export { createWorkbenchReadNotice } from "../model/registries/notifications/workbench-read-notice";
+export { keepSubmittedLabelsIn, rememberSubmittedLabel, submittedLabel } from "../model/submitted-labels";

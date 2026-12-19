@@ -49,6 +49,147 @@ const projectWorkbench = () => {
   return workbench;
 };
 
+test("Prompt Studio links preview the configured resource without a workspace and stay in the conversation project", async () => {
+  const runtime = globalThis as typeof globalThis & { __PSTDIO_CONFIG__?: { apiBaseUrl?: string } };
+  const previous = runtime.__PSTDIO_CONFIG__;
+  const requested: ResourceRef[] = [];
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const { resources } = (await request.json()) as { resources: ResourceRef[] };
+      requested.push(...resources);
+      return Response.json(
+        resources.map((resource) => ({
+          resource: { ...resource, label: "Linked workspace" },
+          target: { kind: "page", page: workspacePages.overview, resource },
+        })),
+      );
+    },
+  });
+  runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
+  const workbench = projectWorkbench();
+  const errors: string[] = [];
+  const handler = createSessionLinkHandler({
+    workbench,
+    projectId,
+    origin: "http://local",
+    onError: (message) => errors.push(message),
+  });
+  const source = "pst://extension-resource/workspace/linked?extensionId=pstdio&projectId=";
+  const candidate = { source: source + projectId, origin: "markdown" as const };
+  const resource = { type: "workspace", id: "linked", extensionId: "pstdio", projectId };
+  try {
+    workbench.pageLocations.navigate({ kind: "page", page: workspacePages.list });
+    const presentation = await handler.resolveResource!(candidate);
+    expect(requested).toEqual([]);
+    expect(presentation).toMatchObject({ icon: "folder-git-2", href: null });
+    await handler.open(candidate);
+    expect(errors).toEqual([]);
+    expect(workbench.layout.getActivePanel("side")?.resource).toMatchObject(resource);
+    expect(requested.at(-1)).toEqual(resource);
+    requested.length = 0;
+    for (const uri of [
+      `${candidate.source}&projectId=other`,
+      "pst://extension-resource/ticket",
+      "pst://extension-resource/ticket/%ZZ",
+      `pst://extension-resource/extra/../workspace/linked?projectId=${projectId}`,
+    ]) {
+      const invalid = { ...candidate, source: uri };
+      expect(await handler.resolveResource!(invalid)).toBeNull();
+      await handler.open(invalid);
+    }
+    expect(requested).toEqual([]);
+    expect(errors).toHaveLength(4);
+  } finally {
+    await workbench.dispose();
+    runtime.__PSTDIO_CONFIG__ = previous;
+    await server.stop(true);
+  }
+});
+
+test("a Prompt Studio link to another project opens the resource there with Back returning to the chat", async () => {
+  const runtime = globalThis as typeof globalThis & {
+    __PSTDIO_CONFIG__?: { apiBaseUrl?: string };
+    window?: unknown;
+  };
+  const previous = { config: runtime.__PSTDIO_CONFIG__, window: runtime.window };
+  const otherProjectId = "planner-project";
+  let gate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+  const ticketPage = { kind: "page" as const, extensionId: "pstdio.planner", id: "ticket" };
+  const opened: ResourceRef[] = [];
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === `/v1/projects/${otherProjectId}`) return Response.json({ id: otherProjectId, name: "Planner" });
+      if (pathname === `/v1/projects/${otherProjectId}/extensions/ui`)
+        return Response.json({
+          pages: [{ id: "pstdio.planner:ticket", localId: "ticket", extensionId: "pstdio.planner", path: "ticket" }],
+        });
+      if (pathname === `/v1/projects/${otherProjectId}/resource-openings`) {
+        await gate?.promise;
+        const { resources } = (await request.json()) as { resources: ResourceRef[] };
+        opened.push(...resources);
+        return Response.json(
+          resources.map((resource) =>
+            resource.id === "missing"
+              ? { resource }
+              : { resource, target: { kind: "page", page: ticketPage, resource } },
+          ),
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    },
+  });
+  const assigned: string[] = [];
+  runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
+  Reflect.set(globalThis, "window", {
+    location: { origin: "http://local", assign: (href: string) => assigned.push(href) },
+  });
+  const workbench = projectWorkbench();
+  const errors: string[] = [];
+  const handler = createSessionLinkHandler({
+    workbench,
+    projectId,
+    origin: "http://local",
+    onError: (message) => errors.push(message),
+  });
+  const link = (id: string) => ({
+    source: `pst://extension-resource/ticket/${id}?extensionId=pstdio.planner&projectId=${otherProjectId}`,
+    origin: "markdown" as const,
+  });
+  try {
+    expect(await handler.resolveResource!(link("PS-7"))).toMatchObject({ href: null });
+    await handler.open(link("PS-7"));
+    expect(errors).toEqual([]);
+    expect(opened).toEqual([{ type: "ticket", id: "PS-7", extensionId: "pstdio.planner", projectId: otherProjectId }]);
+    // A full navigation keeps the chat project as the previous history entry.
+    expect(assigned).toHaveLength(1);
+    const url = new URL(assigned[0]!, "http://local");
+    expect(url.pathname).toBe(`/projects/${otherProjectId}/extensions/pstdio.planner/ticket`);
+    expect(url.searchParams.get("resource")).toContain("/ticket/PS-7");
+    expect(url.searchParams.get("resource")).toContain(`projectId=${otherProjectId}`);
+
+    await handler.open(link("missing"));
+    expect(assigned).toHaveLength(1);
+    expect(errors).toEqual([expect.stringContaining("opener is unavailable")]);
+
+    // A newer navigation in the chat project wins over a pending cross-project lookup.
+    gate = Promise.withResolvers<void>();
+    const pending = handler.open(link("PS-9"));
+    await Bun.sleep(20);
+    workbench.pageLocations.navigate({ kind: "page", page: workspacePages.list });
+    gate.resolve();
+    await pending;
+    expect(assigned).toHaveLength(1);
+  } finally {
+    await workbench.dispose();
+    runtime.__PSTDIO_CONFIG__ = previous.config;
+    Reflect.set(globalThis, "window", previous.window);
+    await server.stop(true);
+  }
+});
+
 test("absolute chat file links outside a local workspace reveal the file on this device", async () => {
   const workbench = projectWorkbench();
   const revealed: string[] = [];
@@ -403,7 +544,7 @@ test("a chat link offers explicit Main navigation when Side rejects its preview"
     expect(workbench.pages.store.getState().location).toBe(before);
     expect(errors[0]?.fallback?.label).toBe("Open in Main");
     await errors[0]?.fallback?.open();
-    expect(workbench.layout.getActivePanel("main")?.resource).toMatchObject({
+    expect(workbench.pages.getContent()?.resource).toMatchObject({
       id: "workspace-a",
       metadata: { workspaceFilePath: "src/app.ts" },
     });

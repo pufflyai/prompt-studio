@@ -7,6 +7,11 @@ import type {
   StorageSaveOutcome,
 } from "@pstdio/sdk/extensions";
 
+export async function hash(input: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export const agentKey = (id: string) => `agent:${id}`;
 export const identityKey = (id: string) => `identity:${id}`;
 export const memoryKey = (id: string) => `memory:${id}`;
@@ -67,5 +72,5 @@ export async function readRecordPage(
 ) {
   const page = await storage.records.query({ ...input, index, limit: limitPage(input.limit), fields: [] });
   const items = await Promise.all(page.records.map(({ recordId }) => storage.records.read(recordId)));
-  return { items: items.map(({ value }) => value), nextCursor: page.cursor };
+  return { items: items.filter((record) => !record.deleted).map(({ value }) => value), nextCursor: page.cursor };
 }

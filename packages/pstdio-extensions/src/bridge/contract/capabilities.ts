@@ -5,6 +5,7 @@ import {
   WEBVIEW_HOST_CAPABILITY_VERSION,
   WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES,
 } from "pstdio-api-contracts";
+import { isValidContract } from "../../contract-identity";
 import type { HostCapabilityRequest } from "./index";
 
 export {
@@ -59,6 +60,10 @@ export const parseWebviewCapabilityDeclaration = (capability: string) => {
 
 // A scoped capability needs `name:scope`; every other capability must stay bare.
 const validateDeclarationShape = (parsed: ReturnType<typeof parseWebviewCapabilityDeclaration>) => {
+  if (parsed.name === "commands.discover") {
+    const match = parsed.scope?.match(/^([^.]+\.[^.]+)\.contract\.(.+)$/);
+    return !!match && isValidContract(match[1]!, match[2]!);
+  }
   if (isScopedCapability(parsed.name)) return Boolean(parsed.scope);
   return parsed.scope === undefined;
 };
@@ -138,10 +143,12 @@ export const validateWebviewCapabilityNames = (declaredCapabilities: readonly st
 };
 
 // Scoped capabilities carry their grant in the params: artifacts.read names the
-// mount it reads. The gate compares that value against the declared scopes.
+// mount it reads and commands.discover the contract it looks up. The gate compares
+// that value against the declared scopes.
 const requestScope = (request: HostCapabilityRequest) => {
-  const params = request.params as { mount?: unknown } | undefined;
-  return typeof params?.mount === "string" && params.mount.length > 0 ? params.mount : undefined;
+  const params = request.params as { mount?: unknown; contractId?: unknown } | undefined;
+  const scope = request.method === "commands.discover" ? params?.contractId : params?.mount;
+  return typeof scope === "string" && scope.length > 0 ? scope : undefined;
 };
 
 export const createHostCapabilityGate = (input: CreateHostCapabilityGateInput) => {

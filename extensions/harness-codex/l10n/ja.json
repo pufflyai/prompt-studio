@@ -1,0 +1,5 @@
+{
+  "harness.codex": "Codex",
+  "harness.codex.service-tier.label": "速度",
+  "harness.codex.service-tier.description": "高速モードでは Codex の利用枠をより多く消費します。"
+}

@@ -447,3 +447,22 @@ for (const mode of ["tsx entry", "ts importer", "jsx pragma"])
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+test("uses the source checkout for a catalog extension whose folder differs from its install name", () => {
+  const packagePath = mkdtempSync(join(tmpdir(), "home-webview-"));
+  try {
+    const entryPath = join(packagePath, "index.ts");
+    writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "home", dependencies: { react: "19" } }));
+    writeFileSync(entryPath, 'import "react";');
+    const inputs = inspectManagedWebviewBuildInputs({
+      packagePath,
+      entryPath,
+      installName: "home",
+      packageName: "home",
+    });
+    expect(inputs.missingDependencies).toEqual([]);
+    expect(inputs.dependencyNodeModules).toEndWith(join("extensions", "pstdio-home", "node_modules"));
+  } finally {
+    rmSync(packagePath, { recursive: true, force: true });
+  }
+});

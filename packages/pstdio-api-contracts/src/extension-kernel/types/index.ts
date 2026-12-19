@@ -30,34 +30,15 @@ export type * from "./renderer-base";
 export type * from "./resource-activity";
 export type * from "./resource-binding";
 export type * from "./resource-list-renderer";
-export type {
-  PackageAssetDescriptor,
-  RelatedResourceOpening,
-  RelatedResourceOpenings,
-  RelatedResourceQuery,
-  RendererContext,
-  RendererInvocationContext,
-  ResourceAnchor,
-  ResourceAnchorChangeEvent,
-  ResourceAnchorPage,
-  ResourceAnchorQuery,
-  ResourceAnchorQueryPage,
-  ResourceAnchorValidationInput,
-  ResourceAnchorValidationResult,
-  ResourceIdentity,
-  ResourceRef,
-  ResourceRemovedEvent,
-  ResourceRenumberedEvent,
-  ResourceResolution,
-  ResourceRole,
-  ViewHierarchyParent,
-} from "./resources";
+export type * from "./resources";
+export type * from "./restricted-sessions";
 export type * from "./saved-views";
 export type * from "./session-controls";
 export type * from "./slots";
 export type * from "./status-bar";
 export type { ExtensionBlobInput, ExtensionBlobRef, ExtensionBlobsApi } from "./storage";
 export type * from "./storage-items";
+export type { ExtensionResourcesApi } from "./storage-items";
 export type { ExtensionStorageDeclaration } from "./storage-logs";
 export type * from "./storage-read-models";
 export type * from "./text-source";

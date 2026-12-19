@@ -1,11 +1,28 @@
-import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
+import { definePage, l10n, type PageSlot, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
 import { workspaceCommands, workspaceFileDocument } from "./refs";
+import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
 
 const mode = workbenchModes.project;
 const resource = { kinds: [workbenchResourceKinds.workspace] };
 const workspaceListTitle = l10n("page.workspaces", "Workspaces");
+const workspaceTitle = l10n("page.workspace", "Workspace");
+const sessionHistoryTitle = l10n("page.sessionHistory", "Session history");
+const filesSlot: PageSlot = {
+  id: "files",
+  region: "main",
+  tab: { query: () => ({ label: "Files" }) },
+  order: 1,
+  item: { kind: "view", view: fileView.ref, presence: "open" },
+};
+const relatedResourcesSlot: PageSlot = {
+  id: "related-resources",
+  region: "main",
+  tab: { query: () => ({ label: relatedResourcesTitle }) },
+  order: 3,
+  item: { kind: "view", view: relatedResourcesView.ref, presence: "open" },
+};
 export const workspaces = definePage({
   id: "workspaces",
   title: workspaceListTitle,
@@ -50,9 +67,22 @@ export const files = definePage({
   main: { kind: "view", view: fileView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
+export const folder = definePage({
+  id: "folder",
+  title: workspaceTitle,
+  icon: "folder",
+  path: "folder",
+  mode,
+  parent: workspaces.ref,
+  resource,
+  document: workspaceFileDocument,
+  params: { "workspace-view": { type: "string", default: "folder", values: ["folder"] } },
+  main: { kind: "panels", landing: "files", empty: summaryView.ref },
+  slots: [filesSlot, relatedResourcesSlot],
+});
 export const workspace = definePage({
   id: "workspace",
-  title: "Workspace",
+  title: workspaceTitle,
   icon: "folder-git-2",
   path: "workspace",
   mode,
@@ -62,13 +92,7 @@ export const workspace = definePage({
   params: { comparison: { type: "string", default: "provider", values: ["provider", "current", "fork_point"] } },
   main: { kind: "panels", landing: "files", empty: summaryView.ref },
   slots: [
-    {
-      id: "files",
-      region: "main",
-      tab: { query: () => ({ label: "Files" }) },
-      order: 1,
-      item: { kind: "view", view: fileView.ref, presence: "open" },
-    },
+    filesSlot,
     {
       id: "changes",
       region: "main",
@@ -76,18 +100,28 @@ export const workspace = definePage({
       order: 2,
       item: { kind: "view", view: changesView.ref, presence: "open" },
     },
+    relatedResourcesSlot,
   ],
 });
 export const history = definePage({
   id: "history",
-  title: "Session history",
+  title: sessionHistoryTitle,
   icon: "history",
   path: "history",
   mode,
   parent: workspaces.ref,
   resource,
-  main: { kind: "view", view: historyView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  main: { kind: "panels", landing: "history", empty: historyView.ref },
+  slots: [
+    {
+      id: "history",
+      region: "main",
+      tab: { query: () => ({ label: sessionHistoryTitle }) },
+      order: 1,
+      item: { kind: "view", view: historyView.ref, presence: "open" },
+    },
+    relatedResourcesSlot,
+  ],
 });
 export const action = definePage({
   id: "action",
@@ -131,12 +165,33 @@ export const devicePage = definePage({
 
 export const overview = definePage({
   id: "overview",
-  title: "Workspace",
+  title: workspaceTitle,
   icon: "folder-git-2",
   path: "overview",
   mode,
   parent: workspaces.ref,
   resource,
-  main: { kind: "view", view: summaryView.ref, cardinality: "one", presentation: "page" },
+  main: { kind: "panels", landing: "overview", empty: summaryView.ref },
+  slots: [
+    {
+      id: "overview",
+      region: "main",
+      tab: { query: () => ({ label: workspaceTitle }) },
+      order: 1,
+      item: { kind: "view", view: summaryView.ref, presence: "open" },
+    },
+    relatedResourcesSlot,
+  ],
+});
+
+export const relatedResources = definePage({
+  id: "attachments",
+  title: relatedResourcesTitle,
+  icon: "link",
+  path: "attachments",
+  mode,
+  parent: workspaces.ref,
+  resource,
+  main: { kind: "view", view: relatedResourcesView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

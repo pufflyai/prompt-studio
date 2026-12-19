@@ -30,7 +30,7 @@ const track = (overrides: Partial<StoredTag> = {}): StoredTag => ({
   ...overrides,
 });
 
-describe("runTicketsQuery with a timeline Track that the timeline cannot use", () => {
+describe("runTicketsQuery with an unusual Track tag", () => {
   test.each([
     ["multi-select", [track()]],
     ["ambiguous", [track({ type: "single_select" }), track({ type: "single_select", sortOrder: 51 })]],

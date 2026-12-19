@@ -1,4 +1,4 @@
-import { Badge, Button, Flex, useSlotRecipe } from "@chakra-ui/react";
+import { Badge, Box } from "@chakra-ui/react";
 import { ChatMessage } from "./ai-message";
 import { useMessageFadeIn } from "./chat-message-animation";
 import type { ChatMessagePartRange } from "./chat-message-rows";
@@ -64,29 +64,33 @@ export const ChatMessageListResponse = (props: ChatMessageListResponseProps) => 
   );
 };
 
-export const MessageOccurrences = ({ count = 1 }: { count?: number }) =>
+const MessageOccurrences = ({ count = 1 }: { count?: number }) =>
   count > 1 ? (
     <Badge size="sm" title={`${count} occurrences`} aria-label={`${count} occurrences`}>
       ×{count}
     </Badge>
   ) : null;
 
-interface StickyMessageToggleProps {
-  expanded: boolean;
-  label: string;
-  onClick: () => void;
+interface ChatMessageListUserProps {
+  message: SessionMessage;
+  animationKey: string;
+  occurrences: number;
+  animatedKeys?: Set<string>;
 }
 
-export const StickyMessageToggle = (props: StickyMessageToggleProps) => {
-  const { expanded, label, onClick } = props;
-  const recipe = useSlotRecipe({ key: "stickyUserMessage" });
-  const styles = recipe({ expanded });
+export const ChatMessageListUser = (props: ChatMessageListUserProps) => {
+  const { message, animationKey, occurrences, animatedKeys } = props;
+  const fadeInProps = useMessageFadeIn(animationKey, animatedKeys);
 
   return (
-    <Flex css={styles.footer}>
-      <Button size="2xs" variant="outline" pointerEvents="auto" ms="auto" onClick={onClick}>
-        {label}
-      </Button>
-    </Flex>
+    <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} layout="stacked" {...fadeInProps}>
+      <ChatMessage.Content from="user">
+        <MessagePartsRenderer message={message} />
+      </ChatMessage.Content>
+      <Box className="ps-chat-user-message-actions">
+        <MessageOccurrences count={occurrences} />
+        <MessageActionPanel message={message} />
+      </Box>
+    </ChatMessage.Root>
   );
 };

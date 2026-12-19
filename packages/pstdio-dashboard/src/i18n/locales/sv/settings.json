@@ -1,5 +1,77 @@
 {
+  "desktopAlerts": {
+    "title": "Aviseringar",
+    "intro": "Sessions- och projektnamn du anger kan visas på låsskärmen.",
+    "unsupported": "Aviseringar stöds inte på den här enheten.",
+    "mode": "Meddela mig",
+    "away": "När jag inte visar sessionen",
+    "background": "När appen är i bakgrunden",
+    "always": "Alltid",
+    "never": "Aldrig",
+    "question": "Agenten behöver svar",
+    "approval": "Godkännande krävs",
+    "success": "Agenten är klar",
+    "failure": "Agenten misslyckades",
+    "sound": "Spela ljud",
+    "extensions": "Tillägg",
+    "trust": "Tillåt bara betrodda tillägg. Deras meddelanden kan visas på låsskärmen.",
+    "noBanner": "Visas ingen banderoll? Kontrollera aviseringsbehörigheter, fokusläge och skärmdelning i systeminställningarna.",
+    "blocked": "Prompt Studio kunde inte skicka aviseringen. Kontrollera aviseringsbehörigheterna i systeminställningarna och försök igen.",
+    "test": "Skicka en testavisering",
+    "unavailable": "Det gick inte att öppna aviseringens mål.",
+    "error": "Det gick inte att uppdatera aviseringarna."
+  },
+  "runtimeSettings": {
+    "title": "Körmiljö",
+    "description": "Ange hur många sessioner som kan köras samtidigt i hela installationen.",
+    "save": "Spara",
+    "saveSuccess": "Inställningarna för körmiljön sparades",
+    "saveError": "Det gick inte att spara inställningarna för körmiljön",
+    "loadError": "Det gick inte att läsa in inställningarna för körmiljön",
+    "loadErrorDescription": "Försök igen innan du ändrar denna inställning.",
+    "retry": "Försök igen",
+    "maxConcurrentSessions": {
+      "label": "Högsta antal samtidiga sessioner",
+      "limit": "Begränsa antalet samtidiga sessioner",
+      "helper": "Stäng av för att tillåta ett obegränsat antal samtidiga sessioner.",
+      "placeholder": "obegränsat",
+      "none": "obegränsat",
+      "current": "Nuvarande värde: {{value}}",
+      "invalid": "Ange ett heltal större än 0."
+    }
+  },
+  "harnessesPanel": {
+    "defaultModelTitle": "Standardmodell",
+    "defaultModelDescription": "Används när en ny session startas utan vald agentmiljö eller modell. Köralternativen nedan gäller för alla sessioner i den här agentmiljön.",
+    "runDefaultsSaveError": "Det gick inte att spara standardalternativen för körning"
+  },
+  "agentRow": {
+    "defaultHarnessSelect": "Välj agentmiljö",
+    "defaultHarnessNone": "Ingen agentmiljö vald",
+    "harnessLoading": "Läser in agentmiljöer…",
+    "defaultModelSelect": "Välj modell",
+    "defaultModelNone": "Ingen modell vald",
+    "modelLoading": "Läser in modeller…",
+    "modelNoneAvailable": "Inga modeller tillgängliga",
+    "modelSearch": "Sök efter modeller…",
+    "failedToSetDefaultHarness": "Det gick inte att ange standardmiljö för agenten",
+    "failedToSetDefaultModel": "Det gick inte att ange standardmodell",
+    "defaultsLabel": "Standardagent och standardmodell"
+  },
+  "machineTokens": "Maskintoken",
+  "developerTools": {
+    "title": "Utvecklarverktyg",
+    "description": "Verktyg för att undersöka hur appen körs. Inställningarna sparas bara på den här enheten."
+  },
+  "performance": {
+    "paused": {
+      "title": "{{name}} är pausat",
+      "body": "Tillägget pausades i prestandaövervakaren. Dess vyer läses inte in förrän du återupptar det.",
+      "resume": "Återuppta"
+    }
+  },
   "appearance": {
+    "showSidePanelBubble": "Visa sidopanelens knapp",
     "title": "Utseende",
     "description": "Välj hur Prompt Studio ser ut. Du kan också byta tema med Alt+Skift+T.",
     "theme": "Tema",
@@ -7,9 +79,6 @@
     "language": "Språk",
     "languageHelper": "Gäller Prompt Studio och tillägg som stöder språket.",
     "systemLanguage": "Följ systemet",
-    "openRelatedResources": "Öppna relaterade resurser",
-    "openRelatedResourcesHelper": "Öppna automatiskt den senaste relaterade resursen av varje typ som en förhandsvisning.",
-    "showSidePanelBubble": "Visa sidopanelens knapp",
     "defaultSidePanel": "Förvald sidopanel",
     "defaultSidePanelHelper": "Öppnas när du klickar på knappen.",
     "defaultPanel": "Förvald ({{panel}})",
@@ -19,5 +88,29 @@
     "floatingPanelMovement": "Placering av flytande paneler",
     "snapToAlignment": "Fäst mot kanter",
     "moveFreely": "Flytta fritt"
+  },
+  "updates": {
+    "title": "Uppdateringskanal",
+    "description": "Välj vilka versioner appen ska uppdateras till. Inställningen gäller bara på den här enheten.",
+    "channel": "Kanal",
+    "loading": "Läser in…",
+    "stable": "Stabil",
+    "stableHelper": "Utgivna versioner. Rekommenderas.",
+    "nightly": "Daglig",
+    "nightlyHelper": "Ett signerat bygge från den senaste huvudgrenen, publicerat en gång om dagen. Det kan innehålla fel och migrera data till ett nytt databasformat.",
+    "switchBackNote": "Om du byter tillbaka till Stabil behålls den här versionen tills en nyare stabil version släpps.",
+    "currentVersion": "Nuvarande version",
+    "saveError": "Det gick inte att byta uppdateringskanal."
+  },
+  "keyboardShortcuts": {
+    "action": "Åtgärd",
+    "search": "Sök efter en åtgärd…",
+    "select": "Välj en åtgärd",
+    "keys": "Kortkommando",
+    "example": "Ange ett kortkommando, till exempel Alt+F9.",
+    "restore": "Återställ standardvärdet",
+    "unavailable": "Det här kortkommandot är inte längre tillgängligt.",
+    "invalidChord": "Ange en tangentkombination, till exempel Alt+F9.",
+    "reserved": "Det här kortkommandot öppnar Inställningar."
   }
 }

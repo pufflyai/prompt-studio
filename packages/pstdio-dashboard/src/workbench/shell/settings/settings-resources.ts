@@ -1,4 +1,4 @@
-import type { ResourceRef, SettingsScope } from "../../model";
+import type { ResourceRef, SettingsRegistry, SettingsScope } from "../../model";
 export const SETTINGS_RESOURCE_KIND = "workbench-settings";
 export const WORKBENCH_SETTINGS_OPEN_COMMAND_ID = "workbench.settings.open";
 export const settingsPanelResource = (panel: { id: string; title: string; icon?: string }): ResourceRef => ({
@@ -26,3 +26,10 @@ export const settingsItemResource = (
 // entries are always visible. Mirrors the old dashboards' projectless behavior.
 export const isSettingsScopeVisible = (scope: SettingsScope | undefined, hasProjectScope: boolean) =>
   (scope ?? "project") !== "project" || hasProjectScope;
+
+export const getSettingsResourceTitle = (settings: SettingsRegistry, resource?: ResourceRef) => {
+  if (resource?.type !== SETTINGS_RESOURCE_KIND) return undefined;
+  const { itemId, panelId } = resource.metadata ?? {};
+  if (typeof itemId === "string") return resource.label;
+  return typeof panelId === "string" ? settings.getPanel(panelId)?.title : undefined;
+};

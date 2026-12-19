@@ -1,11 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pstdio-sync-contracts";
+import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader } from "./account-profile";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
@@ -20,11 +22,33 @@ import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
 import { readProviderIdentity } from "./provider-identity";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
-import { devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
+import { accounts, devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
 import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } from "./team-invitations";
 import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
 import { lockAccount, withAccountTransaction } from "./transactions";
+import { createWorkspaceAccess } from "./workspace-access";
+
+const signInPolicy = (allowlist: ManagerAuthConfig["signInAllowlist"]) => {
+  if (!allowlist) return undefined;
+  return {
+    validateUserInfo({ source }) {
+      const oauth = source.method === "oauth" ? source.oauth : undefined;
+      const profile = oauth?.profile;
+      if (oauth?.providerId === "google" && profile?.email_verified === true) {
+        const email = teamInviteEmailSchema.safeParse(profile.email);
+        if (email.success && allowlist.some((entry) => entry.email === email.data)) return;
+      }
+      if (oauth?.providerId === "microsoft" && profile?.tid && profile.oid) {
+        if (
+          allowlist.some(({ microsoft }) => microsoft?.tenantId === profile.tid && microsoft?.objectId === profile.oid)
+        )
+          return;
+      }
+      return { error: "access_denied", errorDescription: "This account cannot sign in to this Cloud deployment." };
+    },
+  } satisfies NonNullable<BetterAuthOptions["user"]>;
+};
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
@@ -86,6 +110,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
           }
         : undefined,
     },
+    user: signInPolicy(config.signInAllowlist),
     session: { expiresIn: config.sessionLifetimeSeconds, updateAge: config.sessionUpdateAgeSeconds },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     logger: { disabled: true },
@@ -111,6 +136,12 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
     : null;
   return {
+    readDirectory: createDirectoryReader(connection.db, config),
+    countPersonalAccounts: () =>
+      connection.db.transaction(async (tx) => {
+        await tx.execute(sql`set local statement_timeout = '2s'`);
+        return tx.$count(accounts, isNotNull(accounts.ownerIssuer));
+      }),
     projectDeletions: {
       enabled: relayDigest !== null,
       authenticate: (token: string) =>
@@ -126,6 +157,16 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       relayOrigin: config.audience,
     }),
     devices: devicesAccess,
+    workspaceAccess: config.workspaceApiBaseUrl
+      ? createWorkspaceAccess({
+          database: connection.db,
+          config,
+          audience: config.workspaceApiBaseUrl,
+          identifyDevice: devicesAccess.identity,
+          sign: (payload) => auth.api.signJWT({ body: { payload } }),
+          jwks: () => auth.api.getJwks(),
+        })
+      : undefined,
     managedExtensions,
     teamInvitation: {
       provider: (secret: string) => teamInvitationProvider(connection.db, secret),

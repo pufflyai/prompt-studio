@@ -94,13 +94,16 @@ const streamEntry = async (
     const iterator = current.stream[Symbol.asyncIterator]();
     try {
       if (queue) await queue.snapshot(current.messages);
+      // Conversation watches retain the previous turn across reconnects. Send the
+      // subscribed owner's state, including a missed resume, before replaying history.
+      if (!queue || entry.idleTurn)
+        await sink.write("patch", { op: "replace", path: IDLE_TURN_PATH, value: entry.idleTurn });
       await snapshot(current.messages, sink);
       await sink.write("patch", {
         op: "replace",
         path: "/approval_requests",
         value: entry.approvalService.pendingRequests(),
       });
-      if (entry.idleTurn) await sink.write("patch", { op: "replace", path: IDLE_TURN_PATH, value: entry.idleTurn });
       const aborted = await streamLivePatches({ [Symbol.asyncIterator]: () => iterator }, sink, queue);
       return aborted ? "aborted" : "drained";
     } finally {

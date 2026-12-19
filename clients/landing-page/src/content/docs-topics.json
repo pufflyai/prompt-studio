@@ -69,14 +69,7 @@
   },
   {
     "section": "Extensions",
-    "label": "Reports",
-    "path": "/docs/extensions/reports/",
-    "pages": "extensions/pstdio-reports/docs",
-    "overview": "extensions/pstdio-reports/README.md"
-  },
-  {
-    "section": "Extensions",
-    "label": "Artifacts",
+    "label": "Pages",
     "path": "/docs/extensions/artifacts/",
     "pages": "extensions/pstdio-artifacts/docs",
     "overview": "extensions/pstdio-artifacts/README.md"

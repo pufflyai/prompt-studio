@@ -1,14 +1,12 @@
-import type {
-  ExtensionAccountApi,
-  WebviewAccountManageParams,
-  WebviewAccountReadParams,
-} from "pstdio-api-contracts/extension-kernel";
+import type { WebviewAccountManageParams, WebviewAccountReadParams } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 import { WebviewHostCapabilityError } from "./webview-capability-params";
 
+type AccountAdapter = NonNullable<ExtensionWebviewHostAdapters["account"]>;
+
 // One bridge method per permission. The operation names the `ctx.account` method to run.
 const runAccountOperation = (
-  account: ExtensionAccountApi,
+  account: AccountAdapter,
   request: WebviewAccountReadParams | WebviewAccountManageParams,
 ) => {
   switch (request.op) {
@@ -20,6 +18,10 @@ const runAccountOperation = (
       return account.projectPrivacy.delete(request.projectId);
     case "status":
       return account.status();
+    case "deployment":
+      return account.deployment();
+    case "selectDeployment":
+      return account.selectDeployment(request.selection);
     case "loginStatus":
       return account.loginStatus(request.id);
     case "readTeamMembership":
@@ -53,7 +55,7 @@ const runAccountOperation = (
   }
 };
 
-export const createAccountCapability = (account: ExtensionAccountApi | undefined) =>
+export const createAccountCapability = (account: AccountAdapter | undefined) =>
   account &&
   ((request: WebviewAccountReadParams | WebviewAccountManageParams) => runAccountOperation(account, request));
 

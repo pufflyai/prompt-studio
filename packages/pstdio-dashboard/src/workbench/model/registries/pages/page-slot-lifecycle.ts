@@ -107,7 +107,10 @@ export const selectPrimaryTarget = (input: {
       return setStaticSlotOpen(input.state, page.main.landing, true);
     return input.state;
   }
-  if (target.resource) return openResourceSlot({ ...input, slot });
+  if (target.resource) {
+    const open = slot.item.kind === "binding" && slot.item.binding.cardinality === "one" ? undefined : target.open;
+    return openResourceSlot({ ...input, slot, target: { ...target, open } });
+  }
   if (target.open) throw new Error(`Page "${page.id}" accepts open intent only with a resource`);
   return { ...setStaticSlotOpen(input.state, slot.id, true), activePrimaryInstanceKey: "default" };
 };

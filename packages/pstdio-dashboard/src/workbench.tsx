@@ -27,6 +27,7 @@ import type { ProjectSetupHandoff } from "./modules/projects/setup/project-setup
 import { createRecentResourcesModule } from "./modules/recent-resources/module";
 import { createResourceLinksModule } from "./modules/resource-links/module";
 import { createSessionsModule } from "./modules/sessions/module";
+import { createDesktopNotificationsModule } from "./modules/settings/desktop-notifications";
 import { createSettingsModule } from "./modules/settings/module";
 import { createSidenavModule } from "./modules/sidenav/module";
 import { createTerminalModule } from "./modules/terminal/module";
@@ -36,6 +37,7 @@ import { getDashboardSelectedProjectId } from "./shared/app/project-context";
 import { getCachedDashboardExtensionMetadata } from "./shared/extensions/workbench-extension-contributions";
 import { resolveDashboardPersistenceScope } from "./shared/workbench/dashboard-persistence-scope";
 import { DASHBOARD_SIDENAV_REGION_SIZE } from "./shared/workbench/dashboard-sidenav";
+import { createDashboardHrefOpener } from "./shared/workbench/open-project-page-url";
 
 export { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workbench-storage-keys";
 
@@ -53,6 +55,7 @@ interface CreateDashboardWorkbenchInput {
 }
 
 type CreateDashboardModulesInput = {
+  storage?: WorkbenchStorageLike;
   initialProjectId?: string;
   openInitialSideChat?: boolean;
   performance?: PerformanceMonitoringController;
@@ -62,7 +65,7 @@ type CreateDashboardModulesInput = {
 };
 
 export const createDashboardModules = (input: CreateDashboardModulesInput & { settings: SettingsRegistry }) => {
-  const projectOpening = createProjectOpeningModule({ handoff: input.setupHandoff });
+  const projectOpening = createProjectOpeningModule({ handoff: input.setupHandoff, storage: input.storage });
   return [
     createSidenavModule(),
     createWorkspacesModule(),
@@ -84,6 +87,7 @@ export const createDashboardModules = (input: CreateDashboardModulesInput & { se
     createSessionsModule(),
     createNotificationsModule(),
     createPerformanceModule(input.settings, input.performance),
+    createDesktopNotificationsModule(),
     createUpdatesModule(),
     createTerminalModule(),
     projectOpening.module,
@@ -140,6 +144,8 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
       sidenav: { size: DASHBOARD_SIDENAV_REGION_SIZE },
     },
     resolvePagePersistenceScope: resolveDashboardPersistenceScope,
+    // Prompt Studio links stay in the app, including links to another project.
+    openHref: createDashboardHrefOpener(() => workbench),
     ...persistence,
     ...(pageLocationBrowser ? { pageLocationBrowser } : {}),
   });
@@ -152,6 +158,7 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
       },
     });
     const modules = createDashboardModules({
+      storage,
       settings: workbench.settings,
       initialProjectId: input.projectTabs ? input.projectId : urlProjectId,
       openInitialSideChat,

@@ -1,6 +1,5 @@
-import { readPlanMetadata } from "../timeline/commands/placement-store";
-import { byDate } from "../timeline/model/resolve-plan";
-import { timelineTicketAttributes } from "../timeline/model/ticket-properties";
+import { ticketPlanningAttributes } from "../milestones/attributes";
+import { byDate, readMilestones } from "../milestones/store";
 import { buildTicketAttributes } from "./mappers";
 import { migratePlannerStorage } from "./migrate-storage";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
@@ -12,7 +11,7 @@ export const readTicketBoardFields = async (ctx: TicketQueryContext) => {
   const [tags, statuses, plan] = await Promise.all([
     seedDefaultTags(ctx.storage),
     seedDefaultStatuses(ctx.storage),
-    readPlanMetadata(ctx.storage),
+    readMilestones(ctx.storage),
   ]);
   await preparePlannerIndexes(ctx.storage);
   const { revision } = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
@@ -22,7 +21,7 @@ export const readTicketBoardFields = async (ctx: TicketQueryContext) => {
     page: { offset: 0, total: 0, filteredTotal: 0, groups: [], cursor: null, revision },
     attributes: [
       ...buildTicketAttributes(statuses, tags),
-      ...timelineTicketAttributes([...plan.deadlines].sort(byDate)),
+      ...ticketPlanningAttributes([...plan.deadlines].sort(byDate)),
     ],
   };
 };

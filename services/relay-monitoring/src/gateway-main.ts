@@ -10,6 +10,15 @@ const config = await readJson(
     metricsToken: token,
     logsToken: token,
     environment: environmentSchema,
+    deployment: z
+      .strictObject({
+        id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+        managerOrigin: z.url({ protocol: /^https$/ }).refine((value) => {
+          const url = new URL(value);
+          return !url.username && !url.password && !url.search && !url.hash && !value.endsWith("/");
+        }),
+      })
+      .optional(),
     metricsOrigin: addressSchema.default("http://prometheus:9090"),
     logsOrigin: addressSchema.default("http://loki:3100"),
     alertsOrigin: addressSchema.default("http://alertmanager:9093"),

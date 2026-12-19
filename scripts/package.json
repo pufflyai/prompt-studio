@@ -19,6 +19,7 @@
     "release:platforms:sync": "bun --cwd .. ./scripts/release/sync-platform-versions.ts",
     "release:readme": "bun --cwd .. ./scripts/release/sync-package-readme.ts",
     "release:stamp-dates": "bun --cwd .. ./scripts/release/stamp-changelog-dates.ts",
+    "release:status:extensions": "bun --cwd .. ./scripts/release/extension-status.ts",
     "release:version": "bash ./release/version.sh",
     "release:version:extensions": "bun --cwd .. ./scripts/release/version-extensions.ts",
     "typecheck": "bun check",

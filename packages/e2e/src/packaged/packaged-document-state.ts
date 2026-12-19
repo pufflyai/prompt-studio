@@ -8,7 +8,7 @@ const selectTabAction = async (page: Page, tab: Locator, action: string) => {
 };
 
 export const verifyPackagedDocumentState = async (page: Page, origin: string, projectId: string) => {
-  const resource = `pstdio://extension-resource/document/layout?extensionId=test.document&projectId=${projectId}`;
+  const resource = `pst://extension-resource/document/layout?extensionId=test.document&projectId=${projectId}`;
   const url = (document: string, route = "document-layout", section?: string) => {
     const target = new URL(`${origin}/projects/${projectId}/extensions/test.document/${route}`);
     target.searchParams.set("resource", resource);

@@ -6,6 +6,13 @@ import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";
 import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
+export interface SubmittedDraft {
+  draftText: string;
+  draftEdits: number;
+  onQueueReceipt?(): void;
+  restorePicks?(current: string, returned: string): () => void;
+}
+
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
 type DirectDelivery = Exclude<QueuedSteeringResult, { status: "rejected" }>;
 export type DirectChatSubmission = () => Promise<QueuedSteeringResult>;
@@ -49,6 +56,43 @@ const transferSentAttachments = (
   if (attachments.length !== draft.attachments.length) changeDraft({ attachments });
 };
 
+const hasNewerText = (draft: ChatDraft, sent?: string) =>
+  sent !== undefined && draft.text.length > 0 && draft.text.trim() !== sent.trim();
+
+const ownedRevision = (before: number, after: number, submitted = before) => (submitted === before ? after : undefined);
+
+type Publish = (update: { sending?: boolean; pending?: ChatPendingSubmission[]; error?: string }) => void;
+
+/**
+ * The server saves a direct send under its delivery ID before the agent reads it, which can take a
+ * whole tool call. From then on it owns the message, so the composer stops waiting for delivery.
+ */
+const createComposerHandoff = (pending: ChatPendingSubmission | undefined, publish: Publish) => {
+  let released = false;
+  let settled = false;
+  const held = pending?.direct ? new Promise<void>((resolve) => (pending.onHeld = resolve)) : undefined;
+  return {
+    // After release, a newer send owns the composer's sending state.
+    report: ({ sending, ...update }: Parameters<Publish>[0]) => publish(released ? update : { sending, ...update }),
+    settle() {
+      settled = true;
+      if (!released) publish({ sending: false });
+    },
+    race: (tracked: Promise<undefined>, release: () => void) =>
+      held
+        ? Promise.race([
+            tracked,
+            held.then(() => {
+              if (settled) return undefined;
+              released = true;
+              publish({ sending: false });
+              release();
+            }),
+          ])
+        : tracked,
+  };
+};
+
 /** The resource owner keeps a single in-flight handoff even while its presentation is closed. */
 export const createChatSubmissionRunner = (input: {
   read(): {
@@ -59,17 +103,22 @@ export const createChatSubmissionRunner = (input: {
     pending?: ChatPendingSubmission[];
   };
   execute(action: ChatRendererAction, handler: Handler): Promise<{ snapshot?: ChatRendererSnapshot }>;
-  publish(update: { sending?: boolean; pending?: ChatPendingSubmission[]; error?: string }): void;
+  publish: Publish;
   changeDraft(draft: Partial<ChatDraft>): void;
   fail(error: unknown): void;
   trackSubmission?: TrackChatSubmission;
+  /** Owns delivery work that continues after the composer was released. */
+  background?(work: Promise<unknown>): void;
 }) => {
   let submission: Promise<undefined> | undefined;
   let sequence = 0;
   return (
     action: Submit,
     handler: Handler,
-    invocation?: Pick<typeof input, "execute" | "changeDraft"> & { directSend?: DirectChatSubmission },
+    invocation?: Pick<typeof input, "execute" | "changeDraft"> &
+      Partial<SubmittedDraft> & {
+        directSend?: DirectChatSubmission;
+      },
   ) => {
     if (submission) return submission;
     const source = { ...input, ...invocation };
@@ -89,6 +138,7 @@ export const createChatSubmissionRunner = (input: {
           Boolean(directSend),
         )
       : undefined;
+    const handoff = createComposerHandoff(pending, source.publish);
     // Sending a returned message again replaces its failed copy.
     const kept = pending
       ? before.pending?.filter(
@@ -101,8 +151,10 @@ export const createChatSubmissionRunner = (input: {
       : before.pending;
     source.publish({ sending: true, pending: [...(kept ?? []), ...(pending ? [pending] : [])] });
     transferSentAttachments(source.read().draft, pending, source.changeDraft);
-    const submittedEdits = source.read().edits;
-    const failed = { text: action.text, attachments: action.attachments };
+    // Attachment transfer is ours. Any edits during lookup belong to a newer draft.
+    const submittedEdits = ownedRevision(before.edits, source.read().edits, invocation?.draftEdits);
+    const keepNewerText = hasNewerText(before.draft, invocation?.draftText);
+    const failed = { text: invocation?.draftText ?? action.text, attachments: action.attachments };
     // Failed input goes back in the composer, ahead of any newer typing. Returns what the
     // composer held before, so a late delivery can put it back.
     const returnInput = () => {
@@ -111,12 +163,17 @@ export const createChatSubmissionRunner = (input: {
       const returned = returnFailedChatInput(draft, failed);
       const submittedTextStillPresent =
         source.read().edits === submittedEdits && draft.text.trim() === failed.text.trim();
+      const restorePreviousPicks =
+        returned.text !== draft.text ? invocation?.restorePicks?.(draft.text, returned.text) : undefined;
       if (returned !== draft) source.changeDraft(returned);
       // A late echo owns the submitted text and files, while newer typing belongs in the composer.
       const attachments = withoutSentAttachments(draft, failed.attachments);
       return {
         draftEdits: source.read().edits,
-        previous: { text: submittedTextStillPresent ? "" : draft.text, attachments },
+        restore(changeDraft: typeof source.changeDraft) {
+          restorePreviousPicks?.();
+          changeDraft({ text: submittedTextStillPresent ? "" : draft.text, attachments });
+        },
       };
     };
     let delivery: DirectDelivery | undefined;
@@ -127,7 +184,8 @@ export const createChatSubmissionRunner = (input: {
     const discard = () => {
       if (pending && source.read().active !== false) discardPendingChatSubmission(source, pending.message.id);
     };
-    submission = (
+    let visible: Promise<undefined> | undefined;
+    const tracked = (
       source.trackSubmission && !action.questionResponse ? source.trackSubmission(action, execute, discard) : execute()
     )
       .then((result) => {
@@ -153,7 +211,7 @@ export const createChatSubmissionRunner = (input: {
           !hasDeliveredChatMessage(current.conversation.messages ?? [], held.deliveryId, held.attachments)
         ) {
           const returned = returnInput();
-          source.publish({
+          handoff.report({
             sending: false,
             pending: acknowledged?.map((item) =>
               item === held ? { ...item, uncertainDelivery: true, returned } : item,
@@ -161,8 +219,9 @@ export const createChatSubmissionRunner = (input: {
           });
           return undefined;
         }
-        source.publish({ sending: false, pending: acknowledged });
-        if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });
+        handoff.report({ sending: false, pending: acknowledged });
+        if (!action.questionResponse && !keepNewerText && source.read().edits === submittedEdits)
+          source.changeDraft({ text: "" });
         return undefined;
       })
       .catch((error) => {
@@ -170,7 +229,7 @@ export const createChatSubmissionRunner = (input: {
         if (error instanceof UnresolvedSubmissionError && pending) {
           // Sending stays blocked until delivery is known.
           returnInput();
-          source.publish({
+          handoff.report({
             sending: false,
             pending: current.pending?.map((item) =>
               item.message.id === pending.message.id ? { ...item, failure: error.message, unresolved: error } : item,
@@ -187,18 +246,25 @@ export const createChatSubmissionRunner = (input: {
             knownMessages.add(chatMessageIdentity(message));
           }
           const returned = returnInput();
-          source.publish({
+          handoff.report({
             sending: false,
             pending: current.pending?.map((item) =>
               item === queued
-                ? { ...item, knownMessages, failure: error instanceof Error ? error.message : String(error), returned }
+                ? {
+                    ...item,
+                    knownMessages,
+                    onQueueReceipt: invocation?.onQueueReceipt,
+                    failure: error instanceof Error ? error.message : String(error),
+                    returned,
+                  }
                 : item,
             ),
           });
           throw error;
         }
-        if (!queued?.echoed) returnInput();
-        source.publish({
+        if (queued?.echoed) invocation?.onQueueReceipt?.();
+        else returnInput();
+        handoff.report({
           sending: false,
           pending: source.read().pending?.filter((item) => item.message.id !== pending?.message.id),
         });
@@ -206,9 +272,14 @@ export const createChatSubmissionRunner = (input: {
         throw error;
       })
       .finally(() => {
-        submission = undefined;
-        source.publish({ sending: false });
+        if (submission === visible) submission = undefined;
+        handoff.settle();
       });
-    return submission;
+    visible = handoff.race(tracked, () => {
+      if (submission === visible) submission = undefined;
+      source.background?.(tracked);
+    });
+    submission = visible;
+    return visible;
   };
 };

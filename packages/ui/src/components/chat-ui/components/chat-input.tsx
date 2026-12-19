@@ -1,9 +1,10 @@
 import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
+import { ReferenceSearchContext } from "../../rich-text/shared/reference-context";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputActionRow } from "./chat-input-action-row";
 import {
@@ -81,9 +82,7 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
   return (
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
-      textStyle="paragraph/M/regular"
-      fontFamily="document"
-      fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+      textStyle="document/body"
       color="fg.subtle"
       pointerEvents="none"
       position="absolute"
@@ -100,7 +99,14 @@ const directSubmission = (
   submit: (send: NonNullable<ChatInputProps["onSubmitNow"]>) => Promise<void>,
 ) => (streaming && send ? () => void submit(send) : undefined);
 
-export const ChatInput = (props: ChatInputProps) => {
+interface EditorProps extends ChatInputProps {
+  // A host can replace an unreported local edit with the same seed the editor mounted with.
+  replaceDraft?: boolean;
+}
+
+export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
+
+export const ChatInputEditor = (props: EditorProps) => {
   const {
     defaultState,
     recentUserMessages = [],
@@ -139,13 +145,14 @@ export const ChatInput = (props: ChatInputProps) => {
     commands = [],
   } = props;
 
+  const references = useContext(ReferenceSearchContext);
   const request = useComposerRequest(questionPrompt, decision);
   const showDraftWithQuestion = request?.kind === "question" && keepDraftVisibleForQuestion;
   const occupied = Boolean(request) && !showDraftWithQuestion;
 
   const styles = useSlotRecipe({ recipe: chatComposerRecipe })({ attachedToTop });
   const [submitting, setSubmitting] = useState(false);
-  const { editorKey, editorState, remountEditor, setEditorState, setText, text } = useChatInputText(defaultState);
+  const { editorKey, editorState, remountEditor, draft } = useChatInputText(defaultState, props.replaceDraft);
   const focus = useComposerFocus(autoFocus, focusSignal);
   const editorContainer = useRef<HTMLDivElement>(null);
   const editableWhileSubmitting =
@@ -155,13 +162,10 @@ export const ChatInput = (props: ChatInputProps) => {
 
   const history = useChatInputHistory({
     recentUserMessages,
-    text,
+    readText: draft.read,
     blocked: editingDisabled,
     resetKey: String(editorKey),
-    onChange: (value) => {
-      setText(value);
-      onChange?.(value);
-    },
+    onChange,
   });
 
   const handleContainerClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -174,7 +178,7 @@ export const ChatInput = (props: ChatInputProps) => {
   };
 
   const replaceDraftText = (value: string) => {
-    remountEditor(createSerializedPromptState(value));
+    remountEditor(createSerializedPromptState(value), value);
     history.change(value);
   };
 
@@ -185,19 +189,18 @@ export const ChatInput = (props: ChatInputProps) => {
   };
 
   const canSubmit = !isDisabled && !submitting && !submitDisabled && !occupied;
-  const actionState = {
+  const actionState = () => ({
     canInterrupt: !occupied && Boolean(onInterrupt),
     canSubmit: !submitDisabled && !occupied,
     hasQuestionPrompt: occupied,
     isDisabled: isDisabled || submitting,
     streaming,
-    text,
-  };
-  const buttonAction = resolveChatInputButtonAction(actionState);
+    text: draft.read(),
+  });
   const messageTitle = streaming ? "Queue message" : "Send message";
   const submitMessage = async (send = onSubmit) => {
-    if (!canSubmit || !text.trim()) return;
-    const sentText = text;
+    const sentText = draft.read();
+    if (!canSubmit || !sentText.trim()) return;
     history.reset();
     setSubmitting(true);
     // The conversation owns the message from the moment it is sent.
@@ -205,7 +208,7 @@ export const ChatInput = (props: ChatInputProps) => {
     if (editableWhileSubmitting) focus.request();
     try {
       await submitComposerResponse({
-        text: text.trim(),
+        text: sentText.trim(),
         attachments: attachedResources,
         onSubmit: send,
         onClearAttachments,
@@ -274,11 +277,14 @@ export const ChatInput = (props: ChatInputProps) => {
                 onFocusRequestComplete={focus.complete}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
-                  setEditorState(JSON.stringify(state));
-                  onEditorStateChange?.(nextText, JSON.stringify(state));
+                  const serialized = JSON.stringify(state);
+                  // Only user edits drop picks. The pre-submit clear must retain their identities until send.
+                  references?.prune(nextText);
+                  draft.change(nextText, serialized);
+                  onEditorStateChange?.(nextText, serialized);
                   history.change(nextText);
                 }}
-                onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState))}
+                onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState()))}
                 onSubmitNow={submitDirectly}
                 commands={commands}
               />
@@ -291,7 +297,8 @@ export const ChatInput = (props: ChatInputProps) => {
               actions={actions}
               controlsCss={styles.controls}
               submitActions={submitActions}
-              buttonAction={buttonAction}
+              subscribe={draft.subscribe}
+              readAction={() => resolveChatInputButtonAction(actionState())}
               submitLabel={submitLabel}
               submitTitle={submitTitle}
               messageTitle={messageTitle}

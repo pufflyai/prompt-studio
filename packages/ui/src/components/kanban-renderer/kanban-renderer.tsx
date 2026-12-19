@@ -1,13 +1,15 @@
 import { Stack } from "@chakra-ui/react";
-import type { KanbanRendererMove, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
-import { type ReactNode, useDeferredValue, useState } from "react";
+import type { KanbanRendererMove, ViewFilterGroup, ViewFilterRule, ViewSort } from "@pstdio/sdk/extensions";
+import { type ReactNode, useState } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import type { CollectionPageControl } from "../collection-view/collection-page";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { countFilterRules } from "../collection-view/collection-view-filter";
+import { emptyGroupKey } from "../collection-view/collection-view-grouping";
+
 import { useCollectionViews } from "../collection-view/use-collection-views";
 import type { KanbanActionErrorHandler } from "./kanban-renderer-action";
-import type { KanbanRendererBoardColumnAction } from "./kanban-renderer-board";
+import type { KanbanRendererBoardColumn, KanbanRendererBoardColumnAction } from "./kanban-renderer-board";
 import { buildKanbanBoardColumns, narrowKanbanRows } from "./kanban-renderer-board-columns";
 import { KanbanRendererContent } from "./kanban-renderer-content";
 import { KanbanRendererCreateDialog } from "./kanban-renderer-create-dialog";
@@ -17,6 +19,7 @@ import { buildKanbanRendererListItems } from "./kanban-renderer-list-items";
 import { kanbanMoveHandlers } from "./kanban-renderer-move-handlers";
 import { applyKanbanPageCounts, pageTotal } from "./kanban-renderer-page";
 import { KanbanRendererToolbar } from "./kanban-renderer-toolbar";
+import { buildSwimlanes } from "./swimlanes";
 import type {
   AttributeDescriptor,
   KanbanRendererCreateRowConfig,
@@ -29,6 +32,7 @@ import type {
 } from "./types";
 import { NO_GROUPING } from "./types";
 import { kanbanRendererInitialState, useKanbanRendererStore } from "./use-kanban-renderer-store";
+import { useKanbanSearch } from "./use-kanban-search";
 import { useResolvedAttributes } from "./use-resolved-attributes";
 
 /** Board-column behavior and menu configuration for a resolved column group. */
@@ -45,6 +49,11 @@ export interface BoardColumnConfig {
 
 /** Switchable list/board renderer for rows with typed attributes, filtering, grouping, and ordering. */
 export interface KanbanRendererProps<TRow extends KanbanRendererRow = KanbanRendererRow> {
+  extensionLaneAvailable?: boolean;
+  renderLane?: (columns: KanbanRendererBoardColumn[], eligibleKeys: string[]) => ReactNode;
+  /** Temporary rules for boards whose provider returns all rows. */
+  laneRules?: ViewFilterRule[];
+  laneColumnKeys?: string[];
   /** Provider-filtered rows. Search and scrolling request bounded pages. */
   page?: CollectionPageControl;
   /** Stable rows to render. Each row must have an id, title, and attributes map. */
@@ -86,6 +95,52 @@ export interface KanbanRendererProps<TRow extends KanbanRendererRow = KanbanRend
   getRowContextMenuActions?: (row: TRow) => ResourceContextAction[];
 }
 
+const bindLaneColumns = (
+  renderLane: KanbanRendererProps["renderLane"],
+  grouping: string,
+  attributes: AttributeDescriptor[],
+) => {
+  if (!renderLane) return undefined;
+
+  const keys = resolveKnownColumnKeys(grouping, attributes) ?? [];
+  const field = attributes.find((attribute) => attribute.id === grouping);
+  return (columns: KanbanRendererBoardColumn[]) =>
+    renderLane(columns, [
+      ...new Set([...keys, ...columns.map(({ id }) => id), ...(field ? [emptyGroupKey(field)] : [])]),
+    ]);
+};
+
+const groupRendererRows = (
+  rows: KanbanRendererRow[],
+  visibleRows: KanbanRendererRow[],
+  attributes: AttributeDescriptor[],
+  settings: KanbanRendererSettings,
+  filter: ViewFilterGroup,
+  props: Pick<KanbanRendererProps, "renderLane" | "laneColumnKeys" | "page">,
+) => {
+  const columnFilter = props.renderLane && settings.viewMode === "board" ? undefined : filter;
+  const localGrouped = groupRows(visibleRows, {
+    attributes,
+    columnGrouping: settings.columnGrouping,
+    rowGrouping: settings.rowGrouping,
+    knownColumnKeys: resolveKnownColumnKeys(
+      settings.columnGrouping,
+      attributes,
+      columnFilter,
+      rows,
+      props.laneColumnKeys,
+    ),
+    structureRows: rows,
+  });
+  return applyKanbanPageCounts(
+    localGrouped,
+    props.page?.result?.groups,
+    attributes,
+    settings,
+    props.page?.result?.filteredTotal,
+  );
+};
+
 export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
   const {
     rows,
@@ -126,11 +181,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
   const fields = withTitleField(attributes);
   useCollectionViews({ ...props, initialState, fields });
   const [createColumnId, setCreateColumnId] = useState<string | null>(null);
-  const [localSearch, setLocalSearch] = useState("");
-  const search = props.page?.request.search ?? localSearch;
-  const setSearch = props.page?.onSearchChange ?? setLocalSearch;
-  // Typing stays responsive on large boards; the narrowed rows follow a frame later.
-  const deferredSearch = useDeferredValue(search);
+  const { search, setSearch, resultSearch } = useKanbanSearch(props.page);
   const settings = useKanbanRendererStore(storageKey, (state) => state.settings, initialState);
   const filter = useKanbanRendererStore(storageKey, (state) => state.filter, initialState);
   const activeViewId = useKanbanRendererStore(storageKey, (state) => state.activeViewId, initialState);
@@ -142,27 +193,14 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
   const { filteredRows, visibleRows, columnTotals } = narrowKanbanRows({
     rows,
     providerFiltered: Boolean(props.page),
+    laneRules: props.laneRules,
     filter,
     fields,
     attributes,
     settings,
-    search: deferredSearch,
+    search: resultSearch,
   });
-  const searching = deferredSearch.trim() !== "";
-  const localGrouped = groupRows(visibleRows, {
-    attributes,
-    columnGrouping: settings.columnGrouping,
-    rowGrouping: settings.rowGrouping,
-    knownColumnKeys: resolveKnownColumnKeys(settings.columnGrouping, attributes, filter, rows),
-    structureRows: rows,
-  });
-  const grouped = applyKanbanPageCounts(
-    localGrouped,
-    props.page?.result?.groups,
-    attributes,
-    settings,
-    props.page?.result?.filteredTotal,
-  );
+  const grouped = groupRendererRows(rows, visibleRows, attributes, settings, filter, props);
 
   const listItems =
     settings.viewMode === "list"
@@ -173,7 +211,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           hasPageGroupCounts: props.page?.result?.groups.some(
             (group) => !group.parent && group.field === settings.columnGrouping,
           ),
-          search: deferredSearch,
+          search: resultSearch,
           visibleRows,
           grouped,
           attributes,
@@ -195,8 +233,8 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           presorted: Boolean(props.page),
           fields,
           attributes,
-          search: deferredSearch,
-          columnTotals: searching ? columnTotals : undefined,
+          search: resultSearch,
+          columnTotals: resultSearch.trim() ? columnTotals : undefined,
           getBoardColumnConfig,
           getRowContextMenuActions,
           onAttributeChange,
@@ -206,6 +244,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
       : [];
 
   const { handleBoardMoveItem, handleBoardMoveToGroup } = kanbanMoveHandlers({
+    attributes,
     settings,
     sorts,
     onMove,
@@ -218,6 +257,8 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
       {hideToolbar ? null : (
         <KanbanRendererToolbar
+          schemaUnavailable={contentPlaceholder != null}
+          extensionLaneAvailable={props.extensionLaneAvailable}
           itemLabel={props.itemLabel}
           rows={rows}
           page={props.page}
@@ -229,7 +270,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           search={search}
           onSearchChange={setSearch}
           searchResultLabel={
-            searching
+            resultSearch.trim()
               ? `${props.page?.result?.filteredTotal ?? visibleRows.length} of ${pageTotal(props.page?.result?.total, filteredRows)}`
               : undefined
           }
@@ -242,16 +283,24 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
       )}
 
       <KanbanRendererContent
+        renderLane={bindLaneColumns(props.renderLane, settings.columnGrouping, attributes)}
         contentPlaceholder={contentPlaceholder}
         sourceCount={pageTotal(props.page?.result?.total, rows)}
         filteredCount={pageTotal(props.page?.result?.total, filteredRows)}
         visibleCount={visibleRows.length}
-        search={deferredSearch}
+        search={resultSearch}
         ruleCount={countFilterRules(filter)}
         onClearSearch={() => setSearch("")}
         onEditFilter={hideToolbar ? undefined : () => setOpenMenu("filter")}
         viewMode={settings.viewMode}
         boardColumns={boardColumns}
+        swimlanes={buildSwimlanes(settings, attributes, visibleRows, boardColumns)}
+        swimlaneKey={JSON.stringify([
+          activeViewId,
+          settings.swimlanes !== "extension" && settings.swimlanes?.field,
+          settings.columnGrouping,
+          settings.rowGrouping,
+        ])}
         pendingCreations={props.pendingCreations}
         listItems={listItems}
         listExpandedGroups={expandedGroups}

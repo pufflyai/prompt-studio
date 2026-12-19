@@ -1,7 +1,9 @@
 import type { PromptStudioDesktopApi } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
 
-export type DesktopRecoveryAction = Extract<DesktopState, { kind: "recovery" }>["error"]["actions"][number];
+export type DesktopRecoveryAction =
+  | Extract<DesktopState, { kind: "recovery" }>["error"]["actions"][number]
+  | "export_diagnostics";
 type ActionStatus = "pending" | "failed";
 
 export const createDesktopRecoveryFeedback = () => {

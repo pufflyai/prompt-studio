@@ -1,28 +1,36 @@
-import { subscribeCollections } from "@/lib/sync/collections";
+import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
-import { machineTokensEnabled } from "@/shared/settings/synced-settings";
+import { ExtensionIcon } from "@/shared/components/extension-icon";
+import { useEnabledProjectExtension } from "@/shared/extensions/use-project-extensions";
+import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
 } from "@/shared/workbench/dashboard-navigation-contribution";
 import { toDisposables } from "@/shared/workbench/disposable";
 import {
-  type Disposable,
   standardResourceIcons,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
   workbenchCommandPaletteMenuPath,
 } from "@/workbench/public/index";
 import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
+import { registerFeatureFlagCommands } from "./feature-flag-commands";
 import {
   dashboardSettingsDefaultPanel,
   machineTokensSettingsPanel,
   registerDashboardSettingsContributions,
 } from "./settings-contributions";
+import { SettingsCredentials } from "./settings-credentials";
+
+const SettingsExtensionIcon = (props: { projectId?: string; extensionId: string; size: "xs" | "sm" }) => {
+  const { extension } = useEnabledProjectExtension(props.projectId, props.extensionId);
+  return <ExtensionIcon name={extension?.icon} size={props.size} />;
+};
 
 const createSettingsFooterNode = () => ({
   id: "dashboard.settings",
-  label: "Settings",
+  label: workbenchText("settings"),
   icon: standardResourceIcons.settings,
   canHide: true,
   target: {
@@ -54,19 +62,22 @@ export const createSettingsModule = () =>
       registerDashboardSettingsContributions(ctx);
 
       const surface = createWorkbenchSettingsModule({
+        credentialFields: SettingsCredentials,
+        renderExtensionIcon: (extensionId, size) => (
+          <SettingsExtensionIcon projectId={getDashboardSelectedProjectId(ctx)} extensionId={extensionId} size={size} />
+        ),
         resolveScopeId: (scope) => (scope === "project" ? getDashboardSelectedProjectId(ctx) : undefined),
       }).activate(ctx);
 
       registerSettingsSidenavs(ctx);
       ctx.keybindings.registerKeybinding({ action: createSettingsFooterNode().target, keybinding: "Mod+," });
 
-      for (const [key, panelId, label] of [["I", "appearance", "Appearance settings"]])
-        ctx.keybindings.registerKeybinding({
-          action: { kind: "command", commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId } },
-          keybinding: key!,
-          label,
-          layer: "settings",
-        });
+      ctx.keybindings.registerKeybinding({
+        action: { kind: "command", commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId: "appearance" } },
+        keybinding: "I",
+        label: workbenchText("appearanceSettings"),
+        layer: "settings",
+      });
       // The surface registers the "Open settings" command itself; just surface it
       // in the dashboard's command palette menu.
       ctx.layout.registerMenuItem(workbenchCommandPaletteMenuPath, {
@@ -77,25 +88,11 @@ export const createSettingsModule = () =>
 
       const unsubscribeProject = subscribeDashboardSelectedProject(ctx, () => ctx.settings.refresh());
 
-      let machineTokensPanel: Disposable | undefined;
-      const syncMachineTokensPanel = () => {
-        const enabled = machineTokensEnabled();
-        if (enabled && !machineTokensPanel) machineTokensPanel = ctx.settings.registerPanel(machineTokensSettingsPanel);
-        if (!enabled && machineTokensPanel) {
-          machineTokensPanel.dispose();
-          machineTokensPanel = undefined;
-        }
-      };
-      const unsubscribeSettings = subscribeCollections((change) => {
-        if (!change || change.table === "settings") syncMachineTokensPanel();
-      });
-      syncMachineTokensPanel();
-
       return [
         ...toDisposables(surface),
         { dispose: unsubscribeProject },
-        { dispose: unsubscribeSettings },
-        { dispose: () => machineTokensPanel?.dispose() },
+        registerFeatureFlagCommands(ctx),
+        registerFlaggedPanel(ctx, machineTokensSettingsPanel, ["machine_tokens_enabled"]),
       ];
     },
   }) satisfies WorkbenchModuleContribution;

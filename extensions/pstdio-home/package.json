@@ -1,13 +1,13 @@
 {
   "name": "home",
-  "version": "0.4.1",
+  "version": "0.4.3",
   "displayName": "Home",
   "icon": "house",
   "description": "Project home, recent resources, and setup recovery.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.5.0 || ^0.6.0"
+    "pstdio": "^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "pstdio": {
     "scope": "repo"

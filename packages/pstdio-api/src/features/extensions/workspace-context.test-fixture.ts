@@ -7,6 +7,7 @@ import { createDocumentStorage } from "pstdio-sync/records";
 import { createProjectWork } from "../../services/project-work";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createTestLocalAccount } from "../../test-utils/create-test-local-account";
+import { createInvocationAuthority } from "../invocation-authority/authority";
 import { makeWorkspace } from "../workspaces/workspace-provider.test-fixture";
 import type { ExtensionsRouteDeps } from "./deps";
 import type { ExtensionStorageIndexService } from "./extension-storage-indexes";
@@ -102,6 +103,7 @@ export const createWorkspaceContextFixture = async (identity = { name: "context"
     validate?.();
   };
   const deps = {
+    invocationAuthority: createInvocationAuthority("test-device"),
     extensionApiMode: legacyExtensionApi,
     accountService: createTestLocalAccount(),
     workspaceService: { get: async () => workspace, getDefault: async () => workspace, list: async () => [workspace] },

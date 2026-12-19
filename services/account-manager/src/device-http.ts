@@ -1,4 +1,5 @@
 import {
+  identitySchema,
   managedExtensionHostHeader,
   managedExtensionHostVersion,
   startProjectDeletionSchema,
@@ -223,11 +224,47 @@ const route = async (auth: Authentication, origin: string, request: Request, pat
   return path.startsWith("/v1/workbenches/") ? workbenchRoute(devices, request, path, accountId) : null;
 };
 
+const workspaceAccessRoute = (auth: Authentication, request: Request, path: string) => {
+  const match = /^\/v1\/devices\/([^/]+)\/workspace-access$/.exec(path);
+  const check = path === "/v1/workspace-access/check";
+  const users = path === "/v1/workspace-access/users";
+  const previews = path === "/v1/workspace-access/preview-keys";
+  if (!match && !check && !users && !previews) return null;
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const access = auth.workspaceAccess;
+  if (!access) return json({ error: "Cloud Workspaces unavailable" }, 404);
+  const token = bearer(request);
+  if (previews)
+    return access
+      .previewKeys(token, request)
+      .then((body) => (body ? json(body) : json({ error: "Preview service access required" }, 403)));
+  if (users)
+    return access.check(token).then(async ({ accountId }) => {
+      const cursor = z
+        .string()
+        .max(512)
+        .parse(new URL(request.url).searchParams.get("cursor") ?? "");
+      const page = await auth.readDirectory(accountId, cursor);
+      return page ? json(page) : json({ error: "User directory access required" }, 403);
+    });
+  return match
+    ? access.issue(token, identitySchema.parse(decodeURIComponent(match[1]))).then((body) => json(body))
+    : access.check(token).then((body) => json(body));
+};
+
 export const deviceHttp = async (auth: Authentication, address: string, request: Request) => {
   const { pathname: path, searchParams } = new URL(request.url);
   const accountId = searchParams.get("accountId") ?? undefined;
   if (
-    !["/v1/device-login", "/v1/account", "/v1/project-deletions", "/v1/publisher-identity"].includes(path) &&
+    ![
+      "/v1/device-login",
+      "/v1/account",
+      "/v1/project-deletions",
+      "/v1/publisher-identity",
+      "/v1/workspace-access/check",
+      "/v1/workspace-access/preview-keys",
+      "/v1/workspace-access/users",
+    ].includes(path) &&
     !/^\/v1\/(devices|workbenches|teams|team-invitations)(\/|$)/.test(path)
   )
     return null;
@@ -241,6 +278,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
       (await teamProjectAccessRoute(auth.devices, request, path)) ??
       (await teamOwnershipRoute(auth.devices, request, path)) ??
       (await deletionRoute(auth, request, path, accountId)) ??
+      (await workspaceAccessRoute(auth, request, path)) ??
       (await route(auth, new URL(address).origin, request, path, accountId)) ??
       json({ error: "Method not allowed" }, 405)
     );

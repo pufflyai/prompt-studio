@@ -53,15 +53,16 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-const compatibleReleaseHost = (host: string, mode: ExtensionApiMode) => {
+export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => {
   const actual = host.split(":");
-  const expected = releaseBundleHost(mode).split(":");
+  const expected = target.split(":");
+  const api = expected[1];
   return (
-    actual.length === expected.length &&
+    actual.length === 6 &&
+    expected.length === 6 &&
+    !!api &&
     /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
-    actual.every((value, index) =>
-      index === 1 ? Bun.semver.satisfies(mode.apiVersion, `^${value}`) : value === expected[index],
-    )
+    actual.every((value, index) => (index === 1 ? Bun.semver.satisfies(api, `^${value}`) : value === expected[index]))
   );
 };
 
@@ -77,7 +78,7 @@ export const runsOnThisHost = (
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host, mode);
+    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host, releaseBundleHost(mode));
   } catch {
     return false;
   }

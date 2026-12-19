@@ -90,6 +90,7 @@ describe("defaultWorkspaceProviderRuntime", () => {
           start: <T>(spawn: () => { value: T }) => spawn().value,
           release: () => {},
           releaseUnused: () => {},
+          readCredentials: async () => ({}),
         }),
       },
     } as never;

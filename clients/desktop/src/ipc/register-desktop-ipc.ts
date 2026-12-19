@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import { isUpdateChannel, type UpdateChannel } from "pstdio-paths";
 import type {
   DesktopProjectTabsState,
@@ -10,6 +11,7 @@ import type {
 } from "../desktop-api";
 import { DESKTOP_CHANNELS } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
+import { type NotificationOptions, registerNotificationIpc } from "../notifications/ipc";
 import { registerPerformanceCaptureIpc } from "../performance/performance-ipc";
 import { isAllowedIpcSender } from "../security/ipc-security";
 import { titleBarOverlayOptions } from "../windows/title-bar-appearance";
@@ -17,7 +19,9 @@ import type { DesktopWindowController } from "../windows/window-controller";
 import { registerTitleBarGeometryIpc } from "./title-bar-geometry-ipc";
 
 type DesktopIpcOptions = {
+  notificationOptions?: NotificationOptions;
   saveFile: (controller: DesktopWindowController, input: unknown) => Promise<unknown>;
+  chooseFolder: (controller: DesktopWindowController, input: unknown) => Promise<string | null>;
   appInfo: () => { platform: string; version: string };
   cancelQuit: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
@@ -28,6 +32,7 @@ type DesktopIpcOptions = {
     set: (channel: UpdateChannel) => void;
   };
   confirmQuit: () => Promise<void>;
+  exportDiagnostics: () => Promise<void>;
   copyDiagnostics: () => void;
   getState: () => DesktopState;
   getStartupAppearance: () => DesktopStartupAppearance | undefined;
@@ -36,6 +41,7 @@ type DesktopIpcOptions = {
   getProjectTabs: (controller: DesktopWindowController) => DesktopProjectTabsState | Promise<DesktopProjectTabsState>;
   setProjectTabs: (controller: DesktopWindowController, state: unknown) => Promise<void>;
   openWindow: (controller: DesktopWindowController, launch: unknown) => Promise<void>;
+  takeResourceLink: (controller: DesktopWindowController) => ResourceRef | undefined;
   takeWindowLaunch: (controller: DesktopWindowController) => DesktopWindowLaunch | null;
   confirmProjectWindow: (controller: DesktopWindowController) => void;
   ipcMain: IpcMain;
@@ -91,8 +97,22 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   const handle = (channel: string, action: (...args: unknown[]) => unknown) =>
     handleWindow(channel, (_controller, ...args) => action(...args));
 
+  if (options.notificationOptions)
+    registerNotificationIpc({
+      ...options.notificationOptions,
+      ipcMain: options.ipcMain,
+      windows: options.windows,
+      getProjectTabs: options.getProjectTabs,
+      controller: (event) => {
+        const controller = windowForSender(event, options);
+        if (event.sender === controller.window.webContents)
+          throw new Error("Desktop notifications require a workbench");
+        return controller;
+      },
+    });
   handle(DESKTOP_CHANNELS.cancelQuit, options.cancelQuit);
   handleWindow(DESKTOP_CHANNELS.saveFile, options.saveFile);
+  handleWindow(DESKTOP_CHANNELS.chooseFolder, options.chooseFolder);
   handleWindow(DESKTOP_CHANNELS.isFullScreen, (controller) => controller.window.isFullScreen());
   handleWindow(DESKTOP_CHANNELS.titleBarAppearance, (controller, appearance) =>
     controller.setTitleBarAppearance(titleBarOverlayOptions(appearance)),
@@ -109,6 +129,7 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
       throw new Error("A valid absolute path is required.");
     options.revealInFinder(process.platform === "win32" ? path.replaceAll("/", "\\") : path);
   });
+  handle(DESKTOP_CHANNELS.exportDiagnostics, options.exportDiagnostics);
   handle(DESKTOP_CHANNELS.copyDiagnostics, options.copyDiagnostics);
   handle(DESKTOP_CHANNELS.checkForUpdates, options.checkForUpdates);
   handle(DESKTOP_CHANNELS.restartToInstallUpdate, options.restartToInstallUpdate);
@@ -123,6 +144,10 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
     const controller = windowForSender(event, options);
     if (event.sender === controller.window.webContents) throw new Error("Open a window from the workbench");
     return options.openWindow(controller, launch);
+  });
+  options.ipcMain.handle(DESKTOP_CHANNELS.takeResourceLink, (event) => {
+    const controller = windowForSender(event, options);
+    return event.sender === controller.window.webContents ? undefined : options.takeResourceLink(controller);
   });
   options.ipcMain.handle(DESKTOP_CHANNELS.takeWindowLaunch, (event) => {
     const controller = windowForSender(event, options);

@@ -6,6 +6,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { deriveMarkdownTitle } from "@pstdio/sdk/extensions";
 import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { KanbanRendererCreateField, KanbanRendererCreateFieldType, ResourceRef } from "../../model";
 import { createWorkbenchStore } from "../../model/shared/store/workbench-store";
 import type {
@@ -228,7 +229,9 @@ export const prepareKanbanCreationFeedback = (
   const { originatingRead, columnId, values, openCreatedRow } = submission;
   const { title, content } = values;
   const label =
-    typeof title === "string" ? title : deriveMarkdownTitle(typeof content === "string" ? content : "", "New item");
+    typeof title === "string"
+      ? title
+      : deriveMarkdownTitle(typeof content === "string" ? content : "", workbenchText("newItem"));
   return {
     onAdmitted: submission.onAdmitted,
     onDiscard: submission.onDiscard,
@@ -246,7 +249,10 @@ export const executeKanbanRendererCommand = (
   commandId: string,
   params: Record<string, unknown>,
   resource?: ResourceRef,
-  options?: Pick<ExecuteWorkbenchExtensionCommandInput, "signal" | "createFeedback" | "isViewerCurrent"> & {
+  options?: Pick<
+    ExecuteWorkbenchExtensionCommandInput,
+    "signal" | "requireReadOnly" | "createFeedback" | "isViewerCurrent"
+  > & {
     pageParams?: PageParams;
   },
 ) => {

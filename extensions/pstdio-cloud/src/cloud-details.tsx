@@ -16,7 +16,7 @@ const openSettings = commandRef<{ panelId: string }, void>({ extensionId: "pstdi
 export const CloudDetails = (props: { projectId?: string }) => {
   const { projectId } = props;
   const { client } = useCloudContext();
-  const cloud = useCloud(projectId, true);
+  const cloud = useCloud(projectId, true, { preload: true });
   const openCloudSettings = () =>
     client.navigation.open({
       kind: "command",

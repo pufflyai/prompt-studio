@@ -213,23 +213,23 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    The private `canvas-tests` package owns component browser interactions and
    their Canvas servers. It builds this repository's canvases with `pstdio-canvas build`
-   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`
-   and `pstdio-dashboard` as development dependencies.
+   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`,
+   `pstdio-dashboard`, and `pstdio-scripts` as development dependencies.
    Canvas sources stay with those owners. It does not depend on the API, database,
    CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.
 
-   `e2e` and `@pstdio/desktop` declare the private `pstdio-scripts` workspace as a
-   development dependency. Their Playwright configs use its `./test-quarantine`
-   export to share registry selection and report metadata. Product runtime code
+   `e2e`, `canvas-tests`, and `@pstdio/desktop` declare the private `pstdio-scripts`
+   workspace as a development dependency. Their Playwright configs use its `./testing`
+   entry to share registry selection and report metadata. Product runtime code
    does not import this test helper.
 
 8. **Packaging glue**
    `pstdio` may include generated packaging glue for compiled runtime artifacts.
    The CLI consumes runtime and capability contracts directly from
    `pstdio-api-contracts`, rather than deprecated SDK host exports.
-   The host embeds the default extension catalog as data. Extension source is fetched
-   from each entry's pinned Git origin and is not embedded in the host binary.
+   The host embeds verified starter packages and their prepared runtimes.
+   PSX supplies published releases and their metadata (RB 12.A.11).
    Cross-package relative imports are only allowed for the
    generated embed manifest allowlist enforced by the boundary checker.
 
@@ -282,7 +282,8 @@ See [service diagnostics](../../guides/development/0010-service-diagnostics.md).
 ## Account authority
 
 The private `pstdio-account-manager` workspace lives under `services/account-manager/`.
-It consumes the shared diagnostic adapter and the merged `pstdio-sync-contracts` identity and canonical JSON
+The admission service uses `pstdio-logging` with stdout for container diagnostics.
+The manager consumes the shared diagnostic adapter and the merged `pstdio-sync-contracts` identity and canonical JSON
 contracts. It owns a separate private PostgreSQL database/role and imports no
 relay content implementation, local API host, SDK, UI, client or extension code.
 It is not part of the CLI bundle. Its authenticated HTTP service and the relay's
@@ -333,15 +334,15 @@ Desktop declares Terminal as a development dependency for native scenarios that 
 
 The repository-owned `pstdio-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
-*Updated at: 2026-11-18*
+*Updated at: 2026-12-15*
 
 ## Staged SQLite packages
 
 PS-1476 adds three private packages: `pstdio-records` owns the local records
 engine, `pstdio-records-sync` owns its production relay transport, and
 `pstdio-legacy-import` isolates the temporary PGlite upgrade dependency. Phase 0
-has no runtime wiring. See [ADR 0177](../../adrs/0177-local-data-on-sqlite.md) and
-[ADR 0178](../../adrs/0178-records-on-items-per-space.md). The normal package-check
+has no runtime wiring. See [ADR 0183](../../adrs/0183-local-data-on-sqlite.md) and
+[ADR 0184](../../adrs/0184-records-on-items-per-space.md). The normal package-check
 CI job discovers their build and lint scripts; test discovery will select their
 priority-labelled product tests as implementation arrives.
 

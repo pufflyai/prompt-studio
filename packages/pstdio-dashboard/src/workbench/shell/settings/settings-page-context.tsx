@@ -1,10 +1,28 @@
 import type { SettingsChanges } from "@pstdio/ui";
-import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
+import { type ComponentType, createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
-export const SettingsPageContext = createContext<{ workbench: WorkbenchCore; title: string } | null>(null);
+export interface CredentialDraft {
+  save: () => Promise<{ hasCredentials: boolean }>;
+  removeOnly: boolean;
+}
+export interface SettingsCredentialFieldsProps {
+  projectId: string;
+  extensionId: string;
+  labels: Record<string, string>;
+  disabled: boolean;
+  onDraft: (draft?: CredentialDraft) => void;
+}
+export interface SettingsHostFields {
+  renderExtensionIcon?: (extensionId: string, size: "xs" | "sm") => ReactNode;
+  credentialFields?: ComponentType<SettingsCredentialFieldsProps>;
+}
+export const SettingsPageContext = createContext<
+  ({ workbench: WorkbenchCore; title: string } & SettingsHostFields) | null
+>(null);
 export const SettingsHeaderContext = createContext<{ actions: HTMLElement | null; description: HTMLElement | null }>({
   actions: null,
   description: null,
@@ -41,7 +59,7 @@ export const useSettingsChanges = (changes: SettingsChanges | undefined) => {
         return latest.current?.disabled;
       },
       save: async () => {
-        if (latest.current?.disabled) throw new Error("Correct the invalid settings before saving.");
+        if (latest.current?.disabled) throw new Error(workbenchText("correctInvalidSettings"));
         await latest.current?.onSave();
       },
       reset: async () => {

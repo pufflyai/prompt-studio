@@ -119,7 +119,7 @@ export const terminalPlacement = definePlacement({
   addableIn: ["main", "secondary", "side"],
   mountStrategy: "keep-mounted",
   hiddenByDefault: true,
-  tab: { query: (_ctx, { renderer }) => ({ label: renderer.resource?.label ?? "Terminal" }) },
+  tab: { query: (_ctx, { renderer }) => ({ label: renderer.resource?.label ?? l10n("terminal.title", "Terminal") }) },
   item: {
     kind: "binding",
     binding: {

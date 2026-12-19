@@ -47,11 +47,7 @@ const deleteAllProjects = async (request: import("@playwright/test").APIRequestC
   }
 };
 
-const verifyMovableSidePanel = async (
-  page: import("@playwright/test").Page,
-  projectId: string,
-  info: import("@playwright/test").TestInfo,
-) => {
+const verifyMovableSidePanel = async (page: import("@playwright/test").Page, projectId: string) => {
   await bypassOnboarding(page, projectId);
   await page.goto(`/projects/${projectId}`);
   await expect(homePage(page)).toBeVisible();
@@ -115,7 +111,6 @@ const verifyMovableSidePanel = async (
   await page.mouse.down();
   await page.mouse.move(40, bounds.y + bounds.height / 2, { steps: 8 });
   await expect(page.locator('[data-side-panel-drop-slot="left"]')).toHaveAttribute("data-drop-active", "true");
-  await page.screenshot({ path: info.outputPath("bubble-drop-targets.png") });
   await page.mouse.up();
   await expect(targets).toHaveCount(0);
   await expect.poll(() => centerX(bubble)).toBeLessThan(viewport.width / 3);
@@ -140,7 +135,6 @@ const verifyMovableSidePanel = async (
   expect(leftMarker.x).toBeCloseTo(bottomGap, 0);
   expect(rightMarker.x + rightMarker.width).toBeCloseTo(viewport.width - bottomGap, 0);
   expect(leftMarker.y + leftMarker.height).toBeCloseTo(panelBounds.y + panelBounds.height, 0);
-  await page.screenshot({ path: info.outputPath("panel-drop-targets.png") });
   await page.mouse.move(viewport.width - 40, header.y + header.height / 2, { steps: 8 });
   await expect(targets).toHaveCount(3);
   await expect(page.locator('[data-side-panel-drop-slot="right"]')).toHaveAttribute("data-drop-active", "true");
@@ -227,17 +221,17 @@ test.describe("Session bubble workspace selection", () => {
   });
 
   // Critical risk: both launchers must move visually, including over a live Side iframe.
-  test("moves the bubble and floating panel to the chosen position", async ({ page, request }, info) => {
+  test("moves the bubble and floating panel to the chosen position", async ({ page, request }) => {
     projectId = (await createProjectViaApi(request, "Movable Side Panel")).id;
-    await verifyMovableSidePanel(page, projectId, info);
+    await verifyMovableSidePanel(page, projectId);
   });
 
-  test("freely moves and resizes the floating panel without losing its content", async ({ page, request }, info) => {
+  test("freely moves and resizes the floating panel without losing its content", async ({ page, request }) => {
     projectId = (await createProjectViaApi(request, "Free floating Side Panel")).id;
     await bypassOnboarding(page, projectId);
     await page.goto(`/projects/${projectId}`);
     await expect(homePage(page)).toBeVisible();
-    await verifyFreeFloatingSidePanel(page, info);
+    await verifyFreeFloatingSidePanel(page);
   });
 
   // Critical risk: choosing a default must work with existing tabs and preserve their drafts.
@@ -254,7 +248,7 @@ test.describe("Session bubble workspace selection", () => {
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
     await expect(page.getByText("Default Side Panel", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Default (New session)", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Default (New session)", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Tickets", exact: true }).click();
     await page.keyboard.press("Escape");
     await bubble.click();
@@ -263,7 +257,7 @@ test.describe("Session bubble workspace selection", () => {
     await side.getByRole("button", { name: "Close Side Panel", exact: true }).click();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Tickets", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Tickets", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Default (New session)", exact: true }).click();
     await page.keyboard.press("Escape");
     await bubble.click();
@@ -293,7 +287,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.getByTestId("workbench-side-panel-floating")).toBeHidden();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Default (New session)", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Default (New session)", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Side Panel", exact: true }).click();
     await page.keyboard.press("Escape");
     await page.reload();
@@ -313,7 +307,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.locator("[data-side-panel-bubble-alignment]")).toHaveCount(0);
     await page.locator("label").filter({ has: toggle }).click();
     await expect(toggle).toBeChecked();
-    await page.getByRole("button", { name: "Side Panel", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Side Panel", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "New session", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(bubble).toBeVisible();
@@ -339,7 +333,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Unavailable panel", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Unavailable panel", exact: true }).click();
     await expect(page.getByRole("menuitemradio", { name: "Default (New session)", exact: true })).toHaveCount(0);
     await expect(page.getByRole("menuitemradio", { name: "New session", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");

@@ -1,17 +1,16 @@
 {
   "name": "planning",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "displayName": "Planning",
-  "description": "Plan projects, take notes and review agent reports.",
+  "description": "Plan projects and take notes.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.6"
+    "pstdio": "^0.6.6 || ^0.7.0"
   },
   "extensionPack": [
     "pstdio.planner",
     "pstdio.notes",
-    "pstdio.reports",
     "pstdio.base-themes"
   ],
   "private": true,

@@ -18,9 +18,9 @@ The host does not invent a local path for a remote workspace. Local file and ter
 
 ## Cloud test execution
 
-Cloud Workspaces owns repository uploads, execution, result collection, and cleanup. The [source upload](../../../extensions/cloud-workspaces/src/testing/source.ts) includes the candidate and selected comparison-base Git histories. Clean committed snapshots retain their original HEAD; working-tree edits become a child commit in the runner. Host Git configuration, templates, hooks and credentials stay on the host.
+Cloud Control owns repository uploads, execution, result collection, and cleanup. The [source upload](../../../extensions/cloud-control/src/testing/source.ts) includes the candidate and selected comparison-base Git histories. Clean committed snapshots retain their original HEAD; working-tree edits become a child commit in the runner. Host Git configuration, templates, hooks and credentials stay on the host.
 
-Equipped test templates use an extended runtime image with Docker CLI, Compose, Buildx and the pinned Node runtime. An [operator-owned admission service](../../../extensions/cloud-workspaces/operator/docker-admission.ts) adds a dedicated Docker daemon to each approved test Pod and places it on a separate trusted worker pool. The runner and daemon share the same workspace path for bind mounts. Image-evidence probes receive matching scheduling without Docker privileges. The image and admission policy belong to the Cloud Workspaces deployment.
+Equipped test templates use an extended runtime image with Docker CLI, Compose, Buildx and the pinned Node runtime. An [operator-owned admission service](../../../extensions/cloud-control/operator/docker-admission.ts) adds a dedicated Docker daemon to each approved test Pod and places it on a separate trusted worker pool. The runner and daemon share the same workspace path for bind mounts. Image-evidence probes receive matching scheduling without Docker privileges. The image and admission policy belong to the Cloud Workspaces deployment.
 
 The [testing guidance](../../guidance/0005-testing.md#cloud-execution) owns the policy for choosing cloud execution, required coverage and local fallback. The [cloud test workspace guide](../../guides/development/0024-cloud-test-workspaces.md) describes operator setup and qualification.
 
@@ -42,7 +42,7 @@ configuration's origin or the sole saved shared sign-in for that contribution.
 
 The default desktop implementation uses the temporary file store documented in [ADR 0034](../../adrs/0034-temporary-file-connection-secret-store.md). Hosted deployments should inject their deployment secret provider through the same interface.
 
-The gated [SQLite design](../../adrs/0177-local-data-on-sqlite.md) adds an OS keychain provider using
+The gated [SQLite design](../../adrs/0183-local-data-on-sqlite.md) adds an OS keychain provider using
 [Bun.secrets](https://bun.sh/docs/runtime/secrets). It probes write/read/delete before selection and
 uses mode-0600 files when the keychain is unavailable or the runtime is unsigned. The connections
 view reports file mode. An injected signed-runtime identity or explicit `PSTDIO_SECRET_STORE=keychain`

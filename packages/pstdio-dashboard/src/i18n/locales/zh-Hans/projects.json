@@ -1,44 +1,44 @@
 {
   "confirmDeletePrivateData": "要从此设备删除此项目的所有私有数据吗？",
+  "opening": {
+    "title": "正在打开 {{name}}",
+    "preparing": "正在准备项目文件…",
+    "downloading": "正在等待项目内容…",
+    "failed": "无法打开此项目",
+    "retry": "重试",
+    "back": "项目",
+    "downloadFailed": "部分项目内容下载失败。请重试以继续。",
+    "offline": "请连接网络以首次下载此项目。"
+  },
   "loading": "加载项目中...",
   "chatInput": {
     "agent": {
-      "selectLabel": "选择 Harness",
-      "unknown": "没有可用的 Harness",
-      "loading": "正在加载 Harness..."
+      "selectLabel": "选择智能体运行器",
+      "unknown": "没有可用的智能体运行器",
+      "loading": "正在加载智能体运行器…"
     },
     "model": {
       "selectLabel": "选择模型",
+      "searchPlaceholder": "搜索模型…",
       "none": "无模型",
       "noneAvailable": "暂无可用模型",
       "loading": "加载模型中..."
     }
   },
   "projectSettings": {
-    "machineTokens": {
-      "title": "机器令牌",
-      "description": "为此项目中的指定自动化命令签发有过期时间的凭据。",
-      "issuedTitle": "立即复制此令牌",
-      "issuedDescription": "原始令牌只显示一次，之后无法恢复。",
-      "copy": "复制",
-      "issueTitle": "签发令牌",
-      "name": "所有者和用途",
-      "scopes": "允许的命令 ID",
-      "scopesHint": "每行输入一个已启用自动化的确切命令 ID。",
-      "expiry": "有效天数",
-      "issue": "签发令牌",
-      "issueFailed": "无法签发机器令牌",
-      "activeTitle": "有效令牌",
-      "empty": "没有有效的机器令牌。",
-      "expires": "到期时间：{{date}}",
-      "revoke": "撤销"
-    },
     "extensionsPanel": {
       "empty": "此项目未安装任何扩展。",
       "loadError": "加载扩展失败。",
       "title": "扩展",
       "searchPlaceholder": "搜索扩展…",
       "installedGroup": "已安装",
+      "marketplace": {
+        "group": "可安装 · {{count}}",
+        "allInstalled": "所有可用扩展均已安装。",
+        "install": "安装",
+        "installSucceeded": "已安装 {{name}}",
+        "installFailed": "扩展安装失败"
+      },
       "noSearchResults": "没有与\"{{query}}\"匹配的扩展。",
       "noDescription": "未提供描述。",
       "scope": {
@@ -65,7 +65,8 @@
         "waiting": "等待升级",
         "action": "升级",
         "current": "扩展已是最新",
-        "failed": "扩展升级失败"
+        "failed": "扩展升级失败",
+        "chooseVersion": "选择版本"
       },
       "upgradeAll": {
         "action": "全部升级",
@@ -87,28 +88,40 @@
         "failed": "本地更改被拒绝"
       },
       "dropZone": {
-        "title": "将扩展文件夹拖放到此处",
-        "hint": "主机将按扩展声明的范围安装。",
+        "title": "将扩展文件夹拖放到此处进行安装",
         "uploading": "正在添加 {{name}}…",
         "failed": "无法添加扩展文件夹",
-        "notFolder": "请拖放文件夹，而不是文件。"
+        "notFolder": "请拖放文件夹，而不是文件。",
+        "choose": "选择文件夹",
+        "chooseTitle": "选择扩展文件夹",
+        "install": "安装",
+        "choiceTitle": "添加 {{name}}"
+      },
+      "linkFolder": {
+        "linking": "正在链接 {{name}}…",
+        "failed": "无法链接共享文件夹",
+        "badge": "共享文件夹",
+        "select": "链接文件夹",
+        "tooltip": "持续跟随此文件夹（例如 OneDrive 中的文件夹），并将其更改作为更新提供。"
       },
       "automations": {
         "title": "自动化",
-        "toggleAriaLabel": "切换自动化 {{name}}",
-        "listStatus": "{{count}} 个自动化中已启用 {{enabled}} 个",
         "cron": "cron {{cron}}",
-        "stateOn": "开",
-        "stateOff": "关"
+        "everyMinute": "每分钟",
+        "everyHour": "每小时",
+        "dailyAt": "每天 {{time}}",
+        "empty": "暂无定时自动化任务",
+        "emptyHint": "已启用的扩展所提供的定时任务会显示在这里。",
+        "loadFailed": "无法加载自动化任务"
       },
       "connections": {
         "title": "连接",
         "description": "将此扩展连接到远程服务。凭据保留在 Prompt Studio 主机中。",
         "fileSecretStorage": "由于此运行环境无法使用钥匙串，密钥将存储在此设备的文件中。",
         "globalScope": "在此设备上的所有本地项目之间共享。",
-        "endpoint": "端点",
-        "apiToken": "API 令牌",
+        "endpoint": "服务地址",
         "credential": "凭据",
+        "apiToken": "API 令牌",
         "credentialUnchanged": "留空以保留当前凭据",
         "credentialRequired": "输入凭据",
         "connected": "已认证",
@@ -128,26 +141,26 @@
         "revokeSignIn": "撤销登录",
         "revokeSharedSignIn": "撤销共享登录",
         "saved": "连接已保存",
-        "actionFailed": "连接操作失败"
+        "actionFailed": "连接操作失败",
+        "oauthAuthorizationFailed": "登录未完成。请尝试重新连接。"
       },
-      "environmentAccess": {
-        "title": "环境访问",
-        "description": "来自启动 Prompt Studio 的环境中的命名值，会传递给此扩展启动的程序。允许某个名称后，此扩展即可使用其值。",
-        "notAllowed": "未允许",
-        "partlyAllowed": "已允许 {{count}}/{{total}}",
-        "allowed": "已允许",
-        "stale": "允许访问后扩展已更改。请重新允许这些名称。",
-        "allow": "允许所选项",
-        "revoke": "撤销",
-        "fileAccess": "这不会限制文件访问。扩展仍可读取和更改你的账户可访问的任何文件。",
-        "actionFailed": "未更改环境访问",
-        "loadError": "无法加载环境访问。"
+      "credentials": {
+        "title": "凭据",
+        "remove": "移除",
+        "undo": "撤销",
+        "removeLabel": "移除{{label}}",
+        "undoLabel": "撤销移除{{label}}",
+        "serverValue": "使用服务器值",
+        "pendingRemoval": "保存时移除",
+        "actionFailed": "无法保存凭据",
+        "loadError": "无法加载凭据"
       },
       "detail": {
         "back": "扩展",
         "sourcePath": "源文件夹",
+        "configure": "配置",
         "tabs": {
-          "settings": "设置",
+          "management": "管理",
           "contributions": "贡献"
         },
         "noContributions": "此扩展未声明任何贡献。",
@@ -156,7 +169,7 @@
         "deleteHint": "删除此扩展的文件并将其从项目中移除。",
         "copyCommand": "复制命令",
         "contributionKinds": {
-          "harnesses": "Harness",
+          "harnesses": "智能体运行器",
           "commands": "命令",
           "modes": "模式",
           "views": "视图",
@@ -219,14 +232,62 @@
         "enabled": "启用"
       },
       "noMatches": "没有与搜索匹配的扩展。",
-      "clearSearch": "清除搜索"
+      "clearSearch": "清除搜索",
+      "management": {
+        "required": "团队所有者要求安装此扩展。",
+        "source": "团队项目需要此来源。更新和移除由项目所有者管理。",
+        "unavailable": "请连接 Cloud 以验证扩展管理设置。"
+      }
+    },
+    "machineTokens": {
+      "title": "机器令牌",
+      "description": "为此项目中的指定自动化命令签发有过期时间的凭据。",
+      "issuedTitle": "立即复制此令牌",
+      "issuedDescription": "原始令牌只显示一次，之后无法恢复。",
+      "copy": "复制",
+      "issueTitle": "签发令牌",
+      "name": "所有者和用途",
+      "scopes": "允许的命令 ID",
+      "scopesHint": "每行输入一个已启用自动化的确切命令 ID。",
+      "expiry": "有效天数",
+      "issue": "签发令牌",
+      "issueFailed": "无法签发机器令牌",
+      "activeTitle": "有效令牌",
+      "empty": "没有有效的机器令牌。",
+      "expires": "到期时间：{{date}}",
+      "revoke": "撤销"
     }
   },
   "list": {
     "settings": "设置",
     "createProject": "创建项目",
+    "searchPlaceholder": "搜索项目…",
     "noProjectsYet": "暂无项目",
-    "noProjectsDescription": "创建您的第一个项目以开始使用。"
+    "noProjectsDescription": "创建您的第一个项目以开始使用。",
+    "noSearchResults": "没有与搜索条件匹配的项目。",
+    "noFolder": "此设备上没有项目文件夹",
+    "cloudNotOnDevice": "云端 · 尚未下载到此设备",
+    "cloudWaiting": "云端 · 等待下载",
+    "cloudReady": "云端 · 可离线使用 · 尚无文件夹",
+    "cloud": "云端",
+    "cloudNeedsAttention": "云端 · 需要处理",
+    "localPath": "{{path}} · 本地",
+    "cloudOnly": "仅在云端",
+    "cloudDeleting": "正在删除云端项目",
+    "cloudRemovalPending": "本地移除需要处理"
+  },
+  "folder": {
+    "title": "此设备上没有 {{name}} 的文件",
+    "description": "工作区和文件视图需要项目文件夹。请选择获取方式。",
+    "clone": "从 {{remote}} 克隆",
+    "clonePath": "克隆目标文件夹",
+    "browse": "浏览",
+    "existing": "使用已有项目的文件夹",
+    "existingHint": "如果已检出仓库，请选择对应的文件夹。Prompt Studio 会验证是否为同一仓库。",
+    "existingHintNoRemote": "请选择存放此项目文件的文件夹。",
+    "notNow": "暂不",
+    "cloneAndContinue": "克隆并继续",
+    "chooseFolder": "选择文件夹"
   },
   "harnessAccount": {
     "login": "登录",
@@ -239,10 +300,10 @@
     "cancel": "取消",
     "close": "关闭",
     "managed": "凭据由运行环境管理",
-    "unavailable": "此工具暂时无法设置账户。",
+    "unavailable": "此智能体运行器不支持设置账户。",
     "requiredDescription": "登录后即可发送消息。您也可以在聊天中使用 /login。",
-    "noHarnessTitle": "没有可用的代理",
-    "noHarnessDescription": "在扩展中启用代理以开始聊天。",
+    "noHarnessTitle": "没有可用的智能体运行器",
+    "noHarnessDescription": "请在“扩展”中启用智能体运行器后开始聊天。",
     "extensions": "浏览扩展",
     "noArguments": "{{command}} 不接受参数。",
     "deviceInstructions": "在登录页面输入此代码。",

@@ -37,7 +37,8 @@ The extension author must declare CLI access and connect the UI action to the co
 | `pst` | Start the API and dashboard, then open the workbench. |
 | `pst serve` | Start or reuse the local API runtime. |
 | `pst close` | Stop the background API runtime. |
-| `pst logs` | Read the local runtime log. |
+| `pst logs` | Read recent entries across rotated logs. |
+| `pst diagnostics export [--out <path>]` | Save a local diagnostics ZIP. |
 | `pst workbench context --json` | Read the workbench attached to the current agent request. Add `--at-send` for the original page and selection. |
 | `pst performance [snapshot]` | Print the desktop app's local performance snapshot as JSON, including capture history, workbench frame rate (`frameRate`) and paused extensions (`pausedExtensionIds`). See [Developer tools](../../guides/0003-developer-tools.md). |
 | `pst performance recordings <directory>` | Export saved performance JSONL files without starting monitoring. |
@@ -70,7 +71,6 @@ The context includes the project and mode, the Main page, visible panels, focus,
 Extension commands are documented with their extensions:
 
 - [Planner CLI](../../../extensions/pstdio-planner/docs/0004-cli.md)
-- [Reports CLI](../../../extensions/pstdio-reports/README.md)
 - [Extension Lab CLI](../../../.pstdio/extensions/extension-lab/README.md)
 
 ### Stream extension command output
@@ -82,4 +82,4 @@ A success outcome exits with code 0. Other outcomes exit with code 1. Ctrl+C abo
 
 Resource discussion and structured implementation/review evidence are core commands under [`pst resources activity`](0012-resource-activity.md). The owner chooses which capabilities a resource supports; sessions keep their own conversation.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-15*

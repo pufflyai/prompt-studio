@@ -2,7 +2,7 @@ import type { ExtensionLoggerApi, JsonObject, Localizable } from "pstdio-api-con
 import { createCommandRunner, type RuntimeScheduleRecord } from "pstdio-extensions";
 import { createCommandEnvironment } from "../command-environment";
 import type { ExtensionsRouteDeps } from "../deps";
-import { createExtensionLogger } from "../extension-logger";
+import { createExtensionLogger, logCommandFailure } from "../extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
 import {
   authorizeRuntimeInvocation,
@@ -82,6 +82,7 @@ export const executeScheduledCommand = async (input: {
           guardInvocation: runtimeInvocationGuard(latest),
           authorizeInvocation: authorizeRuntimeInvocation(latest),
           logger: input.extensionLogger,
+          onCommandFailure: logCommandFailure,
           createLogger: input.extensionLogger ? () => input.extensionLogger! : createExtensionLogger,
           buildEnvironment: (ids) =>
             createCommandEnvironment(deps, latest.enabledSources, {

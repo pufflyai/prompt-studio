@@ -7,7 +7,7 @@ import { mergeNavigationTreePages } from "../../registries/navigation/navigation
 import { ownerId } from "../../registries/navigation/navigation-tree-projection";
 import type { NavigationTreeRegistry, NavigationTreeSlot } from "../../registries/navigation/navigation-tree-registry";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
-import type { TreeViewSection } from "../../registries/renderers/tree-renderer-types";
+import type { TreeNode, TreeViewSection } from "../../registries/renderers/tree-renderer-types";
 import { settleReadBatch } from "../../registries/views/settle-read-batch";
 import { resolveNavigationLevels } from "./navigation-level";
 import { resourceNavigationStateScope } from "./navigation-tree-state-scope";
@@ -28,6 +28,9 @@ interface LevelNavigationHost {
   getPrimaryResource(): ResourceRef | undefined;
 }
 
+// Each level read lists its enclosing rows again. A row the enclosing level kept keeps its pinned copy, so the tree
+// skips rendering it.
+const pinnedCopies = new WeakMap<TreeNode, TreeNode>();
 const pinnedOnly = (sections: TreeViewSection[]) =>
   sections
     .filter((section) => section.nodes.length > 0)
@@ -35,9 +38,12 @@ const pinnedOnly = (sections: TreeViewSection[]) =>
       ...section,
       nextPage: undefined,
       nodes: section.nodes.map((node) => {
+        const copied = pinnedCopies.get(node);
+        if (copied) return copied;
         const pinned = { ...node, pinnedOnly: true };
         const source = getNavigationTreeNodeSource(node);
         if (source) setNavigationTreeNodeSource(pinned, source);
+        pinnedCopies.set(node, pinned);
         return pinned;
       }),
     }));

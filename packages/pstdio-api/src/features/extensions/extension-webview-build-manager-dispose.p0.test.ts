@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
+import { inspectWebviewSource } from "./extension-webview-source-inspection";
 
 // Reaching the first build starts a preparation worker and evaluates the extension twice. That took
 // 1.2 s on a loaded Windows runner, so the wait allows 5 s for the build to start.
@@ -16,7 +17,7 @@ const waitFor = async (predicate: () => boolean, message: string) => {
   throw new Error(message);
 };
 
-const writeExtension = (root: string, options: { loadStartedPath?: string } = {}) => {
+const writeExtension = (root: string) => {
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(
     join(root, "package.json"),
@@ -32,7 +33,7 @@ const writeExtension = (root: string, options: { loadStartedPath?: string } = {}
   writeFileSync(join(root, "src/main.tsx"), "console.log('webview');");
   writeFileSync(
     join(root, "extension.ts"),
-    `${options.loadStartedPath ? `await Bun.write(${JSON.stringify(options.loadStartedPath)}, "started");\nawait Bun.sleep(40);\n` : ""}export default {
+    `export default {
       views: [{
         id: "labPage",
         title: "labPage",
@@ -96,11 +97,20 @@ describe("createExtensionWebviewBuildManager dispose", () => {
   test("does not start build commands after dispose while loading the extension source", async () => {
     const root = mkdtempSync(join(tmpdir(), "pstdio-webview-load-dispose-test-"));
     const sourcePath = join(root, "extension");
-    const loadStartedPath = join(root, "load-started");
-    writeExtension(sourcePath, { loadStartedPath });
+    writeExtension(sourcePath);
+    const loading = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let runCount = 0;
+    let inspectedCleanly = false;
 
     const manager = createExtensionWebviewBuildManager({
+      inspectSource: async (path) => {
+        const source = inspectWebviewSource(path);
+        loading.resolve();
+        const [loaded] = await Promise.all([source, release.promise]);
+        inspectedCleanly = !loaded.diagnostics.some((diagnostic) => diagnostic.severity === "error");
+        return loaded;
+      },
       listInstalledSources: async () => [
         {
           updated_at: "2026-10-16T00:00:00.000Z",
@@ -126,13 +136,15 @@ describe("createExtensionWebviewBuildManager dispose", () => {
 
     try {
       const refresh = manager.ensure("installed-lab");
-      await waitFor(() => existsSync(loadStartedPath), "Timed out waiting for extension load.");
-
+      await loading.promise;
       manager.dispose();
+      release.resolve();
       await refresh;
 
+      expect(inspectedCleanly).toBe(true);
       expect(runCount).toBe(0);
     } finally {
+      release.resolve();
       manager.dispose();
       rmSync(root, { recursive: true, force: true });
     }

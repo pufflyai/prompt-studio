@@ -4,6 +4,7 @@ import { retainPreparedRevision } from "pstdio-extensions/prepared-cache";
 import { redactSensitiveText } from "pstdio-logging";
 import { extensionInstallLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
+import { hasBlockingErrors } from "./extension-diagnostics";
 import { checkFailed } from "./extension-install-errors";
 import {
   checkExtensionSource,
@@ -48,7 +49,7 @@ export const validatePreparedInstall = async (
       .filter((diagnostic) => diagnostic.severity === "error")
       .every((diagnostic) => diagnostic.code === "extension_manifest_unsupported_api_version");
   const keepForRecovery = allowUnsupportedApiVersion && unsupportedApiOnly;
-  if (check.errorCount > 0 && !keepForRecovery) throw loggedCheckFailure(check);
+  if (hasBlockingErrors(check) && !keepForRecovery) throw loggedCheckFailure(check);
 
   const loaded: LoadedExtension | null =
     compatibleSource ?? (keepForRecovery ? readExtensionSourceMetadata(installPath) : null);
@@ -96,12 +97,13 @@ const prepareFromBundle = async (candidate: InstallCandidate) => {
               installPath,
               sourceHash,
               true,
-              input.extensionApiMode ?? legacyExtensionApi,
+              input.extensionApiMode,
             ));
-      if (prepared) retainPreparedRevision(prepared);
+      if (prepared) await retainPreparedRevision(prepared, input.signal);
       return prepared;
     },
   );
+  input.signal?.throwIfAborted();
   if (!revision) throw new Error("The cached runtime bundle does not match the extension source.");
   const result = await traceSetupPhase("extension.validate_bundle", { extension: candidate.installName }, () =>
     validatePreparedInstall(installPath, extensionsRoot, false, revision, input.extensionApiMode),
@@ -135,9 +137,14 @@ export const prepareInstallCandidate = async (candidate: InstallCandidate) => {
     if (prepared) return prepared;
   }
 
-  const linkedInstalledDependencies = await traceSetupPhase("extension.prepare_dependencies", context, () =>
-    prepareInstallDependencies({ installInput: input, installPath, source, targetPath }),
-  );
+  // An in-place review validates the existing copy. Even linking dependencies here
+  // would write to the user's live folder without a rollback transaction.
+  const linkedInstalledDependencies =
+    candidate.preserveExistingSource && input.reviewedTarget
+      ? false
+      : await traceSetupPhase("extension.prepare_dependencies", context, () =>
+          prepareInstallDependencies({ installInput: input, installPath, source, targetPath }),
+        );
   input.signal?.throwIfAborted();
   const checked = await traceSetupPhase("extension.validate", context, () =>
     validatePreparedInstall(

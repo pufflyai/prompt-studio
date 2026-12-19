@@ -11,11 +11,7 @@ import { createGitRepo } from "./helpers/workspace-session-attempt";
 // Whole-case allowance includes cold project/tool preparation and owned cleanup (PS-1232).
 test.setTimeout(120_000);
 
-test("saved ticket document links survive copy, reload, history and rename", async ({
-  page,
-  request,
-  context,
-}, testInfo) => {
+test("saved ticket document links survive copy, reload, history and rename", async ({ page, request, context }) => {
   const root = createGitRepo("pstdio-ticket-links-", "Workspace README");
   const created = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: "Saved document links" }, root),
@@ -81,7 +77,6 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await page.goto(fileUrl);
     await expect(page.getByText(/Document unavailable/).first()).toBeVisible();
     await expect(page.getByText("Saved body bytes", { exact: false })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("unavailable-document.png") });
 
     mkdirSync(join(root, ".pstdio", "extension-storage", "pstdio.planner", "tickets", ticket.shorthand), {
       recursive: true,
@@ -92,6 +87,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
       "Exact unsaved draft bytes",
     );
     const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const ticketUri = `pst://extension-resource/ticket/${ticket.id}?extensionId=pstdio.planner&projectId=${project.id}`;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {
         data: {
@@ -99,13 +95,18 @@ test("saved ticket document links survive copy, reload, history and rename", asy
           workspace_id: workspace.id,
           title: "Draft and saved links",
           agent: "pstdio.workbench-fixture.harness.fake",
-          prompt: `[Draft](.pstdio/extension-storage/pstdio.planner/tickets/${ticket.shorthand}/draft.md) and [Saved](${bodyLink.href})`,
+          prompt: `[Ticket](${ticketUri}), [Draft](.pstdio/extension-storage/pstdio.planner/tickets/${ticket.shorthand}/draft.md) and [Saved](${bodyLink.href})`,
         },
       })
     ).json();
     await page.goto(
-      `/projects/${project.id}/session?resource=${encodeURIComponent(`pstdio://extension-resource/session/${session.id}`)}`,
+      `/projects/${project.id}/session?resource=${encodeURIComponent(`pst://extension-resource/session/${session.id}`)}`,
     );
+    const ticketLink = page.getByRole("button", { name: "Ticket", exact: true }).last();
+    await ticketLink.press("Enter");
+    const side = page.locator('[data-workbench-panel="side"]');
+    await expect(side.getByText("Saved body bytes", { exact: false }).first()).toBeVisible();
+    await expect(page).toHaveURL(isSessionUrl(project.id, session.id));
     await page.getByRole("link", { name: "Draft", exact: true }).last().click();
     await expect(page.locator(".monaco-editor .view-lines:visible")).toContainText(/Exact\s+unsaved\s+draft\s+bytes/);
     // Chat links preview beside the conversation, so it stays open for the next link.

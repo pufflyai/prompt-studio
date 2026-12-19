@@ -5,7 +5,6 @@ import type { CreateSessionInput, StartOrQueueResult } from "./session-scheduler
 export type { StartOrQueueResult } from "./session-scheduler-types";
 
 import { ANSWER_WITH_FILES_ERROR, hasPendingProviderQuestion, QuestionReplyRejectedError } from "./live-question-reply";
-import { assertSessionInstructionHarness, publishWithSessionInstruction } from "./session-instruction-files";
 import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
@@ -13,6 +12,7 @@ import { prepareQueuedSessionRecovery } from "./session-queue-recovery";
 import { SessionCancellationCleanupError } from "./session-request-cancellation";
 import {
   createSubmittedDispatchEntry,
+  type DispatchContext,
   type ExistingSession,
   hasCreateCapacity,
   insertAbortAwareFollowUp,
@@ -43,10 +43,9 @@ const runOnCreated = async (
   }
 };
 
-const resolveDispatchContext = async (deps: SessionsRouteDeps, input: StartExistingInput, fresh: ExistingSession) => {
+const resolveDispatchContext = (input: StartExistingInput, fresh: ExistingSession): DispatchContext => {
   const agentId = input.agentId ?? fresh.agent!;
   const switchingAgent = input.agentId != null && input.agentId !== fresh.agent;
-  if (switchingAgent) await assertSessionInstructionHarness(deps, fresh, agentId);
   const model = input.model ?? (switchingAgent ? undefined : (fresh.last_selected_model ?? undefined));
   const params = input.params ?? (switchingAgent ? undefined : (fresh.params_json ?? undefined));
   return { ...input, session: fresh, agentId, switchingAgent, model, params };
@@ -142,32 +141,26 @@ const queueCreatedSession = async (
   input: CreateSessionInput,
   cleanup: { drainAfterLock: boolean },
 ) => {
-  const create = () =>
-    deps.sessionService.createQueuedWithEntry(
-      {
-        id: input.id,
-        submission: input.submission,
-        submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
-        project_id: input.projectId,
-        title: input.title,
-        agent: input.agentId,
-        last_selected_model: input.model,
-        original_session_id: input.originalSessionId,
-        cwd: input.cwd,
-        anchors: input.anchors,
-        params_json: input.params,
-        prompt: input.prompt,
-        sender_json: input.sender,
-        attachments_json: input.attachmentRefs,
-        request_kind: "start",
-      },
-      { emitStartedHook: false },
-    );
-  const submission = input.submission;
-  const binding = submission?.instructions
-    ? { extension_id: submission.extension_id, asset: submission.instructions }
-    : undefined;
-  const queued = await publishWithSessionInstruction(deps, input.projectId, binding, create, input.signal);
+  const queued = await deps.sessionService.createQueuedWithEntry(
+    {
+      id: input.id,
+      submission: input.submission,
+      submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
+      project_id: input.projectId,
+      title: input.title,
+      agent: input.agentId,
+      last_selected_model: input.model,
+      original_session_id: input.originalSessionId,
+      cwd: input.cwd,
+      anchors: input.anchors,
+      params_json: input.params,
+      prompt: input.prompt,
+      sender_json: input.sender,
+      attachments_json: input.attachmentRefs,
+      request_kind: "start",
+    },
+    { emitStartedHook: false },
+  );
   await runOnCreated(deps, queued, input.onCreated, cleanup);
   if (!input.submission && input.signal?.aborted) {
     await deps.sessionService.cancel(queued.id);
@@ -254,7 +247,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     const fresh = await deps.sessionService.get(input.session.id);
     if (!fresh) throw new Error(`Session not found: ${input.session.id}`);
     assertObservedRun(input, fresh);
-    const context = await resolveDispatchContext(deps, input, fresh);
+    const context = resolveDispatchContext(input, fresh);
     const status = fresh.status;
 
     if (input.submission) {

@@ -52,7 +52,9 @@ export interface SchemaSettingsPanel extends SettingsPanelBase {
 }
 
 export interface ViewSettingsPanel extends SettingsPanelBase {
+  extension?: { id: string; title: string };
   kind: "view";
+  submenu?: { id: string; title: string; icon: string };
   viewId: string;
 }
 
@@ -132,7 +134,10 @@ export const createSettingsRegistry = (input: { hasView?: (viewId: string) => bo
       const snapshot = store.getState();
       if (snapshot.sections[section.id]) throw new Error(`Settings section already registered: ${section.id}`);
 
-      const record = { ...normalizeContributionMetadata(metadata), ...section } as RegisteredSettingsSection;
+      const record = Object.defineProperties(
+        normalizeContributionMetadata(metadata),
+        Object.getOwnPropertyDescriptors(section),
+      ) as RegisteredSettingsSection;
       store.setState(
         { ...snapshot, sections: { ...snapshot.sections, [section.id]: record } },
         false,
@@ -154,7 +159,10 @@ export const createSettingsRegistry = (input: { hasView?: (viewId: string) => bo
         throw new Error(`Settings panel View is not registered: ${panel.viewId}`);
       }
 
-      const record = { ...normalizeContributionMetadata(metadata), ...panel } as RegisteredSettingsPanel;
+      const record = Object.defineProperties(
+        normalizeContributionMetadata(metadata),
+        Object.getOwnPropertyDescriptors(panel),
+      ) as RegisteredSettingsPanel;
       store.setState({ ...snapshot, panels: { ...snapshot.panels, [panel.id]: record } }, false, "registerPanel");
 
       return createDisposable(() => {

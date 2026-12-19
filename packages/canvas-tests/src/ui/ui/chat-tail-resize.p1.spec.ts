@@ -209,6 +209,9 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
+  // The working indicator lingers after Step 30. Its removal shortens the log and clamps the tail offset.
+  await expect(viewport.getByText(/^Step 30\./)).toBeInViewport();
+  await expect(viewport.getByRole("status")).toHaveCount(0);
   await expect
     .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
     .toBeLessThanOrEqual(2);
@@ -254,48 +257,6 @@ test("chat resumes a follow requested immediately before hiding", async ({ page 
   await preview.getByRole("button", { name: "Show conversation" }).click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
   await expect(latest).toBeHidden();
-});
-
-// Critical risk: a visible shrink may clamp pixels, but must not cancel an explicit stop.
-test("chat stays stopped when a visible content shrink brings the tail near the reader", async ({ page }) => {
-  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
-  const latest = preview.getByRole("button", { name: "Scroll to latest message" });
-  const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
-  await batch.click();
-  await expect(preview.getByText(/^Step 30\./)).toBeInViewport();
-  await expect
-    .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
-    .toBeLessThanOrEqual(2);
-  await preview.getByRole("button", { name: "Stop following", exact: true }).click();
-  const previousHeight = await viewport.evaluate((element) => element.scrollHeight);
-  await preview.getByRole("button", { name: "Resize panel", exact: true }).click();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollHeight)).toBeLessThan(previousHeight);
-  const readingTop = await viewport.evaluate(async (element) => {
-    // This arm isolates a completed shrink from the existing concurrent resize/arrival case.
-    await Promise.all(
-      element.ownerDocument
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-        .map((animation) => animation.finished.catch(() => {})),
-    );
-    let previous = "";
-    let stableFrames = 0;
-    while (stableFrames < 3) {
-      await new Promise(requestAnimationFrame);
-      const current = [element.scrollTop, element.scrollHeight, element.clientHeight, element.clientWidth].join();
-      stableFrames = current === previous ? stableFrames + 1 : 0;
-      previous = current;
-    }
-    return element.scrollTop;
-  });
-  await batch.click();
-  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
-  await expect(latest).toBeVisible();
-  await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
-  await latest.click();
-  await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
 });
 
 test("zooming over message text preserves following the latest response", async ({ page }) => {

@@ -40,6 +40,7 @@ export type { KanbanRendererToolbarProps } from "./kanban-renderer-toolbar";
 export { KanbanRendererToolbar } from "./kanban-renderer-toolbar";
 export { ResourceListRenderer, type ResourceListRendererProps } from "./resource-list-renderer";
 export { resourceListSettings } from "./resource-list-view-model";
+export { useSwimlanePaging } from "./swimlane-paging";
 export type {
   AttributeDescriptor,
   AttributeDisplayDescriptor,

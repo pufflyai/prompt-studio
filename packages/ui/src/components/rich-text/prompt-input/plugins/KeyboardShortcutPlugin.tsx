@@ -49,7 +49,6 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
       KEY_DOWN_COMMAND,
       (event: KeyboardEvent) => {
         if (event.isComposing) return false;
-        // The editor's typeahead menu owns Enter, Tab, and arrow keys while it is open.
         if (editor.getRootElement()?.hasAttribute("aria-controls")) return handleTypeaheadKey(editor, event);
         if (handleDirectSend(event, onSubmitNow)) return true;
         if (shouldSubmitOnEnter(event)) {

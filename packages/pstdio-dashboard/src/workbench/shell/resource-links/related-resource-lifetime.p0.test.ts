@@ -227,7 +227,7 @@ test("leaving a persisted resource page removes every automatic preview from tha
     errors.mockRestore();
   }
   expect(s.workbench.pages.store.getState().activePageId).toBe("home");
-  await s.workbench.preferences.setValue("workbench.openRelatedResources", false, { scope: "user" });
+  s.setResolver(async () => []);
   s.workbench.pageLocations.navigate(s.target(s.source));
   expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
   expect(s.workbench.layout.listPanelInstances("secondary")).toEqual([]);

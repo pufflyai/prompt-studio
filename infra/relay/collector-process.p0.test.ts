@@ -4,8 +4,9 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// The parent can send SIGTERM as soon as it reads the URL. Register the handler first.
 const server =
-  'const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:()=>new Response("relay-ready")});console.log(server.url.href);process.once("SIGTERM",()=>{server.stop(true);process.exit(0)})';
+  'const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:()=>new Response("relay-ready")});process.once("SIGTERM",()=>{server.stop(true);process.exit(0)});console.log(server.url.href)';
 const exercise = async (
   enabled: boolean,
   collector: string,
@@ -114,25 +115,17 @@ test("repeated relay shutdown requests let the collector finish cleanup", async 
     await Bun.write(marker, "started");`,
     async ({ directory, stop }) => {
       const shutdownMarker = join(directory, "collector-stopped");
-      const cleanupStarted = Promise.withResolvers<void>();
-      const watcher = watch(directory, (_event, name) => {
-        if (name === "collector-stopped.starting") cleanupStarted.resolve();
-      });
-      try {
-        const exiting = stop();
-        await Promise.race([
-          cleanupStarted.promise,
-          exiting.then(() => {
-            throw new Error("Relay exited before collector cleanup started");
-          }),
-        ]);
-        const repeated = stop();
-        await Bun.write(`${shutdownMarker}.release`, "release");
-        expect(await repeated).toBe(0);
-        expect(await Bun.file(shutdownMarker).text()).toBe("stopped");
-      } finally {
-        watcher.close();
+      const cleanupStarted = Bun.file(`${shutdownMarker}.starting`);
+      const exiting = stop();
+      // The marker is the handshake. A delayed directory notification can miss the cleanup window.
+      while (!(await cleanupStarted.exists())) {
+        const exitCode = await Promise.race([exiting, Bun.sleep(5)]);
+        if (exitCode !== undefined) throw new Error("Relay exited before collector cleanup started");
       }
+      const repeated = stop();
+      await Bun.write(`${shutdownMarker}.release`, "release");
+      expect(await repeated).toBe(0);
+      expect(await Bun.file(shutdownMarker).text()).toBe("stopped");
     },
   );
 });
@@ -151,8 +144,8 @@ test("collector cleanup remains bounded while the relay waits to shut down", asy
       if (new URL(request.url).pathname === "/finish") setTimeout(() => { server.stop(true); process.exit(0); }, 0);
       return new Response("relay-ready");
     }});
-    console.log(server.url.href);
     process.on("SIGTERM", () => {});
+    console.log(server.url.href);
     setTimeout(() => { server.stop(true); process.exit(0); }, 5000);
   `;
   await exercise(

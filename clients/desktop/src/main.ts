@@ -5,6 +5,8 @@ import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
 import { runWindowsInstallerEvent, windowsInstallerEvent } from "./cli/windows-installer";
 import { formatDesktopDiagnostics } from "./diagnostics/diagnostics";
+import { exportDiagnostics, exportFromMenu } from "./diagnostics/export";
+import { observeDesktopFailures } from "./diagnostics/failures";
 import { workbenchErrorDetails } from "./diagnostics/workbench-error";
 import { registerDesktopIpc } from "./ipc/register-desktop-ipc";
 import { createDeviceFileSaver } from "./ipc/save-device-file";
@@ -20,6 +22,7 @@ import { recoveryError } from "./lifecycle/recovery-error";
 import { createRecoveryPresentation } from "./lifecycle/recovery-presentation";
 import { createRuntimeRecovery } from "./lifecycle/runtime-recovery";
 import { startWorkbench } from "./lifecycle/start-workbench";
+import { nativeNotificationOptions } from "./notifications/native";
 import { createDesktopPerformanceMonitor } from "./performance/create-desktop-performance-monitor";
 import { createApplicationMenuTemplate, setApplicationCommandsEnabled } from "./release/application-menu";
 import { createDesktopUpdates } from "./release/desktop-updates";
@@ -29,10 +32,12 @@ import { focusPrimaryWindow } from "./security/apply-window-security";
 import { DesktopAdditionalWindows } from "./windows/additional-windows";
 import { DesktopProjectTabsStore } from "./windows/desktop-project-tabs-store";
 import { LIFECYCLE_SCHEME } from "./windows/lifecycle-protocol";
+import { connectResourceLinks } from "./windows/resource-links";
 import { DesktopWindowController, type WorkbenchLoadFailure } from "./windows/window-controller";
 import { DesktopWorkbenchStateStore } from "./windows/workbench-state-store";
 
 const logger = createLogger({ component: "desktop", level: "info", service: "pstdio-desktop", sync: true });
+observeDesktopFailures(logger);
 const descriptorPath = resolvePstdioRuntimeDescriptorPath();
 const externalRuntime = process.env.PSTDIO_DESKTOP_EXTERNAL_RUNTIME === "1";
 const projectTabs = new DesktopProjectTabsStore(join(app.getPath("userData"), "project-tabs.json"));
@@ -67,10 +72,7 @@ const performanceMonitor = createDesktopPerformanceMonitor({
     };
   },
   logEndpointFailure: (error) => {
-    logger.warn(
-      { event: "desktop.performance.endpoint.failed", message: String(error) },
-      "Performance endpoint failed",
-    );
+    logger.warn({ event: "desktop.performance.endpoint.failed", err: error }, "Performance endpoint failed");
   },
 });
 const desktopUpdates = createDesktopUpdates(logger, () => windowController?.notifyUpdate());
@@ -99,7 +101,7 @@ const runtimeManager = new DesktopRuntimeManager({
     if (quitFlow.isQuitting()) return;
     setState({ kind: "closing" });
     void windowController?.showLifecycle().catch((error) => {
-      logger.warn({ event: "desktop.closing.unavailable", message: String(error) }, "Closing interface unavailable");
+      logger.warn({ event: "desktop.closing.unavailable", err: error }, "Closing interface unavailable");
     });
     void runtimeManager.waitForExit().then(() => quitFlow.finishQuit());
   },
@@ -135,8 +137,7 @@ const quitFlow = createQuitFlow({
   },
   recoveryError,
   logError: (error) => {
-    const message = error instanceof Error ? error.message : String(error);
-    logger.error({ event: "desktop.quit.failed", message }, "Desktop quit failed");
+    logger.error({ event: "desktop.quit.failed", err: error }, "Desktop quit failed");
   },
 });
 
@@ -173,10 +174,7 @@ const runtimeRecovery = createRuntimeRecovery({
   },
   showFailure: async (error) => {
     if (quitFlow.isQuitting() || state.kind === "closing" || state.kind === "detached") return;
-    logger.error(
-      { event: "desktop.runtime.start.failed", message: recoveryError(error).message },
-      "Runtime start failed",
-    );
+    logger.error({ event: "desktop.runtime.start.failed", err: error }, "Runtime start failed");
     setState({ kind: "recovery", error: recoveryError(error) });
     await presentRecovery(recoveryError(error));
   },
@@ -191,14 +189,14 @@ const showWorkbenchRecovery = (failure: WorkbenchLoadFailure) => {
     actions: ["retry", "open_logs", "quit"],
   };
   setState({ kind: "recovery", error });
-  void presentRecovery(error).catch(() => {
-    logger.error({ event: "desktop.workbench.recovery.failed" }, "Could not show workbench recovery");
+  void presentRecovery(error).catch((err) => {
+    logger.error({ event: "desktop.workbench.recovery.failed", err }, "Could not show workbench recovery");
   });
 };
 
-const bootstrap = async () => {
+const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
   const cliSetup = createMacOSCliSetup((error) => {
-    logger.error({ event: "desktop.cli.install.failed", message: error.message }, "CLI setup failed");
+    logger.error({ event: "desktop.cli.install.failed", err: error }, "CLI setup failed");
   });
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -214,6 +212,7 @@ const bootstrap = async () => {
           controller?.executeCommand(commandId);
         },
         cliSetup?.install,
+        exportFromMenu(logger),
       ),
     ),
   );
@@ -229,8 +228,18 @@ const bootstrap = async () => {
     void quitFlow.requestQuit();
   });
   registerDesktopIpc({
+    notificationOptions: nativeNotificationOptions(() => runtimeManager.runtime?.descriptor),
     saveFile: (controller, input) =>
       createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
+    chooseFolder: async (controller, input) => {
+      const labels = (input ?? {}) as { title?: unknown; buttonLabel?: unknown };
+      const result = await dialog.showOpenDialog(controller.window, {
+        properties: ["openDirectory"],
+        title: typeof labels.title === "string" ? labels.title : undefined,
+        buttonLabel: typeof labels.buttonLabel === "string" ? labels.buttonLabel : undefined,
+      });
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
     ipcMain,
     windows: workbenchWindows,
     appInfo: () => ({ platform: process.platform, version: app.getVersion() }),
@@ -243,6 +252,7 @@ const bootstrap = async () => {
     retryRuntime: () => (quitFlow.isQuitting() ? Promise.resolve() : runtimeRecovery.start()),
     openLogs: () => shell.showItemInFolder(resolveDefaultLogPath()),
     revealInFinder: (path) => shell.showItemInFolder(path),
+    exportDiagnostics,
     copyDiagnostics: () => {
       const runtime = runtimeManager.lastDescriptor;
       clipboard.writeText(
@@ -286,11 +296,12 @@ const bootstrap = async () => {
       }
       await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
     },
+    takeResourceLink: links.take,
     takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
     confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
     setWorkbenchItem: (key, value, changedProperty) => {
       const current = workbenchState.setItem(key, value, changedProperty);
-      if (changedProperty !== undefined) {
+      if (changedProperty !== undefined || key === "pstdio.locale") {
         for (const window of [windowController, ...additionalWindows.list()]) {
           window?.notifyWorkbenchItemChanged(key, current);
         }
@@ -330,10 +341,10 @@ const bootstrap = async () => {
 
 const installerEvent = app.isPackaged ? windowsInstallerEvent(process.platform, process.argv) : null;
 if (installerEvent) {
-  void runWindowsInstallerEvent(installerEvent, process.execPath, process.resourcesPath).then(
+  void runWindowsInstallerEvent(installerEvent, process.execPath, process.resourcesPath, app).then(
     () => app.exit(0),
     (error) => {
-      logger.error({ event: "desktop.install.failed", message: String(error) }, "Desktop installation failed");
+      logger.error({ event: "desktop.install.failed", err: error }, "Desktop installation failed");
       app.exit(1);
     },
   );
@@ -341,7 +352,7 @@ if (installerEvent) {
   app.quit();
 } else {
   if (process.platform === "win32") app.setAppUserModelId("com.squirrel.PromptStudio.PromptStudio");
-  app.on("second-instance", () => focusPrimaryWindow(windowController?.window ?? null));
+  const links = connectResourceLinks(app, process.argv, () => windowController, additionalWindows.forProject);
   // Closing the window flushes the renderer's last layout writes after finishQuit.
   app.on("will-quit", () => workbenchState.flush());
   app.on("before-quit", (event) => {
@@ -350,5 +361,5 @@ if (installerEvent) {
     void quitFlow.requestQuit();
   });
   app.on("activate", () => focusPrimaryWindow(windowController?.window ?? null));
-  void app.whenReady().then(bootstrap);
+  void app.whenReady().then(() => bootstrap(links));
 }

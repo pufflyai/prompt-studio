@@ -292,7 +292,7 @@ describe("project work teardown", () => {
       await finish.promise;
       joined = true;
     });
-    const files = appHandle.deps.sessionInstructionFiles;
+    const files = appHandle.deps.assetTransferService;
     const original = files.withProjectRemoval;
     files.withProjectRemoval = (...args) => {
       expect(joined).toBe(true);

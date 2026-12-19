@@ -5,8 +5,8 @@ import type {
   StoragePredicate,
   StorageRecordQuery,
 } from "@pstdio/sdk/extensions";
-import { readPlanMetadata } from "../timeline/commands/placement-store";
-import { addDays } from "../timeline/model/days";
+import { addDays } from "../milestones/days";
+import { storedMilestones } from "../milestones/store";
 import { answeredReviewRequest, ticketHasPendingReview } from "./review-query-indexes";
 import { independentBlocker } from "./ticket-independent-blocker";
 import type { WorkflowStatusSelections } from "./workflow-statuses";
@@ -30,28 +30,21 @@ export const activeMilestoneValue = (values: Record<string, JsonValue>, fallback
   };
 };
 
-export const ticketViewState = async (
-  storage: ExtensionStorageApi,
-  workflow: WorkflowStatusSelections,
-  deadlineId?: string | null,
-) => {
-  const metadata = await readPlanMetadata(storage);
+export const ticketViewState = async (storage: ExtensionStorageApi, workflow: WorkflowStatusSelections) => {
+  const metadata = await storedMilestones(storage);
   const done: StoragePredicate = { field: "statusId", op: "in", value: workflow.completedStatusIds };
   const unfinished: StoragePredicate = { all: [activeTicket, { not: done }] };
   const today = new Intl.DateTimeFormat("en-CA").format(new Date());
-  const progress =
-    metadata.deadlines.length && deadlineId !== null
-      ? await storage.records.aggregate({
-          index: "ticket-view",
-          where: deadlineId
-            ? { all: [activeTicket, { field: "deadlineId", op: "eq", value: deadlineId }] }
-            : activeTicket,
-          groupBy: "deadlineId",
-          groupLimit: 500,
-          computed: { completedMilestoneTicket: { type: "number", cases: [{ when: done, value: 1 }], otherwise: 0 } },
-          metrics: { done: { operation: "sum", field: "completedMilestoneTicket" } },
-        })
-      : undefined;
+  const progress = metadata.deadlines.length
+    ? await storage.records.aggregate({
+        index: "ticket-view",
+        where: activeTicket,
+        groupBy: "deadlineId",
+        groupLimit: 500,
+        computed: { completedMilestoneTicket: { type: "number", cases: [{ when: done, value: 1 }], otherwise: 0 } },
+        metrics: { done: { operation: "sum", field: "completedMilestoneTicket" } },
+      })
+    : undefined;
   const counts = new Map(progress?.groups.map(({ value, count }) => [String(value), count]));
   const doneCounts = new Map(progress?.groups.map(({ value, metrics }) => [String(value), metrics?.done ?? 0]));
   const dates = Object.fromEntries(metadata.deadlines.map((deadline) => [deadline.id, deadline.date]));
@@ -83,47 +76,6 @@ export const ticketViewState = async (
       on: [{ sourceField: "id", relatedField: "ticketId" }],
       where: answeredReviewRequest,
     },
-  };
-  const waiting = relatedUnfinished();
-  const blocked: StoragePredicate = {
-    all: [
-      unfinished,
-      { not: waiting },
-      { not: ticketHasPendingReview },
-      { any: [{ field: "statusId", op: "in", value: workflow.blockedStatusIds }, independentBlocker] },
-    ],
-  };
-  const atRisk: StoragePredicate = {
-    all: [
-      unfinished,
-      {
-        any: [
-          ticketHasPendingReview,
-          waiting,
-          { field: "statusId", op: "in", value: workflow.blockedStatusIds },
-          independentBlocker,
-        ],
-      },
-    ],
-  };
-  const ranks = Object.fromEntries(metadata.deadlines.map(({ id }, rank) => [id, rank]));
-  const rank = (up = 0): StorageExpression => {
-    if (!metadata.deadlines.length) return { literal: 0 };
-    const found: StorageExpression = { get: { literal: ranks }, key: { field: "deadlineId", up } };
-    return { op: "if", args: [{ op: "missing", args: [found] }, { literal: metadata.deadlines.length }, found] };
-  };
-  const laterPosition: StorageExpression = {
-    op: "or",
-    args: [
-      { op: "gt", args: [{ field: "planPosition" }, { field: "planPosition", up: 1 }] },
-      {
-        op: "and",
-        args: [
-          { op: "missing", args: [{ field: "planPosition" }] },
-          { op: "not", args: [{ op: "missing", args: [{ field: "planPosition", up: 1 }] }] },
-        ],
-      },
-    ],
   };
   const computed: NonNullable<StorageRecordQuery["computed"]> = {
     archiveState: {
@@ -185,62 +137,7 @@ export const ticketViewState = async (
       ],
       otherwise: "",
     },
-    deadlineRank: { type: "number", expression: rank() },
   };
   computed.milestoneDate = { type: "string", expression: activeMilestoneValue(dates, null) };
-  computed.independentBlockedReason = {
-    type: "boolean",
-    cases: [{ when: independentBlocker, value: true }],
-    otherwise: false,
-  };
-  computed.hasUnmetDependency = { type: "boolean", cases: [{ when: waiting, value: true }], otherwise: false };
-  computed.hasUnfinishedDependent = {
-    type: "boolean",
-    cases: [{ when: relatedUnfinished(true), value: true }],
-    otherwise: false,
-  };
-  computed.hasLaterDependency = {
-    type: "boolean",
-    cases: [
-      {
-        when: {
-          exists: {
-            index: "ticket-view",
-            on: [{ sourceField: "dependsOn", relatedField: "id", op: "contains" }],
-            where: {
-              all: [
-                unfinished,
-                {
-                  test: metadata.deadlines.length
-                    ? {
-                        op: "or",
-                        args: [
-                          { op: "gt", args: [rank(), rank(1)] },
-                          { op: "and", args: [{ op: "eq", args: [rank(), rank(1)] }, laterPosition] },
-                        ],
-                      }
-                    : laterPosition,
-                },
-              ],
-            },
-          },
-        },
-        value: true,
-      },
-    ],
-    otherwise: false,
-  };
-  const conditions = {
-    done,
-    blocked,
-    atRisk,
-    needsReview: { all: [unfinished, ticketHasPendingReview] } satisfies StoragePredicate,
-  };
-  const predicates = Object.fromEntries(
-    Object.entries(conditions).map(([name, when]) => {
-      computed[`flag:${name}`] = { type: "boolean", cases: [{ when, value: true }], otherwise: false };
-      return [name, { field: `flag:${name}`, op: "eq", value: true } satisfies StoragePredicate];
-    }),
-  ) as Record<keyof typeof conditions, StoragePredicate>;
-  return { computed, metadata, today, conditions, predicates: { ...predicates, unfinished, waiting } };
+  return { computed, metadata, today };
 };

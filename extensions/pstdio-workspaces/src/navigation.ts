@@ -46,7 +46,8 @@ export const openFiles = defineCommand({
       ctx.navigation.open({ kind: "command", target: { command: workbenchCommands.chooseProjectFolder } });
       return;
     }
-    ctx.navigation.open(workspaceTarget(workspace, ctx.project.id));
+    const target = workspaceTarget(workspace, ctx.project.id);
+    ctx.navigation.open(target.page === workspacePages.folder ? { ...target, page: workspacePages.files } : target);
   },
 });
 export const openSession = defineCommand({

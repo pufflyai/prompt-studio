@@ -54,6 +54,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
   "navigation.open",
   "page.params.update",
   "placement.close",
+  "placement.setUnsavedChanges",
   "notification.show",
   "notification.action",
   "notification.resolve",
@@ -78,7 +79,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
 
 // Capabilities that must be declared with a scope suffix (`name:scope`). Each
 // declaration grants one scope; a bare declaration is invalid.
-export const WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES = ["artifacts.read"] as const;
+export const WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES = ["artifacts.read", "commands.discover"] as const;
 
 // Runtime plumbing the guest invokes on its own (e.g. keyboard forwarding). Enabled
 // wherever the host implements them, with no manifest declaration required.
@@ -129,16 +130,21 @@ export interface WebviewNotificationShowParams {
   message?: string;
 }
 
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export type WebviewNotificationActionParams = Omit<CreateNotificationInput, "projectId">;
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export interface WebviewNotificationResolveParams {
   id?: string;
   dedupeKey?: string;
   status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
 }
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export type WebviewNotificationDismissParams = Pick<WebviewNotificationResolveParams, "id" | "dedupeKey">;
+
+/** Report whether the calling editor has edits that have not reached its own storage. */
+export interface WebviewPlacementSetUnsavedChangesParams {
+  unsaved: boolean;
+}
 
 export interface WebviewPageParamsUpdateParams {
   /** Merge overrides into the active page. Null resets a name to its declared default. */
@@ -182,6 +188,22 @@ export type WebviewArtifactsReadParams =
   | { op: "list"; mount: string; prefix?: string }
   | { op: "readText"; mount: string; path: string }
   | { op: "imageUrl"; mount: string; path: string };
+
+export interface WebviewCommandsDiscoverParams {
+  /** Runtime contract id from `contractRefId`; it must match a declared `commands.discover:<id>` scope. */
+  contractId: string;
+}
+
+/** A discovered command, with its title and extension name in the user's language. */
+export interface WebviewCommandImplementation {
+  /** Pass it as `commandId` to `commands.execute`. */
+  commandId: string;
+  command: { extensionId: string; kind: "command"; id: string };
+  extensionId: string;
+  extensionName: string;
+  title: string;
+  description?: string;
+}
 
 export interface WebviewArtifactFile {
   path: string;
@@ -266,12 +288,13 @@ export interface WebviewHostCapabilityParams {
   "page.params.update": WebviewPageParamsUpdateParams;
   "navigation.open": WebviewNavigationOpenParams;
   "placement.close": Record<string, never>;
+  "placement.setUnsavedChanges": WebviewPlacementSetUnsavedChangesParams;
   "notification.show": CommandNotice | WebviewNotificationShowParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": WebviewNotificationActionParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.resolve": WebviewNotificationResolveParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.dismiss": WebviewNotificationDismissParams;
   "preferences.get":
     | WebviewPreferencesGetParams
@@ -291,6 +314,7 @@ export interface WebviewHostCapabilityParams {
   /** @deprecated Use extension commands and owned storage. */
   "files.delete": WebviewFilesDeleteParams;
   "artifacts.read": WebviewArtifactsReadParams;
+  "commands.discover": WebviewCommandsDiscoverParams;
   "account.read": WebviewAccountReadParams;
   "account.manage": WebviewAccountManageParams;
   "host.dispatchKeyboardEvent": WebviewKeyboardEventParams;
@@ -317,12 +341,13 @@ export interface WebviewHostCapabilityResults {
   "page.params.update": { location: PageLocation };
   "navigation.open": void;
   "placement.close": void;
+  "placement.setUnsavedChanges": void;
   "notification.show": void;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": Notification;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.resolve": Notification | { resolved: number; notifications: Notification[] };
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.dismiss": Notification | { resolved: number; notifications: Notification[] };
   "preferences.get": WebviewPreferencesSetParams["value"] | WebviewCommandQuerySnapshot | undefined;
   "preferences.set": { name: string; value: WebviewPreferencesSetParams["value"] };
@@ -341,6 +366,7 @@ export interface WebviewHostCapabilityResults {
   /** @deprecated Use extension commands and owned storage. */
   "files.delete": void;
   "artifacts.read": WebviewArtifactFile[] | string;
+  "commands.discover": WebviewCommandImplementation[];
   "account.read":
     | WebviewAccountResult<Exclude<WebviewAccountReadParams, { op: "query" }>>
     | WebviewCommandQuerySnapshot

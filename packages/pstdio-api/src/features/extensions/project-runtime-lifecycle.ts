@@ -31,6 +31,7 @@ export const createRuntimeCatalogLifecycle = (input: {
       await Promise.all([...input.states.values()].map((state) => state.executions.pauseInstallation()));
       await Promise.allSettled([...input.states.values()].map((state) => state.loading));
       await Promise.allSettled([...jobs]);
+      for (const state of input.states.values()) state.executions.replaceBackends();
       input.closeSubscriptions();
     })();
     return closing;

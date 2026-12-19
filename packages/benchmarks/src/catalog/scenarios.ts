@@ -65,7 +65,7 @@ export const scenarios = [
   },
   {
     id: "B4",
-    workloadVersion: 2,
+    workloadVersion: 3,
     label: "Work during agent streaming",
     platforms: primary,
     file: "packages/e2e/src/perf/critical/streaming-work.p3.bench.ts",
@@ -112,7 +112,7 @@ export const scenarios = [
   },
   {
     id: "B5",
-    workloadVersion: 2,
+    workloadVersion: 3,
     memoryMetrics: {
       darwin: "physical footprint including compression",
       linux: "resident set",
@@ -130,9 +130,10 @@ export const scenarios = [
     cycleMs: 15_000,
     actions: ["open conversation", "close conversation", "open file", "close file", "hide panel", "show panel"],
     metrics: [
-      metric("native-average", "bytes", "pending-guard"),
+      metric("native-average", "bytes", "product"),
       metric("native-peak", "bytes"),
       metric("retained-growth", "bytes"),
+      metric("resident-average", "bytes"),
       metric("resident-peak", "bytes"),
       metric("js-heap-peak", "bytes"),
       metric("processes", "count"),

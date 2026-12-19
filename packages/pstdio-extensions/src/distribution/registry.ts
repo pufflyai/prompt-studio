@@ -1,5 +1,6 @@
 import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
+import { compatibleReleaseHost } from "../runtime/prepared-revision";
 import {
   contributionPreviewDescriptorSchema,
   MAX_CONTRIBUTION_PREVIEW_BYTES,
@@ -13,6 +14,13 @@ export class ExtensionRegistryError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "ExtensionRegistryError";
+  }
+}
+
+export class ExtensionRegistryUnavailableError extends ExtensionRegistryError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ExtensionRegistryUnavailableError";
   }
 }
 
@@ -41,6 +49,14 @@ const releaseSchema = z.object({
     .optional(),
 });
 export type RegistryRelease = z.infer<typeof releaseSchema>;
+export const selectReleaseBundle = (release: RegistryRelease, target = releaseBundleHost()) => {
+  const bundles = release.bundles?.filter((bundle) => bundle.sourceSha256 === release.sha256);
+  return (
+    bundles?.find((bundle) => bundle.host === target) ??
+    bundles?.find((bundle) => compatibleReleaseHost(bundle.host, target))
+  );
+};
+
 const sourceSchema = z.object({ registry: z.string().url(), id: identity, version: registryVersionSchema });
 export type RegistrySource = z.infer<typeof sourceSchema>;
 export const registrySourceRef = (source: RegistrySource) => `psx:${JSON.stringify(sourceSchema.parse(source))}`;
@@ -62,28 +78,34 @@ export const chooseCompatibleRelease = (releases: RegistryRelease[], hostApi: st
     )
     .sort((a, b) => Bun.semver.order(b.version, a.version))[0] ?? null;
 
-export const createRegistryClient = (registry: string) => {
+export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000) => {
   const base = registry.replace(/\/$/, "");
-  const url = new URL(base);
+  const url = URL.parse(base);
   if (
-    url.protocol !== "https:" &&
-    !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    !url ||
+    (url.protocol !== "https:" &&
+      !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
   ) {
-    throw new Error("PSX requires HTTPS (loopback HTTP is allowed for isolated tests)");
+    throw new ExtensionRegistryError("PSX requires HTTPS (loopback HTTP is allowed for isolated tests)");
   }
   const request = async (path: string, signal?: AbortSignal) => {
     signal?.throwIfAborted();
     const embedded = embeddedRegistryResponse(base, path);
     if (embedded) return embedded;
     let response: Response;
-    const deadline = AbortSignal.timeout(10_000);
+    const deadline = AbortSignal.timeout(requestTimeoutMs);
     try {
       response = await fetch(`${base}${path}`, { signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
     } catch (error) {
-      throw new ExtensionRegistryError("Extension registry is unreachable. Try again when the connection returns.", {
-        cause: error,
-      });
+      throw new ExtensionRegistryUnavailableError(
+        "Extension registry is unreachable. Try again when the connection returns.",
+        {
+          cause: error,
+        },
+      );
     }
+    if (response.status >= 500 || response.status === 408 || response.status === 429)
+      throw new ExtensionRegistryUnavailableError(`PSX is unavailable (${response.status}). Try again later.`);
     if (!response.ok) throw new ExtensionRegistryError(`Extension registry request failed (${response.status})`);
     return response;
   };
@@ -176,7 +198,7 @@ export const createRegistryClient = (registry: string) => {
       expectedHost = releaseBundleHost(),
     ) => {
       const bundle = extensionReleaseBundleSchema.parse(descriptor);
-      if (bundle.host !== expectedHost || bundle.sourceSha256 !== release.sha256)
+      if (!compatibleReleaseHost(bundle.host, expectedHost) || bundle.sourceSha256 !== release.sha256)
         throw new ExtensionRegistryError("Extension runtime bundle does not match the release and host.");
       const response = await request(`${releasePath(release)}/bundles/${bundle.sha256}`, signal);
       const bytes = await download(response, bundle.sizeBytes);

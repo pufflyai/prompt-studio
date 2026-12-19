@@ -4,6 +4,7 @@ import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { createDashboardChatHost } from "@/shared/chat/native-chat-host";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { uploadExtensionCommandFile } from "@/shared/extensions/api";
@@ -26,6 +27,7 @@ import {
   buildDashboardWorkbenchWhenExpression,
   dashboardMenuTargetsById,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import { configuredRelatedOpenings } from "@/shared/workbench/resource-openers";
 import { workspaceTreeSources } from "@/shared/workspaces/workspace-files-source";
 import {
@@ -35,6 +37,7 @@ import {
   toWorkbenchWhenExpression,
 } from "@/workbench/public/extensions";
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
+import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
 import { createSharedTableViews } from "./extension-board-views";
 import {
@@ -43,7 +46,11 @@ import {
   prepareExtensionCommandArgs,
 } from "./extension-command-handler";
 import { documentImageFiles } from "./extension-document-image-files";
-import { createDashboardKanbanAdapter, toDashboardExtensionResource } from "./extension-kanban-adapter";
+import {
+  createDashboardKanbanAdapter,
+  toDashboardExtensionResource,
+  toDashboardRowResource,
+} from "./extension-kanban-adapter";
 import { registerExtensionResourceHierarchy } from "./extension-resource-hierarchy";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 import { registerExtensionSetupShortcuts } from "./extension-setup-shortcuts";
@@ -208,7 +215,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         textEditing: getApiClient().textEditing,
         dataTableAdapter: {
           resolveRowResource: (_record, row) =>
-            toDashboardExtensionResource(row.resource, input.projectId, input.metadata.resourceKinds),
+            toDashboardRowResource(row.resource, input.projectId, input.metadata.resourceKinds),
           createViewsProvider: (record) => createSharedTableViews(input.projectId, record, input.metadata),
         },
         menuSlotsById: menuResult.menuSlotsById,
@@ -232,8 +239,23 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
             ? createElement(ExtensionTreeWorkspaceDiff, { owner, projectId: input.projectId, workspaceId: resource.id })
             : undefined,
         renderWebview: (renderInput) => createElement(ExtensionViewWidget, { input: renderInput }),
-        settingsSectionId: "project",
-        settingsSectionTitle: "Project",
+        registerSettingsPanel: (panel) => {
+          if (panel.id === "pstdio.cloud.settings-panel.team")
+            return registerFlaggedPanel(input.ctx, panel, ["teams_enabled"], owner);
+          // Earlier Cloud releases contributed a separate policy panel.
+          if (panel.id === "pstdio.cloud.settings-panel.managed-extensions")
+            return registerFlaggedPanel(input.ctx, panel, ["teams_enabled", "managed_extensions_enabled"], owner);
+          return input.ctx.settings.registerPanel(panel);
+        },
+        renderDeclaredSettings: (extensionId, keys) =>
+          createElement(DeclaredExtensionSettings, {
+            projectId: input.projectId,
+            extensionId,
+            keys,
+            openSetup: input.metadata.projectSetups?.some((setup) => setup.extensionId === extensionId)
+              ? () => input.ctx.commands.executeCommand(dashboardCommandIds.openProjectSetup)
+              : undefined,
+          }),
         publishesCommandRefreshEvents: true,
         subscribeRefreshEvents: (listener) => {
           const unsubscribe = subscribeToExtensionEventFeed((event) => {

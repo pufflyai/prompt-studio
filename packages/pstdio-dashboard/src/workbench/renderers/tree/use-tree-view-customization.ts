@@ -13,6 +13,8 @@ import {
   type VisibilityOverride,
 } from "@pstdio/ui";
 import type { ReactNode } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
 import { keepSectionsEmptiedByMoves } from "./tree-emptied-sections";
 import { mergeLevelSectionOrder } from "./tree-group-scope";
@@ -83,12 +85,24 @@ const buildNodeVisibilityContextMenuItem = (
 
   return {
     id: `tree-visibility:${node.id}`,
-    label: effective === "shown" ? `Hide ${label}` : `Show ${label}`,
+    label: workbenchText(effective === "shown" ? "hideNamed" : "showNamed", { name: label }),
     icon: visibilityContextIcon(effective, icons),
     ...(existingItems.length > 0 ? { separatorBefore: true } : {}),
     onAction: () => actions.onToggleNode(node.id, hiddenByDefault),
   };
 };
+
+// A tree reads its rows again whenever its data changes, and unchanged rows keep their nodes. Keeping their copy with
+// the visibility item too lets the list skip rendering them. The item toggles through the latest actions.
+const visibilityRows = new WeakMap<
+  TreeListNode,
+  {
+    label: string;
+    icon: TreeListActionMenuItem["icon"];
+    actions: { current: NodeVisibilityActions };
+    row: TreeListNode;
+  }
+>();
 
 export const addRegionNodeVisibilityContextMenuItems = (
   nodes: TreeListNode[],
@@ -98,11 +112,24 @@ export const addRegionNodeVisibilityContextMenuItems = (
 ) => {
   let changed = false;
   const next = nodes.map((node) => {
-    const item = buildNodeVisibilityContextMenuItem(node, nodeOverrides, actions, icons);
+    const latest = { current: actions };
+    const item = buildNodeVisibilityContextMenuItem(
+      node,
+      nodeOverrides,
+      { onToggleNode: (id, hiddenByDefault) => latest.current.onToggleNode(id, hiddenByDefault) },
+      icons,
+    );
     if (!item) return node;
 
     changed = true;
-    return { ...node, contextMenuItems: [...(node.contextMenuItems ?? []), item] };
+    const previous = visibilityRows.get(node);
+    if (previous && previous.label === item.label && previous.icon === item.icon) {
+      previous.actions.current = actions;
+      return previous.row;
+    }
+    const row = { ...node, contextMenuItems: [...(node.contextMenuItems ?? []), item] };
+    visibilityRows.set(node, { label: item.label, icon: item.icon, actions: latest, row });
+    return row;
   });
 
   return changed ? next : nodes;
@@ -136,18 +163,31 @@ export const useTreeViewCustomization = (
   // which rebuilt every section, and every tree row with it, on each render.
   options?: TreeViewCustomizationOptions,
 ): TreeViewCustomization => {
-  const sectionOverrides = useTreeListVisibilityStore(storageKey, (state) => state.sectionOverrides);
-  const nodeOverrides = useTreeListVisibilityStore(storageKey, (state) => state.nodeOverrides);
-  const toggleSection = useTreeListVisibilityStore(storageKey, (state) => state.toggleSection);
-  const toggleNode = useTreeListVisibilityStore(storageKey, (state) => state.toggleNode);
-  const resetVisibility = useTreeListVisibilityStore(storageKey, (state) => state.reset);
-  const sectionOrder = useTreeListOrderStore(storageKey, (state) => state.sectionOrder);
-  const nodeOrderBySection = useTreeListOrderStore(storageKey, (state) => state.nodeOrderBySection);
-  const sectionSlotById = useTreeListOrderStore(storageKey, (state) => state.sectionSlotById);
-  const setSectionOrder = useTreeListOrderStore(storageKey, (state) => state.setSectionOrder);
-  const setNodeOrder = useTreeListOrderStore(storageKey, (state) => state.setNodeOrder);
-  const setSectionSlot = useTreeListOrderStore(storageKey, (state) => state.setSectionSlot);
-  const resetOrder = useTreeListOrderStore(storageKey, (state) => state.reset);
+  const { t: translate } = useWorkbenchTranslation();
+  const inputs = useTreeCustomizationInputs(storageKey, regions, options);
+  const groups = useTreeViewGroups(
+    storageKey,
+    inputs.sources.sourceSections,
+    inputs.order.nodeOrderBySection,
+    options?.allowGroups === true,
+    options?.groupScope,
+  );
+  return customizeTree(inputs, groups, icons, translate, options);
+};
+
+// Isolate the temporary arrays and maps so React Compiler can reuse the
+// customized sections and their actions when only the active resource changes.
+const useTreeCustomizationInputs = (
+  storageKey: string,
+  regions: TreeViewRegions,
+  options?: TreeViewCustomizationOptions,
+) => {
+  const order = useTreeListOrderStore(storageKey, (state) => state);
+  const visibility = useTreeListVisibilityStore(storageKey, (state) => state);
+  return { order, visibility, sources: treeSources(regions, options) };
+};
+
+const treeSources = (regions: TreeViewRegions, options?: TreeViewCustomizationOptions) => {
   const dropScopes = [
     ...new Set(
       [...regions.headerSections, ...regions.sections, ...regions.footerSections]
@@ -162,18 +202,29 @@ export const useTreeViewCustomization = (
   }));
   const contentSources = options?.allowGroups ? [...regions.sections, ...contentDropSections] : regions.sections;
   const sourceSections = [...regions.headerSections, ...contentSources, ...regions.footerSections];
+  return { regions, contentDropSections, contentSources, sourceSections };
+};
+
+const customizeTree = (
+  inputs: ReturnType<typeof useTreeCustomizationInputs>,
+  groupControls: ReturnType<typeof useTreeViewGroups>,
+  icons: VisibilityToggleIcons,
+  translate: ReturnType<typeof useWorkbenchTranslation>["t"],
+  options?: TreeViewCustomizationOptions,
+): TreeViewCustomization => {
+  const { sources, visibility, order } = inputs;
+  const { regions, contentDropSections, contentSources, sourceSections } = sources;
+  const { sectionOverrides, nodeOverrides, toggleSection, toggleNode, reset: resetVisibility } = visibility;
   const {
-    groups,
-    nodeOrderBySection: activeNodeOrder,
-    withGroupControls,
-    newGroupAction,
-  } = useTreeViewGroups(
-    storageKey,
-    sourceSections,
+    sectionOrder,
     nodeOrderBySection,
-    options?.allowGroups === true,
-    options?.groupScope,
-  );
+    sectionSlotById,
+    setSectionOrder,
+    setNodeOrder,
+    setSectionSlot,
+    reset: resetOrder,
+  } = order;
+  const { groups, nodeOrderBySection: activeNodeOrder, withGroupControls, newGroupAction } = groupControls;
   const orderForCurrentLevel = (sectionIds: string[]) =>
     options?.groupScope ? mergeLevelSectionOrder(sectionOrder, sectionIds) : sectionIds;
   const visibilityActions = {
@@ -243,7 +294,7 @@ export const useTreeViewCustomization = (
   if (visibilityItems.length > 0 && options?.openVisibility)
     backgroundContextActions.push({
       key: "tree-visibility",
-      label: "Hide/show items",
+      label: translate("toggleItems"),
       icon: icons.visibleIcon,
       onClick: options.openVisibility,
     });

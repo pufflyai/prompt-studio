@@ -38,7 +38,7 @@ export type ExtensionsUpdateArgs = {
 
 type Deps = {
   cwd: () => string;
-  listProjectExtensions: (projectId: string) => Promise<ListProjectExtensionsResponse>;
+  listProjectExtensions: (projectId: string) => Promise<ListProjectExtensionsResponse<true>>;
   log: (message: string) => void;
   warn?: (message: string) => void;
   resolveProjectId: typeof resolveProjectId;
@@ -47,7 +47,7 @@ type Deps = {
 
 const defaultDeps: Deps = {
   cwd: () => process.cwd(),
-  listProjectExtensions: (projectId) => apiClient().extensions.listProject(projectId),
+  listProjectExtensions: (projectId) => apiClient().extensions.listProject(projectId, { registryOrigins: true }),
   log: console.log,
   warn: console.error,
   resolveProjectId,
@@ -87,7 +87,7 @@ export const createHandler =
   (deps: Deps = defaultDeps) =>
   async (argv: Arguments<ExtensionsUpdateArgs>) => {
     const { projectId } = deps.resolveProjectId(deps.cwd(), argv["project-id"]);
-    const { extensions, upgradeConcurrency } = await deps.listProjectExtensions(projectId);
+    const { extensions, upgradeConcurrency, marketplaceError } = await deps.listProjectExtensions(projectId);
     const installed = argv.name ? selectProjectExtensions(extensions, argv.name) : extensions;
     if (argv.name && installed.length === 0) {
       throw new Error(`Extension "${argv.name}" is not installed in project ${projectId}.`);
@@ -96,16 +96,15 @@ export const createHandler =
     const notice = argv.name && installed[0] && deprecatedProjectExtensionSelector(installed[0], argv.name);
     if (notice) (deps.warn ?? console.error)(notice);
     const candidates = selectExtensionUpgradeCandidates(installed);
-    if (candidates.length === 0) {
-      deps.log(
-        argv.name
-          ? `No host-managed update is available for "${argv.name}".`
-          : "All managed extensions are up to date.",
-      );
+    if (candidates.length > 0) {
+      await runUpdates(deps, projectId, candidates, upgradeConcurrency);
+      if (marketplaceError && !argv.name) throw new Error(marketplaceError);
       return;
     }
-
-    await runUpdates(deps, projectId, candidates, upgradeConcurrency);
+    if (marketplaceError) throw new Error(marketplaceError);
+    deps.log(
+      argv.name ? `No host-managed update is available for "${argv.name}".` : "All managed extensions are up to date.",
+    );
   };
 
 export const handler = createHandler();

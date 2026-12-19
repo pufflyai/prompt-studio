@@ -6,12 +6,7 @@ import type { WorkbenchCore } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { unwrapCommandValue } from "../host/command-response";
-import { checkExactGateLaunch, readAndSettleGateLaunch } from "../host/planner-gate-launch-check";
-import {
-  plannerGateLaunch,
-  plannerGateLaunchCheck,
-  runWorkbenchCommandOperation,
-} from "../host/workbench-command-operation";
+import { runWorkbenchCommandOperation } from "../host/workbench-command-operation";
 import { runCreateOperation } from "../host/workbench-create-operation";
 import { resolveWorkbenchResourceMutation } from "../host/workbench-resource-mutation";
 import { runWorkspaceWebviewMutation, type WebviewOperationRequest } from "./workspace-webview-mutations";
@@ -43,7 +38,6 @@ export const runWorkbenchWebviewCommandOperation = async (input: {
   metadata?: WebviewCommandMetadata;
   signal?: AbortSignal;
   execute(signal?: AbortSignal): Promise<unknown>;
-  readGateLaunch?(params: { ticket: string; attemptId: string }, signal: AbortSignal): Promise<unknown>;
 }) => {
   const { request, metadata, projectId, workbench } = input;
   let response: unknown;
@@ -57,33 +51,14 @@ export const runWorkbenchWebviewCommandOperation = async (input: {
     if (!command || !metadata) return await execute(input.signal);
     if (!declaredCreateCommandIds(metadata).has(command.id)) {
       const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
-      if (command.id === plannerGateLaunchCheck && command.extensionId === "pstdio.planner")
-        return await readAndSettleGateLaunch(
-          operations,
-          projectId,
-          request.params?.ticket,
-          () => execute(input.signal),
-          unwrapCommandValue,
-        );
       if (!command.mutating) return await execute(input.signal);
       input.signal?.throwIfAborted();
-      const declaresGateCheck =
-        command.id === plannerGateLaunch &&
-        command.extensionId === "pstdio.planner" &&
-        metadata.commands.some(
-          (record) => record.id === plannerGateLaunchCheck && record.extensionId === "pstdio.planner",
-        );
-      const check =
-        declaresGateCheck && input.readGateLaunch
-          ? checkExactGateLaunch(request.params, input.readGateLaunch, unwrapCommandValue)
-          : undefined;
       return await runWorkbenchCommandOperation({
         operations,
         projectId,
         command,
         source: input.resource,
         params: request.params,
-        check,
         async write(signal) {
           const result = await execute(signal);
           unwrapCommandValue(result);

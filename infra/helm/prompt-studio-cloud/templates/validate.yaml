@@ -1,0 +1,29 @@
+{{- if .Values.manager.restrictGoogleSignIn -}}
+{{- fail "Migrate manager.restrictGoogleSignIn to manager.restrictSignIn and set SIGN_IN_ALLOWLIST in the manager runtime Secret" -}}
+{{- end -}}
+{{- if and .Values.workspaces.monitoringSecret (eq .Values.workspaces.monitoringSecret .Values.workspaces.runtimeSecret) -}}
+{{- fail "Cloud monitoring requires a separate Secret from the Workspaces runtime Secret" -}}
+{{- end -}}
+{{- if .Values.workspaces.allowLaunch -}}
+{{- $workspaceLimits := list -}}
+{{- range .Values.pocketcoder.extraEnv -}}
+{{- if eq .name "POCKETCODER_MAX_ACTIVE_WORKSPACES" -}}
+{{- $workspaceLimits = append $workspaceLimits (toString .value) -}}
+{{- end -}}
+{{- end -}}
+{{- if or (ne (len $workspaceLimits) 1) (not (regexMatch "^([1-9]|1[0-2])$" (join "" $workspaceLimits))) -}}
+{{- fail "Workspace launch requires exactly one POCKETCODER_MAX_ACTIVE_WORKSPACES value between 1 and 12" -}}
+{{- end -}}
+{{- $policy := .Values.pocketcoder.launchPolicy -}}
+{{- if or (not $policy.url) (not $policy.tokenSecret.name) -}}
+{{- fail "Workspace launch requires the controller admission policy URL and token Secret" -}}
+{{- end -}}
+{{- if or (not .Values.pocketcoder.workspace.namespace) (eq .Values.pocketcoder.workspace.namespace .Release.Namespace) (not .Values.pocketcoder.workspace.nodeSelector) -}}
+{{- fail "Workspace launch requires a separate workspace namespace and workspace node selector" -}}
+{{- end -}}
+{{- end -}}
+{{- with .Values.workspaces.jobs }}
+{{- if or (not .policy) (not .storageSecret) (not (regexMatch "^https://[a-zA-Z0-9.-]+$" .policy.previewOrigin)) }}
+{{- fail "Project workspaces require an HTTPS view origin, a runtime policy and a transfer storage Secret" }}
+{{- end }}
+{{- end }}

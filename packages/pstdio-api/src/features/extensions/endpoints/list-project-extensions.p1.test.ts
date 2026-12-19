@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import catalogData from "../../../../files/extension-catalog.json";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import type { AppBindings } from "../../../types";
@@ -17,57 +16,41 @@ let app: OpenAPIHono<AppBindings>;
 let handle: AppHandle;
 let originalDefaultExtensions: string | undefined;
 let originalPstdioHome: string | undefined;
-let originalCatalog: string | undefined;
+let registry: ReturnType<typeof Bun.serve>;
+const headers = { "x-pstdio-catalog-origins": "registry" };
 let pstdioHome: string;
 let tempRoot: string;
 
 beforeAll(async () => {
   originalDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   originalPstdioHome = process.env.PSTDIO_HOME;
-  originalCatalog = process.env.PSTDIO_EXTENSION_CATALOG;
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-list-project-extensions-test-"));
   pstdioHome = join(tempRoot, "pstdio-home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   process.env.PSTDIO_HOME = pstdioHome;
-  const catalogPath = join(tempRoot, "catalog.json");
-  writeFileSync(
-    catalogPath,
-    JSON.stringify({
-      ...catalogData,
-      extensions: [
-        ...catalogData.extensions.map((entry) =>
-          entry.installName === "harness-pi" ? { ...entry, extensionId: "pstdio.harness-pi", icon: "Terminal" } : entry,
-        ),
-        {
-          installName: "servicing-only",
-          extensionId: "test.servicing-only",
-          displayName: "Servicing only",
-          description: "An existing installation remains supported without new downloads.",
-          icon: "Cloud",
-          origin: { kind: "git", url: "https://example.com/extensions", path: "servicing-only", ref: "{hostRelease}" },
-          default: false,
-          listed: false,
-        },
-      ],
-    }),
-  );
-  process.env.PSTDIO_EXTENSION_CATALOG = catalogPath;
+  registry = Bun.serve({
+    port: 0,
+    fetch: () =>
+      Response.json({
+        items: [
+          { id: "pstdio.harness-pi", displayName: "Pi", icon: "Terminal", description: "" },
+          { id: "pstdio.planner", displayName: "Project Planner", description: "" },
+        ],
+        nextCursor: null,
+      }),
+  });
   handle = await createTestApp({
     databasePath: ":memory:",
     storageRoot: join(tempRoot, "storage"),
     harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("claude-code")]),
-    release: { source: "git", ref: "pstdio@0.27.0" },
+    release: { source: "registry", ref: `psx:${registry.url.origin}` },
   });
   app = handle.app;
 });
 
 afterAll(async () => {
   await handle.close();
-  if (originalCatalog === undefined) {
-    delete process.env.PSTDIO_EXTENSION_CATALOG;
-  } else {
-    process.env.PSTDIO_EXTENSION_CATALOG = originalCatalog;
-  }
+  await registry.stop(true);
   if (originalDefaultExtensions === undefined) {
     delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
   } else {
@@ -98,6 +81,7 @@ const seedInstance = async (
     displayName: string;
     installName: string;
     enabled?: boolean;
+    processEnvironment?: string[];
     enginesPstdio?: string;
     sourceKind?: "git" | "local_path";
     version?: string | null;
@@ -112,6 +96,7 @@ const seedInstance = async (
       id: fields.extensionId,
       name: fields.name,
       displayName: fields.displayName,
+      ...(fields.processEnvironment && { pstdio: { processEnvironment: fields.processEnvironment } }),
       ...(fields.enginesPstdio ? { enginesPstdio: fields.enginesPstdio } : {}),
     },
     name: fields.name,
@@ -128,6 +113,7 @@ const seedInstance = async (
       id: fields.extensionId,
       name: fields.name,
       displayName: fields.displayName,
+      ...(fields.processEnvironment && { pstdio: { processEnvironment: fields.processEnvironment } }),
       ...(fields.enginesPstdio ? { enginesPstdio: fields.enginesPstdio } : {}),
     },
     name: fields.name,
@@ -143,6 +129,60 @@ const seedInstance = async (
 
   return { instanceId: result.instance.id, installedExtensionId: result.installedSource.id };
 };
+
+describe("GET /v1/projects/:projectId/extensions installed inventory", () => {
+  test("environment permissions skip disabled copies whose folders are gone", async () => {
+    const project = await createProject("Environment copies");
+    const extensionId = "test.environment-copies";
+    for (const name of ["FIRST_KEY", "SECOND_KEY"]) {
+      await seedInstance(project.id, {
+        name: "environment-copies",
+        extensionId,
+        displayName: "Environment copies",
+        installName: name.toLowerCase(),
+        enabled: false,
+        processEnvironment: [name],
+      });
+    }
+    const [removed, remaining] = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+    rmSync(removed!.installedSource.source_path, { recursive: true });
+
+    const list = await app.request(`/v1/projects/${project.id}/extensions?installedOnly=true`);
+    const { extensions } = await list.json();
+    expect(extensions).toMatchObject([{ id: remaining!.instance.id, enabled: false }]);
+    const permission = await app.request(`/v1/projects/${project.id}/extension-process-environment/${extensionId}`);
+    expect((await permission.json()).requested).toEqual(extensions[0].processEnvironment);
+  });
+
+  test("lists installed extensions while the marketplace catalog is pending", async () => {
+    const project = await createProject("Offline extensions");
+    const seeded = await seedInstance(project.id, {
+      name: "offline-tool",
+      extensionId: "test.offline-tool",
+      displayName: "Offline Tool",
+      installName: "offline-tool",
+    });
+    const service = handle.deps.extensionUpgradeService!;
+    const getCatalog = service.getCatalog!;
+    const resume = Promise.withResolvers<void>();
+    service.getCatalog = async () => {
+      await resume.promise;
+      return getCatalog();
+    };
+    const pending = app.request(`/v1/projects/${project.id}/extensions?installedOnly=true`);
+    try {
+      const response = await Promise.race([pending, Bun.sleep(2_000).then(() => null)]);
+      expect(response?.status).toBe(200);
+      const body = await response!.json();
+      expect(body.extensions).toContainEqual(expect.objectContaining({ id: seeded.instanceId, enabled: true }));
+      expect(body.marketplace).toEqual([]);
+    } finally {
+      resume.resolve();
+      service.getCatalog = getCatalog;
+      await pending;
+    }
+  });
+});
 
 describe("GET /v1/projects/:projectId/extensions", () => {
   test("keeps unlisted installed extensions visible and recoverable without offering new downloads", async () => {
@@ -160,22 +200,22 @@ describe("GET /v1/projects/:projectId/extensions", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.extensions).toContainEqual(
-      expect.objectContaining({ id: seeded.instanceId, enabled: false, canUpgrade: true }),
+      expect.objectContaining({ id: seeded.instanceId, enabled: false, canUpgrade: false }),
     );
     expect(body.marketplace).not.toContainEqual(expect.objectContaining({ installName: "servicing-only" }));
   });
 
   test("returns stable IDs and icons for downloadable extensions", async () => {
     const project = await createProject("Extension identity");
-    const res = await app.request(`/v1/projects/${project.id}/extensions`);
+    const res = await app.request(`/v1/projects/${project.id}/extensions`, { headers });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.marketplace).toContainEqual(
       expect.objectContaining({
-        installName: "harness-pi",
+        installName: "pstdio.harness-pi",
         extensionId: "pstdio.harness-pi",
         icon: "Terminal",
-        visibility: "unknown",
+        visibility: "public",
       }),
     );
   });
@@ -316,7 +356,7 @@ describe("GET /v1/projects/:projectId/extensions", () => {
     });
   });
 
-  test("offers release recovery for an incompatible core extension without install provenance", async () => {
+  test("leaves incompatible local copies without provenance unchanged", async () => {
     const project = await createProject("Incompatible Core Extension Project");
     const seeded = await seedInstance(project.id, {
       name: "pstdio-skills",
@@ -335,7 +375,7 @@ describe("GET /v1/projects/:projectId/extensions", () => {
     const row = body.extensions.find((entry: { id: string }) => entry.id === seeded.instanceId);
 
     expect(row).toMatchObject({
-      canUpgrade: true,
+      canUpgrade: false,
       installName: "skills",
       status: "error",
       lastError: { code: "extension_manifest_unsupported_api_version" },
@@ -343,10 +383,9 @@ describe("GET /v1/projects/:projectId/extensions", () => {
     });
   });
 
-  test("lists uninstalled core extensions in the marketplace at the running release", async () => {
+  test("lists uninstalled compatible PSX extensions for registry clients", async () => {
     const project = await createProject("Extension Marketplace Project");
-
-    const res = await app.request(`/v1/projects/${project.id}/extensions`);
+    const res = await app.request(`/v1/projects/${project.id}/extensions`, { headers });
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -354,13 +393,13 @@ describe("GET /v1/projects/:projectId/extensions", () => {
       expect.arrayContaining([
         expect.objectContaining({
           displayName: "Project Planner",
-          installName: "planner",
+          installName: "pstdio.planner",
           installed: false,
           origin: {
-            kind: "git",
-            path: "extensions/pstdio-planner",
-            ref: "pstdio@0.27.0",
-            url: "https://github.com/pufflyai/prompt-studio",
+            kind: "registry",
+            path: "pstdio.planner",
+            ref: `psx:${registry.url.origin}`,
+            url: registry.url.origin,
           },
           publisher: "pstdio",
         }),

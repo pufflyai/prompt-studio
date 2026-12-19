@@ -119,7 +119,7 @@ const ArtifactsApp = (props: AppProps) => {
     <Center flex="1">
       {readError ? (
         <Text role="alert" color="fg.muted" title={readError}>
-          {context.t("reader.unavailable", "Artifacts unavailable")}
+          {context.t("reader.unavailable", "Pages unavailable")}
         </Text>
       ) : (
         <Spinner />

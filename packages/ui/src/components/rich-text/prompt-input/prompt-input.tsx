@@ -7,17 +7,23 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $getRoot } from "lexical";
 import type { ReactElement } from "react";
-import { type ForwardRefRenderFunction, forwardRef, useRef } from "react";
+import { type ForwardRefRenderFunction, forwardRef, useContext, useRef } from "react";
 import { ContentEditable } from "../shared/components/content-editable";
 import ToggleEditablePlugin from "../shared/plugins/ToggleEditablePlugin";
 import { TreeViewPlugin } from "../shared/plugins/TreeViewPlugin/TreeViewPlugin";
+import { $promptBadges } from "../shared/reference-badges";
+import { type ReferencePick, ReferenceSearchContext } from "../shared/reference-context";
+import { ReferenceMenuPlugin } from "../shared/reference-menu-plugin";
+import { ResourceReferenceNode } from "../shared/resource-reference-node";
 import { CommentPlugin } from "./plugins/CommentPlugin/CommentPlugin";
 import { CommentNode } from "./plugins/CommentPlugin/nodes/CommentNode/CommentNode";
 import { CommandMenuPlugin, type PromptCommand } from "./plugins/command-menu-plugin";
 import { FocusRequestPlugin } from "./plugins/focus-request-plugin";
-import { ImperativeAPIPlugin, type PromptEditorRef } from "./plugins/ImperativeAPIPlugin";
+import { ImperativeAPIPlugin, type PromptEditorRef, RESTORE_REFERENCES_TAG } from "./plugins/ImperativeAPIPlugin";
 import { KeyboardShortcutPlugin } from "./plugins/KeyboardShortcutPlugin";
 import { PreserveSelectionPlugin, type PromptSelectionSnapshot } from "./plugins/preserve-selection-plugin";
+import { SkillCommandsContext } from "./skill-badge";
+import { SkillNode } from "./skill-node";
 import theme from "./theme/prompt-input-theme";
 import { $getTextContent, getTextFromSerializedEditorState } from "./utils";
 
@@ -44,13 +50,14 @@ export interface PromptEditorProps {
   commands?: PromptCommand[];
 }
 
-const nodes = [CommentNode, MarkNode];
+const nodes = [CommentNode, MarkNode, SkillNode, ResourceReferenceNode];
 
 export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptEditorProps> = (props, ref) => {
   const { initialSelection, onSelectionChange, defaultState, debug = false, isEditable = true, placeholder } = props;
   const { focusRequested = false, onFocusRequestComplete } = props;
   const { onChange, onError = () => {}, onSubmit, onRecallPrevious, onRecallNext, commands = [] } = props;
 
+  const references = useContext(ReferenceSearchContext);
   const initialConfig = {
     namespace: "PROMPT_EDITOR",
     nodes,
@@ -60,13 +67,12 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
     theme,
   };
 
+  const previousPicks = useRef<ReferencePick[]>([]);
   const previousTextRef = useRef<string>(getTextFromSerializedEditorState(defaultState));
   const placeholderNode: ReactElement | ((isEditable: boolean) => ReactElement | null) = placeholder ?? (
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
-      textStyle="paragraph/M/regular"
-      fontFamily="document"
-      fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+      textStyle="document/body"
       color="fg.subtle"
       pointerEvents="none"
       position="absolute"
@@ -80,21 +86,39 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
     <Flex direction="column" justifyContent="space-between" width="100%" position="relative">
       <LexicalComposer initialConfig={initialConfig}>
         <HistoryPlugin />
-        <RichTextPlugin
-          contentEditable={<ContentEditable fullWidth />}
-          placeholder={placeholderNode}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
+        <SkillCommandsContext.Provider value={commands}>
+          <RichTextPlugin
+            contentEditable={<ContentEditable fullWidth />}
+            placeholder={placeholderNode}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+        </SkillCommandsContext.Provider>
         <OnChangePlugin
           ignoreSelectionChange
           ignoreHistoryMergeTagChange={false}
-          onChange={(editorState) => {
+          onChange={(editorState, _editor, tags) => {
             editorState.read(() => {
               // handle comment blocks properly
               const root = $getRoot();
               const rawText = $getTextContent(root);
 
-              if (rawText !== previousTextRef.current) {
+              // A pre-submit remount clears the editor before the host reads its picks.
+              const badges = references ? $promptBadges() : [];
+              // Restoring the saved buttons must not count as typing. A late
+              // delivery can still remove a returned, otherwise untouched draft.
+              if (tags.has(RESTORE_REFERENCES_TAG)) {
+                previousTextRef.current = rawText;
+                previousPicks.current = badges;
+                return;
+              }
+              if (rawText) references?.syncBadges?.(rawText, badges);
+              // Two recalled messages can have the same aliases but different targets.
+              const prior = previousPicks.current;
+              const changedPicks =
+                badges.length !== prior.length ||
+                badges.some((badge, i) => badge.target !== prior[i]?.target || badge.offset !== prior[i]?.offset);
+              previousPicks.current = badges;
+              if (rawText !== previousTextRef.current || changedPicks) {
                 previousTextRef.current = rawText;
                 onChange?.(rawText, editorState.toJSON());
               }
@@ -111,6 +135,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         {/* After selection preservation, so the restore listener exists before this plugin focuses. */}
         <FocusRequestPlugin requested={focusRequested} isEditable={isEditable} onComplete={onFocusRequestComplete} />
         <CommentPlugin />
+        <ReferenceMenuPlugin />
         <KeyboardShortcutPlugin
           onSubmit={onSubmit}
           onSubmitNow={props.onSubmitNow}

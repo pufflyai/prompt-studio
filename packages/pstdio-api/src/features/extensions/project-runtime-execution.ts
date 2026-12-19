@@ -5,36 +5,72 @@ import {
 } from "./project-extension-runtime-snapshot";
 
 type Snapshot = ProjectExtensionRuntimeSnapshot;
+type BackendLease = { users: number; release: () => void };
+const releaseBackends = (lease?: BackendLease) => {
+  if (lease && --lease.users === 0) lease.release();
+};
+
 type Execution = {
+  backends?: BackendLease;
   snapshot: Snapshot;
   active: boolean;
   abort?: AbortController;
   generationSignal?: AbortSignal;
-  settled: { promise: Promise<void>; resolve: () => void };
 };
 
 const currentExecution = new AsyncLocalStorage<Execution>();
+const INDEX_DRAIN_MS = 3_000;
 
-export const createProjectRuntimeExecutions = () => {
+export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => {
   const active = new Set<Execution>();
+  let published: BackendLease | undefined;
   let installing = false;
+  let drained: (() => void) | undefined;
+  let blocked: Set<Execution> | undefined;
+  let waitingSince: number | undefined;
+  const resume = () => {
+    installing = false;
+  };
   return {
+    // The fallback shares the published generation. Nested invocations inherit
+    // their parent's lease even if a replacement publishes while it is running.
+    replaceBackends(release?: () => void) {
+      const previous = published;
+      published = release && { users: 1, release };
+      releaseBackends(previous);
+    },
+    clearDeferral: () => {
+      blocked = undefined;
+    },
+    deferredSince: () => (blocked?.size ? waitingSince : undefined),
     inheritedSnapshot(projectId: string) {
       const current = currentExecution.getStore();
       if (current?.active && current.snapshot.project.id === projectId && active.has(current)) return current.snapshot;
     },
-    async pauseInstallation() {
+    async pauseInstallation(loadStartedAt = performance.now()) {
+      if (blocked?.size) throw new Error("Extension index replacement is waiting for active commands.");
       installing = true;
-      while (active.size) {
-        const pending = [...active];
-        for (const execution of pending) {
-          execution.abort?.abort(new ExtensionRuntimeGenerationStaleError(execution.snapshot.project.id));
-        }
-        await Promise.all(pending.map(({ settled }) => settled.promise));
+      for (const execution of active) {
+        execution.abort?.abort(new ExtensionRuntimeGenerationStaleError(execution.snapshot.project.id));
       }
-      return () => {
-        installing = false;
-      };
+      if (!active.size) return resume;
+      // One deadline covers the entire drain, including nested work. Never install
+      // indexes underneath a command that still owns the previous definitions.
+      waitingSince = loadStartedAt;
+      const idle = Promise.withResolvers<void>();
+      drained = idle.resolve;
+      const timer = setTimeout(idle.resolve, INDEX_DRAIN_MS);
+      await idle.promise;
+      clearTimeout(timer);
+      drained = undefined;
+      if (active.size) {
+        blocked = new Set(active);
+        resume();
+        throw new Error(
+          `Extension index replacement deferred for ${active.size} active executions after ${INDEX_DRAIN_MS} ms.`,
+        );
+      }
+      return resume;
     },
     start(snapshot: Snapshot, signal?: AbortSignal, streaming?: boolean) {
       const parent = currentExecution.getStore();
@@ -45,7 +81,9 @@ export const createProjectRuntimeExecutions = () => {
       const retirementSignals = [parentSignal, abort?.signal].filter((value) => value !== undefined);
       const generationSignal =
         retirementSignals.length <= 1 ? retirementSignals[0] : AbortSignal.any(retirementSignals);
-      const execution = { snapshot, abort, generationSignal, active: true, settled: Promise.withResolvers<void>() };
+      const backends = inherited ? parent.backends : published;
+      if (backends) backends.users++;
+      const execution = { snapshot, abort, generationSignal, active: true, backends };
       active.add(execution);
       const effectiveSignal =
         signal && generationSignal ? AbortSignal.any([signal, generationSignal]) : (generationSignal ?? signal);
@@ -54,7 +92,12 @@ export const createProjectRuntimeExecutions = () => {
           const release = () => {
             execution.active = false;
             active.delete(execution);
-            execution.settled.resolve();
+            releaseBackends(backends);
+            if (blocked?.delete(execution) && !blocked.size) {
+              blocked = undefined;
+              if (onDeferredReady) queueMicrotask(onDeferredReady);
+            }
+            if (!active.size) drained?.();
           };
           try {
             const running = currentExecution.run(execution, invoke, snapshot, effectiveSignal);

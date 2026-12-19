@@ -45,9 +45,26 @@ export const popoverRecipe = defineSlotRecipe({
       responsive: {
         content: { width: "unset" },
       },
-      // Status bar widget details: the parts own their padding, so a scroll area reaches the right edge.
+      // The webview scrolls within the space available at the popover's placement.
       widget: {
-        content: { px: "0", py: "0", gap: "0" },
+        content: {
+          "--status-widget-fill": "{colors.bg}",
+          bg: "var(--status-widget-fill)",
+          px: "0",
+          py: "0",
+          gap: "0",
+          width: "performance-popover",
+          maxW: "calc(100vw - var(--chakra-spacing-md) * 2)",
+          maxH: "var(--available-height)",
+          overflow: "hidden",
+        },
+        body: {
+          minH: "0",
+          display: "flex",
+          flexDirection: "column",
+          // Keep the frame within the popover's top and bottom borders.
+          "& iframe": { maxHeight: "calc(var(--available-height) - 2px)" },
+        },
       },
     },
     size: {

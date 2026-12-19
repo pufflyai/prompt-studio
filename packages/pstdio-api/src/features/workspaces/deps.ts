@@ -42,6 +42,7 @@ export type WorkspacesRouteDeps = Pick<
   | "skillService"
   | "settingsService"
   | "workspaceService"
+  | "localDevice"
   | "workspaceCapacityService"
   | "workspaceSessionService"
 > & { workspaceProviderRuntime?: WorkspaceProviderRuntime };

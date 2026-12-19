@@ -21,17 +21,22 @@ import type {
   RestoreProjectResult,
   UpdateProjectInput,
 } from "pstdio-api-contracts";
-import type { ExtensionWorkspace, ResourceRef, ResourceResolution } from "pstdio-api-contracts/extension-kernel";
+import type {
+  ExtensionWorkspace,
+  LinkedResourceResolution,
+  ResourceRef,
+  ResourceResolution,
+} from "pstdio-api-contracts/extension-kernel";
 import type { Project, Workspace } from "../resources";
 import { pageQuery } from "./page-query";
 import type { RequestFn } from "./request";
 
 export type ProjectClient = {
-  resolveResourceOpenings(
+  resolveResourceOpenings<Web extends boolean = false>(
     projectId: string,
     resources: ResourceRef[],
-    options?: { signal?: AbortSignal },
-  ): Promise<ResourceResolution[]>;
+    options?: { signal?: AbortSignal; desktopSourceId?: string; includeWeb?: Web },
+  ): Promise<Web extends true ? LinkedResourceResolution[] : ResourceResolution[]>;
   /** The project's editable default page and resource openers. */
   composition(projectId: string): Promise<ProjectComposition>;
   /** Replace composition choices. Enabling tools never overwrites an explicit configuration. */
@@ -91,7 +96,11 @@ export const createProjectClient = (request: RequestFn): ProjectClient => ({
   resolveResourceOpenings: (projectId, resources, options) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/resource-openings`, {
       method: "POST",
-      body: { resources },
+      body: {
+        resources,
+        ...(options?.includeWeb ? { includeWeb: true } : {}),
+        ...(options?.desktopSourceId ? { desktopSourceId: options.desktopSourceId } : {}),
+      },
       signal: options?.signal,
     }),
   composition: (projectId) => request(`/v1/projects/${encodeURIComponent(projectId)}/composition`),

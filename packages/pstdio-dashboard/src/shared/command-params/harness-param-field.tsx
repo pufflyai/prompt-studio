@@ -232,6 +232,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   return (
     <>
       <HarnessModelPicker
+        variant={props.harness?.presentation}
         label={commandParamName(entry)}
         description={entry.description}
         harnesses={agents.map((agent) => ({
@@ -255,6 +256,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
         onModelChange={handleSelectModel}
       />
       <HarnessParamEditor
+        variant={props.harness?.presentation}
         showCommandParams={false}
         schema={effectiveParamSchema ?? undefined}
         defaults={effectiveParamDefaults}

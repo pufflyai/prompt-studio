@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,
@@ -6,6 +6,10 @@ import type {
   WorkbenchWidgetPlacement,
 } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
+import {
+  hasPlacementUnsavedChanges,
+  subscribePlacementUnsavedChanges,
+} from "../../model/registries/layout/placement-unsaved-changes";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { useWorkbenchStore } from "./use-workbench-store";
 
@@ -36,4 +40,15 @@ export const usePlacementTab = (placement: Placement | undefined, workbench: Wor
   const projected = resource ? resolveResourcePreview(resource, changes) : undefined;
   const changed = projected && projected !== resource;
   return changed ? { ...snapshot, label: projected.label } : snapshot;
+};
+
+export const useEditorTab = (placement: WorkbenchWidgetPlacement, workbench: WorkbenchCore) => {
+  const snapshot = usePlacementTab(placement, workbench);
+  const { widgetId } = placement;
+  const unsaved = useSyncExternalStore(
+    (listener) => subscribePlacementUnsavedChanges(workbench, widgetId, listener),
+    () => hasPlacementUnsavedChanges(workbench, placement),
+    () => false,
+  );
+  return { ...snapshot, unsaved };
 };

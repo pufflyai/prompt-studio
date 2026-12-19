@@ -100,3 +100,18 @@ test("one renamed-owner reset refreshes old and current typed guests once", () =
   current();
   stop();
 });
+
+test("runtime account changes reach project views without forwarding other global events", () => {
+  const host = createHostEventPublisher();
+  const received: unknown[] = [];
+  host.bind((message) => received.push(message.payload));
+  const stop = subscribeWebviewExtensionEvents(host, "project-1");
+  try {
+    publishExtensionEvent({ id: "account.changed", projectId: "project-2" });
+    publishExtensionEvent({ id: "settings.changed" });
+    publishExtensionEvent({ id: "account.changed" });
+    expect(received).toEqual([{ type: "changed", id: "account.changed" }]);
+  } finally {
+    stop();
+  }
+});

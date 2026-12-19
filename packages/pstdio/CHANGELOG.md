@@ -1,5 +1,197 @@
 # pstdio
 
+## 0.53.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- d967aa9: Save collapsible swimlanes by a single-select field in each board view and move cards between lanes, columns and groups.
+- 283072c: Type # in chat or Activity to find a project resource and link it to the conversation when you send.
+
+  Group resources by type and press Enter to select before sending. The # menu uses the same rows as resource search. Click a badge in the chat input to open the selected resource or read the skill instructions before sending. Chat keeps angle-bracket placeholders visible.
+
+  Show up to 20 recent results per resource type in the palette and composer. Search by title or shorthand to find older items. Selected references stay with saved chat drafts. Activity handoffs include references from earlier replies and allow retrying failed links. Slash commands include project skills and available sign-in actions. Resource providers can return a continuation cursor.
+
+- 3aa76c6: Let themes set document text size, line height, heading sizes and heading weight in the rich text editor.
+- 8fb9bec: Install extensions from GitHub or a folder, review replacements before installing, and use PSX for catalogue discovery and updates. SDK clients must request registry origins to browse PSX. Replace catalogue `ref` requests with a GitHub URL and reviewed commit.
+- d967aa9: Let companion extensions add a compact lane to a native board.
+- a4d5ba5: Let extensions discover and call enabled commands that share a typed contract, and refresh webview results when providers change.
+- 79cab7c: Extensions can send a reply into a session's running turn with `steer: true` on an existing-session submission. The reply joins the running request, so its receipt reports that request's status and final answer. When the agent cannot take live input, the reply is queued as before.
+- 72cce3d: Let extension editors show unsaved changes on their own workbench tabs.
+
+### Patch Changes
+
+- 40f753c: Use less backend CPU on macOS while extensions run child processes. The backend now reads process details directly instead of launching `ps` five times a second for each such extension.
+- ee0f671: Clarify when agents can merge benchmark repairs and when human review and merge are required.
+- 464eb73: Refresh board lanes alongside their cards and clear the selection when its row disappears.
+- 1b732d8: Keep chat typing, streamed replies and session navigation responsive by skipping unchanged rows. In narrow panels, the outline slides out from the edge and the docked composer has square corners. Prompts scroll with the conversation.
+- 97754ca: Attach JPEG images and text files of any extension, including patches, to chat. When a file fails, chat names it and keeps uploading the rest.
+- 270e098: Closing a tab no longer logs its released streams and reads as failed extension commands.
+- 97a9430: Cloud sync status now skips rereading unsent saves for storage owners whose pending changes have stayed the same.
+- 5c50f38: Keep bundled extensions available offline after compatible extension API updates.
+- e1c89ee: Let extensions group settings in submenus under Project or Workbench, attach prefilled commands to individual groups and show model controls only when needed. Keep credential fields inside the settings form.
+- 1a3f27f: Open Prompt Studio links to other projects from chat and extension views. Extension views can pass `/projects/…` dashboard paths and `pst://` resource links to `client.navigation.open({ kind: "href" })`; the app switches to the linked project and Back returns to the source.
+- ee00e53: Remove the dashboard's built-in recovery for Planner agent gate launches, which no longer exist.
+- 355a010: Desktop notifications start on and silent for questions, approvals and completed or failed agent sessions. Choose Never in notification settings to turn them off. Allow individual extensions to request alerts for their own resources with `ctx.notifications.desktop`.
+- 607cc29: Expose the local device identity to extensions without reading workspace limits.
+- 8acb89c: Show a message sent directly to a running agent in the conversation at once, instead of a "Delivery pending" queue row until the agent reads it.
+- 3e2528e: Enter, replace and remove credentials in the extension’s own settings. The host manages the saved values without a separate Environment access page.
+- 21ddb01: `pst extensions test` now reports which dashboard readiness condition timed out, including the methods, origins and paths of requests still pending.
+- ef5ad52: Show chat outline previews immediately when hovering over a turn.
+- 2dc2108: Activity comments, replies and selection comments now post instantly: the composer clears at once, the comment appears in the feed while it saves, and you can send the next one right away. A comment that fails to save stays in the feed with Retry and Discard.
+- 464eb73: Keep board search counts and highlights in sync with the displayed results when filtering by parent.
+- b68202e: Keep the Implement Ticket model dropdown open when switching providers.
+- 17bf544: List extensions without re-reading the files of extensions that have not changed, so the Extensions page and extension commands no longer load the computer on every listing.
+- 6fa289b: A message sent to a running agent no longer locks the composer while the agent finishes its current tool, and the running tool keeps its progress spinner above the message until the agent reads it.
+- 2999efe: Keep error causes and source locations in rotating local logs and export a redacted diagnostics ZIP from the CLI or desktop.
+- f45bcee: Open installed extension webviews without requesting the marketplace when team policy is available locally.
+- eda298e: Jump directly between turns in narrow conversations. Hover or focus an outline mark to preview that turn without shifting the transcript.
+- 8cbfa56: Open installed extensions without waiting for the online marketplace.
+- 17aa2b7: Open `pst://` resource links from chat or another app. The desktop app switches to the linked project, even when starting up.
+- 34fda5a: Allow extensions to link web resources to tickets, sessions and other resources and open them directly in the browser. Show status icons and an up-right arrow for external links. Refresh live statuses in visible views, the link picker and the command palette. Show resources on a single line in the command palette.
+  Group saved links by resource type and support collapsible groups that start open and remember their state after refresh.
+  Match linked session icons to the current session status across resource views.
+- 78394f0: Keep webview build errors visible when scanning installed extensions so switching to a published release avoids a broken copy.
+- 4d88f55: Clicking an image attached to a sent chat message opens a preview of it, and SVG attachments show their thumbnail and preview.
+- c8eaf9f: Answer agent and extension lists with one database read for a project's extensions instead of one read per extension.
+- 02bd682: Reuse unchanged published installations when switching back from a checkout and group older copies in Extensions and Upgrade All.
+- 1152565: Keep text edits and offline status updates flowing when an extension preparation worker stops while writing a log.
+- a426c18: Shared folders now remove stale files from sync when a populated directory is replaced with an empty one.
+- a2489cd: Cloud sync no longer rescans a shared folder when macOS reports a file that has not changed since it was last synced.
+- 007767b: Keep the folder you choose when opening a recovered Cloud project while it is still syncing.
+- 3be580f: Keep Alt+Shift+R for reopening tabs, move panel positioning to Alt+Shift+P and update shortcut and settings guides.
+- d22f92a: Keep extension commands and workspace setup running when projects adopt a shared extension update at different times.
+- b79318e: Let a project with one enabled harness pick its default model in Settings → Runtime → Default agent and model when no default is saved.
+- 274c356: Keep the copy button, timestamp, and avatar below user messages in sessions.
+- d3f32d3: Preview desktop notification preferences and sample session alerts in UI Canvas.
+- ef5ad52: Drag pinned sessions back to history and keep list spacing stable when pinning or unpinning.
+- ab162a5: Manage scheduled tasks in Settings → Project → Automations. Appearance no longer has a global related-resource switch. Project deletion actions now use danger alerts. Use the same settings rows, visible descriptions and labeled controls across app and extension preferences. Open extension preferences in Settings from the new Configure button and let custom editors declare which fields they handle.
+- 05b9913: Manage each extension’s environment access in **Settings → Project → Environment access**. Extensions can bind a maintenance schedule to the device saved in a project record with `deviceRecordKey`, so it keeps running when Cloud sync status is unavailable.
+- 3e2528e: Save Slack sources directly from Add source or Edit source. Only allow new sources when Slack is connected and ready to receive messages. Extensions can explicitly use a Settings form submission to confirm their own action. When owner verification is unavailable, direct users to the desktop app.
+- ef5ad52: Keep previously loaded rows visible when opening a session from the side navigation.
+- 199d657: Size extension status popovers to their content and scroll when they reach the window edge.
+- 3ab8f42: Keep status widgets and their popovers connected when switching sessions so agent quotas update to the new session.
+- 5869c01: Reduce layout work while replies stream and keep long messages scrolling with the conversation.
+- 3326249: Open Prompt Studio page links in tickets and other Markdown documents inside the app, with Back returning to the document.
+- d0f641f: Keep extension updates on Windows from failing when another worker reads a staging record.
+- f9b46c6: Keep unchanged prebuilt extensions working on refresh and reload when the project has its own dependencies.
+
+## 0.52.0
+
+_2026-12-15_
+
+### Minor Changes
+
+- b000b8d: Expose bounded saved-history search and source excerpts with scoped continuation and explicit unavailable coverage.
+- 34dc781: Export extensions as ZIP files from extension details or the CLI, and simplify rename dialogs with a full-width name input and Save action.
+- 5c7ca65: Sign in from Settings → Cloud to publish, download, and sync projects with the built-in Cloud controls. Choose a self-hosted deployment under Advanced.
+- cb6cb81: Move the Workbench host into the dashboard and preview local extension sources in an isolated dashboard project with `bun run dev:isolated -- --extension <folder>`. The standalone Workbench package and extension testbench are retired from this release.
+- f5d6c2d: Extension views can save a choice that stays on one device. `client.preferences.set(name, value, { scope: "device" })` stores the value for the active project on this device only, so view state such as a canvas camera or zoom no longer follows you to other devices.
+- 3f4a115: Add bounded collection for extension-owned assets whose references the host can prove are unreachable.
+- d01f330: Let themes set button, field, tab, scrollbar, selection and focus styles, and apply them in extension webviews too; keep danger buttons neutral until hover and menu highlights readable.
+- 53a8841: Install an extension from a folder with Choose folder, or link a shared folder, such as one in OneDrive, so its changes arrive as updates.
+- a2075f8: Publish, discover and install every publisher's extensions through PSX, with scoped credentials, four bundled starter tools, and publisher-owned extension packs.
+- 0b1db2a: Add device-local private extension storage and require owner settlement before project sharing.
+- 9b11ae4: Choose a Prompt Studio Cloud deployment for this device with `pst cloud-deployment`. The SDK exposes the selected deployment and lets extension commands use the signed-in Cloud account for workspace requests.
+- 657e2de: Add `SettingsList`, `SettingsGroup` and `SettingsRow` for settings screens: each row puts its label and description beside a switch, selection, value with an action or custom control, wires them to the control, and stacks wide controls in narrow panels.
+- 5112c38: Recover keyed session submissions with durable receipts and request-correlated results.
+- a180414: Themes can now choose a display typeface, a document typeface and a link color. Set `displayFontFamily` and `documentFontFamily` in `pstdio.uiCore`, and `textLink.foreground` in the theme's colors. Rich text uses the document typeface and the link color. Themes without them look the same as before, except that links in Markdown tables now use the link color (blue by default) instead of gray, like other links.
+- f02ee17: Prepare optional extension-pack membership and registry-origin discovery contracts for PSX installation.
+
+### Patch Changes
+
+- 69085f3: Refresh open project views when you sign out, switch accounts or select a different Cloud deployment.
+- 7125839: Align activity icons with their rows and show the Enter shortcut on enabled replies.
+- 3cebf49: Keep extension workers on the host's runtime directory when PSTDIO_HOME is relative.
+- fb68aaa: Release the message listeners of a webview that closes before it connects.
+- 41cf819: Load extension views from source when the catalog directory differs from the extension's install name.
+
+  Open large views such as the Requirement Book in the project preview without crashing the browser.
+
+- b5e66ed: Finish workspace setup when a running extension selects a catalog tool.
+- df9d82e: Pressing Home in a long conversation now goes to its first message, after clicking message text or with a control in the conversation focused. Before, it could stop partway down while earlier messages were still loading. Home inside a scrolled tool output still scrolls that output, and in a conversation with nothing to scroll it no longer stops following new messages.
+- f219a0f: Keep the chat draft focused during attachment uploads, left-align user message details, and hide assistant message actions before tool activity.
+- d203c27: Add optional placement before or after a target to native chat queue move actions.
+- 15052fa: Open the file picker directly from the Image command and display picked or dropped images inline in notes and tickets.
+- 0bff08c: Keep collection titles visible when badges overflow, reveal clipped navigation labels, and open existing Planner tickets in Side.
+- 86aff85: Retire the standalone Remote Workspaces extension and its dedicated dashboard launch flow. Use Relay to access work on enrolled devices.
+- 45402e5: Recognize idle terminals in Cloud workspaces and reject linked harness state directories on sandbox filesystems.
+- 6abcbfb: Keep the chat input compact: one device and workspace menu, attachments, model controls and send in a row under the message, a focus tint instead of an outline, and user message details under the bubble on hover.
+- a2075f8: Install published pack members when adopting a reviewed provider, replacing a shared pack, enabling configured defaults or selecting a pack's agent, while preserving private sources and retryable completed members.
+- eeb06d9: Keep the Sessions sidebar selection consistent when opening it from different pages.
+- 8466fbc: Keep the Copy code button behind overlapping floating panels.
+- d2cafd9: Group Cloud and Teams settings, preserving built-in Cloud controls when available. Register team projects before preparing tools, and display verified Google and Microsoft account emails beside Sign out. Keep legacy Cloud controls on hosts that do not yet provide them. Keep global Settings open through temporary layout changes while team access refreshes.
+- da0bbfe: The Implement ticket dialog closes when the dashboard accepts the action. If the result is uncertain, System activity shows one recovery entry for the ticket.
+- 7e19318: Send a draft directly to a supported running response with Command+Enter or Ctrl+Enter. Queued messages appear without a sending label.
+- 4a4fac0: Drag the sidebar, Side Panel, and Bottom Panel dividers inward from the edge to reopen and size them.
+- 9b63225: Explain why an extension import cannot be found, name imports Prompt Studio lost from its prepared copy, and log the full report of a failed extension install.
+- a2075f8: Keep explicit catalog Git branch installs working after successful PSX discovery, while ordinary installs keep using the registry and registry-only tools still require a local development source.
+- 404d702: Keep extension reads and confirmed quit responsive when a running command delays an index update. Expose the oldest pending extension refresh in runtime diagnostics.
+- 573b037: Move feature switches from Settings to the Prompt Studio Dev status bar widget, hide Teams and Managed Extensions by default, and expose workbench commands to read and update flags.
+- 880b60b: Keep retired harness workers stopped when a reload and an extension upgrade run together.
+- 8c9e878: Allow extensions to declare fixed HTTP endpoints so users can connect by entering an API token. Display four asterisks for saved tokens on those connections.
+- 44bc2bc: Show shared actions at the right of fixed workbench tabs and keep the selected tab visible as the panel narrows.
+- 8153ff3: Keep closed workbench panels flush with a narrow drag-to-open strip, preview a dragged panel at its docked size instead of showing edge drop zones, and place the panels directly under the project tabs.
+- fff0803: Keep file recovery actions beside their error message so the Side launcher does not block Retry.
+- c610666: Keep the "No harness available" warning for harnesses that are missing or not installed, but hide it while a slow or restarting backend leaves the availability check unanswered.
+- a2075f8: Preserve the managed upgrade path for historical catalog Git installations after PSX discovery, including installations recorded as local paths with official Git provenance.
+- 53fce65: Enable Terminal and Workspaces when Coding is selected and keep unselected optional tools off in new projects, even if they are installed.
+  Show the project defaults alongside selected tools in the onboarding preview.
+  Bundle ready-to-run default extensions to speed up project creation.
+  Open onboarding while the project folder finishes setting up.
+- d3e7a6c: Open standalone and tabbed pages in their declared layout when selected in the Sidenav.
+- b079d36: Keep extension upgrades working when a desktop update replaces the executable while Prompt Studio is running.
+- fdcd76b: Keep replies readable when saved conversation history repeats a message ID.
+- fa4d68a: Move through tabs, trees, boards, tables and pickers with one Tab stop, arrow keys, paging and type-ahead.
+- 07efc71: Deprecate the unused restricted-session declarations. Use normal session submissions and bounded history for ordinary reviews.
+- e7cb127: Remember the desktop language and translate workbench controls in all eight dashboard languages.
+- a991a93: Making a project local clears its pending Cloud download. Other devices with a pending personal copy show Local when they receive the updated project list. Choose Make local again to recover a project already stuck on Downloading.
+- 2c8d04e: Use the qualified PSX registry for compatible extension installs and independent updates in stable builds.
+- e5bd804: Render editable native resource-list boolean properties as labeled On/Off switches.
+- 005ae81: Let Activity hand-ins and reviews omit the Git revision, so projects without Git can hand in and review work.
+
+  Reply to individual Activity review findings and resolve each discussion after addressing it.
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 03abd4d: Add help to Planner workflow settings, align the reviewer model picker, and default the automation limit to eight tickets. Planner uses Done, Blocked, In Progress, and In Review for new workflow configurations.
+- e594bfb: Make Send answer a primary action, align user avatars and timestamps, and make project search and keyboard highlighting work in resource pickers.
+- c163678: Preserve loaded Cloud Control logs and retry from the same point when a workspace read is interrupted.
+- 88fd3f3: Load sandboxed extension views in the Prompt Studio project's Cloud preview using the authenticated dashboard session.
+- 1d0c931: Keep typing responsive in long chats and reduce repainting of settled messages during live replies.
+- 2c7f231: Let native chat hide response activity between turns while keeping Stop and follow-ups available.
+- 7ca2b00: Rename notes and folders in the navigation tree, name new items inline, and keep the destination folder open.
+- b000b8d: Allow session submissions to atomically guard several extension records before admitting new work.
+- 02b47f7: Keep verified task identity and command inputs out of extension middleware control.
+- 2c458ef: Retry workspace cleanup when a late file write temporarily blocks project deletion.
+- 96a30a1: Keep Cloud projects connected when the device clock is wrong or the relay connection goes silent, without restarting the app, and log relay connection failures by default.
+- 4d2dc55: Show a reload button at the bottom of the extension view when its backend or a dependency needs to be reloaded.
+- 538e601: Keep extension reloads responsive while a preparation worker releases the cache lock.
+- 0f5748f: Keep saved credentials across verified extension updates from the same registry when the requested environment names stay the same.
+- 6db978d: Remove the session instruction API from nightly and preview builds. Extensions can write AGENTS.md in their own workspace and submit tasks with its workspace ID. Upgrades keep session history and receipts. Pending work that depends on retired host instructions fails so it cannot run without them.
+- 7e19318: Show queue merges and reorders immediately, accept another drag while a change saves, and refresh only the queue after an edit.
+  When a send is unconfirmed, keep the text in the composer and let people resume sending from the conversation.
+- 0f5403b: Restore the localized center-alignment action for the Side Panel and its launcher.
+- f8fef63: Keep files dragged from folder previews in the chosen tab tray without replacing its page.
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+- 80ad704: Open files selected in a workspace preview in the existing tab while keeping its folder page and pin.
+- 41a2c5f: Show only individual extensions on the Extensions page and preview the tools in each selected onboarding pack. Skill Browser and Artifacts are now optional installs outside the Coding pack.
+- b814dbf: Keep session history downloads incomplete and retry when a conversation log has not reached its published head.
+- 2868c36: Let extension navigation entries show a New activity dot when their resources have unseen changes.
+- 5b1ed24: Allow project Settings forms to request masked credential fields and validate changes before Prompt Studio grants access. Save credentials in the host credential manager. Keep unsaved settings paired with their original revisions across refreshes.
+- fbf7406: Keep older messages steady when scrolling through a long conversation for the first time.
+- 99aac9b: Keep a project's sessions usable when an extension upgrade stops a harness worker during its cleanup.
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+- 5eafd11: Allow data tables to use caller-owned page controls and controlled search; expose the shared expandable view search field.
+
+  Use a single overflow icon for table row actions and keep its cell from adding a truncation ellipsis.
+
+- 23e768c: Prepare durable session admission receipt storage.
+- cf26cf7: Expose host-verified owner, session request and automation identities to extension commands.
+- 1071d36: Keep extension webview pages visible in native dialogs by giving them the same bounded viewport as file and table pages.
+- 48efd87: Show Workbench connection interruptions and blocked views in System activity.
+  Summarize failed changes in Activity and open their recovery controls through a single Review change button.
+
 ## 0.51.0
 
 _2026-12-08_

@@ -7,7 +7,7 @@ import type { TestPackage } from "./runner-profiles";
 import { priorityFromFile, testRunner } from "./test-discovery";
 import { shardTestFiles } from "./test-file-shards";
 import { createTestPlan, mergeTestPlans, type PlanInput, type SourceIdentity, sealTestPlan } from "./test-plan";
-import { matchesPlatform, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
+import { matchesPlatform, quarantineFiles, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
 import { createTestRuns } from "./test-runs";
 import type { TestTimingSnapshot } from "./test-timing-snapshot";
 
@@ -75,6 +75,8 @@ export const createCiTestPlan = (
     add(
       `component-${row.package}-${row.priority}`,
       (JSON.parse(row.files) as string[]).map((file) => `packages/canvas-tests/${file}`),
+      // Run both lanes on the Linux worker that already built this component preview.
+      { lane: undefined },
     );
   for (const row of scope.appMatrix) {
     const job = `app-${row.priority}-${row.shard}`;
@@ -90,7 +92,7 @@ export const createCiTestPlan = (
       );
   }
   for (const row of scope.packagedMatrix) {
-    const request = packagedRequest(row, scope.production);
+    const request = packagedRequest(row, scope.production, target);
     add(request.job, request.files, request.extra);
   }
   if (scope.production && !scope.diagnosticPlatform && scope.harnessCli)
@@ -104,10 +106,27 @@ export const createCiTestPlan = (
   return sealTestPlan({ ...body, emptyJobs });
 };
 
-const packagedRequest = (row: Scope["packagedMatrix"][number], production: boolean) => {
+const packagedRequest = (
+  row: Scope["packagedMatrix"][number],
+  production: boolean,
+  target: { platform: string; arch: string },
+) => {
   const job = `packaged-${row.suite}-${row.priority}-${row.shard}`;
   const files = (JSON.parse(row.files) as string[]).map((file) => `packages/e2e/${file}`);
-  // Production has separate quarantine jobs. PR and queue shards own this evidence for their files.
+  // A second Playwright launch plus its fixtures can outlast the other shards.
+  // On broad PR and queue runs, reserve one existing worker for all registered
+  // cases. Every file still runs in the stable lane, including mixed files.
+  if (!production && row.suite === "browser" && row.total > 1 && files.length >= 2 * row.total) {
+    const registered = new Set(quarantineFiles("playwright", target));
+    const quarantine = files.filter((file) => registered.has(file));
+    if (quarantine.length) {
+      const index = Number(row.shard.split("/")[0]);
+      if (index === row.total) return { job, files: quarantine, extra: { lane: "quarantine" as const } };
+      const shard = `${index}/${row.total - 1}`;
+      return { job, files: shardTestFiles(files, { shard }).files, extra: { lane: "stable" as const } };
+    }
+  }
+  // Production has separate quarantine jobs. Small selections keep both lanes together.
   const lane: PlanInput["lane"] =
     !production && (row.suite === "browser" || row.suite === "cli") ? undefined : "stable";
   // Own browser file assignment here: Playwright's whole-file case sharding can leave a row empty.

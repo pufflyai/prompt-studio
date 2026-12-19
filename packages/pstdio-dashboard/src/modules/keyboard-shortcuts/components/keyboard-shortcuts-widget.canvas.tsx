@@ -17,7 +17,8 @@ workbench.commands.registerCommand(
   { execute() {} },
 );
 workbench.keybindings.registerKeybinding({
-  keybinding: "Alt+Shift+S",
+  keybinding: "S",
+  layer: "go",
   action: { kind: "command", commandId: "sessions.open" },
 });
 const meta = {

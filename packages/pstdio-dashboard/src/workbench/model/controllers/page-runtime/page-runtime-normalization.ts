@@ -4,6 +4,7 @@ import { scopePageMainTabs } from "./page-main-tabs";
 import { closeDepartingPagePreviews } from "./page-preview-lifetime";
 import type { ConnectWorkbenchPageRuntimeInput } from "./page-runtime";
 import { retireConflictingMainViewers } from "./retire-conflicting-main-viewers";
+import { withoutTransferredMainTabs } from "./transferred-main-tabs";
 import { retainTrayPreviews } from "./tray-preview-retention";
 
 export const normalizePageRuntimeState = (
@@ -12,7 +13,7 @@ export const normalizePageRuntimeState = (
   operation: "navigate" | "select",
 ) => {
   const previous = input.registry.store.getState();
-  const layout = input.layout.getLayout();
+  const layout = withoutTransferredMainTabs(input.layout, input.layout.getLayout());
   const modeLayout = state.activeModeId ? input.loadModeLayout?.(state.projectId, state.activeModeId) : undefined;
   if (operation === "select")
     return scopePageMainTabs({
@@ -23,7 +24,8 @@ export const normalizePageRuntimeState = (
       modeLayout,
       getWidget: input.layout.getWidget,
     });
-  const pageLayout = input.loadPageLayout?.(state);
+  const savedPage = input.loadPageLayout?.(state);
+  const pageLayout = savedPage && withoutTransferredMainTabs(input.layout, savedPage);
   const scoped = retainTrayPreviews(
     scopePageMainTabs({
       state: closeDepartingPagePreviews(state, previous, layout),

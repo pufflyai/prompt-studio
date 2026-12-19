@@ -22,4 +22,4 @@ manifest routes and descendant retention through project cutover and the promise
 read window. No project cutover or API removal is implemented here.
 
 Real-relay integration tests run through the repository's isolated PostgreSQL and
-object-store runner. See [ADR 0178](../../documentation/adrs/0178-records-on-items-per-space.md).
+object-store runner. See [ADR 0184](../../documentation/adrs/0184-records-on-items-per-space.md).

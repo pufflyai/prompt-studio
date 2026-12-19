@@ -145,6 +145,7 @@ jobs:
     with:
       profile: production
       release_channel: ${{ inputs.channel }}
+      stable_tag: ${{ inputs.stable_tag }}
       source_sha: ${{ inputs.ref }}
       original_source_sha: ${{ inputs.source_sha }}
       artifact_run_id: ${{ inputs.artifact_run_id }}

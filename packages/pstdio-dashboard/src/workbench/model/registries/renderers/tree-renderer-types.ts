@@ -45,6 +45,8 @@ export interface TreeAction {
   copyResultToClipboard?: boolean;
   // Confirm-button label for the action's params dialog (defaults to "Run").
   submitLabel?: string;
+  /** Declaring extension, set by the host for settings forms that confirm on submit. */
+  confirmOnSubmitFor?: string;
   when?: string;
   disabled?: boolean;
   run?(args?: unknown, context?: WorkbenchCommandExecutionContext): Promise<void> | void;
@@ -141,6 +143,10 @@ export interface TreeViewSection {
   menuLabel?: string;
   actions?: TreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
+  /** Render each top-level group as its own section. Pages share a cursor and extend groups by id. */
+  groupsAsSections?: boolean;
   emptyState?: TreeSectionEmptyState;
   nodes: TreeNode[];
   nextPage?: TreePageLoader;
@@ -201,6 +207,7 @@ export interface RegisteredTreeRendererContribution extends TreeRendererContribu
 export interface TreeRendererState {
   expandedNodeIds: string[];
   expandedSectionIds: string[];
+  collapsedSectionIds?: string[];
   selectedNodeId?: string;
   loading?: boolean;
 }
@@ -249,6 +256,7 @@ export interface TreeRendererRegistry {
   getTreeState(id: string, stateScope?: string): TreeRendererState;
   setNodeExpanded(id: string, nodeId: string, expanded: boolean, stateScope?: string): void;
   setSectionExpanded(id: string, sectionId: string, expanded: boolean, stateScope?: string): void;
+  expandSections(id: string, sectionIds: readonly string[], stateScope?: string): void;
   setSelectedNode(id: string, nodeId: string | undefined, stateScope?: string): void;
   setLoading(id: string, loading: boolean): void;
   refresh(id: string, event?: QueryChangeEnvelope): void;

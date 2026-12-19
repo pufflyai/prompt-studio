@@ -10,6 +10,7 @@ import {
   restartBackendWorker,
 } from "pstdio-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
+import { hasBlockingErrors } from "../features/extensions/extension-diagnostics";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import {
   type checkExtensionSource,
@@ -17,12 +18,14 @@ import {
   hashExtensionSourceAsync,
   type LoadedExtensionSnapshot,
 } from "../features/extensions/extension-runtime";
+import { updateWebviewFailure, webviewFailures } from "../features/extensions/webview-failures";
 import type { createExtensionSourceMutations } from "./extension-source-mutations";
 
 type JsonRecord = Record<string, unknown>;
 
 type ReloadDeps = {
   extensionApiMode?: ExtensionApiMode;
+  mutateSource?: ReturnType<typeof createExtensionSourceMutations>;
   authorizeChange?: (sourceId: string) => Promise<void>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   emitInstalledSource: (source: unknown) => void;
@@ -93,11 +96,86 @@ const restoreFailedReload = async (
   }
 };
 
+const recordFailedReload = async (
+  deps: ReloadDeps,
+  existing: InstalledSource,
+  pending: InstalledSource | undefined,
+  candidateHash: string | null,
+  error: unknown,
+) => {
+  const code = error instanceof ExtensionValidationError ? error.code : "extension_reload_failed";
+  const current = await deps.installedExtensionSourcesService.get(existing.id);
+  if (!current) throw new Error(`Installed extension not found: ${existing.id}`);
+  const ownPending = pending?.updated_at === current.updated_at && current.status === "pending";
+  if (
+    current.source_path !== existing.source_path ||
+    // A view publication advances loaded_revision without adopting new source.
+    current.last_loaded_at !== existing.last_loaded_at ||
+    (!ownPending && current.status === "pending") ||
+    (!ownPending && current.source_hash !== existing.source_hash)
+  )
+    throw error;
+  // Validation runs without ownership. A watcher may already have reconciled
+  // the accepted files while that validation was still running.
+  if (
+    !pending &&
+    code === "extension_webview_build_failed" &&
+    candidateHash &&
+    candidateHash !== existing.source_hash
+  ) {
+    const diskHash = await (deps.hashExtension ?? hashExtensionSourceAsync)(existing.source_path);
+    if (diskHash === current.source_hash) {
+      const restored = await reconcileRestoredSource(deps.installedExtensionSourcesService, current, diskHash);
+      if (restored) deps.emitInstalledSource(restored);
+      return restored ?? current;
+    }
+  }
+  const views = webviewFailures((ownPending ? existing : current).last_error_json);
+  const currentErrorJson = buildErrorJson(code, error, {
+    ...(views.length && { otherWebviewFailures: views }),
+    ...(code === "extension_webview_build_failed" &&
+      candidateHash &&
+      candidateHash !== existing.source_hash && { rejectedSourceHash: candidateHash }),
+  });
+  // Source that failed validation is never adopted: keep the hash the project accepted so the
+  // extension still reports an update waiting rather than looking up to date and broken.
+  const updated = await deps.installedExtensionSourcesService.updateLoadStateIfUnchanged(
+    existing.id,
+    current.updated_at,
+    {
+      source_hash: existing.source_hash,
+      status: "error",
+      last_error_json: currentErrorJson,
+    },
+  );
+  if (!updated) throw error;
+
+  deps.emitInstalledSource(updated);
+  return updated;
+};
+
+// Only clear validation feedback for a different candidate. A view still
+// needs its own successful rebuild, even if the source hash matches again.
+export const reconcileRestoredSource = async (
+  service: ReloadDeps["installedExtensionSourcesService"],
+  source: InstalledSource,
+  diskHash: string,
+) => {
+  const error = source.last_error_json;
+  if (!error?.rejectedSourceHash || source.source_hash !== diskHash || source.status !== "error") return;
+  const [primary, ...others] = webviewFailures(error);
+  return service.updateLoadStateIfUnchanged(source.id, source.updated_at, {
+    status: primary ? "error" : "loaded",
+    last_error_json: primary ? { ...primary, ...(others.length && { otherWebviewFailures: others }) } : null,
+  });
+};
+
 const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSource) => {
   const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
   const hash = deps.hashExtension ?? hashExtensionSourceAsync;
   const check = deps.checkExtension ?? checkCandidateSource;
   const previous = await readAcceptedRevision(existing.source_path, extensionApiMode);
+  let pending: InstalledSource | undefined;
   let adopted: PreparedExtensionRevision | undefined;
   let nextSourceHash: string | null = null;
 
@@ -106,7 +184,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     const result = await check(existing.source_path, dirname(existing.source_path), {
       extensionApiMode: extensionApiMode,
     });
-    if (!result.loaded || result.check.errorCount > 0) throw validationError(result.check.diagnostics);
+    if (!result.loaded || hasBlockingErrors(result.check)) throw validationError(result.check.diagnostics);
     const loadKey = await inspectExtensionLoadKey(existing.source_path, extensionApiMode);
 
     const nextRevision = crypto.randomUUID();
@@ -121,6 +199,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     });
     if (!updated) throw new Error(`Installed extension not found: ${existing.id}`);
 
+    pending = updated;
     if (result.loaded.preparedRevision) {
       await acceptPreparedRevision(existing.source_path, result.loaded.preparedRevision, {
         expectedState: preparedRevisionState(previous),
@@ -149,20 +228,11 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     return { installedSource: completed, check: result.check };
   } catch (error) {
     await restoreFailedReload(deps, existing, previous, adopted);
-    const code = error instanceof ExtensionValidationError ? error.code : "extension_reload_failed";
-    const currentErrorJson = buildErrorJson(code, error);
-    // Source that failed validation is never adopted: keep the hash the project accepted so the
-    // extension still reports an update waiting rather than looking up to date and broken.
-    const updated = await deps.installedExtensionSourcesService.updateLoadState(existing.id, {
-      source_hash: existing.source_hash,
-      status: "error",
-      last_error_json: currentErrorJson,
-    });
-    if (!updated) throw new Error(`Installed extension not found: ${existing.id}`);
-
-    deps.emitInstalledSource(updated);
+    const record = () => recordFailedReload(deps, existing, pending, nextSourceHash, error);
+    const installedSource = deps.mutateSource ? await deps.mutateSource(existing.source_path, record) : await record();
+    // Refresh can report builds through the same source lock.
     await deps.notifyInstalledSourcesChanged(existing.source_path);
-    return { installedSource: updated, check: null };
+    return { installedSource, check: null };
   }
 };
 
@@ -191,7 +261,7 @@ export const reportWebviewBuildFailure = async (
     expectedSource.updatedAt,
     {
       status: "error",
-      last_error_json: currentErrorJson,
+      last_error_json: updateWebviewFailure(existing.last_error_json, webviewId, currentErrorJson),
     },
   );
   if (!updated) return { status: "source-changed" as const };
@@ -212,20 +282,14 @@ export const reportWebviewBuildSuccess = async (
   if (existing.source_hash !== (expectedSource.sourceHash ?? null)) return { status: "source-changed" as const };
 
   const currentError = existing.last_error_json;
-  const shouldClear =
-    currentError &&
-    typeof currentError === "object" &&
-    "code" in currentError &&
-    currentError.code === "extension_webview_build_failed" &&
-    "webviewId" in currentError &&
-    currentError.webviewId === webviewId;
-
+  const shouldClear = webviewFailures(currentError).some((item) => item.webviewId === webviewId);
+  const remaining = updateWebviewFailure(currentError, webviewId);
   const updated = await deps.installedExtensionSourcesService.updateLoadStateIfUnchanged(
     existing.id,
     expectedSource.updatedAt,
     {
       loaded_revision: crypto.randomUUID(),
-      ...(shouldClear ? { status: "loaded" as const, last_error_json: null } : {}),
+      ...(shouldClear && { status: remaining ? ("error" as const) : ("loaded" as const), last_error_json: remaining }),
     },
   );
   if (!updated) return { status: "source-changed" as const };

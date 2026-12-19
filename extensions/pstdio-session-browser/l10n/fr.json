@@ -32,10 +32,13 @@
   "sessions.pinDropTarget": "Déposer une session ici",
   "sessions.pinned": "Épinglées",
   "links.title": "Ressources liées",
+  "links.sessions": "Conversations",
   "links.tickets": "Tickets",
   "links.workspaces": "Espaces de travail",
   "links.related": "Ressources associées",
   "links.unavailable": "Ressource indisponible",
   "quotas.read": "Lire les quotas des agents",
-  "quotas.history": "Lire l’historique des quotas des sessions"
+  "quotas.history": "Lire l’historique des quotas des sessions",
+  "quota.restart.title": "Redémarrer après la réinitialisation du quota",
+  "quota.availability.title": "Consulter le quota disponible des environnements d’agents"
 }

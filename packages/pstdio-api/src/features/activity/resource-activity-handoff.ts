@@ -1,6 +1,9 @@
-import type { ResourceActivityEntry } from "pstdio-api-contracts";
+import { parseResourceLink, type ResourceActivityEntry } from "pstdio-api-contracts";
+import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import { resourceKey } from "pstdio-api-contracts/extension-kernel";
+import { apiLogger } from "../../lib/logger";
 import { serializeFiles } from "../../services/shared-files/file-state";
+import { createResourceLinksApi } from "../extensions/command-environment/resource-links";
 import { createScopedSession } from "../extensions/command-environment/session-create";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { sendSessionFollowUp } from "../sessions/send-session-followup";
@@ -45,12 +48,48 @@ const handoffPrompt = async (
     resource: access.resource,
   })) as { text?: string };
   if (!snapshot?.text?.trim()) throw new Error("The resource snapshot is unavailable.");
-  const discussion = (await store.query(access.resource, { limit: 100 })).items
-    .filter((item) => item.kind === "comment")
+  const comments = (await store.query(access.resource, { limit: 100 })).items.filter((item) => item.kind === "comment");
+  const discussion = comments
     .reverse()
     .map((item) => `${item.author.name}: ${item.body}`)
     .join("\n\n");
-  return `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
+  const prompt = `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
+  return prompt;
+};
+
+const handoffReferences = async (store: HandoffStore, entry: ResourceActivityEntry) => {
+  const refs = new Map<string, ResourceRef>();
+  const collect = (comment: ResourceActivityEntry) => {
+    if (!comment.body.includes("pst://extension-resource/")) return;
+    // Only actual Markdown links count. Inline code and fenced examples
+    // can contain identical text, including runs of backticks.
+    Bun.markdown.render(comment.body, {
+      link(label, { href }) {
+        const ref = /^#[-\p{L}\p{N}_]+$/u.test(label) ? parseResourceLink(href) : undefined;
+        if (
+          ref?.extensionId &&
+          ref.projectId === entry.resource.projectId &&
+          resourceKey(ref) !== resourceKey(entry.resource)
+        )
+          refs.set(resourceKey(ref), ref);
+        return "";
+      },
+    });
+  };
+  collect(entry);
+  // The prompt excerpt is bounded. References belong to the whole discussion,
+  // including replies pushed off the first page before it gained a session.
+  let cursor: string | undefined;
+  do {
+    const page = await store.query(entry.resource, { limit: 100, cursor });
+    for (const reply of page.items) {
+      if (reply.kind === "comment" && reply.replyToId === entry.id && !reply.sessionId) collect(reply);
+    }
+    // Replies can share the root timestamp and sort after it by ID.
+    if (page.items.some((item) => item.createdAt < entry.createdAt)) break;
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return [...refs.values()];
 };
 const launch = async (
   deps: ExtensionsRouteDeps,
@@ -76,21 +115,44 @@ const launch = async (
     await sendSessionFollowUp(deps, existing, { prompt, agent: target.harnessId, model: target.modelId });
     return existing.id;
   }
-  return (
-    await createScopedSession(
-      deps,
-      { projectId: access.resource.projectId },
-      {
-        title: entry.body.slice(0, 100),
-        prompt,
-        workspaceId: options?.workspaceId,
-        harness: { harnessId: target.harnessId, model: target.modelId },
-        anchors: [
-          { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
-        ],
-      },
-    )
-  ).id;
+  const session = await createScopedSession(
+    deps,
+    { projectId: access.resource.projectId },
+    {
+      title: entry.body
+        .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
+        .slice(0, 100),
+      prompt,
+      workspaceId: options?.workspaceId,
+      harness: { harnessId: target.harnessId, model: target.modelId },
+      anchors: [
+        { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
+      ],
+    },
+  );
+  return session.id;
+};
+
+const linkDiscussion = async (
+  deps: ExtensionsRouteDeps,
+  store: HandoffStore,
+  entry: ResourceActivityEntry,
+  sessionId: string,
+) => {
+  const projectId = entry.resource.projectId!;
+  const links = createResourceLinksApi(deps, { projectId });
+  const source = { projectId, extensionId: "pstdio", type: "session", id: sessionId };
+  let failed = false;
+  for (const target of await handoffReferences(store, entry)) {
+    try {
+      await links.addAnchors(source, [target], true);
+    } catch (err) {
+      failed = true;
+      apiLogger.warn({ err, event: "activity.handoff.reference_skipped" }, "Could not link Activity reference");
+    }
+  }
+  if (failed)
+    throw new Error("Some references could not be linked. Retry to link them without starting another session.");
 };
 export const handoffResourceActivity = (
   deps: ExtensionsRouteDeps,
@@ -105,15 +167,28 @@ export const handoffResourceActivity = (
       throw new Error("Choose one harness and model on a root comment before confirming a handoff.");
     if (entry.handoffDeviceId !== (await deps.environmentService.get()).environmentId)
       throw new Error("This handoff belongs to another device. Retry on the device where it was created.");
-    if (entry.sessionId) return entry;
+    if (entry.sessionId && !entry.handoffError) return entry;
+    let sessionId = entry.sessionId;
     try {
-      const sessionId = await launch(deps, store, access, entry, options);
-      return await store.update(access.resource, id, (current) => ({ ...current, sessionId, handoffError: undefined }));
+      if (!sessionId) {
+        sessionId = await launch(deps, store, access, entry, options);
+        // Publishing a reply takes its session from the parent in a transaction.
+        // Establish that boundary before reading replies, even if linking is interrupted.
+        await store.update(access.resource, id, (current) => ({
+          ...current,
+          sessionId,
+          handoffError: "Session started. Reference linking is not yet complete.",
+        }));
+      }
+      await linkDiscussion(deps, store, entry, sessionId);
     } catch (error) {
-      await store.update(access.resource, id, (current) => ({
+      const saved = await store.update(access.resource, id, (current) => ({
         ...current,
+        sessionId,
         handoffError: error instanceof Error ? error.message : String(error),
       }));
+      if (sessionId) return saved;
       throw error;
     }
+    return store.update(access.resource, id, (current) => ({ ...current, sessionId, handoffError: undefined }));
   });

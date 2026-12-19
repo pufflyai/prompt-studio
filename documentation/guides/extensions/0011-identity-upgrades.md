@@ -4,7 +4,7 @@ On `main`, after 0.47.0, the coordinated extension API 0.5.0 release introduces 
 
 ## Commands and refs
 
-Use `pst pstdio.notes create`, `pst pstdio.notes rename` and `pst pstdio.notes delete`. Folder commands remain `pst pstdio.notes folders <verb>`. Global shortcuts such as `pst tickets create` and `pst reports write` are removed in API 0.5.0. Use `pst pstdio.planner create-ticket` and `pst pstdio.reports reports write`. Extensions cannot register new root shortcuts.
+Use `pst pstdio.notes create`, `pst pstdio.notes rename` and `pst pstdio.notes delete`. Folder commands remain `pst pstdio.notes folders <verb>`. Global shortcuts such as `pst tickets create` and `pst reports write` are removed in API 0.5.0. Use `pst pstdio.planner create-ticket` for tickets and `pst resources activity publish` for handoffs. Extensions cannot register new root shortcuts.
 
 Historical namespaces remain callable during deprecation, including `pst pstdio.pstdio-notes notes create`, `pst pstdio-notes notes create` and `pst pstdio.notes notes create`. Human invocations print their canonical replacement to stderr. JSON and NDJSON output retain their existing machine-readable format. Ambiguous short names fail explicitly.
 
@@ -26,7 +26,7 @@ Encrypted owner catalogs, records, text and logs continue using the same histori
 
 ## Release servicing
 
-Source folders such as `extensions/pstdio-notes` stay unchanged. Install names and public package names become `notes`, `planner` and the other canonical names. Historical catalog arguments resolve to the canonical entry. Published historical versions are immutable and remain pinned to their final historical release unless the registry supports a redirect. The packaged catalog supplies the replacement without depending on that redirect.
+Source folders such as `extensions/pstdio-notes` stay unchanged. For new installs use the full PSX ID, such as `pst extensions add pstdio.notes`. Replace old folder names and short aliases in install scripts. Historical releases remain immutable.
 
 The host-support release also prepares the historical Planner, Reports and Artifacts packages to use the host-provided owner for returned draft paths, document links and artifact URLs. Deploy those compatible helper versions with the host before renaming their manifests. Immutable older packages can still generate historical absolute filesystem strings; service those packages rather than creating symlinks or rewriting arbitrary command results. Old application links resolve through the authorized host path and page resolvers.
 
@@ -34,4 +34,4 @@ Existing typed event subscribers receive one matching refresh notice under their
 
 Invocation aliases can retire only in a later breaking API release. Historical storage and transport decoding remains for the lifetime of supported persisted data.
 
-*Updated at: 2026-11-12*
+*Updated at: 2026-12-15*

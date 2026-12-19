@@ -1,11 +1,18 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { registrySourceRef, releaseBundleHost, unpackExtension } from "pstdio-extensions/distribution";
+import {
+  registrySourceRef,
+  releaseBundleHost,
+  selectReleaseBundle,
+  unpackExtension,
+} from "pstdio-extensions/distribution";
 import { expandHomePath } from "pstdio-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
+import { hashExtensionSourceAsync } from "./extension-preparation";
 import { prepareNamedSource } from "./extension-source-checkout";
 import type { InstallExtensionSourceInput, PreparedNamedInstallSource } from "./install-extension-source-types";
+import { linkedFolderRef } from "./linked-folder-source";
 import { readWarmedExtensionRelease } from "./prepared-release-bundle";
 
 const expandInstallSource = (path: string, homedir: () => string) =>
@@ -18,19 +25,16 @@ export const resolveRegistrySource = async (
   input: InstallExtensionSourceInput,
   source: NonNullable<InstallExtensionSourceInput["registrySource"]>,
   tempDir: string,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const { createRegistryClient } = await import("pstdio-extensions/distribution");
   const client = createRegistryClient(source.url);
-  const release =
-    source.release ??
-    (await client.latest(source.id, (input.extensionApiMode ?? legacyExtensionApi).apiVersion, input.signal));
   const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
-  const descriptor =
-    !input.skipRuntimeBundle &&
-    release.bundles?.find(
-      (bundle) => bundle.host === releaseBundleHost(extensionApiMode) && bundle.sourceSha256 === release.sha256,
-    );
-  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, extensionApiMode));
+  const release = source.release ?? (await client.latest(source.id, extensionApiMode.apiVersion, input.signal));
+  const descriptor = !input.skipRuntimeBundle && selectReleaseBundle(release, releaseBundleHost(extensionApiMode));
+  const warmed =
+    descriptor && (await readWarmedExtensionRelease(descriptor, release, extensionApiMode, input.signal, purpose));
+  input.signal?.throwIfAborted();
   if (warmed) {
     const ref = registrySourceRef({
       registry: source.url.replace(/\/$/, ""),
@@ -63,17 +67,6 @@ export const resolveInstallSource = async (
   tempDir: string,
 ): Promise<ResolvedInstallSource> => {
   if (input.preparedSource) return { kind: "named" as const, name: input.source, ...input.preparedSource };
-  if (input.originSource) {
-    const { prepareGitExtensionSource, prepareReleaseExtensionSource } = await import("./extension-source-checkout");
-    const prepare = input.originSource.kind === "git" ? prepareGitExtensionSource : prepareReleaseExtensionSource;
-    const prepared = await prepare(
-      input.originSource.origin,
-      tempDir,
-      input.ref ?? input.originSource.origin.ref,
-      input.signal,
-    );
-    return { kind: "named" as const, name: input.source, ...prepared };
-  }
   if (input.registrySource)
     return {
       kind: "named" as const,
@@ -88,6 +81,12 @@ export const resolveInstallSource = async (
       await unpackExtension(await Bun.file(path).bytes(), target);
       return { kind: "local" as const, path: target, ref: path };
     }
+    if (input.linkFolder)
+      return {
+        kind: "local" as const,
+        path,
+        ref: linkedFolderRef({ path, hash: await hashExtensionSourceAsync(path) }),
+      };
     return { kind: "local" as const, path, ref: undefined };
   }
 

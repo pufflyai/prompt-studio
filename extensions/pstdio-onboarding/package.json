@@ -1,12 +1,12 @@
 {
   "name": "onboarding",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "displayName": "Onboarding",
   "description": "Choose harnesses and default tools when opening a new project.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.6"
+    "pstdio": "^0.6.6 || ^0.7.0"
   },
   "pstdio": {
     "scope": "user"

@@ -87,6 +87,20 @@ export const verifyPackagedShortcutReference = async (
   await palette.locator("input").fill("");
   await page.keyboard.press("Escape");
   await expect(palette).not.toBeVisible();
+  // Navigation can restore the shortcuts overlay until the debounced layout write commits.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          !Object.entries(localStorage).some(
+            ([key, value]) =>
+              key.startsWith(`dashboard-wb2:layout:project/${id}/mode/project/page/`) &&
+              value.includes("workbench.overlay.dashboard-workbench.shortcut-help"),
+          ),
+        projectId,
+      ),
+    )
+    .toBe(true);
   await page.goto(`${origin}/projects/${projectId}/extensions/e2e.shortcut-reference/reference`);
   await showSidenavEntry(page, "Workspaces");
   await page.mouse.move(0, 0);

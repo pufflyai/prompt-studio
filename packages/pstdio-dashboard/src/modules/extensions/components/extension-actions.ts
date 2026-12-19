@@ -1,4 +1,5 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
+import type { InstallTarget } from "pstdio-api-contracts";
 import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
@@ -56,7 +57,24 @@ interface ActionOptions<T> {
   draft?: unknown;
   source?: ResourceRef;
   sourceCommand?: Parameters<WorkbenchOperations["submit"]>[0]["sourceCommand"];
+  /** A failure the caller already presents, such as a replace confirmation. It records no error or system error. */
+  handled?: (error: unknown) => boolean;
 }
+
+// A failure the caller presents itself completes the attempt instead, so it leaves no error or system error.
+const handledFailure = Symbol("handled failure");
+const settleHandled =
+  <T>(work: (started: () => void) => Promise<T>, handled?: (error: unknown) => boolean) =>
+  async (started: () => void): Promise<T | typeof handledFailure> => {
+    try {
+      return await work(started);
+    } catch (error) {
+      if (handled?.(error)) return handledFailure;
+      throw error;
+    }
+  };
+const acceptedInstance = <T>(result: T | typeof handledFailure, installedId?: (result: T) => string) =>
+  result === handledFailure ? undefined : installedId?.(result);
 
 const marketplaceActionPrefix = "marketplace:";
 export const marketplaceActionKey = (name: string) => `${marketplaceActionPrefix}${name}`;
@@ -67,10 +85,11 @@ const reclaimDraft = async (tracker: InventoryTracker | undefined, recovery?: Op
   return moved || !tracker.operations.getSnapshot().recovery.some((entry) => entry.id === recovery.id);
 };
 
+export type MarketplaceReplacement = { name: string; target?: InstallTarget; retry: () => Promise<void> };
 interface ActionSnapshot {
   filters: ExtensionFilters;
   installedIds: Record<string, string>;
-  replacement: { name: string; retry: () => Promise<void> } | null;
+  replacement: MarketplaceReplacement | null;
   actions: Record<string, ExtensionActionState>;
   batch?: ExtensionUpgradeBatch;
 }
@@ -138,6 +157,7 @@ export const createExtensionActions = (tracker?: InventoryTracker) => {
     }
     active.add(id);
     retries.delete(id);
+    const attempt = settleHandled(work, options.handled);
     const start = () => setAction(id, { operation, enabled, status: "running", label: labels.running });
     if (queuedLabel) setAction(id, { operation, status: "queued", label: queuedLabel });
     else start();
@@ -158,16 +178,16 @@ export const createExtensionActions = (tracker?: InventoryTracker) => {
               classify: classifyApiWrite,
               write: async (signal) => {
                 signal.throwIfAborted();
-                const result = await work(start);
+                const result = await attempt(start);
                 signal.throwIfAborted();
                 return result;
               },
             })
           : undefined;
       attemptId = running?.id;
-      const result = await (running?.result ?? work(start));
-      accept(id, options.installedId?.(result));
-      return true;
+      const result = await (running?.result ?? attempt(start));
+      accept(id, acceptedInstance(result, options.installedId));
+      return result !== handledFailure;
     } catch (error) {
       const recovery = tracker?.operations.getSnapshot().recovery.find((entry) => entry.id === attemptId);
       if (recovery && recovery.status !== "rejected") {

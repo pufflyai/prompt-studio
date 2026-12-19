@@ -93,6 +93,12 @@ submitted native operation. Both use `label`, `description`, `clearActionId` and
 optional `closeLabel`. Closing a submitted reference dispatches its provider action;
 it must not stop execution or discard recoverable input.
 
+When a run stays open between turns, keep `streaming` true so Stop and queued
+follow-ups remain available. On hosts that pass `renderer.supportsTurnIdle` to
+the watch command, send `snapshot.turnIdle: true` to hide the activity indicator
+and `false` when the next turn begins. Restore the current state on reconnect.
+Omit this field on older hosts, which reject unknown snapshot fields.
+
 `stream` references an ordinary command with `stream: { kind: "stream" }`. Write
 `ChatRendererEvent` chunks through `ctx.stream.write`. Each connection has increasing
 `revision` values; older or repeated revisions are ignored. Send a full
@@ -260,6 +266,11 @@ this opt-in for a provider with its own command semantics.
 Set `nativeLinks: true` and supply `workspaceId` for the host workspace link and
 image resolver. It preserves scoped relative/absolute paths, line positions,
 resource-owned paths, canonical project links, web icons and safe external tabs.
+Chat also opens Prompt Studio resource links such as
+`pst://extension-resource/ticket/123?extensionId=pstdio.planner&projectId=abc`.
+The resource must belong to the conversation project. If the link omits
+`projectId`, the host uses that project. The project's configured resource
+opener determines the destination. These links work without a workspace folder.
 Native file parts reuse authenticated blob URLs for the current project’s session
 attachments and the provider’s own stored files; arbitrary API paths are excluded.
 Draft and queued-edit image attachments use the same scoped authentication adapter

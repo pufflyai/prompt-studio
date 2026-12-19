@@ -26,7 +26,8 @@ export type RepoExtensionWorkspace = Pick<
 
 export const readyRepoExtensionFolder = (workspace: RepoExtensionWorkspace | null) => {
   if (workspace?.provider_state !== "ready" || workspace.initializing || workspace.setup_error) return null;
-  if (hasPendingRestoredFolderSetup(workspace)) return null;
+  if (hasPendingRestoredFolderSetup(workspace) || workspace.provider_params_json?.restrictedDiscoveryPending === true)
+    return null;
   return workspace.execution_kind === "local" ? workspace.root_path : null;
 };
 

@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Canvas のビルド",
+  "command.previewAssets": "プレビュー用アセットを読み込む",
+  "command.readCanvas": "キャンバスを読み取る",
+  "shaders.list": "シェーダーとそのバージョンを一覧表示",
+  "shaders.add": "シェーダーのスタディを追加",
+  "version.read": "シェーダーのバージョンを読み取る",
+  "version.update": "シェーダーのバージョンを更新",
+  "version.rename": "シェーダーのバージョン名を変更",
+  "version.duplicate": "シェーダーのバージョンを複製",
+  "version.delete": "シェーダーのバージョンを削除",
+  "compare.read": "比較対象のバージョンを読み取る",
+  "compare.update": "比較対象のバージョンを選択",
+  "parameters.versions": "保存済みのフレームパラメーターを読み取る",
+  "parameters.save": "フレームパラメーターを保存",
+  "parameters.select": "保存済みのフレームバージョンを選択",
+  "parameters.rename": "保存済みのフレームバージョン名を変更",
+  "parameters.delete": "保存済みのフレームバージョンを削除",
+  "review.read": "アニメーションのレビューを読み取る",
+  "review.update": "アニメーションのレビューを更新",
+  "review.playback": "アニメーションの再生を操作"
+}

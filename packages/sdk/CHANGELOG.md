@@ -1,5 +1,74 @@
 # @pstdio/sdk
 
+## 0.53.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- d967aa9: Save collapsible swimlanes by a single-select field in each board view and move cards between lanes, columns and groups.
+- 8fb9bec: Install extensions from GitHub or a folder, review replacements before installing, and use PSX for catalogue discovery and updates. SDK clients must request registry origins to browse PSX. Replace catalogue `ref` requests with a GitHub URL and reviewed commit.
+- d967aa9: Let companion extensions add a compact lane to a native board.
+- a4d5ba5: Let extensions discover and call enabled commands that share a typed contract, and refresh webview results when providers change.
+- 72cce3d: Let extension editors show unsaved changes on their own workbench tabs.
+
+### Patch Changes
+
+- 283072c: Type # in chat or Activity to find a project resource and link it to the conversation when you send.
+
+  Group resources by type and press Enter to select before sending. The # menu uses the same rows as resource search. Click a badge in the chat input to open the selected resource or read the skill instructions before sending. Chat keeps angle-bracket placeholders visible.
+
+  Show up to 20 recent results per resource type in the palette and composer. Search by title or shorthand to find older items. Selected references stay with saved chat drafts. Activity handoffs include references from earlier replies and allow retrying failed links. Slash commands include project skills and available sign-in actions. Resource providers can return a continuation cursor.
+
+- e1c89ee: Let extensions group settings in submenus under Project or Workbench, attach prefilled commands to individual groups and show model controls only when needed. Keep credential fields inside the settings form.
+- 1a3f27f: Open Prompt Studio links to other projects from chat and extension views. Extension views can pass `/projects/…` dashboard paths and `pst://` resource links to `client.navigation.open({ kind: "href" })`; the app switches to the linked project and Back returns to the source.
+- 355a010: Desktop notifications start on and silent for questions, approvals and completed or failed agent sessions. Choose Never in notification settings to turn them off. Allow individual extensions to request alerts for their own resources with `ctx.notifications.desktop`.
+- 607cc29: Expose the local device identity to extensions without reading workspace limits.
+- 2999efe: Keep error causes and source locations in rotating local logs and export a redacted diagnostics ZIP from the CLI or desktop.
+- 8cbfa56: Open installed extensions without waiting for the online marketplace.
+- 17aa2b7: Open `pst://` resource links from chat or another app. The desktop app switches to the linked project, even when starting up.
+- 34fda5a: Allow extensions to link web resources to tickets, sessions and other resources and open them directly in the browser. Show status icons and an up-right arrow for external links. Refresh live statuses in visible views, the link picker and the command palette. Show resources on a single line in the command palette.
+  Group saved links by resource type and support collapsible groups that start open and remember their state after refresh.
+  Match linked session icons to the current session status across resource views.
+- 02bd682: Reuse unchanged published installations when switching back from a checkout and group older copies in Extensions and Upgrade All.
+- ab162a5: Manage scheduled tasks in Settings → Project → Automations. Appearance no longer has a global related-resource switch. Project deletion actions now use danger alerts. Use the same settings rows, visible descriptions and labeled controls across app and extension preferences. Open extension preferences in Settings from the new Configure button and let custom editors declare which fields they handle.
+- 05b9913: Manage each extension’s environment access in **Settings → Project → Environment access**. Extensions can bind a maintenance schedule to the device saved in a project record with `deviceRecordKey`, so it keeps running when Cloud sync status is unavailable.
+
+## 0.52.0
+
+_2026-12-15_
+
+### Minor Changes
+
+- b000b8d: Expose bounded saved-history search and source excerpts with scoped continuation and explicit unavailable coverage.
+- 34dc781: Export extensions as ZIP files from extension details or the CLI, and simplify rename dialogs with a full-width name input and Save action.
+- f5d6c2d: Extension views can save a choice that stays on one device. `client.preferences.set(name, value, { scope: "device" })` stores the value for the active project on this device only, so view state such as a canvas camera or zoom no longer follows you to other devices.
+- 3f4a115: Add bounded collection for extension-owned assets whose references the host can prove are unreachable.
+- 404d702: Keep extension reads and confirmed quit responsive when a running command delays an index update. Expose the oldest pending extension refresh in runtime diagnostics.
+- 53a8841: Install an extension from a folder with Choose folder, or link a shared folder, such as one in OneDrive, so its changes arrive as updates.
+- 0b1db2a: Add device-local private extension storage and require owner settlement before project sharing.
+- 9b11ae4: Choose a Prompt Studio Cloud deployment for this device with `pst cloud-deployment`. The SDK exposes the selected deployment and lets extension commands use the signed-in Cloud account for workspace requests.
+- 5112c38: Recover keyed session submissions with durable receipts and request-correlated results.
+- f02ee17: Prepare optional extension-pack membership and registry-origin discovery contracts for PSX installation.
+
+### Patch Changes
+
+- d203c27: Add optional placement before or after a target to native chat queue move actions.
+- 573b037: Move feature switches from Settings to the Prompt Studio Dev status bar widget, hide Teams and Managed Extensions by default, and expose workbench commands to read and update flags.
+- 8c9e878: Allow extensions to declare fixed HTTP endpoints so users can connect by entering an API token. Display four asterisks for saved tokens on those connections.
+- c610666: Keep the "No harness available" warning for harnesses that are missing or not installed, but hide it while a slow or restarting backend leaves the availability check unanswered.
+- 07efc71: Deprecate the unused restricted-session declarations. Use normal session submissions and bounded history for ordinary reviews.
+- 005ae81: Let Activity hand-ins and reviews omit the Git revision, so projects without Git can hand in and review work.
+
+  Reply to individual Activity review findings and resolve each discussion after addressing it.
+
+- 2c7f231: Let native chat hide response activity between turns while keeping Stop and follow-ups available.
+- b000b8d: Allow session submissions to atomically guard several extension records before admitting new work.
+- 6db978d: Remove the session instruction API from nightly and preview builds. Extensions can write AGENTS.md in their own workspace and submit tasks with its workspace ID. Upgrades keep session history and receipts. Pending work that depends on retired host instructions fails so it cannot run without them.
+- 2868c36: Let extension navigation entries show a New activity dot when their resources have unseen changes.
+- 5b1ed24: Allow project Settings forms to request masked credential fields and validate changes before Prompt Studio grants access. Save credentials in the host credential manager. Keep unsaved settings paired with their original revisions across refreshes.
+- cf26cf7: Expose host-verified owner, session request and automation identities to extension commands.
+
 ## 0.51.0
 
 _2026-12-08_

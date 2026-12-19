@@ -14,9 +14,11 @@ import {
 import { sessionBrowser } from "../refs";
 import { create } from "./navigation";
 import { sessionId, sessionResource, sessionTarget } from "./resource";
+import { isNicknamePrefix, sessionNickname } from "./session-nickname";
 import { pinSession, readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
 
 const pinnedSessionsGroupId = "pinned-sessions";
+const historyDropId = "session-history-drop";
 
 const sessionDayLabel = (date: Date) => {
   const now = new Date();
@@ -60,6 +62,7 @@ const sessionNodes = async (
       nodes.push({
         id: `date:${date}`,
         label: sessionDayLabel(activityDate),
+        canDrop: true,
         disabled: true,
       });
     }
@@ -70,8 +73,8 @@ const sessionNodes = async (
       icon: resource.icon,
       iconColor: resource.iconColor,
       resource,
-      canDrag: !pinned,
-      canDrop: pinned,
+      canDrag: true,
+      canDrop: true,
       contextMenuActions: [
         {
           id: "pin",
@@ -115,16 +118,31 @@ export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererP
 export const pinDroppedSession = async (ctx: ExtensionContextBase, { source, target }: TreeRendererMoveParams) => {
   const id = sessionId(source.resource);
   if (!id || !source.canDrag || !target?.canDrop || source.id === target.id) return;
-  if (target.id !== pinnedSessionsGroupId && !sessionId(target.resource)) return;
-  await setSessionPinned(ctx, { sessionId: id, pinned: true });
+  const targetId = sessionId(target.resource);
+  if (!targetId && target.id !== historyDropId && target.id !== pinnedSessionsGroupId && !target.id.startsWith("date:"))
+    return;
+  const pins = await readSessionPins(ctx, targetId ? [{ id }, { id: targetId }] : [{ id }]);
+  const pinned = target.id === pinnedSessionsGroupId || Boolean(targetId && pins.get(targetId));
+  if (pins.get(id) !== pinned) await setSessionPinned(ctx, { sessionId: id, pinned });
 };
 export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams): Promise<TreeViewSection[]> => {
   const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input);
   const pinned = await readPinnedSessions(ctx, workspaceId, input.filter?.trim());
   const pinnedNodes = await sessionNodes(ctx, pinned.items, workspaceId, true);
   const hasHistory = Boolean(nodes.length || nextCursor || pinnedNodes.length || pinned.nextCursor);
+  const history: TreeNode[] =
+    pinnedNodes.length && !nodes.length && !nextCursor
+      ? [
+          {
+            id: historyDropId,
+            label: l10n("sessions.pinDropTarget", "Drop a session here"),
+            tone: "muted",
+            canDrop: true,
+          },
+        ]
+      : nodes;
   let visibleNodes: TreeNode[] = hasHistory
-    ? nodes
+    ? history
     : [{ id: "empty", label: l10n("sessions.empty", "No sessions yet"), disabled: true }];
   if (workspaceId)
     visibleNodes = [
@@ -133,7 +151,7 @@ export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQuery
         label: l10n("sessions.title", "Sessions"),
         collapsible: true,
         canHide: true,
-        children: nodes,
+        children: history,
         nextCursor,
         actions: [
           {
@@ -192,25 +210,40 @@ export const search = defineCommandPaletteResource({
   resourceKind: workbenchResourceKinds.session,
   refreshEvents: [viewDataEvents.sessionsChanged],
   async query(ctx, input) {
-    const sessions: Awaited<ReturnType<typeof ctx.sessions.query>>["items"] = [];
+    const query = input.query.trim().toLowerCase();
+    // The public search index covers titles. Only a possible nickname needs
+    // an activity-ordered scan. A full name can collide, so keep exact hits first.
+    const byNickname = isNicknamePrefix(query);
+    const exact: ExtensionSession[] = [];
+    const matches: ExtensionSession[] = [];
+    const collect = (session: ExtensionSession) => {
+      const name = sessionNickname(session.id);
+      if (name === query) exact.push(session);
+      else if (
+        matches.length < input.limit &&
+        (!byNickname || name.startsWith(query) || session.title.toLowerCase().includes(query))
+      )
+        matches.push(session);
+    };
     let cursor: string | undefined;
-    while (sessions.length < input.limit) {
+    const searchExact = byNickname && query.includes("-");
+    do {
+      if ("signal" in ctx && ctx.signal instanceof AbortSignal) ctx.signal.throwIfAborted();
       const page = await ctx.sessions.query({
-        limit: Math.min(200, input.limit - sessions.length),
+        limit: byNickname ? 200 : Math.min(200, input.limit - matches.length),
         orderBy: "lastActivity",
-        search: input.query.trim() || undefined,
+        search: byNickname ? undefined : query || undefined,
         ...(cursor ? { cursor } : {}),
       });
-      sessions.push(...page.items);
+      page.items.forEach(collect);
       cursor = page.nextCursor ?? undefined;
-      if (!cursor) break;
-    }
+    } while (cursor && exact.length < input.limit && (matches.length < input.limit || searchExact));
     return {
-      items: sessions.map((session) => {
+      items: [...exact, ...matches].slice(0, input.limit).map((session) => {
         const resource = sessionResource(session, ctx.projectId);
         return {
           id: session.id,
-          label: resource.label,
+          label: `${resource.shorthand} · ${resource.label}`,
           icon: resource.icon,
           target: sessionTarget(resource),
         };

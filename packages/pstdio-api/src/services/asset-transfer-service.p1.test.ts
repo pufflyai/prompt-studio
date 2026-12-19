@@ -318,3 +318,34 @@ test("explicit cancellation interrupts an active stream before cleaning its part
     await close();
   }
 });
+
+test("project removal drains ongoing asset publication and rejects new writes", async () => {
+  const { service, owner, close } = await fixture();
+  const staged = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let removed = false;
+  const transfer = service.stage(owner, "first", new Blob(["A"], { type: "text/plain" }), undefined, async () => {
+    staged.resolve();
+    await resume.promise;
+  });
+  await staged.promise;
+  const deletion = service.withProjectRemoval(owner.workbenchId, async () => {
+    expect(await service.get(owner, "first")).toMatchObject({
+      status: "complete",
+      asset: { sha256: asset("A").sha256, byteLength: 1 },
+    });
+    removed = true;
+  });
+  try {
+    await expect(service.begin(owner, "second", asset("B"))).rejects.toThrow("removing its copy");
+    expect(removed).toBe(false);
+  } finally {
+    resume.resolve();
+    try {
+      await Promise.all([transfer, deletion]);
+    } finally {
+      await close();
+    }
+  }
+  expect(removed).toBe(true);
+});

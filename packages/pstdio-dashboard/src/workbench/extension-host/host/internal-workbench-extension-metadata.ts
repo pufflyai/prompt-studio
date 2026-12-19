@@ -85,6 +85,7 @@ export interface InternalWorkbenchExtensionMetadata {
     activityHandoff?: boolean;
     id: string;
     relatedOpeningsCommand?: string;
+    resolveCommand?: string;
     extensionId: string;
     label?: WorkbenchExtensionMetadata["resourceKinds"][number]["label"];
     icon?: string;
@@ -100,6 +101,7 @@ export interface InternalWorkbenchExtensionMetadata {
     extensionId: string;
     viewId: string;
     slotId: string;
+    settingKeys?: string[];
     parentPanelId?: string;
     scope: "global" | "project";
     title: MetadataView["title"];

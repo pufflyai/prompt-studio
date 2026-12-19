@@ -2,11 +2,13 @@ import "./react-scan-bootstrap";
 import "@pstdio/ui/style.css";
 
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { HostStorageProvider } from "@pstdio/ui";
+import { ErrorBoundary, HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { restoreDashboardLocalePreference } from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
+import { observeClientErrors, reportClientError } from "@/lib/client-errors";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
@@ -23,7 +25,9 @@ import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirma
 import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appearance";
 import { createPerformanceMonitoring } from "@/modules/performance/module";
 import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
+import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
+import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
 import { createProjectSetupHandoff } from "@/modules/projects/setup/project-setup-handoff";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "@/modules/updates/desktop-upgrade";
 import { keepDashboardChatDraftsIn } from "@/shared/app/chat-draft-storage";
@@ -32,12 +36,19 @@ import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shar
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { WebviewErrorContext } from "@/workbench/public/extensions";
+import { keepSubmittedLabelsIn } from "@/workbench/public/index";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";
 import "./i18n";
+import { createPreviewFetch } from "./preview-fetch";
+
+if (document.querySelector('meta[name="pstdio-preview-assets"]')) {
+  window.fetch = createPreviewFetch(window.fetch.bind(window)) as typeof window.fetch;
+}
 
 // `pst` and the desktop app open a login link with a single-use code in the fragment (ADR 0057).
 // The code leaves the address bar first, so a reload or a copied URL never carries it.
@@ -68,6 +79,7 @@ const showDashboardFailure = (error: unknown, componentStack?: string | null) =>
 };
 
 const renderDashboard = async () => {
+  observeClientErrors();
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
@@ -105,7 +117,9 @@ const renderDashboard = async () => {
     launch && sharedStorage
       ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
       : sharedStorage;
+  if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
   keepDashboardChatDraftsIn(storage);
+  keepSubmittedLabelsIn(sharedStorage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const desktopWorkbenches = projectTabs
     ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
@@ -114,6 +128,10 @@ const renderDashboard = async () => {
   const stopDesktopCommands = launch?.tab
     ? undefined
     : connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
+  if (projectTabs && !launch?.tab) {
+    const stop = connectDesktopResourceLinks(window.promptStudioDesktop, projectTabs.controller);
+    if (stop) window.addEventListener("pagehide", stop, { once: true });
+  }
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
     launch ? undefined : window.promptStudioDesktop,
@@ -121,6 +139,10 @@ const renderDashboard = async () => {
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
   );
+  if (projectTabs && window.promptStudioDesktop?.notifications) {
+    const stop = connectDesktopNotifications(projectTabs.controller, window.promptStudioDesktop.notifications);
+    window.addEventListener("pagehide", stop, { once: true });
+  }
   if (stopDesktopCommands) window.addEventListener("pagehide", stopDesktopCommands, { once: true });
   if (stopDesktopUpdateNotices) window.addEventListener("pagehide", stopDesktopUpdateNotices, { once: true });
   // E2E specs and the packaged launch benchmark drive the visible workbench.
@@ -188,7 +210,13 @@ const renderDashboard = async () => {
   root.render(
     <StrictMode>
       <HostStorageProvider storage={storage}>
-        <SyncProvider>{renderWindow()}</SyncProvider>
+        <WorkbenchThemeProvider>
+          <ErrorBoundary onError={(error, info) => showDashboardFailure(error, info.componentStack)}>
+            <WebviewErrorContext.Provider value={reportClientError}>
+              <SyncProvider>{renderWindow()}</SyncProvider>
+            </WebviewErrorContext.Provider>
+          </ErrorBoundary>
+        </WorkbenchThemeProvider>
       </HostStorageProvider>
     </StrictMode>,
   );

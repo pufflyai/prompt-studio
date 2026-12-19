@@ -11,6 +11,7 @@ export interface QuarantinedTest {
   arch?: string;
   cliVersion?: string;
   failureMessageIncludes?: string[];
+  failureTimeoutMs?: number;
 }
 
 export const quarantineRegistry = JSON.parse(
@@ -20,6 +21,7 @@ export const quarantineRegistry = JSON.parse(
 export const quarantineRunnerForTest = (runner: string) => {
   const runners: Record<string, string> = {
     app: "playwright-ui",
+    component: "playwright-component",
     "packaged-cli": "packaged-bun",
     "packaged-browser": "playwright",
     desktop: "packaged-desktop",
@@ -90,6 +92,7 @@ export const quarantineDirectory = (root: string, runner: string, owner: string)
 const browserReports: Record<string, string> = {
   playwright: "packages/e2e/test-results/packaged-browser-quarantine/results.json",
   "playwright-ui": "packages/e2e/test-results/ui-quarantine/results.json",
+  "playwright-component": "packages/canvas-tests/test-results/component-quarantine/results.json",
   "packaged-desktop": "clients/desktop/test-results/packaged-quarantine-readiness.json",
   "packaged-desktop-benchmark": "clients/desktop/test-results/packaged-benchmarks-quarantine.json",
   "workbench-benchmark": "packages/e2e/test-results/workbench-benchmarks-quarantine.json",

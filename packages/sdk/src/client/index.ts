@@ -29,6 +29,8 @@ export {
   type AccountClient,
   type AccountDevice,
   type AccountStatus,
+  type CloudDeploymentSelection,
+  type CloudDeploymentStatus,
   type DeviceLogin,
   LocalRemovalConflictError,
 } from "./account";

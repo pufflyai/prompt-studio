@@ -1,10 +1,13 @@
 import { Box } from "@chakra-ui/react";
 import { Palette, type PaletteEntry, PaletteShortcut, useThemePreference } from "@pstdio/ui";
 import { type ReactNode, useEffect, useState } from "react";
+import { workbenchCommandGroup } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type Command,
   getNavigationTargetKey,
   type KeybindingSequence,
+  limitResourceTypes,
   type MenuPath,
   type RegisteredCommand,
   type RegisteredMenuItem,
@@ -108,7 +111,7 @@ const createEntry = (input: {
   const label = action?.label ?? record.command.label;
   const source = action?.sourceCommandId ? workbench.commands.getCommand(action.sourceCommandId)?.command : undefined;
   const icon = action?.icon ?? record.command.icon ?? source?.icon ?? "Command";
-  const group = getRecordGroup(workbench, { record, action });
+  const group = workbenchCommandGroup(getRecordGroup(workbench, { record, action }));
 
   return {
     id: `workbench-command:${record.command.id}`,
@@ -216,6 +219,7 @@ export const WorkbenchCommandPalette = (props: WorkbenchCommandPaletteProps) => 
 };
 
 const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, open, menuPath = workbenchCommandPaletteMenuPath, initialQuery = "", onClose } = props;
   const { chosenThemePreference, themePreferences, setThemePreference, previewThemePreference } = useThemePreference();
   const view = useWorkbenchStore(workbench.commandPalette.store, (state) => state.view);
@@ -252,7 +256,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
     shortcutByAction: hints,
     onRequestParams: (request) => workbench.commandPalette.requestParams(request),
   });
-  const resourceEntries = createWorkbenchResourcePaletteEntries({ workbench, query: initialQuery, onClose });
+  const resourceEntries = createWorkbenchResourcePaletteEntries({ workbench, query: liveQuery, onClose });
   const themeEntries = createWorkbenchThemePreferencePaletteEntries({
     chosenThemePreference,
     themePreferences,
@@ -265,8 +269,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
     panelsByRegion: compositionPanels,
   });
   const entries = [
-    ...resourceEntries,
-    ...commandPaletteResourceEntries,
+    ...limitResourceTypes([...resourceEntries, ...commandPaletteResourceEntries], (entry) => entry.assetType),
     ...commandEntries,
     ...panelWidgetEntries,
     ...themeEntries,
@@ -301,7 +304,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
         resetKey={`${requestId}:${view}:${initialQuery}`}
         inputIcon={({ mode }) => getPaletteInputIcon({ view, mode })}
         placeholder={({ mode }) => getPalettePlaceholder({ view, mode })}
-        emptyLabel="No results found."
+        emptyLabel={translate("noResults")}
         footerStart={
           <Box position="relative" width="full" minW="2xs">
             <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />

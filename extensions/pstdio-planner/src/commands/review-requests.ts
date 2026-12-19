@@ -1,4 +1,4 @@
-// Expose Planner's review requests to people, agents and the timeline.
+// Expose Planner's review requests to people and agents.
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { findTicket } from "../data/resolve";
 import { pendingReviewRequest } from "../data/review-query-indexes";

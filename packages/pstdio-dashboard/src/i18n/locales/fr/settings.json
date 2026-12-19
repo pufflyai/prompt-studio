@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notifications",
+    "intro": "Les noms de session et de projet saisis peuvent apparaître sur l’écran verrouillé.",
+    "unsupported": "Notifications indisponibles sur cet appareil.",
+    "mode": "Me prévenir",
+    "away": "Quand je ne regarde pas la session",
+    "background": "Quand l’application est en arrière-plan",
+    "always": "Toujours",
+    "never": "Jamais",
+    "question": "L’agent attend une réponse",
+    "approval": "Approbation requise",
+    "success": "L’agent a terminé",
+    "failure": "Échec de l’agent",
+    "sound": "Émettre un son",
+    "extensions": "Extensions",
+    "trust": "Autorisez uniquement les extensions fiables. Leurs messages peuvent apparaître sur l’écran verrouillé.",
+    "noBanner": "Aucune bannière ? Vérifiez les autorisations de notification, le mode de concentration et le partage d’écran dans les réglages système.",
+    "blocked": "Prompt Studio n’a pas pu envoyer la notification. Vérifiez les autorisations de notification dans les réglages système et réessayez.",
+    "test": "Envoyer une notification de test",
+    "unavailable": "Impossible d’ouvrir la destination de cette notification.",
+    "error": "Impossible de mettre à jour les notifications."
+  },
   "runtimeSettings": {
     "title": "Paramètres d'exécution",
     "description": "Configurez la valeur de concurrence globale utilisée par la file de sessions.",
@@ -12,23 +34,31 @@
       "label": "Nombre maximal de sessions simultanées",
       "limit": "Limiter les sessions simultanées",
       "helper": "Désactivez pour autoriser un nombre illimité de sessions simultanées.",
-      "placeholder": "none",
-      "none": "aucune",
+      "placeholder": "sans limite",
+      "none": "sans limite",
       "current": "Valeur actuelle : {{value}}",
       "invalid": "Saisissez un nombre entier supérieur à 0."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "Modèle par défaut",
+    "defaultModelDescription": "Utilisé quand une nouvelle session démarre sans environnement d’agent ou modèle explicite. Les options ci-dessous s’appliquent à toutes les sessions de cet environnement.",
+    "runDefaultsSaveError": "Impossible d’enregistrer les options d’exécution par défaut"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "Échec de la définition du harness par défaut",
-    "failedToSetDefaultModel": "Échec de la définition du modèle par défaut"
+    "defaultHarnessSelect": "Sélectionner un environnement d’agent",
+    "defaultHarnessNone": "Aucun environnement d’agent sélectionné",
+    "harnessLoading": "Chargement des environnements d’agent…",
+    "defaultModelSelect": "Sélectionner un modèle",
+    "defaultModelNone": "Aucun modèle sélectionné",
+    "modelLoading": "Chargement des modèles…",
+    "modelNoneAvailable": "Aucun modèle disponible",
+    "modelSearch": "Rechercher des modèles…",
+    "failedToSetDefaultHarness": "Impossible de définir l’environnement d’agent par défaut",
+    "failedToSetDefaultModel": "Échec de la définition du modèle par défaut",
+    "defaultsLabel": "Agent et modèle par défaut"
   },
-  "betaFeatures": {
-    "title": "Fonctionnalités bêta",
-    "description": "Essayez les fonctionnalités bêta. Ce réglage s’applique à tous les projets et tableaux de bord connectés à cette installation.",
-    "notifications": "Notifications",
-    "machineTokens": "Jetons machine",
-    "loading": "Chargement des paramètres…"
-  },
+  "machineTokens": "Jetons machine",
   "developerTools": {
     "title": "Outils de développement",
     "description": "Outils pour vérifier le fonctionnement de cette app. Ces réglages sont enregistrés sur cet appareil uniquement."
@@ -46,8 +76,8 @@
     "description": "Choisissez l'apparence de Prompt Studio. Vous pouvez aussi changer de thème avec Alt+Shift+T.",
     "theme": "Thème",
     "themeHelper": "S'applique à tous les projets.",
-    "openRelatedResources": "Ouvrir les ressources liées",
-    "openRelatedResourcesHelper": "Ouvrir automatiquement une ressource liée récente de chaque type dans un aperçu non épinglé.",
+    "language": "Langue",
+    "systemLanguage": "Langue du système",
     "defaultSidePanel": "Panneau latéral par défaut",
     "defaultSidePanelHelper": "S’ouvre lorsque vous cliquez sur la bulle.",
     "defaultPanel": "Par défaut ({{panel}})",
@@ -56,7 +86,8 @@
     "unavailableSidePanel": "Panneau indisponible",
     "floatingPanelMovement": "Mouvement du panneau flottant",
     "snapToAlignment": "Aligner automatiquement",
-    "moveFreely": "Déplacer librement"
+    "moveFreely": "Déplacer librement",
+    "languageHelper": "S’applique à Prompt Studio et aux extensions disponibles dans cette langue."
   },
   "updates": {
     "title": "Canal de mise à jour",

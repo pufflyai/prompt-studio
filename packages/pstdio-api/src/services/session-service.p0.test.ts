@@ -130,6 +130,26 @@ describe("SessionService", () => {
   });
 
   describe("cancel", () => {
+    test("shutdown can stop waiting for a harness without recording an unconfirmed cancellation", async () => {
+      const { deps, mocks } = buildDeps();
+      const service = createSessionService(deps);
+      const stopped = Promise.withResolvers<void>();
+      service.store.create("s1", inertSessionChannelHooks);
+      service.store.setSession("s1", {
+        agentSessionId: "agent_1",
+        done: new Promise(() => {}),
+        stop: () => stopped.promise,
+      });
+      const cancelling = service.cancel("s1", { shutdownGraceMs: 10 });
+      try {
+        await expectRejection(Promise.race([cancelling, Bun.sleep(200)])).toThrow("stop");
+      } finally {
+        stopped.resolve();
+        await cancelling.catch(() => {});
+      }
+      expect(mocks.updateStatus).not.toHaveBeenCalled();
+    });
+
     test("keeps a session active and tracked when remote cleanup is unconfirmed", async () => {
       const { deps, mocks } = buildDeps();
       const service = createSessionService(deps);

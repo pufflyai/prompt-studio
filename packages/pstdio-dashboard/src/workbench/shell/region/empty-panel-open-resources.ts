@@ -1,9 +1,11 @@
-import type {
-  ResourceBrowseEntry,
-  ResourceRef,
-  WorkbenchCompositionAddablePanel,
-  WorkbenchCore,
-  WorkbenchResourceSearchRequest,
+import { workbenchText } from "@/workbench/model/shared/localization";
+import {
+  type ResourceBrowseEntry,
+  type ResourceRef,
+  resourcePickerLimit,
+  type WorkbenchCompositionAddablePanel,
+  type WorkbenchCore,
+  type WorkbenchResourceSearchRequest,
 } from "../../model";
 
 export interface OpenResourceChoice {
@@ -12,8 +14,6 @@ export interface OpenResourceChoice {
   icon?: string;
   open(): void;
 }
-
-const searchLimit = 50;
 
 // The palette lists synchronously, so each query's provider results are cached and announced when they arrive.
 const createResourceSearch = (
@@ -28,16 +28,24 @@ const createResourceSearch = (
   const load = async (query: string) => {
     const groups = await workbench.commandPaletteResources.queryProviders({
       query,
-      limit: searchLimit,
+      limit: resourcePickerLimit,
       resourceType: kind,
     });
     results.set(
       query,
       groups.flatMap((group) =>
         group.results.flatMap((result) => {
-          if (!result.resource) return [];
-          const resource = { ...result.resource, label: result.resource.label ?? result.label };
-          return [{ resource, description: result.description, activate: () => open(resource) }];
+          const target = result.resource;
+          if (!target) return [];
+          const resource = { ...target, label: result.label };
+          return [
+            {
+              resource,
+              searchText: [query, result.label, ...(result.keywords ?? [])].join(" "),
+              description: result.description,
+              activate: () => open(target),
+            },
+          ];
         }),
       ),
     );
@@ -79,15 +87,16 @@ export const listOpenResourceChoices = (
       const registered = workbench.resources.getKind(kind);
       if (choices.has(kind) || !registered || !searchable.has(kind)) continue;
       const name = registered.label.toLowerCase();
-      const label = `Open ${name}`;
-      if (titles.has(label.toLowerCase())) continue;
+      const label = workbenchText("openNamed", { name });
+      if (titles.has(label.toLowerCase()) || titles.has(workbenchText("openNamed", { name, lng: "en" }).toLowerCase()))
+        continue;
       choices.set(kind, {
         kind,
         label,
         icon: registered.icon,
         open: () =>
           workbench.commandPalette.open({
-            resourceSearch: createResourceSearch(workbench, kind, label, `Search ${name}s`, open),
+            resourceSearch: createResourceSearch(workbench, kind, label, workbenchText("searchResources"), open),
           }),
       });
     }

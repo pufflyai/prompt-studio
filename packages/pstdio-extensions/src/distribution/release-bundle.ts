@@ -2,7 +2,7 @@ import { copyFile, link } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { z } from "zod";
-import { releaseBundleHost, releaseBundleManifest } from "../runtime/prepared-revision";
+import { compatibleReleaseHost, releaseBundleHost, releaseBundleManifest } from "../runtime/prepared-revision";
 import { extractEntries, extractFiles } from "./extract-files";
 import { MAX_EXTENSION_PACKAGE_BYTES, packageSha256 } from "./package";
 import { createPackageArchive } from "./package-archive";
@@ -27,7 +27,7 @@ const bundleManifestSchema = z.object({
 });
 type BundleManifest = z.infer<typeof bundleManifestSchema>;
 
-export { releaseBundleHost };
+export { compatibleReleaseHost, releaseBundleHost };
 
 export const releaseBundleEntry = "runtime.mjs";
 export const releaseBundleViews = "webviews";
@@ -145,7 +145,7 @@ export const unpackExtensionReleaseBundle = async (
   extensionApiMode?: import("pstdio-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   extensionReleaseBundleSchema.parse(descriptor);
-  if (descriptor.host !== releaseBundleHost(extensionApiMode))
+  if (!compatibleReleaseHost(descriptor.host, releaseBundleHost(extensionApiMode)))
     throw new Error("Extension runtime bundle is for a different host.");
   const { files, manifest } = await readReleaseBundle(bytes, descriptor);
   if (

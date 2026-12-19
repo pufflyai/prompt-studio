@@ -1,12 +1,12 @@
 {
   "name": "notes",
-  "version": "0.47.3",
+  "version": "0.47.5",
   "displayName": "Notes",
   "description": "Write Markdown notes that live in the project repository.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.5.0 || ^0.6.0"
+    "pstdio": "^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "pstdio": {
     "scope": "user"

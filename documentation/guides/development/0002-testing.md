@@ -80,7 +80,7 @@ bun run test:review --base origin/main
 bun run test:review --base origin/main --test packages/e2e/src/ui/startup.p1.spec.ts
 ```
 
-Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-workspaces/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pocketcoder.pocketcoder run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
+Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-control/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pstdio.cloud-control run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
 
 Fetch the base first, following [PR completion](../../guidance/0004-ci.md#1-finishing-a-pull-request). The command rejects dirty source, unknown options, and unknown extra tests. It selects from the merge base through HEAD, including changes in earlier commits and deletions. The list operation does not install or build.
 
@@ -95,6 +95,8 @@ Fetch the base first, following [PR completion](../../guidance/0004-ci.md#1-fini
 
 Execution currently supports macOS and Linux; Windows agents can inspect the plan and use isolated CI. Local review includes the shared PR/queue test minimum, with [native desktop tests in GitHub Actions](#desktop-tests-in-github-actions) for agents on a developer’s Mac. Linux artifact qualification remains a hosted CI requirement. This applies even to narrow or documentation-only diffs; documentation-only tasks can still use scoped verification without invoking this command. The command installs into a private scratch clone, builds selected prerequisites once with one build task at a time, then executes checks serially. Existing runner worker pools and per-test limits remain unchanged. It does not create a Prompt Studio implementation workspace or run workspace-ready hooks. Mutable dependencies, Nx indexes, restored build outputs, reports and runtime state belong to that run. Browser scenarios use the existing wrapper's dynamic ports and isolated home. A running Docker daemon is required for queue service integrations. Missing prerequisites fail the run rather than skipping tests. Install supported browser binaries beforehand; the immutable browser cache remains readable across runs. Source tests use their existing temporary fixtures. Service integrations use unique Compose projects and automatically allocated networks. Each launcher records its exact project and config before startup; the supervisor cleans those projects after stopping test processes, including on interruption. Cleanup failures prevent a pass; unrelated Docker resources are never pruned.
 
+For an isolated GitHub review, dispatch **Test and Build** with `review=true` on the candidate branch. The workflow pins the candidate and merge base once. Fresh Ubuntu runners share the plan and run independent groups concurrently. File partitions travel intact to their assigned runner. For broad packaged browser selections, one existing worker runs the registered quarantine cases together. The stable workers still cover every selected file. Playwright partitions cases only when the plan specifies a browser shard. The final job checks the native reports against the full plan and requires every worker, including static and package checks, to pass. Use the workflow creation and completion times to include queue waits. This dispatch does not qualify the PR or merge-group timing targets.
+
 The local target is **15 minutes from invocation**, including source selection, clone, install, build, tests and owned-process cleanup. This is a target, not a cancellation deadline. Broad changes must finish every selected check even when they take longer. The runner warns at 15 minutes, continues automatically, and records elapsed time and `exceededTarget` in its report. Never reduce coverage or shorten a benchmark to meet the target. Explicit interruption still stops owned processes and preserves partial evidence. Individual test, fixture and CI job limits remain unchanged.
 
 Local prerequisite builds reuse the existing Nx HTTP archive protocol. Worktrees of one repository share complete archives under the Git common directory's `pstdio-local-review-builds/v1/<platform>-<architecture>/` folder. Each invocation owns a loopback server that stops with the run. Archive publication is atomic and never replaces an existing entry. Nx hashes source and transitive inputs, configuration, declared build environment and Bun/Node/platform runtimes. Cache misses build normally; an unavailable cache at startup falls back to cold builds. Dependencies and restored outputs remain private. Installed Chakra theme declarations are regenerated in every private install before cached builds, because they live outside the archived outputs. Only prerequisite setup receives this endpoint; all selected tests still execute. Do not share archives across untrusted repositories or delete the shared archive directory while other runs are active.
@@ -108,6 +110,60 @@ Native, additional packaged and benchmark suites beyond the required profile are
 When an exceptional case needs source benchmark qualification, use `gh workflow run benchmarks.yml --ref <candidate-branch> -f commits=<exact-sha> -f qualify_source=true -f release_channel=stable`. This preserves the selected suite’s original workloads, host policy, quarantines and limits. Do not use this as a routine PR completion step. Source qualification does not publish or certify signed release artifacts.
 
 After repairs, rerun failed or affected checks and record their inputs. A complete full-suite rerun is not required. Documentation and routine cosmetic changes retain [scoped verification](../../guidance/0005-testing.md#4-prove-it-works). Explicit full-validation requests still apply. Existing runs keep their original commands, revisions and interrupted or completed status.
+
+### Recover from a full disk
+
+Before cloning, review checks the free space on each volume. Allow 8 GiB for the private cache and checkout (measured after 84 assignments), 5 GiB in the system temp folder for each distinct extension fixture preparation (observed up to 4.6 GiB for 11 extensions), and 1 GiB of headroom per workload volume. That is 14 GiB for one preparation on a shared disk. A separate report volume needs room for four block-rounded copies of the initial report, including room for growth. Optional build-cache writes check their own volume before each upload. These estimates exclude Docker storage. Other processes can consume space faster than the one-second checks.
+
+1. An `insufficient_capacity` outcome blocks review. If the report cannot be replaced, check the terminal for a recovery report in the run directory or a printed summary. Keep the last readable checkpoints and native evidence. Use `--list` with the original options at the same commit to recover the plan.
+2. Free space only from your own completed runs after preserving evidence. If installation never finished, restart the original command. If validation started, compare the plan's setup, static and package checks against `checks.json` in the run directory. Missing results are unverified. If the build stopped before tests started, resolve its cause and restart the original command. If assignments already started, keep their results and recover outstanding static or package checks independently. Use the example below with the check ID from the plan by replacing the run IDs with `--check <check-id>`.
+3. For test assignments, find `test-results/ci/planned/*/execution.json` inside the disposable checkout. Match its plan digest. After setting `execution` to that file, list assignment status with the command below. Missing entries have no saved evidence. If there is no checkpoint, all assignments still need verification.
+
+```sh
+jq -r '(.results | INDEX(.runId)) as $results | .runIds[] as $id |
+  [$id, ($results[$id].outcome // "unrecorded"), ($results[$id].complete // false)] | @tsv' "$execution"
+```
+
+4. Check the execution's `errors` and native reports. Preserve verified, complete successes and verified quarantine failures on unchanged inputs. Separate assertion failures from cancelled, incomplete and unrun work. Never retry unchanged assertion failures.
+5. After the prerequisite build succeeds, use the saved plan to preserve runner, artifact, lane and shard. Enter the retained checkout with `cd -P` for canonical browser paths. The example runs only the IDs you supply after repairing the cause. It restores the private environment and records new evidence under a separate execution ID. Keep the new revision and scope alongside the original unfinished aggregate. If the checkout or plan has changed, recompute coverage from the new candidate.
+
+```sh
+bun -e '
+  import { localReviewEnvironment } from "./scripts/ci/local-review-source";
+  import { cleanupReviewCompose } from "./scripts/ci/local-review-compose";
+  import { runCiChecks } from "./scripts/ci/run-ci-checks";
+  import { executePlan } from "./scripts/ci/run-test-plan";
+  const directory = require("node:path").dirname(process.cwd());
+  const { plan } = await Bun.file(directory + "/checks.json").json();
+  const runIds = process.argv.slice(1);
+  if (!runIds.length) throw Error("Supply outstanding run IDs");
+  const recovery = require("node:fs").mkdtempSync(directory + "/continuation-");
+  console.log("Recovery directory", recovery);
+  try {
+    const env = { ...localReviewEnvironment(recovery), CI_PROFILE: "production" };
+    for (const [key, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    if (runIds[0] === "--check") {
+      const check = [...plan.staticChecks, ...plan.packageChecks].find(item => item.id === runIds[1]);
+      if (!check) throw Error("Unknown check");
+      const result = await runCiChecks([check], {
+        priority: "P0", env: { ...env, TEST_PRIORITIES: "P0" }, logDirectory: recovery
+      });
+      await Bun.write(recovery + "/check.json", JSON.stringify(result));
+      if (result.outcome !== "success") process.exitCode = 1;
+    } else {
+      const result = await executePlan(plan.testPlan, { root: process.cwd(), runIds, prebuilt: true, env });
+      if (result.outcome !== "success") process.exitCode = 1;
+    }
+  } finally {
+    const cleanup = await cleanupReviewCompose(recovery);
+    await Bun.write(recovery + "/cleanup.json", JSON.stringify(cleanup));
+    if (cleanup.some(entry => entry.outcome !== "success")) process.exitCode = 1;
+  }
+' -- <run-id> [additional-run-ids...]
+```
 
 ### Desktop tests in GitHub Actions
 
@@ -263,7 +319,7 @@ bun run build -- --scope pstdio-dashboard --include-dependencies
 bun run --cwd scripts build:host
 export PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" PSTDIO_HOME="$(mktemp -d)" E2E_PACKAGED_BINARY_PATH="$PWD/dist/pstdio"
 dist/pstdio extensions install-browser
-cd packages/e2e && bun test src/packaged/packaged-page-params-smoke.p2.test.ts src/packaged/extension-browser-install.p1.test.ts
+cd packages/e2e && bun test src/packaged/extension-browser-install.p1.test.ts
 ```
 
 Copy `dist/pstdio` to a private path and point `E2E_PACKAGED_BINARY_PATH` at the copy when another task may rebuild the binary at the same time.
@@ -371,17 +427,17 @@ Non-recursive watcher tests remove dependency trees from another process while r
 
 ## Chat rendering measurements
 
-The **Design system/Patterns/Chat/Chat panel streaming ready** story opens an overflowing conversation while paragraphs arrive on every animation frame. Its play check requires the transcript to appear before the stream stops. Initial tail readiness owns one settling window per conversation mount; streamed layout changes update its DOM measurements without restarting that window. Use Chromium CPU throttling to inspect this case on a slow renderer.
+The **Design system/Recipes/Chat panel → Streaming ready** frame opens an overflowing conversation while paragraphs arrive on every animation frame. Its play check requires the transcript to appear before the stream stops. Initial tail readiness owns one settling window per conversation mount; streamed layout changes update its DOM measurements without restarting that window. Use Chromium CPU throttling to inspect this case on a slow renderer.
 
-Use the **Design system/Patterns/Chat/Chat panel rendering** Canvas stories to inspect long turns. `RenderingWorkloads` starts with an empty chat and prepares fixtures before the measured mount. `LongTurnScrolling` checks bounded responses, sticky user context, expansion, scrolling, hidden-page recovery, session switching, and tail following during streaming. `ContinuousScrolling` checks the sticky message on each animation frame while scrolling up and down within one large response. A check that waits for scrolling to settle does not cover this behavior.
+Use **Design system/Recipes/Chat panel → Rendering** to inspect long turns. The **Long activity** browser checks cover bounded response rendering, tool expansion, Home navigation, and the order and visibility of older content while scrolling. **Width → Conversation outline** covers jumping through virtualized turns, resizing the panel, and using the floating outline with a pointer, keyboard, or touch.
 
 The standalone rich/plain/1,000/5,000-response timing permutations and profiling suite are retired by PS-233. Canvas stories remain exploration and functional examples. B4 owns the fixed end-to-end streaming workload; temporary profiles stay outside acceptance. See the [frozen workload ledger](../../references/performance/0009-frozen-workload-ledger.md) for unchanged product targets and unresolved old guards.
 
-The shared chat list virtualizes each user message and response independently with four rows of overscan. It also retains the user row for the visible turn. A native CSS sticky element follows scrolling inside a wrapper bounded by the turn's measured height; its position does not depend on React rendering each scroll offset. Logical turns still determine sticky context, question visibility, and final-response actions; their length does not determine mounted response count. Markdown display imports only changed content and installs editing plugins and source tracking only when editable. Rich messages still use Lexical for selection, copying, links, highlighting, and rich nodes.
+The shared chat list virtualizes each user message and response independently with four rows of overscan. Logical turns determine the active outline entry, question visibility, and final-response actions. Markdown display imports only changed content and installs editing plugins and source tracking only when editable. Rich messages use Lexical for selection, copying, links, highlighting, and rich nodes.
 
 The viewport preserves its visible pixel offset across hiding and resumes tail following when appropriate. The scroll library's hidden-element limitation and the isolated restoration hook are recorded in [Temporary hidden conversation scroll restoration](../../adrs/0075-temporary-hidden-conversation-scroll-restoration.md).
 
-This boundary bounds the number of mounted messages, not the size of one message. A large response, an expanded user message, or a merged reasoning/tool timeline still mounts all its content. Parsing, node creation, and layout therefore scale with that content. Investigate this limit with temporary profiling; do not shrink frozen input or hide rich content to pass a budget.
+This boundary bounds the number of mounted messages, not the size of one message. A large response, a long user message, or a merged reasoning/tool timeline still mounts all its content. Parsing, node creation, and layout therefore scale with that content. Investigate this limit with temporary profiling; do not shrink frozen input or hide rich content to pass a budget.
 
 ## Time limits
 

@@ -24,6 +24,7 @@ import { folderPickerSlotRecipe } from "./recipes/folder-picker";
 import { fieldsetSlotRecipe } from "./recipes/form";
 import { inputRecipe } from "./recipes/input";
 import { kanbanBoardColumnSlotRecipe } from "./recipes/kanban-board-column";
+import { kanbanLaneRowSlotRecipe } from "./recipes/kanban-lane-row";
 import { kbdRecipe } from "./recipes/kbd";
 import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
 import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
@@ -48,7 +49,6 @@ import { resizableSplitLayoutSlotRecipe } from "./recipes/resizable-split-layout
 import { scrollAreaSlotRecipe } from "./recipes/scroll-area";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
-import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
 import { switchSlotRecipe } from "./recipes/switch";
 import { tabsSlotRecipe } from "./recipes/tabs";
 import { tagSlotRecipe } from "./recipes/tag";
@@ -122,7 +122,7 @@ const config = defineConfig({
       dataTable: dataTableRecipe,
       documentPresence: documentPresenceSlotRecipe,
       kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
-      stickyUserMessage: stickyUserMessageRecipe,
+      kanbanLaneRow: kanbanLaneRowSlotRecipe,
       scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,

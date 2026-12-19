@@ -23,6 +23,7 @@ test("preserves a tree's contextual label until that resource has a pending rena
   expect(project()[0].nodes[0].label).toBe("Today");
   const other = previews.begin({ ...resource, id: "other" }, { label: "Unrelated" });
   expect(project()[0].nodes[0].label).toBe("Today");
+  expect(project()[0].nodes[0]).toBe(sections[0].nodes[0]);
   const rename = previews.begin(resource, { label: "Renamed" });
   expect(project()[0].nodes[0].label).toBe("Renamed");
   rename.rollback();

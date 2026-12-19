@@ -60,6 +60,9 @@ interface CollectionBadgeJsonObject {
 }
 
 export interface CollectionBadgeResource {
+  icon?: string;
+  iconColor?: string;
+  iconLabel?: string;
   type: string;
   id: string;
   projectId?: string;
@@ -126,6 +129,8 @@ export interface KanbanRendererSettings {
   viewMode: ViewMode;
   columnGrouping: string | typeof NO_GROUPING;
   rowGrouping: string | typeof NO_GROUPING;
+  /** Omitted or null disables lanes. The extension lane requires explicit selection. */
+  swimlanes?: { field: string; values?: string[] } | "extension" | null;
   /** Resource lists only: further grouping levels below `columnGrouping`, outermost first. */
   subGroupings?: string[];
   displayProperties: string[];

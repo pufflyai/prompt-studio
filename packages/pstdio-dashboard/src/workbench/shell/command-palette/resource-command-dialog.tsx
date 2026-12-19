@@ -1,6 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, Palette, type PaletteEntry } from "@pstdio/ui";
 import { useEffect, useState } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { WorkbenchIcon } from "../shared/icon";
@@ -26,6 +28,7 @@ export const ResourceCommandDialog = (props: ResourceCommandDialogProps) => {
 };
 
 const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCommandDialogProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const [execution] = useState(() => createResourceParamCommand(workbench, request));
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState({ query: "", limit: RESOURCE_PAGE_SIZE });
@@ -50,7 +53,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
       },
       (caught) => {
         if (controller.signal.aborted) return;
-        setError(caught instanceof Error ? caught.message : "Could not read resources.");
+        setError(caught instanceof Error ? caught.message : workbenchText("resourcesReadFailed"));
         setLoading(false);
       },
     );
@@ -59,6 +62,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
   const entries: PaletteEntry[] = createWorkbenchResourcePaletteEntries({
     workbench,
     query: search.query,
+    limit: search.limit,
     onClose,
     resources: resources.map((entry) => ({
       ...entry,
@@ -75,7 +79,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
   if (more)
     entries.push({
       id: "resource-picker:more",
-      label: "More resources",
+      label: translate("moreResources"),
       searchText: `${search.query} More resources`,
       onActivate: () => {
         if (!loading) setSearch((current) => ({ ...current, limit: current.limit + RESOURCE_PAGE_SIZE }));
@@ -88,7 +92,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
         resetKey={request}
         label={request.label}
         entries={entries}
-        placeholder="Search resources"
+        placeholder={translate("searchResources")}
         inputIcon={<WorkbenchIcon name="Search" />}
         footerStart={
           <Box position="relative" width="full" minW="2xs">
@@ -101,8 +105,8 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
             )}
           </Box>
         }
-        footerEnd={submitting ? <span role="status">Running…</span> : undefined}
-        emptyLabel={loading ? "Loading resources…" : "No resources found."}
+        footerEnd={submitting ? <span role="status">{translate("running")}</span> : undefined}
+        emptyLabel={loading ? translate("loadingResources") : translate("noResources")}
         onQueryChange={(query) => setSearch({ query, limit: RESOURCE_PAGE_SIZE })}
         onClose={() => {
           if (!execution.pending) onClose();

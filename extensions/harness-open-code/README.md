@@ -8,7 +8,7 @@ Prompt Studio calls this kind of extension a harness: it starts an agent program
 
 Prompt Studio installs a private OpenCode CLI with this extension. It uses an existing CLI on the runtime's PATH first, then its private copy. You do not need a global Node.js installation or a separate terminal to set up the private CLI.
 
-1. Enable **OpenCode** in **Settings → Project → Extensions**.
+1. Enable **OpenCode** in **Extensions**.
 2. Open a chat and choose **Sign in** in the session background, or run `/login`.
 3. Choose your provider and sign-in method in the session background. Complete browser sign-in or enter the requested key or code.
 4. The session updates when the native CLI confirms sign-in. Choose a model and start chatting.
@@ -17,7 +17,7 @@ Cancelling sign-in stops its native worker. The CLI stores its own credentials; 
 
 Prompt Studio supports OpenCode 2.2.5 and newer. The extension bundles `@opencode/cli` 2.5.1. OpenCode 1 is no longer supported. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
 
-If you removed the extension, install it again from **Settings → Project → Extensions** or run `pst extensions add harness-open-code`.
+If you removed the extension, install it again from **Extensions** or run `pst extensions add harness-open-code`.
 
 ## Choose OpenCode
 
@@ -26,7 +26,7 @@ Prompt Studio shares one OpenCode server across projects that use this extension
 Native command definitions are cached for up to 30 seconds per working directory and refreshed after a native command runs. An untouched new conversation does not keep polling command discovery.
 
 - In a new session, open the model menu in the message box, switch the harness to **OpenCode**, and pick a model. Prompt Studio remembers your choice for the next session in the project. A session keeps its agent once it has started.
-- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default model**.
+- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default agent and model**.
 - Planner actions that start agent work, such as **Run attempt**, let you choose the agent in their form.
 - From a terminal, pass its ID to `pst sessions create`:
 
@@ -48,12 +48,13 @@ The **Thinking** option picks the model's thinking level: None, Minimal, Low, Me
 - Prompt Studio talks to a local OpenCode server on `127.0.0.1`. It starts an authenticated server with `opencode serve` on port 4096, and tries the next ports up to 4115 when a port is taken.
 - OpenCode works in the session's folder. Prompt Studio does not change OpenCode's permission settings, so your OpenCode configuration decides what it may do without asking.
 - When OpenCode asks you a question, the session waits until you answer it in Prompt Studio. Choices keep OpenCode's custom-answer setting, including its default **Other** option. Answers go to the selected question when several are pending.
+- Messages you send while OpenCode is working join the running turn. OpenCode reads them after its current tool finishes.
 - After Prompt Studio restarts, it can reconnect to an OpenCode session that is still running.
 - Before a session starts in a new workspace, Prompt Studio copies the project's skills into `.agents/skills` in that workspace. To add them to the project folder as well, run `pst agents setup pstdio.harness-open-code.harness.opencode`.
 
 ## Account quotas
 
-Run `pst harness-open-code quotas` to inspect native OpenCode Go quota windows and account budgets through `api GET /api/experimental/usage/limits --standalone`. Budget IDs use a `budget.` prefix so a budget named `weekly`, `rolling`, or `monthly` keeps its own chart and history. The command starts no agent turn. Provider accounts without limits in that endpoint return `unavailable`; it does not estimate subscription quotas from local token usage.
+Run `pst harness-open-code quotas` to inspect native OpenCode Go quota windows and account budgets through `api GET /api/experimental/usage/limits --standalone`. Budget IDs use a `budget.` prefix so a budget named `weekly`, `rolling`, or `monthly` keeps its own chart and history. The command starts no agent turn. That endpoint reports Go usage only for an OpenCode Console sign-in. When it has none, the command reads the active OpenCode Go (or OpenCode Zen) credential through `api GET /api/credential --standalone` and asks `https://opencode.ai/zen/go/v1/usage` with it; the key is never returned or logged. Provider accounts without limits return `unavailable`; it does not estimate subscription quotas from local token usage.
 
 
 ## Restart after quota reset

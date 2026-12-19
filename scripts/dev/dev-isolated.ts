@@ -5,10 +5,11 @@
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { join, posix, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
+import { buildManagedPreview } from "./isolated-builder";
 import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
 import { waitForSeededProject } from "./isolated-project-startup";
@@ -16,7 +17,8 @@ import { resolveIsolatedUser } from "./isolated-user";
 import { seedLargeProject } from "./seed-large-project";
 import { resolveWorkingTreeDefaultExtensions } from "./working-tree-extensions";
 
-const COMPOSE_FILE = "infra/local/compose.yaml";
+const RUNNER_ROOT = resolve(import.meta.dir, "../..");
+const COMPOSE_FILE = join(RUNNER_ROOT, "infra/local/compose.yaml");
 const CREDENTIALS_COMPOSE_FILE = "credentials.compose.json";
 const composeFiles = (repoRoot: string, projectName: string) => {
   const credentials = join(resolveStackDirectory(repoRoot, projectName), CREDENTIALS_COMPOSE_FILE);
@@ -45,7 +47,10 @@ const usage = `Usage:
   bun run dev:isolated -- --large               # also seed large connected projects
 
 Multiple instances: each --name produces an independent stack with its own ports,
-state volumes, and demo project. Omit --name to get a random suffix.`;
+state volumes, and demo project. Omit --name to get a random suffix.
+
+PSTDIO_ISOLATED_SCRATCH sets the absolute path for the preview’s managed files.
+PSTDIO_ISOLATED_BUILDER selects the builder for a managed preview.`;
 
 const parseFlagValue = (args: string[], flag: string) => {
   for (let index = 0; index < args.length; index += 1) {
@@ -85,7 +90,9 @@ const resolveStackDirectory = (repoRoot: string, projectName: string) => {
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(projectName)) {
     throw new Error(`Invalid isolated stack name: ${projectName}`);
   }
-  return resolve(repoRoot, "__test-tmp__", "dev-isolated", projectName);
+  const scratch = process.env.PSTDIO_ISOLATED_SCRATCH;
+  if (scratch && !isAbsolute(scratch)) throw new Error("Isolated preview scratch must be an absolute path.");
+  return resolve(scratch ?? join(repoRoot, "__test-tmp__", "dev-isolated"), projectName);
 };
 
 export const resolveIsolatedHome = (repoRoot: string, projectName: string) =>
@@ -103,18 +110,6 @@ export const resolveIsolatedDefaultExtensions = (
     resolveWorkingTreeDefaultExtensions(platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, posix.resolve),
   );
 
-export const resolveIsolatedExtensionReleaseRef = (
-  repoRoot: string,
-  env: Record<string, string | undefined> = process.env,
-  readFile: (path: string) => string = (path) => readFileSync(path, "utf8"),
-) => {
-  if (env.PSTDIO_EXTENSION_RELEASE_REF) return env.PSTDIO_EXTENSION_RELEASE_REF;
-  const manifest = JSON.parse(readFile(resolve(repoRoot, "packages/pstdio/package.json"))) as { version?: unknown };
-  if (typeof manifest.version !== "string" || !manifest.version) {
-    throw new Error("packages/pstdio/package.json does not provide a version");
-  }
-  return `pstdio@${manifest.version}`;
-};
 export const composeMountPaths = ({
   gitCommonDir,
   platform = process.platform,
@@ -148,9 +143,13 @@ const composeEnv = (
     repoRoot,
   }),
   HOST_PSTDIO_HOME: resolveIsolatedHome(repoRoot, projectName),
+  CONTAINER_PSTDIO_HOME:
+    process.env.PSTDIO_ISOLATED_SCRATCH || process.platform === "win32"
+      ? "/workspace/pstdio-home"
+      : resolveIsolatedHome(repoRoot, projectName),
   PSTDIO_ISOLATED_CA_DIR: join(resolveStackDirectory(repoRoot, projectName), "extra-ca"),
   PSTDIO_DEFAULT_EXTENSIONS: resolveIsolatedDefaultExtensions(repoRoot),
-  PSTDIO_EXTENSION_RELEASE_REF: resolveIsolatedExtensionReleaseRef(repoRoot),
+  PSTDIO_EXTENSION_RELEASE_REF: process.env.PSTDIO_EXTENSION_RELEASE_REF ?? "psx:https://base.prompt.studio/psx",
   PSTDIO_DESKTOP_FLOW: desktopMode ? "1" : "0",
   ...(hostPorts
     ? {
@@ -280,13 +279,13 @@ const main = async () => {
   }
 
   resolveIsolatedUser();
-  const repoRoot = resolve(import.meta.dir, "../..");
+  const repoRoot = resolve(process.env.PSTDIO_ISOLATED_WORKTREE || RUNNER_ROOT);
   const projectName = parseFlagValue(args, "--name") ?? `${PROJECT_PREFIX}-${randomBytes(2).toString("hex")}`;
   const desktopMode = hasFlag(args, "--desktop");
   const pstdioHome = resolveIsolatedHome(repoRoot, projectName);
 
   if (hasFlag(args, "--down")) {
-    runCompose(projectName, repoRoot, ["down", "-v"]);
+    runCompose(projectName, repoRoot, ["down", "-v", "--rmi", "local", "--remove-orphans"]);
     rmSync(resolveStackDirectory(repoRoot, projectName), { recursive: true, force: true });
     return;
   }
@@ -315,7 +314,15 @@ const main = async () => {
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
   // creates its own; the Vite flow gets one per run, and the dashboard dev server holds it.
   const apiToken = desktopMode ? undefined : randomBytes(32).toString("base64url");
-  runCompose(projectName, repoRoot, ["up", "-d", "--build"], hostPorts, desktopMode, apiToken, Boolean(preview));
+  const built = buildManagedPreview({
+    cwd: repoRoot,
+    compose: composeFiles(repoRoot, projectName),
+    projectName,
+    service: SERVICE,
+    env: composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+  });
+  const build = built ? "--no-build" : "--build";
+  runCompose(projectName, repoRoot, ["up", "-d", build], hostPorts, desktopMode, apiToken, Boolean(preview));
 
   const containerPorts = resolveContainerPorts(hostPorts, desktopMode);
   const apiPort = lookupHostPort(projectName, repoRoot, containerPorts.api, hostPorts, desktopMode);

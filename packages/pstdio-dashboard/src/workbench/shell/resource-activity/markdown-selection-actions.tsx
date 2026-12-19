@@ -1,9 +1,17 @@
 import { IconButton } from "@chakra-ui/react";
 import { editorSlots } from "@pstdio/sdk/extensions";
-import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import {
+  AlertMessage,
+  ScopedPopover as Popover,
+  Portal,
+  ReferenceSearchContext,
+  resolveIconComponent,
+  Tooltip,
+} from "@pstdio/ui";
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { editorSelectionMenuPath } from "../../model";
 import { resolveMenuEntries } from "../menus/menu-entries";
@@ -18,12 +26,12 @@ export const ResourceMarkdownSelectionActions = (props: {
   documentPath?: string;
   activity: ReturnType<typeof useMarkdownActivity>;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, documentPath, activity } = props;
   const editor = useMarkdownEditor();
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
   useWorkbenchStore(workbench.context.store, (state) => state.values);
   useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
-  const [publishing, setPublishing] = useState(false);
   const [draft, setDraft] = useState<PassageCommentDraft>();
   const [actionError, setActionError] = useState<{ message: string; rect: DOMRect }>();
   const returnFocus = useRef(false);
@@ -35,6 +43,7 @@ export const ResourceMarkdownSelectionActions = (props: {
     context: { resource: placement?.resource, placement: placement?.placementIdentity },
   });
   const close = () => {
+    activity?.references?.prune("");
     setDraft(undefined);
     editor.clearHighlight();
   };
@@ -87,15 +96,10 @@ export const ResourceMarkdownSelectionActions = (props: {
       {activity && (
         <Popover.Root
           open={Boolean(draft)}
-          onEscapeKeyDown={(event) => {
-            if (publishing) event.preventDefault();
-            else returnFocus.current = true;
-          }}
-          onInteractOutside={(event) => {
-            if (publishing) event.preventDefault();
+          onEscapeKeyDown={() => {
+            returnFocus.current = true;
           }}
           onOpenChange={({ open }) => {
-            if (publishing) return;
             if (!open) return close();
             const selection = editor.captureSelection();
             if (!selection?.anchor) return;
@@ -110,13 +114,12 @@ export const ResourceMarkdownSelectionActions = (props: {
             getAnchorRect: () => draft?.selection.rect ?? null,
           }}
         >
-          <Tooltip content="Comment">
+          <Tooltip content={translate("comment")}>
             <Popover.Trigger asChild>
               <IconButton
                 size="xs"
                 variant="ghost"
-                aria-label="Comment"
-                disabled={publishing}
+                aria-label={translate("comment")}
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <MessageSquare />
@@ -127,21 +130,24 @@ export const ResourceMarkdownSelectionActions = (props: {
             <Popover.Positioner>
               <Popover.Content
                 ref={content}
-                aria-label="Comment on selection"
+                aria-label={translate("commentOnSelection")}
                 w="popover-panel"
                 maxW="full"
                 p="0"
                 borderWidth="0"
               >
                 {draft && (
-                  <MarkdownCommentComposer
-                    draft={draft}
-                    busy={publishing}
-                    onBusyChange={setPublishing}
-                    onChange={setDraft}
-                    onPosted={() => close()}
-                    publish={activity.publish}
-                  />
+                  <ReferenceSearchContext.Provider value={activity.references}>
+                    <MarkdownCommentComposer
+                      draft={draft}
+                      onChange={(next) => {
+                        activity.references?.prune(next.body);
+                        setDraft(next);
+                      }}
+                      onPosted={() => close()}
+                      publish={activity.publish}
+                    />
+                  </ReferenceSearchContext.Provider>
                 )}
               </Popover.Content>
             </Popover.Positioner>
@@ -160,7 +166,7 @@ export const ResourceMarkdownSelectionActions = (props: {
           <Portal>
             <Popover.Positioner>
               <Popover.Content>
-                <AlertMessage status="error" title="Could not open action">
+                <AlertMessage status="error" title={translate("openActionFailed")}>
                   {actionError.message}
                 </AlertMessage>
               </Popover.Content>

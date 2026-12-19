@@ -1,6 +1,6 @@
 import type { Localizable } from "../l10n";
 import type { CollectionPage, CollectionPageRequest } from "./collection-page";
-import type { ViewFilterGroup, ViewSort } from "./collection-view";
+import type { ViewFilterGroup, ViewFilterRule, ViewSort } from "./collection-view";
 import type { CommandRef } from "./commands";
 import type { RendererCallback } from "./context";
 import type { Struct } from "./json";
@@ -73,6 +73,8 @@ export interface KanbanRendererSettings {
   viewMode: KanbanRendererViewMode;
   columnGrouping: string;
   rowGrouping: string;
+  /** Omitted or null disables lanes. The extension lane requires explicit selection. */
+  swimlanes?: { field: string; values?: string[] } | "extension" | null;
   /** Resource lists only: further grouping levels below `columnGrouping`, outermost first. */
   subGroupings?: string[];
   displayProperties: string[];
@@ -90,7 +92,44 @@ export interface KanbanRendererSavedView {
   sorts?: ViewSort[];
 }
 
+export interface KanbanLaneSelection {
+  rule: ViewFilterRule;
+  extensionId: string;
+  rowId: string;
+}
+
+export interface KanbanLaneScope {
+  filter?: ViewFilterGroup;
+  sorts?: ViewSort[];
+  projectId: string;
+  viewId: string;
+  columnKeys: string[];
+}
+
+export interface KanbanLaneQuery extends KanbanLaneScope {
+  /** Check one row's eligibility and return a complete page containing at most that row. */
+  rowId?: string;
+  cursor?: string;
+  limit: number;
+}
+
+export interface KanbanLanePage {
+  /** Applied to ordinary cards even when no lane row is selected. */
+  baseRule?: ViewFilterRule;
+  rows: { id: string; columnKey: string; title: string; rule: ViewFilterRule }[];
+  nextCursor: string | null;
+}
+
+export interface KanbanLaneDisclosure extends KanbanLaneScope {
+  rowId: string;
+}
+
+/** A missing or ineligible row returns null. */
+export type KanbanLaneDetails = { fields: { label: string; value: string }[] } | null;
+
 export interface KanbanRendererQueryParams {
+  laneSelection?: KanbanLaneSelection;
+  laneBase?: { extensionId: string; rule: ViewFilterRule };
   /** Return all current attributes and options. The host ignores rows. Only sent to opted-in providers. */
   fieldsOnly?: true;
   /** Present for queryMode: "paged". Apply all view controls before selecting these rows. */

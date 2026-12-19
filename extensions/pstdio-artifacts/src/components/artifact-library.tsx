@@ -19,7 +19,7 @@ const editedDate = (value: string, { t, locale }: ReturnType<typeof useArtifactT
   const hours = Math.max(0, Math.floor((Date.now() - date.getTime()) / 3_600_000));
   if (hours === 0) return t("library.editedNow", "Edited just now");
   if (hours < 24)
-    return t("library.editedAt", "Edited {{date}}", {
+    return t("library.editedRelative", "Edited {{date}}", {
       date: new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-hours, "hour"),
     });
   if (hours < 48) return t("library.editedYesterday", "Edited yesterday");

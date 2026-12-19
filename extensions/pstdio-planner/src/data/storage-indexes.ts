@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
-import { placementIndexes } from "../timeline/commands/placement-indexes";
+import { milestoneIndexes } from "../milestones/indexes";
 import { definitionIndexes, legacyCleanupIndexes } from "./definition-query";
 import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
@@ -24,7 +24,7 @@ const indexes = () => [
   // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
   ...reviewQueryIndexes,
-  ...placementIndexes,
+  ...milestoneIndexes,
   ticketViewIndex,
   ...definitionIndexes,
   ...legacyCleanupIndexes,

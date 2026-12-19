@@ -63,7 +63,6 @@ export { WorkbenchRegionTabs } from "../shell/region/region-tabs";
 export { WorkbenchTabWindowContext } from "../shell/region/tab-window-context";
 export { WorkbenchWidgetHost } from "../shell/region/widget-host";
 export { useWebviewObservation } from "../shell/resource-changes/webview-observation";
-export { openRelatedResourcesPreference } from "../shell/resource-links/related-resource-previews";
 export { RelatedResources } from "../shell/resource-links/related-resources";
 export type { WorkbenchResourceLinksOptions } from "../shell/resource-links/resource-links-module";
 export {
@@ -83,7 +82,11 @@ export {
   WORKBENCH_SETTINGS_PANEL_WIDGET_ID,
   WORKBENCH_SETTINGS_WIDGET_ID,
 } from "../shell/settings/settings-module";
-export { SettingsHeaderContent, useSettingsChanges } from "../shell/settings/settings-page-context";
+export {
+  type SettingsCredentialFieldsProps,
+  SettingsHeaderContent,
+  useSettingsChanges,
+} from "../shell/settings/settings-page-context";
 export { WorkbenchIcon } from "../shell/shared/icon";
 export { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 export { WorkbenchAttachedSidePanel, WorkbenchFloatingSidePanel } from "../shell/side-panel/side-panel";

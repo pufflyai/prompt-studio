@@ -3,6 +3,7 @@ import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { apiLogger } from "../../../lib/logger";
 import { traceSetupPhase } from "../../../lib/setup-phase";
 import { AccountRequestError } from "../../../services/account/native-account";
+import { legacyProjectInfo } from "../../../services/relay/legacy-project-info";
 import type { AppRouteHandler } from "../../../types";
 import { applyProjectHarnessSelection } from "../../harnesses/apply-harness-selection";
 import { ensureWorkspaceConfig } from "../../workspaces/workspace-config";
@@ -103,6 +104,16 @@ const openExistingForTeam = async (
   return context.json({ ...existing, created: false }, 200);
 };
 
+const needsFirstInstall = async (deps: ProjectsRouteDeps) => {
+  // A downloaded project can be visible before this device prepares any tools.
+  for (const { id } of (await deps.projectService.list()).reverse()) {
+    const home = await deps.workspaceService.getDefault(id);
+    if (!home?.provider_params_json.backgroundTools) return false;
+    if (!home.provider_params_json.toolSetupPending && !home.provider_params_json.toolSetupError) return false;
+  }
+  return true;
+};
+
 const createProjectInFolder = async (
   deps: ProjectsRouteDeps,
   context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
@@ -111,10 +122,7 @@ const createProjectInFolder = async (
   team?: Awaited<ReturnType<ProjectsRouteDeps["accountService"]["prepareTeamProject"]>>,
   onSetupAvailable?: (project: ReturnType<typeof toProjectResponse>) => void,
 ) => {
-  const existingProjects = await deps.projectService.list();
-  // A visible first project means its shared defaults are ready for later
-  // projects to discover. Concurrent first requests join the install queue.
-  const preparationWarnings = existingProjects.length === 0 ? await prepareDefaultProjectExtensions(deps) : [];
+  const preparationWarnings = (await needsFirstInstall(deps)) ? await prepareDefaultProjectExtensions(deps) : [];
   let extensionWarnings: ExtensionSetupWarning[] = preparationWarnings;
   const id = crypto.randomUUID();
   if (team) await team.reserve(id);
@@ -122,6 +130,8 @@ const createProjectInFolder = async (
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project, publishProject) => {
       await recordNewProjectExtensionDefaults(deps, project.id);
+      if (deps.extensionApiMode.storage === "legacy")
+        await legacyProjectInfo(deps).write(project.id, { dataOwnerInventoryComplete: true });
       // Required tools need the team grant before setup; the local project must exist before publishing it.
       await team?.sync(project.id);
       await initializeProjectWorkspace(

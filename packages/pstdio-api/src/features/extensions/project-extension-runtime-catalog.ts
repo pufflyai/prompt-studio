@@ -30,7 +30,12 @@ import {
   type RuntimeRecordService,
   unavailableRuntimeRecordDeclarations,
 } from "./project-runtime-record-source";
-import { type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
+import {
+  invalidateProjectRuntime,
+  type ProjectState,
+  projectRuntimeState,
+  readReadyRuntimeSnapshot,
+} from "./project-runtime-state";
 
 const assertResourcePrefixes = (
   loaded: Awaited<ReturnType<ReturnType<typeof createExtensionSourceCache>["collect"]>>,
@@ -74,6 +79,14 @@ const logLoadFailure = (context: LoadContext, error: unknown) => {
   );
 };
 
+const catalogWaitMs = (states: Map<string, ProjectState>) => {
+  const now = performance.now();
+  let oldest = now;
+  for (const state of states.values()) {
+    oldest = Math.min(oldest, state.loadStartedAt ?? now, state.executions.deferredSince() ?? now);
+  }
+  return Math.floor(now - oldest);
+};
 const contributionSnapshot = (state: ProjectState | undefined) => {
   const snapshot = readReadyRuntimeSnapshot(state);
   return snapshot
@@ -94,6 +107,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   recordStorageService?: RuntimeRecordService;
   resolveRecordOwner?(projectId: string, extensionId: string): RuntimeRecordOwner | null;
   observer?: ProjectExtensionRuntimeCatalogObserver;
+  onDeferredReady?: (projectId: string) => void;
 }) => {
   const sources = createExtensionSourceCache({
     loadSources: deps.loadSources,
@@ -110,7 +124,10 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   const stateFor = (projectId: string) => {
     if (lifetime.signal.aborted) throw new Error("Project runtime catalog is closed");
-    return projectRuntimeState(states, projectId);
+    return projectRuntimeState(states, projectId, () => {
+      invalidate({ projectId, reason: "runtime_refresh" });
+      deps.onDeferredReady?.(projectId);
+    });
   };
   const recordSources: ReturnType<typeof createRuntimeRecordSources> | undefined = deps.recordStorageService
     ? createRuntimeRecordSources({
@@ -172,7 +189,8 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     );
 
     try {
-      const loaded = await prepareProjectRuntime(deps, sources, projectId, (enabled) => {
+      state.sampledHealth.clear();
+      const loaded = await prepareProjectRuntime(deps, sources, projectId, state.sampledHealth, (enabled) => {
         state.knownSourcePaths = new Set(
           enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
         );
@@ -222,15 +240,22 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     } catch (error) {
       if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
         throw discardStaleLoad(context);
-      if (error instanceof ExtensionRuntimeProjectMissingError) states.delete(projectId);
-      else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
+      if (error instanceof ExtensionRuntimeProjectMissingError) {
+        invalidateProjectRuntime(states, projectId, "project_deleted");
+      } else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
       throw error;
     }
   };
 
   const startLoad = (projectId: string, state: ProjectState) => {
+    // A read invalidated during deletion must not retry on the detached state.
+    if (states.get(projectId) !== state) return Promise.reject(new ExtensionRuntimeProjectMissingError(projectId));
+    state.loadStartedAt = performance.now();
     const loading = runLoad(projectId, state).finally(() => {
-      if (state.loading === loading) state.loading = null;
+      if (state.loading === loading) {
+        state.loading = null;
+        state.loadStartedAt = undefined;
+      }
     });
     state.loading = loading;
     return loading;
@@ -292,7 +317,12 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     close: lifecycle.close,
     reportContributionDiagnostics: contributionDiagnostics.report,
     readContributionDiagnostics: contributionDiagnostics.read,
+    catalogWaitMs: () => catalogWaitMs(states),
     ensureReady,
+    loadingHealth: (projectId: string, path: string) => {
+      const state = states.get(projectId);
+      return state?.loading && state.sampledHealth.has(path) ? [{ message: state.sampledHealth.get(path) }] : [];
+    },
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: lifecycle.own(sources.loadRuntime),
     getSourceWebview: lifecycle.own(sources.readWebview),

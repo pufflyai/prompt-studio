@@ -51,6 +51,7 @@ test("keeps only numeric runtime diagnostics and does not copy unrelated respons
           queuedEvents: 4,
           queuedBytes: 5,
           extensionImports: 6,
+          extensionCatalogWaitMs: 4567,
         },
         secret: "never-record-this",
       }),
@@ -63,6 +64,7 @@ test("keeps only numeric runtime diagnostics and does not copy unrelated respons
     );
     expect(reading.state).toBe("reply");
     expect(reading.runtime?.counters.extensionImports).toBe(6);
+    expect(reading.runtime?.counters.extensionCatalogWaitMs).toBe(4567);
     expect(JSON.stringify(reading)).not.toContain("never-record-this");
   } finally {
     server.stop(true);

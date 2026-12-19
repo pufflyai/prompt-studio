@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { threadId } from "node:worker_threads";
 import { currentFileMutationWorker, fileMutationWorkerMarker } from "./file-mutation-worker";
 import { isProcessAlive } from "./process-liveness";
@@ -122,7 +123,8 @@ const ensureLockDirectory = (lockPath: string) => {
   }
 };
 
-export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") => {
+// Keep one ticket until acquisition, whether the caller waits synchronously or yields.
+function* claimFileMutationLock(descriptorPath: string, label: string, signal?: AbortSignal) {
   const lockPath = `${descriptorPath}.lock`;
   ensureLockDirectory(lockPath);
 
@@ -152,7 +154,8 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
       }
 
       if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label} ownership`);
-      sleep(1);
+      yield;
+      signal?.throwIfAborted();
     }
   } catch (error) {
     removeClaimBestEffort(choosingPath);
@@ -167,6 +170,44 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
     process.off("exit", releaseOnExit);
     removeClaim(activePath);
   };
+}
+
+export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") => {
+  const claim = claimFileMutationLock(descriptorPath, label);
+  let result = claim.next();
+  while (!result.done) {
+    sleep(1);
+    result = claim.next();
+  }
+  return result.value;
+};
+
+// Use only for paths whose callers all yield on contention. A worker exit may need
+// the host event loop to remove its ownership marker. Keep the mutation synchronous.
+export const withFileMutationLockAsync = async (
+  descriptorPath: string,
+  operation: () => undefined,
+  signal?: AbortSignal,
+) => {
+  signal?.throwIfAborted();
+  const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
+  const claim = claimFileMutationLock(descriptorPath, "file mutation", signal);
+  let result = claim.next();
+  while (!result.done) {
+    try {
+      await delay(1);
+    } catch (error) {
+      // Return the error through the generator so it removes the waiting claim.
+      claim.throw(error);
+    }
+    result = claim.next();
+  }
+  try {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
+    return operation();
+  } finally {
+    result.value();
+  }
 };
 
 export const withFileMutationLock = <T>(descriptorPath: string, operation: () => T) => {

@@ -36,7 +36,7 @@ test("distinguishes selected tools from installed and available extensions", () 
   expect(rows(planning, "Extensions to add to this project")).toContain(">Notes</p>");
   expect(rows(planning, "Extensions to add to this project")).not.toContain(">Terminal</p>");
   expect(rows(planning, "Installed extensions")).toEqual(expect.arrayContaining([">Terminal</p>", ">Workspaces</p>"]));
-  expect(rows(planning, "Available extensions")).toContain(">Artifacts</p>");
+  expect(rows(planning, "Available extensions")).toContain(">Pages</p>");
   expect(rows(planning, "Available extensions")).not.toContain(">Terminal</p>");
   expect(rows(planning, "Available extensions")).not.toContain(">Notes</p>");
 
@@ -45,7 +45,10 @@ test("distinguishes selected tools from installed and available extensions", () 
     expect.arrayContaining([">Terminal</p>", ">Workspaces</p>"]),
   );
   expect(rows(coding, "Installed extensions")).not.toContain(">Terminal</p>");
-  expect(rows(coding, "Available extensions")).toContain(">Notes</p>");
+  for (const tool of ["Notes", "Pages", "Skill Browser"]) {
+    expect(rows(coding, "Extensions to add to this project")).not.toContain(`>${tool}</p>`);
+    expect(rows(coding, "Available extensions")).toContain(`>${tool}</p>`);
+  }
 });
 
 test("shows the project defaults with no work areas selected", () => {

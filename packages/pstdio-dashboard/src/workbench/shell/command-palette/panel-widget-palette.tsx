@@ -1,4 +1,5 @@
 import type { PaletteEntry } from "@pstdio/ui";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchCore, workbenchPanelRegions } from "../../model";
 import { getPanelLabel, openPanelWidget } from "../region/panel-widget-open";
 import { WorkbenchIcon } from "../shared/icon";
@@ -16,7 +17,9 @@ export const createWorkbenchPanelWidgetPaletteEntries = (input: {
     (panelsByRegion?.[region] ?? workbench.composition.panelsFor(region)).addable.map((panel): PaletteEntry => {
       const widget = panel.contribution;
       const panelLabel = getPanelLabel(region);
-      const label = /^(open|new|create|show)\b/i.test(widget.title) ? widget.title : `Open ${widget.title}`;
+      const label = /^(open|new|create|show)\b/i.test(widget.title)
+        ? widget.title
+        : workbenchText("openNamed", { name: widget.title });
       const group = `${panelLabel} panel`;
 
       return {

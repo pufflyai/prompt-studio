@@ -32,7 +32,6 @@ export const preparePublicationActivation = async (
   required = false,
 ) => {
   publication = { ...publication, extensionId: canonicalExtensionId(publication.extensionId) };
-  const adopting = adopt === true || adopt === publication.extensionId;
   if (asset.sha256 !== publication.revision) throw new Error("Published revision does not match its package");
   const assets = await openPublishedAssets(deps, projectId, signal);
   await assets.verifyComplete([asset]);
@@ -41,6 +40,14 @@ export const preparePublicationActivation = async (
       ({ installedSource }) => installedSource.extension_id === publication.extensionId,
     ),
   );
+  // Restricted discovery can finish before the first publication. A disabled folder
+  // that nobody chose is not a private override of the incoming shared revision.
+  const unchosen =
+    previous &&
+    !previous.instance.enabled &&
+    !publishedRevisionOf(previous.installedSource.source_ref) &&
+    !(await deps.extensionService.hasDefaultSourceChoice(projectId, publication.extensionId));
+  const adopting = adopt === true || adopt === publication.extensionId || Boolean(unchosen);
   const baseline = previous
     ? await publishedSourceBaseline(deps, projectId, previous.installedSource.source_ref, asset)
     : null;
@@ -60,7 +67,12 @@ export const preparePublicationActivation = async (
         ({ installedSource }) => installedSource.extension_id === publication.extensionId,
       ),
     );
-    if (current?.installedSource.id !== previous?.installedSource.id)
+    if (
+      current?.installedSource.id !== previous?.installedSource.id ||
+      (unchosen &&
+        (current?.instance.enabled ||
+          (await deps.extensionService.hasDefaultSourceChoice(projectId, publication.extensionId))))
+    )
       throw new Error("Extension changed during activation; retry");
     if (
       previous &&

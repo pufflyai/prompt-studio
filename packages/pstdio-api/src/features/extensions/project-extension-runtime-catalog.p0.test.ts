@@ -304,6 +304,32 @@ describe("project extension runtime catalog", () => {
   });
 });
 
+test("deletion during a load prevents the waiting reader from republishing a detached project", async () => {
+  const dir = makeSourceDir();
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const { catalog, loadStarts, publishes } = createHarness({
+    sourcesByProject: () => [sourceRow(dir)],
+    loadGate: () => {
+      entered.resolve();
+      return gate.promise;
+    },
+  });
+
+  const pending = catalog.get("p1");
+  await entered.promise;
+  catalog.invalidate({ projectId: "p1", reason: "project_deleted" });
+  gate.resolve();
+  await expect(pending).rejects.toMatchObject({ code: "extension_runtime_project_missing" });
+  expect(loadStarts).toHaveLength(1);
+  expect(publishes).toEqual([]);
+
+  // A project restored with the same ID gets its own publication.
+  const restored = await catalog.get("p1");
+  expect(catalog.readPublishedSnapshot("p1")).toBe(restored);
+  expect(publishes).toEqual([{ projectId: "p1", generation: 1 }]);
+});
+
 test("activates a project once even when its runtime is refreshed", async () => {
   const activated: string[] = [];
   const catalog = createProjectExtensionRuntimeCatalog({

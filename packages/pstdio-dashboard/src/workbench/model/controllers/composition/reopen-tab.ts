@@ -1,4 +1,5 @@
 import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { findPlacementByWidgetId } from "../../registries/layout/layout-operations";
 import {
   type WorkbenchPanelRegion,
@@ -48,7 +49,14 @@ const latest = (core: WorkbenchCore, region?: WorkbenchPanelRegion) => {
 };
 export const registerReopenTab = (core: WorkbenchCore) => {
   core.commands.registerCommand(
-    { id: reopenClosedTabCommandId, label: "Reopen latest tab", category: "Panels and tabs", icon: "RotateCcw" },
+    {
+      id: reopenClosedTabCommandId,
+      get label() {
+        return workbenchText("reopenLatestTab");
+      },
+      category: "Panels and tabs",
+      icon: "RotateCcw",
+    },
     {
       isEnabled: (_args, context) => Boolean(latest(core, context?.region)),
       async execute(_args, context) {

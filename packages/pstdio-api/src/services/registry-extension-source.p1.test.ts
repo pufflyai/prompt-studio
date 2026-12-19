@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { readAcceptedRevision } from "pstdio-extensions";
 import {
   packExtension,
   packExtensionReleaseBundle,
@@ -12,6 +13,8 @@ import {
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
+import { syncInstalledExtensionsForProject } from "../features/extensions/installed-extension-sync";
+import { publicExtensionVisibility } from "../features/extensions/project-extension-instance";
 import { createTestHarnessRegistry } from "../features/harnesses/test-harness-registry";
 import { createTestApp } from "../test-utils/create-test-app";
 import { expectRejection } from "../test-utils/expect-rejection";
@@ -24,7 +27,15 @@ const hostApi = `^${EXTENSION_API_VERSION}`;
 const nextApi = `^${apiMajor}.${apiMinor + 1}.0`;
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  const errors: unknown[] = [];
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    try {
+      await cleanup();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, "Registry fixture cleanup failed");
 });
 const fixture = async () => {
   const root = await mkdtemp(join(tmpdir(), "registry-upgrade-"));
@@ -95,25 +106,26 @@ const fixture = async () => {
     },
   });
   cleanups.push(() => server.stop(true));
-  const registry = createRegistryExtensionSource(
-    {
-      release: { source: "registry", ref: `psx:${server.url.origin}` },
-    },
-    installExtensionSource,
-  );
-  const entry = {
-    installName: "notes",
-    extensionId: "pstdio.notes",
-    displayName: "Notes",
-    description: "",
-    default: false,
-    origin: { kind: "git" as const, url: "https://example.com/repo", path: "extensions/notes", ref: "{hostRelease}" },
-  };
+  const registry = createRegistryExtensionSource({
+    release: { source: "registry", ref: `psx:${server.url.origin}` },
+  });
   const options = { env: { PSTDIO_HOME: join(root, "host") }, skipInstall: true, installName: "notes", force: true };
   const first = async () => {
     await publish("0.45.1");
-    const installed = await registry.installCatalog(entry, options);
-    return { installed, recorded: { source_kind: "registry", source_ref: installed.source.ref!, version: "0.45.1" } };
+    const installed = await installExtensionSource({
+      ...options,
+      source: "pstdio.notes",
+      registrySource: { id: "pstdio.notes", url: server.url.origin },
+    });
+    return {
+      installed,
+      recorded: {
+        extension_id: "pstdio.notes",
+        source_kind: "registry",
+        source_ref: installed.source.ref!,
+        version: "0.45.1",
+      },
+    };
   };
   const upgradeService = (recorded: RegistryUpgradeSource) => {
     const old = {
@@ -129,13 +141,17 @@ const fixture = async () => {
       release: { source: "registry", ref: `psx:${server.url.origin}` },
       workspaceService: { getDefault: async () => null },
       extensionService: {
-        getProjectExtensionInstance: async () => ({ instance: { id: "test-instance" }, installedSource: old }),
+        getProjectExtensionInstance: async () => ({
+          instance: { id: "test-instance", enabled: true },
+          installedSource: old,
+        }),
         assertInstalledSourceChoice: async () => {},
         registerInstalledSource: async (source: Parameters<ExtensionService["registerInstalledSource"]>[0]) => ({
           ...old,
           version: source.version,
           source_path: source.sourcePath,
           source_ref: source.sourceRef,
+          source_kind: source.sourceKind,
         }),
       } as unknown as ExtensionService,
       installExtensionSource: (input) =>
@@ -159,8 +175,7 @@ test("recognizes the historical package ID on the host registry and preserves it
     source_ref: registrySourceRef({ registry: server.url.origin, id: "pstdio.pstdio-notes", version: "0.45.1" }),
   };
 
-  expect(registry.fromHostRegistry(source)).toBe(true);
-  expect(registry.isCustom({ ...source, extension_id: "pstdio.planner" })).toBe(true);
+  expect(await registry.canUpgrade({ ...source, extension_id: "pstdio.planner" })).toBe(false);
   await registry.canUpgrade(source);
   expect(requests).toEqual(["/api/pstdio/pstdio-notes/versions"]);
 });
@@ -174,7 +189,7 @@ test("upgrades the extension on an unchanged host to its newest compatible relea
   expect(await f.registry.canUpgrade(recorded)).toBe(true);
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
   expect(upgraded.version).toBe("0.45.2");
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
@@ -209,7 +224,7 @@ test("preserves local edits even after they are reflected in the installed sourc
   f.requests.length = 0;
 
   await expectRejection(f.upgrade(recorded)).toThrow("has local changes");
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
   expect(await readFile(file, "utf8")).toBe(edited);
 });
 
@@ -343,13 +358,12 @@ test("reviews an overlapping edit against the original release and applies user-
   expect(await reviews.readReview("test-project", "test-instance", review.id)).toBeNull();
   expect(await readFile(path, "utf8")).toBe(merged);
   expect(await readFile(join(installed.targetPath, "local-notes.txt"), "utf8")).toBe("local notes");
-  await expectRejection(
-    f.upgrade({
-      source_kind: "registry",
-      source_ref: applied!.installedSource.source_ref,
-      version: "0.45.2",
-    }),
-  ).toThrow("local changes");
+  expect(applied!.installedSource.source_kind).toBe("local_path");
+  expect(publicExtensionVisibility("pstdio.notes", applied!.installedSource.source_ref)).toBe("unknown");
+  expect(await f.registry.canUpgrade(applied!.installedSource)).toBe(false);
+  await expectRejection(f.upgrade(applied!.installedSource)).toThrow("local changes");
+  const next = await f.upgradeService(applied!.installedSource).reviews.beginReview("test-project", "test-instance");
+  expect(next?.hasOriginal).toBe(true);
   expect(await readFile(path, "utf8")).toBe(merged);
 });
 
@@ -367,6 +381,7 @@ test("explicitly replaces a conflicting managed copy with the incoming release",
     usePublished: true,
   });
   expect(applied?.installedSource.version).toBe("0.45.2");
+  expect(applied?.installedSource.source_kind).toBe("registry");
   expect(await readFile(entry, "utf8")).toContain('title:"Version"');
   expect(await Bun.file(join(installed.targetPath, "local-only.txt")).exists()).toBe(false);
 });
@@ -384,11 +399,11 @@ test("prefetches source and runtime without installing, then reuses the exact ve
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
   expect(upgraded.version).toBe("0.45.2");
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
 
-test("switches one project to a separate published provider and preserves the local folder and its other users", async () => {
+const switchFixture = async () => {
   const f = await fixture();
   const { installed } = await f.first();
   await f.publish("0.45.2");
@@ -398,10 +413,16 @@ test("switches one project to a separate published provider and preserves the lo
   const localNote = join(localPath, "notes.txt");
   await writeFile(localNote, "local only");
   const previousHome = process.env.PSTDIO_HOME;
+  const previousTargets = process.env.PSTDIO_LOG_TARGETS;
   process.env.PSTDIO_HOME = f.options.env.PSTDIO_HOME;
+  // The host and its preparation workers share this home. Keep their diagnostics
+  // without waiting on the same log file lock while the workers shut down.
+  process.env.PSTDIO_LOG_TARGETS = "stdout";
   cleanups.push(async () => {
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
+    if (previousTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+    else process.env.PSTDIO_LOG_TARGETS = previousTargets;
   });
   const handle = await createTestApp({
     storageRoot: join(f.root, "storage"),
@@ -420,8 +441,6 @@ test("switches one project to a separate published provider and preserves the lo
     expect(response.status).toBe(201);
     return ((await response.json()) as { id: string }).id;
   };
-  const primary = await create("primary");
-  const secondary = await create("secondary");
   const service = handle.deps.extensionService;
   const register = async (projectId: string) =>
     service.enableInstalledSourceForProject({
@@ -433,6 +452,13 @@ test("switches one project to a separate published provider and preserves the lo
       sourceRef: null,
       preparedRevision: undefined,
     });
+  return { f, service, create, register, post, localNote, handle };
+};
+
+test("switches one project to a separate published provider and preserves the local folder and its other users", async () => {
+  const { service, create, register, post, localNote, handle } = await switchFixture();
+  const primary = await create("primary");
+  const secondary = await create("secondary");
   const local = await register(primary);
   const other = await register(secondary);
   const reviewPath = `/v1/projects/${primary}/extensions/${local.instance.id}/upgrade-review`;
@@ -500,6 +526,101 @@ test("switches one project to a separate published provider and preserves the lo
   expect((await service.getProjectExtensionInstance(secondary, other.instance.id))?.instance.enabled).toBe(true);
   expect(await readFile(localNote, "utf8")).toBe("edited during review");
 });
+
+test("reuses verified published copies and protects edits and other projects when switching back", async () => {
+  const { f, service, create, register, post, localNote } = await switchFixture();
+  const primary = await create("primary");
+  const local = await register(primary);
+  const reviewPath = `/v1/projects/${primary}/extensions/${local.instance.id}/upgrade-review`;
+  const published = async () => {
+    const records = await service.listProjectExtensionInstances(primary);
+    return records.find(({ instance }) => instance.enabled)!.installedSource;
+  };
+  const switchBack = async () => {
+    await service.setProjectExtensionEnabled(local.instance.id, true);
+    const begin = await post(reviewPath, { action: "begin" });
+    const { review: next } = (await begin.json()) as { review: { id: string; revision: string } };
+    const result = await post(reviewPath, {
+      action: "apply",
+      usePublished: true,
+      resolutions: [],
+      id: next.id,
+      revision: next.revision,
+    });
+    expect(await result.json()).toMatchObject({ upgrade: { changed: true, extension: { enabled: true } } });
+    return published();
+  };
+  // Discovery attaches global folders to every project. Keep the in-place upgrade private.
+  const first = await switchBack();
+  const folders = () => readdir(join(f.options.env.PSTDIO_HOME, "extensions"));
+  const initial = await folders();
+  expect((await switchBack()).id).toBe(first.id);
+  expect(await folders()).toEqual(initial);
+  await f.publish("0.45.3");
+  expect(await switchBack()).toMatchObject({ id: first.id, version: "0.45.3" });
+  expect(await folders()).toEqual(initial);
+
+  const note = join(first.source_path, "personal.txt");
+  await writeFile(note, "keep this edit");
+  const replacement = await switchBack();
+  expect(replacement.id).not.toBe(first.id);
+  expect(await readFile(note, "utf8")).toBe("keep this edit");
+  expect((await switchBack()).id).toBe(replacement.id);
+  const secondary = await create("secondary");
+  const shared = await service.attachRegisteredSourceForProject({
+    projectId: secondary,
+    installedSourceId: replacement.id,
+  });
+  await service.setProjectExtensionEnabled(shared!.instance.id, true);
+  expect((await switchBack()).id).toBe(replacement.id);
+  await f.publish("0.45.4");
+  const next = await switchBack();
+  expect(next.id).not.toBe(replacement.id);
+  expect(next.version).toBe("0.45.4");
+  expect(await service.getProjectExtensionInstance(secondary, shared!.instance.id)).toMatchObject({
+    instance: { enabled: true },
+    installedSource: { version: "0.45.3" },
+  });
+  expect(await readFile(join(replacement.source_path, "extension.ts"), "utf8")).toContain("0.45.3");
+  expect(await readFile(note, "utf8")).toBe("keep this edit");
+  await f.publish("0.45.5", hostApi, false, true);
+  const bundled = await installExtensionSource({
+    ...f.options,
+    source: "pstdio.notes",
+    registrySource: { id: "pstdio.notes", url: f.server.url.origin },
+  });
+  const registered = await service.enableInstalledSourceForProject({
+    projectId: primary,
+    installName: bundled.installName,
+    ...toExtensionEnableInput(bundled),
+  });
+  const accepted = await readAcceptedRevision(bundled.targetPath);
+  expect(accepted?.prebuiltRelease).toBe(true);
+  expect((await switchBack()).id).toBe(registered.installedSource.id);
+  expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
+  const active = await published();
+  const failure = await service.reportWebviewBuildFailure(active.id, "example.view", new Error("Build failed"), {
+    updatedAt: active.updated_at,
+    sourceHash: active.source_hash,
+    sourcePath: active.source_path,
+  });
+  expect(failure.status).toBe("reported");
+  // A folder scan in another project can finish between the failed build and the switch.
+  const synced = await syncInstalledExtensionsForProject({
+    extensionService: service,
+    projectId: secondary,
+    env: f.options.env,
+  });
+  expect(synced).toContainEqual({ installName: active.install_name, sourceHash: active.source_hash });
+  expect(await published()).toMatchObject({
+    id: active.id,
+    status: "error",
+    last_error_json: { code: "extension_webview_build_failed", webviewId: "example.view" },
+  });
+  expect((await switchBack()).id).not.toBe(active.id);
+  expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
+  expect(await readFile(localNote, "utf8")).toBe("local only");
+}, 30_000);
 
 test("refreshing a review reclaims superseded snapshots after concurrent reads", async () => {
   const f = await fixture();

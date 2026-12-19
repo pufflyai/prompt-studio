@@ -32,6 +32,13 @@ import type { createSessionStreamTransport } from "./session-stream";
 const oauthPath = (projectId: string, extensionId: string, connectionId: string) =>
   `/v1/projects/${encodeURIComponent(projectId)}/extension-connections/${encodeURIComponent(extensionId)}/${encodeURIComponent(connectionId)}/oauth`;
 
+interface ProjectExtensionListOptions<RegistryOrigins extends boolean> {
+  signal?: AbortSignal;
+  registryOrigins?: RegistryOrigins;
+  /** Read installed extensions without looking up marketplace entries or published upgrades. */
+  installedOnly?: boolean;
+}
+
 export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
   ReturnType<typeof createExtensionManagementClient> & {
     install(
@@ -58,14 +65,15 @@ export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
       request: EnableInstalledExtensionRequest,
     ): Promise<EnableInstalledExtensionResponse>;
     listAppearance(projectId: string, options?: { signal?: AbortSignal }): Promise<ListExtensionAppearanceResponse>;
-    listCommands(projectId: string): Promise<ListExtensionCommandsResponse>;
+    /** With `implements`, returns only commands that implement that runtime contract id. */
+    listCommands(projectId: string, options?: { implements?: string }): Promise<ListExtensionCommandsResponse>;
     listProject<RegistryOrigins extends boolean = false>(
       projectId: string,
-      options?: { signal?: AbortSignal; registryOrigins?: RegistryOrigins },
+      options?: ProjectExtensionListOptions<RegistryOrigins>,
     ): Promise<ListProjectExtensionsResponse<RegistryOrigins>>;
     listProject(
       projectId: string,
-      options?: { signal?: AbortSignal; registryOrigins?: false },
+      options?: ProjectExtensionListOptions<false>,
     ): Promise<ListProjectExtensionsResponse>;
     upgradeProject(projectId: string, instanceId: string): Promise<UpgradeProjectExtensionResponse>;
     listConnections(projectId: string): Promise<ListExtensionConnectionsResponse>;
@@ -126,12 +134,20 @@ export const createExtensionClient = (
       body,
     }),
   listAppearance: (projectId, options) => request(`/v1/projects/${projectId}/extensions/appearance`, options),
-  listCommands: (projectId) => request(`/v1/projects/${projectId}/extensions/commands`),
-  listProject: ((projectId: string, options?: { signal?: AbortSignal; registryOrigins?: boolean }) =>
-    request<ListProjectExtensionsResponse<boolean>>(`/v1/projects/${projectId}/extensions`, {
-      signal: options?.signal,
-      ...(options?.registryOrigins && { headers: { "x-pstdio-catalog-origins": "registry" } }),
-    })) as ExtensionClient["listProject"],
+  listCommands: (projectId, options) =>
+    request(
+      `/v1/projects/${projectId}/extensions/commands${
+        options?.implements ? `?implements=${encodeURIComponent(options.implements)}` : ""
+      }`,
+    ),
+  listProject: ((projectId: string, options?: ProjectExtensionListOptions<boolean>) =>
+    request<ListProjectExtensionsResponse<boolean>>(
+      `/v1/projects/${projectId}/extensions${options?.installedOnly ? "?installedOnly=true" : ""}`,
+      {
+        signal: options?.signal,
+        ...(options?.registryOrigins && { headers: { "x-pstdio-catalog-origins": "registry" } }),
+      },
+    )) as ExtensionClient["listProject"],
   upgradeProject: (projectId, instanceId) =>
     request(`/v1/projects/${projectId}/extensions/${encodeURIComponent(instanceId)}/upgrade`, { method: "POST" }),
   listConnections: (projectId) => request(`/v1/projects/${projectId}/extension-connections`),

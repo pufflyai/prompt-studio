@@ -13,6 +13,7 @@ const EXTENSION_API_VERSION = legacyExtensionApi.apiVersion;
 
 import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
+import { validatePreparedInstall } from "./extension-install-candidate";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -23,6 +24,7 @@ const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_D
 const assetBody = `${"part".repeat(65_537)}asset body`;
 
 const entry = `
+const contract = { kind:"contract",extensionId:"example.owner",id:"write" };
 const item = (ctx) => ctx.storage.collection("items");
 export default {
   storage: { logs: ["worker-events"] },
@@ -45,8 +47,13 @@ export default {
     },
   ],
   commands: [
+    {id:"discover",ref:{kind:"command",id:"discover"},title:"Discover",run:ctx=>ctx.commands.discover(contract)},
     { id: "authority", ref: { kind: "command", id: "authority" }, title: "Authority",
       run: (ctx) => ({ authority: ctx.invocation.authority, pid: process.pid }) },
+    {
+      id: "history", ref: { kind: "command", id: "history" }, title: "History",
+      run: (ctx, input) => ctx.sessions.history.search({ selection: { sessionIds: [input.sessionId] }, limit: 1, maxBytes: 16 }),
+    },
     {
       id: "workspace-files",
       ref: { kind: "command", id: "workspace-files" },
@@ -65,7 +72,7 @@ export default {
     {
       id: "save",
       ref: { kind: "command", id: "save" },
-      title: "Save",
+      title: "Save", implements:[contract],
       async run(ctx, params) {
         await item(ctx).put(params.id, { text: params.text });
         ctx.logger.info("saved");
@@ -364,6 +371,19 @@ const captureHostContext = async () => {
   }
   return captured!;
 };
+
+test("worker discovery and the filtered command endpoint use the same project snapshot", async () => {
+  const response = await handle.app.request(
+    `/v1/projects/${projectId}/extensions/commands?implements=example.owner.contract.write`,
+  );
+  expect(await response.json()).toMatchObject({
+    commands: [{ id: "example.isolated.command.save", implements: ["example.owner.contract.write"] }],
+  });
+  expect((await execute("discover")).outcome).toMatchObject({
+    ok: true,
+    value: [{ command: { extensionId: "example.isolated", kind: "command", id: "save" } }],
+  });
+});
 
 test("a process-mode command runs in its worker and uses host storage through ctx", async () => {
   const { outcome } = await execute("save", { id: "a", text: "hello" });
@@ -684,4 +704,92 @@ test("isolated handlers receive host-verified task identity and reject caller me
   expect(verified.authority.subject).toMatchObject({ kind: "session-request", requestId: "s:42" });
   lease.revoke();
   expect(await call(lease.token)).toMatchObject({ authority: { subject: null } });
+});
+
+test("a process-mode history read returns authorized bounded source excerpts", async () => {
+  const file = await handle.deps.fileService.upload({
+    project_id: projectId,
+    file_name: "history.json",
+    file_kind: "session",
+    data: Buffer.from(
+      JSON.stringify([{ id: "saved-history", role: "assistant", parts: [{ type: "text", text: "Saved source" }] }]),
+    ),
+  });
+  const session = await handle.deps.sessionService.create({
+    project_id: projectId,
+    title: "History",
+    status: "completed",
+    agent: "fixture",
+  });
+  await handle.deps.sessionService.update(session.id, { session_file_id: file.id });
+  expect((await execute("history", { sessionId: session.id })).outcome).toMatchObject({
+    ok: true,
+    value: { items: [{ sessionId: session.id, messageId: "saved-history", excerpt: "Saved source" }] },
+  });
+  expect((await execute("history", { sessionId: session.id }, undefined, terminalProjectId)).outcome.ok).toBe(false);
+});
+
+test("installation and reload keep a mismatched provider callable while discovery follows the enabled set", async () => {
+  const source = join(root, "writer");
+  await mkdir(source);
+  await writeFile(
+    join(source, "package.json"),
+    JSON.stringify({
+      name: "writer",
+      publisher: "example",
+      version: "1.0.0",
+      main: "./extension.ts",
+      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      pstdio: { backendRuntime: "process" },
+    }),
+  );
+  const write = (valid: boolean) =>
+    writeFile(
+      join(source, "extension.ts"),
+      `export default {commands:[{
+ id:"write",title:"Write",ref:{kind:"command",id:"write"},
+ implements:[{extensionId:"example.owner",kind:"contract",id:"write",schema:{query:{type:"text"}}}],
+ params:${valid ? '{"query":{"type":"text"}}' : "{}"},run:()=>${valid ? '"compatible"' : '"incompatible"'}
+ }]}`,
+    );
+  await write(false);
+  const { check } = await validatePreparedInstall(source, root, false);
+  expect(check.diagnostics).toContainEqual(
+    expect.objectContaining({ code: "command_contract_params_mismatch", commandId: "example.writer.command.write" }),
+  );
+  const provider = await handle.deps.extensionService.enableInstalledSourceForProject({
+    projectId,
+    installName: "writer",
+    extensionId: "example.writer",
+    name: "writer",
+    displayName: "Writer",
+    sourcePath: source,
+    sourceKind: "local_path",
+    manifest: {},
+  });
+  const list = async () =>
+    ((await execute("discover")).outcome.value as { extensionId: string }[]).map((entry) => entry.extensionId);
+  const call = async () => {
+    const response = await handle.app.request(
+      `/v1/projects/${projectId}/extensions/commands/example.writer.command.write/execute`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ params: {} }) },
+    );
+    return (await response.json()).outcome.value;
+  };
+  const reload = async (valid: boolean) => {
+    await write(valid);
+    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(source);
+  };
+  expect(await call()).toBe("incompatible");
+  expect(await list()).toEqual(["example.isolated"]);
+  await reload(true);
+  expect(await list()).toEqual(["example.isolated", "example.writer"]);
+  expect(await call()).toBe("compatible");
+  await reload(false);
+  expect(await call()).toBe("incompatible");
+  expect(await list()).toEqual(["example.isolated"]);
+  await reload(true);
+  expect(await list()).toEqual(["example.isolated", "example.writer"]);
+  await handle.deps.extensionService.setProjectExtensionEnabled(provider.instance.id, false);
+  expect(await list()).toEqual(["example.isolated"]);
 });

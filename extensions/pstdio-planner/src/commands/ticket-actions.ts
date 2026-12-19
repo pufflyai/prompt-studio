@@ -14,7 +14,6 @@ import { renderOwnedTemplate } from "../data/template-store";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceIdentity } from "../data/ticket-resource-hierarchy";
 import { withTicketTagIds } from "../data/ticket-tags";
 import type { Ticket } from "../data/types";
-import { notifyProposalRefined, resolveProposalRefinedNotification } from "../planner-notifications";
 import { ticketMenuSlots } from "../resource-kinds";
 
 export const openActionSession = (
@@ -250,7 +249,7 @@ export const proposalRefinedCommand = defineCommand({
   id: "proposal-refined",
   title: "Mark proposal refined",
   cli: {
-    examples: ["pstdio pstdio.planner proposal-refined --id PS-1"],
+    examples: ["pst pstdio.planner proposal-refined --id PS-1"],
   },
   params: {
     id: params.text({ label: "Ticket", required: true }),
@@ -258,14 +257,18 @@ export const proposalRefinedCommand = defineCommand({
   async run(ctx, commandParams) {
     const ticket = await findTicket(ctx, commandParams.id);
     if (!ticket) throw new Error(`Unknown ticket "${commandParams.id}"`);
-    await notifyProposalRefined(ctx, ticket);
-    return { ticket: withTicketTagIds(ticket), notified: true };
+    await ctx.activity.publish(
+      { type: "ticket", id: ticket.id, extensionId: ctx.extensionId, projectId: ctx.projectId },
+      { kind: "comment", key: crypto.randomUUID(), body: "Proposal ready for review." },
+    );
+    return { ticket: withTicketTagIds(ticket), reviewRequested: true };
   },
 });
 
 export const approveProposalCommand = defineCommand({
   id: "approve-proposal",
   title: "Approve proposal",
+  menus: [{ slot: ticketMenuSlots.headerOverflow, icon: "check" }],
   params: {
     ticket: selectedTicketParams.ticket,
   },
@@ -273,7 +276,10 @@ export const approveProposalCommand = defineCommand({
     const ticketRef = resolveTicket(ctx, commandParams);
     const ticket = await findTicket(ctx, ticketRef);
     if (!ticket) throw new Error(`Unknown ticket "${ticketRef}"`);
-    await resolveProposalRefinedNotification(ctx, ticket);
+    await ctx.activity.publish(
+      { type: "ticket", id: ticket.id, extensionId: ctx.extensionId, projectId: ctx.projectId },
+      { kind: "comment", key: crypto.randomUUID(), body: "Proposal approved." },
+    );
     return { ticket: withTicketTagIds(ticket), approved: true };
   },
 });

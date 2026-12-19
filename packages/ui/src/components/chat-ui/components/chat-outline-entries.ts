@@ -8,13 +8,22 @@ const excerpt = (message: SessionMessage) => {
   return file?.filename ?? "";
 };
 
+// Check visibility without constructing prompt and reply excerpts.
+const hasOutlineEntries = (rows: ChatMessageRow[]) => {
+  let messages = 0;
+  let hasPrompt = false;
+  for (const row of rows) {
+    if (isChatMessageContinuation(row)) continue;
+    messages += row.messageIds.length;
+    if (row.type === "user" && row.messageIds.length) hasPrompt = true;
+    if (messages > 2 && hasPrompt) return true;
+  }
+  return false;
+};
+
 export const getOutlineEntries = (rows: ChatMessageRow[]) => {
   const entries: Array<{ id: string; index: number; prompt: string; reply: string }> = [];
-  const messageCount = rows.reduce(
-    (count, row) => (isChatMessageContinuation(row) ? count : count + row.messageIds.length),
-    0,
-  );
-  if (messageCount <= 2) return entries;
+  if (!hasOutlineEntries(rows)) return entries;
   for (const [index, row] of rows.entries()) {
     if (row.type === "user") {
       const prompt = excerpt(row.message) || "Message";

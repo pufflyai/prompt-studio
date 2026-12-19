@@ -31,6 +31,14 @@ If an older `pst` is already installed, the app keeps it. Remove the other insta
 
 The desktop app, `pst`, and the `@pstdio/sdk` package share one version number. Extensions check a separate extension API version. If you build extensions, read [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
+### Open a link from another app
+
+When you open a `pst://extension-resource/…` link that includes a `projectId`, your computer can launch Prompt Studio or bring its window forward. The project must be available on this device. The link opens through the project's configured resource opener.
+
+Previously saved dashboard URLs with a `pstdio://` resource parameter still work. For a direct link from another app, use `pst://`.
+
+The macOS app, Windows installer and Linux `.deb` register the link scheme. The portable Linux `.zip` does not. Some apps block custom links or ask for confirmation before opening them.
+
 ### Update the app
 
 On macOS and Windows, the app checks for updates when it starts and every four hours. After an update has downloaded, **Update available** appears on the left of the status bar. Choose it and confirm the restart to install the update. Choose **Later** to keep working. You can move the update widget using the status bar’s alignment controls. To check now, choose **Prompt Studio → Check for Updates…** on macOS or **Help → Check for Updates…** on Windows.

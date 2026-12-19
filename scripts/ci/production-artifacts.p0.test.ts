@@ -22,7 +22,9 @@ test("an artifact repeated across listing pages is selected once", () => {
   // Release run 44876036611: a new upload shifted the newest-first listing, so the
   // last artifact of page one appeared again at the start of page two.
   const repeated = [...listed, listed[4]!];
-  expect(selectProductionArtifacts(repeated, 1, "nightly")).toEqual(selectProductionArtifacts(listed, 1, "nightly"));
+  expect(selectProductionArtifacts(repeated, 1, "nightly")).toEqual(
+    listed.map(({ id, name, digest }) => ({ id, name, digest })),
+  );
 });
 
 test("two different artifacts with one required name stay ambiguous", () => {

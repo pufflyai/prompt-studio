@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 
+export const chatWorkspaceBackground = "var(--chakra-colors-vscode-sideBar-background, var(--chakra-colors-bg-subtle))";
+
 export const chatComposerRecipe = defineSlotRecipe({
   className: "ps-chat-composer",
   slots: ["root", "input", "controls", "workspace"],
@@ -44,13 +46,18 @@ export const chatComposerRecipe = defineSlotRecipe({
     workspace: {
       true: {
         workspace: {
-          "--composer-workspace-bg": "var(--chakra-colors-vscode-sideBar-background, var(--chakra-colors-bg-subtle))",
+          "--composer-workspace-bg": chatWorkspaceBackground,
           padding: "2xs",
           // Match the panels around the chat; the input inside keeps a smaller radius to follow the curve.
           borderRadius: "sm",
           bg: "var(--composer-workspace-bg)",
           // Narrow panels give the space around the box to the box itself.
-          "@container (max-width: 30rem)": { mx: "0", mb: "0" },
+          "@container (max-width: 30rem)": {
+            mx: "0",
+            mb: "0",
+            borderRadius: "0",
+            "& .ps-chat-composer__input": { borderRadius: "0" },
+          },
           // Typing in the input lights up the whole workspace box instead of the input itself.
           "&:has(.ps-chat-composer__input:focus-within)": {
             bg: "color-mix(in srgb, var(--composer-workspace-bg), var(--chakra-colors-fg) 3%)",

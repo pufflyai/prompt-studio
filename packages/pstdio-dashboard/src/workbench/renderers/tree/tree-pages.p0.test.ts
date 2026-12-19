@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import type { TreeNodePage, TreeViewSection } from "../../model";
-import { createTreePages } from "./tree-pages";
+import { createTreePages, treeSections } from "./tree-pages";
 
 test("later pages extend existing resource groups and introduce new types", async () => {
   const first = { id: "pr-1", label: "First pull request" };
   const sections: TreeViewSection[] = [
     {
       id: "resources",
+      groupsAsSections: true,
+      defaultExpanded: true,
       nodes: [{ id: "pull-requests", label: "Pull requests", children: [first] }],
       nextPage: async () => ({
         nodes: [
@@ -21,7 +23,18 @@ test("later pages extend existing resource groups and introduce new types", asyn
     },
   ];
   const pages = createTreePages(new AbortController().signal, () => {});
-  await pages.sections(sections)[0]!.pagination!.loadMore();
+  const initial = treeSections(pages.sections(sections));
+  expect(initial.map(({ id }) => id)).toEqual(["pull-requests", "resources"]);
+  expect(initial[0]).toMatchObject({
+    label: "Pull requests",
+    collapsible: true,
+    defaultExpanded: true,
+    nodes: [first],
+  });
+  await initial[1]!.pagination!.loadMore();
+  const shown = treeSections(pages.sections(sections));
+  expect(shown.map(({ id }) => id)).toEqual(["pull-requests", "notes"]);
+  expect(shown.map(({ nodes }) => nodes.length)).toEqual([2, 1]);
   const groups = pages.sections(sections)[0]!.nodes;
   expect(groups.map((group) => group.id)).toEqual(["pull-requests", "notes"]);
   expect(groups[0]!.children!.map((node) => node.id)).toEqual(["pr-1", "pr-2"]);

@@ -7,7 +7,7 @@ import {
   resolveAppConfig,
 } from "pstdio-api/app";
 import type { RuntimeHost, RuntimeOwnerType } from "pstdio-api/runtime";
-import { createLogger } from "pstdio-logging";
+import { createLogger, drainLogWrites } from "pstdio-logging";
 import { CLI_VERSION } from "@/features/cli-version";
 import { DEFAULT_EXTENSION_RELEASE_REF } from "@/features/extension-release-ref";
 import { injectConfig } from "../../dashboard/serve-dashboard";
@@ -62,7 +62,7 @@ const getServeLogger = () => {
     base: autostartId ? { autostartId } : undefined,
     component: "serve",
     service: "pstdio",
-    sync: true,
+    sync: false,
   });
   return serveLogger;
 };
@@ -71,8 +71,7 @@ const reportStartupError = (error: Error) => {
   getServeLogger().error(
     {
       event: "serve.startup.error",
-      message: error.message,
-      stack: error.stack,
+      err: error,
     },
     "pstdio serve failed to start",
   );
@@ -192,6 +191,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
           await handle?.close();
         } finally {
           runtime?.cleanup();
+          await drainLogWrites();
         }
       })());
 
@@ -266,6 +266,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
       await closeApp();
       if (error instanceof Error) {
         deps.reportStartupError(error);
+        await drainLogWrites();
       }
       throw error;
     }

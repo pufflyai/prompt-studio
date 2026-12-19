@@ -1,4 +1,5 @@
 import { serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, WorkbenchCore } from "../../model";
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
 import { getWorkbenchPageRegistryInternals } from "../../model/registries/pages/page-registry-internals";
@@ -32,5 +33,5 @@ const resolveTreeLink = (workbench: WorkbenchCore, target: NavigationTarget | un
 export const createTreeCopyLinkAction = (workbench: WorkbenchCore, target: NavigationTarget | undefined) => {
   const copyText = resolveTreeLink(workbench, target);
   if (!copyText) return;
-  return { id: "workbench.copy-navigation-link", label: "Copy link", icon: "link", copyText };
+  return { id: "workbench.copy-navigation-link", label: workbenchText("copyLink"), icon: "link", copyText };
 };

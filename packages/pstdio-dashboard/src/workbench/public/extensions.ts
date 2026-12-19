@@ -10,6 +10,7 @@ export {
   reconcileBridgeWebviewHostEventPublishers,
   renderBridgeWebviewFrame,
 } from "../extension-host/bridge/bridge-webview-renderer";
+export { WebviewErrorContext } from "../extension-host/bridge/client-error-context";
 export type {
   ExtensionWebviewFilesAdapter,
   ExtensionWebviewHostAdapters,
@@ -100,3 +101,4 @@ export {
   type WorkbenchExtensionRendererKind,
 } from "../extension-host/host/workbench-extension-refresh";
 export type { NativeChatHostProps, NativeChatHostServices } from "../renderers/chat/native-chat-host";
+export { revealLatestReply } from "../renderers/chat/reveal-latest";

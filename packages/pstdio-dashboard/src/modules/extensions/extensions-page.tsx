@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
@@ -10,6 +11,7 @@ import {
 } from "@/shared/workbench/dashboard-navigation-contribution";
 import type { WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchStore } from "@/workbench/public/react";
+import { isIndividualExtension } from "./components/extension-filters";
 import { ExtensionsPageHeader } from "./components/extensions-page-header";
 import { ExtensionsPanel } from "./components/extensions-panel";
 
@@ -24,7 +26,13 @@ const ExtensionsPage = (props: { input: WorkbenchPanelRenderInput }) => {
 
 export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   ctx.commands.registerCommand(
-    { id: dashboardCommandIds.openExtensions, label: "Open extensions", category: "Extensions" },
+    {
+      id: dashboardCommandIds.openExtensions,
+      get label() {
+        return workbenchText("openExtensions");
+      },
+      category: "Extensions",
+    },
     {
       execute: (args) => {
         const input = args as { resolveInstanceId?: string; projectId?: string } | undefined;
@@ -45,16 +53,23 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   ctx.resources.registerKind({
     kind: "extension",
     extensionId: "pstdio",
-    label: "Extension",
+    label: workbenchText("extension"),
     icon: "tool-case",
     resolve: (resource) => {
       const projectId = resource.projectId ?? ctx.context.get(dashboardSelectedProjectIdContextKey);
       if (typeof projectId !== "string") return resource;
-      const data = getProjectExtensionQueries(projectId).extensions.getSnapshot().data;
-      const installed = data?.extensions.find((entry) => resource.id === `installed:${entry.id}`);
-      const available = data?.marketplace.find((entry) => resource.id === `marketplace:${entry.installName}`);
+      const queries = getProjectExtensionQueries(projectId);
+      const complete = queries.extensions.getSnapshot().data;
+      const installed = (queries.installed.getSnapshot().data ?? complete)?.extensions.find(
+        (entry) => resource.id === `installed:${entry.id}`,
+      );
+      const available = complete?.marketplace.find((entry) => resource.id === `marketplace:${entry.installName}`);
       const extension = installed ?? available;
-      return extension ? { ...resource, label: extension.displayName } : resource;
+      if (!extension) return resource;
+      return {
+        ...resource,
+        label: isIndividualExtension(extension) ? extension.displayName : workbenchText("extensions"),
+      };
     },
     subscribe: (listener) =>
       getDashboardQueryClient()
@@ -68,7 +83,7 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   });
   ctx.views.registerView({
     id: dashboardWidgetIds.extensions,
-    title: "Extensions",
+    title: workbenchText("extensions"),
     header: { viewId: `${dashboardWidgetIds.extensions}.header` },
     body: {
       kind: "react",
@@ -77,13 +92,13 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   });
   ctx.views.registerView({
     id: `${dashboardWidgetIds.extensions}.header`,
-    title: "Extensions controls",
+    title: workbenchText("extensionControls"),
     body: { kind: "react", render: (input) => <ExtensionsPageHeader input={input} /> },
   });
   ctx.pages.registerPage({
     id: "extensions",
     ref: dashboardExtensionsPage,
-    title: "Extensions",
+    title: workbenchText("extensions"),
     icon: "tool-case",
     path: "extensions",
     modeId: "project",
@@ -97,13 +112,13 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   });
   ctx.views.registerView({
     id: `${dashboardWidgetIds.extensions}.detail`,
-    title: "Extension",
+    title: workbenchText("extension"),
     body: { kind: "react", render: (input) => <ExtensionsPage input={input} /> },
   });
   ctx.pages.registerPage({
     id: "extension-detail",
     ref: dashboardExtensionDetailPage,
-    title: "Extension",
+    title: workbenchText("extension"),
     path: "extensions/detail",
     parentId: "extensions",
     modeId: "project",
@@ -119,21 +134,21 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   ctx.keybindings.registerKeybinding({
     action: { kind: "page", page: dashboardExtensionsPage },
     keybinding: "Alt+Shift+O",
-    label: "Open extensions",
+    label: workbenchText("extensions"),
   });
   ctx.keybindings.registerKeybinding({
     action: { kind: "page", page: dashboardExtensionsPage },
     keybinding: "E",
     layer: "go",
-    label: "Go to extensions",
+    label: workbenchText("extensions"),
   });
-  const sections = [
+  const sections = () => [
     {
       ...dashboardNavigationSections.footer,
       nodes: [
         {
           id: "extensions",
-          label: "Extensions",
+          label: workbenchText("extensions"),
           icon: "tool-case",
           canHide: true,
           target: { kind: "page" as const, page: dashboardExtensionsPage },
@@ -145,7 +160,7 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
     id: "dashboard.extensions.footer",
     modes: ["project"],
     slot: "footer",
-    getStructure: () => sections,
-    getSections: () => sections,
+    getStructure: sections,
+    getSections: sections,
   });
 };

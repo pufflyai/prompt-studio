@@ -5,7 +5,7 @@ import { cloudMembershipUnverified } from "../../../services/account/account-sta
 import type { AppRouteHandler } from "../../../types";
 import { resolvePstdioHome } from "../../extensions/install-extension-source";
 import { removeProjectAfterProvisioning } from "../../workspaces/provision-coordinator";
-import { cleanupProjectArtifacts } from "../cleanup-project";
+import { cleanupProjectArtifacts, revokeProjectEnvironment } from "../cleanup-project";
 import type { ProjectsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";
 import { withFolderCreation } from "../project-folder";
@@ -83,14 +83,12 @@ const retireProjectWork = async (deps: ProjectsRouteDeps, id: string) => {
 
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
   const work = deps.projectService.work;
-  const remove = async (prepareInstructionRemoval?: () => Promise<() => Promise<void>>) => {
+  const remove = async () => {
     await cleanupProjectArtifacts(deps, id, {
       removeProjectStorage: deps.fileService.removeProjectStorage,
     });
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
-    const finishInstructionRemoval = await prepareInstructionRemoval?.();
     await deps.projectService.delete(id);
-    await finishInstructionRemoval?.();
     return removeSecrets;
   };
   const removeConnectionSecrets = await deps.accountService.privateData.withProjectRemoval(id, () =>
@@ -99,15 +97,14 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
       try {
         // Admitted commands may still need the instruction serializer while joining.
         await retireProjectWork(deps, id);
-        return await (deps.sessionInstructionFiles
-          ? deps.sessionInstructionFiles.withProjectRemoval(id, remove)
-          : remove());
+        return await deps.assetTransferService.withProjectRemoval(id, remove);
       } finally {
         work.release(id);
       }
     }),
   );
   if (!removeConnectionSecrets) return false;
+  await revokeProjectEnvironment(deps, id);
   await deps.accountService
     .forgetLocalProject(id)
     .catch((error) =>

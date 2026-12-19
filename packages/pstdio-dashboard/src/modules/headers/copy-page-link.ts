@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { type WorkbenchModuleContext, workbenchBreadcrumbLocationMenuPath } from "@/workbench/public/index";
 
 const copyPageLinkCommandId = "dashboard.page.copyLink";
@@ -11,7 +12,13 @@ const linkCopiedFeedbackMs = 2000;
 export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
   let resetFeedback: ReturnType<typeof setTimeout> | undefined;
   ctx.commands.registerCommand(
-    { id: copyPageLinkCommandId, label: "Copy link", icon: "link" },
+    {
+      id: copyPageLinkCommandId,
+      get label() {
+        return workbenchText("copyLink");
+      },
+      icon: "link",
+    },
     {
       execute: async () => {
         await navigator.clipboard.writeText(window.location.href);
@@ -30,7 +37,7 @@ export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
   ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
     id: copyPageLinkCommandId,
     commandId: copyPageLinkCommandId,
-    label: "Link copied",
+    label: workbenchText("linkCopied"),
     icon: "check",
     closeOnSelect: false,
     when: linkCopiedContextKey,

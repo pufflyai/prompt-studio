@@ -1,0 +1,108 @@
+import {
+  defineCommand,
+  definePage,
+  defineView,
+  type ExtensionContextBase,
+  l10n,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
+import { setAgentEnabled, showAgentState } from "./agent-state";
+import { create } from "./commands";
+import { agentsChanged } from "./events";
+import { agentSetupPageReference, openAgent } from "./navigation";
+import { projectAgents, projectSupervisor, settingsSchema } from "./profiles";
+import { supervisorInstructions } from "./supervisor-defaults";
+
+async function availableSupervisor(ctx: ExtensionContextBase) {
+  const supervisor = await projectSupervisor(ctx.storage);
+  if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
+  if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
+  if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
+    throw new Error("Use the device that runs Supervisor.");
+  return supervisor;
+}
+
+export const openProjectAgent = defineCommand({
+  id: "open",
+  title: l10n("agents.open", "Open Supervisor"),
+  cli: true,
+  palette: [{ group: "Supervisor", icon: "bot" }],
+  async run(ctx) {
+    const saved = await projectAgents(ctx.storage);
+    if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
+    const supervisor = await availableSupervisor(ctx);
+    openAgent(ctx, { ...supervisor, name: "Supervisor" });
+  },
+});
+
+const setupForm = defineView({
+  id: "agent-setup-form",
+  title: create.title,
+  body: {
+    kind: "controls",
+    refreshEvents: [agentsChanged],
+    async query(ctx) {
+      if ((await projectAgents(ctx.storage)).length) {
+        await availableSupervisor(ctx);
+        return { params: [], readOnly: true, actionBindings: [{ id: "open" }] };
+      }
+      return {
+        actionBindings: [],
+        params: [
+          {
+            type: "harness" as const,
+            id: "harness",
+            name: "Harness and model",
+            description: typeof create.description === "string" ? create.description : create.description?.default,
+            defaultValue: { harnessId: "" },
+          },
+        ],
+      };
+    },
+    async onApply(ctx, { values }) {
+      const input = { ...settingsSchema.parse(values), identity: supervisorInstructions };
+      const outcome = await ctx.commands.execute(create.ref, { params: input });
+      if (!outcome.ok) throw new Error(outcome.reason);
+      openAgent(ctx, outcome.value);
+    },
+  },
+});
+
+export const agentSetupView = {
+  ...setupForm,
+  body: {
+    ...setupForm.body,
+    toolbarActions: [{ id: "open", label: openProjectAgent.title, command: openProjectAgent.ref, icon: "bot" }],
+  },
+};
+
+export const agentSetupPage = definePage({
+  id: agentSetupPageReference.id,
+  title: l10n("agents.title", "Supervisor"),
+  path: "setup",
+  mode: workbenchModes.project,
+  main: { kind: "view", view: agentSetupView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+
+export const agentStateView = defineView({
+  id: "agent-state",
+  title: l10n("agents.enabled", "Supervisor On"),
+  body: {
+    kind: "controls",
+    refreshEvents: [agentsChanged],
+    async query(ctx, { renderer }) {
+      if (!renderer.resource) throw new Error("Open Supervisor.");
+      const state = await showAgentState(ctx, renderer.resource.id);
+      return {
+        params: [{ id: "enabled", type: "boolean" as const, name: "Supervisor On", defaultValue: state.enabled }],
+      };
+    },
+    async onValueChange(ctx, { renderer, controlId, value }) {
+      if (!renderer.resource || controlId !== "enabled" || typeof value !== "boolean")
+        throw new Error("Choose Supervisor On.");
+      const state = await showAgentState(ctx, renderer.resource.id);
+      return setAgentEnabled(ctx, renderer.resource.id, value, state.revision);
+    },
+  },
+});

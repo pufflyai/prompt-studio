@@ -4,7 +4,10 @@ import { extensionDiagnosticsResponseSchema } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { addRootContributionDiagnostics } from "../contribution-diagnostics-view";
 import type { ExtensionsRouteDeps } from "../deps";
-import { checkExtensionsRoot, resolvePstdioHome } from "../install-extension-source";
+import { checkExtensionRoots } from "../extension-runtime";
+import { resolvePstdioHome } from "../install-extension-source";
+import { installedSourceIssue } from "../live-source-health";
+import { hasInstalledSource, sourceScope, toProjectExtensionInstance } from "../project-extension-instance";
 
 export const extensionDiagnosticsRoute = createRoute({
   method: "get",
@@ -32,6 +35,7 @@ export const extensionDiagnosticsRoute = createRoute({
 export const extensionDiagnosticsHandler =
   (
     deps: Pick<ExtensionsRouteDeps, "extensionApiMode" | "extensionRuntimeCatalog"> & {
+      extensionService: Pick<ExtensionsRouteDeps["extensionService"], "listProjectExtensionInstances">;
       workspaceService: Pick<ExtensionsRouteDeps["workspaceService"], "getDefault">;
     },
   ): AppRouteHandler<typeof extensionDiagnosticsRoute> =>
@@ -42,30 +46,47 @@ export const extensionDiagnosticsHandler =
     if (!workspace) return c.json({ error: "Project not found." }, 404);
     const projectFolder = workspace.execution_kind === "local" ? workspace.root_path : null;
     if (scope === "repo" && !projectFolder) return c.json({ error: "This project has no local folder." }, 409);
-    const roots = [];
-    if (scope !== "repo") {
-      const path = join(resolvePstdioHome({ env: process.env }), "extensions");
-      roots.push({
-        scope: "user" as const,
-        path,
-        check: await checkExtensionsRoot(path, { extensionApiMode: deps.extensionApiMode }),
-      });
-    }
-    if (scope !== "user" && projectFolder) {
-      const path = join(projectFolder, ".pstdio", "extensions");
-      roots.push({
-        scope: "repo" as const,
-        path,
-        check: await checkExtensionsRoot(path, { extensionApiMode: deps.extensionApiMode }),
-      });
-    }
-    return c.json(
-      {
-        roots: roots.map((root) => ({
-          ...root,
-          check: addRootContributionDiagnostics(deps.extensionRuntimeCatalog, projectId, root.check),
-        })),
-      },
-      200,
-    );
+    const paths = [];
+    if (scope !== "repo") paths.push(join(resolvePstdioHome({ env: process.env }), "extensions"));
+    if (scope !== "user" && projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
+    // A scoped check cannot evaluate packages in the other root. Defer those references to a full check.
+    const checks = await checkExtensionRoots(paths, {
+      extensionApiMode: deps.extensionApiMode,
+      projectFolder: projectFolder ?? undefined,
+      isolatedSource: Boolean(scope && projectFolder),
+    });
+    const roots = checks.map((check, index) => ({
+      scope: scope ?? (index === 0 ? ("user" as const) : ("repo" as const)),
+      path: check.extensionsRoot,
+      check: addRootContributionDiagnostics(deps.extensionRuntimeCatalog, projectId, check),
+    }));
+    const records = await deps.extensionService.listProjectExtensionInstances(projectId);
+    const selected = records
+      .filter(
+        ({ installedSource }) =>
+          !scope || sourceScope(installedSource.source_path) === (scope === "user" ? "global" : "repo"),
+      )
+      .filter(hasInstalledSource);
+    const installed = (
+      await Promise.all(
+        selected.map(async ({ instance, installedSource }) => {
+          const { extensionId, sourcePath, lastError } = toProjectExtensionInstance(
+            instance,
+            installedSource,
+            undefined,
+            { extensionApiMode: deps.extensionApiMode },
+          );
+          const failures = instanceErrors(lastError);
+          const issue = instance.enabled ? await installedSourceIssue(sourcePath, deps.extensionApiMode) : undefined;
+          if (issue) failures.push(issue);
+          return failures.map((failure) => ({ extensionId, sourcePath, ...failure }));
+        }),
+      )
+    ).flat();
+    return c.json({ roots, installed }, 200);
   };
+
+const instanceErrors = (error?: Record<string, unknown> | null) =>
+  error
+    ? [{ code: String(error.code ?? "extension_error"), message: String(error.message ?? "Extension failed to load") }]
+    : [];

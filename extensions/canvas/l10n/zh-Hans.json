@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Canvas 构建产物",
+  "command.previewAssets": "加载预览资源",
+  "command.readCanvas": "读取画布",
+  "shaders.list": "列出着色器及其版本",
+  "shaders.add": "添加着色器研究",
+  "version.read": "读取着色器版本",
+  "version.update": "更新着色器版本",
+  "version.rename": "重命名着色器版本",
+  "version.duplicate": "复制着色器版本",
+  "version.delete": "删除着色器版本",
+  "compare.read": "读取比较版本",
+  "compare.update": "选择比较版本",
+  "parameters.versions": "读取已保存的帧参数",
+  "parameters.save": "保存帧参数",
+  "parameters.select": "选择已保存的帧版本",
+  "parameters.rename": "重命名已保存的帧版本",
+  "parameters.delete": "删除已保存的帧版本",
+  "review.read": "读取动画审查",
+  "review.update": "更新动画审查",
+  "review.playback": "控制动画播放"
+}

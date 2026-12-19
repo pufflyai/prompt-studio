@@ -139,4 +139,33 @@ describe("theme asset conversion", () => {
     expect(invalid["uiCore.documentFontFamily"]).toBeUndefined();
     expect(uiCoreGeometryFromTokens({ "uiCore.documentFontFamily": "Georgia,url(x)" })).toEqual({});
   });
+
+  test("document typography round trips only valid numeric overrides", () => {
+    const uiCore = {
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentHeadingWeight: 600,
+      documentH1Size: 28,
+      documentH2Size: 22,
+      documentH3Size: 18,
+    };
+    expect(uiCoreGeometryFromTokens(createThemeTokens("light", { pstdio: { uiCore } }))).toEqual(uiCore);
+    expect(uiCoreGeometryFromTokens(createThemeTokens("light", {}))).toEqual({});
+    const invalid = createThemeTokens("light", {
+      pstdio: {
+        uiCore: {
+          documentFontSize: 0,
+          documentLineHeight: -1,
+          documentHeadingWeight: 1001,
+          documentH1Size: Infinity,
+          documentH2Size: NaN,
+          documentH3Size: 0,
+        },
+      },
+    });
+    expect(Object.keys(invalid).filter((key) => key.startsWith("uiCore.document"))).toEqual([]);
+    expect(
+      uiCoreGeometryFromTokens({ "uiCore.documentHeadingWeight": "0.5", "uiCore.documentLineHeight": "0" }),
+    ).toEqual({});
+  });
 });

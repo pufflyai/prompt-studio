@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { CommandOutcomeError, createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { createWorkbench } from "../../model";
 import {
   createResourceViewerFixture,
   viewerPage,
+  viewerPanel,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
+import { createTreeContextMenuItems, type TreeActionParamsRequest } from "../../renderers/tree/tree-actions";
+import { mapViewToolbarActions } from "../contributions/view-toolbar-actions";
 import { runWorkbenchCommandOperation } from "./workbench-command-operation";
 import {
   executeWorkbenchExtensionCommand,
@@ -44,6 +46,71 @@ test("an owner confirms the captured workbench command inputs before they are di
   dialog?.resolve(true);
   await request;
   expect(sent).toMatchObject([{ ownerConfirmed: true, params: { destination: "selected destination" } }]);
+});
+
+test("only an explicitly approved settings form can confirm its own command on submit", async () => {
+  const { w } = createResourceViewerFixture();
+  const command = { id: "save", extensionId: "example", title: "Save", requiresOwnerConfirmation: true as const };
+  const sent: unknown[] = [];
+  const host = {
+    projectId: "project",
+    workbench: w,
+    metadata: { commands: [command] },
+    executeCommand(_id: string, body: unknown) {
+      sent.push(body);
+      return { outcome: { ok: true, status: "success" } };
+    },
+  };
+  const register = () =>
+    w.commands.registerCommand(
+      { id: command.id, label: command.title },
+      {
+        execute: (args: Record<string, unknown>, context) =>
+          executeWorkbenchExtensionCommandResponse(host, command.id, { ...context, params: args }),
+      },
+      { ownerId: "dashboard.extensions", source: "extension" },
+    );
+  const original = register();
+  const open = (extensionId: string, approval: boolean, settings = true) => {
+    let form: TreeActionParamsRequest | undefined;
+    const actions = mapViewToolbarActions({
+      extensionId,
+      toolbarActions: [
+        {
+          id: "edit",
+          label: "Edit",
+          commandId: command.id,
+          input: { channel: { type: "text", required: true, metadata: { confirmOnSubmit: approval } } },
+          submitLabel: "Save changes",
+        },
+      ],
+    });
+    createTreeContextMenuItems({
+      workbench: w,
+      actions,
+      settings,
+      onRequestParams(request) {
+        form = request;
+      },
+    })[0]?.onAction?.();
+    return form!;
+  };
+  const params = { channel: "selected" };
+  const run = open("example", true).run(params);
+  expect(w.commandPalette.store.getState().confirmation).toBeNull();
+  await run;
+  expect(sent).toMatchObject([{ ownerConfirmed: true, params }]);
+  const stale = open("example", true);
+  original.dispose();
+  register();
+  for (const form of [stale, open("other", true), open("example", false), open("example", true, false)]) {
+    const pending = form.run(params);
+    const dialog = w.commandPalette.store.getState().confirmation;
+    expect(dialog?.description).toContain(params.channel);
+    dialog?.resolve(false);
+    await pending;
+  }
+  expect(sent).toHaveLength(1);
 });
 
 test.each([
@@ -93,59 +160,76 @@ test.each([
   }
 });
 
-test.each([
-  "ticket",
-  "gate",
-])("a lost Timeline %s create preserves its authored input and blocks a duplicate write", async (kind) => {
-  const queries = createScopedQueryClient({ runtimeId: "dashboard", accountId: "original", extensionId: "pstdio" });
-  const operations = getWorkbenchOperations(queries);
-  const id = `pstdio.planner.command.timeline.${kind}.create`;
-  let writes = 0;
-  const submit = () =>
-    runWorkbenchCommandOperation({
-      operations,
-      projectId: "project",
-      command: { id, extensionId: "pstdio.planner", title: "Create Timeline item", mutating: true },
-      params: {
-        content: "# Keep this authored draft",
-        deadline: "next",
-        attributes: { status: "backlog", tags: ["review"] },
-        attachments: [
-          { id: "file", name: "evidence.txt", hash: "head", mimeType: null, url: "https://example.invalid/private" },
-        ],
-      },
-      write: async () => {
-        writes++;
-        throw new PstdioConnectionError(new Error("Reply lost"));
-      },
-    });
-  try {
-    await expect(submit()).rejects.toThrow("Could not connect");
-    const [entry] = operations.getSnapshot().recovery;
-    expect(entry?.draft).toEqual({
-      commandId: id,
-      content: "# Keep this authored draft",
-      deadline: "next",
-      attributes: { status: "backlog", tags: ["review"] },
-      attachments: [{ id: "file", name: "evidence.txt", hash: "head", mimeType: null }],
-    });
-    expect(entry?.canCheck).toBe(false);
-    expect(submit).toThrow("This action is still pending");
-    queries.setAuthority({ accountId: "other" });
-    expect(operations.getSnapshot().recovery).toEqual([]);
-    queries.setAuthority({ accountId: "original" });
-    expect(operations.getSnapshot().recovery[0]?.id).toBe(entry!.id);
-    expect(writes).toBe(1);
-  } finally {
-    queries.dispose();
-  }
+test.each([false, true])("a Main Add continues after its own result changes the tray (nested=%s)", async (nested) => {
+  const { w, openMain } = createResourceViewerFixture({ tabs: true, homePage: true });
+  const page = (id: string) => ({
+    kind: "page" as const,
+    page: viewerPage("reader"),
+    resource: viewerResource(id),
+    open: "pin" as const,
+  });
+  const executeCommand = (id: string) => ({
+    outcome: {
+      ok: true,
+      status: "success",
+      navigationRequests:
+        id === "create-first"
+          ? [page("first")]
+          : [
+              nested
+                ? { kind: "command", target: { command: { kind: "command", id: "create-first" } } }
+                : page("first"),
+              page("second"),
+            ],
+    },
+  });
+  const context = { projectId: "project", workbench: w, executeCommand };
+  w.commands.registerCommand(
+    { id: "create-first", label: "Create first" },
+    { execute: (_args, invocation) => executeWorkbenchExtensionCommand(context, "create-first", invocation) },
+  );
+  await openMain("original");
+  await executeWorkbenchExtensionCommandResponse(context, "create", { region: "main", source: "panel-add" });
+  expect(w.pages.store.getState().location?.resource?.id).toBe("second");
 });
 
-for (const type of ["record", "draft"])
-  test(`creating a ${type} in a tabbed Main after its page moved keeps the resource in a tab`, async () => {
-    const { w } = createResourceViewerFixture({ homePage: true });
-    w.movePanel(w.pages.getContent()!.widgetId, "side");
-    expect(w.pages.store.getState().activePageId).toBeUndefined();
+test.each([
+  false,
+  true,
+])("a Main Add preserves the next page's layout across tray owners (compound=%s)", async (compound) => {
+  const { w } = createResourceViewerFixture();
+  w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+  const targets = [
+    { kind: "page", page: viewerPage("another") },
+    { kind: "page", page: viewerPage("reader"), resource: viewerResource("new") },
+  ];
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand: () => ({
+        outcome: {
+          ok: true,
+          status: "success",
+          navigationRequests: compound ? [{ kind: "compound", targets }] : targets,
+        },
+      }),
+    },
+    "create",
+    { region: "main", source: "panel-add" },
+  );
+  expect(w.pages.store.getState().activePageId).toBe("reader");
+  expect(w.pages.getContent()?.resource?.id).toBe("new");
+});
+
+for (const compound of [false, true])
+  test(`a Main Add keeps a panel's default region after changing trays (compound=${compound})`, async () => {
+    const { w } = createResourceViewerFixture();
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+    const targets = [
+      { kind: "page", page: viewerPage("another") },
+      { kind: "panel", panel: viewerPanel, resource: viewerResource("new") },
+    ];
     await executeWorkbenchExtensionCommandResponse(
       {
         projectId: "project",
@@ -154,50 +238,80 @@ for (const type of ["record", "draft"])
           outcome: {
             ok: true,
             status: "success",
-            navigationRequests: [
-              {
-                kind: "page",
-                page: viewerPage("reader"),
-                resource: viewerResource("created", type),
-              },
-            ],
+            navigationRequests: compound ? [{ kind: "compound", targets }] : targets,
           },
         }),
       },
       "create",
+      { region: "main", source: "panel-add" },
     );
-    expect(w.pages.store.getState().activePageId).toBeUndefined();
-    expect(w.layout.getActivePanel("main")?.resource).toMatchObject({ id: "created", type });
-    expect(w.pages.getContent()).toBeUndefined();
+    expect(w.layout.getActivePanel("side")?.resource?.id).toBe("new");
   });
 
-for (const region of ["main", "side", "secondary"] as const)
-  test(`a resource creation result honors its Add destination: ${region}`, async () => {
+test("a Main Add preserves standalone presentation after switching the same page to a different resource", async () => {
+  const { w, openMain } = createResourceViewerFixture({ tabs: true, homePage: true });
+  w.pages.registerPage({
+    ...w.pages.getPage("reader")!,
+    id: "note",
+    ref: viewerPage("note"),
+    path: "note",
+    main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
+  });
+  await openMain("original");
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand: () => ({
+        outcome: {
+          ok: true,
+          status: "success",
+          navigationRequests: [
+            { kind: "page", page: viewerPage("reader"), resource: viewerResource("new-reader") },
+            { kind: "page", page: viewerPage("note"), resource: viewerResource("new-note") },
+          ],
+        },
+      }),
+    },
+    "create",
+    { region: "main", source: "panel-add" },
+  );
+  expect(w.pages.store.getState().activePageId).toBe("note");
+  expect(w.pages.getContent()?.resource?.id).toBe("new-note");
+});
+
+for (const afterFirstResult of [false, true])
+  test(`a Main Add leaves a newly opened tab tray alone (after first result=${afterFirstResult})`, async () => {
     const { w } = createResourceViewerFixture();
-    const location = w.pages.store.getState().location;
-    await executeWorkbenchExtensionCommandResponse(
-      {
-        projectId: "project",
-        workbench: w,
-        executeCommand: () => ({
-          outcome: {
-            ok: true,
-            status: "success",
-            navigationRequests: [
-              {
-                kind: "page",
-                page: viewerPage("reader"),
-                resource: viewerResource("created"),
-              },
-            ],
-          },
-        }),
-      },
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+    const openAnother = () => w.navigation.openPage({ page: viewerPage("another") });
+    if (afterFirstResult) {
+      const subscription = w.navigation.onDidOpenTarget(() => {
+        subscription.dispose();
+        void openAnother();
+      });
+    }
+    const pending = Promise.withResolvers<unknown>();
+    const result = executeWorkbenchExtensionCommandResponse(
+      { projectId: "project", workbench: w, executeCommand: () => pending.promise },
       "create",
-      { region },
+      { region: "main", source: "panel-add" },
     );
-    expect(w.pages.store.getState().location).toEqual(location);
-    expect(w.layout.getActivePanel(region)?.resource?.id).toBe("created");
+    if (!afterFirstResult) await openAnother();
+    pending.resolve({
+      outcome: {
+        ok: true,
+        status: "success",
+        navigationRequests: ["first", "second"].map((id) => ({
+          kind: "page",
+          page: viewerPage("reader"),
+          resource: viewerResource(id),
+        })),
+      },
+    });
+    await result;
+    expect(w.pages.store.getState().activePageId).toBe("another");
+    expect(w.layout.listPanelInstances("main")).toHaveLength(0);
   });
 
 const setupPage = () => {
@@ -280,6 +394,7 @@ describe("executeWorkbenchExtensionCommand", () => {
       { id: "second", label: "Create tool" },
       {
         execute: (_args, context) => {
+          expect(context?.source).toBe("panel-add");
           workbench.shellPlacements.openPlacement({ placementId: "tool", region: context?.region });
         },
       },
@@ -302,7 +417,7 @@ describe("executeWorkbenchExtensionCommand", () => {
         }),
       },
       "create-tool",
-      { region: "secondary" },
+      { region: "secondary", source: "panel-add" },
     );
     expect(workbench.layout.getActivePanel("secondary")).toBeDefined();
     expect(workbench.layout.listPanelInstances("side")).toEqual([]);
@@ -508,4 +623,30 @@ describe("command result data", () => {
     expect(workbench.pages.store.getState().activePageId).toBe("ticket");
     expect(workbench.getPrimaryResource()).toEqual(activeTicket);
   });
+});
+
+test("background lane reads require a read-only command and never navigate", async () => {
+  const { w, openMain } = createResourceViewerFixture();
+  await openMain("original");
+  const sent: unknown[] = [];
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand(_id, body) {
+        sent.push(body);
+        return {
+          outcome: {
+            ok: true,
+            status: "success",
+            navigationRequests: [{ kind: "page", page: viewerPage("reader"), resource: viewerResource("replacement") }],
+          },
+        };
+      },
+    },
+    "rows",
+    { requireReadOnly: true },
+  );
+  expect(sent).toMatchObject([{ requireReadOnly: true }]);
+  expect(w.pages.getContent()?.resource?.id).toBe("original");
 });

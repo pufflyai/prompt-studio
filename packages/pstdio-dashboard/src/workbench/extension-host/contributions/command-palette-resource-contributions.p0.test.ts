@@ -198,3 +198,61 @@ test("a selected provider result shares admission with the registered action", a
     await workbench.dispose();
   }
 });
+
+test("resource searches continue only the provider with a next page", async () => {
+  const workbench = createWorkbench();
+  const requests: unknown[] = [];
+  registerWorkbenchExtensionCommandPaletteResources(
+    {
+      projectId: "p1",
+      workbench,
+      executeCommand: (_id, body) => {
+        requests.push(body.params);
+        return requests.length === 1 ? { items: [], nextCursor: "second" } : { items: [] };
+      },
+    },
+    [record],
+  );
+  const next = new Map<string, string>();
+  await workbench.commandPaletteResources.queryProviders({ query: "chapter", limit: 25, page: { next } });
+  expect(next.get(record.id)).toBe("second");
+  const last = new Map<string, string>();
+  await workbench.commandPaletteResources.queryProviders({
+    query: "chapter",
+    limit: 25,
+    page: { cursors: next, next: last },
+  });
+  expect(requests[1]).toMatchObject({ query: "chapter", cursor: "second", limit: 25 });
+  expect(last.size).toBe(0);
+});
+
+test("website results with a declared resource kind keep their identity for the link picker", async () => {
+  const workbench = createWorkbench();
+  const href = "https://example.org/items/42";
+  try {
+    registerWorkbenchExtensionCommandPaletteResources(
+      {
+        projectId: "p1",
+        workbench,
+        executeCommand: () => ({
+          items: [
+            { id: href, label: "Item 42", target: { kind: "href", href } },
+            { id: "docs", label: "Help", target: { kind: "href", href: "https://example.org/docs" } },
+          ],
+        }),
+      },
+      [{ ...record, resourceKindExtensionId: "example.owner" }],
+    );
+    const [group] = await workbench.commandPaletteResources.queryProviders({ query: "", limit: 10 });
+    expect(group?.results[0]?.resource).toMatchObject({
+      type: record.resourceKind,
+      id: href,
+      extensionId: "example.owner",
+      projectId: "p1",
+    });
+    expect(group?.results[0]?.target).toEqual({ kind: "href", href });
+    expect(group?.results[1]?.resource).toBeUndefined();
+  } finally {
+    await workbench.dispose();
+  }
+});

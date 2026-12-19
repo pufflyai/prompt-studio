@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
@@ -5,12 +7,12 @@ import {
   preparedRevisionState,
   readAcceptedRevision,
 } from "pstdio-extensions";
-import { matchesAcceptedReleaseWebviews } from "./accepted-webview-output";
+import { matchingReleaseRevision } from "./accepted-webview-output";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createBuildReporters } from "./extension-webview-build-reporters";
 import {
   expectedWebviewBuildSource,
-  failedWebviewId,
+  failedWebviewIds,
   type InstalledSourceWithManifest,
 } from "./extension-webview-build-runner";
 import { type CheckOwner, joinPreparationDependencies } from "./pending-webview-checks";
@@ -38,21 +40,14 @@ const complete = async (input: InitialWebviewInput) => {
   const retained = previous.webviews !== undefined;
   const reportFailure = async (error: unknown) => {
     input.signal.throwIfAborted();
-    if (retained)
-      await reportViews(
-        input,
-        Object.keys(previous.webviews!).map((id) => [
-          id,
-          { status: "failure", error: error instanceof Error ? error : new Error(String(error)) },
-        ]),
-      );
+    if (previous.webviews) await diagnoseRejectedBatch(input, Object.keys(previous.webviews), error);
     input.signal.throwIfAborted();
     return retained;
   };
   const loaded = { ...snapshot.loaded, preparedRevision: { ...previous } };
   const validate = async () => {
-    if (await matchesAcceptedReleaseWebviews(row, previous))
-      loaded.preparedRevision.webviews = { ...previous.webviews };
+    const release = await matchingReleaseRevision(row.source_path, previous);
+    if (release) loaded.preparedRevision.webviews = release.webviews;
     else await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal);
   };
   try {
@@ -62,8 +57,8 @@ const complete = async (input: InitialWebviewInput) => {
     return reportFailure(error);
   }
   const unchanged = retained && preparedRevisionState(previous) === preparedRevisionState(loaded.preparedRevision);
-  const recoveringView = failedWebviewId(row);
-  if (unchanged && !recoveringView) {
+  const recoveringViews = failedWebviewIds(row);
+  if (unchanged && !recoveringViews.length) {
     const current = await input.loadCurrent();
     input.signal.throwIfAborted();
     if (!isSameSource(input, current)) return retained;
@@ -73,7 +68,7 @@ const complete = async (input: InitialWebviewInput) => {
     !(await reportViews(
       input,
       Object.entries(loaded.preparedRevision.webviews!)
-        .filter(([id]) => !unchanged || id === recoveringView)
+        .filter(([id]) => !unchanged || recoveringViews.includes(id))
         .map(([id, artifact]) => [id, { status: "success", artifact }]),
     ))
   )
@@ -98,6 +93,33 @@ const complete = async (input: InitialWebviewInput) => {
   return true;
 };
 
+// Diagnose a rejected batch without publishing singleton outputs. The accepted
+// pages must continue to refer to one complete build until the entire batch passes.
+const diagnoseRejectedBatch = async (input: InitialWebviewInput, ids: string[], error: unknown) => {
+  const { row, snapshot } = input.current;
+  const isolate = ids.length > 1 && existsSync(join(row.source_path, "package.json"));
+  const recovering = failedWebviewIds(row);
+  for (const id of ids) {
+    input.signal.throwIfAborted();
+    const diagnose = async (): Promise<ViewResult | undefined> => {
+      let failure = error;
+      if (isolate) {
+        const loaded = { ...snapshot.loaded, preparedRevision: { ...snapshot.loaded.preparedRevision! } };
+        try {
+          await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal, id);
+          const artifact = loaded.preparedRevision.webviews?.[id];
+          return artifact && recovering.includes(id) ? { status: "success", artifact } : undefined;
+        } catch (cause) {
+          input.signal.throwIfAborted();
+          failure = cause;
+        }
+      }
+      return { status: "failure", error: failure instanceof Error ? failure : new Error(String(failure)) };
+    };
+    if (!(await reportView(input, id, diagnose))) return;
+  }
+};
+
 const isSameSource = (
   input: Pick<InitialWebviewInput, "current">,
   current: Awaited<ReturnType<InitialWebviewInput["loadCurrent"]>>,
@@ -106,22 +128,33 @@ const isSameSource = (
   current.row.source_hash === input.current.row.source_hash &&
   current.snapshot.loaded.preparedRevision?.id === input.current.snapshot.loaded.preparedRevision?.id &&
   current.snapshot.loadKey === input.current.snapshot.loadKey;
-const reportViews = async (
+type ViewResult = Parameters<InitialWebviewInput["reportResult"]>[2];
+const reportViews = async (input: InitialWebviewInput, results: [string, ViewResult][]) => {
+  for (const [id, result] of results) if (!(await reportView(input, id, () => result))) return false;
+  return true;
+};
+
+const reportView = async (
   input: InitialWebviewInput,
-  results: [string, Parameters<InitialWebviewInput["reportResult"]>[2]][],
+  id: string,
+  check: () => ViewResult | undefined | Promise<ViewResult | undefined>,
 ) => {
   const { row } = input.current;
-  for (const [id, result] of results) {
-    while (!input.signal.aborted) {
-      const current = await input.loadCurrent();
-      input.signal.throwIfAborted();
-      if (!isSameSource(input, current)) return false;
-      const outcome = await input.reportResult(row.id, id, result, expectedWebviewBuildSource(current!.row));
-      input.signal.throwIfAborted();
-      if (outcome === "failed") throw new Error(`Could not record webview build result: ${id}`);
-      if (outcome === "obsolete") return false;
-      if (outcome === "reported") break;
-    }
+  while (!input.signal.aborted) {
+    const current = await input.loadCurrent();
+    input.signal.throwIfAborted();
+    if (!isSameSource(input, current)) return false;
+    // Dependencies outside the load key can change during sibling reports or a write retry.
+    const result = await check();
+    input.signal.throwIfAborted();
+    if (!result) break;
+    const outcome = await input.reportResult(row.id, id, result, expectedWebviewBuildSource(current!.row));
+    input.signal.throwIfAborted();
+    if (outcome === "failed") throw new Error(`Could not record webview build result: ${id}`);
+    if (outcome === "obsolete") return false;
+    if (outcome !== "reported") continue;
+    if (result.status === "success" && (await check())?.status === "failure") continue;
+    break;
   }
   return true;
 };

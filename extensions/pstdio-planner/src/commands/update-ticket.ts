@@ -1,5 +1,5 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { statusesCollection, updateTicket } from "../data/collections";
+import { updateTicket } from "../data/collections";
 import {
   findTicket,
   resolveDependencyIds,
@@ -12,9 +12,7 @@ import { normalizeTicketDependencies, validateTicketDependencies } from "../data
 import type { TicketContext } from "../data/ticket-identity";
 import { withTicketTagIds } from "../data/ticket-tags";
 import type { Ticket } from "../data/types";
-import { readWorkflowStatuses, usableWorkflowStatuses } from "../data/workflow-statuses";
 import { emitPlannerTicketsChanged } from "../events";
-import { notifyBlocked, resolveBlockedNotification } from "../planner-notifications";
 import { deriveTitle } from "../utils/derive-title";
 
 // Powers the markdown editor's save-on-edit autosave and the `pst pstdio.planner update-ticket`
@@ -27,7 +25,7 @@ export const updateTicketCommand = defineCommand({
   mutating: true,
   title: "Update ticket",
   cli: {
-    examples: ["pstdio pstdio.planner update-ticket --id PS-1 --status 'In Progress' --tags High --tags Bug"],
+    examples: ["pst pstdio.planner update-ticket --id PS-1 --status 'In Progress' --tags High --tags Bug"],
   },
   params: {
     id: params.text({ required: true }),
@@ -78,54 +76,10 @@ export const updateTicketCommand = defineCommand({
     };
     const next = await updateTicket(ctx, draft);
     await emitPlannerTicketsChanged(ctx, { ticketId: existing.id });
-    await syncBlockedNotificationSafely(ctx, existing, next);
     return withTicketTagIds(next);
   },
 });
 
-const isBlockedTicket = async (
-  ctx: Pick<Parameters<typeof updateTicketCommand.run>[0], "storage" | "settings">,
-  ticket: Ticket,
-) => {
-  if (ticket.blockedReason) return true;
-  const status = ticket.statusId ? await statusesCollection(ctx.storage).get(ticket.statusId) : null;
-  return (
-    status !== undefined &&
-    status !== null &&
-    usableWorkflowStatuses(await readWorkflowStatuses(ctx)).blockedStatusIds.includes(status.id)
-  );
-};
-
-const syncBlockedNotification = async (
-  ctx: Parameters<typeof updateTicketCommand.run>[0],
-  previous: Ticket,
-  next: Ticket,
-) => {
-  const [wasBlocked, isBlocked] = await Promise.all([isBlockedTicket(ctx, previous), isBlockedTicket(ctx, next)]);
-  if (isBlocked) {
-    await notifyBlocked(ctx, next);
-    return;
-  }
-  if (wasBlocked) await resolveBlockedNotification(ctx, next);
-};
-
-// The ticket is already saved. A side-effect failure belongs in the extension log.
-const syncBlockedNotificationSafely = async (
-  ctx: Parameters<typeof updateTicketCommand.run>[0],
-  previous: Ticket,
-  next: Ticket,
-) => {
-  try {
-    await syncBlockedNotification(ctx, previous, next);
-  } catch (error) {
-    ctx.logger.warn("Could not sync the ticket's blocked notification", {
-      ticketId: next.id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-
-// undefined → leave the parent untouched; null → unlink; string → resolve the shorthand.
 const resolveParentUpdate = async (
   ctx: TicketContext,
   existing: Ticket,

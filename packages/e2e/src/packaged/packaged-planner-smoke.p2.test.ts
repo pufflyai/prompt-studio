@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { expectPackagedDependencyBlockers } from "./packaged-planner-blockers-smoke";
 import { commandRunner, configurePlannerWorkflow, withPackagedPlanner } from "./packaged-planner-helpers";
-import { expectPackagedPlannerTimeline } from "./packaged-planner-timeline-smoke";
+import { expectPackagedPlannerMilestones } from "./packaged-planner-milestones-smoke";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 setupPackagedSmokeTests();
@@ -11,8 +11,8 @@ setupPackagedSmokeTests();
 const plannerTestTimeout = 120_000;
 
 test(
-  "packaged Planner keeps independent views, timeline status, milestones, and review requests",
-  () => withPackagedPlanner(expectPackagedPlannerTimeline, ["workbench-fixture", "pstdio-workspaces"]),
+  "packaged Planner keeps milestones, attention, and review requests",
+  () => withPackagedPlanner(expectPackagedPlannerMilestones, ["workbench-fixture", "pstdio-workspaces"]),
   plannerTestTimeout,
 );
 test(

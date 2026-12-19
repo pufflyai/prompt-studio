@@ -126,11 +126,14 @@ export const accountEvents = {
 /** View dependencies delivered by the host when synced project data changes. */
 export const viewDataEvents = {
   projectsChanged: hostEventRef<{ projectId: string }>("view.projects.changed"),
+  /** Refresh command discovery after the project's extension metadata settles. */
+  extensionsChanged: hostEventRef<{ projectId: string }>("view.extensions.changed"),
   extensionCatalogChanged: hostEventRef<{ projectId?: string }>("view.extension-catalog.changed"),
   /** Accepted translation bundles changed the extension's host-rendered presentation. */
   extensionTranslationsChanged: hostEventRef<{ projectId: string; extensionId: string }>(
     "view.extension-translations.changed",
   ),
+  featureFlagsChanged: hostEventRef<{ projectId: string }>("view.feature-flags.changed"),
   recentResourcesChanged: hostEventRef<{ projectId: string }>("view.recent-resources.changed"),
   boardViewsChanged: hostEventRef<{ projectId: string }>("view.board-views.changed"),
   resourceAnchorsChanged: hostEventRef<{ projectId: string }>("view.resource-anchors.changed"),

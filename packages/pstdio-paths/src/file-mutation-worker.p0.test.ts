@@ -1,7 +1,9 @@
-import { expect, test } from "bun:test";
-import { existsSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { expect, spyOn, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { Worker } from "node:worker_threads";
+import { acquireFileMutationLock, withFileMutationLockAsync } from "./file-mutation-lock";
 import { fileMutationWorkerMarker, registerFileMutationWorker } from "./file-mutation-worker";
 
 test("worker ownership markers are private to the user and retire with their worker", async () => {
@@ -23,5 +25,49 @@ test("worker ownership markers are private to the user and retire with their wor
   } finally {
     await worker.terminate();
     release();
+  }
+});
+
+test("a host waking after the lock deadline does not start a late mutation", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mutation-deadline-"));
+  const path = join(root, "descriptor");
+  const release = acquireFileMutationLock(path);
+  const started = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(started);
+  let mutated = false;
+  try {
+    const pending = withFileMutationLockAsync(path, () => {
+      mutated = true;
+    });
+    clock.mockReturnValue(started + 5_001);
+    release();
+    const result = await pending.catch((error: Error) => error.message);
+    expect(result).toBe("Timed out waiting for file mutation ownership");
+    expect(mutated).toBe(false);
+    expect(readdirSync(`${path}.lock`)).toEqual([]);
+  } finally {
+    clock.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a later lease request cannot pass a waiting reload", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mutation-order-"));
+  const path = join(root, "descriptor");
+  const release = acquireFileMutationLock(path);
+  const order: string[] = [];
+  const record = (name: string) =>
+    withFileMutationLockAsync(path, () => {
+      order.push(name);
+    });
+  try {
+    const first = record("reload");
+    release();
+    const second = record("install");
+    await Promise.all([first, second]);
+    expect(order).toEqual(["reload", "install"]);
+    expect(readdirSync(`${path}.lock`)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -1,7 +1,7 @@
-import type { ChatAttachment, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
+import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { UnresolvedSubmissionError } from "@pstdio/ui";
 import { applySessionMessagePatch, type SessionMessage } from "@pstdio/ui/chat-ui";
-import { createPendingChatQueuePresentation } from "./chat-pending-queue";
+import { createPendingChatQueuePresentation, identifyHeldDirectSends } from "./chat-pending-queue";
 import { createChatSubmissionHistory } from "./chat-submission-history";
 import { chatMessageIdentity, claimSubmittedChatMessages } from "./chat-submission-identity";
 
@@ -21,8 +21,13 @@ export const createChatPendingSubmission = (
   failure: undefined as string | undefined,
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
+  onQueueReceipt: undefined as (() => void) | undefined,
+  /** A direct send's held queue row shows the server owns it, before the agent reads it. */
+  onHeld: undefined as (() => void) | undefined,
   /** The composer before failed input returned to it; a late delivery restores it if nothing changed since. */
-  returned: undefined as { draftEdits: number; previous: { text: string; attachments: ChatAttachment[] } } | undefined,
+  returned: undefined as
+    | { draftEdits: number; restore(changeDraft: (draft: Partial<ChatDraft>) => void): void }
+    | undefined,
   echoed: false,
   values: action.values,
   knownMessages: new Set(messages.flatMap((message) => [message.id, chatMessageIdentity(message)])),
@@ -54,10 +59,9 @@ const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[]
 };
 
 const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
-  if (item.direct) {
-    // The stream may already show the held delivery while its request is still in flight.
-    return item.deliveryId && !item.uncertainDelivery ? [item.message] : [];
-  }
+  // A direct send joins active work, so it shows at once without a new response placeholder. Until
+  // the agent reads it, the running turn continues above it.
+  if (item.direct) return item.uncertainDelivery ? [] : [{ ...item.message, delivery: "pending" }];
   return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
 };
 
@@ -73,9 +77,11 @@ export const createChatSubmissionPresentation = () => {
   const queuePresentation = createPendingChatQueuePresentation(claimed);
   const present = (
     messages: SessionMessage[],
-    pending: ChatPendingSubmission[] = [],
+    submitted: ChatPendingSubmission[] = [],
     queued: ChatQueuedRequest[] = [],
+    live = false,
   ) => {
+    const pending = identifyHeldDirectSends(submitted, queued);
     const canonical = applySessionMessagePatch(previous, { op: "replace", path: "/messages", value: messages }).map(
       (message, index) => {
         // An upstream normalizer may retain its optimistic ID when the harness confirms it.
@@ -106,8 +112,8 @@ export const createChatSubmissionPresentation = () => {
       [...issued.values()].filter((item) => !item.unresolved).sort((a, b) => a.sequence - b.sequence),
       claimed,
     );
-    const queue = queuePresentation.present(queued, pending, canonical);
-    const present = [...canonical];
+    const queue = queuePresentation.present(queued, pending, canonical, live);
+    const present = [...canonical, ...queue.held];
     const claimedNow = new Set<string>();
     const waiting: ChatPendingSubmission[] = [...queue.pending];
     for (const item of [...queue.transcript, ...queue.pending.filter((item) => item.failure)]) {

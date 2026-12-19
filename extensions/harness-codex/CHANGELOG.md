@@ -1,5 +1,38 @@
 # harness-codex
 
+## 0.48.9
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- 3be580f: Keep Alt+Shift+R for reopening tabs, move panel positioning to Alt+Shift+P and update shortcut and settings guides.
+
+## 0.48.8
+
+_2026-12-15_
+
+### Patch Changes
+
+- Keep delegated task credentials scoped to each Codex request and rotate them on resume.
+
+## 0.48.7
+
+_2026-12-14_
+
+### Patch Changes
+
+- ffd9306: Update the bundled Codex CLI to 0.177.4 so eligible accounts can select GPT-6.3 Astra.
+
+## 0.48.6
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.48.5
 
 _2026-12-13_

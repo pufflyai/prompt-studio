@@ -46,7 +46,7 @@ test("finds published artifacts as resources and opens the latest version", asyn
         .getByRole("navigation", { name: "breadcrumb" })
         .getByRole("link", { name: "Launch report", exact: true }),
     ).toBeVisible();
-    const frame = page.frameLocator('iframe[title="Artifacts"]:visible').last();
+    const frame = page.frameLocator('iframe[title="Pages"]:visible').last();
     const preview = frame.frameLocator('iframe[title^="Preview: "]').frameLocator("iframe");
     await expect(preview.getByRole("heading", { name: "Latest report" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+KeyP");

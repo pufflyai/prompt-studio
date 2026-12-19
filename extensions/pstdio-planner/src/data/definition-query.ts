@@ -18,11 +18,20 @@ export const legacyCleanupIndexes: StorageRecordIndex[] = [
 
 // View schemas have an explicit bound; silently dropping definitions would corrupt filters and edits.
 const readDefinitions = async <T>(storage: ExtensionStorageApi, collection: string) => {
-  await preparePlannerIndexes(storage);
   const page = await storage.records.query({ index: `definitions:${collection}`, fields: ["body"], limit: 500 });
   if (page.cursor) throw new Error("Planner supports at most 500 property definitions in one schema");
   return page.records.map(({ fields }) => fields.body as unknown as T);
 };
-export const readStatusDefinitions = (storage: ExtensionStorageApi) =>
+// Automatic board reads use the indexes already registered by the extension.
+export const indexedStatuses = (storage: ExtensionStorageApi) =>
   readDefinitions<StoredStatus>(storage, "ticket-statuses");
-export const readTagDefinitions = (storage: ExtensionStorageApi) => readDefinitions<StoredTag>(storage, "ticket-tags");
+export const indexedTags = (storage: ExtensionStorageApi) => readDefinitions<StoredTag>(storage, "ticket-tags");
+
+export const readStatusDefinitions = async (storage: ExtensionStorageApi) => {
+  await preparePlannerIndexes(storage);
+  return indexedStatuses(storage);
+};
+export const readTagDefinitions = async (storage: ExtensionStorageApi) => {
+  await preparePlannerIndexes(storage);
+  return indexedTags(storage);
+};

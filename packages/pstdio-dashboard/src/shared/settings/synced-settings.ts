@@ -3,6 +3,7 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { getWorkbenchOperations } from "@/workbench/public/index";
 import { createSettingsOperations } from "./settings-operations";
 
@@ -43,6 +44,10 @@ export const getInstallationSettings = createRuntimeState((owner) => {
 
 export const readSettings = () => getInstallationSettings().read();
 
-export const notificationsEnabled = () => readSettings()?.notifications_enabled === true;
+export const notificationsEnabled = () =>
+  (getInstallationSettings().pending().notifications_enabled ?? readConfirmedSettings()?.notifications_enabled) ===
+  true;
 
-export const machineTokensEnabled = () => readConfirmedSettings()?.machine_tokens_enabled === true;
+export const useTeamsEnabled = () =>
+  useCollectionSelection({ tables: ["settings"], rowIds: ["global"], fields: ["teams_enabled"] })[0]?.teams_enabled ===
+  true;

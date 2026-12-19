@@ -116,8 +116,9 @@ export type SessionMessage = {
   parts: ChatMessagePart[];
   index?: number;
   createdAt?: number;
-  // A message the user sent that never reached the server. It stays in the conversation until resent or removed.
-  delivery?: "unsent";
+  // "unsent": a message the user sent that never reached the server. It stays until resent or removed.
+  // "pending": input handed to running work that the agent has not read yet. It does not start a new turn.
+  delivery?: "unsent" | "pending";
   modelId?: string;
   providerId?: string;
   tokens?: {

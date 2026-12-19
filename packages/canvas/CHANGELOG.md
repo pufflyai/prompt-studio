@@ -1,5 +1,17 @@
 # @pstdio/canvas
 
+## 0.53.0
+
+_2026-12-18_
+
+## 0.52.0
+
+_2026-12-15_
+
+### Patch Changes
+
+- 3954ab9: Keep Canvas rebuilds working on Windows when a reader briefly holds the previous build manifest open.
+
 ## 0.51.0
 
 _2026-12-08_

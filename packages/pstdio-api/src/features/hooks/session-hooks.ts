@@ -62,6 +62,7 @@ export type SessionHookDeps = Pick<
   | "sessionService"
   | "skillService"
   | "settingsService"
+  | "localDevice"
   | "workspaceCapacityService"
   | "workspaceSessionService"
 >;

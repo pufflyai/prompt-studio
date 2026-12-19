@@ -10,7 +10,12 @@ import type { RequestFn } from "./request";
 
 export interface ResourceAnchorsClient {
   queryRelated(projectId: string, input: RelatedResourceQuery): Promise<Page<ResourceRef>>;
-  addAnchors(projectId: string, resource: ResourceRef, anchors: ResourceAnchor[]): Promise<void>;
+  addAnchors(
+    projectId: string,
+    resource: ResourceRef,
+    anchors: ResourceAnchor[],
+    options?: { preserveExisting?: boolean },
+  ): Promise<void>;
   removeAnchors(projectId: string, resource: ResourceRef, refs: ResourceRef[]): Promise<void>;
   queryAnchors(projectId: string, input: ResourceAnchorQuery): Promise<Page<ResourceAnchorPage["items"][number]>>;
   /** @deprecated Use queryAnchors for the required nullable cursor contract. */
@@ -20,10 +25,10 @@ export interface ResourceAnchorsClient {
 export const createResourceAnchorsClient = (request: RequestFn): ResourceAnchorsClient => ({
   queryRelated: (projectId, input) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/resource-anchors/related`, { method: "POST", body: input }),
-  addAnchors: async (projectId, resource, anchors) => {
+  addAnchors: async (projectId, resource, anchors, options) => {
     await request(`/v1/projects/${encodeURIComponent(projectId)}/resource-anchors/add`, {
       method: "POST",
-      body: { resource, anchors },
+      body: { resource, anchors, ...options },
     });
   },
   removeAnchors: async (projectId, resource, refs) => {

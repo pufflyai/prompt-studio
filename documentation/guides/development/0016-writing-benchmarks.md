@@ -8,7 +8,7 @@ After this consolidation, agents must not add, delete, replace, resize, reorder,
 
 `bun run verify:benchmarks` checks the nine authorized entry points, single case registration, metric allowlist and source digest. Executable workload/fixture/runner source is included in the digest, so grouping another loop or case under an existing ID changes the reviewed source. Formatting and comments do not change the TypeScript digest. A harness repair can keep the scenario version and fixture identity when semantics are unchanged.
 
-A self-edited lock is not human authorization. Add the `benchmark` label to PRs that change benchmarks, workload definitions, fixtures, metrics, budgets or runners. Agents must leave these PRs for human review and merge, even when CI is green: do not merge directly, enable auto-merge or add them to the merge queue, and do not remove the label to bypass the rule. The PR records the human review and merge decision. There is no deployment approval or separate environment permission. See [PR labels](0004-pull-request-labels.md#benchmark-review-and-merge).
+A self-edited lock does not authorize a change. Label every benchmark PR `benchmark`. Only new benchmarks and changes to performance budgets require human review and merge under [004.1.11](../../guidance/0004-ci.md#1-finishing-a-pull-request). Agents may merge other authorized changes after green CI and the usual reviews. For example, repairing a fixture loader while preserving the data and order follows normal review. Resizing the fixture requires explicit authorization even when an agent can merge the PR. See [PR labels](0004-pull-request-labels.md#benchmark-review-and-merge).
 
 ## Scenarios and hosts
 
@@ -81,15 +81,21 @@ Use `B9` and `darwin-arm64` to select this workload in the manual Benchmarks wor
 
 B1 is first on every desktop host, with a new home and no owned runtime. Native first-launch OS checks remain part of the measured launch; do not clear quarantine or prewarm the app. The direct-executable macOS activation helper follows [temporary ADR 0150](../../adrs/0150-temporary-macos-native-test-activation.md); it does not establish signed-install or M5 portability by itself.
 
+Elapsed desktop launch and recovery times use a monotonic clock. B1 startup-window paint compares the Chromium and runner time origins across processes. A system clock adjustment between those origins can skew that one measurement.
+
+B4 version 3 observes chat command chunks and direct session patches on the existing stream. It counts each replay prefix once, including updates already present in an initial snapshot. Redelivery of that prefix adds no sample. Paint observations use the visible conversation log after two animation frames.
+
 B2/B3/B4/B5/B8 share the same 100-message/file/idle-terminal fixture. Restore and check actual conversation contents, file text and usable controls. B3 verifies attachment to the same runtime PID/instance. B8 separates feedback from usable recovery and verifies old-process termination. Repeated crashes and terminal/error screens remain functional tests.
 
 ## Native memory sampling procedure
 
 The [numeric targets](../../guidance/0003-nonfunctional-requirements.md) apply to the three requested platforms without an M5 hardware condition. B1 must become fully usable in <5 seconds, and B5 average native memory must remain <2.5GB on Linux, <2GB on macOS or <3GB on Windows. Record actual CPU/cores/RAM and keep differing native memory semantics in separate series.
 
-B5 workload version 2 uses `native-average`, `native-peak` and `resident-peak` metric IDs. It records physical footprint including compression on macOS, resident set bytes on Linux, and private committed bytes on Windows. These are separate platform series; they are not interchangeable physical-memory measurements. Older B5 physical-only results remain version 1 history.
+B5 workload version 3 retains the version 2 native budgets in [RB 14.A.3](../../requirement-book/book.json). It records physical footprint including compression on macOS, resident set bytes on Linux, and private committed bytes on Windows. These are separate platform series; they are not interchangeable physical-memory measurements. Older B5 physical-only results remain version 1 history.
 
-B5 measures all owned desktop/runtime descendants, validates process generations, clips the time-weighted average to the measured interval and retains raw process readings. Missing native memory samples, incomplete cycles, sampling gaps over one second or an incomplete ten-minute window fail. RSS, JS heap and physical footprint including compression remain distinct. Do not force GC.
+Use `resident-average` and `resident-peak` to inspect summed resident bytes (working set on Windows) on all three platforms. A shared page can appear in several processes. Linux also records proportional set size (PSS) from [smaps_rollup](https://docs.kernel.org/filesystems/proc.html) in the raw memory observation. This apportions shared pages across mappings. If any process is inaccessible, the proportional average is unavailable. Neither diagnostic replaces a native limit.
+
+B5 measures all owned desktop/runtime descendants, validates process generations, clips the time-weighted average to the measured interval and retains raw process readings. Each reading applies until the next timestamp. All averages and peaks use the same overlapping intervals. The one-second gap check includes intervals crossing either edge of the measurement window. Raw samples identify desktop and runtime root PIDs in that order. Missing native memory samples, incomplete cycles, sampling gaps over one second or an incomplete ten-minute window fail. RSS, JS heap and physical footprint including compression remain distinct. Do not force GC.
 
 The user-approved timing and memory decisions do not turn earlier measurements into passing evidence. Preserve failed and unrun phases, incomplete samples and unresolved B6 paging guards in the ledger. Do not relax workloads or execution timeouts to meet a target.
 

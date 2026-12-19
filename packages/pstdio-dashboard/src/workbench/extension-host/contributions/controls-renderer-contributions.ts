@@ -5,6 +5,8 @@ import type { Disposable, ResourceRef } from "../../model";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
 
+import { mapViewToolbarActions } from "./view-toolbar-actions";
+
 const localize = (value: unknown, fallback = "") => text(value as Parameters<typeof text>[0], fallback);
 export interface WorkbenchExtensionControlsAdapter {
   /** Supply a fallback resource when the widget placement carries none. */
@@ -53,15 +55,16 @@ const registerControlsRenderer = (
     icon: record.icon,
     body: {
       kind: "controls",
+      toolbarActions: mapViewToolbarActions(record),
       queryEvents: record.refreshEventIds,
       queryScope: { projectId: context.projectId, extensionId: record.extensionId },
       emptyTitle: localize(record.emptyTitle, ""),
       emptyDescription: localize(record.emptyDescription, ""),
       defaultValues: record.defaultValues,
-      executeQuery: async (resource, signal, pageParams) => {
+      executeQuery: async (resource, signal, pageParams, supportsCredentialFields, locale) => {
         const value = await run(
           record.queryHandlerId,
-          {},
+          { ...(supportsCredentialFields && { supportsCredentialFields }), ...(locale && { locale }) },
           resource ?? adapter.resolveResource?.(record),
           signal,
           pageParams,
@@ -82,7 +85,10 @@ const registerControlsRenderer = (
             run(record.valueChangeHandlerId, { controlId, value, values }, resource).then(() => undefined)
         : undefined,
       apply: record.applyHandlerId
-        ? ({ values, resource }) => run(record.applyHandlerId, { values }, resource).then(() => undefined)
+        ? ({ values, resource, validateOnly }) =>
+            run(record.applyHandlerId, { values, ...(validateOnly && { validateOnly }) }, resource).then(
+              () => undefined,
+            )
         : undefined,
       reset: record.resetHandlerId
         ? ({ controlIds, resource }) => run(record.resetHandlerId, { controlIds }, resource).then(() => undefined)

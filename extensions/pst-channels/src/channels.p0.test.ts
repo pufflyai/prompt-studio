@@ -65,11 +65,9 @@ test("qualified commands deny production sends, test posts, and retries before t
     },
   });
   const unavailable = { code: "capability_unavailable" };
-  expect(() => channelCommands.send.run(ctx, params)).toThrow(expect.objectContaining(unavailable));
-  expect(() => channelCommands.testDestination.run(ctx, params)).toThrow(expect.objectContaining(unavailable));
-  expect(() => channelCommands.retryDelivery.run(ctx, { id: pending.id })).toThrow(
-    expect.objectContaining(unavailable),
-  );
+  await expect(channelCommands.send.run(ctx, params)).rejects.toMatchObject(unavailable);
+  await expect(channelCommands.testDestination.run(ctx, params)).rejects.toMatchObject(unavailable);
+  await expect(channelCommands.retryDelivery.run(ctx, { id: pending.id })).rejects.toMatchObject(unavailable);
   expect((await listDeliveries(storage)).records).toHaveLength(0);
 });
 
@@ -115,6 +113,15 @@ test("a destination response keeps its original revision when another edit follo
     storage,
     params: {},
     overrides: {
+      projectId: "test-project",
+      invocation: {
+        authority: {
+          version: 1,
+          projectId: "test-project",
+          deviceId: connection.deviceId,
+          subject: { kind: "human", principalId: "owner" },
+        },
+      },
       events: {
         async emit() {
           const { record, value } = await readDestination(storage, "updates");

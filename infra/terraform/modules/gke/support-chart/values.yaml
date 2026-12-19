@@ -1,0 +1,25 @@
+applicationRelease: prompt-studio-cloud
+schedulingPolicyName: ""
+workerNamespace: pstdio-cloud-workers
+workspaceRuntimeSecret: workspaces-runtime
+systemPool:
+  name: pstdio-cloud-system
+  label: system
+workspacePoolName: pstdio-cloud-sandbox
+database:
+  proxyServiceAccount: ""
+  connectionName: ""
+monitoring:
+  environment: production
+  image: ""
+  relayHealthUrl: ""
+edge:
+  enabled: false
+  address: ""
+  host: ""
+  previewHost: ""
+  monitoringHost: ""
+  tlsSecret: ""
+  previewTlsSecret: ""
+  monitorTlsSecret: ""
+  sourceRanges: []

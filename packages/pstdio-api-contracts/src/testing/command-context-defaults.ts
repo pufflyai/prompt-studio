@@ -102,6 +102,7 @@ export const createCommandContextDefaults = <
       removeAnchors: async (id, refs) => {
         await resources.removeAnchors(coreResource("workspace", id), refs);
       },
+      getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
       getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
       updateCapacity: unavailable,
       listProviders: async () => [],
@@ -117,6 +118,7 @@ export const createCommandContextDefaults = <
       delete: unavailable,
     },
     sessions: {
+      history: { search: unavailable, read: unavailable },
       submissions: { submit: unavailable, get: async () => null },
       observeMetadata: async () => ({ close() {} }),
       getConversation: unavailable,
@@ -157,10 +159,15 @@ export const createCommandContextDefaults = <
       combineQueuedFollowUps: unavailable,
       steerQueuedFollowUp: unavailable,
     },
+    notifications: { desktop: unavailable },
     activity: createMemoryActivity(),
     automation: { enqueue: unavailable, get: async () => undefined, list: async () => [], cancel: unavailable },
     // A signed-out device: every project is local until a test overrides the account.
     account: {
+      deployment: unavailable,
+      selectDeployment: unavailable,
+      workspaceSession: async () => null,
+      workspaceRequest: unavailable,
       status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),
       login: unavailable,
       createTeam: unavailable,
@@ -183,6 +190,7 @@ export const createCommandContextDefaults = <
     diagnostics: { capture: unavailable },
     connections: { request: unavailable, stream: unavailable, oauthStatus: unavailable, callTool: unavailable },
     commands: {
+      discover: unavailable,
       execute: unavailable,
       continue: () => ({ type: "continue" }),
       patchParams: (params) => ({ type: "patchParams", params }),

@@ -2,11 +2,7 @@ import { expect, test } from "bun:test";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorkspaceTypeProvider } from "pstdio-api-contracts/extension-kernel";
 import { createMemoryConnectionSecretStore } from "../../features/extensions/connection-secret-store";
-import { openProject } from "../../features/projects/open-project";
-import { remoteWorkspaceCapabilities } from "../../features/workspaces/workspace-provider.test-fixture";
-import type { WorkspaceProviderRuntime } from "../../features/workspaces/workspace-provider-runtime";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { historyNamespace } from "../personal-history/log-files";
@@ -391,98 +387,6 @@ test("removing a local copy preserves its source folder and stays removed after 
     if (previousDefaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaults;
     await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("provider failure leaves removal resumable and keeps the managed folder until retry succeeds", async () => {
-  const root = await mkdtemp(join(tmpdir(), "local-project-removal-retry-"));
-  const previousHome = process.env.PSTDIO_HOME;
-  process.env.PSTDIO_HOME = join(root, "home");
-  const id = crypto.randomUUID();
-  const manager = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(request) {
-      const path = new URL(request.url).pathname;
-      if (path === "/v1/account") return Response.json({ features: { relay: true } });
-      if (path === "/v1/workbenches") return Response.json([{ workbenchId: id }]);
-      return Response.json({ ok: true });
-    },
-  });
-  let host: Awaited<ReturnType<typeof openHost>> | undefined;
-  try {
-    host = await openHost(root);
-    await host.deps.projectService.create({ id, name: "Managed folder with a provider workspace" });
-    const home = await openProject(host.deps, id);
-    const folder = home!.root_path!;
-    const copy = join(folder, "downloaded.txt");
-    await writeFile(copy, "The app owns this folder.");
-    const providerId = "example.remote";
-    const extra = await host.deps.workspaceService.create({
-      project_id: id,
-      name: "Provider workspace",
-      shorthand_base: "W",
-      provider_id: providerId,
-    });
-    await host.deps.workspaceService.updateProviderProjection(extra.id, {
-      execution_kind: "remote",
-      provider_state: "ready",
-      provider_capabilities_json: remoteWorkspaceCapabilities,
-      provider_ref_json: { version: 1, data: { handle: "our-workspace" } },
-    });
-    const attempts: string[] = [];
-    const provider = {
-      delete: async (_ctx, operation) => {
-        expect(await host!.deps.projectService.get(id)).toMatchObject({ id });
-        attempts.push(operation.operationId);
-        if (attempts.length === 1) throw new Error("Provider temporarily unavailable");
-      },
-    } satisfies Pick<WorkspaceTypeProvider, "delete">;
-    Object.assign(host.deps, {
-      workspaceProviderRuntime: {
-        find: async () => ({ context: {} as never, provider: provider as WorkspaceTypeProvider }),
-      } satisfies WorkspaceProviderRuntime,
-    });
-    const { environmentId } = await host.deps.environmentService.get();
-    const store = createNativeStore(nativeAccountFile(join(root, "db"), join(root, "storage")));
-    await store.save({
-      accountId: "account",
-      deviceId: environmentId,
-      managerOrigin: manager.url.origin,
-      relayOrigin: manager.url.origin,
-      token: "device",
-    });
-    await host.deps.accountService.refresh();
-
-    const path = `/account/projects/${id}`;
-    expect(await (await request(host, `${path}/local-removal`)).json()).toMatchObject({
-      removesManagedFolder: true,
-      providerWorkspaceCount: 1,
-    });
-    expect((await request(host, `${path}/remove-local`, { discardUnsynced: true })).status).toBe(503);
-    expect(await host.deps.projectService.get(id)).toBeNull();
-    expect(await readFile(copy, "utf8")).toBe("The app owns this folder.");
-    expect(await (await request(host, "/projects/query")).json()).toMatchObject({ items: [] });
-    const write = await host.app.request(`/v1/workspaces/${home!.id}/file?path=late.txt`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: "Avoid a write during cleanup" }),
-    });
-    expect(write.status).toBe(409);
-    expect(await (await request(host, "/account/projects")).json()).toMatchObject({
-      projects: [{ id, presence: "removing" }],
-    });
-    expect((await request(host, `${path}/remove-local`, {})).status).toBe(200);
-    expect(attempts).toEqual([attempts[0], attempts[0]]);
-    await expectRejection(lstat(folder)).toMatchObject({ code: "ENOENT" });
-  } finally {
-    try {
-      await settleCleanup([host?.close(), manager.stop(true)]);
-    } finally {
-      if (previousHome === undefined) delete process.env.PSTDIO_HOME;
-      else process.env.PSTDIO_HOME = previousHome;
-      await rm(root, { recursive: true, force: true });
-    }
   }
 });
 

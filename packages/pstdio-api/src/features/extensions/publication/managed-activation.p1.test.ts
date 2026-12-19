@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createStorageApi } from "../command-environment/storage";
@@ -124,6 +125,23 @@ test("team-required frozen tools override shared changes and remain installed af
     expect((await current()).instance.enabled).toBe(true);
     await writeFile(join((await current()).installedSource.source_path, "payload.txt"), "local substitution");
     await synchronize();
+    expect(await readFile(join((await current()).installedSource.source_path, "payload.txt"), "utf8")).toBe(
+      "trusted team revision",
+    );
+
+    const activation = createPublishedToolActivation({
+      deps: app.deps,
+      projectId: project.id,
+      signal: new AbortController().signal,
+      requiredOwners: () => {},
+    });
+    activation.select("same policy");
+    await activation.done();
+    expect(activation.status()).toBeUndefined();
+    await rm((await current()).installedSource.source_path, { recursive: true, force: true });
+    activation.retry();
+    await activation.done();
+    expect(activation.status()).toBeUndefined();
     expect(await readFile(join((await current()).installedSource.source_path, "payload.txt"), "utf8")).toBe(
       "trusted team revision",
     );

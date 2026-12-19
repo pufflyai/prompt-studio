@@ -53,6 +53,8 @@ import {
   startExtensionOAuthRoute,
 } from "./endpoints/extension-oauth";
 import {
+  editExtensionCredentialsHandler,
+  editExtensionCredentialsRoute,
   getExtensionProcessEnvironmentHandler,
   getExtensionProcessEnvironmentRoute,
   grantExtensionProcessEnvironmentHandler,
@@ -87,6 +89,12 @@ import {
   getMarketplaceExtensionContributionsRoute,
 } from "./endpoints/get-marketplace-extension-contributions";
 import { getProjectExtensionUiHandler, getProjectExtensionUiRoute } from "./endpoints/get-project-extension-ui";
+import {
+  inspectGitHubHandler,
+  inspectGitHubRoute,
+  inspectInstallTargetHandler,
+  inspectInstallTargetRoute,
+} from "./endpoints/inspect-installation";
 import { installExtensionHandler, installExtensionRoute } from "./endpoints/install-extension";
 import { listExtensionAppearanceHandler, listExtensionAppearanceRoute } from "./endpoints/list-extension-appearance";
 import { listExtensionCommandsHandler, listExtensionCommandsRoute } from "./endpoints/list-extension-commands";
@@ -167,6 +175,8 @@ const registerProjectExtensionRoutes = (
 ) => {
   routes.openapi(exportProjectExtensionRoute, exportProjectExtensionHandler(deps));
   routes.openapi(listProjectExtensionsRoute, listProjectExtensionsHandler(deps));
+  routes.openapi(inspectGitHubRoute, inspectGitHubHandler(deps));
+  routes.openapi(inspectInstallTargetRoute, inspectInstallTargetHandler(deps));
   routes.openapi(installExtensionRoute, installExtensionHandler(deps));
   routes.openapi(extensionDiagnosticsRoute, extensionDiagnosticsHandler(deps));
   routes.openapi(getMarketplaceExtensionContributionsRoute, getMarketplaceExtensionContributionsHandler(deps));
@@ -190,6 +200,7 @@ const registerExtensionSettingsRoutes = (routes: ExtensionRoutes, deps: Extensio
   routes.openapi(deleteExtensionConnectionRoute, deleteExtensionConnectionHandler(deps));
   routes.openapi(getExtensionProcessEnvironmentRoute, getExtensionProcessEnvironmentHandler(deps));
   routes.openapi(grantExtensionProcessEnvironmentRoute, grantExtensionProcessEnvironmentHandler(deps));
+  routes.openapi(editExtensionCredentialsRoute, editExtensionCredentialsHandler(deps));
   routes.openapi(revokeExtensionProcessEnvironmentRoute, revokeExtensionProcessEnvironmentHandler(deps));
   routes.openapi(listProjectExtensionSettingsRoute, listProjectExtensionSettingsHandler(deps));
   routes.openapi(getProjectExtensionSettingRoute, getProjectExtensionSettingHandler(deps));

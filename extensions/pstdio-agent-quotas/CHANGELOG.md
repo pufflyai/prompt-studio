@@ -1,5 +1,29 @@
 # agent-quotas
 
+## 0.3.4
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.3.3
+
+_2026-12-15_
+
+### Patch Changes
+
+- ee95051: Show the harness icon in the Agent Quotas status bar meter instead of its short name, and keep harness icons visible in dark themes.
+
+## 0.3.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+
 ## 0.3.1
 
 _2026-12-08_

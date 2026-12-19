@@ -9,7 +9,9 @@ import {
   UnresolvedSubmissionError,
 } from "@pstdio/ui";
 import { Fragment, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
+import { rememberSubmittedLabel } from "../../model/submitted-labels";
 import { useCommandDialogFocus } from "./command-dialog-focus";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
@@ -20,8 +22,10 @@ import {
   isCommandFilesParamValue,
   listCommandParamEntries,
   mergeCommandParamArgs,
+  mergePreparedValues,
   normalizeCommandParamValues,
   resolveCommandResourceParams,
+  visibleCommandParams,
 } from "./command-palette-params";
 import { CommandParamField, type CommandParamFieldRenderer } from "./command-param-field";
 import { useCommandOptions } from "./use-command-options";
@@ -76,6 +80,7 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 };
 
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
   const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(
@@ -92,7 +97,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [unresolved, setUnresolved] = useState<UnresolvedSubmissionError>();
   const [submitting, setSubmitting] = useState(false);
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
-  const entries = listCommandParamEntries(request?.record.command.params);
+  const visible = visibleCommandParams(request.record.command.params, values, resolved);
+  const entries = listCommandParamEntries(visible);
   const contentRef = useRef<HTMLDivElement>(null);
   const finalFocusEl = useCommandDialogFocus(props.workbench);
   const rename = request.record.command.resourceMutation;
@@ -103,13 +109,16 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     onClose();
   };
 
+  const [enteredLabel, setEnteredLabel] = useState<CommandParamValue>();
   const setValue = (key: string, value: CommandParamValue) => {
+    if (key === titleParam) setEnteredLabel(value);
     setValues((current) => ({ ...current, [key]: value }));
   };
 
+  const activeValues = Object.fromEntries(entries.map(({ key }) => [key, values[key]]));
   const options = useCommandOptions(
     request.record.command.params ?? {},
-    values,
+    activeValues,
     executeOptionCommand,
     setValue,
     resolved,
@@ -118,20 +127,27 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
 
   const failSubmission = (caught: unknown) => {
     if (caught instanceof UnresolvedSubmissionError) setUnresolved(caught);
-    else setError(caught instanceof Error ? caught.message : "Command failed.");
+    else setError(caught instanceof Error ? caught.message : translate("commandFailed"));
   };
 
+  const validationErrors = () => {
+    const invalid = options.validate(activeValues);
+    for (const { key } of entries) {
+      const fieldError = customFieldErrors[key];
+      if (fieldError) invalid[key] = fieldError;
+    }
+    return invalid;
+  };
   const run = async () => {
     if (submitting || unresolved) return;
-    const invalid = options.validate(values);
-    Object.assign(invalid, Object.fromEntries(Object.entries(customFieldErrors).filter(([, error]) => error)));
+    const invalid = validationErrors();
     setFieldErrors(invalid);
     if (Object.keys(invalid).length > 0) return;
     setSubmitting(true);
     setError(undefined);
     let accepted = false;
     try {
-      const params = normalizeCommandParamValues(request.record.command.params, values);
+      const params = normalizeCommandParamValues(visible, values);
       const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
       const preparedArgs = prepareArgs
         ? await prepareArgs({
@@ -139,9 +155,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             args,
             context: request.context,
             onArgsChange: (nextArgs) =>
-              setValues(
-                buildCommandParamInitialValues(
-                  request.record.command.params,
+              setValues((current) =>
+                mergePreparedValues(
+                  current,
+                  visible,
                   nextArgs,
                   request.context,
                   request.record.command.resourceMutation,
@@ -162,6 +179,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
         label: request.label,
       };
       await onRun(submission);
+      if (submission.commandId === "pstdio.session-browser.command.rename" && enteredLabel === params.title)
+        rememberSubmittedLabel("session", resolved.sessionId, enteredLabel);
       if (!accepted) onClose();
     } catch (caught) {
       // After admission the operation owns both the failure and the submitted draft.
@@ -174,8 +193,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const isValid =
     (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
     !unresolved &&
-    Object.keys(options.validate(values)).length === 0 &&
-    !Object.values(customFieldErrors).some(Boolean) &&
+    Object.keys(validationErrors()).length === 0 &&
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
 
   return (
@@ -202,7 +220,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
         >
           <Dialog.Header>
             <Stack gap="2xs" minW="0">
-              <Dialog.Title>{request?.label ?? "Run command"}</Dialog.Title>
+              <Dialog.Title>{request?.label ?? translate("runCommand")}</Dialog.Title>
               {request?.record.command.description ? (
                 <Text textStyle="paragraph/XS/regular" color="fg.muted" truncate>
                   {request.record.command.description}
@@ -241,8 +259,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                       {entry.key === titleParam && entry.type === "text" ? (
                         <Stack px="sm" py="2xs">
                           <Input
-                            aria-label={entry.label ?? "Name"}
-                            placeholder={entry.label ?? "Name"}
+                            aria-label={entry.label ?? translate("name")}
+                            placeholder={entry.label ?? translate("name")}
                             value={String(values[entry.key] ?? "")}
                             disabled={fieldProps.disabled}
                             aria-invalid={Boolean(fieldErrors[entry.key])}
@@ -286,10 +304,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             ) : null}
             <HStack gap="2">
               <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-                Cancel
+                {translate("cancel")}
               </Button>
               <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request.submitLabel ?? (titleParam ? "Save" : "Run")}
+                {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
               </Button>
             </HStack>
           </Dialog.Footer>

@@ -167,7 +167,9 @@ const openForeignWorkspaceHistory = async (page: Page, workspaceId: string, prog
   await expectUI(
     page.getByRole("region", { name: "Main", exact: true }).getByText("Private workspace history", { exact: true }),
   ).toBeVisible();
+  await expectUI(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversation\?/);
   await expectUI(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Device A history");
+  await expectUI(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
 };
 
 test(

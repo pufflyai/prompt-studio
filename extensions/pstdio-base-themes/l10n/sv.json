@@ -1,0 +1,12 @@
+{
+  "themes.monokai.title": "Monokai",
+  "themes.monokai.description": "Färgtemat Monokai för Prompt Studio och dess redigerare.",
+  "themes.solarizedLight.title": "Solarized ljust",
+  "themes.solarizedLight.description": "Det ljusa färgtemat Solarized för Prompt Studio.",
+  "themes.solarizedDark.title": "Solarized mörkt",
+  "themes.solarizedDark.description": "Det mörka färgtemat Solarized för Prompt Studio.",
+  "themes.dracula.title": "Dracula",
+  "themes.dracula.description": "Färgtemat Dracula för Prompt Studio och dess redigerare.",
+  "fileIconThemes.seti.title": "Seti",
+  "fileIconThemes.seti.description": "Filikoner i Seti-stil med medföljande teckensnitt."
+}

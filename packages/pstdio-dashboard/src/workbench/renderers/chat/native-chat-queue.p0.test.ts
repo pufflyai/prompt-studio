@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { chatRendererActionSchema } from "pstdio-api-contracts";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { runNativeChatAction } from "./native-chat-action";
-import { queuedChatDraft, resolveQueuedChatUpdate } from "./native-chat-queue";
+import {
+  projectQueuedFollowUps,
+  queuedChatDraft,
+  queuedChatGestures,
+  resolveQueuedChatUpdate,
+} from "./native-chat-queue";
 
 test("resolving a moved edit preserves the projected request and uses its new address", () => {
   const saved = { id: "slot-1", position: 1, revision: "revision", prompt: "Second" };
@@ -97,4 +102,43 @@ test("a queue entry without a model never inherits a different active model or p
       },
     ).values,
   ).toEqual({ provider: { harnessId: "test.agent", params: {} } });
+});
+
+test("unchanged queued references retain their edit identity across transcript updates", () => {
+  const prompt = "Check [#RP-6](pst://extension-resource/session/created?extensionId=pstdio&projectId=project)";
+  const queue = [{ id: "slot", prompt }];
+  const first = projectQueuedFollowUps(queue, [], "project");
+  expect(first[0]?.prompt).toBe("Check #RP-6");
+  expect(projectQueuedFollowUps([...queue], [], "project")[0]).toBe(first[0]);
+  expect(projectQueuedFollowUps(queue, [], "other")).toBe(queue);
+  const plain = [{ id: "slot", prompt: "Next" }];
+  expect(projectQueuedFollowUps(plain, [], "project")).toBe(plain);
+});
+
+test("queue actions preserve the captured linked prompt for later revision checks", async () => {
+  const prompt = "Check [#RP-6](pst://extension-resource/session/created?extensionId=pstdio&projectId=project)";
+  const queue = [
+    { id: "slot", prompt, revision: "saved" },
+    { id: "next", prompt, revision: "other" },
+  ];
+  const [a, b] = projectQueuedFollowUps(queue, [], "project");
+  const calls: unknown[] = [];
+  const gestures = queuedChatGestures(
+    queue,
+    async (op, item, extra) => {
+      calls.push([op, item, extra?.target]);
+    },
+    () => {},
+  );
+  gestures.onQueuedFollowUpRemove!(a!.id, a);
+  gestures.onQueuedFollowUpMove!(a!.id, "down", 1, { source: a!, target: b!, items: [a!, b!], placement: "after" });
+  await Promise.resolve();
+  await gestures.onQueuedFollowUpCombine!(a!, b!);
+  await gestures.onQueuedFollowUpSteer!(b!);
+  expect(calls).toEqual([
+    ["remove", queue[0], undefined],
+    ["move", queue[0], queue[1]],
+    ["combine", queue[0], queue[1]],
+    ["steer", queue[1], undefined],
+  ]);
 });

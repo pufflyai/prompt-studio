@@ -1,30 +1,53 @@
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
+import { configureWorkbenchLocalization } from "@/workbench/public/localization";
 import { type DashboardLocalePreference, normalizeDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
 import resources from "./resources";
 
 const localeStorageKey = "pstdio.locale";
-let localePreference: DashboardLocalePreference = "system";
-try {
-  const saved = globalThis.localStorage?.getItem(localeStorageKey);
-  localePreference = normalizeDashboardLocalePreference(saved) ?? "system";
-} catch {
-  // Locale selection remains available for the lifetime of the dashboard when storage is disabled.
-}
+type LocaleStorage = Pick<Storage, "getItem" | "setItem">;
 
+const browserLocaleStorage = () => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+let localeStorage: LocaleStorage | undefined = browserLocaleStorage();
+const readLocalePreference = (storage: LocaleStorage | undefined): DashboardLocalePreference | undefined => {
+  try {
+    return normalizeDashboardLocalePreference(storage?.getItem(localeStorageKey));
+  } catch {
+    return undefined;
+  }
+};
+
+let localePreference = readLocalePreference(localeStorage) ?? "system";
 export const getDashboardLocalePreference = () => localePreference;
 
+const applyLocale = async (choice: DashboardLocalePreference) => {
+  localePreference = choice;
+  await i18n.changeLanguage(choice === "system" ? undefined : choice);
+};
+
+export const restoreDashboardLocalePreference = (storage: LocaleStorage | undefined = browserLocaleStorage()) => {
+  const saved = readLocalePreference(storage);
+  localeStorage = storage;
+  return applyLocale(saved ?? "system");
+};
+
 export const setDashboardLocalePreference = async (input: unknown) => {
-  const value = normalizeDashboardLocalePreference(input);
-  if (!value) throw new Error("Unsupported dashboard locale");
-  localePreference = value;
+  const choice = normalizeDashboardLocalePreference(input);
+  if (!choice) throw new Error("Unsupported dashboard locale");
   try {
-    globalThis.localStorage?.setItem(localeStorageKey, value);
+    localeStorage?.setItem(localeStorageKey, choice);
   } catch {
-    // Use the choice for the current dashboard.
+    // The selection still applies to this dashboard when storage is disabled.
   }
-  await i18n.changeLanguage(value === "system" ? undefined : value);
+  await applyLocale(choice);
 };
 
 i18n
@@ -33,18 +56,11 @@ i18n
   .init({
     resources,
     lng: localePreference === "system" ? undefined : localePreference,
-    fallbackLng: {
-      "zh-TW": ["zh-Hant"],
-      "zh-HK": ["zh-Hant"],
-      "zh-MO": ["zh-Hant"],
-      zh: ["zh-Hans"],
-      default: ["en"],
-    },
+    fallbackLng: "en",
     defaultNS: "common",
     fallbackNS: "common",
     debug: import.meta.env?.DEV ?? false,
-    supportedLngs: [...SUPPORTED_I18N_CODES, "zh", "zh-TW", "zh-HK", "zh-MO"],
-    nonExplicitSupportedLngs: true,
+    supportedLngs: [...SUPPORTED_I18N_CODES, "zh"],
     load: "all",
     interpolation: {
       escapeValue: false,
@@ -53,9 +69,23 @@ i18n
       useSuspense: false,
     },
     detection: {
-      order: ["navigator", "htmlTag"],
+      order: ["navigator"],
       caches: [],
+      convertDetectedLanguage: (locale: string) => normalizeDashboardLocalePreference(locale) ?? locale,
     },
   });
+
+configureWorkbenchLocalization(i18n);
+
+if (typeof window !== "undefined") {
+  const updateDocumentLanguage = () => {
+    document.documentElement.lang = i18n.resolvedLanguage ?? "en";
+  };
+  i18n.on("languageChanged", updateDocumentLanguage);
+  updateDocumentLanguage();
+  window.addEventListener("storage", (event) => {
+    if (event.key === localeStorageKey) void restoreDashboardLocalePreference(localeStorage);
+  });
+}
 
 export default i18n;

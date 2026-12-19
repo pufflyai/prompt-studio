@@ -8,6 +8,7 @@ import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { ResourceRef } from "../resources/resource-registry";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type ControlsRendererRegion = "main-right-menu" | "secondary" | "overlay";
 
@@ -26,6 +27,7 @@ export interface ControlsUpdateValueInput {
 }
 
 export interface ControlsApplyInput {
+  validateOnly?: boolean;
   values: ControlValueMap;
   resource?: ResourceRef;
 }
@@ -45,6 +47,7 @@ export interface ControlsRendererContribution {
   emptyTitle?: string;
   emptyDescription?: string;
   layout?: ControlsRendererLayout;
+  toolbarActions?: ViewToolbarAction[];
   defaultValues?: ControlValueMap;
 
   /** Load the control declarations + current values for the active resource. */
@@ -52,6 +55,8 @@ export interface ControlsRendererContribution {
     resource: ResourceRef | undefined,
     signal: AbortSignal,
     pageParams?: import("@pstdio/sdk/extensions").PageParams,
+    supportsCredentialFields?: boolean,
+    locale?: string,
   ): Promise<ControlsQueryResult> | ControlsQueryResult;
   /** Live-save a single control edit. Omit for explicit-apply or read-only panels. */
   updateValue?(input: ControlsUpdateValueInput): Promise<void> | void;

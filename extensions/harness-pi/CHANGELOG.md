@@ -1,5 +1,31 @@
 # harness-pi
 
+## 0.46.5
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.46.4
+
+_2026-12-14_
+
+### Patch Changes
+
+- efc4afa: Start the bundled Pi CLI when a compiled host cannot discover the installed package.
+
+## 0.46.3
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2269198: Update the bundled Pi CLI to 0.79.10.
+
 ## 0.46.2
 
 _2026-11-29_

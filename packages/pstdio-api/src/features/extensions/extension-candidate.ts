@@ -1,6 +1,9 @@
 import { dirname } from "node:path";
 import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { addDiagnostic } from "./extension-diagnostics";
+import { readAcceptedRevision } from "pstdio-extensions";
+import { matchingReleaseRevision } from "./accepted-webview-output";
+import { addDiagnostic, hasBlockingErrors } from "./extension-diagnostics";
+
 import { runExtensionPreparation } from "./extension-preparation";
 import { checkExtensionSource, loadExtensionSource } from "./extension-runtime";
 import { validateExtensionWebviews } from "./validate-extension-webviews";
@@ -15,10 +18,10 @@ export const checkCandidateSource = async (
     sourcePath,
     extensionApiMode,
   });
-  if (result.check.errorCount === 0 && result.loaded?.preparedRevision)
+  if (!hasBlockingErrors(result.check) && result.loaded?.preparedRevision)
     result.loaded = await loadExtensionSource(sourcePath, {
-      preparedRevision: result.loaded.preparedRevision,
       extensionApiMode,
+      preparedRevision: result.loaded.preparedRevision,
     });
   return result;
 };
@@ -27,10 +30,13 @@ export const validateCandidateInWorker = async (
   input: { sourcePath: string; extensionApiMode?: ExtensionApiMode },
   signal: AbortSignal,
 ) => {
+  const accepted = await readAcceptedRevision(input.sourcePath, input.extensionApiMode ?? legacyExtensionApi);
+  const preparedRevision = accepted ? await matchingReleaseRevision(input.sourcePath, accepted) : undefined;
   const result = await checkExtensionSource(input.sourcePath, dirname(input.sourcePath), {
-    extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+    preparedRevision,
+    extensionApiMode: input.extensionApiMode,
   });
-  if (result.loaded && result.check.errorCount === 0) {
+  if (!preparedRevision && result.loaded && !hasBlockingErrors(result.check)) {
     try {
       await validateExtensionWebviews(result.loaded, input.sourcePath, result.loaded.metadata.name, signal);
     } catch (error) {

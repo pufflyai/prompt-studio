@@ -1,0 +1,12 @@
+{
+  "themes.monokai.title": "Monokai",
+  "themes.monokai.description": "适用于 Prompt Studio 应用和编辑器的 Monokai 配色主题。",
+  "themes.solarizedLight.title": "Solarized 浅色",
+  "themes.solarizedLight.description": "适用于 Prompt Studio 的 Solarized 浅色主题。",
+  "themes.solarizedDark.title": "Solarized 深色",
+  "themes.solarizedDark.description": "适用于 Prompt Studio 的 Solarized 深色主题。",
+  "themes.dracula.title": "Dracula",
+  "themes.dracula.description": "适用于 Prompt Studio 应用和编辑器的 Dracula 配色主题。",
+  "fileIconThemes.seti.title": "Seti",
+  "fileIconThemes.seti.description": "随附字体的 Seti 风格文件图标主题。"
+}

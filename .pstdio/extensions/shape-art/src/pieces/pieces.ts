@@ -1,6 +1,6 @@
 import type { ArtifactMount } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { recipeSchema } from "../art/recipe";
+import { backgroundPresets, recipeSchema } from "../art/recipe";
 import { renderPiece as paint } from "../art/render";
 import { encodePng } from "./png";
 
@@ -37,4 +37,19 @@ export const renderPiece = async (files: ArtifactMount, id: string) => savePiece
 export const deletePiece = async (files: ArtifactMount, id: string) => {
   await files.delete(recipePath(id));
   if (await files.exists(imagePath(id))) await files.delete(imagePath(id));
+};
+
+/** Check both names before writing so an existing light piece blocks the whole export. */
+export const savePair = async (files: ArtifactMount, id: string, input: unknown) => {
+  if (id === "new") throw new Error("“new” is reserved for a blank piece. Choose a different pair name.");
+  const recipe = recipeSchema.parse(input);
+  const lightId = `${id}-light`;
+  for (const name of [id, lightId]) {
+    if ((await files.exists(recipePath(name))) || (await files.exists(imagePath(name)))) {
+      throw new Error(`“${name}” already exists. Choose a new file name for the pair.`);
+    }
+  }
+  const dark = await savePiece(files, id, { ...recipe, ...backgroundPresets.ink });
+  const light = await savePiece(files, lightId, { ...recipe, ...backgroundPresets.paper });
+  return { dark, light };
 };

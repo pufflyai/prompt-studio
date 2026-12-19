@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
@@ -11,12 +11,14 @@ import {
 } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
   rendererReadKey,
   type WorkbenchCore,
   type WorkbenchPanelInstance,
 } from "../../model";
+import { workbenchText } from "../../model/shared/localization";
 import { runUserAction } from "../../model/shared/run-user-action";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 import { SettingsPageContext, useSettingsChanges } from "../../shell/settings/settings-page-context";
@@ -26,10 +28,13 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { ControlsFooter, type ControlsFooterProps } from "./controls-footer";
+import { controlsExtras, credentialPlacement, retainCredentialLayout } from "./controls-extras";
+import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
+import { SettingsControlsReset } from "./settings-controls-reset";
+import { useSettingsCredentials } from "./use-settings-credentials";
 
-interface WorkbenchControlsViewProps {
+export interface WorkbenchControlsViewProps {
   workbench: WorkbenchCore;
   visible?: boolean;
   contribution: RegisteredControlsRendererContribution;
@@ -39,6 +44,7 @@ interface WorkbenchControlsViewProps {
 interface ControlsViewState {
   params: Param[];
   groups: InputGroup[];
+  actionBindings?: ControlsQueryResult["actionBindings"];
   values: ControlValueMap;
   readOnly: boolean;
   loading: boolean;
@@ -49,6 +55,8 @@ const controlsValues = (defaults: ControlValueMap | undefined, result: ControlsQ
   controlValuesSchema.parse(
     resolveParamEditorValues(result?.params ?? [], result?.groups ?? [], { ...defaults, ...result?.values }),
   );
+const isReadOnly = (state: ControlsViewState, contribution: RegisteredControlsRendererContribution) =>
+  state.readOnly || (!contribution.updateValue && !contribution.apply);
 const writeOptions = { refreshAfterHandlerFailure: true };
 const initialState: ControlsViewState = {
   params: [],
@@ -66,6 +74,28 @@ export const WorkbenchControlsView = (props: WorkbenchControlsViewProps) => {
   const { contribution, placement } = props;
   return <WorkbenchControlsForm key={JSON.stringify([contribution.id, resourceKey(placement.resource)])} {...props} />;
 };
+const saveError = (error: unknown, savedCredentials: boolean) => {
+  const detail = error instanceof Error ? error.message : String(error);
+  return savedCredentials ? workbenchText("credentialsSavedSettingsFailed", { detail }) : detail;
+};
+
+const showControlsFooter = (
+  state: ControlsViewState,
+  contribution: RegisteredControlsRendererContribution,
+  loaded: boolean,
+) => loaded && !state.loading && !state.readOnly && Boolean(contribution.apply || contribution.reset);
+
+const canShowCredentials = (contribution: RegisteredControlsRendererContribution, host: boolean) =>
+  Boolean(
+    host &&
+      contribution.queryScope?.projectId &&
+      contribution.queryScope?.extensionId &&
+      contribution.apply &&
+      !contribution.updateValue,
+  );
+
+const isDirty = (changed: ControlsViewState["changed"], credentials: boolean) =>
+  credentials || Object.keys(changed).length > 0;
 const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const { workbench, contribution, placement, renderParamField } = props;
   const resource = placement.resource;
@@ -79,11 +109,14 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const [state, setState] = useState<ControlsViewState>(initialState);
   const [pending, setPending] = useState(false);
   const changes = useRef(0);
+  const supportsCredentials = canShowCredentials(contribution, Boolean(settingsPage?.credentialFields));
+  const { i18n } = useWorkbenchTranslation();
+  const locale = settingsPage ? i18n.resolvedLanguage : undefined;
   const query = {
     sourceId: contribution.id,
     queryScope: contribution.queryScope,
     dependency: { resourceKey: resourceKey(resource), resourceId: resource?.id },
-    queryKey: JSON.stringify([contribution.id, resourceKey(resource), pageParams]),
+    queryKey: JSON.stringify([contribution.id, resourceKey(resource), pageParams, supportsCredentials]),
   };
   const read = useRendererRead({
     ...query,
@@ -91,13 +124,26 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
-    load: (signal) => contribution.executeQuery(resource, signal, pageParams),
+    load: async (signal) => ({
+      ...(await contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale)),
+      displayLocale: locale,
+    }),
     subscribe: contribution.subscribe,
   });
+  const lastLocale = useRef(read.acceptedValue ? read.acceptedValue.displayLocale : locale);
+  useEffect(() => {
+    if (lastLocale.current === locale) return;
+    lastLocale.current = locale;
+    void read.retry();
+  }, [locale, read.retry]);
   const row = { id: resource?.id ?? "controls", resource };
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;
+  const credentials = useSettingsCredentials(contribution, pending, state.readOnly, accepted?.credentialFields);
   const rowId = row.id;
+  const hasSettingsSave = Boolean(settingsPage && contribution.apply);
+  const dirty = isDirty(state.changed, credentials.dirty);
+  const editingSettings = hasSettingsSave && !contribution.updateValue && dirty;
   useEffect(() => {
     if (!accepted) {
       setState(initialState);
@@ -111,16 +157,27 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => ({
-      ...previous,
-      params: result.params ?? [],
-      groups: result.groups ?? [],
-      values: mergeControlDraft(previous.values, saved, previous.changed),
-      readOnly: Boolean(result.readOnly),
-      loading: false,
-    }));
+    setState((previous) => {
+      const readOnly = Boolean(result.readOnly);
+      // Changing parents would discard the host's uncontrolled password inputs.
+      const layout =
+        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result)
+          ? retainCredentialLayout(previous, result)
+          : result;
+      return {
+        ...previous,
+        params: layout.params ?? [],
+        groups: layout.groups ?? [],
+        actionBindings: result.actionBindings,
+        values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
+        readOnly,
+        loading: false,
+      };
+    });
   }, [
     accepted,
+    credentials.dirty,
+    editingSettings,
     contribution.defaultValues,
     contribution.id,
     mutations.pending,
@@ -128,12 +185,8 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     resource,
     rowId,
   ]);
-  const readOnly = state.readOnly || (!contribution.updateValue && !contribution.apply);
-  const showFooter =
-    Boolean(read.value) &&
-    !state.loading &&
-    !state.readOnly &&
-    (Boolean(contribution.apply) || Boolean(contribution.reset));
+  const readOnly = isReadOnly(state, contribution);
+  const showFooter = showControlsFooter(state, contribution, Boolean(read.value));
   const handleChange = (id: string, input: ParamValue) => {
     const value = controlValueSchema.parse(input);
     // The command runs outside the setState updater: React may invoke updaters
@@ -164,7 +217,11 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const submit = async (reset: boolean) => {
     setPending(true);
     setState((previous) => ({ ...previous, error: undefined }));
+    let savedCredentials = false;
     try {
+      const forgetOnly = !reset && credentials.removeOnly && !Object.keys(state.changed).length;
+      savedCredentials = await credentials.save(reset, { values: state.values, resource }, forgetOnly);
+      if (forgetOnly) return;
       await mutations.submit(
         { rowId, attributes: reset ? (contribution.defaultValues ?? {}) : state.values },
         async () => {
@@ -173,6 +230,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         },
         writeOptions,
       );
+      credentials.applied();
       const settled = reset
         ? workbench.views.reads.peek<ControlsQueryResult>(collectionReadIdentity(query))?.data
         : undefined;
@@ -186,48 +244,59 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         return { ...previous, changed, values };
       });
     } catch (error) {
-      setState((previous) => ({ ...previous, error: error instanceof Error ? error.message : String(error) }));
-      if (settingsPage) throw error;
+      const message = saveError(error, savedCredentials);
+      setState((previous) => ({ ...previous, error: message }));
+      if (settingsPage) throw new Error(message);
     } finally {
       setPending(false);
     }
   };
   useSettingsChanges(
-    settingsPage && contribution.apply
+    hasSettingsSave
       ? {
-          dirty: Object.keys(state.changed).length > 0,
+          dirty,
           saving: pending,
+          disabled: state.readOnly,
           onSave: () => submit(false),
-          onReset: () =>
+          onReset: () => {
+            credentials.reset();
             setState((previous) => ({
               ...previous,
               changed: {},
               error: undefined,
               values: controlsValues(contribution.defaultValues, read.acceptedValue),
-            })),
+            }));
+          },
         }
       : undefined,
   );
+  const closeError = () => setState((previous) => ({ ...previous, error: undefined }));
   const actionError = state.error ? (
-    <AlertMessage
-      compact
-      status="error"
-      title={state.error}
-      onClose={() => setState((previous) => ({ ...previous, error: undefined }))}
-    />
+    <AlertMessage compact status="error" title={state.error} onClose={closeError} />
   ) : null;
+  const actionsDisabled = dirty || pending || state.readOnly || state.loading;
+  const content = (
+    <ControlsContent
+      {...controlsExtras(props, credentials.fields, Boolean(settingsPage), actionsDisabled, state)}
+      state={read.value ? state : initialState}
+      contribution={contribution}
+      readOnly={readOnly || (Boolean(settingsPage) && pending)}
+      onChange={handleChange}
+      renderParamField={renderParamField}
+    />
+  );
   if (settingsPage)
     return (
       <Stack gap="md" position="relative">
         {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
-        <SettingsControlsReset contribution={contribution} pending={pending} submit={submit} error={actionError} />
-        <ControlsContent
-          state={read.value ? state : initialState}
+        <SettingsControlsReset
+          dirty={dirty}
           contribution={contribution}
-          readOnly={readOnly}
-          onChange={handleChange}
-          renderParamField={renderParamField}
+          pending={pending}
+          submit={submit}
+          error={actionError}
         />
+        {content}
       </Stack>
     );
   return (
@@ -235,15 +304,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
       {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
       <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
-        {read.value || read.loading ? (
-          <ControlsContent
-            state={read.value ? state : initialState}
-            contribution={contribution}
-            readOnly={readOnly}
-            onChange={handleChange}
-            renderParamField={renderParamField}
-          />
-        ) : null}
+        {read.value || read.loading ? content : null}
       </ScrollArea>
       <ControlsFooter
         visible={showFooter}
@@ -257,26 +318,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   );
 };
 
-const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode }) => {
-  if (!props.contribution.reset || props.contribution.apply) return null;
-  return (
-    <Flex gap="xs">
-      <Box position="relative" flex="1" minW="0">
-        {props.error && <ActionErrorSlot edge="top">{props.error}</ActionErrorSlot>}
-      </Box>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={props.pending}
-        onClick={() => void props.submit(true).catch(() => undefined)}
-      >
-        Reset to defaults
-      </Button>
-    </Flex>
-  );
-};
-
 interface ControlsContentProps {
+  extras?: ReactNode;
+  groupFooter: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -284,43 +328,42 @@ interface ControlsContentProps {
   renderParamField?: CommandParamFieldRenderer;
 }
 const ControlsContent = (props: ControlsContentProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
-  // Host-backed controls reuse command fields; the UI editor still owns group layout.
-  const hostParam = (param: Param): Param => {
-    if (param.type !== "harness") return param;
-    return {
-      id: param.id,
-      name: "",
-      type: "property",
-      value: (
-        <HarnessControl
-          param={param}
-          value={state.values[param.id] ?? param.defaultValue}
-          readOnly={readOnly}
-          renderParamField={renderParamField}
-          onChange={(value) => onChange(param.id, value)}
-        />
-      ),
-    };
-  };
   if (state.loading) return <SettingsContentSkeleton />;
   if (state.params.length || state.groups.length)
     return (
-      <ParamEditor
-        changeDelay={contribution.apply ? 0 : undefined}
-        fullWidth={!settingsPage}
-        params={state.params.map(hostParam)}
-        groups={state.groups.map((group) => ({ ...group, params: group.params.map(hostParam) }))}
-        defaultValues={state.values}
-        readOnly={readOnly}
-        onChange={onChange}
-      />
+      <>
+        <ParamEditor
+          changeDelay={contribution.apply ? 0 : undefined}
+          variant={settingsPage ? "settings" : "default"}
+          fullWidth={!settingsPage}
+          params={state.params}
+          groups={state.groups}
+          renderGroupFooter={props.groupFooter}
+          defaultValues={state.values}
+          readOnly={readOnly}
+          onChange={onChange}
+          renderHarnessControl={(param) => (
+            <HarnessControl
+              presentation={settingsPage ? "settings" : undefined}
+              param={param}
+              value={state.values[param.id] ?? param.defaultValue}
+              readOnly={readOnly}
+              renderParamField={renderParamField}
+              onChange={(value) => onChange(param.id, value)}
+            />
+          )}
+        />
+        {props.extras}
+      </>
     );
+  if (props.extras) return props.extras;
   return (
     <Box p="md">
       <Text textStyle="label/M/medium" color="fg">
-        {contribution.emptyTitle || "No controls"}
+        {contribution.emptyTitle || translate("noControls")}
       </Text>
       {contribution.emptyDescription ? (
         <Text textStyle="label/S/regular" color="fg.muted" mt="2xs">

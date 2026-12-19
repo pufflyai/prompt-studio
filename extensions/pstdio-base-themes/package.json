@@ -1,18 +1,19 @@
 {
   "name": "base-themes",
-  "version": "0.46.2",
+  "version": "0.46.4",
   "displayName": "Themes",
   "icon": "Palette",
   "description": "Bundled color themes (Monokai, Solarized, Dracula) and the Seti file icon theme.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "files": [
+    "l10n",
     "extension.ts",
     "themes",
     "icons"
   ],
   "engines": {
-    "pstdio": "^0.5.0 || ^0.6.0"
+    "pstdio": "^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "private": true,
   "type": "module",

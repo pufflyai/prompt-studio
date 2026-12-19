@@ -31,7 +31,6 @@ test("native reply fork dispatches the selected completed message ID to its prov
     </WorkbenchThemeProvider>,
   );
   expect(panel.props.messages).toMatchObject([{ id: "reply", role: "assistant" }]);
-  expect(panel.props.onForkMessage).toBeFunction();
   expect(panel.props.forkDisabledReason).toBeUndefined();
   await panel.props.onForkMessage!("reply");
   expect(actions).toEqual([{ type: "fork", messageId: "reply" }]);

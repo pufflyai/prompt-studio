@@ -1,17 +1,37 @@
 import { expect, test } from "bun:test";
-import { l10n } from "@pstdio/sdk/extensions";
+import { l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { resolveParams } from "./commands";
 
-test("the shared Go layer uses the same destination as the Channels navigation item", () => {
-  const page = extension.navigationItems?.find((item) => item.id === "channels");
-  expect(page?.action.kind).toBe("page");
-  expect(extension.keybindings?.find((item) => item.id === "go-channels")).toMatchObject({
-    layer: "go",
-    key: "C",
-    sticky: true,
-    action: page?.action,
+test("Channels has one project settings form with Slack setup actions and no standalone admin page", () => {
+  expect(extension.settingsPanels).toHaveLength(1);
+  const panel = extension.settingsPanels?.[0];
+  expect(panel?.slot).toEqual(workbenchSlots.projectSettings);
+  const view = extension.views?.find((view) => view.id === panel?.view.id);
+  expect(view?.body.kind).toBe("controls");
+  expect(extension).not.toHaveProperty("navigationItems");
+  expect(extension).not.toHaveProperty("pages");
+  expect(extension.commands?.some((command) => command.id === "open-tools")).toBe(false);
+  expect(extension.settingsSections).toMatchObject([{ id: "channels", submenuIcon: "MessagesSquare", order: 50 }]);
+  expect(panel?.section?.id).toBe("channels");
+  expect(view?.title).toBe("Slack");
+  expect(view?.icon).toBe("Slack");
+  expect(view?.body).toMatchObject({
+    refreshEvents: expect.arrayContaining([
+      expect.objectContaining({ extensionId: "pstdio.agents", id: "changed" }),
+      expect.objectContaining({ extensionId: "pstdio.channels", id: "changed" }),
+    ]),
+    toolbarActions: [
+      { id: "add-source", input: { target: { metadata: { confirmOnSubmit: true } } }, submitLabel: expect.any(String) },
+      {
+        id: "edit-source",
+        input: { target: { metadata: { confirmOnSubmit: true } } },
+        submitLabel: expect.any(String),
+      },
+      { id: "remove-source" },
+    ],
   });
+  expect(JSON.stringify(view?.body)).not.toContain("secondary");
 });
 
 test("delivery resolution keeps its stable values and has translated French choices", async () => {
@@ -33,4 +53,11 @@ test("delivery resolution keeps its stable values and has translated French choi
     "deliveries.confirm": "Confirmer le message dans Slack",
     "deliveries.abandon": "Abandonner cet envoi",
   });
+});
+
+test("owner administration is searchable outside Slack settings", () => {
+  for (const id of ["deliveries-resolve", "edit-destination"]) {
+    const command = extension.commands?.find((command) => command.id === id);
+    expect(command).toMatchObject({ requiresOwnerConfirmation: true, palette: [{ group: "Slack" }] });
+  }
 });

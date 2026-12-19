@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
-import { createSerializedPromptState } from "../utils/editor-state";
+import { createSerializedPromptState, skillOffsets } from "../utils/editor-state";
 import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
+import type { ChatInputDraftSource } from "./chat-panel-composer";
 import type { QueuedFollowUp } from "./message-types";
 import { type QueuedEditIdentity, reconcileQueuedEditIdentities } from "./queued-follow-up-edit-identity";
 
 export interface QueuedFollowUpComposerInput {
   queuedFollowUps: QueuedFollowUp[];
   defaultValue: string;
+  draftSource?: ChatInputDraftSource;
+  canSubmitDraft?: (text: string) => boolean;
   unsavedEditKeys?: string[];
   onChange?: (text: string) => void;
   onSubmit?: (
@@ -24,10 +27,50 @@ export interface QueuedFollowUpComposerInput {
   onDiscard?: (itemId: string) => void;
 }
 
+const subscribeToStaticDraft = () => () => {};
+
+const saveDraft = (
+  draft: RefObject<{ text: string; state?: string }>,
+  source: ChatInputDraftSource | undefined,
+  text: string,
+  state: string,
+) => {
+  draft.current = { text, state };
+  source?.setSkillOffsets?.(text, skillOffsets(state));
+};
+
+const useComposerDraft = (input: QueuedFollowUpComposerInput, editing: boolean) => {
+  const { draftSource, defaultValue, canSubmitDraft } = input;
+  const subscribe = draftSource?.subscribe ?? subscribeToStaticDraft;
+  const read = draftSource?.getSnapshot ?? (() => defaultValue);
+  const draft = useRef<{ text: string; state?: string }>({ text: read() });
+  // An echo from the live draft already matches Lexical. Only an external replacement, the saved
+  // draft preview during a queue edit, or a change in submission eligibility affects the composer.
+  const readReplacement = () => {
+    const value = read();
+    return !editing && draftSource && value === draft.current.text ? null : value;
+  };
+  const readEligibility = () => canSubmitDraft?.(read()) !== false;
+  const replacement = useSyncExternalStore(subscribe, readReplacement, readReplacement);
+  const canSubmit = useSyncExternalStore(
+    canSubmitDraft ? subscribe : subscribeToStaticDraft,
+    readEligibility,
+    readEligibility,
+  );
+  const text = replacement ?? draft.current.text;
+  const saved = draft.current.text === text ? draft.current.state : undefined;
+  const offsets = !saved && draftSource?.getSkillOffsets?.(text);
+  const state = offsets ? createSerializedPromptState(text, offsets) : saved;
+  useLayoutEffect(() => {
+    if (draft.current.text !== text) draft.current = { text };
+  }, [text]);
+  return { draft, text, state, canSubmit, replacement };
+};
+
 export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) => {
   const {
     queuedFollowUps,
-    defaultValue,
+    draftSource,
     unsavedEditKeys,
     onChange,
     onSubmit,
@@ -48,10 +91,17 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   ) {
     setIdentities(reconcileQueuedEditIdentities(queuedFollowUps, identities));
   }
-  const [edits, setEdits] = useState<Record<string, { text: string; state: string }>>({});
-  const [draftState, setDraftState] = useState<{ text: string; state: string } | null>(null);
+  const edits = useRef<Record<string, { text: string; state: string }>>({});
+  const [, refreshDirtyItems] = useReducer((version: number) => version + 1, 0);
+  const {
+    draft,
+    text: defaultValue,
+    state: savedDraftState,
+    canSubmit,
+    replacement,
+  } = useComposerDraft(input, Boolean(editing));
   const [focusSignal, setFocusSignal] = useState(0);
-  const [selections, setSelections] = useState<Record<string, PromptSelectionSnapshot>>({});
+  const selections = useRef<Record<string, PromptSelectionSnapshot>>({});
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const [recoveredEdit, setRecoveredEdit] = useState<string | null>(null);
@@ -63,9 +113,8 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const stale = Boolean(
     editingItem && savedItem && editingItem.revision && editingItem.revision !== savedItem.revision,
   );
-  const inputValue = editingItem && editKey ? (edits[editKey]?.text ?? editingItem.prompt) : defaultValue;
-  const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
-  const editorState = editKey ? edits[editKey]?.state : savedDraftState;
+  const inputValue = editingItem && editKey ? (edits.current[editKey]?.text ?? editingItem.prompt) : defaultValue;
+  const editorState = editKey ? edits.current[editKey]?.state : savedDraftState;
   const select = (entry: QueuedEditIdentity | null, retainCurrent = true) => {
     if (retainCurrent && editing && entry?.key !== editing.key) {
       // Files can finish uploading after the user switches to another queue item.
@@ -86,17 +135,11 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     if (!canRestoreDraft || !onChange || defaultValue.trim() || queuedFollowUps.length) return;
     // The host moves settings and files before the editor gives the draft its text.
     onRestoreDraft?.(editingItem.id);
-    setDraftState({ text: inputValue, state: editorState ?? createSerializedPromptState(inputValue) });
-    setSelections((current) => {
-      const { [editKey]: selection, ...others } = current;
-      return { ...others, draft: selection };
-    });
+    saveDraft(draft, draftSource, inputValue, editorState ?? createSerializedPromptState(inputValue));
+    selections.current.draft = selections.current[editKey];
+    delete selections.current[editKey];
     onChange(inputValue);
-    setEdits((current) => {
-      const next = { ...current };
-      delete next[editKey];
-      return next;
-    });
+    delete edits.current[editKey];
     setRetainedEdits((current) => {
       const { [editKey]: _restored, ...others } = current;
       return others;
@@ -107,6 +150,8 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     setFocusSignal((signal) => signal + 1);
     setNotice("This request was sent. Your edit moved to the draft.");
   }, [
+    draft,
+    draftSource,
     editingItem,
     editKey,
     savedItem,
@@ -122,34 +167,34 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     onChange,
     onSelect,
   ]);
+  const saveEdit = (key: string, text: string, state: string) => {
+    const previous = edits.current[key];
+    edits.current[key] = { text, state };
+    // Only the transition into or out of an unsaved edit changes the queue controls.
+    if (!savedItem) return;
+    const wasDirty = previous !== undefined && previous.text !== savedItem.prompt;
+    if (wasDirty !== (text !== savedItem.prompt)) refreshDirtyItems();
+  };
   const change = (text: string) => {
     if (!editKey) {
-      if (text !== defaultValue) setNotice(null);
+      if (notice && text !== defaultValue) setNotice(null);
+      if (draft.current.text !== text) draft.current = { text };
       onChange?.(text);
       return;
     }
-    setEdits((current) => ({ ...current, [editKey]: { text, state: createSerializedPromptState(text) } }));
+    if (edits.current[editKey]?.text !== text) saveEdit(editKey, text, createSerializedPromptState(text));
   };
   const changeState = (text: string, state: string) => {
-    if (!editKey) {
-      setDraftState({ text, state });
-      return;
-    }
-    setEdits((current) => ({ ...current, [editKey]: { text, state } }));
+    if (!editKey) return saveDraft(draft, draftSource, text, state);
+    saveEdit(editKey, text, state);
   };
   const clearEdit = (key: string) => {
     setRetainedEdits((current) => {
       const { [key]: _discarded, ...others } = current;
       return others;
     });
-    setEdits((current) => {
-      const { [key]: _discarded, ...others } = current;
-      return others;
-    });
-    setSelections((current) => {
-      const { [key]: _discarded, ...others } = current;
-      return others;
-    });
+    delete edits.current[key];
+    delete selections.current[key];
   };
   const discard = () => {
     if (editingItem && editKey) {
@@ -179,9 +224,12 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   };
   const selectionKey = editKey ?? "draft";
   return {
-    initialSelection: selections[selectionKey],
-    changeSelection: (selection: PromptSelectionSnapshot) =>
-      setSelections((current) => ({ ...current, [selectionKey]: selection })),
+    replaceDraft: Boolean(input.draftSource && !editing && replacement !== null),
+    canSubmit,
+    initialSelection: selections.current[selectionKey],
+    changeSelection: (selection: PromptSelectionSnapshot) => {
+      selections.current[selectionKey] = selection;
+    },
     draftValue: defaultValue,
     change,
     changeState,
@@ -200,10 +248,10 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
       .filter(
         ({ key, detached }) =>
           key !== editKey &&
-          (detached || edits[key] || unsavedEditKeys?.includes(key)) &&
+          (detached || edits.current[key] || unsavedEditKeys?.includes(key)) &&
           !identities.some((entry) => entry.key === key),
       )
-      .map(({ key, item }) => ({ key, text: edits[key]?.text ?? item.prompt })),
+      .map(({ key, item }) => ({ key, text: edits.current[key]?.text ?? item.prompt })),
     resumeEdit: (key: string) => {
       const entry = retainedEdits[key];
       if (!updating && entry) select(entry);
@@ -223,7 +271,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     stale,
     dirtyItemIds: identities
       .filter(({ item, key }) => {
-        const edit = edits[key];
+        const edit = edits.current[key];
         return (edit && edit.text !== item.prompt) || unsavedEditKeys?.includes(key);
       })
       .map(({ item }) => item.id),

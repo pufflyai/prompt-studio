@@ -5,6 +5,7 @@ import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { useUiScope } from "@/utils/ui-scope";
 import { ActionErrorSlot } from "../primitives/action-error-slot";
 import { AlertMessage } from "../primitives/alert";
+import { Tooltip } from "../primitives/tooltip";
 import { type FolderPickerDrive, FolderPickerDriveMenu } from "./folder-picker-drive-menu";
 import { FolderPickerList } from "./folder-picker-list";
 
@@ -26,6 +27,12 @@ export interface FolderPickerProps {
   onSelect: () => void;
   onNavigate: (path: string) => void;
   onCreateFolder: (name: string) => Promise<void>;
+  /** Defaults to "Open project folder". */
+  title?: string;
+  /** Defaults to "Open folder". */
+  selectLabel?: string;
+  /** A second way to use the current folder, shown as an outline button before the main one. */
+  alternateSelect?: { label: string; tooltip?: string; onSelect: () => void };
 }
 
 export const FolderPicker = (props: FolderPickerProps) => {
@@ -42,6 +49,9 @@ export const FolderPicker = (props: FolderPickerProps) => {
     onSelect,
     onNavigate,
     onCreateFolder,
+    title = "Open project folder",
+    selectLabel = "Open folder",
+    alternateSelect,
   } = props;
   const surfaceActive = useUiScope()?.active ?? true;
   const styles = useSlotRecipe({ key: "folderPicker" })({});
@@ -95,7 +105,7 @@ export const FolderPicker = (props: FolderPickerProps) => {
   return (
     <>
       <Dialog.Header css={styles.header}>
-        <Dialog.Title>Open project folder</Dialog.Title>
+        <Dialog.Title>{title}</Dialog.Title>
       </Dialog.Header>
       <Dialog.Body position="relative" css={styles.body} aria-keyshortcuts="Meta+Shift+. Control+Shift+.">
         <Box css={styles.navigation}>
@@ -201,6 +211,18 @@ export const FolderPicker = (props: FolderPickerProps) => {
         <Button size="sm" variant="outline" onClick={onClose} disabled={isLoading || isOpening || saving}>
           Cancel
         </Button>
+        {!creating && alternateSelect && (
+          <Tooltip content={alternateSelect.tooltip} disabled={!alternateSelect.tooltip}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={alternateSelect.onSelect}
+              disabled={selectionDisabled || !currentPath || isUnavailable || isLoading || saving || isOpening}
+            >
+              {alternateSelect.label}
+            </Button>
+          </Tooltip>
+        )}
         {!creating && (
           <Button
             size="sm"
@@ -209,7 +231,7 @@ export const FolderPicker = (props: FolderPickerProps) => {
             loading={isOpening}
             disabled={selectionDisabled || !currentPath || isUnavailable || isLoading || saving}
           >
-            Open folder
+            {selectLabel}
           </Button>
         )}
       </Dialog.Footer>

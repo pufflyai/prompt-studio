@@ -3,7 +3,6 @@ import type {
   CommandInvocation,
   CommandOutcome,
   CommandSource,
-  ExtensionAccountApi,
   ExtensionConnectionsApi,
   ExtensionEventsApi,
   ExtensionLoggerApi,
@@ -12,6 +11,7 @@ import type {
   NavigationTarget,
   Struct,
 } from "@pstdio/sdk/extensions";
+import { contractRefId } from "@pstdio/sdk/extensions";
 import { qualifyNavigationTarget, queryChangeEnvelopeSchema } from "pstdio-api-contracts";
 import {
   canonicalExtensionId,
@@ -25,6 +25,7 @@ import { canonicalNavigationOwners } from "../canonical-navigation-owners";
 import { boundedQueryAutomation, boundedQueryStorage, rejectUnboundedCollectionRead } from "./collection-query";
 import { createCommandRejection } from "./command-rejection";
 import { type EventDispatcher, refId } from "./dispatch";
+import { anonymousInvocation } from "./environment";
 import { markHostContext, markNavigationScoped } from "./host-context";
 import type { NavigationScope } from "./navigation-scope";
 import type { InvocationScope } from "./scope";
@@ -35,6 +36,7 @@ import type {
   InternalExecuteInput,
   RecordsCommandRunnerEnvironment,
 } from "./types";
+import { unavailableAccount } from "./unavailable-account";
 
 export interface ContextFactory {
   buildExtensionContext(
@@ -75,6 +77,7 @@ interface NestedExecuteOrigin {
   collectionQuery?: InvocationScope["collectionQuery"];
   navigationScope?: NavigationScope;
   depth: number;
+  hasInvocationSubject: boolean;
   extensionId: string;
   projectId: string;
   workspaceDir?: string;
@@ -95,28 +98,6 @@ const unavailableConnections: ExtensionConnectionsApi = {
   stream: async function* () {
     yield await Promise.reject(new Error("Extension connections are not available in this host."));
   },
-};
-
-const unavailableAccountCall = (): never => {
-  throw new Error("The Cloud account is not available in this host.");
-};
-const unavailableAccount: ExtensionAccountApi = {
-  status: unavailableAccountCall,
-  createTeam: unavailableAccountCall,
-  readTeamMembership: unavailableAccountCall,
-  writeTeamMembership: unavailableAccountCall,
-  login: unavailableAccountCall,
-  loginStatus: unavailableAccountCall,
-  cancelLogin: unavailableAccountCall,
-  logout: unavailableAccountCall,
-  devices: unavailableAccountCall,
-  renameDevice: unavailableAccountCall,
-  removeDevice: unavailableAccountCall,
-  projectSyncStatus: unavailableAccountCall,
-  retryProjectSyncSource: unavailableAccountCall,
-  syncProject: unavailableAccountCall,
-  stopProjectSync: unavailableAccountCall,
-  resolveReturnedChanges: unavailableAccountCall,
 };
 
 const unavailableViews = (): never => {
@@ -153,11 +134,31 @@ const buildEventsApi = (
     ),
 });
 
+// Reads the same project snapshot that `execute` runs against, so only enabled extensions appear.
+const discoverImplementations =
+  (runtime: ExtensionRuntime): CommandHelpersApi["discover"] =>
+  async (contract) => {
+    const contractId = contractRefId(contract);
+    const names = new Map(runtime.extensions.map((extension) => [extension.id, extension.displayName]));
+    return runtime.commands
+      .filter((command) => command.implements?.includes(contractId))
+      .sort((a, b) => a.extensionId.localeCompare(b.extensionId) || a.localId.localeCompare(b.localId))
+      .map((command) => ({
+        command: { extensionId: command.extensionId, kind: "command" as const, id: command.localId },
+        extensionId: command.extensionId,
+        extensionName: names.get(command.extensionId) ?? command.name,
+        title: command.title,
+        ...(command.description === undefined ? {} : { description: command.description }),
+      }));
+  };
+
 const buildCommandsApi = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   origin: NestedExecuteOrigin,
+  runtime: ExtensionRuntime,
 ): CommandHelpersApi => ({
   execute: createExecute(origin),
+  discover: discoverImplementations(runtime),
   continue: () => ({ type: "continue" }),
   patchParams: (params) => ({ type: "patchParams", params }),
   replaceParams: (params) => ({ type: "replaceParams", params }),
@@ -211,6 +212,7 @@ export const createExecuteBuilder = (runRef: {
       signal: origin.signal,
       navigationScope: origin.navigationScope,
       depth: origin.depth + 1,
+      withoutInvocationSubject: !origin.hasInvocationSubject,
     });
     return outcome as CommandOutcome<never>;
   };
@@ -222,7 +224,14 @@ export const createContextFactory = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   runtime: ExtensionRuntime,
 ): ContextFactory => ({
-  buildExtensionContext(env, ids, depth, scope, navigationScope, authority) {
+  buildExtensionContext(
+    env,
+    ids,
+    depth,
+    scope,
+    navigationScope,
+    authority = anonymousInvocation(env.invocationAuthority),
+  ) {
     const mode = env.extensionApiMode ?? legacyExtensionApi;
     const source = runtime.extensions.find((source) => source.id === canonicalExtensionId(ids.extensionId));
     if (source?.extensionApiMode && source.extensionApiMode.apiVersion !== mode.apiVersion)
@@ -234,6 +243,7 @@ export const createContextFactory = (
       collectionQuery: scope?.collectionQuery,
       navigationScope,
       depth,
+      hasInvocationSubject: Boolean(authority?.subject && authority.subject.kind !== "human"),
       extensionId: ids.extensionId,
       projectId: ids.projectId,
       workspaceDir: ids.workspaceDir,
@@ -269,8 +279,14 @@ export const createContextFactory = (
       workspaces: scope?.collectionQuery
         ? { ...hostApis.workspaces, list: rejectUnboundedCollectionRead }
         : hostApis.workspaces,
-      commands: buildCommandsApi(createExecute, origin),
+      commands: buildCommandsApi(createExecute, origin, runtime),
       events: buildEventsApi(dispatcher, ids, runtime),
+      notifications: env.notifications ?? {
+        desktop: async () => {
+          throw new Error("Desktop notifications unavailable");
+        },
+      },
+
       notify: env.notify,
       automation: scope?.collectionQuery ? boundedQueryAutomation(env.automation) : env.automation,
       process: hostApis.process,

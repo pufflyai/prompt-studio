@@ -10,6 +10,7 @@ import {
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { WorkbenchPanelRegion } from "../layout/layout-types";
+import type { MainAddNavigation } from "../navigation/navigation-registry";
 import { type ResourceRef, scopeWorkbenchResourceContextValues } from "../resources/resource-registry";
 
 export interface WorkbenchCommandExecutionError {
@@ -25,6 +26,8 @@ export interface WorkbenchCommandExecutionContext {
   slot?: SlotInvocationContext<Record<string, unknown>>;
   /** Called after a tracked write takes ownership of the submitted draft. */
   onAdmitted?(): void;
+  /** Exact registration approved by submitting a host-rendered Settings form. */
+  settingsSubmission?: { extensionId: string; registration: RegisteredCommand };
   removalVersion?: number;
   /** Host-owned guard retained while a command or its parameter dialog is pending. */
   isViewerCurrent?(): boolean;
@@ -32,6 +35,7 @@ export interface WorkbenchCommandExecutionContext {
   resource?: ResourceRef;
   signal?: AbortSignal;
   source?: "panel-add";
+  mainAdd?: MainAddNavigation;
   /** Panel chosen by the caller for newly created tabs. */
   region?: WorkbenchPanelRegion;
 }

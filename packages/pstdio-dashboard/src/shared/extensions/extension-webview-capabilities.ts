@@ -9,6 +9,7 @@ import {
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@/workbench/public/index";
 import { createAccountAdapter } from "./account-capability";
 import { createArtifactsReadAdapter } from "./artifact-read-capability";
+import { createCommandsDiscoverCapability } from "./commands-discover-capability";
 import { createExtensionFileCapabilities } from "./extension-file-capabilities";
 import { createHarnessReadCapability } from "./harness-read-capability";
 
@@ -47,7 +48,8 @@ export const createDashboardExtensionWebviewAdapters = (input: CreateDashboardEx
     executeCommand: workbenchAdapters?.executeCommand ?? input.base.executeCommand,
     performance: input.workbench ? getPerformanceDiagnosticsAdapter(input.workbench.settings) : undefined,
     harnesses: input.projectId ? { read: createHarnessReadCapability(input.projectId) } : undefined,
-    account: input.projectId ? createAccountAdapter(input.projectId) : undefined,
+    commandContracts: input.projectId ? { discover: createCommandsDiscoverCapability(input.projectId) } : undefined,
+    account: createAccountAdapter(input.projectId),
     files: owner ? createExtensionFileCapabilities(owner) : undefined,
     artifacts: owner ? { read: createArtifactsReadAdapter({ ...owner, webviewId: input.webviewId }) } : undefined,
   } satisfies ExtensionWebviewHostAdapters;

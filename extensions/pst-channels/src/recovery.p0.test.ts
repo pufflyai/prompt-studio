@@ -5,11 +5,14 @@ import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
+import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
+import { channelSettings } from "./settings";
 import {
   type Connection,
   channelIndexes,
   deliveryJournal,
   readConnection,
+  readDestination,
   stageDelivery,
   writeConnection,
 } from "./store";
@@ -37,18 +40,28 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
   error: null,
 });
 
-const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
-  await writeConnection(storage, (await readConnection(storage)).record, value);
+const setup = async (value?: Connection, previousRun = automationRun("terminal", "succeeded")) => {
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  if (value) await writeConnection(storage, (await readConnection(storage)).record, value);
+  const local = value ?? baseConnection;
   const runs: string[] = [];
   const ctx = makeCommandContext({
     storage,
     params: {},
     overrides: {
+      projectId: "test-project",
+      invocation: {
+        authority: {
+          version: 1,
+          projectId: "test-project",
+          deviceId: local.deviceId,
+          subject: { kind: "human", principalId: "owner" },
+        },
+      },
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        getCapacity: async () => ({ deviceId: value.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
-        list: async () => [{ id: value.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
+        getDevice: async () => ({ deviceId: local.deviceId, deviceName: "Local" }),
+        getDefault: async () => ({ id: local.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }),
       },
       automation: {
         async get(id) {
@@ -64,16 +77,164 @@ const setup = async (value: Connection, previousRun = automationRun("terminal", 
   return { ctx, storage, runs };
 };
 
+const renderer = { rendererId: channelSettings.id };
+
+test("Settings can disconnect on the assigned device while the folder is unavailable", async () => {
+  const { ctx, storage, runs } = await setup(baseConnection);
+  const getDefault = ctx.workspaces.getDefault;
+  ctx.workspaces.getDefault = async () => null;
+  const { values } = await channelSettings.body.query(ctx);
+  await channelSettings.body.onApply(ctx, { renderer, values: { ...values, enabled: false } });
+  ctx.workspaces.getDefault = getDefault;
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ desired: false, health: "stopped" });
+  expect(runs).toEqual([]);
+});
+
+test("connect once with credentials, then configure channels separately", async () => {
+  const { ctx, storage, runs } = await setup();
+  const form = channelSettings.body;
+  const initial = await form.query(ctx);
+  expect(initial.credentialFields).toBeUndefined();
+  const supported = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  expect(supported.actionBindings).toEqual([]);
+  expect(supported.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe("Slack bot token");
+  expect(supported.groups).toMatchObject([{ id: "connection", title: "Workspace", params: [] }]);
+  const values = { ...supported.values };
+  ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", appId: "A123" }),
+    stderr: "",
+  });
+  await form.onApply(ctx, { renderer, values, validateOnly: true });
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toBeUndefined();
+  await form.onApply(ctx, { renderer, values });
+  expect(runs).toEqual(["slack:1"]);
+  expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", desired: true });
+  const active = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  await expect(
+    form.onApply(ctx, { renderer, values: { ...active.values, enabled: false }, validateOnly: true }),
+  ).rejects.toThrow("Clear the token fields");
+  expect((await readDestination(storage, "default")).value).toBeUndefined();
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  expect(active.values).toMatchObject({ enabled: true });
+  expect(active.actionBindings).toEqual([]);
+  const queued = await readConnection(storage);
+  await writeConnection(storage, queued.record, { ...queued.value!, health: "verified" });
+  expect((await form.query(ctx)).actionBindings.map((item) => item.id)).toEqual(["add-source"]);
+  expect(active.groups?.[0]?.params.map((p) => p.id)).toEqual(["enabled"]);
+});
+
+test("older hosts explain how to supply missing credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Update Prompt Studio");
+});
+
+test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "verified" }, automationRun("terminal", "running"));
+  const host = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true });
+  expect(host.actionBindings).toEqual([]);
+  const legacy = await channelSettings.body.query(ctx);
+  expect(legacy.groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({
+      id: "defaultReplies",
+      type: "readOnly",
+      value: expect.stringContaining("Update Prompt Studio"),
+    }),
+  );
+  expect(host.groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({
+      id: "defaultReplies",
+      type: "readOnly",
+      value: expect.stringContaining("Socket Mode"),
+    }),
+  );
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Sending only");
+});
+
+test("invalid Slack credentials never start a connection", async () => {
+  const { ctx, storage, runs } = await setup();
+  ctx.process.run = async () => ({ exitCode: 1, stdout: "", stderr: "" });
+  const form = channelSettings.body;
+  const { values } = await form.query(ctx);
+  await expect(form.onApply(ctx, { renderer, values: { ...values } })).rejects.toThrow("verify Slack");
+  expect((await readConnection(storage)).value).toBeUndefined();
+  expect(runs).toEqual([]);
+});
+
+test("switching workspaces does not retarget previously saved destinations", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    inboundAppId: "A123",
+    desired: false,
+    health: "stopped",
+    runId: null,
+  });
+  await channelCommands.createDestination.run(ctx, { alias: "support", channelId: "C123" });
+  ctx.process.run = async () => ({ exitCode: 0, stdout: JSON.stringify({ teamId: "T456" }), stderr: "" });
+  const form = channelSettings.body;
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, enabled: true } });
+  expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
+  expect((await readConnection(storage)).value?.teamId).toBe("T456");
+  expect((await readDestination(storage, "support")).value?.teamId).toBe("T123");
+});
+
+test("discovering Slack cannot move a concurrently started connection to another workspace", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, enabled: true };
+  ctx.process.run = async () => {
+    await connectionCommands.start.run(ctx, {});
+    return { exitCode: 0, stdout: JSON.stringify({ teamId: "T234" }), stderr: "" };
+  };
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, teamId: "T123" });
+});
+
 test("an enabled connection with a finished offline worker starts a fresh generation", async () => {
   for (const command of [connectionCommands.start, connectionCommands.reconcile]) {
     const { ctx, storage, runs } = await setup(baseConnection);
     await command.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
     const state = (await readConnection(storage)).value;
-    expect(state).toMatchObject({ runId: "slack:2", generation: 2, health: "queued" });
+    expect(state).toMatchObject({ runId: "slack:2", generation: 2, deliveryGeneration: 1, health: "queued" });
     await connectionCommands.start.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
   }
+});
+
+test("a temporary account outage cannot switch Slack off or duplicate its worker", async () => {
+  const { ctx, storage, runs } = await setup(
+    { ...baseConnection, health: "verified" },
+    automationRun("terminal", "running"),
+  );
+  ctx.account.projectSyncStatus = async () => ({ state: "offline", offlineReady: false });
+  await connectionCommands.reconcile.run(ctx, {});
+  ctx.account.projectSyncStatus = async () => ({ state: "local", offlineReady: true });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "verified", runId: "terminal" });
+  expect(runs).toEqual([]);
+});
+
+test("Slack recovers on the assigned device even when sync status cannot load", async () => {
+  const { ctx, storage, runs } = await setup(baseConnection);
+  ctx.workspaces.list = async () => {
+    throw new Error("account history unavailable");
+  };
+  ctx.account.projectSyncStatus = async () => {
+    throw new Error("account unavailable");
+  };
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, deliveryGeneration: 1 });
+});
+
+test("an explicitly restarted connection retires the previous delivery generation", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  await connectionCommands.restart.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 2 });
 });
 
 test("reconciliation finishes an interrupted stop without starting a gateway", async () => {
@@ -132,7 +293,6 @@ test.each([
 test.each([
   "credential_unavailable",
   "wrong_workspace",
-  "workspace_unavailable",
 ] as const)("a completed %s supervisor stays stopped until explicitly started", async (health) => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health }, failedRun("handler_threw"));
   await connectionCommands.reconcile.run(ctx, {});
@@ -144,16 +304,20 @@ test.each([
 
 test("an interrupted generation cannot restart in a missing project workspace", async () => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health: "verified" }, failedRun("handler_threw"));
-  ctx.workspaces.list = async () => [];
+  const getDefault = ctx.workspaces.getDefault;
+  ctx.workspaces.getDefault = async () => null;
   await connectionCommands.reconcile.run(ctx, {});
   expect(runs).toEqual([]);
   expect((await readConnection(storage)).value).toMatchObject({ generation: 1, health: "workspace_unavailable" });
+  ctx.workspaces.getDefault = getDefault;
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
 });
 
 test("the supervisor records an invalid assigned workspace before trying to start a gateway", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
-  ctx.workspaces.list = async () => [];
+  ctx.workspaces.getDefault = async () => null;
   ctx.process.spawn = () => {
     throw new Error("Cannot start a gateway without an assigned workspace");
   };
@@ -161,40 +325,63 @@ test("the supervisor records an invalid assigned workspace before trying to star
   expect((await readConnection(storage)).value?.health).toBe("workspace_unavailable");
 });
 
-test("a running gateway belongs to the supervisor invocation and reports offline after cleanup", async () => {
-  const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
-  ctx.source = "automation";
-  const stopped = Promise.withResolvers<void>();
-  const exit = { code: 0, signal: null };
-  ctx.process.spawn = (input) => {
-    expect(input.lifetime).toBe("call");
-    return {
-      id: "fake-gateway",
-      started: Promise.resolve(),
-      exited: Promise.resolve(exit),
-      treeExited: stopped.promise,
-      async *events() {
-        yield {
-          type: "stdout",
-          data: encodeGatewayFrame({ version: 1, teamId: "T123", generation: 1, health: "verified" }),
-        };
-      },
-      async kill() {
-        expect((await readConnection(storage)).value?.health).toBe("verified");
-        stopped.resolve();
-      },
-      write: async () => {},
-      end: async () => {},
+for (const replacement of [null, { deviceId: "other" }, { workspaceId: "other" }, { runId: "new" }]) {
+  test(`an exiting gateway reports offline only for its own worker, replacement ${JSON.stringify(replacement)}`, async () => {
+    const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
+    ctx.source = "automation";
+    const stopped = Promise.withResolvers<void>();
+    const exit = { code: 0, signal: null };
+    ctx.process.spawn = (input) => {
+      expect(input.lifetime).toBe("call");
+      return {
+        id: "fake-gateway",
+        started: Promise.resolve(),
+        exited: Promise.resolve(exit),
+        treeExited: stopped.promise,
+        async *events() {
+          yield {
+            type: "stdout",
+            data: encodeGatewayFrame({ version: 1, teamId: "T123", generation: 1, health: "verified" }),
+          };
+        },
+        async kill() {
+          const { record, value } = await readConnection(storage);
+          expect(value?.health).toBe("verified");
+          if (replacement && value) await writeConnection(storage, record, { ...value, ...replacement });
+          stopped.resolve();
+        },
+        write: async () => {},
+        end: async () => {},
+      };
     };
-  };
-  await connectionCommands.supervise.run(ctx, { generation: 1 });
-  expect((await readConnection(storage)).value?.health).toBe("offline");
+    await connectionCommands.supervise.run(ctx, { generation: 1 });
+    expect((await readConnection(storage)).value?.health).toBe(replacement ? "verified" : "offline");
+  });
+}
+
+test("a synced copy cannot start a gateway for a different device’s workspace", async () => {
+  const { ctx, storage, runs } = await setup(baseConnection);
+  const workspace = await ctx.workspaces.getDefault();
+  ctx.workspaces.getDefault = async () => ({
+    ...workspace!,
+    device: { id: "other", name: "Other", ownerId: "owner" },
+  });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "workspace_unavailable" });
+});
+
+test("recovery after a folder outage queues a runnable worker even if enqueue was interrupted", async () => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health: "workspace_unavailable", runId: null });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "queued", runId: runs[0] });
+  expect(runs).toHaveLength(1);
 });
 
 test("a worker on another device cannot change the assigned connection", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
-  ctx.workspaces.getCapacity = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: 1 });
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
   ctx.process.spawn = () => {
     throw new Error("Cannot start the gateway on another device");
   };
@@ -220,7 +407,169 @@ test.each([
     end: async () => {},
   });
   await connectionCommands.supervise.run(ctx, { generation: 1 });
+  if (health === "workspace_unavailable") ctx.workspaces.getDefault = async () => null;
   await connectionCommands.reconcile.run(ctx, {});
   expect((await readConnection(storage)).value?.health).toBe(health);
   expect(runs).toEqual([]);
+});
+
+test("Settings uses the French bundle for connection status, controls and credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  const french = await Bun.file(new URL("../l10n/fr.json", import.meta.url)).json();
+  const form = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true, locale: "fr-CA" });
+  const group = form.groups?.[0];
+  expect(group?.description).toBeTruthy();
+  expect(group?.description).toBe(french["settings.credentialUnavailable"]);
+  expect(group?.params[0]?.name).toBe(french["settings.enabled"]);
+  expect(form.credentialFields).toBeUndefined();
+});
+
+test("Slack lists only active sources for the current installation", async () => {
+  const { ctx, storage } = await setup(
+    { ...baseConnection, inboundAppId: "A123", health: "verified" },
+    automationRun("terminal", "running"),
+  );
+  ctx.automation.cancel = async (id) => automationRun(id, "cancelled");
+  const form = channelSettings.body;
+  const binding = {
+    schema: 1 as const,
+    generation: 3,
+    teamId: "T123",
+    appId: "A123",
+    channelId: "C123",
+    workspaceId: baseConnection.workspaceId,
+    enabled: true,
+    senderIds: ["U123"],
+    agentTarget: { agentId: "project-agent", revision: "r1" },
+  };
+  await writeBinding(storage, { ...binding, appId: "A999" });
+  expect((await form.query(ctx)).groups).toHaveLength(1);
+  await writeBinding(storage, binding);
+  const result = await form.query(ctx);
+  expect(result.groups?.[1]).toMatchObject({ id: "C123", title: "C123", description: "Supervisor" });
+  expect(result.actionBindings.find((action) => action.id === "edit-source")?.params).toMatchObject({
+    allow: "U123",
+    target: "supervisor/project-agent",
+  });
+  await form.onApply(ctx, { renderer, values: { ...result.values, enabled: false } });
+  expect((await readBinding(storage, "C123")).value?.enabled).toBe(true);
+  expect((await form.query(ctx)).actionBindings.map((action) => action.id)).toEqual(["edit-source", "remove-source"]);
+});
+
+test("editing a named destination rejects an obsolete audience", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  await channelCommands.createDestination.run(ctx, { alias: "support", channelId: "C123" });
+  const [option] = await channelCommands.destinationAudience.run(ctx, { alias: "support" });
+  expect(option?.label).toBe("T123 / C123");
+  const change = { alias: "support", audience: option!.id, channelId: "C456" };
+  await channelCommands.editDestination.run(ctx, change);
+  await expect(channelCommands.editDestination.run(ctx, { ...change, channelId: "C789" })).rejects.toThrow("changed");
+  expect((await readDestination(storage, "support")).value?.channelId).toBe("C456");
+});
+
+test("Slack discovers a workspace and app only after saving, and hides credentials on connection", async () => {
+  const { ctx, storage } = await setup();
+  const form = channelSettings.body;
+  const query = { renderer, supportsCredentialFields: true };
+  const values = { ...(await form.query(ctx, query)).values };
+  let calls = 0;
+  ctx.process.run = async (input) => {
+    calls++;
+    expect(input.envFromHost).toEqual(["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"]);
+    expect(input.command.at(-1)).toBe("");
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({ teamId: "T123", appId: "A123", teamName: "Example", channelName: "alerts" }),
+      stderr: "",
+    };
+  };
+  await form.onApply(ctx, { renderer, values, validateOnly: true });
+  expect(calls).toBe(0);
+  expect((await readConnection(storage)).value).toBeUndefined();
+  await form.onApply(ctx, { renderer, values });
+  expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", inboundAppId: "A123", desired: true });
+  const connected = await form.query(ctx, query);
+  expect(connected.credentialFields).toBeUndefined();
+  expect(connected.groups?.[0]?.title).toBe("Example");
+  expect(JSON.stringify(connected.groups)).not.toMatch(/Socket Mode|Thread replies|App ID|route generation/);
+});
+test("reconnecting the same workspace with only the bot clears inbound setup", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    desired: false,
+    health: "stopped",
+    runId: null,
+    inboundAppId: "A123",
+  });
+  ctx.process.run = async () => ({ exitCode: 0, stdout: JSON.stringify({ teamId: "T123" }), stderr: "" });
+  const form = channelSettings.body;
+  const { values } = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  await form.onApply(ctx, { renderer, values: { ...values, channelId: "C123", enabled: true } });
+  expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
+});
+
+test("first-time Slack setup distinguishes bot verification, the default binding and Supervisor source", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "verified" }, automationRun("terminal", "running"));
+  const form = channelSettings.body;
+  const status = () => connectionCommands.status.run(ctx, {});
+  const update = async (change: Partial<Connection>) => {
+    const current = await readConnection(storage);
+    await writeConnection(storage, current.record, { ...current.value!, ...change });
+  };
+  expect(await status()).toMatchObject({ health: "verified", defaultReplies: "send_only", supervisorAlerts: "off" });
+  await update({ inboundAppId: "A123" });
+  expect(await status()).toMatchObject({ defaultReplies: "no_default", supervisorAlerts: "off" });
+  await channelCommands.createDestination.run(ctx, { alias: "default", channelId: "C123" });
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+  const replyField = async () =>
+    (await form.query(ctx)).groups?.[0]?.params.find((item) => item.id === "defaultReplies");
+  const before = await replyField();
+  expect(before).toMatchObject({ type: "readOnly" });
+  expect((await form.query(ctx)).groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "supervisorAlerts", type: "readOnly" }),
+  );
+  const binding = {
+    schema: 1 as const,
+    generation: 1,
+    workspaceId: baseConnection.workspaceId,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A456",
+    enabled: true,
+    senderIds: ["U123"],
+    harness: { harnessId: "test" },
+  };
+  await writeBinding(storage, binding);
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+  await writeBinding(storage, { ...binding, appId: "A123" });
+  expect(await status()).toMatchObject({ defaultReplies: "bound", supervisorAlerts: "off" });
+  expect(await replyField()).not.toEqual(before);
+  await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+});
+
+test("unreadable setup records leave the connection status and disconnect control available", async () => {
+  const { ctx, storage } = await setup(
+    { ...baseConnection, health: "verified", inboundAppId: "A123" },
+    automationRun("terminal", "running"),
+  );
+  const read = storage.records.read.bind(storage.records);
+  const failed = storage.records.id("destination/default");
+  storage.records.read = async (id) => {
+    if (id === failed) throw new Error("storage unavailable");
+    return read(id);
+  };
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
+    health: "verified",
+    defaultReplies: "unavailable",
+    supervisorAlerts: "unavailable",
+  });
+  const form = await channelSettings.body.query(ctx);
+  expect(form.groups?.[0]?.params).toContainEqual(expect.objectContaining({ id: "enabled", defaultValue: true }));
+  expect(form.groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "defaultReplies", value: expect.stringContaining("Cannot") }),
+  );
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
+  );
 });

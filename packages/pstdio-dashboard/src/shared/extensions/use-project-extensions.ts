@@ -1,10 +1,11 @@
-import type { CommandExecuteRequest, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
+import type { CommandExecuteRequest, ProjectExtensionInstance, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
 import { useEffect, useSyncExternalStore } from "react";
-import { addLocalExtensionFolder } from "./api";
 import { getAutomationPreferences } from "./automation-preferences";
+import { approvedInstall, type DirectReview } from "./direct-install";
+import { mergeExtensionInventory } from "./extension-inventory";
 import {
   type ExtensionSettingTarget,
   getExtensionSettingOperations,
@@ -12,7 +13,7 @@ import {
 } from "./extension-setting-operations";
 import { publishExtensionCommandEvent } from "./extension-webview-broadcast";
 import { getProjectExtensionQueries } from "./project-extension-queries";
-import { readDroppedFolder } from "./read-dropped-folder";
+
 import { trackExtensionSourceChange, useExtensionMutation } from "./use-extension-mutation";
 import { surfaceWebviewCommandOutcome } from "./webview-command-outcome";
 
@@ -26,8 +27,42 @@ const useCatalogQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
 };
 export const useProjectExtensionMetadata = (projectId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).metadata, Boolean(projectId));
-export const useProjectExtensions = (projectId: string | undefined) =>
-  useCatalogQuery(getProjectExtensionQueries(projectId).extensions, Boolean(projectId));
+export const useEnabledProjectExtension = (projectId: string | undefined, extensionId: string) => {
+  const inventory = useScopedQuery(getProjectExtensionQueries(projectId).installed, Boolean(projectId));
+  const extension = inventory.data?.extensions.find((item) => item.enabled && item.extensionId === extensionId);
+  return { inventory, extension };
+};
+const needsPolicy = ({ choiceRestriction, sourceRestriction }: ProjectExtensionInstance) =>
+  choiceRestriction === "policy-unavailable" || sourceRestriction === "policy-unavailable";
+
+export const useProjectExtensions = (
+  projectId: string | undefined,
+  purpose: "marketplace" | "webview" = "marketplace",
+) => {
+  const queries = getProjectExtensionQueries(projectId);
+  const completeQuery = queries.extensions;
+  const installedQuery = queries.installed;
+  const installed = useCatalogQuery(installedQuery, Boolean(projectId));
+  // Webviews need only installed rows unless a full read must populate missing team policy.
+  const loadCatalog = purpose === "marketplace" || installed.data?.extensions.some(needsPolicy);
+  const complete = useCatalogQuery(completeQuery, Boolean(projectId && loadCatalog));
+  const data = mergeExtensionInventory(installed.data, complete.data);
+  useEffect(() => {
+    if (!complete.data || complete.fetching || completeQuery.getSnapshot().error || installedQuery.isDisposed()) return;
+    const local = installedQuery.getSnapshot().data;
+    // The full read may have populated the policy cache after the installed read checked it.
+    if (!local || local.extensions.some(needsPolicy)) installedQuery.invalidate();
+  }, [complete.data, complete.fetching, completeQuery, installedQuery]);
+  return {
+    ...installed,
+    data,
+    isLoading: !data && installed.isLoading,
+    error: data === undefined ? installed.error : undefined,
+    marketplaceReady: !projectId || (complete.data !== undefined && !complete.data.marketplaceError),
+    marketplaceError: data?.marketplaceError ?? complete.error,
+    retryMarketplace: complete.refresh,
+  };
+};
 export const useExtensionContributions = (projectId: string | undefined, instanceId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).contributions(instanceId), Boolean(projectId && instanceId));
 export const useMarketplaceExtensionContributions = (projectId: string | undefined, installName: string | undefined) =>
@@ -61,17 +96,17 @@ export const useProjectExtensionSettings = (target: ExtensionSettingTarget) => {
 
 export const useInstallMarketplaceExtension = (projectId: string | undefined) =>
   useExtensionMutation(projectId, "install", {
-    run: ({ installName, force }: { installName: string; force?: boolean }, { api, projectId }) =>
-      api.extensions.install(projectId, { source: { kind: "catalog", name: installName }, force }),
+    run: ({ id, expectedTarget }: { id: string; expectedTarget?: string }, { api, projectId }) =>
+      api.extensions.install(projectId, {
+        source: { kind: "catalog", name: id },
+        expectedId: id,
+        ...(expectedTarget && { force: true, expectedTarget }),
+      }),
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
-export const useAddLocalExtensionFolder = (projectId: string | undefined) =>
-  useExtensionMutation(projectId, "add-folder", {
-    run: async ({ directory, force }: { directory: FileSystemDirectoryEntry; force: boolean }, target) => {
-      const folder = await readDroppedFolder(directory);
-      target.assertCurrent();
-      return addLocalExtensionFolder(target.projectId, { ...folder, force }, target.api);
-    },
+export const useDirectInstall = (projectId: string | undefined) =>
+  useExtensionMutation(projectId, "direct-install", {
+    run: (review: DirectReview, { api, projectId }) => api.extensions.install(projectId, approvedInstall(review)),
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
 export const useSetProjectExtensionEnabled = (projectId: string | undefined) =>

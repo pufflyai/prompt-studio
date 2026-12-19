@@ -1,27 +1,41 @@
-import { Box, Button, Grid, HStack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
+import { QuotaIcon } from "./components/quota-icon";
 import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
 import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
+
+/** The harness icon names the provider; the short name stands in when the host listed no icon. */
+const ProviderMark = ({ provider }: { provider: ProviderQuotas }) =>
+  provider.icon ? (
+    <Box as="span" display="inline-flex" flexShrink={0}>
+      <QuotaIcon name={provider.icon} size={12} />
+    </Box>
+  ) : (
+    <Text textStyle="mono/XS">{provider.short}</Text>
+  );
 
 const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   const { provider } = props;
   const t = useT();
   const { session, weekly } = headlineLimits(provider);
   const observedAt = Date.parse(provider.checkedAt);
-  if (provider.status !== "available") {
+  if (provider.status !== "available" || provider.limits.length === 0) {
     return (
-      <Text textStyle="mono/XS" color="fg.subtle" whiteSpace="nowrap">
-        {`${provider.short} –`}
-      </Text>
+      <HStack gap="2xs" whiteSpace="nowrap">
+        <ProviderMark provider={provider} />
+        <Text textStyle="mono/XS" color="fg.subtle">
+          –
+        </Text>
+      </HStack>
     );
   }
   if (!session && !weekly && provider.limits[0]) {
     const limit = provider.limits[0];
     return (
       <HStack gap="2xs" whiteSpace="nowrap">
-        <Text textStyle="mono/XS">{provider.short}</Text>
+        <ProviderMark provider={provider} />
         <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
           {formatPercent(limit)}
         </Text>
@@ -30,16 +44,22 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   }
   return (
     <HStack gap="2xs" whiteSpace="nowrap">
-      <Text textStyle="mono/XS">{provider.short}</Text>
-      <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
-        {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
-      </Text>
-      <Text textStyle="mono/XS" color="fg.subtle">
-        ·
-      </Text>
-      <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
-        {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
-      </Text>
+      <ProviderMark provider={provider} />
+      {session && (
+        <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
+          {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
+        </Text>
+      )}
+      {session && weekly && (
+        <Text textStyle="mono/XS" color="fg.subtle">
+          ·
+        </Text>
+      )}
+      {weekly && (
+        <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
+          {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
+        </Text>
+      )}
     </HStack>
   );
 };
@@ -89,17 +109,7 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
       aria-label={provider ? `${provider.label} · ${hint}` : hint}
       aria-busy={pending || undefined}
     >
-      <Grid position="relative" textStyle="mono/XS" whiteSpace="nowrap">
-        {/* Reserve the full reading and warning slot so the workbench never repositions adjacent items. */}
-        <HStack aria-hidden="true" gridArea="1 / 1" visibility="hidden" gap="xs">
-          <HStack gap="2xs">
-            <Box width="8ch" />
-            <Text>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</Text>
-            <Text>·</Text>
-            <Text>{t("meter.weekly", "wk {{percent}}", { percent: "100%" })}</Text>
-          </HStack>
-          <AlertTriangle size={12} />
-        </HStack>
+      <Box position="relative" textStyle="mono/XS" whiteSpace="nowrap">
         {outgoing && (
           <Box
             key={outgoing.id}
@@ -108,6 +118,7 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
             inset="0"
             display="flex"
             alignItems="center"
+            overflow="hidden"
             pointerEvents="none"
             animationName="fade-out"
             animationDuration="fast"
@@ -119,7 +130,6 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
         )}
         <Box
           key={`current:${provider?.id ?? ""}`}
-          gridArea="1 / 1"
           display="flex"
           alignItems="center"
           animationName={outgoing ? "fade-in" : undefined}
@@ -133,7 +143,7 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
         >
           <Readout provider={provider} pending={pending} />
         </Box>
-      </Grid>
+      </Box>
     </Button>
   );
 };

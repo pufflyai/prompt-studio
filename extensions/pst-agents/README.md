@@ -1,6 +1,6 @@
-# Persistent Agents
+# Supervisor
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive messages from saved Slack sources there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,27 +8,40 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select an installed agent and model. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. Manage [Slack sources](../pst-channels/README.md#use-supervisor) in Channels. **Memories** and **Routines** each have their own section.
 
-Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+**Activity** shows messages you send here, follow-ups in linked Supervisor sessions, and messages from Slack through Channels. Each message appears with its direct answer. Open a conversation in Sessions to see the full history, including progress and tool calls.
+
+In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
+
+Each new session starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. Agents load it through normal instruction discovery. A local `CLAUDE.md` imports the same file for Claude Code. The task is submitted verbatim, and the extension only writes inside its own folder.
+
+Use the switch below the Activity composer to turn Supervisor on or off. Existing agents default On.
+Off prevents new manual, scheduled and channel admissions without deleting settings,
+instructions, memory, run history or sessions. Accepted requests and
+reviews may finish and their receipts remain readable. Turn the Supervisor On to resume
+new work; missed routine times are skipped. The switch changes only operational
+state, preserving the saved configuration and document revisions.
+
+Each project can create one Supervisor. Earlier profiles and their data remain in storage. The UI opens the canonical Supervisor when it exists. In older projects it opens the first saved profile in name order and keeps the remaining profiles in storage.
 
 ## Commands
 
 Use the qualified namespace so the existing `pst agents` harness commands remain available.
 
 ```sh
-pst pstdio.agents create --name Architect --harness '{"harnessId":"pstdio.harness-codex.harness.codex"}' --identity 'Review changes for correctness and maintainability.'
+pst pstdio.agents create --harness '{"harnessId":"<supported-harness-id>"}' --identity 'Review changes for correctness and maintainability.'
 pst pstdio.agents list
 pst pstdio.agents show --agent-id <agent-id>
 pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'Summarize the current worktree changes.'
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Configuration keeps the saved workspace if you omit it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+Supervisor uses the default project folder. Saving Supervisor configuration moves a legacy profile to the default project folder. Read the profile for `configRevision` before using `configure`, or read the current instructions with `identity read` before using `identity update`.
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits. If another editor deleted an entry whose text you changed, choose whether to restore it with your draft or keep the deletion. Clearing an entry that was already deleted requires no further change.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It holds up to 128 entries of NFC-normalized Markdown, with no limit on the total length. A stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -61,15 +74,15 @@ Omit the cursor to start a new sweep. Older hosts have no collection result. If 
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the uniquely matching session when it appears. You can abandon a wake only when the saved receipt confirms that submission never began. Once submission may have reached the host, the run stays blocked until a matching session can be linked.
+Prompt Studio can lose the response after accepting a task. Open its Activity entry to recover the exact host receipt and session, including while Off. While a response remains uncertain, retrying the unchanged task in its existing composer keeps the same admission key. Do not send another task to bypass an unresolved receipt. A confirmed refusal includes its reason: repair the configuration, then explicitly send the preserved draft again with a fresh key.
+
+Earlier wakes without durable host receipts retain their legacy reconciliation flow. Only those legacy records use the commands below to link a uniquely matching session or abandon a wake proven never submitted.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>
 pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
-
-The first increment supports manual wakes and linked run history. Production automatic recovery depends on host session-submission receipts. Scheduled routines, learning, and external channel targets are later increments.
 
 ## Validation
 
@@ -78,3 +91,87 @@ bun run --cwd extensions/pst-agents test
 bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
+
+## Project checks every four hours
+
+New Supervisors check the project every four hours, starting at midnight UTC. By default, Supervisor delegates implementation and repairs to other agents. If nobody is available, it records the blocker and checks again later. It tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
+
+Each check keeps work moving without waiting to be asked. Supervisor starts ready tickets while session capacity is free. It picks up sessions that stopped with an open question, review findings, failing checks or an unowned draft PR. It merges what project rules or your standing authorization allow. It does not poll inside a run; it schedules a wake for results that arrive later. It holds only the pull requests, releases or tickets you name. When you give a standing rule, such as which PRs it may merge, it saves the rule to project memory. Each check also confirms that the previous update reached you.
+
+Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
+
+Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
+
+In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Supervisor checks that the project is local before submitting each batch of up to 99 occurrences. A batch already submitted can finish after sync starts. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
+
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
+
+## One-time wakes
+
+Supervisor can schedule a one-time follow-up from a running task. You can also schedule one through the CLI:
+
+```sh
+pst pstdio.agents wakes schedule --at '<ISO timestamp with time zone>' \
+  --key review-follow-up --prompt 'Check whether the review still needs a decision.'
+pst pstdio.agents wakes list
+pst pstdio.agents wakes retry --wake-id <wake-id>
+pst pstdio.agents wakes cancel --wake-id <wake-id>
+```
+
+Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. If scheduling reports that your host lacks support, update Prompt Studio before trying again. Cancel a wake using the `wakeId` shown by scheduling or by `wakes list`, before it starts a Supervisor task. After it starts, open its session to stop the active request.
+
+If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts. If the task was refused, resolve the reason and schedule a new wake with a new key. If a submission was interrupted and Prompt Studio cannot confirm its receipt, check Sessions for the original task. In Activity, open **Review task** and choose **Stop tracking this wake** when you have verified its outcome. This clears the unresolved wake without starting a second submission.
+
+## Routine sessions and schedules
+
+Each routine uses one session for up to eight runs, including the first. The ninth starts a new session. Replies to new Slack alerts on a matching Supervisor source continue that session, even after later runs start a new one. Several alert threads can share the same session. Changes to the routine, instructions, memory or agent configuration start a fresh session. Supervisor also starts fresh after a failed or cancelled run or if the previous session is unavailable. Skipped checks do not count.
+
+Use `--cadence every-four-hours` with `routines create` or `routines configure` for checks at 00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 UTC. Keep the saved time and time zone when editing an interval routine.
+
+Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
+
+Pause stops future scheduled tasks. Supervisor Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
+
+```sh
+pst pstdio.agents routines create --agent-id <agent> \
+  --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
+pst pstdio.agents routines list --agent-id <agent>
+pst pstdio.agents routines history --routine-id <routine>
+pst pstdio.agents routines delete --routine-id <routine> --expected-revision <revision>
+```
+
+Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
+An earlier unaccepted routine intent without a verifiable frozen routine revision is refused; the next eligible occurrence can run. Pausing or changing a routine before admission also refuses its pending intent.
+
+## Browse previous Supervisor sessions
+
+Ask Supervisor to find an earlier decision or pick up unfinished work. New sessions include instructions for looking up previous conversations, including Slack threads and archived sessions. Existing profiles keep their saved instructions.
+
+```sh
+pst sessions list --anchor-type persistent-agent --anchor-id project-agent --archived --json
+pst pstdio.agents recall --agent-id project-agent --query "release decision"
+```
+
+For an older profile, use its ID from `pst pstdio.agents list`.
+
+## Recall and release qualification
+
+`recall --agent-id <agent> --query <text>` searches bounded host-owned saved history,
+with optional `--created-from`, `--created-to`, and terminal `--outcome` filters.
+Each call resolves at most 50 associated sessions and scans at most 256 KiB of
+checkpoint bytes; output is at most 200 hits and 64 KiB of excerpt text. Original
+session/message IDs and source session links are retained. Continue with the same
+filters and returned `--cursor`. Restart after a stale cursor or host restart.
+
+Coverage is explicit for each selection. Remote/native-only or missing checkpoints
+are unavailable; oversized messages are omitted with partial coverage. Request IDs
+are included only when the historical source proves them. Supervisor keeps no transcript
+database or copy. Recall remains available while the agent is Off. This capability
+requires the separately released PS-1509 host/SDK prerequisite.
+
+This revision requires public extension API 0.6.6, G1 conditional submission admission,
+bounded saved-history reads, host-owned instruction snapshots and a supporting native harness.
+Candidate source checks do not qualify an older installed host. Publish the
+supporting host/SDK and pin a supporting public SDK dependency before releasing
+this extension. USER.md and cross-device/shared private knowledge remain gated.
+

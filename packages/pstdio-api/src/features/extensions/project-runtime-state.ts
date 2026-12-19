@@ -1,4 +1,8 @@
-import type { ProjectExtensionRuntimeSnapshot, RuntimeInvalidationReason } from "./project-extension-runtime-snapshot";
+import {
+  ExtensionRuntimeProjectMissingError,
+  type ProjectExtensionRuntimeSnapshot,
+  type RuntimeInvalidationReason,
+} from "./project-extension-runtime-snapshot";
 import { createProjectRuntimeExecutions } from "./project-runtime-execution";
 import type { RuntimeRecordAdmission } from "./project-runtime-record-source";
 
@@ -18,8 +22,10 @@ export type ProjectState = {
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
   loading: Promise<ProjectExtensionRuntimeSnapshot> | null;
+  loadStartedAt?: number;
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
   knownSourcePaths: Set<string>;
+  sampledHealth: Map<string, string | undefined>;
   loadCount: number;
   indexesUntrusted: boolean;
   lifetime: AbortController;
@@ -27,7 +33,7 @@ export type ProjectState = {
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
-const createProjectState = (): ProjectState => ({
+const createProjectState = (onDeferredReady: () => void): ProjectState => ({
   revision: 0,
   contributionRevision: 0,
   enablementRevision: 0,
@@ -40,11 +46,12 @@ const createProjectState = (): ProjectState => ({
   staleView: null,
   loading: null,
   knownSourcePaths: new Set(),
+  sampledHealth: new Map(),
   loadCount: 0,
   indexesUntrusted: false,
   lifetime: new AbortController(),
   recordModels: {},
-  executions: createProjectRuntimeExecutions(),
+  executions: createProjectRuntimeExecutions(onDeferredReady),
 });
 
 export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason) => {
@@ -52,16 +59,45 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
   // A webview build only refreshes later reads: the load in flight still serves the reads that
   // started before the build, and the next read loads again and rechecks the source.
   if (reason !== "webviews_built") state.contributionRevision += 1;
-  if (reason === "enablement_changed" || reason === "source_changed" || reason === "source_reloaded")
+  if (
+    reason === "project_deleted" ||
+    reason === "enablement_changed" ||
+    reason === "source_changed" ||
+    reason === "source_reloaded"
+  )
     state.enablementRevision += 1;
   state.staleView = null;
   state.dirtyReason = reason;
 };
 
-export const projectRuntimeState = (states: Map<string, ProjectState>, projectId: string) => {
+export const invalidateProjectRuntime = (
+  states: Map<string, ProjectState>,
+  projectId: string,
+  reason: RuntimeInvalidationReason,
+) => {
+  const state = states.get(projectId);
+  if (!state) return 0;
+  markDirty(state, reason);
+  if (reason === "project_deleted") {
+    // Drop the publication immediately. Admitted calls own their remaining leases.
+    state.lifetime.abort(new ExtensionRuntimeProjectMissingError(projectId));
+    state.current = null;
+    state.executions.replaceBackends();
+    states.delete(projectId);
+  }
+  return 1;
+};
+
+export const projectRuntimeState = (
+  states: Map<string, ProjectState>,
+  projectId: string,
+  onDeferredReady: () => void,
+) => {
   const existing = states.get(projectId);
   if (existing) return existing;
-  const created = createProjectState();
+  const created = createProjectState(() => {
+    if (states.get(projectId) === created && !readReadyRuntimeSnapshot(created)) onDeferredReady();
+  });
   states.set(projectId, created);
   return created;
 };

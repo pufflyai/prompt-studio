@@ -40,11 +40,11 @@ export type ExtensionsRouteDeps = Pick<
   | "settingsService"
   | "storagePositions"
   | "skillService"
+  | "localDevice"
   | "workspaceCapacityService"
   | "workspaceSessionService"
 > & {
   automationService: RouteDeps["automationService"];
-  sessionInstructionFiles?: RouteDeps["sessionInstructionFiles"];
   activityEventsService: RouteDeps["activityEventsService"];
   extensionAutomationPreferencesService: RouteDeps["extensionAutomationPreferencesService"];
   extensionFileService: RouteDeps["extensionFileService"];

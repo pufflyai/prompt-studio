@@ -8,6 +8,7 @@ import { loadExtensionPackage, readAcceptedRevision } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import type { AppBindings } from "../../types";
+import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 let app: OpenAPIHono<AppBindings>;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -16,6 +17,7 @@ let sourcePath: string;
 let projectId: string;
 let previousPstdioHome: string | undefined;
 let previousDefaultExtensions: string | undefined;
+let previousLogTargets: string | undefined;
 
 const writeExtension = (root: string, commandTitle: string, name = "lab") => {
   const extensionRoot = join(root, "extensions", name);
@@ -149,6 +151,9 @@ beforeEach(async () => {
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-runtime-catalog-integration-"));
   previousPstdioHome = process.env.PSTDIO_HOME;
   previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
+  previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
+  // Keep diagnostics in the test output without blocking worker shutdown on the shared log lock.
+  process.env.PSTDIO_LOG_TARGETS = "stdout";
   process.env.PSTDIO_HOME = join(tempRoot, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   handle = await createTestApp({
@@ -180,13 +185,77 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await handle.close();
-  if (previousPstdioHome === undefined) delete process.env.PSTDIO_HOME;
-  else process.env.PSTDIO_HOME = previousPstdioHome;
-  if (previousDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-  rmSync(tempRoot, { recursive: true, force: true });
+  try {
+    await handle.close();
+  } finally {
+    if (previousPstdioHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousPstdioHome;
+    if (previousDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
+    if (previousLogTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+    else process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
+
+test.each([
+  "release",
+  "revert",
+])("a long command defers new indexes and allows safe reads until %s", async (recovery) => {
+  const catalog = handle.deps.extensionRuntimeCatalog;
+  const read = () => catalog.get(projectId);
+  const original = await read();
+  const retries: string[] = [];
+  const unsubscribe = catalog.subscribeInvalidation(({ projectId: id, reason }) => {
+    if (id === projectId && reason === "runtime_refresh") retries.push(id);
+  });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const held = runWithRuntimeSnapshot(read, {}, async () => {
+    entered.resolve();
+    await release.promise;
+  });
+  await entered.promise;
+  const waitMs = async () =>
+    (await (await app.request("/diagnostics/performance")).json()).counters.extensionCatalogWaitMs;
+  try {
+    writeFileSync(
+      join(sourcePath, "extension.ts"),
+      `export default {
+        storageIndexes: [{ name: "titles", fields: { title: { path: ["title"], type: "string" } } }],
+      };`,
+    );
+    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+    const metadata = app.request(`/v1/projects/${projectId}/extensions/commands`);
+    const result = await Promise.race([metadata, Bun.sleep(6000).then(() => null)]);
+    expect(result?.status).toBe(200);
+    expect((await result!.json()).diagnostics).toContainEqual(
+      expect.objectContaining({ code: "extension_runtime_load_failed" }),
+    );
+    expect(await waitMs()).toBeGreaterThan(0);
+    expect((await read()).generation).toBe(original.generation);
+    expect(
+      (await createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.ping/execute`, {})).outcome
+        .ok,
+    ).toBe(true);
+    if (recovery === "revert") {
+      writeExtension(tempRoot, "Restored");
+      await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+      expect((await read()).stale).toBeNull();
+      expect(await waitMs()).toBe(0);
+    }
+  } finally {
+    retries.length = 0;
+    release.resolve();
+    await held;
+    unsubscribe();
+  }
+  expect(retries).toEqual(recovery === "release" ? [projectId] : []);
+  const updated = await read();
+  expect(updated.stale).toBeNull();
+  expect(updated.generation).toBeGreaterThan(original.generation);
+  expect(await waitMs()).toBe(0);
+}, 15000);
 
 describe("project extension runtime snapshot integration", () => {
   test("a held command can query its old index while a replacement is prepared", async () => {

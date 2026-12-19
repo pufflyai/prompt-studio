@@ -9,7 +9,7 @@
     "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "build": "bun build src/index.ts src/environment-access.ts src/server.ts --target bun --outdir dist && bun build scripts/account-feature.ts --target bun --outfile dist/account-feature.js",
+    "build": "bun build src/index.ts src/environment-access.ts src/server.ts src/workspace-server.ts --target bun --outdir dist && bun build scripts/account-feature.ts --target bun --outfile dist/account-feature.js",
     "account-feature": "bun scripts/account-feature.ts",
     "start": "bun ./dist/server.js",
     "typecheck": "bun check",
@@ -23,6 +23,7 @@
     "drizzle-orm": "^0.45.2",
     "jose": "^6.2.12",
     "pg": "^8.20.0",
+    "pstdio-logging": "workspace:*",
     "pstdio-service-telemetry": "workspace:*",
     "pstdio-sync-contracts": "workspace:*",
     "zod": "^4.3.6"

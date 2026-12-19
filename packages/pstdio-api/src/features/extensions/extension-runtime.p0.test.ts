@@ -5,12 +5,14 @@ import { join, resolve } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { dashboardExtensionHostCapabilities } from "pstdio-extensions";
+import { packExtensionSource } from "pstdio-extensions/distribution";
 import {
   checkExtensionSource,
   checkExtensionsRoot,
   hashExtensionSource,
   loadExtensionSource,
 } from "./extension-runtime";
+import { prepareRegistryPublication } from "./prepare-registry-publication";
 
 const makeExtension = () => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-extension-runtime-test-"));
@@ -271,4 +273,40 @@ describe("checkExtensionSource alpha.4", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+test("installed checks resolve companion lanes and reject unavailable or ambiguous targets", async () => {
+  const root = mkdtempSync(join(tmpdir(), "board-lane-check-"));
+  const add = (name: string, definition: string) => {
+    const folder = join(root, name);
+    mkdirSync(folder);
+    writePackage(folder, name);
+    writeFileSync(join(folder, "extension.ts"), `export default ${definition}`);
+  };
+  const companion = `{
+   commands:[{id:"lookup", title:"Lookup", ref:{kind:"command",id:"lookup"}, readOnly:true, run:async()=>({rows:[],nextCursor:null})}],
+   boardLanes:[{target:{extensionId:"pstdio.board",kind:"view",id:"tickets"},query:{kind:"command",id:"lookup"}}]
+ }`;
+  try {
+    add("tracks", companion);
+    expect((await checkExtensionsRoot(root)).diagnostics.some((d) => d.code === "invalid_board_lane")).toBe(true);
+    add(
+      "board",
+      `{ views:[{id:"tickets",ref:{kind:"view",id:"tickets"}, title:"Tickets",body:{kind:"kanban",query:async()=>({rows:[]})}}] }`,
+    );
+    const installed = await checkExtensionsRoot(root);
+    expect(installed.boardLanes?.map((l) => l.viewId)).toEqual(["pstdio.board.view.tickets"]);
+    add("epics", companion);
+    const conflict = await checkExtensionsRoot(root);
+    expect(conflict.boardLanes ?? []).toHaveLength(0);
+    expect(conflict.diagnostics.filter((d) => d.code === "invalid_board_lane" && d.severity === "error")).toHaveLength(
+      2,
+    );
+    const archive = join(root, "tracks.tgz");
+    await Bun.write(archive, (await packExtensionSource(join(root, "tracks"))).bytes);
+    await prepareRegistryPublication(archive, root, { runtime: false, preview: true });
+    expect(await Bun.file(join(root, "preview.json")).exists()).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

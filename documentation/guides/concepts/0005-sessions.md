@@ -4,9 +4,17 @@ Manage saved conversations from the session breadcrumb or its row in the Session
 
 This page describes the session menu from the release after 0.43.x. In 0.43.x, you can rename a session from its breadcrumb and archive it with `pst sessions archive --id <session-id>`. Release 0.43.x cannot delete a session.
 
-Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. This follows the shared **Open related resources** setting in Appearance, which is on by default. Turn it off to open related sessions only when you choose them. Creating a session from the UI opens it in either setting.
+Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. Creating a session opens it immediately.
 
 While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
+
+## Reference a project resource
+
+Type `#` in the chat input or an Activity comment and start typing a name. Results are grouped by resource type. Choose one with the mouse or use the arrow keys and press Enter. While the picker is open, Enter selects a result. Press Enter again to send, or Escape to close the picker and keep typing. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
+
+Type `/` and choose a project skill to add its icon and name to your draft. You can continue typing after it. The agent receives the instruction to use that skill.
+
+After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. Replies in Activity use the session that started the discussion or received its handoff. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
 
 ## Keep sessions nearby
 

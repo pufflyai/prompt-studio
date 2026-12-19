@@ -28,7 +28,9 @@ export const enableInstalledExtensionResponseSchema = z.object({
   projectId: z.string(),
 });
 
+import { gitSourceSchema } from "./github-install";
 export const projectExtensionInstanceSchema = z.object({
+  gitSource: gitSourceSchema.optional(),
   extensionPack: z.array(z.string()).optional(),
   id: z.string(),
   projectId: z.string(),
@@ -47,7 +49,12 @@ export const projectExtensionInstanceSchema = z.object({
   ownership: z.enum(["mine", "unknown"]).optional(),
   /** Public confirms registry publication, not that local edits were published. */
   visibility: z.enum(["public", "unknown"]).optional(),
+  /** A shared folder, such as one synced by OneDrive, that this copy follows. Its edits arrive as updates. */
+  linkedFolder: z.string().optional(),
   status: z.enum(["pending", "loaded", "error", "missing", "disabled"]),
+  /** Last change to this project instance, independent of global source loads. */
+  instanceUpdatedAt: z.string().optional(),
+  instanceCreatedAt: z.string().optional(),
   lastLoadedAt: z.string().nullable().optional(),
   lastError: jsonObjectSchema.nullable().optional(),
   enabled: z.boolean(),
@@ -93,6 +100,7 @@ export const registryMarketplaceExtensionSchema = marketplaceExtensionSchema.ext
 export const listProjectExtensionsResponseSchema = z.object({
   extensions: z.array(projectExtensionInstanceSchema),
   marketplace: z.array(marketplaceExtensionSchema),
+  marketplaceError: z.string().optional(),
   /** Number of independent upgrades the API host can run concurrently. */
   upgradeConcurrency: z.number().int().min(1).max(4).optional(),
 });

@@ -6,7 +6,7 @@ import { exampleArtifact as item } from "./artifact-story-fixture";
 import { ArtifactTranslationStory } from "./artifact-translation-story";
 
 const meta = {
-  title: "Extensions/Artifacts/Library",
+  title: "Extensions/Pages/Library",
   component: ArtifactLibrary,
   decorators: [
     (Story) => (

@@ -14,12 +14,14 @@ test("new projects reuse installed tools without inheriting another project's ch
   const root = await mkdtemp(join(tmpdir(), "onboarding-project-choices-"));
   const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
   process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify(["pstdio-base-themes", "pstdio-skills"]);
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
+    "pstdio-base-themes",
+    { source: join(root, "home/extensions/pstdio-skills"), installName: "pstdio-skills", skipInstall: true },
+  ]);
   for (const name of [
     "pstdio-base-themes",
     "pstdio-skills",
     "pstdio-planner",
-    "pstdio-reports",
     "pstdio-notes",
     "pstdio-artifacts",
     "pstdio-terminal",
@@ -63,14 +65,14 @@ test("new projects reuse installed tools without inheriting another project's ch
           .map((job) => handle!.deps.extensionInstallations.wait(job.id)),
       );
     };
-    await choose(first, ["harness-codex", "pstdio-terminal"]);
+    await choose(first, ["pstdio.harness-codex", "pstdio.pstdio-terminal"]);
     const coding = ["pstdio.harness-codex", "pstdio.pstdio-terminal", ...foundation].sort();
     expect(await enabled(first)).toEqual(coding);
     expect(await enabled(second)).toEqual(foundation);
     await choose(first, []);
     expect(await enabled(first)).toEqual(coding);
-    await choose(second, ["pstdio-planner", "pstdio-notes", "pstdio-reports"]);
-    const planning = ["pstdio.base-themes", "pstdio.notes", "pstdio.planner", "pstdio.reports", "pstdio.skills"];
+    await choose(second, ["pstdio.planner", "pstdio.notes"]);
+    const planning = ["pstdio.base-themes", "pstdio.notes", "pstdio.planner", "pstdio.skills"];
     expect(await enabled(second)).toEqual(planning);
     expect(await enabled(first)).toEqual(coding);
 

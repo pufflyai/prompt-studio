@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { defaultPageResourceCodec } from "pstdio-api-contracts";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -307,9 +308,8 @@ test("posting a discussion that quotes a review finding also requires read acces
   expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
 });
 
-test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
+test("Activity checks owner capabilities and permissions and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
-  const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
   expect(await api.capabilities({ ...ref, type: "silent" })).toBeNull();
   expect(
     await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
@@ -324,6 +324,50 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
   await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");
   await expectRejection(api.publish(ref, { key: "change", kind: "change", body: "Changed" })).toThrow("owner");
+});
+
+const publishEarlyReplies = async (
+  api: ReturnType<typeof createResourceActivityApi>,
+  handoffId: string,
+  otherId: string,
+  sample: typeof ref,
+) => {
+  const early = { ...ref, id: "early" };
+  const unknown = { ...ref, type: "undeclared" };
+  const missing = { ...ref, extensionId: "example.missing" };
+  const earlyBody = [early, unknown, missing]
+    .map((target) => `[#T-4](${defaultPageResourceCodec.toUri(target)})`)
+    .join(" ");
+  // An embedded run of backticks is code. A longer closing fence lets real links resume.
+  const example = `[#T-3](${defaultPageResourceCodec.toUri(sample)})`;
+  const body = ["```js", "const fence = '```';", example, "````", earlyBody].join("\n");
+  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoffId, body });
+  await api.publish(ref, {
+    key: "other",
+    kind: "comment",
+    replyToId: otherId,
+    body: `[#T-3](${defaultPageResourceCodec.toUri(sample)})`,
+  });
+  return { early, unknown, missing };
+};
+const observeHandoff = (api: ReturnType<typeof createResourceActivityApi>, rootId: string, earlyId: string) => {
+  const service = app.deps.resourceLinksService;
+  const add = service.add.bind(service);
+  let duringLink: string | undefined;
+  const writing = spyOn(service, "add").mockImplementation(async (...args) => {
+    if (args[1].some((anchor) => anchor.id === earlyId) && !duringLink) {
+      duringLink = (
+        await api.publish(ref, { key: "concurrent", kind: "comment", replyToId: rootId, body: "Concurrent reply" })
+      ).sessionId;
+    }
+    return add(...args);
+  });
+  return { dispose: () => writing.mockRestore(), session: () => duringLink };
+};
+
+test("Activity preserves discussion evidence and links the handed-off thread", async () => {
+  const api = createResourceActivityApi(app.deps, { projectId: project.id });
+  const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
   const file = await api.attach(ref, {
     name: "test.log",
     mimeType: "text/plain",
@@ -365,18 +409,10 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     name: "Work",
     root_path: root,
   });
-  const session = await app.deps.sessionService.create({
-    project_id: project.id,
-    title: "Implementer",
-    agent: "test",
-    status: "completed",
-  });
-  const reviewer = await app.deps.sessionService.create({
-    project_id: project.id,
-    title: "Reviewer",
-    agent: "test",
-    status: "completed",
-  });
+  const createSession = (title: string) =>
+    app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
+  const session = await createSession("Implementer");
+  const reviewer = await createSession("Reviewer");
   await app.deps.workspaceSessionService.link(workspace.id, session.id);
   await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
   const revision = { workspaceId: workspace.id, sessionId: session.id, headSha: "a".repeat(40), revision: 1 };
@@ -416,18 +452,51 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
       verdict: "passed",
     }),
   ).toThrow("exact");
+  const mentioned = { ...ref, id: "referenced" };
+  const mention = `[#T-2](${defaultPageResourceCodec.toUri(mentioned)})`;
+  const sample = { ...ref, id: "sample" };
+  const code = ["``[#T-3](", defaultPageResourceCodec.toUri(sample), ")``"].join("");
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
-    body: "Continue this work",
+    body: `Continue this work ${mention} ${mention} ${code}\n\n    [#T-3](${defaultPageResourceCodec.toUri(sample)})`,
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
+  const { early, unknown, missing } = await publishEarlyReplies(api, handoff.id, fileOnly.id, sample);
+  for (let i = 0; i < 100; i++)
+    await api.publish(ref, { key: `later-${i}`, kind: "comment", body: "Another discussion" });
+  const observer = observeHandoff(api, handoff.id, early.id);
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
-  ]);
+  ]).finally(observer.dispose);
   expect(launches[0]!.sessionId).toBeString();
+  expect(observer.session()).toBe(launches[0]!.sessionId);
+  expect(launches[0]!.handoffError).toContain("could not be linked");
+  expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe(
+    "Continue this work #T-2 #T-2 ``#T-3``\n\n    #T-3",
+  );
+  expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
+    launches[0]!.sessionId!,
+  ]);
+  expect((await app.deps.sessionService.query(project.id, { anchor: early })).rows.map((row) => row.id)).toEqual([
+    launches[0]!.sessionId!,
+  ]);
+  for (const anchor of [unknown, missing]) {
+    expect((await app.deps.sessionService.query(project.id, { anchor })).rows).toHaveLength(0);
+  }
+  const reply = (replyToId: string) =>
+    api.publish(ref, { key: `reply-${replyToId}`, kind: "comment", body: mention, replyToId });
+  expect((await reply(handoff.id)).sessionId).toBe(launches[0]!.sessionId);
+  expect((await reply(fileOnly.id)).sessionId).toBeUndefined();
+  const agent = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const request = { key: "agent-reply", kind: "comment" as const, replyToId: handoff.id, body: mention };
+  const agentReply = await agent.publish(ref, request);
+  expect(agentReply.sessionId).toBe(launches[0]!.sessionId);
+  expect((await app.deps.sessionService.query(project.id, { anchor: sample })).rows).toHaveLength(0);
+  const discussion = await agent.publish(ref, { key: "discussion", kind: "comment", body: "Check this" });
+  expect((await reply(discussion.id)).sessionId).toBe(session.id);
   expect(launches[1]!.sessionId).toBe(launches[0]!.sessionId);
   await createResourceActivityStore(app.deps.extensionStorageService, project.id).update(ref, handoff.id, (entry) => ({
     ...entry,
@@ -441,7 +510,9 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(8);
+  const page = await response.json();
+  expect(page.items).toHaveLength(50);
+  expect(page.nextCursor).toBeString();
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

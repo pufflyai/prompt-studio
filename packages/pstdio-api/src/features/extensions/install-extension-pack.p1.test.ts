@@ -2,8 +2,31 @@ import { expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { withPacks } from "./pack-install.fixture";
+
+test("a pack cannot silently enable an attached disabled local provider", () =>
+  withPacks(async ({ handle, createProject, root }) => {
+    const projectId = await createProject();
+    const { extensionService, extensionInstallations } = handle.deps;
+    const local = await extensionService.enableInstalledSourceForProject({
+      projectId,
+      extensionId: "alice.common",
+      installName: "my-common",
+      displayName: "Private Common",
+      name: "common",
+      sourcePath: join(root, "alice.common"),
+      sourceKind: "local_path",
+      manifest: {},
+    });
+    await extensionService.setProjectExtensionEnabled(local.instance.id, false);
+    const job = extensionInstallations.enqueue({ projectId, installName: "alice.code", displayName: "Code" });
+    await expectRejection(extensionInstallations.wait(job.id)).toThrow("Choose a source");
+    expect((await extensionService.getProjectExtensionInstance(projectId, local.instance.id))?.instance.enabled).toBe(
+      false,
+    );
+  }));
 
 test("concurrent pack selections install shared members once", () =>
   withPacks(async ({ handle, createProject }) => {

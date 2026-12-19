@@ -1,23 +1,35 @@
-import { HStack, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
-import { FolderPlus } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import { Box, Button, HStack, Icon, Popover, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, ResourceActionMenu } from "@pstdio/ui";
+import { ChevronDown, FolderOpen, FolderPlus, Github, Plus } from "lucide-react";
+import { type DragEvent, type RefObject, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useActionError } from "@/shared/components/use-action-error";
+import type { ExtensionActionState } from "./extension-action-feedback";
 
 export interface ExtensionFolderDropZoneProps {
   /** Status text for the folder copy while it is running. */
   addingLabel?: string;
   onDropFolder: (directory: FileSystemDirectoryEntry) => void;
+  installMenu?: {
+    trigger?: RefObject<HTMLButtonElement | null>;
+    onFolder: () => void;
+    onGitHub: () => void;
+  };
+  /** The last folder install or link that failed. */
+  error?: ExtensionActionState;
+  onDismissError?: () => void;
+  onRetryError?: () => void;
 }
 
 const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => {
-  const { addingLabel, onDropFolder } = props;
-  const { showError, errorNotice, clearError } = useActionError();
+  const { addingLabel, onDropFolder, installMenu, error, onDismissError, onRetryError } = props;
   const { t } = useTranslation("projects");
   const [dragging, setDragging] = useState(false);
+  const [dropError, setDropError] = useState<string>();
   const adding = addingLabel !== undefined;
+  const failed = error?.status === "error" ? error : undefined;
+  const shown = dropError ? { label: dropError, error: undefined, retryable: false } : failed;
 
   const handleDragOver = (event: DragEvent) => {
     if (adding || !carriesFiles(event)) return;
@@ -36,16 +48,21 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
     event.preventDefault();
     setDragging(false);
     if (adding) return;
-    clearError();
+    setDropError(undefined);
 
     // Capture the directory during the drop event so Retry can read it again after edits.
     const entry = event.dataTransfer.items[0]?.webkitGetAsEntry();
     if (!entry?.isDirectory) {
-      showError({ title: t("projectSettings.extensionsPanel.dropZone.notFolder") });
+      setDropError(t("projectSettings.extensionsPanel.dropZone.notFolder"));
       return;
     }
 
     onDropFolder(entry as FileSystemDirectoryEntry);
+  };
+
+  const dismiss = () => {
+    if (dropError) setDropError(undefined);
+    else onDismissError?.();
   };
 
   return (
@@ -63,7 +80,6 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
       onDrop={handleDrop}
       data-testid="extension-folder-drop-zone"
     >
-      {errorNotice}
       <HStack gap="xs">
         {adding ? (
           <Spinner size="xs" />
@@ -74,9 +90,71 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
         )}
         <Text textStyle="label/S/medium">{addingLabel ?? t("projectSettings.extensionsPanel.dropZone.title")}</Text>
       </HStack>
-      <Text textStyle="label/XS" color="fg.subtle">
-        {t("projectSettings.extensionsPanel.dropZone.hint")}
-      </Text>
+      <Popover.Root
+        open={shown !== undefined}
+        onOpenChange={(details) => !details.open && dismiss()}
+        closeOnInteractOutside={false}
+        autoFocus={false}
+        positioning={{ placement: "bottom" }}
+      >
+        <Popover.Anchor asChild>
+          <Box marginTop="xs">
+            {installMenu && (
+              <ResourceActionMenu
+                actions={[
+                  {
+                    key: "folder",
+                    label: `${t("projectSettings.extensionsPanel.install.folder", "Install from folder")}…`,
+                    icon: <FolderOpen />,
+                    onClick: installMenu.onFolder,
+                  },
+                  {
+                    key: "repo",
+                    label: `${t("projectSettings.extensionsPanel.install.github", "Install from GitHub")}…`,
+                    icon: <Github />,
+                    onClick: installMenu.onGitHub,
+                  },
+                ]}
+              >
+                <Button size="xs" variant="outline" disabled={adding} ref={installMenu.trigger}>
+                  <Plus />
+                  {t("projectSettings.extensionsPanel.install.title", "Install extension")}
+                  <ChevronDown />
+                </Button>
+              </ResourceActionMenu>
+            )}
+          </Box>
+        </Popover.Anchor>
+        <Portal>
+          <Popover.Positioner>
+            <Popover.Content
+              width="sm"
+              padding="0"
+              bg="transparent"
+              borderWidth="0"
+              boxShadow="none"
+              data-testid="extension-folder-error"
+            >
+              <AlertMessage
+                compact
+                status="error"
+                title={shown?.label}
+                onClose={dismiss}
+                endElement={
+                  shown?.retryable !== false &&
+                  onRetryError && (
+                    <Button onClick={onRetryError}>
+                      {t("projectSettings.extensionsPanel.feedback.retry", "Retry")}
+                    </Button>
+                  )
+                }
+              >
+                {shown?.error}
+              </AlertMessage>
+            </Popover.Content>
+          </Popover.Positioner>
+        </Portal>
+      </Popover.Root>
     </Stack>
   );
 };

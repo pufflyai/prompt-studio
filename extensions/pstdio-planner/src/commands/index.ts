@@ -2,6 +2,7 @@ import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./a
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { archiveTicketColumnActionCommand, archiveTicketCommand } from "./archive-ticket";
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
+import { automationPolicyCommand } from "./automation-policy";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
@@ -16,6 +17,7 @@ import { listTicketTemplatesCommand } from "./list-ticket-templates";
 import { listTicketsCommand } from "./list-tickets";
 import { openTicketsCommand } from "./open-tickets";
 import { pullTicketCommand } from "./pull-ticket";
+import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
@@ -110,6 +112,7 @@ export const plannerCommands = [
   saveTemplateCommand,
   deleteTemplateCommand,
   applyTicketTemplateCommand,
+  automationPolicyCommand,
   implementationPolicyCommand,
   refinementPolicyCommand,
   requestReviewCommand,
@@ -126,6 +129,8 @@ export const plannerCommands = [
   proposalRefinedCommand,
   approveProposalCommand,
   breakIntoSubTicketsCommand,
+  queryTicketLaneRowsCommand,
+  readTicketLaneDetailsCommand,
   queryTicketsCommand,
   readTicketsCommand,
   listTicketsCommand,

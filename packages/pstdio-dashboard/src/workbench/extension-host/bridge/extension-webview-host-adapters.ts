@@ -89,6 +89,12 @@ export interface ExtensionWebviewHostAdapters {
     ): Promise<import("pstdio-api-contracts/extension-kernel").TextEditingResult<Request>>;
   };
   performance?: PerformanceDiagnosticsAdapter;
+  /** Lists commands that implement a contract. The bridge gate has already checked the contract grant. */
+  commandContracts?: {
+    discover(
+      input: WebviewHostCapabilityParams["commands.discover"],
+    ): MaybePromise<WebviewHostCapabilityResults["commands.discover"]>;
+  };
   harnesses?: {
     read(input: { harnessId?: string; model?: string }): MaybePromise<WebviewHostCapabilityResults["harnesses.read"]>;
   };
@@ -114,13 +120,17 @@ export interface ExtensionWebviewHostAdapters {
   };
   navigation?: { open(target: NavigationTarget): MaybePromise<unknown> };
   pageParams?: { update(params: WebviewPageParamsUpdateParams["params"]): MaybePromise<PageLocation> };
-  placement?: { close(): MaybePromise<void> };
+  placement?: {
+    close(): MaybePromise<void>;
+    /** Show or clear the unsaved-changes dot on the calling editor's own tab. */
+    setUnsavedChanges?(unsaved: boolean): MaybePromise<void>;
+  };
   notifications?: ExtensionWebviewNotificationsAdapter;
   settings?: ExtensionWebviewSettingsAdapter;
   preferences?: ExtensionWebviewPreferencesAdapter;
   files?: ExtensionWebviewFilesAdapter;
   artifacts?: { read(input: WebviewArtifactsReadParams): MaybePromise<WebviewHostCapabilityResults["artifacts.read"]> };
   /** The host's Cloud account. Methods without a project id use the webview's project. */
-  account?: ExtensionAccountApi;
+  account?: Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
   terminal?: WorkbenchTerminalController;
 }

@@ -1,6 +1,6 @@
 {
   "name": "canvas",
-  "version": "0.1.4",
+  "version": "0.2.1",
   "displayName": "UI Canvas",
   "description": "Designs, component states, and interactive examples in one UI workspace.",
   "publisher": "pstdio",
@@ -8,7 +8,7 @@
   "type": "module",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.6"
+    "pstdio": "^0.6.6 || ^0.7.0"
   },
   "scripts": {
     "test": "bun test ./src",
@@ -33,6 +33,7 @@
     "typescript": "6.0.2"
   },
   "files": [
+    "l10n",
     "extension.ts",
     "src",
     "skills",

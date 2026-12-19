@@ -1,36 +1,37 @@
 import {
   defineCommandPaletteResource,
   defineExtension,
-  defineHook,
   defineKeybinding,
   defineSkill,
   defineTemplateType,
   l10n,
   packageAsset,
-  sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
+import {
+  discloseParent,
+  parentLane,
+  parentLaneOptions,
+  parentLaneSetting,
+  queryParentLane,
+} from "./src/commands/parent-lane";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
+import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
 import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
-import { findTicket } from "./src/data/resolve";
 import { plannerStorageIndexes } from "./src/data/storage-indexes";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
-import { ticketRefFromLifecyclePayload } from "./src/data/workspace-ticket-link";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
 import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
 import { worktreeCreatedHook } from "./src/hooks/worktree-created";
 import { plannerKeyboardCommands, plannerShortcuts } from "./src/keyboard";
-import { notifyBlocked } from "./src/planner-notifications";
+import { commands as milestoneCommands } from "./src/milestones/commands";
 import { ticketText } from "./src/text-source";
 import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
-import { commands as timelineCommands } from "./src/timeline/commands";
-import { gateCleanup } from "./src/timeline/commands/gate-cleanup";
-import { timelinePage, timelineView } from "./src/timeline/pages";
 import { createPlannerUi, ticketResourceKind } from "./src/ui-contributions";
 
 const plannerUi = createPlannerUi(import.meta.url);
@@ -43,14 +44,24 @@ const templateCommandRefs = {
 };
 
 export default defineExtension({
+  boardLanes: [parentLane],
   storageIndexes: plannerStorageIndexes(),
   textSources: [ticketText],
   settings: {
     properties: {
+      [parentLaneSetting]: {
+        type: "string",
+        scope: "project",
+        title: l10n("settings.parentLane.title", "Parent lane tag option"),
+        description: l10n(
+          "settings.parentLane.description",
+          "Leave empty to show tickets with sub-tickets. Choose a tag option to show matching tickets in the lane instead of on the board.",
+        ),
+        options: { command: parentLaneOptions.ref, valueField: "id", labelField: "label" },
+      },
       "workflow.statuses": {
         type: "object",
         scope: "project",
-        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [] },
         title: l10n("settings.workflow.statuses.title", "Workflow status selections"),
         description: l10n(
           "settings.workflow.statuses.description",
@@ -107,6 +118,16 @@ export default defineExtension({
           "Open a draft pull request when the change is ready and link it to the ticket.",
         ),
       },
+      [maxInProgressSetting]: {
+        type: "number",
+        scope: "project",
+        default: defaultMaxInProgress,
+        title: l10n("settings.automation.maxInProgress.title", "Maximum in-progress tickets"),
+        description: l10n(
+          "settings.automation.maxInProgress.description",
+          "Concurrent ticket limit for automations that use Planner's policy. Set to 0 to pause new automated starts.",
+        ),
+      },
       "implementation.defaultTargetBranch": {
         type: "string",
         scope: "project",
@@ -128,18 +149,22 @@ export default defineExtension({
     ko: packageAsset("./l10n/ko.json", import.meta.url),
     "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
+    sv: packageAsset("./l10n/sv.json", import.meta.url),
   },
 
   commands: [
     ...plannerCommands,
+    parentLaneOptions,
+    queryParentLane,
+    discloseParent,
     ...plannerKeyboardCommands,
-    ...Object.values(timelineCommands),
+    ...Object.values(milestoneCommands),
     readStatusSettings,
     saveStatusSettings,
     savePlannerSettings,
   ],
-  views: [...plannerUi.views, timelineView],
-  pages: [...plannerUi.pages, timelinePage],
+  views: plannerUi.views,
+  pages: plannerUi.pages,
   placements: plannerUi.placements,
   viewMenus: plannerUi.viewMenus,
   resourceKinds: [ticketResourceKind],
@@ -160,16 +185,6 @@ export default defineExtension({
     reviewRequestCleanupHook,
     requestActivityHook,
     recoverRequestActivityHook,
-    gateCleanup,
-    defineHook({
-      id: "session-awaiting-input",
-      event: sessionEvents.awaitingInput,
-      async run(ctx, payload) {
-        const ticketRef = ticketRefFromLifecyclePayload(payload);
-        const ticket = ticketRef ? await findTicket(ctx, ticketRef) : null;
-        if (ticket) await notifyBlocked(ctx, ticket, payload.sessionId);
-      },
-    }),
   ],
 
   commandPaletteResources: [

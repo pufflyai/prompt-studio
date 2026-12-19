@@ -1,5 +1,45 @@
 # pstdio-workspaces
 
+## 0.4.3
+
+_2026-12-18_
+
+### Patch Changes
+
+- e295583: Group related workspace resources by type, keep their status icons and show an up-right arrow for links that open in a browser.
+
+## 0.4.2
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
+## 0.4.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- 80ad704: Keep the folder workspace page active when selecting a file from its Files tree.
+
+## 0.4.0
+
+_2026-12-13_
+
+### Minor Changes
+
+- 3cebf49: Show linked resources in a workspace tab using each resource owner's icon and open action.
+
+## 0.3.4
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.3.3
 
 _2026-12-08_

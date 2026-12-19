@@ -1,11 +1,14 @@
 import { Box } from "@chakra-ui/react";
-import type { ChatAttachment, ChatDraft, ChatQueuedRequest } from "@pstdio/sdk/extensions";
+import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import { ReferenceSearchContext } from "@pstdio/ui";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
-import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, type ComponentType, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
-import { submitWithNativeChatAccount } from "./native-chat-account-submit";
+import { useComposerReferences } from "../../shell/resource-links/composer-references";
+import { queuedReferenceHandlers } from "./chat-references";
 import { runNativeChatAction } from "./native-chat-action";
 import {
   NativeChatAttachmentActions,
@@ -24,15 +27,14 @@ import {
 import { nativeChatSendHandlers } from "./native-chat-direct-send";
 import type { NativeChatHostProps, NativeChatHostServices } from "./native-chat-host";
 import {
-  findQueuedChatRequest,
   type NativeQueueMutation,
   projectQueuedFollowUps,
-  queuedChatDraft,
   queuedChatGestures,
-  resolveQueuedChatUpdate,
+  useNativeQueueEdits,
 } from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
 import { NativeChatWorkspace } from "./native-chat-workspace";
+import { followRevealRequests } from "./reveal-latest";
 import { useNativeChatActions } from "./use-native-chat-actions";
 import { useNativeChatObservation } from "./use-native-chat-observation";
 import { type NativeChatPresentation, useNativeChatPresentation } from "./use-native-chat-presentation";
@@ -120,39 +122,58 @@ const useUnresolvedSubmission = (session: ChatSession) => {
   return useSyncExternalStore(subscribe, session.hasUnresolvedSubmission, session.hasUnresolvedSubmission);
 };
 
-type QueueDraftEdit = { values: ChatDraft["values"]; attachments: ChatAttachment[]; dirty?: boolean };
+const chatRunProps = (conversation: ChatRendererSnapshot, run: ChatSession["run"], stopping: boolean) => ({
+  streaming: conversation.streaming,
+  streamingStartedAt: conversation.streamingStartedAt,
+  turnIdle: conversation.turnIdle,
+  onInterrupt:
+    conversation.streaming && !conversation.readOnly && !stopping
+      ? () => void run({ type: "stop" }).catch(() => undefined)
+      : undefined,
+});
 
-const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
+const NativeChatConversation = (
+  props: NativeChatViewProps & {
+    reading: boolean;
+    unresolved: boolean;
+  },
+) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
+  const [reveal, setReveal] = useState(0);
+  const { workbench, resource } = props;
+  useEffect(() => {
+    if (!workbench || resource?.type !== "session") return;
+    return followRevealRequests(workbench, resource.id, () => setReveal((previous) => previous + 1));
+  }, [workbench, resource?.type, resource?.id]);
   const observation = useNativeChatObservation(props, state);
   const pendingActions = useNativeChatActions(session, conversation);
-  const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
+  const run: ChatSession["run"] = (action, _handler, _send, submitted) =>
+    runNativeChatAction(session, action, props.action, Boolean(selected), submitted);
   const [uploading, setUploading] = useState(0);
-  const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
-  const [edits, setEdits] = useState<Record<string, QueueDraftEdit>>({});
-  const selected = selection?.item;
-  const selectedKey = selection?.editKey;
+  const { selected, selectedKey, edits, setEdits, selectEdit, clearSelectedEdit } = useNativeQueueEdits(draft);
+  const references = useComposerReferences(
+    props.workbench,
+    props.extensionId === "pstdio.session-browser" ? props.resource : undefined,
+    selectedKey ? edits[selectedKey]?.referenceDraft : session,
+  );
+  const referenceProject = references ? props.resource?.projectId : undefined;
   const activeDraft = selectedKey && edits[selectedKey] ? { ...draft, ...edits[selectedKey] } : draft;
   const values = activeDraft.values;
   const attachments = visibleChatDraftAttachments(activeDraft.attachments, selected ? undefined : pending);
-  const clearSelectedEdit = () => {
-    if (!selectedKey) return;
-    setEdits((current) => {
-      const { [selectedKey]: _discarded, ...rest } = current;
-      return rest;
-    });
-  };
   const changeActive = (update: Partial<typeof activeDraft>) => {
     if (!selectedKey) return session.changeDraft(update);
-    setEdits((current) => ({ ...current, [selectedKey]: { values, attachments, ...update, dirty: true } }));
+    setEdits((current) => ({
+      ...current,
+      [selectedKey]: { ...current[selectedKey], values, attachments, ...update, dirty: true },
+    }));
   };
   const upload = async (files: File[]) => {
     setUploading((count) => count + files.length);
     const target = selectedKey;
     try {
-      await uploadNativeChatAttachments(files, run, (attachment) => {
+      await uploadNativeChatAttachments(files, run, props.extensionId, (attachment) => {
         if (target)
           setEdits((current) => {
             const currentDraft = current[target] ?? { values, attachments: [] };
@@ -171,17 +192,12 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   };
   const queue: NativeQueueMutation = (operation, item, extra = {}) =>
     run({ type: "queue", operation, item, ...extra, values, attachments }).then(() => undefined);
-  const find = (id: string) => findQueuedChatRequest(conversation.queuedFollowUps, id);
   const forkMessage = conversation.fork
     ? (messageId: string) => run({ type: "fork", messageId }).then(() => undefined)
     : undefined;
   const Host = props.Host ?? PassthroughChatHost;
   const approval = nativeChatApproval(conversation, run, session.reportError);
-  const interrupt =
-    conversation.streaming && !conversation.readOnly && !pendingActions.stop
-      ? () => void run({ type: "stop" }).catch(() => undefined)
-      : undefined;
-  return (
+  const content = (
     <Host
       session={session}
       values={values}
@@ -214,6 +230,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
         return (
           <ChatPanel
             conversationKey={conversationKey}
+            revealLatest={reveal}
             reading={props.reading}
             onVisibleMessageIdsChange={observation.onVisibleMessageIdsChange}
             onVisibleQuestionChange={observation.onVisibleQuestionChange}
@@ -223,24 +240,27 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             onForkMessage={forkMessage}
             forkDisabledReason={
               conversation.fork?.disabledReason ??
-              (conversation.readOnly ? "This conversation is read only." : undefined)
+              (conversation.readOnly ? workbenchText("conversationReadOnly") : undefined)
             }
             loading={loading}
             emptyStateContent={host.account?.setup ?? host.account?.progress}
-            emptyStateTitle={props.emptyTitle ?? "No messages yet"}
-            emptyStateDescription={props.emptyDescription ?? "Send a message to start this session."}
-            chatInputPlaceholder="Reply to the agent..."
+            emptyStateTitle={props.emptyTitle ?? workbenchText("noMessages")}
+            emptyStateDescription={props.emptyDescription ?? workbenchText("startSessionWithMessage")}
+            chatInputPlaceholder={workbenchText("replyToAgent")}
             chatInputAutoFocus={props.visible !== false}
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
-            onChatInputChange={(text) => session.changeDraft({ text })}
-            streaming={conversation.streaming}
-            streamingStartedAt={conversation.streamingStartedAt}
+            onChatInputChange={(text) => {
+              session.changeDraft({ text });
+              if (/(?:^|\s)\/$/.test(text)) host.refreshSkills?.();
+            }}
+            {...chatRunProps(conversation, run, Boolean(pendingActions.stop))}
             {...availability}
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}
             agentQuestionSubmitDisabled={availability.agentQuestionSubmitDisabled || Boolean(pendingActions.approval)}
             queueSteeringUnavailableReason={conversation.queueSteeringUnavailableReason}
             {...nativeChatSendHandlers({
+              references,
               host,
               session,
               conversation,
@@ -250,12 +270,11 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               run,
               approval,
             })}
-            onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
             chatInputCommands={
               availability.composerRequestsDisabled || unresolved
                 ? []
-                : nativeChatCommands(conversation, host.account, run, values)
+                : nativeChatCommands(conversation, host.account, run, values, host.skillCommands)
             }
             composerDecision={nativeChatDecision(
               conversation,
@@ -271,7 +290,9 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
                 initializing={initializing || Boolean(selected)}
                 run={run}
                 changeValues={(next) =>
-                  changeActive({ values: typeof next === "function" ? next(session.getSnapshot().draft.values) : next })
+                  changeActive({
+                    values: typeof next === "function" ? next(session.getSnapshot().draft.values) : next,
+                  })
                 }
               />
             }
@@ -302,35 +323,25 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
                 />
               ) : undefined
             }
-            queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue)}
+            queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue, referenceProject)}
             unsavedQueueEditKeys={Object.keys(edits).filter((key) => edits[key]?.dirty)}
-            onQueuedFollowUpSelect={(item, editKey) => {
-              if (!item) {
-                setSelection(null);
-                return;
-              }
-              const key = editKey ?? item.id;
-              setSelection({ item, editKey: key });
-              setEdits((current) => (current[key] ? current : { ...current, [key]: queuedChatDraft(draft, item) }));
-            }}
+            onQueuedFollowUpSelect={selectEdit}
             onQueuedFollowUpDiscard={clearSelectedEdit}
-            onQueuedFollowUpUpdate={(id, prompt) =>
-              submitWithNativeChatAccount(host.account, prompt, () => {
-                const captured = selected?.id === id ? selected : find(id);
-                return queue("update", resolveQueuedChatUpdate(conversation.queuedFollowUps, captured), {
-                  prompt,
-                }).then(clearSelectedEdit);
-              })
-            }
-            onQueuedFollowUpCreate={(id, prompt) =>
-              submitWithNativeChatAccount(host.account, prompt, () =>
-                queue("create", selected?.id === id ? selected : find(id), { prompt }).then(clearSelectedEdit),
-              )
-            }
+            {...queuedReferenceHandlers({
+              session,
+              resource: props.resource,
+              references,
+              account: host.account,
+              items: conversation.queuedFollowUps,
+              selected,
+              queue,
+              clearSelectedEdit,
+            })}
             canRestoreQueuedEditToDraft={!draft.attachments.length && !uploading}
             onQueuedFollowUpRestoreDraft={() => {
               const saved = selectedKey ? edits[selectedKey] : undefined;
               if (saved) {
+                references?.moveTo(session);
                 session.changeDraft({ values: saved.values, attachments: saved.attachments });
                 clearSelectedEdit();
               }
@@ -341,4 +352,5 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
       }}
     </Host>
   );
+  return <ReferenceSearchContext.Provider value={references}>{content}</ReferenceSearchContext.Provider>;
 };

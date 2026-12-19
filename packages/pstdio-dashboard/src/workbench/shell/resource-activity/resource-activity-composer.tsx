@@ -1,8 +1,9 @@
 import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PublishResourceActivity, ResourceRef } from "@pstdio/sdk/extensions";
-import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Activity, AlertMessage, ScopedPopover as Popover, Portal, ReferenceSearchContext, Tooltip } from "@pstdio/ui";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
@@ -13,67 +14,73 @@ export const ResourceActivityComposer = (props: {
   autoFocus?: boolean;
   onPosted?(): void;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { controller, reply = false, autoFocus, onPosted } = props;
   const { draft, busy } = controller;
   const upload = useRef<HTMLInputElement>(null);
   return (
     <Stack gap="xs">
-      <Activity.Composer
-        autoFocus={autoFocus}
-        variant="compact"
-        value={draft.body}
-        placeholder={reply ? "Leave a reply…" : "Leave a comment…"}
-        submitLabel={reply ? "Submit reply" : "Submit comment"}
-        disabled={busy}
-        hasAttachments={draft.attachments.length > 0}
-        onChange={(body) => controller.changeDraft({ ...draft, body, key: crypto.randomUUID() })}
-        onSubmit={() => {
-          if (!busy)
-            void controller.publish().then((entry) => {
-              if (entry) onPosted?.();
-            });
-        }}
-        onAttach={() => upload.current?.click()}
-        attachmentList={
-          (controller.uploading || draft.attachments.length > 0) && (
-            <Stack gap="xs">
-              {controller.uploading && (
-                <Text role="status" color="fg.muted" textStyle="label/S/regular">
-                  Uploading {controller.uploading}…
-                </Text>
-              )}
-              {draft.attachments.length > 0 && (
-                <HStack gap="xs" flexWrap="wrap" aria-label={reply ? "Reply attachments" : "Comment attachments"}>
-                  {draft.attachments.map((file) => (
-                    <HStack key={file.id} gap="2xs" minW="0" maxW="full">
-                      <Text textStyle="label/S/regular" truncate title={file.name}>
-                        {file.name}
-                      </Text>
-                      <IconButton
-                        size="2xs"
-                        variant="ghost"
-                        aria-label={`Remove ${file.name}`}
-                        disabled={busy}
-                        onClick={() =>
-                          controller.changeDraft({
-                            ...draft,
-                            attachments: draft.attachments.filter((item) => item.id !== file.id),
-                            key: crypto.randomUUID(),
-                          })
-                        }
-                      >
-                        <X />
-                      </IconButton>
-                    </HStack>
-                  ))}
-                </HStack>
-              )}
-            </Stack>
-          )
-        }
-      />
+      <ReferenceSearchContext.Provider value={controller.references}>
+        <Activity.Composer
+          autoFocus={autoFocus}
+          variant="compact"
+          value={draft.body}
+          placeholder={reply ? translate("leaveReply") : translate("leaveComment")}
+          submitLabel={reply ? translate("submitReply") : translate("submitComment")}
+          disabled={busy}
+          hasAttachments={draft.attachments.length > 0}
+          onChange={(body) => controller.changeDraft({ ...draft, body, key: crypto.randomUUID() })}
+          onSubmit={() => {
+            if (busy) return;
+            void controller.publish();
+            onPosted?.();
+          }}
+          onAttach={() => upload.current?.click()}
+          attachmentList={
+            (controller.uploading || draft.attachments.length > 0) && (
+              <Stack gap="xs">
+                {controller.uploading && (
+                  <Text role="status" color="fg.muted" textStyle="label/S/regular">
+                    {translate("uploading")} {controller.uploading}…
+                  </Text>
+                )}
+                {draft.attachments.length > 0 && (
+                  <HStack
+                    gap="xs"
+                    flexWrap="wrap"
+                    aria-label={reply ? translate("replyAttachments") : translate("commentAttachments")}
+                  >
+                    {draft.attachments.map((file) => (
+                      <HStack key={file.id} gap="2xs" minW="0" maxW="full">
+                        <Text textStyle="label/S/regular" truncate title={file.name}>
+                          {file.name}
+                        </Text>
+                        <IconButton
+                          size="2xs"
+                          variant="ghost"
+                          aria-label={translate("removeNamed", { name: file.name })}
+                          disabled={busy}
+                          onClick={() =>
+                            controller.changeDraft({
+                              ...draft,
+                              attachments: draft.attachments.filter((item) => item.id !== file.id),
+                              key: crypto.randomUUID(),
+                            })
+                          }
+                        >
+                          <X />
+                        </IconButton>
+                      </HStack>
+                    ))}
+                  </HStack>
+                )}
+              </Stack>
+            )
+          }
+        />
+      </ReferenceSearchContext.Provider>
       {reply && controller.error && (
-        <AlertMessage role="alert" status="error" title="Could not save reply" onClose={controller.clearError}>
+        <AlertMessage role="alert" status="error" title={translate("saveReplyFailed")} onClose={controller.clearError}>
           {controller.error}
         </AlertMessage>
       )}
@@ -109,6 +116,7 @@ export const ResourceActivityReplyButton = (props: {
   reviewFinding?: PublishResourceActivity["reviewFinding"];
   onPublished(): Promise<unknown>;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, binding, resource, replyToId, reviewFinding, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     replyToId,
@@ -118,8 +126,8 @@ export const ResourceActivityReplyButton = (props: {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
-  const replyLabel = reviewFinding ? "Reply to finding" : "Reply";
-  const label = pending ? "Continue reply" : replyLabel;
+  const replyLabel = reviewFinding ? translate("replyToFinding") : translate("reply");
+  const label = pending ? translate("continueReply") : replyLabel;
   return (
     <Popover.Root
       open={open}
@@ -154,7 +162,14 @@ export const ResourceActivityReplyButton = (props: {
       </Tooltip>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content ref={content} aria-label="Reply" w="popover-panel" maxW="full" p="0" borderWidth="0">
+          <Popover.Content
+            ref={content}
+            aria-label={translate("reply")}
+            w="popover-panel"
+            maxW="full"
+            p="0"
+            borderWidth="0"
+          >
             <ResourceActivityComposer controller={composer} reply autoFocus onPosted={() => setOpen(false)} />
           </Popover.Content>
         </Popover.Positioner>
