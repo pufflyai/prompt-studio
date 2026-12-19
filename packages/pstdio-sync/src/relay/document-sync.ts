@@ -10,6 +10,7 @@ import {
   validateDocumentBlobs,
 } from "./document-blobs";
 import { type DocumentSyncInput, DocumentUpdateTooLarge, type SyncFailure } from "./document-sync-types";
+import { createBridgeDownload } from "./project-upgrade";
 import { retainNativeSource, withSourceRecovery } from "./source-recovery";
 
 export const latestStateLimits = { bytes: 1_048_576, updates: 1_000 };
@@ -259,8 +260,8 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       local.destroy();
     }
   };
-  const synchronize = async () => {
-    writable = (await input.canWrite?.()) ?? true;
+  const bridge = createBridgeDownload(async (upgraded) => {
+    writable = !upgraded && ((await input.canWrite?.()) ?? true);
     if (!writable) {
       await read();
       const available = await readOnlyContentAvailable(input, remote, mergeLocal);
@@ -276,7 +277,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       if (await unchanged()) return;
       if (await synchronizeLocal()) return;
     }
-  };
+  });
   const acknowledge = async () => {
     if (store.revision) acknowledgedRevision = (await acknowledgeDocument(input, remote)) ?? acknowledgedRevision;
   };
@@ -287,12 +288,14 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       if (incomplete) throw new Error("Cannot import an incomplete relay document");
       return cloneDocument(remote);
     },
-    synchronize: () => withSourceRecovery(synchronize, () => retainNativeSource(input, remote, quarantine)),
+    synchronize: () => withSourceRecovery(bridge.synchronize, () => retainNativeSource(input, remote, quarantine)),
     // Compare against the relay replica, including delete-only edits. A durable local
     // transaction after synchronization must immediately stop reporting synced.
     status: async () => {
-      const pending = await pendingChanges(input, remote, acknowledgedRevision, writable);
-      return { downloaded, pending, needsAttention: incomplete };
+      const pending = bridge.upgraded()
+        ? await store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote))
+        : await pendingChanges(input, remote, acknowledgedRevision, writable);
+      return { downloaded, pending, needsAttention: incomplete || bridge.upgraded() };
     },
     close: () => remote.destroy(),
   };

@@ -6,6 +6,12 @@ import { fingerprintSchema, identitySchema } from "../wire";
 // them opaque path segments; it cannot prove that a client followed these rules.
 export const syncIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 export const sequenceSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const cutoverResultSchema = z.strictObject({
+  documents: z.array(
+    z.strictObject({ documentId: syncIdSchema, spaceOwner: identitySchema.nullable(), lastSequence: sequenceSchema }),
+  ),
+});
+export type CutoverResult = z.infer<typeof cutoverResultSchema>;
 const byteLengthSchema = sequenceSchema;
 // Every payload is ciphertext. The relay stores and forwards it without reading it.
 export const payloadSchema = z.base64();
@@ -90,6 +96,7 @@ export const syncErrorSchema = z.discriminatedUnion("error", [
       "forbidden",
       "not-found",
       "project-retired",
+      "project-upgraded",
       "method-not-allowed",
       "too-large",
       "quota-exceeded",

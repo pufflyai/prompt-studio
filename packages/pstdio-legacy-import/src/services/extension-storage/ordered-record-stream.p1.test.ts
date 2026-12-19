@@ -1,7 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createSyncSpace, openBlob, openUpdate } from "pstdio-sync/encryption";
-import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, recordFrameLimit } from "pstdio-sync/relay";
+import {
+  createRecordStreamSync,
+  decodeOrderedEntry,
+  decodeRecordFrame,
+  ProjectUpgradedError,
+  recordFrameLimit,
+} from "pstdio-sync/relay";
 import type { Json } from "pstdio-sync-contracts";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
@@ -642,4 +648,34 @@ test("binding an offline plain field cannot overwrite an earlier peer save of it
     expect((await peer.records.read("note")).value).toEqual({ content: "peer saved" });
     expect(peer.failures).toEqual([]);
   }
+});
+
+test("a bridge writer pulls the frozen record stream and preserves its outstanding ordered save", async () => {
+  const [first, second] = await peers();
+  await first.records.commit({ operationId: "seed", edits: [{ recordId: "card", replace: { original: true } }] });
+  await first.sync.synchronize();
+  await second.sync.synchronize();
+  await second.records.commit({ operationId: "pending", edits: [{ recordId: "card", set: { "/local": true } }] });
+  let attempts = 0;
+  const stream = createRecordStreamSync({
+    space: second.space,
+    documentId: second.documentId,
+    store: second.store,
+    quarantine: async () => {},
+    relay: {
+      ...second.wire.relay,
+      update: async () => {
+        attempts++;
+        await first.records.commit({ operationId: "final", edits: [{ recordId: "card", set: { "/last": true } }] });
+        await first.sync.synchronize();
+        throw new ProjectUpgradedError();
+      },
+    },
+  });
+  await stream.synchronize();
+  await stream.synchronize();
+  expect(attempts).toBe(1);
+  expect((await second.records.read("card")).value).toEqual({ original: true, local: true, last: true });
+  expect((await second.store.open()).after).toBe((await first.store.open()).after);
+  expect(await stream.status()).toMatchObject({ pending: true, needsAttention: true, downloaded: true });
 });

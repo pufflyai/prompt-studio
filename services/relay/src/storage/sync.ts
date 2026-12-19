@@ -7,6 +7,7 @@ import { connectRelay } from "./database";
 import { createSyncDocuments, type DocumentChange } from "./documents";
 import { createPayloadObjects } from "./payloads";
 import { createProjectAccess } from "./project-access";
+import { createProjectCutover } from "./project-cutover";
 import { createProjectDeletion } from "./project-deletion";
 import { createProjectNotices } from "./project-notices";
 
@@ -49,6 +50,7 @@ export const createRelaySync = ({ databaseUrl, bucket, s3, assets, limits, poolM
   });
   return {
     documents,
+    cutover: createProjectCutover(control),
     projectAccess,
     projectNotices,
     deleteProject: createProjectDeletion({ connection, control, payloads, assets }),

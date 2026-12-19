@@ -31,6 +31,7 @@ const routeSchema = z.discriminatedUnion("kind", [
     blobId: syncIdSchema,
     number: z.number().int().min(1).max(10_000),
   }),
+  z.strictObject({ kind: z.literal("cutover"), projectId: identitySchema }),
   z.strictObject({ kind: z.literal("live"), projectId: identitySchema }),
   z.strictObject({ kind: z.literal("capabilities"), projectId: identitySchema }),
 ]);
@@ -42,6 +43,7 @@ const segment = (value: string) => `~${encodeURIComponent(value)}`;
 export const syncPath = (input: SyncRoute) => {
   const route = routeSchema.parse(input);
   const project = `/sync/projects/${segment(route.projectId)}`;
+  if (route.kind === "cutover") return `${project}/cutover`;
   if (route.kind === "live") return `${project}/live`;
   if (route.kind === "capabilities") return `${project}/capabilities`;
   const base = route.spaceOwner === null ? project : `${project}/spaces/${segment(route.spaceOwner)}`;
@@ -53,7 +55,7 @@ export const syncPath = (input: SyncRoute) => {
 };
 
 const pattern =
-  /^\/sync\/projects\/~([^/]+)(?:\/spaces\/~([^/]+))?(?:\/(documents|blobs)\/~([^/]+)\/(updates|read|state|begin|begin-manifest|finish|states\/~[^/]+|parts\/\d+)|\/(live|capabilities))$/;
+  /^\/sync\/projects\/~([^/]+)(?:\/spaces\/~([^/]+))?(?:\/(documents|blobs)\/~([^/]+)\/(updates|read|state|begin|begin-manifest|finish|states\/~[^/]+|parts\/\d+)|\/(live|capabilities|cutover))$/;
 
 const parse = (match: RegExpExecArray) => {
   const [, project, owner, collection, id, operation, projectOperation] = match;

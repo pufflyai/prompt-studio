@@ -63,3 +63,9 @@ test("unknown operations and named document identities are rejected", () => {
   expect(syncRoute(`/sync/projects/~p/blobs/~${blobId}/parts/0`)).toBeNull();
   expect(syncRoute("/v1/workbenches/~w/extensions/~x/snapshot")).toBeNull();
 });
+
+test("cutover only addresses the whole project", () => {
+  expect(syncRoute("/sync/projects/~project%2F1/cutover")).toEqual({ kind: "cutover", projectId: "project/1" });
+  expect(syncPath({ kind: "cutover", projectId: "project/1" })).toBe("/sync/projects/~project%2F1/cutover");
+  expect(syncRoute("/sync/projects/~p/spaces/~u/cutover")).toBeNull();
+});

@@ -23,6 +23,8 @@ import { fetchWithBackoff, serviceAddress, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
 import type { SubscribeDocument } from "./live";
 
+import { ProjectUpgradedError } from "./project-upgrade";
+
 const requestDirection = (route: SyncRoute) =>
   route.kind === "part" || route.kind === "blob-put" || (route.kind === "document" && route.operation !== "read")
     ? "upload"
@@ -69,7 +71,10 @@ export const createDocumentRelay = (input: {
   };
   const checked = async (response: Response) => {
     if (response.ok) return response;
-    await response.body?.cancel();
+    if (response.status === 426 && input.protocolVersion !== 2) {
+      const error = syncErrorSchema.safeParse(await response.json().catch(() => undefined));
+      if (error.success && error.data.error === "project-upgraded") throw new ProjectUpgradedError();
+    } else await response.body?.cancel();
     throw new Error(`Document relay request failed (${response.status})`);
   };
   const post = (route: SyncRoute, body: unknown) =>

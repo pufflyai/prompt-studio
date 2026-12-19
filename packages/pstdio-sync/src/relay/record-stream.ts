@@ -1,6 +1,7 @@
 import type { ReadResult, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
 import { sealBlob, sealState, sealUpdate } from "../encryption";
 import { latestStateLimits } from "./document-sync";
+import { createBridgeDownload } from "./project-upgrade";
 import { type AssetUploadMode, createRecordAssets } from "./record-assets";
 import { encodeRecordFrame, type RecordFrame, recordFrameCost } from "./record-frames";
 import { checkRecordStreamPage, createRecordStreamDownload } from "./record-stream-download";
@@ -356,27 +357,30 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     return publish(cursor, "reuse");
   };
 
+  const bridge = createBridgeDownload(async (upgraded) => {
+    writable = !upgraded && ((await input.canWrite?.()) ?? true);
+    await store.connect?.(space, relay);
+    let cursor: RecordStreamCursor | null = await store.open();
+    if (cursor.skipped) incomplete = true;
+    if (!cursor.joined) cursor = await join(cursor);
+    while (cursor) {
+      const received = await read(cursor);
+      // A joined reader may hold the last copy, but only a writer can restore the missing stream.
+      awaitingRestore = !received && !writable && (upgraded || input.trackReadOnlyChanges === true);
+      const next: RecordStreamCursor | null = writable ? await send(received, cursor) : null;
+      if (!next) break;
+      cursor = next;
+    }
+    downloaded = !incomplete && !awaitingRestore;
+  });
   return {
-    async synchronize() {
-      writable = (await input.canWrite?.()) ?? true;
-      await store.connect?.(space, relay);
-      let cursor: RecordStreamCursor | null = await store.open();
-      if (cursor.skipped) incomplete = true;
-      if (!cursor.joined) cursor = await join(cursor);
-      while (cursor) {
-        const received = await read(cursor);
-        // A joined reader may hold the last copy, but only a writer can restore the missing stream.
-        awaitingRestore = !received && !writable && input.trackReadOnlyChanges === true;
-        const next: RecordStreamCursor | null = writable ? await send(received, cursor) : null;
-        if (!next) break;
-        cursor = next;
-      }
-      downloaded = !incomplete;
-    },
+    synchronize: bridge.synchronize,
     status: async () => ({
       downloaded,
-      pending: awaitingRestore || ((writable || input.trackReadOnlyChanges === true) && (await store.pending())),
-      needsAttention: incomplete,
+      pending:
+        awaitingRestore ||
+        ((bridge.upgraded() || writable || input.trackReadOnlyChanges === true) && (await store.pending())),
+      needsAttention: incomplete || bridge.upgraded(),
     }),
   };
 };

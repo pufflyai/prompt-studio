@@ -124,3 +124,34 @@ test("rate-limited requests honor Retry-After and abort immediately during renew
     await server.stop(true);
   }
 });
+
+test("only project-upgraded responses stop the bridge writer", async () => {
+  let upgraded = false;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      return Response.json(
+        upgraded
+          ? { error: "project-upgraded" }
+          : { error: "protocol-unsupported", supported: [2], message: "unsupported" },
+        { status: 426 },
+      );
+    },
+  });
+  const relay = createDocumentRelay({
+    origin: server.url.href,
+    space: { projectId: "p", spaceOwner: null },
+    documentId: "doc_0123456789abcdef",
+    token: async () => "token",
+    signal: new AbortController().signal,
+  });
+  const send = () => relay.update({ updateId: "item_0123456789abcdef", payload: "AA==", blobIds: [] });
+  try {
+    await expect(send()).rejects.toThrow("426");
+    upgraded = true;
+    await expect(send()).rejects.toThrow("This project was upgraded");
+  } finally {
+    await server.stop(true);
+  }
+});

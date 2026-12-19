@@ -7,6 +7,7 @@ import type { connectRelay } from "./database";
 import { syncStates, syncUpdates } from "./document-schema";
 import { cleanupPayloads } from "./payload-cleanup";
 import type { PayloadObjects } from "./payloads";
+import { retireLegacyDocuments } from "./retire-legacy-documents";
 import { cleanupUnassignedReservations } from "./unassigned-reservations";
 
 export interface SyncCleanupOptions {
@@ -22,6 +23,7 @@ export const cleanupSync = async (
   now = new Date(),
   signal?: AbortSignal,
 ) => {
+  await retireLegacyDocuments(connection, now, signal);
   const cutoff = new Date(now.getTime() - limits.gracePeriodMs);
   await connection.run(
     (db) => db.execute(removeRows("relay_sync_updates", lte(syncUpdates.coveredAt, cutoff), now)),

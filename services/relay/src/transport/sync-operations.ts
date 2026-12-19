@@ -81,7 +81,9 @@ const documentOperation = async (
   const { documents } = owners.sync;
   const { limits } = owners;
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
-  const address = { ...space, documentId: route.documentId };
+  const format =
+    request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion) ? (2 as const) : (1 as const);
+  const address = { ...space, format, documentId: route.documentId };
   if (route.kind === "state") {
     const state = await documents.readState(address, route.stateId, signal);
     if (!state) throw rejection(404, "not-found");
@@ -89,15 +91,7 @@ const documentOperation = async (
   }
   if (route.operation === "updates") {
     const envelope = await readJson(request, updateEnvelopeSchema, jsonBound(limits.maxUpdateBytes), signal);
-    return relayResponse(
-      await documents.appendUpdate(
-        address,
-        caller,
-        envelope,
-        signal,
-        request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion),
-      ),
-    );
+    return relayResponse(await documents.appendUpdate(address, caller, envelope, signal, format === 2));
   }
   if (route.operation === "state") {
     const bound = jsonBound(limits.maxStateBytes + limits.maxSummaryBytes);
@@ -110,7 +104,7 @@ const documentOperation = async (
 
 export const handleSyncOperation = async (
   owners: RelayOwners,
-  route: Exclude<SyncRoute, { kind: "live" }>,
+  route: Exclude<SyncRoute, { kind: "live" | "cutover" }>,
   caller: SyncCaller,
   request: Request,
   signal: AbortSignal = request.signal,
@@ -126,7 +120,7 @@ export const handleSyncOperation = async (
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
   if (route.kind === "document" || route.kind === "state")
     return documentOperation(owners, route, caller, request, signal);
-  const address = { ...space, blobId: route.blobId };
+  const address = { ...space, format: records ? (2 as const) : (1 as const), blobId: route.blobId };
   if (route.kind === "blob-put") {
     if (!records) throw rejection(400, "invalid-request");
     await putSingleBlob(owners, address, caller, request, signal);

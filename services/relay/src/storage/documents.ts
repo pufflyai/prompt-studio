@@ -52,11 +52,12 @@ const decode = (payload: string, limit: number) => {
 const lockDocument = async (transaction: RelayTransaction, address: DocumentAddress) => {
   await transaction
     .insert(syncDocuments)
-    .values({ ...pick(address), lastSequence: 0, stateId: null })
+    .values({ ...pick(address), format: address.format ?? 1, lastSequence: 0, stateId: null })
     .onConflictDoNothing();
   const [document] = await transaction.select().from(syncDocuments).where(documentWhere(address)).for("update");
   // A document stays in the space it was created in. Another space cannot see or write it.
   if (document!.spaceOwner !== address.spaceOwner) throw rejection(404, "not-found");
+  if (document!.format !== (address.format ?? 1)) throw rejection(400, "invalid-request");
   return document!;
 };
 
@@ -109,15 +110,16 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
   // Claim the provider reservation before uploading bytes. A lost Create leaves no
   // document address in storage. The cleanup sweep shares the reservation lock.
   const store = <T extends { stored: boolean }>(
-    projectKey: string,
+    address: DocumentAddress,
     objectKey: string,
     bytes: Uint8Array,
     signal: AbortSignal | undefined,
     commit: (transaction: RelayTransaction) => Promise<T>,
   ) =>
     access.write(
-      projectKey,
+      address.projectKey,
       async () => {
+        const { projectKey } = address;
         const uploadId = await connection.run(
           (db) =>
             db.transaction(async (tx) => {
@@ -141,6 +143,7 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
         );
       },
       signal,
+      address.format ?? 1,
     );
 
   return {
@@ -157,7 +160,7 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
       const bytes = decode(envelope.payload, limits.maxUpdateBytes);
       const now = new Date();
       const objectKey = reservationKey();
-      const result = await store(address.projectKey, objectKey, bytes, signal, async (transaction) => {
+      const result = await store(address, objectKey, bytes, signal, async (transaction) => {
         await admitWrite(transaction, address.projectKey, caller.accountId, now);
         const document = await lockDocument(transaction, address);
         const [duplicate] = await transaction
@@ -217,7 +220,7 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
       decode(envelope.summary, limits.maxSummaryBytes);
       const now = new Date();
       const objectKey = reservationKey();
-      const result = await store(address.projectKey, objectKey, bytes, signal, async (transaction) => {
+      const result = await store(address, objectKey, bytes, signal, async (transaction) => {
         await admitWrite(transaction, address.projectKey, caller.accountId, now);
         const document = await lockDocument(transaction, address);
         const { current, retry } = await requireReplaceable(transaction, address, document, envelope);
