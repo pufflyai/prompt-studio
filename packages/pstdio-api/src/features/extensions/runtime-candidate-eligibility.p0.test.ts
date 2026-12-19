@@ -107,7 +107,7 @@ const runtimeInput = (f: Awaited<ReturnType<typeof createFixture>>) => ({
   projectService: f.projectService,
   harnessRegistry: {} as never,
   workspaceService: {} as never,
-  projectRuntimeCatalog: { invalidate: () => {} } as never,
+  projectRuntimeCatalog: { invalidate: () => {}, readPublishedSnapshot: () => null, loadingHealth: () => [] } as never,
   provisionWorkspacesUsingSource: async () => {},
   createRootWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),
   createSourceWatcher: async () => ({ dispose: () => {}, refresh: async () => {} }),

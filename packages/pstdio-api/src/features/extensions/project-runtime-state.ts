@@ -20,6 +20,7 @@ export type ProjectState = {
   loadStartedAt?: number;
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
   knownSourcePaths: Set<string>;
+  sampledHealth: Map<string, string | undefined>;
   loadCount: number;
   indexesUntrusted: boolean;
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
@@ -38,6 +39,7 @@ const createProjectState = (onDeferredReady: () => void): ProjectState => ({
   staleView: null,
   loading: null,
   knownSourcePaths: new Set(),
+  sampledHealth: new Map(),
   loadCount: 0,
   indexesUntrusted: false,
   executions: createProjectRuntimeExecutions(onDeferredReady),
