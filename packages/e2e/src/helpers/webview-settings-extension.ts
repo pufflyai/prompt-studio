@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { installBuiltSdk } from "./installed-sdk";
 
 export const writeWebviewSettingsExtension = (root: string) => {
@@ -14,7 +14,7 @@ export const writeWebviewSettingsExtension = (root: string) => {
       version: "1.0.0",
       type: "module",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { chromium, expect as expectUI, type Page } from "@playwright/test";
 import { createClient } from "@pstdio/sdk/client";
 import type { KanbanRendererQueryResult, ResourceListRendererRow } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { createDeviceCommandPeer } from "./packaged-device-commands.fixture";
 import { preparePackagedExtensionSource } from "./packaged-extension-source";
@@ -42,7 +42,7 @@ setupPackagedSmokeTests(async () => {
       publisher: "test",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await Bun.write(

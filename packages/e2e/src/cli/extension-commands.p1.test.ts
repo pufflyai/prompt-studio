@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { cleanupDirs, createGitRepo, createTempDir, runPstdio } from "./helpers";
 import { type ApiInstance, startApi } from "./start-api";
 import { SETUP_TIMEOUT, TEST_TIMEOUT } from "./timeouts";
@@ -48,7 +48,7 @@ describe("pstdio extension commands", () => {
           version: "1.0.0",
           type: "module",
           main: "./extension.ts",
-          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         }),
       );
       copyFileSync(join(import.meta.dirname, "extension-commands.fixture.ts"), join(source, "real.ts"));

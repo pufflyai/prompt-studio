@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect as expectEventually } from "@playwright/test";
-import { EXTENSION_API_VERSION } from "@pstdio/sdk/extensions";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopChildProcess } from "../scripts/child-process";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -29,7 +29,7 @@ test.each([false, true])(
           version: "1.0.0",
           type: "module",
           main: "./extension.ts",
-          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(

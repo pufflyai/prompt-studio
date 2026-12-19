@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
@@ -22,7 +22,7 @@ test("identifies a missing extension dependency in the packaged CLI", () => {
         publisher: "test",
         main: "./extension.ts",
         type: "module",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(join(extensionPath, "extension.ts"), 'export { default } from "missing-desktop-dependency";');

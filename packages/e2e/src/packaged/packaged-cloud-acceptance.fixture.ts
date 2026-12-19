@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { e2eExtensions } from "../default-extensions";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { startPublicTextPeer } from "./packaged-public-text-peer.fixture";
@@ -54,7 +54,7 @@ export const createCloudAcceptanceFixture = async (
       version: "1.0.0",
       type: "module",
       main: "./grouped-storage-extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   // The unrelated extension consumes the packed public SDK. It has no sync, merge or crypto code.

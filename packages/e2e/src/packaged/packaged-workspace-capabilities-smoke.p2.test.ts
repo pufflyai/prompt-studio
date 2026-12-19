@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect as expectPage } from "@playwright/test";
 import { serializePageUrl } from "pstdio-api-contracts";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { workspacePages } from "../helpers/installed-workspaces";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
@@ -64,7 +64,7 @@ test("packaged remote workspace shows its state and actions without requesting f
         version: "1.0.0",
         main: "./extension.ts",
         type: "module",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     const created = await fetch(`${runtime.baseUrl}/v1/projects`, {

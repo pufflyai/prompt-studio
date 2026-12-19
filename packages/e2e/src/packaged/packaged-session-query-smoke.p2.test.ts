@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { EXTENSION_API_VERSION, type ExtensionSessionPage } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import type { ExtensionSessionPage } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { assertPackagedSessionRetention } from "./packaged-session-retention-smoke";
@@ -26,7 +27,7 @@ test("packaged session APIs expose usage, execution exits, and guarded follow-up
         version: "1.0.0",
         type: "module",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
@@ -94,6 +95,7 @@ test("packaged session APIs expose usage, execution exits, and guarded follow-up
       await Bun.sleep(50);
     }
     const usage = { input_tokens: 12, output_tokens: 4, cache_read_tokens: 3, cache_write_tokens: 0 };
+    if (!page) throw new Error("Session query did not return a page");
     expect(page).toMatchObject({
       items: [{ id: session.id, agent: "test.session-query.harness.worker", usage }],
       nextCursor: null,
@@ -119,7 +121,7 @@ test("packaged session APIs expose usage, execution exits, and guarded follow-up
     for await (const item of client.sessions.iterate(project.id, { ...filter, status: [...filter.status] })) {
       iterated.push(item);
     }
-    expect(iterated).toEqual(page?.items);
+    expect(iterated).toEqual(page.items);
     expect(await client.sessions.query(project.id, { status: [] })).toEqual({ items: [], nextCursor: null });
     const cursor = Buffer.from(JSON.stringify({ projectId: project.id, createdAt: "", id: "" })).toString("base64url");
     const restarted = await request(commandPath, { source: "api", params: { cursor } });

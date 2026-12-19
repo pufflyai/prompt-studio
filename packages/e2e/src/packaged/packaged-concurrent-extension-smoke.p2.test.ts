@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
@@ -47,7 +47,7 @@ const exerciseSharedExtension = async () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -159,7 +159,7 @@ test(
           publisher: "test",
           version,
           main: "./extension.ts",
-          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(join(source, "extension.ts"), `// ${version}\nexport default {};`);

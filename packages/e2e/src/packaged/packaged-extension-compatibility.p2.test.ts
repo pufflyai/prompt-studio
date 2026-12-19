@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { buildBinary } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -37,7 +37,7 @@ export default { commands: [{ id: "hello", ref: { kind: "command", id: "hello" }
       );
     };
     try {
-      writeSource("healthy", `^${EXTENSION_API_VERSION}`);
+      writeSource("healthy", `^${legacyExtensionApi.apiVersion}`);
       writeSource("incompatible", "^0.3.0");
       host = await startPackagedServe(root, {}, undefined, undefined, (chunk) => output.push(chunk.toString()));
       const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
@@ -86,7 +86,7 @@ export default { commands: [{ id: "hello", ref: { kind: "command", id: "hello" }
       expect(existsSync(join(root, "incompatible-executed"))).toBe(false);
       expect(output.join("")).not.toContain('"event":"extensions.webview_build.error"');
 
-      writeSource("incompatible", `^${EXTENSION_API_VERSION}`);
+      writeSource("incompatible", `^${legacyExtensionApi.apiVersion}`);
       const reload = await fetch(`${url}/${incompatible!.id}/reload`, { method: "POST", headers });
       expect(reload.status).toBe(200);
       const recovered = await (await fetch(`${url}/ui`, { headers })).json();

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 
 export const writePagedCollectionFixtures = (root: string) => {
   mkdirSync(root, { recursive: true });
@@ -33,7 +33,7 @@ export const writePagedCollectionFixtures = (root: string) => {
         version: "1.0.0",
         type: "module",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     extensions.push({ source, installName: name });

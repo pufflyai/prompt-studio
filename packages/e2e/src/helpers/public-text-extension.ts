@@ -1,6 +1,6 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { installBuiltSdk } from "./installed-sdk";
 
 /** Both publishers install the packed SDK with ordinary package-local dependencies. */
@@ -22,7 +22,7 @@ export const writePublicTextExtensions = (root: string) => {
         version: "1.0.0",
         type: "module",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         dependencies,
         devDependencies,
       }),
