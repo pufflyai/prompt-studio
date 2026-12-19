@@ -58,6 +58,9 @@ on:
         type: string
         default: ""
         description: Exact candidate version commit
+      stable_tag:
+        type: string
+        description: Published API baseline fixed when the release was planned
       original_source_sha:
         type: string
         default: ""
@@ -1775,6 +1778,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
+          PSTDIO_RELEASE_BASELINE: ${{ inputs.stable_tag }}
           CI_CHECK_COMMAND: bun run verify:extension-api-report
         shell: bash
       - if: always()

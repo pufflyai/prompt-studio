@@ -56,7 +56,7 @@ runs:
           echo "Release $TAG already exists, skipping."
         else
           # Notes start at the previous stable release, so nightly tags never shape stable notes.
-          PREVIOUS_TAG=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq 'map(select(.tagName | startswith("pstdio@")))[0].tagName')
+          PREVIOUS_TAG="${PSTDIO_STABLE_TAG:?Missing published host baseline}"
           # The local notes are required. The optional pull request list can fall back to a compare link.
           GENERATED_FILE="$(mktemp)"
           BODY_FILE="$(mktemp)"

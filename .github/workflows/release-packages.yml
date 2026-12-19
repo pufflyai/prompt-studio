@@ -138,7 +138,7 @@ jobs:
       tag: ${{ steps.verify.outputs.tag || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag || steps.nightly.outputs.tag }}
       commit: ${{ steps.verify.outputs.commit || needs.prepare_patch.outputs.commit || steps.stable.outputs.commit || steps.nightly.outputs.commit }}
       reservation: ${{ steps.stable.outputs.reservation }}
-      previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag }}
+      previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag || steps.nightly.outputs.previous_tag }}
       windows_previous_tag: ${{ steps.verify.outputs.windows_previous_tag }}
       harness_smoke: ${{ steps.harness_smoke.outputs.required }}
       harness_smoke_baseline: ${{ steps.harness_smoke.outputs.baseline }}
@@ -244,6 +244,7 @@ jobs:
             echo "release=true"
             echo "version=$VERSION"
             echo "tag=pstdio@$VERSION"
+            echo "previous_tag=$PSTDIO_STABLE_TAG"
             echo "commit=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
@@ -437,6 +438,7 @@ jobs:
       release_channel: ${{ needs.plan.outputs.channel }}
       harness_smoke: ${{ needs.plan.outputs.harness_smoke == 'true' }}
       harness_smoke_baseline: ${{ needs.plan.outputs.harness_smoke_baseline }}
+      stable_tag: ${{ needs.plan.outputs.previous_tag }}
     secrets:
       MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}

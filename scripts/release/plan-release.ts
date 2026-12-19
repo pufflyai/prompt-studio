@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { $ } from "bun";
+import { cliPlatforms } from "./cli-platforms";
 
 interface PublishedPackage {
   name: string;
@@ -121,7 +122,7 @@ const npmVersions = async (name: string) => {
 
 // Public workspace packages and the CLI platform packages that pstdio pins exactly. The publish
 // job publishes the platform packages first.
-export const publishedPackages = async () => {
+export const publishedPackages = async (fixed?: string[]) => {
   const root = (await Bun.file("package.json").json()) as { workspaces: string[] };
   const manifests: Array<{ name: string; version: string }> = [];
   for (const workspace of root.workspaces) {
@@ -134,8 +135,15 @@ export const publishedPackages = async () => {
   const pstdio = (await Bun.file("packages/pstdio/package.json").json()) as {
     optionalDependencies: Record<string, string>;
   };
-  for (const [name, version] of Object.entries(pstdio.optionalDependencies))
-    if (name.startsWith("@pstdio/cli-")) manifests.push({ name, version });
+  for (const name of fixed ?? []) {
+    if (name !== "@pstdio/desktop" && !manifests.some((pkg) => pkg.name === name))
+      throw new Error(`The release candidate must keep ${name} public.`);
+  }
+  for (const { name } of cliPlatforms) {
+    const version = pstdio.optionalDependencies[name];
+    if (!version) throw new Error(`Missing CLI platform pin for ${name}.`);
+    manifests.push({ name, version });
+  }
   return Promise.all(
     manifests.map(async (manifest) => ({ ...manifest, npmVersions: await npmVersions(manifest.name) })),
   );
@@ -187,7 +195,10 @@ if (import.meta.main) {
   if (!/^pstdio@\d+\.\d+\.\d+$/.test(previousTag) || Bun.semver.order(version, previousTag.slice(7)) <= 0)
     throw new Error(`Select a version newer than ${previousTag}.`);
   if ((await readReleaseState(tag)) === "published") throw new Error(`${tag} already shipped.`);
-  const packages = await publishedPackages();
+  // A fix cannot hide a package that already shipped by making it private
+  // or removing its entry from the fixed group.
+  const { fixed } = JSON.parse(git(root, "show", `${base}:.changeset/config.json`)) as { fixed: string[][] };
+  const packages = await publishedPackages(fixed.flat());
   if (
     !packages.some((pkg) => pkg.name === "pstdio") ||
     packages.some((pkg) => pkg.version !== version) ||
@@ -207,12 +218,7 @@ if (import.meta.main) {
       [
         `## Stable candidate ${version}`,
         `- Original main commit ${base}`,
-        `- Selected fixes ${
-          fixes
-            .trim()
-            .split(/[\s,]+/)
-            .join(", ") || "none"
-        }`,
+        `- Selected fixes ${candidate.fixes.join(", ") || "none"}`,
         `- Build commit ${candidate.commit}`,
         `- Upgrade from ${previousTag}`,
         "",
