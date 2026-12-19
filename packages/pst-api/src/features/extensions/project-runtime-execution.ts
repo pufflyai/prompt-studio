@@ -13,6 +13,8 @@ const releaseBackends = (lease?: BackendLease) => {
 
 export type ExecutionIdentity = { commandId?: string; extensionId?: string };
 
+type SnapshotOptions = ExecutionIdentity & { finishOnRetirement?: boolean };
+
 type Execution = {
   backends?: BackendLease;
   snapshot: Snapshot;
@@ -92,11 +94,11 @@ export const createProjectRuntimeExecutions = () => {
       }
       return resume;
     },
-    start(snapshot: Snapshot, signal?: AbortSignal, options: { streaming?: boolean } & ExecutionIdentity = {}) {
+    start(snapshot: Snapshot, signal?: AbortSignal, options: { streaming?: boolean } & SnapshotOptions = {}) {
       const parent = currentExecution.getStore();
       const inherited = parent?.active && active.has(parent) && parent.snapshot === snapshot;
       if (installing && !inherited) return;
-      const { streaming = false, ...identity } = options;
+      const { streaming = false, finishOnRetirement, ...identity } = options;
       const abort = new AbortController();
       const generationSignal = inherited ? AbortSignal.any([parent.generationSignal, abort.signal]) : abort.signal;
       const backends = inherited ? parent.backends : published;
@@ -124,7 +126,9 @@ export const createProjectRuntimeExecutions = () => {
         if (!execution.active) return;
         execution.active = false;
         active.delete(execution);
-        releaseBackends(backends);
+        // Host operations that must settle release admission immediately, but still need
+        // their backend until the provider returns and its process scope closes.
+        if (!finishOnRetirement) releaseBackends(backends);
         if (!active.size) drained?.();
       };
       const retired = () => {
@@ -141,9 +145,10 @@ export const createProjectRuntimeExecutions = () => {
           try {
             generationSignal.throwIfAborted();
             const running = currentExecution.run(execution, invoke, snapshot, effectiveSignal);
-            return await Promise.race([running, cancelled.promise]);
+            return await (finishOnRetirement ? running : Promise.race([running, cancelled.promise]));
           } finally {
             release();
+            if (finishOnRetirement) releaseBackends(backends);
           }
         },
       };
@@ -195,13 +200,13 @@ export const runWithSelectedRuntimeSnapshot = async <T>(
   snapshot: Snapshot,
   invoke: (signal?: AbortSignal) => Promise<T>,
   signal?: AbortSignal,
-  identity?: ExecutionIdentity,
+  options?: SnapshotOptions,
 ) => {
   const admission = admissions.get(snapshot);
   if (!admission) return invoke(signal);
   refuseRetiredCaller(snapshot);
   const inherited = admission.executions.inheritedSnapshot(snapshot.project.id) === snapshot;
-  const lease = (inherited || admission.current()) && admission.executions.start(snapshot, signal, identity);
+  const lease = (inherited || admission.current()) && admission.executions.start(snapshot, signal, options);
   if (!lease) throw new ExtensionRuntimeGenerationStaleError(snapshot.project.id);
   return lease.run((_snapshot, effectiveSignal) => invoke(effectiveSignal));
 };

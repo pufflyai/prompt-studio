@@ -104,7 +104,11 @@ export const createStorageApi = (
             ...createStorageMigration([input.extensionId, input.projectId, scope.scope_type, scope.scope_id, version]),
             moveCollection: (name, options) => {
               if (!running) throw new Error("moveCollection is only valid while its migration runs");
-              return deps.extensionStorageService.moveCollection({ ...scope, collection: name }, options.keyPrefix);
+              return deps.extensionStorageService.moveCollection(
+                { ...scope, collection: name },
+                options.keyPrefix,
+                input.signal,
+              );
             },
           });
         } finally {

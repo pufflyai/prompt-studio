@@ -236,7 +236,7 @@ export const provisionProviderWorkspace = async (
               params: input.params,
               signal,
             }),
-          { resourceSignal: input.signal },
+          { intent: "create", resourceSignal: input.signal },
         )
       : builtInCreate(input.sourcePath!);
 
