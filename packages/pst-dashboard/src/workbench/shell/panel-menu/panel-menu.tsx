@@ -68,8 +68,8 @@ const WorkbenchPanelMenuContents = (props: {
   const navigation =
     files && treeId ? (
       <Flex bg="bg" borderBottomWidth="1px" borderColor="border.subtle" px="xs" py="2xs" minW="0">
-        <Button size="sm" variant="ghost" onClick={() => floating.setOpen(treeId, true)}>
-          <WorkbenchIcon name="ArrowLeft" size={16} />
+        <Button size="2xs" variant="ghost" onClick={() => floating.setOpen(treeId, true)}>
+          <WorkbenchIcon name="ArrowLeft" size={12} />
           {translate("backToMode", { name: files.title })}
         </Button>
       </Flex>
