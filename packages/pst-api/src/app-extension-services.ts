@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import type { createPreferencesDBService } from "pstdio-db";
 import {
   type createExtensionConnectionsDBService,
@@ -84,13 +83,6 @@ const publishOAuthGrantChange = (
     projectId,
     extensionId,
     eventId: "pstdio.host.event.connection-oauth.changed",
-  });
-
-const publishCatalogRetry = (eventBus: WireExtensionServicesInput["eventBus"], projectId: string) =>
-  eventBus.emit("extension_events", "set", {
-    id: crypto.randomUUID(),
-    eventId: viewDataEvents.extensionCatalogChanged.id,
-    projectId,
   });
 
 const createPackMemberInstaller =
@@ -182,7 +174,6 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
 
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({
     extensionService,
-    onDeferredReady: (projectId) => publishCatalogRetry(input.eventBus, projectId),
     extensionStorageService: input.extensionStorageDBService,
     projectService: input.projectService,
     workspaceService: input.workspaceService,

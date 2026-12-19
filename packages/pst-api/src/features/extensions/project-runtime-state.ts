@@ -16,6 +16,8 @@ export type ProjectState = {
   current: ProjectExtensionRuntimeSnapshot | null;
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
+  /** The newest whole-load failure since the last publish. The stale view keeps its first failure for admission. */
+  latestLoadError?: unknown;
   loading: Promise<ProjectExtensionRuntimeSnapshot> | null;
   loadStartedAt?: number;
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
@@ -26,7 +28,7 @@ export type ProjectState = {
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
-const createProjectState = (onDeferredReady: () => void): ProjectState => ({
+const createProjectState = (): ProjectState => ({
   revision: 0,
   contributionRevision: 0,
   enablementRevision: 0,
@@ -42,7 +44,7 @@ const createProjectState = (onDeferredReady: () => void): ProjectState => ({
   sampledHealth: new Map(),
   loadCount: 0,
   indexesUntrusted: false,
-  executions: createProjectRuntimeExecutions(onDeferredReady),
+  executions: createProjectRuntimeExecutions(),
 });
 
 export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason) => {
@@ -78,16 +80,10 @@ export const invalidateProjectRuntime = (
   return 1;
 };
 
-export const projectRuntimeState = (
-  states: Map<string, ProjectState>,
-  projectId: string,
-  onDeferredReady: () => void,
-) => {
+export const projectRuntimeState = (states: Map<string, ProjectState>, projectId: string) => {
   const existing = states.get(projectId);
   if (existing) return existing;
-  const created = createProjectState(() => {
-    if (states.get(projectId) === created && !readReadyRuntimeSnapshot(created)) onDeferredReady();
-  });
+  const created = createProjectState();
   states.set(projectId, created);
   return created;
 };

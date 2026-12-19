@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { apiLogger } from "../../lib/logger";
 import {
   ExtensionRuntimeGenerationStaleError,
   type ProjectExtensionRuntimeSnapshot,
@@ -10,27 +11,48 @@ const releaseBackends = (lease?: BackendLease) => {
   if (lease && --lease.users === 0) lease.release();
 };
 
+export type ExecutionIdentity = { commandId?: string; extensionId?: string };
+
+type SnapshotOptions = ExecutionIdentity & { finishOnRetirement?: boolean };
+
 type Execution = {
   backends?: BackendLease;
   snapshot: Snapshot;
   active: boolean;
-  abort?: AbortController;
-  generationSignal?: AbortSignal;
+  retired: boolean;
+  streaming: boolean;
+  identity: ExecutionIdentity;
+  startedAt: number;
+  abort: AbortController;
+  generationSignal: AbortSignal;
 };
 
 const currentExecution = new AsyncLocalStorage<Execution>();
 const INDEX_DRAIN_MS = 3_000;
 
-export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => {
+// A retired handler keeps running until it notices its signal. Nothing it starts is admitted,
+// even when the reload that retired it failed and its snapshot is still current.
+const refuseRetiredCaller = (snapshot: Snapshot) => {
+  if (currentExecution.getStore()?.retired) throw new ExtensionRuntimeGenerationStaleError(snapshot.project.id);
+};
+
+const describeExecution = ({ identity, snapshot, startedAt }: Execution, now: number) => ({
+  command_id: identity.commandId,
+  extension_id:
+    identity.extensionId ?? snapshot.runtime?.commands.find(({ id }) => id === identity.commandId)?.extensionId,
+  age_ms: Math.round(now - startedAt),
+});
+
+export const createProjectRuntimeExecutions = () => {
   const active = new Set<Execution>();
   let published: BackendLease | undefined;
   let installing = false;
   let drained: (() => void) | undefined;
-  let blocked: Set<Execution> | undefined;
-  let waitingSince: number | undefined;
   const resume = () => {
     installing = false;
   };
+  const retire = (execution: Execution) =>
+    execution.abort.abort(new ExtensionRuntimeGenerationStaleError(execution.snapshot.project.id));
   return {
     // The fallback shares the published generation. Nested invocations inherit
     // their parent's lease even if a replacement publishes while it is running.
@@ -39,24 +61,17 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
       published = release && { users: 1, release };
       releaseBackends(previous);
     },
-    clearDeferral: () => {
-      blocked = undefined;
-    },
-    deferredSince: () => (blocked?.size ? waitingSince : undefined),
     inheritedSnapshot(projectId: string) {
       const current = currentExecution.getStore();
       if (current?.active && current.snapshot.project.id === projectId && active.has(current)) return current.snapshot;
     },
-    async pauseInstallation(loadStartedAt = performance.now()) {
-      if (blocked?.size) throw new Error("Extension index replacement is waiting for active commands.");
+    // Never install indexes underneath an admitted command that still owns the previous
+    // definitions. Ordinary commands get one deadline to finish on their own generation;
+    // stragglers are then retired like streams, so an old command can never hold a load back.
+    async pauseInstallation() {
       installing = true;
-      for (const execution of active) {
-        execution.abort?.abort(new ExtensionRuntimeGenerationStaleError(execution.snapshot.project.id));
-      }
+      for (const execution of active) if (execution.streaming) retire(execution);
       if (!active.size) return resume;
-      // One deadline covers the entire drain, including nested work. Never install
-      // indexes underneath a command that still owns the previous definitions.
-      waitingSince = loadStartedAt;
       const idle = Promise.withResolvers<void>();
       drained = idle.resolve;
       const timer = setTimeout(idle.resolve, INDEX_DRAIN_MS);
@@ -64,55 +79,76 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
       clearTimeout(timer);
       drained = undefined;
       if (active.size) {
-        blocked = new Set(active);
-        resume();
-        throw new Error(
-          `Extension index replacement deferred for ${active.size} active executions after ${INDEX_DRAIN_MS} ms.`,
+        const now = performance.now();
+        const stragglers = [...active];
+        apiLogger.warn(
+          {
+            event: "extensions.runtime_catalog.executions_retired",
+            project_id: stragglers[0]?.snapshot.project.id,
+            executions: stragglers.map((execution) => describeExecution(execution, now)),
+          },
+          `Retired ${stragglers.length} active executions after ${INDEX_DRAIN_MS} ms to replace extension indexes.`,
         );
+        // Retirement releases synchronously, so nothing admitted remains when indexes change.
+        for (const execution of stragglers) retire(execution);
       }
       return resume;
     },
-    start(snapshot: Snapshot, signal?: AbortSignal, streaming?: boolean) {
+    start(snapshot: Snapshot, signal?: AbortSignal, options: { streaming?: boolean } & SnapshotOptions = {}) {
       const parent = currentExecution.getStore();
       const inherited = parent?.active && active.has(parent) && parent.snapshot === snapshot;
       if (installing && !inherited) return;
-      const abort = streaming ? new AbortController() : undefined;
-      const parentSignal = inherited ? parent.generationSignal : undefined;
-      const retirementSignals = [parentSignal, abort?.signal].filter((value) => value !== undefined);
-      const generationSignal =
-        retirementSignals.length <= 1 ? retirementSignals[0] : AbortSignal.any(retirementSignals);
+      const { streaming = false, finishOnRetirement, ...identity } = options;
+      const abort = new AbortController();
+      const generationSignal = inherited ? AbortSignal.any([parent.generationSignal, abort.signal]) : abort.signal;
       const backends = inherited ? parent.backends : published;
       if (backends) backends.users++;
-      const execution = { snapshot, abort, generationSignal, active: true, backends };
+      const execution: Execution = {
+        snapshot,
+        abort,
+        generationSignal,
+        streaming,
+        identity: inherited && !identity.commandId ? parent.identity : identity,
+        startedAt: performance.now(),
+        active: true,
+        retired: false,
+        backends,
+      };
       active.add(execution);
-      const effectiveSignal =
-        signal && generationSignal ? AbortSignal.any([signal, generationSignal]) : (generationSignal ?? signal);
+      const effectiveSignal = signal ? AbortSignal.any([signal, generationSignal]) : generationSignal;
+      // Retirement rejects the caller at once, even when the handler ignores its signal. A caller
+      // that went away only stops holding the generation: its handler may still report the cancellation.
+      const cancelled = Promise.withResolvers<never>();
+      cancelled.promise.catch(() => {});
+      const release = () => {
+        generationSignal.removeEventListener("abort", retired);
+        signal?.removeEventListener("abort", release);
+        if (!execution.active) return;
+        execution.active = false;
+        active.delete(execution);
+        // Host operations that must settle release admission immediately, but still need
+        // their backend until the provider returns and its process scope closes.
+        if (!finishOnRetirement) releaseBackends(backends);
+        if (!active.size) drained?.();
+      };
+      const retired = () => {
+        execution.retired = true;
+        release();
+        cancelled.reject(generationSignal.reason);
+      };
+      generationSignal.addEventListener("abort", retired, { once: true });
+      signal?.addEventListener("abort", release, { once: true });
+      if (generationSignal.aborted) retired();
+      else if (signal?.aborted) release();
       return {
         async run<T>(invoke: (snapshot: Snapshot, signal?: AbortSignal) => Promise<T>) {
-          const release = () => {
-            execution.active = false;
-            active.delete(execution);
-            releaseBackends(backends);
-            if (blocked?.delete(execution) && !blocked.size) {
-              blocked = undefined;
-              if (onDeferredReady) queueMicrotask(onDeferredReady);
-            }
-            if (!active.size) drained?.();
-          };
           try {
+            generationSignal.throwIfAborted();
             const running = currentExecution.run(execution, invoke, snapshot, effectiveSignal);
-            if (!generationSignal) return await running;
-            const cancelled = Promise.withResolvers<never>();
-            const onAbort = () => cancelled.reject(generationSignal.reason);
-            generationSignal.addEventListener("abort", onAbort, { once: true });
-            if (generationSignal.aborted) onAbort();
-            try {
-              return await Promise.race([running, cancelled.promise]);
-            } finally {
-              generationSignal.removeEventListener("abort", onAbort);
-            }
+            return await (finishOnRetirement ? running : Promise.race([running, cancelled.promise]));
           } finally {
             release();
+            if (finishOnRetirement) releaseBackends(backends);
           }
         },
       };
@@ -142,18 +178,20 @@ export const authorizeRuntimeInvocation = (snapshot: Snapshot): RuntimeAuthoriza
 
 export const runWithRuntimeSnapshot = async <T>(
   readSnapshot: () => Promise<Snapshot>,
-  options: { signal?: AbortSignal; streaming?: boolean },
+  options: { signal?: AbortSignal; streaming?: boolean } & ExecutionIdentity,
   invoke: (snapshot: Snapshot, signal?: AbortSignal) => Promise<T>,
 ) => {
+  const { signal, ...execution } = options;
   for (;;) {
-    options.signal?.throwIfAborted();
+    signal?.throwIfAborted();
     const snapshot = await readSnapshot();
-    options.signal?.throwIfAborted();
+    signal?.throwIfAborted();
     const admission = admissions.get(snapshot);
-    if (!admission) return invoke(snapshot, options.signal);
+    if (!admission) return invoke(snapshot, signal);
+    refuseRetiredCaller(snapshot);
     const inherited = admission.executions.inheritedSnapshot(snapshot.project.id) === snapshot;
     if (!inherited && !admission.current()) continue;
-    const lease = admission.executions.start(snapshot, options.signal, options.streaming);
+    const lease = admission.executions.start(snapshot, signal, execution);
     if (lease) return lease.run(invoke);
   }
 };
@@ -162,11 +200,13 @@ export const runWithSelectedRuntimeSnapshot = async <T>(
   snapshot: Snapshot,
   invoke: (signal?: AbortSignal) => Promise<T>,
   signal?: AbortSignal,
+  options?: SnapshotOptions,
 ) => {
   const admission = admissions.get(snapshot);
   if (!admission) return invoke(signal);
+  refuseRetiredCaller(snapshot);
   const inherited = admission.executions.inheritedSnapshot(snapshot.project.id) === snapshot;
-  const lease = (inherited || admission.current()) && admission.executions.start(snapshot, signal);
+  const lease = (inherited || admission.current()) && admission.executions.start(snapshot, signal, options);
   if (!lease) throw new ExtensionRuntimeGenerationStaleError(snapshot.project.id);
   return lease.run((_snapshot, effectiveSignal) => invoke(effectiveSignal));
 };

@@ -298,7 +298,7 @@ export const executeProjectExtensionCommand = (
     (signal) =>
       runWithRuntimeSnapshot(
         () => createReadBoundary(signal)(() => deps.extensionRuntimeCatalog.get(input.projectId)),
-        { signal, streaming: Boolean(input.onChunk) },
+        { signal, streaming: Boolean(input.onChunk), commandId: input.commandId },
         (snapshot, commandSignal) => executeCommand(deps, { ...input, signal: commandSignal }, snapshot),
       ),
     input.signal,

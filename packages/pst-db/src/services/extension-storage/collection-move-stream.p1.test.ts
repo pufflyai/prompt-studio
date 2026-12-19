@@ -53,7 +53,7 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
     const moved = async (id: string) => (await record(id)).value;
     const itemId = (id: string) => storageRecordId(["project", projectId, "collection", "tickets"], id);
     const old = (id: string) => records.read(itemId(id));
-    return { db, records, sync, store, tickets, move, record, moved, old, itemId };
+    return { projectId, db, records, sync, store, tickets, move, record, moved, old, itemId };
   };
   return Object.assign(await Promise.all(Array.from({ length: count }, device)), { wire, space, documentId });
 };
@@ -372,4 +372,34 @@ test("a compacted save is forwarded before a later save in the checkpoint tail",
 
   await syncAll([offline, mover], 3);
   for (const device of devices) expect(await device.moved("a")).toEqual({ title: "Second" });
+});
+
+test("a retired migration stops between pages and a retry moves only the remaining items", async () => {
+  const [device] = await peers(1);
+  await device.tickets.set("a", { title: "A" });
+  await device.tickets.set("b", { title: "B" });
+  const controller = new AbortController();
+  const moving = moveCollection(
+    {
+      read: (id) => device.records.read(id),
+      list: (prefix) => device.records.list(prefix),
+      async move(input) {
+        const result = await device.records.move(input);
+        if (result.moved) controller.abort(new Error("retired"));
+        return result;
+      },
+    },
+    {
+      scopeType: "project",
+      scopeId: device.projectId,
+      name: "tickets",
+      keyPrefix: "ticket:",
+      pageSize: 1,
+      signal: controller.signal,
+    },
+  );
+  await expect(moving).rejects.toThrow("retired");
+  expect(await device.move()).toEqual({ moved: 1 });
+  expect(await device.moved("a")).toEqual({ title: "A" });
+  expect(await device.moved("b")).toEqual({ title: "B" });
 });

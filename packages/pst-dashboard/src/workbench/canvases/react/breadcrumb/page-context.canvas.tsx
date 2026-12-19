@@ -184,7 +184,7 @@ const createSessionWorkbench = () => {
       label: "Investigate logs",
       icon: "loader-circle",
       iconColor: "fg.info",
-      iconLabel: "Session status: in_progress",
+      iconLabel: "Session status: in progress",
     },
   });
   return workbench;
