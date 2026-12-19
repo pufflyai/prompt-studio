@@ -15,7 +15,7 @@ Per-editor authorization, membership, and leases are logical ownership. They do 
 - [One SDK client transport](../../packages/sdk/src/client/client.ts) carries sessions, commands, text guests, and native-document observations. Table sync owns the only other event connection. Keep project/token/room permissions on each logical subscription.
 - [Boundary verification](../../scripts/verify/client-event-transport.ts), invoked by `verify:boundaries`, rejects event-stream creation outside the approved client transport owners. Finite asset downloads remain supported.
 - Run the [mixed-resource HTTP/1.1 browser regression](../../packages/e2e/src/ui/resource-stream-budget.p1.spec.ts) before completing resource or transport changes. Count actual event responses, including unknown future endpoints, and prove ordinary requests complete with retained resources, late admission cancellation, pending edits, reconnects, and project switching.
-- Keep [native cancellation normalization](../../packages/sdk/src/extensions/text-editing-codec.p0.test.ts) and [scoped host subscriptions](../../packages/pstdio-api/src/features/native-documents/shared-stream.p0.test.ts) covered alongside the existing close and lease recovery tests.
+- Keep [native cancellation normalization](../../packages/sdk/src/extensions/text-editing-codec.p0.test.ts) and [scoped host subscriptions](../../packages/pst-api/src/features/native-documents/shared-stream.p0.test.ts) covered alongside the existing close and lease recovery tests.
 
 ## Evidence
 

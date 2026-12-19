@@ -1,5 +1,15 @@
 # Prompt Studio Skills
 
+## 0.46.8
+
+_2026-12-19_
+
+### Patch Changes
+
+- 8948cd7: Explain how to add a read-only companion lane to a board.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+- 14f511e: Explain how an extension refreshes its views when agents edit artifact mount files directly.
+
 ## 0.46.7
 
 _2026-12-16_

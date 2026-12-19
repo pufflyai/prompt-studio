@@ -94,7 +94,7 @@ Members can share files with the agent in an accepted thread, in a message on it
 - Channels attaches Slack-hosted uploads and text snippets in the session attachment formats: PDF, CSV, XLSX, text, Markdown, PNG, SVG and code files.
 - A file can be up to 25 MB. A message can attach up to 10 files and 50 MB in total.
 - Files stored outside Slack, such as Google Drive links, canvases, lists and deleted files, are not downloaded. Downloads follow no redirects.
-- When Slack limits requests, Channels waits as long as Slack asks and tries each file up to five times. A file is left out and named if Slack asks for a pause longer than two minutes or the attempts run out.
+- Channels tries each file up to five times for temporary network or Slack server failures. When Slack limits requests, Channels waits as long as Slack asks within the same retry budget. A file is left out and named if Slack asks for a pause longer than two minutes or the attempts run out.
 - The request names every file the agent did not receive and the reason, and Conversations shows a problem for that request.
 - Retries reuse files that were already uploaded. Uploads that never reach a request are removed when it is skipped or fails.
 

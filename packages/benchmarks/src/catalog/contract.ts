@@ -18,11 +18,11 @@ export const workloadSource = (file: string) =>
   file.startsWith("packages/storage-scale-fixture/") ||
   file.startsWith("packages/workbench-fixture/") ||
   /scripts\/dev\/(seed-planner-stress|planner-stress-data)\.ts$/.test(file) ||
-  /packages\/pstdio-db\/src\/services\/extension-storage\/(critical-store\.p3\.bench|database-scale-fixture)\.ts$/.test(
+  /packages\/pst-db\/src\/services\/extension-storage\/(critical-store\.p3\.bench|database-scale-fixture)\.ts$/.test(
     file,
   ) ||
   file === "packages/e2e/src/local-workspace-registry.ts" ||
-  file === "packages/pstdio-api/src/benchmark-counters.ts";
+  file === "packages/pst-api/src/benchmark-counters.ts";
 
 export const normalizedSource = (file: string, source: string) => {
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);

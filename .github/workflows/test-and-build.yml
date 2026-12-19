@@ -58,6 +58,9 @@ on:
         type: string
         default: ""
         description: Exact candidate version commit
+      stable_tag:
+        type: string
+        description: Published API baseline fixed when the release was planned
       original_source_sha:
         type: string
         default: ""
@@ -359,6 +362,7 @@ jobs:
       client_matrix: ${{ steps.scope.outputs.clientMatrix }}
       toolchain_matrix: ${{ steps.scope.outputs.toolchainMatrix }}
       windows: ${{ steps.scope.outputs.windows }}
+      native_source_groups: ${{ steps.scope.outputs.nativeSourceGroups }}
       diagnostic_platform: ${{ steps.scope.outputs.diagnosticPlatform }}
       quarantine_bun_os: ${{ steps.scope.outputs.quarantineBunOs }}
       quarantine_native_ui: ${{ steps.scope.outputs.quarantineNativeUi }}
@@ -903,7 +907,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [process-security, filesystem-storage-1, filesystem-storage-2, filesystem-storage-3]
+        # Older patch bases have three filesystem assignments and no matrix output.
+        group: ${{ fromJSON(needs.scope.outputs.native_source_groups || '["process-security","filesystem-storage-1","filesystem-storage-2","filesystem-storage-3"]') }}
     env:
       CI_PROFILE: production
       CI_PRIORITY: P2
@@ -1616,7 +1621,7 @@ jobs:
           - image: pstdio/landing-page
             dockerfile: clients/landing-page/Dockerfile
           - image: pstdio/api
-            dockerfile: packages/pstdio-api/Dockerfile
+            dockerfile: packages/pst-api/Dockerfile
       fail-fast: false
     steps:
       - uses: actions/checkout@v5
@@ -1769,11 +1774,19 @@ jobs:
           node-version: "26.7.0"
       - *a1
       - uses: ./.github/actions/setup-ci-cache
+      # A patch can start on an older tag whose report still reads live main.
+      # Use the trusted workflow's comparison logic with the candidate's SDK.
+      - name: Stage the pinned release comparison
+        if: inputs.stable_tag != ''
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: git show "$WORKFLOW_SHA:scripts/verify/verify-extension-api-report.ts" > scripts/verify/release-api-report.ts
       - name: Compare public APIs with last release
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run verify:extension-api-report
+          PSTDIO_RELEASE_BASELINE: ${{ inputs.stable_tag }}
+          CI_CHECK_COMMAND: ${{ inputs.stable_tag != '' && 'bun scripts/verify/release-api-report.ts' || 'bun run verify:extension-api-report' }}
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

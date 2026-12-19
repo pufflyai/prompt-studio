@@ -17,7 +17,7 @@ using `storage.records`, the deprecated KV and collection methods, and the file 
 | Extensions | Domain data and validation, without merge rules or relay code. |
 
 The [blind relay](0029-blind-relay.md) stores encrypted payloads. Clients seal them with
-the functions in `packages/pstdio-sync/src/encryption/` and keys from the account manager
+the functions in `packages/pst-sync/src/encryption/` and keys from the account manager
 ([ADR 0085](../../adrs/0085-encrypt-sync-data-with-account-manager-keys.md)). Document
 transport and latest-state uploads run in `pstdio-sync/src/relay/`. The runtime starts
 encrypted document sync for each enabled extension. Local reads and saves do not wait
@@ -165,7 +165,7 @@ namespace before materializing values.
 
 ## Durable local state
 
-[Document storage](../../../packages/pstdio-db/src/services/extension-storage/document-storage.ts)
+[Document storage](../../../packages/pst-db/src/services/extension-storage/document-storage.ts)
 uses three tables:
 
 | Table | Content |
@@ -214,7 +214,7 @@ use verified asset references.
 
 ## Recovery points
 
-[Recovery points](../../../packages/pstdio-db/src/services/extension-storage/recovery-points.ts)
+[Recovery points](../../../packages/pst-db/src/services/extension-storage/recovery-points.ts)
 let a person restore a cloud project, or one extension in it, after a mistake has synced. A
 point covers one project. For each extension with data it keeps:
 
@@ -247,14 +247,14 @@ point. A restore that would change nothing keeps every point. Purging an extensi
 
 Cloud sync carries project data only: records, documents and extension files in the project's
 `.pstdio` area ([RB 9.A.54](../../requirement-book/book.json)). It never copies the rest of the
-project folder. [File reconciliation](../../../packages/pstdio-api/src/services/shared-files/file-reconciliation-scope.ts)
+project folder. [File reconciliation](../../../packages/pst-api/src/services/shared-files/file-reconciliation-scope.ts)
 skips `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` anywhere in a path; those entries stay
 on each device.
 
 When a new device opens a cloud project and the person chooses a folder,
-[the chosen folder](../../../packages/pstdio-api/src/features/projects/chosen-project-folder.ts)
+[the chosen folder](../../../packages/pst-api/src/features/projects/chosen-project-folder.ts)
 receives a clone of the project's Git remote, or starts empty. Without a chosen folder, files go
-to a [managed project folder](../../../packages/pstdio-api/src/features/projects/managed-project-folder.ts).
+to a [managed project folder](../../../packages/pst-api/src/features/projects/managed-project-folder.ts).
 The managed folder is published with a no-replace rename
 ([ADR 0138](../../adrs/0138-temporary-native-filesystem-operations-for-recovery.md),
 [ADR 0159](../../adrs/0159-temporary-managed-folder-publication.md)). Nothing is

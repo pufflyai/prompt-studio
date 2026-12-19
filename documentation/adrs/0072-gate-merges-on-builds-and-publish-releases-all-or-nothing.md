@@ -12,14 +12,14 @@ Publishing npm packages before desktop builds left partially shipped versions th
 
 1. Build and verify the release artifacts from one commit before publishing. Apply each channel's validation requirements from the current CI-stage decision.
 2. Publish npm packages first and the GitHub release last. The published GitHub release is the completion marker. Steps skip already completed work so failed publication can resume.
-3. Before any package exists on npm, an unpublished tag may move forward to the newest main commit. An older rerun must never move it back.
+3. A maintainer selects a versioned main commit. Keep its release branch and tag pinned while main advances. Before publication the only permitted advancement is an explicit sequence of reviewed fixes cherry-picked from main. Each attempt reserves its own annotated tag object and verifies the resulting commit again.
 4. Once any package of that version is published, including a CLI platform package, freeze the tag and finish from that commit. Never combine npm and desktop artifacts from different commits.
 5. Dry-run package publication before publishing the first package so packing errors cannot strand a version.
 6. Exercise the release path through nightlies instead of a separately triggered rehearsal.
 
 ## Consequences
 
-- Resuming an older commit uses the current workflow with that commit's scripts. If incompatible, release a new version instead of mixing revisions.
+- A main push can prepare the next version while release verification runs. Dispatching a fresh stable build after npm publication starts is unsafe. Resume the original publish job or prepare a new version.
 - The pipeline runs from main because trusted npm publication and Windows signing trust main and release tags.
 - Nightly and stable validation depth differs, but both retain artifact integrity and all-or-nothing publication.
 - ADR 0087's intermediate PR/queue policy and this record's original stage layout were retired; the current CI decision records their failure history.
