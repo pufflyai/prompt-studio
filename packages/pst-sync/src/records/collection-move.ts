@@ -24,7 +24,14 @@ export interface MovableRecords {
 export const moveCollection = async (
   records: MovableRecords,
   /** `pageSize` bounds the items per group; it defaults to 100 and exists for tests. */
-  input: { scopeType: string; scopeId: string; name: string; keyPrefix: string; pageSize?: number },
+  input: {
+    scopeType: string;
+    scopeId: string;
+    name: string;
+    keyPrefix: string;
+    pageSize?: number;
+    signal?: AbortSignal;
+  },
 ) => {
   // A delimiter keeps the prefix from matching other keys, such as "tickets-config" for "ticket".
   if (!/[^A-Za-z0-9]$/.test(input.keyPrefix))
@@ -52,6 +59,7 @@ export const moveCollection = async (
   // The marker is its own save, written before any item. It applies without a base, so it is never
   // skipped, but only while no other device has saved a marker, so two prefixes cannot both win. A
   // restored recovery point can leave it as a tombstone; saving it again revives it.
+  input.signal?.throwIfAborted();
   if (saved === undefined)
     await records.move({
       moves: [],
@@ -68,6 +76,7 @@ export const moveCollection = async (
     });
   let moved = 0;
   while (moves.length) {
+    input.signal?.throwIfAborted();
     // A group reads its records under the owner lock; bounded pages keep each lock short.
     // Each group also requires the marker it saw, so a group under a losing marker is refused and
     // catch-up moves its items under the winning prefix.

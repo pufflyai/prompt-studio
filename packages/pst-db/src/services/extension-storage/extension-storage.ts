@@ -73,7 +73,7 @@ export const createExtensionStorageDBService = (
     fileProjections: createArtifactFileProjectionsDBService(db),
     migrate: createStorageMigrations(db, documents),
     /** Only valid while `migrate` runs for the same scope. */
-    moveCollection: async (scope: CollectionScope, keyPrefix: string) => {
+    moveCollection: async (scope: CollectionScope, keyPrefix: string, signal?: AbortSignal) => {
       if (!dataMigrationContext.getStore()) throw new Error("A collection can only move inside storage.migrate");
       const owner = await getExtensionStorageOwner(db, scope.extension_instance_id);
       if (!owner) throw new Error("Storage owner not found");
@@ -82,6 +82,7 @@ export const createExtensionStorageDBService = (
         scopeId: scope.scope_id,
         name: scope.collection,
         keyPrefix,
+        signal,
       });
     },
     recordId: (scopeType: string, scopeId: string, key: string) => storageRecordId([scopeType, scopeId, "kv"], key),
