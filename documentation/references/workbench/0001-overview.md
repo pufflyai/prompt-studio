@@ -8,7 +8,7 @@ The dashboard's Workbench module supplies the headless application model and the
 - [Contribution ownership](0003-contribution-ownership.md) explains module and extension attribution, lifecycle, and instance ownership.
 - [Navigation](0004-navigation.md) explains explicit targets, canonical locations, breadcrumbs, and history.
 
-Runnable examples live in the workbench's Canvas stories under `packages/pstdio-dashboard/src/workbench/canvases/examples`. Start with the [panels and pages stories](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/api/api.canvas.tsx).
+Runnable examples live in the workbench's Canvas stories under `packages/pst-dashboard/src/workbench/canvases/examples`. Start with the [panels and pages stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/api/api.canvas.tsx).
 
 ## Tabs
 
@@ -128,6 +128,6 @@ available. Fullscreen uses its temporary Side overlay without changing the saved
 The hidden launcher is inert and outside the accessibility tree. Panel content stays
 mounted while closed, so minimizing and reopening preserves drafts. See the
 [menu selection gallery](../../../packages/ui/examples/gallery/gallery/overlays.canvas.tsx)
-and [Side Panel stories](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
+and [Side Panel stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
 
 *Updated at: 2026-11-23*

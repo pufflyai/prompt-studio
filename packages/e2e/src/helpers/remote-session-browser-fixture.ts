@@ -19,7 +19,7 @@ export const startRemoteSessionBrowserFixture = () => {
   ) as Record<string, string>;
   if (!sources["pstdio-workspaces"])
     throw new Error("The remote browser fixture requires a prepared Workspaces source.");
-  const script = join(import.meta.dirname, "../../../pstdio-api/src/test-utils/remote-session-browser.fixture.ts");
+  const script = join(import.meta.dirname, "../../../pst-api/src/test-utils/remote-session-browser.fixture.ts");
   const provider = sources["pstdio-session-browser"];
   if (!provider) throw new Error("Prepared production Sessions source is unavailable.");
   const child = spawn("bun", ["--conditions=source", script, provider], {

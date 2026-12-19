@@ -257,7 +257,7 @@ test("an unsuccessful refresh keeps the last visible data and exposes its error"
   await loader.refresh();
   fail = true;
   await loader.refresh();
-  expect(loader.get()).toMatchObject({ data: "saved", error: "Error: offline", loading: false });
+  expect(loader.get()).toMatchObject({ data: "saved", error: "offline", loading: false });
   stop();
 });
 
@@ -528,5 +528,19 @@ test("linked Activity picks up an older session when a new message arrives and d
     id: viewDataEvents.resourceAnchorsChanged.id,
   });
   expect(selected).toBeUndefined();
+  stop();
+});
+
+test("failed Activity reads keep an error visible even without a message", async () => {
+  const loader = createLoader(
+    async () => {
+      throw Object.assign(new Error(), { name: "CommandOutcomeError" });
+    },
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  expect(loader.get().error).toBeTruthy();
+  expect(loader.get().error).not.toContain("CommandOutcomeError");
   stop();
 });

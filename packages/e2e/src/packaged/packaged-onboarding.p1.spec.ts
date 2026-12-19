@@ -66,17 +66,20 @@ for (const detected of [false, true]) {
       const setup = page.getByRole("dialog", { name: "Setup", exact: true });
       const view = setup.frameLocator("iframe");
       const codex = view.getByRole("checkbox", { name: "Codex" });
-      await expect(codex).toBeAttached();
+      // Setup loads its choices after project creation and may still be detecting installed CLIs.
+      const expectSetup = expect.configure({ timeout: 15_000 });
+      await expectSetup(setup).toBeVisible();
+      await expectSetup(codex).toBeAttached();
       if (detected) {
-        await expect(codex).toBeChecked();
+        await expectSetup(codex).toBeChecked();
         await view.getByText("Codex", { exact: true }).click();
       }
-      await expect(view.getByRole("alert")).toBeVisible();
+      await expectSetup(view.getByRole("alert")).toBeVisible();
       await view.getByRole("button", { name: "Continue" }).click();
       const finish = view.getByRole("button", { name: "Finish" });
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await page.reload();
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await page.getByRole("button", { name: "Close Setup" }).click();
       await expect(homePage(page)).toBeVisible();
       if (detected) {
@@ -90,7 +93,7 @@ for (const detected of [false, true]) {
         await palette.getByRole("textbox").fill(">Open project setup");
         await palette.getByRole("option", { name: /Open project setup/ }).click();
       }
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await view.getByText("Coding", { exact: true }).click();
       await finish.click();
       await expect(setup).toBeHidden();

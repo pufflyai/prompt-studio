@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { ALLOWED_WORKSPACE_DEPS } from "./boundary-rules";
 import { verifyBoundaries } from "./verify-boundaries";
 
-const dashboard = "packages/pstdio-dashboard";
+const dashboard = "packages/pst-dashboard";
 const checkDashboard = (
   sources: Record<string, string>,
   exports: Record<string, string> = { "./testing": "./src/testing.ts" },

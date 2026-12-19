@@ -1,5 +1,5 @@
 import { Tooltip, useTooltipContext } from "@chakra-ui/react";
-import { createContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, type RefObject, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { usePortalPositioning } from "./portal-container";
 import { useUiScopeViewActivity } from "./ui-scope";
 import { useScopedOpen } from "./use-scoped-open";
@@ -31,12 +31,31 @@ const TooltipHoverReset = (props: { disabled: boolean }) => {
   return null;
 };
 
-const TooltipRoot = (props: Tooltip.RootProps) => (
-  <TooltipPresence value={true}>
-    <Tooltip.Root {...useScopedOpen(props)} positioning={usePortalPositioning(props.positioning)}>
-      <TooltipHoverReset disabled={props.disabled ?? false} />
-      {props.children}
-    </Tooltip.Root>
-  </TooltipPresence>
-);
+/** Keep a panel's tooltips aligned with their trigger but outside the panel. */
+export const TooltipPanel = createContext<RefObject<HTMLElement | null> | null>(null);
+
+const TooltipRoot = (props: Tooltip.RootProps) => {
+  const panel = useContext(TooltipPanel);
+  const positioning = usePortalPositioning(props.positioning);
+  const besidePanel: Tooltip.RootProps["positioning"] = panel
+    ? {
+        ...positioning,
+        placement: "right",
+        getAnchorRect(anchor) {
+          const bounds = panel.current?.getBoundingClientRect();
+          const trigger = anchor?.getBoundingClientRect();
+          if (!bounds || !trigger) return null;
+          return { x: bounds.left, width: bounds.width, y: trigger.top, height: trigger.height };
+        },
+      }
+    : positioning;
+  return (
+    <TooltipPresence value={true}>
+      <Tooltip.Root {...useScopedOpen(props)} positioning={besidePanel}>
+        <TooltipHoverReset disabled={props.disabled ?? false} />
+        {props.children}
+      </Tooltip.Root>
+    </TooltipPresence>
+  );
+};
 export const ScopedTooltip: typeof Tooltip = { ...Tooltip, Root: TooltipRoot };

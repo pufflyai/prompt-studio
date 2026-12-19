@@ -7,7 +7,7 @@ Status: Proposed. Amended 2026-12-07: folder capture and restore were removed wi
 
 Publish a managed project folder by renaming a verified staging folder beside the destination with an atomic operation that refuses an existing destination. The rename runs relative to a held parent directory, after checking that parent's identity.
 
-Keep native declarations in a small private core adapter: [publish-posix.ts](../../packages/pstdio-api/src/features/projects/publish-posix.ts) and [native-folder-platform.ts](../../packages/pstdio-api/src/features/projects/native-folder-platform.ts). These functions own and close their handles; no native pointer, descriptor or project path crosses the public SDK.
+Keep native declarations in a small private core adapter: [publish-posix.ts](../../packages/pst-api/src/features/projects/publish-posix.ts) and [native-folder-platform.ts](../../packages/pst-api/src/features/projects/native-folder-platform.ts). These functions own and close their handles; no native pointer, descriptor or project path crosses the public SDK.
 
 Folder capture and restore, with their directory-relative traversal, link inspection and Windows directory handles, were removed on 2026-12-07. Prompt Studio no longer copies or restores project folders.
 
