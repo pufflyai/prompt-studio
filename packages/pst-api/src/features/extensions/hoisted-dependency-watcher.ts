@@ -1,6 +1,12 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { dependencyInstalled, dependencyManifests, knownRequirements, observeRequirements } from "./live-source-health";
+import {
+  type DependencySample,
+  dependencyManifests,
+  knownRequirements,
+  missingDependencies,
+  observeRequirements,
+} from "./live-source-health";
 
 // Include the package, its optional scope and node_modules itself. If a
 // directory is missing, subscribe at the nearest existing parent.
@@ -24,7 +30,13 @@ export const createHoistedDependencyWatcher = (
 ) => {
   const running = new Set<Promise<void>>();
   const handles = new Map<string, { watcher: FSWatcher; interests: Map<string, Set<string>> }>();
-  const sources = new Map<string, { names: string[]; timer?: ReturnType<typeof setTimeout> }>();
+  type Source = {
+    names: string[];
+    missing: string;
+    timer?: ReturnType<typeof setTimeout>;
+    probe?: ReturnType<typeof setInterval>;
+  };
+  const sources = new Map<string, Source>();
 
   const schedule = (path: string) => {
     const source = sources.get(path);
@@ -88,26 +100,7 @@ export const createHoistedDependencyWatcher = (
     }
   };
 
-  // Windows can block replacement of node_modules while descendants are
-  // watched. Track only declared package availability there (ADR 0183).
-  const probes = new Map<string, ReturnType<typeof setInterval>>();
-  const observePresence = (path: string, names: string[]) => {
-    clearInterval(probes.get(path));
-    probes.delete(path);
-    if (!names.length) return;
-    const sample = () => names.map((name) => dependencyInstalled(path, name));
-    let previous = sample();
-    const timer = setInterval(() => {
-      const current = sample();
-      if (current.some((present, index) => present !== previous[index])) schedule(path);
-      previous = current;
-    }, 500);
-    timer.unref();
-    probes.set(path, timer);
-  };
-
   const bind = (path: string, names: string[]) => {
-    if (process.platform === "win32") return observePresence(path, names);
     for (const handle of handles.values()) handle.interests.delete(path);
     for (const name of names) followPackage(path, name);
     for (const [dir, handle] of handles)
@@ -117,13 +110,31 @@ export const createHoistedDependencyWatcher = (
       }
   };
 
-  const observe = (path: string, names: string[]) => {
-    const source = sources.get(path);
-    if (!source || source.names === names) return;
-    source.names = names;
-    bind(path, names);
+  // Windows can block replacement of node_modules while descendants are
+  // watched. Track only declared package availability there (ADR 0183).
+  const observePresence = (path: string, source: Source, missing: string) => {
+    if (source.missing === missing) return;
+    source.missing = missing;
+    schedule(path);
   };
+
   const unsubscribe = observeRequirements(observe);
+  function observe(path: string, sample: DependencySample) {
+    const source = sources.get(path);
+    if (!source) return;
+    if (source.names === sample.names) {
+      // A catalog load can observe a transient removal between probes.
+      if (source.probe) observePresence(path, source, sample.missing);
+      return;
+    }
+    source.names = sample.names;
+    source.missing = sample.missing;
+    if (process.platform !== "win32") return bind(path, source.names);
+    clearInterval(source.probe);
+    if (!source.names.length) return;
+    source.probe = setInterval(() => observePresence(path, source, missingDependencies(path, source.names)), 500);
+    source.probe.unref();
+  }
   return {
     refresh(paths: string[]) {
       const current = new Set(paths);
@@ -131,21 +142,23 @@ export const createHoistedDependencyWatcher = (
         if (!current.has(path)) {
           clearTimeout(source.timer);
           sources.delete(path);
-          bind(path, []);
+          clearInterval(source.probe);
+          if (process.platform !== "win32") bind(path, []);
         }
       for (const path of current)
         if (!sources.has(path)) {
-          sources.set(path, { names: [] });
+          sources.set(path, { names: [], missing: "" });
           const cached = knownRequirements(path);
           if (cached) observe(path, cached);
         }
     },
     async dispose() {
       unsubscribe();
-      for (const source of sources.values()) clearTimeout(source.timer);
+      for (const source of sources.values()) {
+        clearTimeout(source.timer);
+        clearInterval(source.probe);
+      }
       sources.clear();
-      for (const timer of probes.values()) clearInterval(timer);
-      probes.clear();
       for (const handle of handles.values()) handle.watcher.close();
       handles.clear();
       await Promise.allSettled(running);
