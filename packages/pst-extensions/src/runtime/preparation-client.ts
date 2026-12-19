@@ -290,9 +290,7 @@ export const createPreparationWorker = (entry: URL) =>
 const defaultWorker = () =>
   createPreparationWorker(
     new URL(
-      isPackagedRuntime()
-        ? "./packages/pstdio-extensions/src/runtime/preparation-worker.js"
-        : "./preparation-worker.ts",
+      isPackagedRuntime() ? "./packages/pst-extensions/src/runtime/preparation-worker.js" : "./preparation-worker.ts",
       import.meta.url,
     ),
   );

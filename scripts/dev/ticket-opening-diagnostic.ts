@@ -27,7 +27,7 @@ const { storageRecordId } = await import(join(workspace, "packages/pstdio-sync/s
 const { createMemoryStorage, makeLegacyCommandContext: makeCommandContext } = await import(
   join(workspace, "packages/pstdio-legacy-import/src/testing/index.ts")
 );
-const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pstdio-db")));
+const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pst-db")));
 const { resolveCollectionIndexes } = await import(
   join(workspace, "packages/pstdio-api-contracts/src/storage-indexes.ts")
 );

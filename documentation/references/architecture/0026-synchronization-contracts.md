@@ -247,14 +247,14 @@ point. A restore that would change nothing keeps every point. Purging an extensi
 
 Cloud sync carries project data only: records, documents and extension files in the project's
 `.pstdio` area ([RB 9.A.54](../../requirement-book/book.json)). It never copies the rest of the
-project folder. [File reconciliation](../../../packages/pstdio-api/src/services/shared-files/file-reconciliation-scope.ts)
+project folder. [File reconciliation](../../../packages/pst-api/src/services/shared-files/file-reconciliation-scope.ts)
 skips `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` anywhere in a path; those entries stay
 on each device.
 
 When a new device opens a cloud project and the person chooses a folder,
-[the chosen folder](../../../packages/pstdio-api/src/features/projects/chosen-project-folder.ts)
+[the chosen folder](../../../packages/pst-api/src/features/projects/chosen-project-folder.ts)
 receives a clone of the project's Git remote, or starts empty. Without a chosen folder, files go
-to a [managed project folder](../../../packages/pstdio-api/src/features/projects/managed-project-folder.ts).
+to a [managed project folder](../../../packages/pst-api/src/features/projects/managed-project-folder.ts).
 The managed folder is published with a no-replace rename
 ([ADR 0138](../../adrs/0138-temporary-native-filesystem-operations-for-recovery.md),
 [ADR 0159](../../adrs/0159-temporary-managed-folder-publication.md)). Nothing is

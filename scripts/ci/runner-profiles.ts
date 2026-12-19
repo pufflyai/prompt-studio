@@ -17,7 +17,7 @@ export const isIsolatedIntegrationOwner = (owner: string, files: readonly string
   isolatedOwners.has(owner) ||
   (owner === "pstdio-api" &&
     files.length > 0 &&
-    files.every((file) => file.startsWith("packages/pstdio-api/src/services/")));
+    files.every((file) => file.startsWith("packages/pst-api/src/services/")));
 
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {

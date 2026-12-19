@@ -51,7 +51,7 @@ WORKDIR /app
 COPY --from=deps /app /app
 COPY --from=starters /app/__test-tmp__/container-starters /app/extension-seed
 
-WORKDIR /app/packages/pstdio-api
+WORKDIR /app/packages/pst-api
 
 ENV NODE_ENV=production
 ENV PSTDIO_EXTENSION_SEED_MANIFEST=/app/extension-seed/manifest.json

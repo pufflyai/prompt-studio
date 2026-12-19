@@ -1,5 +1,5 @@
 /**
- * Run: bun packages/pstdio-api/src/services/personal-history/log-memory.diagnostic.ts
+ * Run: bun packages/pst-api/src/services/personal-history/log-memory.diagnostic.ts
  * Fresh processes compare Cloud-off conversation ownership with the log publisher enabled.
  * This isolates transcript sync overhead; packaged tests cover the full Cloud integration.
  */

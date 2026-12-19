@@ -42,7 +42,7 @@ Synced records include `device: { ownerId, id, name }`. They stay separate from 
 
 A project-key document holds shared workspace/session pointers. Each pointer contains only the resource type, opaque ID, owner ID, device ID, and device name. Shared resource anchors receive that device information without private labels, paths, or conversation content. Other project members cannot open the personal record or decrypt its transcript.
 
-Implementation: [personal history](../../../packages/pstdio-api/src/services/personal-history/service.ts), [publication](../../../packages/pstdio-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pstdio-api/src/services/personal-history/log-receiver.ts).
+Implementation: [personal history](../../../packages/pst-api/src/services/personal-history/service.ts), [publication](../../../packages/pst-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pst-api/src/services/personal-history/log-receiver.ts).
 
 ## Core concepts
 

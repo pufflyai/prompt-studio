@@ -15,8 +15,8 @@ process.chdir(join(import.meta.dirname, "..", ".."));
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
 const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-legacy-import/src/db/database-worker/worker.ts");
 const PREPARATION_ENTRIES = [
-  join(process.cwd(), "packages/pstdio-api/src/features/extensions/extension-preparation-worker.ts"),
-  join(process.cwd(), "packages/pstdio-extensions/src/runtime/preparation-worker.ts"),
+  join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
+  join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
   DATABASE_WORKER,
 ];
 // --root . retains repository-relative worker paths in the compiled virtual filesystem.

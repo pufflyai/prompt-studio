@@ -19,14 +19,14 @@ export const buildRegistryReleaseArtifacts = async (
     const child = Bun.spawn(
       [
         process.execPath,
-        join(root, "packages/pstdio-api/scripts/prepare-release-bundle.ts"),
+        join(root, "packages/pst-api/scripts/prepare-release-bundle.ts"),
         archive,
         work,
         ...(mode ? [mode.storage] : []),
         ...Object.entries(artifacts).filter(([, enabled]) => enabled).map(([name]) => name),
       ],
       {
-        cwd: join(root, "packages/pstdio-api"),
+        cwd: join(root, "packages/pst-api"),
         env: {
           ...process.env,
           PSTDIO_HOME: join(work, "home"),

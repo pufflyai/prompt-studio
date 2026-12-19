@@ -7,7 +7,7 @@ The dependency points from `pstdio-db` to this package, never back.
 
 The supported runtime still opens existing homes in PGlite. Phase 5 can clone
 a locked home, run the released upgrades on that clone and inventory its tables
-and owners. [Core staging](../pstdio-db/README.md) checkpoints batches of up to
+and owners. [Core staging](../pst-db/README.md) checkpoints batches of up to
 1,000 rows in a separate SQLite database and preserves retired queue positions.
 These steps leave the original in place. The full app still requires legacy
 services and cannot safely switch to SQLite yet.

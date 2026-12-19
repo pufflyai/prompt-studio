@@ -27,7 +27,7 @@ const groupDetails = (file: string, runner: string) => {
     return { subgroup: componentOwner, componentOwner };
   }
   if (runner === "desktop") return { subgroup: file.includes("/packaged-") ? "packaged" : "source" };
-  if (runner === "integration" && file.startsWith("packages/pstdio-api/src/services/")) return { subgroup: "isolated" };
+  if (runner === "integration" && file.startsWith("packages/pst-api/src/services/")) return { subgroup: "isolated" };
   if (runner !== "performance") return { subgroup: "" };
   return { subgroup: file };
 };
