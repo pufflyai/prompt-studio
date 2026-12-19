@@ -103,6 +103,7 @@ const directSubmission = (
 interface EditorProps extends ChatInputProps {
   // A host can replace an unreported local edit with the same seed the editor mounted with.
   replaceDraft?: boolean;
+  ariaDescription?: string;
 }
 
 export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
@@ -276,6 +277,7 @@ export const ChatInputEditor = (props: EditorProps) => {
                 isEditable={!editingDisabled}
                 focusRequested={focus.requested}
                 onFocusRequestComplete={focus.complete}
+                ariaDescription={props.ariaDescription}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
                   const serialized = JSON.stringify(state);

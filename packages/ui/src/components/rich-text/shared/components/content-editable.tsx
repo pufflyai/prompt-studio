@@ -6,6 +6,7 @@ const StyledEditable = chakra(LexicalContentEditable);
 
 interface ContentEditableProps {
   ariaLabel?: string;
+  ariaDescription?: string;
   tabIndex?: number;
   onRef?: (elem: HTMLDivElement) => void;
   fullWidth?: boolean;
@@ -17,6 +18,7 @@ interface ContentEditableProps {
 
 export function ContentEditable({
   ariaLabel,
+  ariaDescription,
   tabIndex,
   onRef,
   fullWidth = false,
@@ -29,6 +31,7 @@ export function ContentEditable({
     <Box ref={onRef} width="100%" minH="100%" layerStyle={layerStyle} padding={padding}>
       <StyledEditable
         aria-label={ariaLabel}
+        aria-description={ariaDescription}
         tabIndex={tabIndex}
         data-testid="content-editable"
         height="fit-content"

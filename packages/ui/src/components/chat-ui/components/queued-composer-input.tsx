@@ -70,6 +70,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         replaceDraft={queuedComposer.replaceDraft}
         recentUserMessages={recentUserMessages}
         placeholder={placeholder}
+        ariaDescription={canQueue ? "Enter to queue" : undefined}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
         streaming={running}
         onSubmit={queuedComposer.submit}

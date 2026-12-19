@@ -55,6 +55,8 @@ test("an optimistic queue row appears without a sending status", () => {
 test("while a turn runs, the empty input names Enter as a key chip that reads as Enter to queue", () => {
   const html = renderQueue(false);
   expect(html).toMatch(/<kbd[^>]*aria-label="Enter"[^>]*>.*?<\/kbd><\/span> to queue/);
+  const textbox = html.match(/<div[^>]*role="textbox"[^>]*>/)?.[0];
+  expect(textbox).toContain('aria-description="Enter to queue"');
   expect(html).not.toContain("↵ to queue");
   expect(renderQueue(true)).not.toContain(" to queue");
 });
