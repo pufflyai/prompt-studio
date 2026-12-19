@@ -469,6 +469,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   let rows = ["first", "second"];
   let retiring = false;
   let canRename = false;
+  let hideTitle = false;
   let version = "";
   const refresh = () => act(async () => getWorkbenchRenderers(core).refreshControlsRenderer("settings"));
   getWorkbenchRenderers(core).registerControlsRenderer({
@@ -490,7 +491,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
     executeQuery: () => ({
       groups: rows.map((id) => ({
         id,
-        title: id,
+        title: hideTitle ? "" : id,
         params: [],
         collapsible: !retiring,
         defaultCollapsed: true,
@@ -530,11 +531,11 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   await act(async () => button("second").props.onClick());
   await act(async () => button("first").props.onClick());
   await act(async () => fields()[0]!.props.onChange("updated first"));
-  canRename = true;
+  hideTitle = true;
   await refresh();
   expect(fields()[0]?.props.value).toBe("updated first");
   expect(actions().dirty).toBe(true);
-  canRename = false;
+  hideTitle = false;
   retiring = true;
   await refresh();
   expect(actions().dirty).toBe(true);
@@ -544,13 +545,18 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   await refresh();
   expect(actions().dirty).toBe(true);
   rows = ["first", "second"];
+  canRename = true;
   await refresh();
+  expect(actions().disabled).toBe(false);
   expect(fields()[0]!.props.value).toBe("updated first");
   await act(async () => actions().save());
   expect(runs).toHaveLength(2);
   expect(runs).toContainEqual({ name: "updated first" });
   expect(runs).toContainEqual({ name: "updated second" });
   expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  expect(fields()).toHaveLength(0);
+  canRename = false;
+  await refresh();
   if (!button("first").props["aria-expanded"]) await act(async () => button("first").props.onClick());
   await act(async () => fields()[0]!.props.onChange("discard on reset"));
   canRename = true;

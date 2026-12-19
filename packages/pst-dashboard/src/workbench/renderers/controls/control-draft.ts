@@ -83,6 +83,13 @@ const retainCredentialLayout = (previous: { params: Param[]; groups: InputGroup[
   };
 };
 
+export const canHostInlineForm = (group: InputGroup, placement: string) =>
+  group.title &&
+  group.collapsible &&
+  group.defaultCollapsed &&
+  !group.params.length &&
+  placement !== `group/${group.id}`;
+
 export const reconcileControls = (
   previous: ControlsViewState,
   result: ControlsQueryResult,
@@ -93,25 +100,27 @@ export const reconcileControls = (
   toolbarActions?: ViewToolbarAction[],
 ) => {
   const readOnly = Boolean(result.readOnly);
+  let actionBindings = result.actionBindings;
   // A partial refresh must not unmount a staged form. Keep it until reset or recovery.
   for (const id of dirtyGroups) {
     if (!previous.groups.some((group) => group.id === id)) continue;
     const next = result.groups?.find((group) => group.id === id);
-    const lostAction = previous.actionBindings?.some(
-      (action) =>
-        action.groupId === id &&
-        !result.actionBindings?.some((binding) => binding.groupId === id && binding.id === action.id),
-    );
-    if (
-      !next?.collapsible ||
-      !next.defaultCollapsed ||
-      next.params.length ||
-      credentialPlacement(result) === `group/${id}` ||
-      lostAction ||
-      !controlActions(toolbarActions, result.actionBindings, id).inlineAction
-    ) {
+    if (!next || !canHostInlineForm(next, credentialPlacement(result)) || !actionBindings)
       return { ...previous, readOnly: true };
+
+    // Keep refreshed arguments, but never submit through a missing or ambiguous binding.
+    const ids = new Set(
+      previous.actionBindings?.filter((binding) => binding.groupId === id).map((binding) => binding.id),
+    );
+    const refreshed = actionBindings.filter((binding) => binding.groupId === id);
+    for (const actionId of ids) {
+      if (refreshed.filter((binding) => binding.id === actionId).length !== 1) return { ...previous, readOnly: true };
     }
+    if (controlActions(toolbarActions, refreshed, id).inlineAction) continue;
+
+    // Defer newly competing forms on this row until Save or Reset.
+    actionBindings = actionBindings.filter((binding) => binding.groupId !== id || ids.has(binding.id));
+    if (!controlActions(toolbarActions, actionBindings, id).inlineAction) return { ...previous, readOnly: true };
   }
   // Changing parents would discard the host's uncontrolled password inputs.
   const layout =
@@ -122,7 +131,7 @@ export const reconcileControls = (
     ...previous,
     params: layout.params ?? [],
     groups: layout.groups ?? [],
-    actionBindings: result.actionBindings,
+    actionBindings,
     values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
     readOnly,
     loading: false,

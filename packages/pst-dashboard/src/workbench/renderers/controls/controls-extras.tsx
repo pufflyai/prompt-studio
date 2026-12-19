@@ -4,7 +4,7 @@ import type { InputGroup } from "@pstdio/ui/param-editor";
 import type { ReactNode } from "react";
 import { workbenchText } from "../../model/shared/localization";
 import { ViewToolbarActions } from "../view-toolbar-actions";
-import { controlActions, credentialPlacement } from "./control-draft";
+import { canHostInlineForm, controlActions, credentialPlacement } from "./control-draft";
 import type { WorkbenchControlsViewProps } from "./controls-view";
 
 const actionRow = (
@@ -61,15 +61,7 @@ export const controlsExtras = (
   const grouped = placement.startsWith("group/");
   const groupForm = (group: InputGroup) => {
     // An empty collapsed group can use its single parameterized action as its content.
-    if (
-      !settingsPage ||
-      props.contribution.updateValue ||
-      !group.collapsible ||
-      !group.defaultCollapsed ||
-      group.params.length ||
-      !actionBindings ||
-      placement === `group/${group.id}`
-    )
+    if (!settingsPage || props.contribution.updateValue || !actionBindings || !canHostInlineForm(group, placement))
       return null;
     return actionRow(props, null, true, Boolean(layout.readOnly), actionBindings, group.id, group.title);
   };

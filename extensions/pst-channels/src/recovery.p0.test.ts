@@ -183,6 +183,8 @@ test("Edit connection warns, disconnects and unlocks the tokens until saving rec
 
 test("an interrupted edit explains how to retry disconnecting and unlock tokens", async () => {
   const { ctx, storage, startEditing, query } = await editable();
+  const current = await readConnection(storage);
+  await writeConnection(storage, current.record, { ...current.value!, health: "credential_unavailable" });
   const emit = ctx.events.emit;
   ctx.events.emit = async () => {
     throw new Error("interrupted");
@@ -192,6 +194,8 @@ test("an interrupted edit explains how to retry disconnecting and unlock tokens"
   const interrupted = await query();
   expect(interrupted.credentialFields).toBeUndefined();
   expect(interrupted.groups?.[0]?.description).toContain("Turn Connect off and save");
+  const legacy = await channelSettings.body.query(ctx);
+  expect(legacy.groups?.[0]?.description).toBe(interrupted.groups?.[0]?.description);
   ctx.events.emit = emit;
   await channelSettings.body.onApply(ctx, { renderer, values: { ...interrupted.values, enabled: false } });
   const saved = (await readConnection(storage)).value;
