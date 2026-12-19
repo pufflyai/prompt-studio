@@ -325,6 +325,42 @@ test("a routine with Skip does not replay a missed wake after a manual task ends
   expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"]);
 });
 
+test("a person can start another thread and reply to the first while Supervisor works", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  const first = await wakeAgent(f.ctx, { agentId, key: "first", prompt: "Start the ticket" });
+  const second = await wakeAgent(f.ctx, { agentId, key: "second", prompt: "What is the state of S-71?" });
+  expect(second).toMatchObject({ status: "submitted", previousRunId: first.id });
+  expect(second.sessionId).not.toBe(first.sessionId);
+  const reply = await wakeAgent(f.ctx, { agentId, key: "reply", prompt: "Also open a PR", threadId: first.id });
+  expect(reply).toMatchObject({ status: "submitted", sessionId: first.sessionId, previousRunId: second.id });
+  expect(f.inputs.map(({ prompt, target }) => [prompt, target.kind === "existing" ? target.sessionId : "new"])).toEqual(
+    [
+      ["Start the ticket", "new"],
+      ["What is the state of S-71?", "new"],
+      ["Also open a PR", first.sessionId!],
+    ],
+  );
+});
+
+test("a routine with Skip waits for a thread that finished after another thread started", async () => {
+  const f = await fixture();
+  const routine = await createRoutine(f.ctx, {
+    agentId: f.agent.id,
+    name: "Skip a busy Supervisor",
+    time: "09:00",
+    timezone: "UTC",
+    overlap: "skip",
+    prompt: "Scheduled test",
+  });
+  await wakeAgent(f.ctx, { agentId: f.agent.id, key: "first", prompt: "Long task" });
+  const second = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "second", prompt: "Quick question" });
+  f.receipts.get(second.admissionKey!)!.status = "completed";
+  const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
+  expect(f.inputs.map((input) => input.prompt)).toEqual(["Long task", "Quick question"]);
+});
+
 test("each routine continues its own session for eight admitted checks and preserves admission guards", async () => {
   const f = await fixture();
   for (let n = 0; n < 10; n++) {

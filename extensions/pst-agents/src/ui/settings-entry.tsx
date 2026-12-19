@@ -29,7 +29,9 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
         dirty={dirty}
         onConfiguration={() => {
           setError(undefined);
-          void client.commands["open-configuration"]({ agentId }).catch((cause) => setError(String(cause)));
+          void client.commands["open-configuration"]({ agentId }).catch((cause) =>
+            setError(cause instanceof Error ? cause.message : String(cause)),
+          );
         }}
         onReset={() => {
           setError(undefined);
@@ -49,7 +51,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
             setBase({ ...base, revision: saved.revision, markdown: draft });
             await refresh();
           } catch (cause) {
-            setError(String(cause));
+            setError(cause instanceof Error ? cause.message : String(cause));
             await refresh();
           } finally {
             setBusy(false);

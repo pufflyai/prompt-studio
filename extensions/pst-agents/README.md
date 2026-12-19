@@ -12,7 +12,7 @@ Expand **Supervisor** in the project navigation panel. Choose **Set up Superviso
 
 **Activity** shows messages you send here, follow-ups in linked Supervisor sessions, and messages from Slack through Channels. Each message appears with its direct answer. Open a conversation in Sessions to see the full history, including progress and tool calls.
 
-In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
+In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. You can start a conversation or reply to another one while Supervisor is still working: each conversation runs in its own session, and replies to a busy conversation wait in its queue. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
 Each new session starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. Agents load it through normal instruction discovery. A local `CLAUDE.md` imports the same file for Claude Code. The task is submitted verbatim, and the extension only writes inside its own folder.
 
@@ -174,4 +174,3 @@ bounded saved-history reads, host-owned instruction snapshots and a supporting n
 Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.
-

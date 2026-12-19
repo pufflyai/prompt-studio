@@ -93,7 +93,8 @@ export function createLoader<T>(
       const data = await (ids && state.data && patch ? patch(state.data, ids) : read());
       if (current(request)) state = { data, loading: false };
     } catch (error) {
-      if (current(request)) state = { ...state, error: String(error), loading: false };
+      if (current(request))
+        state = { ...state, error: error instanceof Error ? error.message : String(error), loading: false };
     }
     if (current(request)) {
       publish();

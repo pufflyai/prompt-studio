@@ -257,7 +257,7 @@ test("an unsuccessful refresh keeps the last visible data and exposes its error"
   await loader.refresh();
   fail = true;
   await loader.refresh();
-  expect(loader.get()).toMatchObject({ data: "saved", error: "Error: offline", loading: false });
+  expect(loader.get()).toMatchObject({ data: "saved", error: "offline", loading: false });
   stop();
 });
 

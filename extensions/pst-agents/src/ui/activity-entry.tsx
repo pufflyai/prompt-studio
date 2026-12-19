@@ -115,7 +115,7 @@ export function AgentActivity(props: ScreenProps) {
             answers.set(rows[index], answer);
           },
           (cause) => {
-            error = String(cause);
+            error = cause instanceof Error ? cause.message : String(cause);
           },
         )
         .then(publish);
@@ -154,7 +154,7 @@ export function AgentActivity(props: ScreenProps) {
     try {
       await operation();
     } catch (cause) {
-      setError({ message: String(cause), threadId });
+      setError({ message: cause instanceof Error ? cause.message : String(cause), threadId });
     } finally {
       setBusy(false);
     }
