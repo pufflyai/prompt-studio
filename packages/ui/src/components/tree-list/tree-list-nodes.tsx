@@ -64,7 +64,9 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
             visualLevel={group ? visualLevel : visualLevel + 1}
           />
           {node.pagination && isNodeExpanded(node, rowProps.expandedNodeIds) ? (
-            <TreeListPageBoundary pagination={node.pagination} />
+            <MoveContent id={`page:node:${node.id}`}>
+              <TreeListPageBoundary pagination={node.pagination} />
+            </MoveContent>
           ) : null}
         </Box>
       </TreeListReveal>

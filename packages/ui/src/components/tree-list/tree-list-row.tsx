@@ -65,8 +65,13 @@ export const TreeListRow = (props: TreeListRowProps) => {
         <TreeListGroupHeader node={row.node} />
       </MoveContent>
     );
-  if (row.kind === "section-empty") return row.emptyState ?? null;
-  if (row.kind === "continuation") return <TreeListPageBoundary pagination={row.pagination} />;
+  if (row.kind === "section-empty") return <MoveContent id={row.key}>{row.emptyState}</MoveContent>;
+  if (row.kind === "continuation")
+    return (
+      <MoveContent id={row.key}>
+        <TreeListPageBoundary pagination={row.pagination} />
+      </MoveContent>
+    );
 
   return (
     <TreeListNodeRow

@@ -8,6 +8,7 @@ import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode, TreeLi
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
 import { SharedTreeListDragContext, useTreeListDragSensors } from "./tree-list-drag-provider";
 import { buildVirtualRows, isActiveNode, type VirtualSectionHeaderRow } from "./tree-list-model";
+import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import { type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
@@ -147,16 +148,18 @@ const SectionContent = (props: SortableSectionGroupProps) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
             >
-              <TreeListSectionHeader
-                section={headerRow.section}
-                collapsible={headerRow.collapsible}
-                expanded={headerRow.expanded}
-                focusId={headerRow.key}
-                tabIndex={headerRow.key === focusRowId ? 0 : -1}
-                onFocus={() => onRowFocus(headerRow.key)}
-                onToggle={() => onToggleSection?.(headerRow.sectionId)}
-                onContextMenu={onSectionContextMenu}
-              />
+              <MoveContent id={headerRow.key}>
+                <TreeListSectionHeader
+                  section={headerRow.section}
+                  collapsible={headerRow.collapsible}
+                  expanded={headerRow.expanded}
+                  focusId={headerRow.key}
+                  tabIndex={headerRow.key === focusRowId ? 0 : -1}
+                  onFocus={() => onRowFocus(headerRow.key)}
+                  onToggle={() => onToggleSection?.(headerRow.sectionId)}
+                  onContextMenu={onSectionContextMenu}
+                />
+              </MoveContent>
             </Box>
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
@@ -179,9 +182,13 @@ const SectionContent = (props: SortableSectionGroupProps) => {
               focusRowId={focusRowId}
               onRowFocus={onRowFocus}
             />
-            {section.nodes.length === 0 ? section.emptyState : null}
+            {section.nodes.length === 0 && section.emptyState != null ? (
+              <MoveContent id={`empty:${section.id}`}>{section.emptyState}</MoveContent>
+            ) : null}
             {section.pagination && (!headerRow || headerRow.expanded) ? (
-              <TreeListPageBoundary pagination={section.pagination} />
+              <MoveContent id={`page:section:${section.id}`}>
+                <TreeListPageBoundary pagination={section.pagination} />
+              </MoveContent>
             ) : null}
           </TreeListReveal>
         </>

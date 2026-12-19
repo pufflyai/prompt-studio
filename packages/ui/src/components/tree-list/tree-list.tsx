@@ -6,6 +6,7 @@ import { TreeListBackground } from "./tree-list-background";
 import { buildVirtualRows } from "./tree-list-model";
 import { useTreeMovePreview } from "./tree-list-move-preview";
 import { TreeListMoveSurface } from "./tree-list-move-surface";
+import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import type { TreeListMovePolicy } from "./tree-list-reorder";
@@ -163,12 +164,16 @@ const StackTreeList = (props: TreeListProps) => {
                 onToggleNode={onToggleNode}
                 onMoveNode={onMoveNode}
               />
-              {section.nodes.length === 0 ? section.emptyState : null}
+              {section.nodes.length === 0 && section.emptyState != null ? (
+                <MoveContent id={`empty:${section.id}`}>{section.emptyState}</MoveContent>
+              ) : null}
               {section.pagination &&
               (section.collapsible === false ||
                 section.label === undefined ||
                 expandedSectionIds.includes(section.id)) ? (
-                <TreeListPageBoundary pagination={section.pagination} />
+                <MoveContent id={`page:section:${section.id}`}>
+                  <TreeListPageBoundary pagination={section.pagination} />
+                </MoveContent>
               ) : null}
             </TreeListReveal>
           </Stack>
