@@ -17,7 +17,6 @@ import {
 } from "./profiles";
 import { routineAdmissionGuard } from "./routine-store";
 import {
-  hasFinishedScheduledSession,
   isExpired,
   isTerminalRequest,
   RunReceiptUnavailable,
@@ -48,6 +47,7 @@ import {
 } from "./run-schema";
 import {
   AgentBusy,
+  checkActiveRun,
   checkCompetingRun,
   checkPendingReply,
   markUnconfirmedReply,
@@ -61,7 +61,6 @@ import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./stora
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
-const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
 export { type AgentRun, loadRun, loadTask } from "./run-schema";
 
@@ -146,47 +145,49 @@ async function saveReceipt(
 
 export { AgentBusy } from "./run-thread";
 
-async function ensureAvailable(ctx: ExtensionContextBase, agent: Agent, thread?: AgentRun) {
+// A person can start or continue a thread while Supervisor works in another one.
+// The new run links to the newest unfinished run it overlapped, so automated wakes
+// still wait for every request that was running when it started.
+async function ensureAvailable(ctx: ExtensionContextBase, agent: Agent, manual: boolean, thread?: AgentRun) {
   let id = agent.activeRunId;
   let latest: string | undefined;
+  let overlapped: AgentRun | undefined;
   while (id) {
-    const pending = admissions.get(flightId(ctx.projectId, id));
-    const saved = await readRun(ctx.storage, id);
+    const saved = (await loadRun(ctx.storage, id))?.run;
+    if (!saved) break;
     latest ??= saved.createdAt;
-    if (pending && !matchesThread(saved, thread)) throw new AgentBusy("This agent is starting a request.");
-    if (pending) await pending;
-    const { run, receipt } = await refreshForAvailability(ctx, saved);
-    if (run.requestStatus === "completed") break;
-    // A refused or cancelled tail does not prove that earlier turns finished.
-    if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
-      id = run.previousRunId ?? null;
-      continue;
-    }
-    return { latest, prior: await checkActiveRun(ctx, run, receipt, thread) };
+    const step = await inspectRun(ctx, runState(saved), manual, thread);
+    if (!("next" in step)) return { latest, prior: overlapped ?? step.prior };
+    overlapped ??= step.overlapped;
+    id = step.next;
   }
-  return { latest };
+  return { latest, prior: overlapped };
 }
 
-async function checkActiveRun(
+type AvailabilityStep = { next: string | null; overlapped?: AgentRun } | { prior: AgentRun | undefined };
+
+async function inspectRun(
   ctx: ExtensionContextBase,
-  active: AgentRun,
-  receipt?: SessionSubmissionReceipt,
+  saved: AgentRun,
+  manual: boolean,
   thread?: AgentRun,
-) {
-  const sameThread = matchesThread(active, thread);
-  if (sameThread && active.status === "uncertain" && active.targetSessionId) checkPendingReply(active);
-  if (active.admissionKey) {
-    if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
-    if (sameThread && receipt) return active;
-    throw new AgentBusy("This agent already has an active request.");
+): Promise<AvailabilityStep> {
+  const pending = admissions.get(flightId(ctx.projectId, saved.id));
+  // Publishing a second intent changes the agent revision. Wait for the host
+  // to accept the first one, without waiting for its conversation to finish.
+  if (pending && !manual) throw new AgentBusy("This agent is starting a request.");
+  if (pending) await pending;
+  const { run, receipt } = await refreshForAvailability(ctx, saved);
+  if (manual && !receipt && run.status === "uncertain" && !run.requestId) {
+    if (run.triggerKind === "scheduled" && run.submissionStarted) throw new AgentBusy(unconfirmedScheduledAdmission);
+    checkPendingReply(run);
   }
-  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
-  if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
-  if (active.status === "submitted" && active.sessionId) {
-    const session = await ctx.sessions.get(active.sessionId);
-    if (sameThread) return active;
-    if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
+  // A completed reply can still have an unfinished predecessor in another thread.
+  if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
+    return { next: run.previousRunId ?? null };
   }
+  if (manual && !matchesThread(run, thread)) return { next: run.previousRunId ?? null, overlapped: run };
+  return { prior: await checkActiveRun(ctx, run, receipt, thread) };
 }
 
 async function refreshForAvailability(ctx: ExtensionContextBase, saved: AgentRun) {
@@ -291,7 +292,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
 export async function wakeAgent(ctx: CommandContext, input: WakeRequest, trigger: RunTrigger = { kind: "manual" }) {
   const request = wakeSchema.parse(input);
   const send = () => submitWake(ctx, request, trigger);
-  if (trigger.kind === "manual" && request.threadId) return retryReply(ctx, send);
+  if (trigger.kind === "manual") return retryReply(ctx, send);
   return send();
 }
 
@@ -313,7 +314,8 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
   if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
-  const history = await ensureAvailable(ctx, agent, trigger.kind === "manual" ? thread : undefined);
+  const manual = trigger.kind === "manual";
+  const history = await ensureAvailable(ctx, agent, manual, manual ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
   const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, history);
@@ -337,7 +339,7 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
     if (!(error instanceof StaleRevision)) throw error;
     const repeated = await loadRun(ctx.storage, id);
     if (!repeated) {
-      await checkCompetingRun(ctx, agent, trigger.kind === "manual" ? thread : undefined);
+      await checkCompetingRun(ctx, agent, manual);
       throw error;
     }
     checkRepeatedWake(repeated.run, promptHash, request);

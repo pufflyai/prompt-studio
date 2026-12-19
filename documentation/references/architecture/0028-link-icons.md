@@ -7,7 +7,7 @@ The runtime fetches the site icon for a web link in chat, so the dashboard can s
 Chat shows each web link as a bubble with the linked site's own icon (its favicon). The dashboard cannot load that icon itself:
 
 - The desktop window's content security policy allows images only from its own origin and from `data:` and `blob:` URLs (`img-src 'self' data: blob:`, `connect-src 'self'`). See [window-security.ts](../../../clients/desktop/src/security/window-security.ts).
-- The API authenticates with a request header. The dashboard keeps the token in local storage ([browser-session.ts](../../../packages/pstdio-dashboard/src/lib/browser-session.ts)), so an `<img src>` that points at the API has no credentials.
+- The API authenticates with a request header. The dashboard keeps the token in local storage ([browser-session.ts](../../../packages/pst-dashboard/src/lib/browser-session.ts)), so an `<img src>` that points at the API has no credentials.
 
 The dashboard asks the runtime through the authenticated API client. The runtime returns the icon as a `data:` URL, which the policy allows. Remote dashboards ask the runtime they are connected to.
 
@@ -23,7 +23,7 @@ The route uses the same authentication as the other `/v1` routes.
 | 404 | `{ "error": "No icon found." }` | The site has no icon that can be shown, or the URL is not allowed. |
 | 400 | Validation error | The `url` query parameter is missing. |
 
-The response schema is `linkIconSchema` in [link-icons.ts](../../../packages/pstdio-api-contracts/src/link-icons.ts). The SDK method is `client.linkIcons.get(url)` in [LinkIconsClient](../../../packages/sdk/src/client/link-icons.ts). It throws a `PstdioApiError` with status 404 when there is no icon.
+The response schema is `linkIconSchema` in [link-icons.ts](../../../packages/pst-api-contracts/src/link-icons.ts). The SDK method is `client.linkIcons.get(url)` in [LinkIconsClient](../../../packages/sdk/src/client/link-icons.ts). It throws a `PstdioApiError` with status 404 when there is no icon.
 
 ## How the icon is chosen
 
@@ -48,7 +48,7 @@ Agent output decides which links appear in chat, so this route must not become a
 - Requests ask for uncompressed answers (`accept-encoding: identity`), and the runtime does not inflate bodies. A compressed answer is ignored, because Bun inflates a body ahead of the reader and a small compressed body could fill the runtime's memory.
 - Requests send no cookies and forward no headers from the dashboard.
 
-The rules live in [public-address.ts](../../../packages/pstdio-api/src/features/link-icons/public-address.ts) and [link-icon-fetcher.ts](../../../packages/pstdio-api/src/features/link-icons/link-icon-fetcher.ts).
+The rules live in [public-address.ts](../../../packages/pst-api/src/features/link-icons/public-address.ts) and [link-icon-fetcher.ts](../../../packages/pst-api/src/features/link-icons/link-icon-fetcher.ts).
 
 ## Caching
 
@@ -69,4 +69,4 @@ Sites usually use one icon, so the first page asked for a site decides the icon 
 
 While a message streams, bare links still grow, so their host names are not final. Bubbles show the globe and ask for icons only when the message stops streaming.
 
-Bubbles keep a native `<a href target="_blank" rel="noopener noreferrer">`, so the browser opens the tab and modified clicks work. In the desktop app, the window-open handler opens the link in the system browser. The session chat implements it in [session-link-handler.ts](../../../packages/pstdio-dashboard/src/shared/chat/session-link-handler.ts). Requirements are in [canonical path-opening requirements · RB 15.A.4](../../requirement-book/book.json).
+Bubbles keep a native `<a href target="_blank" rel="noopener noreferrer">`, so the browser opens the tab and modified clicks work. In the desktop app, the window-open handler opens the link in the system browser. The session chat implements it in [session-link-handler.ts](../../../packages/pst-dashboard/src/shared/chat/session-link-handler.ts). Requirements are in [canonical path-opening requirements · RB 15.A.4](../../requirement-book/book.json).

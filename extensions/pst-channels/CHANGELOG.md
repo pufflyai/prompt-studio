@@ -1,5 +1,32 @@
 # channels
 
+## 0.6.1
+
+_2026-12-19_
+
+### Patch Changes
+
+- ab3fa53: Document Slack message and reply limits in the Channels skill.
+- 18e2f98: Retry temporary Slack file lookup and download failures so images can reach the agent, and distinguish failed retries from rate limits.
+- e5aa048: Slack threads wait for extensions to finish reloading instead of retrying Supervisor twice a second.
+
+## 0.6.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- b808220: A Slack reply sent while the agent is working reaches it right away and joins the running request, so the thread gets one answer.
+
+### Patch Changes
+
+- c169b51: A connected Slack workspace with nothing to send now checks for work every few seconds instead of twice a second, so it no longer keeps Prompt Studio busy while idle. New messages and replies still go out at once.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+- 235439d: Reserve automated Slack posts in Supervisor channels for routine alerts while keeping thread replies and owner tests available.
+- 04fd1d8: Keep Slack replies shared with the channel in their original thread and explain missing file permissions, oversized messages and unanswered mentions.
+- a863394: Answer Slack thread replies to task updates in Supervisor and guide Supervisor to write short Slack and Activity updates with one bullet per work item and descriptive links.
+- c907ecb: New Slack sources default to Mentions and follow-ups. Allowed users can continue a thread without mentioning the app again. Existing sources keep their saved setting.
+
 ## 0.5.1
 
 _2026-12-18_

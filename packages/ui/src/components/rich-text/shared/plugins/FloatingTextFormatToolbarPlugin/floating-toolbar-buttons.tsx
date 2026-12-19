@@ -11,7 +11,7 @@ interface FloatingToolbarButtonsProps {
   isBold: boolean;
   isItalic: boolean;
   isUnderline: boolean;
-  isStrikethrough: boolean;
+  isStrikethrough?: boolean;
   isCode: boolean;
   isLink: boolean;
   formatHeading: (headingSize: HeadingTagType) => void;
@@ -90,17 +90,20 @@ export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
           </Text>
         </IconButton>
       </Tooltip>
-      <Tooltip content="Strikethrough">
-        <IconButton
-          data-active={isStrikethrough || undefined}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "strikethrough")}
-          variant="ghost"
-          aria-label="Strikethrough"
-          size="xs"
-        >
-          <Strikethrough size={14} />
-        </IconButton>
-      </Tooltip>
+      {isStrikethrough !== undefined && (
+        <Tooltip content="Strikethrough">
+          <IconButton
+            data-active={isStrikethrough || undefined}
+            onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "strikethrough")}
+            variant="ghost"
+            aria-label="Strikethrough"
+            aria-pressed={isStrikethrough}
+            size="xs"
+          >
+            <Strikethrough size={14} />
+          </IconButton>
+        </Tooltip>
+      )}
       <ToolbarSeparator />
 
       <Tooltip content="Heading 1">

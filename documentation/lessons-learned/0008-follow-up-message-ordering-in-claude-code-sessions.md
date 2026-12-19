@@ -22,7 +22,7 @@
 
 ## 4. Evidence
 
-- [Conversation initialization](../../packages/pstdio-api/src/features/sessions/initialize-conversation.ts)
-- [Conversation owner](../../packages/pstdio-api/src/features/sessions/session-conversation.ts)
-- [Harness spawning](../../packages/pstdio-api/src/features/sessions/spawn-agent.ts)
+- [Conversation initialization](../../packages/pst-api/src/features/sessions/initialize-conversation.ts)
+- [Conversation owner](../../packages/pst-api/src/features/sessions/session-conversation.ts)
+- [Harness spawning](../../packages/pst-api/src/features/sessions/spawn-agent.ts)
 - [Claude conversation identity regressions](../../extensions/harness-claude-code/src/conversation-identity.p0.test.ts)

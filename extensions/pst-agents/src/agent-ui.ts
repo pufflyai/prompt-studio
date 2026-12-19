@@ -10,6 +10,7 @@ import {
   taskText,
 } from "./activity-details";
 import { activitySessions } from "./activity-sessions";
+import { ensureSupervisor } from "./agent-directory";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { deleteRoutine } from "./delete-routine";
@@ -261,6 +262,7 @@ export const activityOpen = defineCommand({
 });
 
 export const uiCommands = [
+  ensureSupervisor,
   activityAttach,
   activityImage,
   activityCancel,
@@ -273,6 +275,7 @@ export const uiCommands = [
   activityOpen,
 ];
 export const uiCommandMap = {
+  "ui.activity.ensure": ensureSupervisor,
   "ui.activity.attach": activityAttach,
   "ui.activity.image": activityImage,
   "ui.activity.cancel": activityCancel,
