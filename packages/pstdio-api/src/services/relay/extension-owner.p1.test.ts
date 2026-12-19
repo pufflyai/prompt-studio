@@ -318,7 +318,7 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
   let live: LiveConnection | undefined;
   let refreshes = 0;
   const reports: { paths: string[]; matches: boolean }[] = [];
-  let cappedWatch: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
+  let watchSpy: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
   let folderLimitFlushed = false;
   const createMount = artifactMount.createSharedArtifactMount;
   const mounts = spyOn(artifactMount, "createSharedArtifactMount").mockImplementation((...args) => {
@@ -372,15 +372,21 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       owner: { workbenchId: project.id, extensionId: source.metadata.id },
     });
     const dir = join(documentsRoot, "dir");
+    const child = () => records.read('["artifact-file","documents/dir/child.txt"]');
+    let watchingDocuments = false;
     if (scenario === "replacement") {
-      await mkdir(dir);
-      await writeFile(join(dir, "child.txt"), "Original");
+      const watchMount = mountWatcher.watchArtifactMount;
+      watchSpy = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) => {
+        const handle = watchMount(input);
+        watchingDocuments = true;
+        return handle;
+      });
     }
     const unwatchedFolder = join(documentsRoot, "unwatched");
     if (incompleteWatch) {
       await mkdir(unwatchedFolder);
       const watchMount = mountWatcher.watchArtifactMount;
-      cappedWatch = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) =>
+      watchSpy = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) =>
         watchMount({
           ...input,
           maxFolders: 1,
@@ -437,10 +443,12 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
     }
     if (scenario === "replacement") {
-      // macOS may deliver the pre-watch creation of dir after the first import.
-      // Let that burst reconcile before measuring refreshes caused by renewal.
-      await writeFile(join(documentsRoot, "saved.txt"), "Saved before the renewal");
-      await waitFor(() => reports.some(({ paths }) => paths.includes("saved.txt")));
+      // A root file notification can arrive before the directory event on macOS.
+      await waitFor(() => watchingDocuments);
+      await mkdir(dir);
+      await writeFile(join(dir, "child.txt"), "Original");
+      await waitFor(() => reports.some(({ paths }) => paths.includes("dir")));
+      await waitFor(async () => (await child()).exists);
       await waitFor(async () => !(await relay!.status()).busy);
     }
     const settledRefreshes = refreshes;
@@ -451,7 +459,6 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       return readyCount > settledConnections && status.connected && !status.busy;
     });
     if (scenario === "replacement") {
-      const child = () => records.read('["artifact-file","documents/dir/child.txt"]');
       expect(await child()).toMatchObject({ exists: true, deleted: false });
       reports.length = 0;
       await writeFile(join(dir, "child.txt"), "Original");
@@ -474,7 +481,7 @@ const checkRenewal = async (_description: string, scenario: "full" | "limited" |
       await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
     }
   } finally {
-    cappedWatch?.mockRestore();
+    watchSpy?.mockRestore();
     mounts.mockRestore();
     relay?.close();
     controller.abort();
