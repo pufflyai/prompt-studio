@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { $ } from "bun";
 
@@ -10,56 +11,106 @@ interface PublishedPackage {
 
 type ReleaseState = "missing" | "draft" | "published";
 
-interface StableReleaseInput {
-  releaseState: ReleaseState;
-  // Every package a release publishes: public workspace packages and the CLI platform packages.
-  packages: PublishedPackage[];
-  tagCommit: string | null;
-  patchBaseTag: string | null;
-  headCommit: string;
-  mainCommit: string;
-}
+const git = (root: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
 
-export const planStableRelease = ({
-  releaseState,
-  packages,
-  tagCommit,
-  patchBaseTag,
-  headCommit,
-  mainCommit,
-}: StableReleaseInput) => {
-  // The publish job publishes the GitHub release last, so only a published release proves that
-  // npm and every desktop asset shipped. npm alone can hold a version whose desktop apps never did.
-  if (releaseState === "published") return { release: false as const };
+const reviewedCommit = (root: string, sha: string) => {
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Supply a full commit SHA from main.");
+  git(root, "merge-base", "--is-ancestor", sha, "refs/remotes/origin/main");
+  if (git(root, "rev-parse", `${sha}^{commit}`) !== sha) throw new Error("Expected a commit on main.");
+};
 
-  // A verification-only patch must never be published by a later push to main.
-  if (patchBaseTag) return { release: false as const };
+// Rebuild from reviewed inputs, never from the contents of a mutable release branch.
+// A repeat selection must reproduce the same commits, including their timestamps.
+export const prepareCandidate = (root: string, base: string, fixes: string) => {
+  reviewedCommit(root, base);
+  git(root, "checkout", "--detach", base);
+  const history = [base];
+  const selected = fixes.trim() ? fixes.trim().split(/[\s,]+/) : [];
+  for (const fix of selected) {
+    reviewedCommit(root, fix);
+    git(root, "merge-base", "--is-ancestor", base, fix);
+    if (fix === base || git(root, "show", "-s", "--format=%P", fix).split(" ").length !== 1)
+      throw new Error("Each release fix must be one later, non-merge commit on main.");
+    execFileSync("git", ["cherry-pick", "-x", fix], {
+      cwd: root,
+      stdio: "pipe",
+      env: {
+        ...process.env,
+        GIT_COMMITTER_NAME: "github-actions[bot]",
+        GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com",
+        GIT_COMMITTER_DATE: git(root, "show", "-s", "--format=%cI", fix),
+      },
+    });
+    history.push(git(root, "rev-parse", "HEAD"));
+  }
+  return { commit: history.at(-1)!, history, fixes: selected };
+};
 
-  const problems: string[] = [];
-  for (const pkg of packages)
+// Only append explicitly selected fixes. Both refs move together or neither does.
+export const reserveCandidate = (
+  root: string,
+  version: string,
+  candidate: ReturnType<typeof prepareCandidate>,
+  attempt: string,
+) => {
+  const branch = `refs/heads/release/${version}`;
+  const tag = `refs/tags/pstdio@${version}`;
+  const remote = git(root, "ls-remote", "origin", branch, tag, `${tag}^{}`);
+  const refs = new Map(
+    remote.split("\n").map((line) => {
+      const [sha, ref] = line.split("\t");
+      return [ref, sha] as const;
+    }),
+  );
+  const current = refs.get(branch);
+  const previous = refs.get(tag);
+  if (current !== (refs.get(`${tag}^{}`) ?? previous) || (current && !candidate.history.includes(current)))
+    throw new Error("Release already reserved. Use its original source SHA and append to the existing fix list.");
+  // The annotated tag identifies the producing plan even when a new run builds
+  // the same SHA. A stale publish rerun must never mix two builds.
+  git(
+    root,
+    "-c",
+    "user.name=github-actions[bot]",
+    "-c",
+    "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+    "tag",
+    "-f",
+    "-a",
+    `pstdio@${version}`,
+    candidate.commit,
+    "-m",
+    `Release Packages ${attempt}`,
+  );
+  git(
+    root,
+    "push",
+    "--atomic",
+    `--force-with-lease=${branch}:${current ?? ""}`,
+    `--force-with-lease=${tag}:${previous ?? ""}`,
+    "origin",
+    `${candidate.commit}:${branch}`,
+    tag,
+  );
+  return git(root, "rev-parse", tag);
+};
+
+export const validatePublication = (packages: PublishedPackage[]) => {
+  for (const pkg of packages) {
     if (pkg.npmVersions === null)
-      problems.push(
+      throw new Error(
         `${pkg.name} is not on npm. Trusted publishing cannot create a package. Publish its first version by hand or make it private.`,
       );
-
-  // Once npm has part of this version, the rest must ship from the commit that started publishing.
-  const publishStarted = packages.some((pkg) => pkg.npmVersions?.includes(pkg.version));
-  const version = packages.find((pkg) => pkg.name === "pstdio")?.version;
-  if (publishStarted && !tagCommit)
-    problems.push(
-      `Packages of ${version} are on npm, but the tag pstdio@${version} does not exist, so the commit that started publishing is unknown.`,
-    );
-
-  // Before publishing starts, the newest commit on main owns the release. A re-run of an older
-  // run must not move the tag back.
-  if (!publishStarted && headCommit !== mainCommit) return { release: false as const };
-
-  const commit = publishStarted && tagCommit ? tagCommit : headCommit;
-  return { release: true as const, commit, placeTag: tagCommit !== commit, problems };
+    if (pkg.npmVersions.includes(pkg.version))
+      throw new Error(
+        `${pkg.name}@${pkg.version} is already published. Resume the original publish job with its verified artifacts.`,
+      );
+  }
 };
 
 const npmVersions = async (name: string) => {
-  const result = Bun.spawnSync(["npm", "view", name, "versions", "--json"]);
+  const result = await $`npm view ${name} versions --json`.quiet().nothrow();
   if (result.exitCode !== 0) {
     if (result.stderr.toString().includes("E404")) return null;
     throw new Error(`npm view ${name} failed: ${result.stderr.toString().trim()}`);
@@ -125,33 +176,48 @@ export const writeOutputs = (outputs: Record<string, string>) => {
 };
 
 if (import.meta.main) {
-  const { version } = (await Bun.file("packages/pstdio/package.json").json()) as { version: string };
+  const root = process.cwd();
+  const base = process.env.STABLE_SOURCE_SHA ?? "";
+  const fixes = process.env.STABLE_FIX_SHAS ?? "";
+  const candidate = prepareCandidate(root, base, fixes);
+  const { version } = JSON.parse(git(root, "show", `${base}:packages/pstdio/package.json`)) as { version: string };
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Select a versioned stable commit.");
   const tag = `pstdio@${version}`;
-  const packages = await publishedPackages();
-  const tagCommit = readTagCommit(tag);
-  const plan = planStableRelease({
-    releaseState: await readReleaseState(tag),
-    packages,
-    tagCommit,
-    patchBaseTag: tagCommit ? readPatchBaseTag(tagCommit) : null,
-    headCommit: (await $`git rev-parse HEAD`.text()).trim(),
-    mainCommit: (await $`git ls-remote origin refs/heads/main`.text()).split("\t")[0] ?? "",
-  });
-  if (!plan.release) {
-    console.log(`${tag} is released, or a newer commit on main releases it.`);
-    writeOutputs({ release: "false" });
-    process.exit(0);
-  }
-  for (const problem of plan.problems) console.error(`::error::${problem}`);
-  if (plan.problems.length > 0) process.exit(1);
-  // The Windows update check upgrades from the newest published release.
   const previousTag = (await $`gh release view --json tagName --jq .tagName`.text()).trim();
-  writeOutputs({
-    release: "true",
+  if (!/^pstdio@\d+\.\d+\.\d+$/.test(previousTag) || Bun.semver.order(version, previousTag.slice(7)) <= 0)
+    throw new Error(`Select a version newer than ${previousTag}.`);
+  if ((await readReleaseState(tag)) === "published") throw new Error(`${tag} already shipped.`);
+  const packages = await publishedPackages();
+  if (
+    !packages.some((pkg) => pkg.name === "pstdio") ||
+    packages.some((pkg) => pkg.version !== version) ||
+    (await Bun.file("clients/desktop/package.json").json()).version !== version
+  )
+    throw new Error("All fixed packages and CLI platforms must keep the original candidate version.");
+  validatePublication(packages);
+  const reservation = reserveCandidate(
+    root,
     version,
-    tag,
-    commit: plan.commit,
-    place_tag: String(plan.placeTag),
-    previous_tag: previousTag,
-  });
+    candidate,
+    `${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}`,
+  );
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        `## Stable candidate ${version}`,
+        `- Original main commit ${base}`,
+        `- Selected fixes ${
+          fixes
+            .trim()
+            .split(/[\s,]+/)
+            .join(", ") || "none"
+        }`,
+        `- Build commit ${candidate.commit}`,
+        `- Upgrade from ${previousTag}`,
+        "",
+      ].join("\n"),
+    );
+  }
+  writeOutputs({ release: "true", version, tag, commit: candidate.commit, reservation, previous_tag: previousTag });
 }
