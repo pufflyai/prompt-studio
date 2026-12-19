@@ -259,7 +259,17 @@ export const provisionProviderWorkspace = async (
         workspace: persisted,
       });
     }
-    if (!input.signal?.aborted || !currentHandle) return persisted;
+    if (!input.signal?.aborted || !handle) return persisted;
+    if (!currentHandle) {
+      // Reconciliation must cancel this backing when the provider returns.
+      return (
+        (await deps.workspaceService.beginProviderOperation(persisted.id, {
+          operationId: crypto.randomUUID(),
+          kind: "cancel",
+          state: "provisioning",
+        })) ?? persisted
+      );
+    }
     return cleanUpAcceptedCreate(deps, {
       ...input,
       createOperationId: input.operationId,

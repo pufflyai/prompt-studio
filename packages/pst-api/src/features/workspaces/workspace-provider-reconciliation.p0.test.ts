@@ -359,3 +359,44 @@ test("restart reconciliation resolves ready local provider targets", async () =>
   await reconcileProviderWorkspaces(deps, "project-1");
   expect(resolve).toHaveBeenCalledTimes(1);
 });
+
+test("a replayed create keeps its late reference across retirement", async () => {
+  const { createProjectRuntimeExecutions, registerRuntimeAdmission, runWithSelectedRuntimeSnapshot } = await import(
+    "../extensions/project-runtime-execution"
+  );
+  const snapshot = { project: { id: "project-1" } } as never;
+  const executions = createProjectRuntimeExecutions();
+  registerRuntimeAdmission(
+    snapshot,
+    executions,
+    () => true,
+    async (_extensionId, invoke) => invoke(),
+  );
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const workspace = makeWorkspace({
+    provider_ref_json: null,
+    provider_state: "provisioning",
+    provider_operation_kind: "create",
+    provider_operation_id: "replay",
+  });
+  const result = readyRemoteResult("ready");
+  const { deps, getWorkspace } = makeDeps(
+    {
+      create: async () => {
+        started.resolve();
+        await finish.promise;
+        return result;
+      },
+    },
+    workspace,
+    (invoke, policy) => runWithSelectedRuntimeSnapshot(snapshot, invoke, undefined, policy),
+  );
+  const recovery = reconcileProviderWorkspaces(deps, "project-1");
+  await started.promise;
+  const resume = await executions.pauseInstallation();
+  resume();
+  finish.resolve();
+  await recovery;
+  expect(await getWorkspace()).toMatchObject({ provider_state: "ready", provider_ref_json: result.providerRef });
+});

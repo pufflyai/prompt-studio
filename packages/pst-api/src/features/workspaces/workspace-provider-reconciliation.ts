@@ -114,7 +114,7 @@ const recoverProviderReference = async (
         params: current.provider_params_json as JsonObject,
         signal,
       }),
-    { signal: options.signal, timeoutMs: options.providerTimeoutMs },
+    { intent: "create", signal: options.signal, timeoutMs: options.providerTimeoutMs },
   );
   if (kind === "create") {
     await updateResult(deps, current, result);
@@ -209,12 +209,14 @@ const reconcileWorkspace = async (
 ) => {
   let workspace = initial;
   try {
-    const handle = await findWorkspaceProvider(deps, {
-      projectId: workspace.project_id,
-      providerId: workspace.provider_id,
-      workspaceId: workspace.id,
-      workspaceDir: workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
-    });
+    const findCurrent = () =>
+      findWorkspaceProvider(deps, {
+        projectId: workspace.project_id,
+        providerId: workspace.provider_id,
+        workspaceId: workspace.id,
+        workspaceDir: workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
+      });
+    let handle = await findCurrent();
     if (!handle) {
       await updateReconciledProjection(deps, workspace, missingProviderPatch(workspace));
       return;
@@ -225,6 +227,11 @@ const reconcileWorkspace = async (
       // Capture only the operation this pass actually obtained. Recovery can
       // rotate the ID, and unrelated lifecycle changes must remain fenced out.
       workspace = recovered;
+      handle = await findCurrent();
+      if (!handle) {
+        await updateReconciledProjection(deps, workspace, missingProviderPatch(workspace));
+        return;
+      }
     }
     if (!(await reconcileStoredOperation(deps, workspace, handle, options)))
       await resolveReadyWorkspace(deps, workspace, handle, options);

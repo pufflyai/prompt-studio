@@ -1,7 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { JsonObject, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import { makeWorkspace, remoteWorkspaceCapabilities } from "./workspace-provider.test-fixture";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
+import { reconcileProviderWorkspaces } from "./workspace-provider-reconciliation";
 import { createProviderBackedWorkspace, normalizeResult } from "./workspace-provider-service";
 
 const makeCreateDeps = (provider: Record<string, unknown>) => {
@@ -55,6 +57,8 @@ const makeCreateDeps = (provider: Record<string, unknown>) => {
   return {
     deps: {
       workspaceService: {
+        maintenance: createWorkspaceMaintenance(),
+        listForProviderReconciliation: async () => [workspace],
         getDefault: async () => null,
         createStandalone,
         updateProviderProjection,
@@ -555,4 +559,34 @@ test.each(["resolve", "cancel"])("a late create uses the replacement provider to
   });
   expect(action === "cancel" ? cancel : resolve).toHaveBeenCalledWith({}, expect.objectContaining({ providerRef }));
   expect(result.provider_state).toBe(action === "cancel" ? "cancelled" : "ready");
+});
+
+test("cancellation survives a missing provider until it can clean up the late reference", async () => {
+  const controller = new AbortController();
+  const providerRef = { version: 1, data: { remoteId: "late" } };
+  const cancel = mock(async () => ({
+    state: "cancelled",
+    providerRef,
+    executionKind: "remote",
+    capabilities: remoteWorkspaceCapabilities,
+  }));
+  const { deps, setAvailable } = makeCreateDeps({
+    create: async () => {
+      setAvailable(false);
+      controller.abort();
+      return { state: "ready", providerRef, executionKind: "remote", capabilities: remoteWorkspaceCapabilities };
+    },
+    cancel,
+  });
+  const result = await createProviderBackedWorkspace(deps, {
+    projectId: "project-1",
+    providerId: "pocketcoder.remote",
+    standalone: true,
+    signal: controller.signal,
+  });
+  expect(result).toMatchObject({ provider_ref_json: providerRef, provider_operation_kind: "cancel" });
+  expect(cancel).not.toHaveBeenCalled();
+  setAvailable(true);
+  await reconcileProviderWorkspaces(deps, "project-1");
+  expect(cancel).toHaveBeenCalledWith({}, expect.objectContaining({ providerRef }));
 });
