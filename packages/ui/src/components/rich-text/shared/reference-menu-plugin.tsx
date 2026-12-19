@@ -25,16 +25,17 @@ export class ReferenceOption extends MenuOption {
   }
 }
 
-const groupOptions = (options: Iterable<ReferenceOption>) => {
+const groupOptions = (options: Iterable<ReferenceOption>, order: Map<string, ReferenceOption[]>) => {
   // Keep navigation and the visual order identical, including when a page adds to an earlier group.
-  const groups = new Map<string, ReferenceOption[]>();
+  // A group keeps the place where it first appeared, so later sources never push visible rows down.
+  for (const group of order.values()) group.length = 0;
   for (const option of options) {
     const name = option.suggestion.group ?? option.suggestion.description;
-    const group = groups.get(name) ?? [];
+    const group = order.get(name) ?? [];
     group.push(option);
-    groups.set(name, group);
+    order.set(name, group);
   }
-  return [...groups.values()].flat();
+  return [...order.values()].flat();
 };
 
 type DraftProps = { readDraft?: () => string };
@@ -45,20 +46,40 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     if (query === null) return;
     const controller = new AbortController();
     const options = new Map<string, ReferenceOption>();
+    // Keep a row's option while partial results arrive so the highlight stays on it.
+    const made = new Map<string, ReferenceOption>();
+    const optionFor = (item: ReferenceSuggestion) => {
+      const known = made.get(item.id);
+      const option =
+        known?.suggestion.label === item.label && known.suggestion.detail === item.detail
+          ? known
+          : new ReferenceOption(item);
+      made.set(item.id, option);
+      return option;
+    };
+    const order = new Map<string, ReferenceOption[]>();
     const seenPages = new Set<string>();
     let loading = false;
     const fetchPage = async (cursors?: ReadonlyMap<string, string>) => {
       if (loading || controller.signal.aborted) return;
       loading = true;
       const next = new Map<string, string>();
-      const items = await search(query, controller.signal, { cursors, next }).catch(() => []);
+      const earlier = [...options.values()];
+      // Show each source as it answers. The settled page replaces these rows.
+      const progress = (partial: ReferenceSuggestion[]) => {
+        if (controller.signal.aborted) return;
+        const shown = new Map(earlier.map((option) => [option.key, option]));
+        for (const item of partial) if (!shown.has(item.id)) shown.set(item.id, optionFor(item));
+        setResults({ query, options: groupOptions(shown.values(), order) });
+      };
+      const items = await search(query, controller.signal, { cursors, next, progress }).catch(() => []);
       loading = false;
       if (controller.signal.aborted) return;
-      for (const item of items) if (!options.has(item.id)) options.set(item.id, new ReferenceOption(item));
+      for (const item of items) if (!options.has(item.id)) options.set(item.id, optionFor(item));
       const key = JSON.stringify([...next]);
       const more = next.size && !seenPages.has(key) ? () => void fetchPage(next) : undefined;
       seenPages.add(key);
-      setResults({ query, options: groupOptions(options.values()), more });
+      setResults({ query, options: groupOptions(options.values(), order), more });
     };
     const timer = setTimeout(() => void fetchPage(), 120);
     return () => {

@@ -235,7 +235,7 @@ test("session rows distinguish running sessions from drafts and preserve resourc
   expect(result.items.map((item) => item.icon ?? "")).toEqual(rows.map((row) => row.icon ?? ""));
 });
 
-test("a session outside recent results is searchable by nickname and keeps its title and identity", async () => {
+test("a session outside recent results is searchable by nickname and lists only its title", async () => {
   const nickname = sessionNickname("older");
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
@@ -260,14 +260,15 @@ test("a session outside recent results is searchable by nickname and keeps its t
   });
   const lookup = (query: string) =>
     search.query(ctx, { query, limit: 1, providerId: "sessions", renderer: { rendererId: "list" } });
-  expect((await lookup("")).items[0]?.label).toBe(`${sessionNickname("new")} · Same title`);
+  expect((await lookup("")).items[0]?.label).toBe("Same title");
   for (const query of [nickname.slice(0, -2), nickname.toUpperCase()]) {
     const { items } = await lookup(query);
     expect(items).toMatchObject([
       {
-        label: `${nickname} · Same title`,
-        target: { resource: { id: "older", shorthand: nickname, label: "Same title" } },
+        label: "Same title",
+        target: { resource: { id: "older", label: "Same title" } },
       },
     ]);
+    expect(items[0]?.target).not.toHaveProperty("resource.shorthand");
   }
 });

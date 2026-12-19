@@ -9,7 +9,7 @@ import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palett
 import { type BadgeDraft, createComposerBadges } from "./composer-badges";
 import { editableReferenceText, linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
-import type { ResourceLinksService } from "./resource-links-types";
+import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
 const providers = new WeakMap<object, WorkbenchResourceLinksOptions>();
 const retryCommand = "workbench.resources.retryReferences";
@@ -185,7 +185,20 @@ const createReferences = (
   };
   const badges = createComposerBadges(workbench, projectId, markdown, state);
   const search: ReferenceSearch = async (query, signal, page) => {
-    const candidates = await service.search(query, signal, page);
+    const progress = page?.progress;
+    const suggest = (candidates: ResourceLinkCandidate[]) => suggestions(query, candidates);
+    const candidates = await service.search(
+      query,
+      signal,
+      page && {
+        cursors: page.cursors,
+        next: page.next,
+        progress: progress && ((partial) => progress(suggest(partial))),
+      },
+    );
+    return suggest(candidates);
+  };
+  const suggestions = (query: string, candidates: ResourceLinkCandidate[]) => {
     const matches = candidates.filter(
       ({ resource }) => resource.projectId === projectId && resourceKey(source) !== resourceKey(resource),
     );

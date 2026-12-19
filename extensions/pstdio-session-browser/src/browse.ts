@@ -243,7 +243,7 @@ export const search = defineCommandPaletteResource({
         const resource = sessionResource(session, ctx.projectId);
         return {
           id: session.id,
-          label: `${resource.shorthand} · ${resource.label}`,
+          label: resource.label,
           icon: resource.icon,
           target: sessionTarget(resource),
         };
