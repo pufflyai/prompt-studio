@@ -111,12 +111,17 @@ export const validatePublication = (packages: PublishedPackage[]) => {
 };
 
 const npmVersions = async (name: string) => {
-  const result = await $`npm view ${name} versions --json`.quiet().nothrow();
-  if (result.exitCode !== 0) {
-    if (result.stderr.toString().includes("E404")) return null;
-    throw new Error(`npm view ${name} failed: ${result.stderr.toString().trim()}`);
+  const child = Bun.spawn(["npm", "view", name, "versions", "--json"], { stdout: "pipe", stderr: "pipe" });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  if (exitCode !== 0) {
+    if (stderr.includes("E404")) return null;
+    throw new Error(`npm view ${name} failed: ${stderr.trim()}`);
   }
-  const versions = JSON.parse(result.stdout.toString()) as string | string[];
+  const versions = JSON.parse(stdout) as string | string[];
   return Array.isArray(versions) ? versions : [versions];
 };
 
