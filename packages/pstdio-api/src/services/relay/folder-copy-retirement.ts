@@ -5,6 +5,7 @@ import {
   retireRelayDocument,
 } from "pstdio-sync/relay";
 import { apiLogger } from "../../lib/logger";
+import { legacyBridge } from "./legacy-bridge";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import type { RelayWorkbench } from "./runtime";
 
@@ -38,10 +39,11 @@ export const retireFolderCopies = (input: {
     // Only the start and reconnect passes matter; other documents' changes do not.
     acceptsChange: () => false,
     synchronize: async (attempt) => {
-      if (retired) return;
+      if (retired || legacyBridge(config).upgraded()) return;
       const { personal } = await fetchNativeSyncSpaces({ ...config, credential: config.renewalGrant, signal: attempt });
       const documentId = await personal.documentId(folderCopyCatalogName);
       const relay = createDocumentRelay({
+        bridge: legacyBridge(config).document(personal.spaceOwner, documentId),
         origin: config.relayOrigin,
         space: personal,
         documentId,

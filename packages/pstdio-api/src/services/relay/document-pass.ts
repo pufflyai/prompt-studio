@@ -11,6 +11,7 @@ import { createRecordAssets } from "../../features/extensions/command-environmen
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createRelayDocumentJobs, RelayDocumentRetiredError } from "./document-jobs";
 import { documentProgress } from "./document-progress";
+import { legacyBridge } from "./legacy-bridge";
 import { createRelayLogs } from "./logs";
 import { createSyncQuarantine } from "./quarantine";
 import { traceDocumentProgress, traceDocumentSync, traceRecordStreamStore } from "./record-stream-progress";
@@ -52,6 +53,7 @@ export const initializeDocumentPass = async (
   const workSignal = AbortSignal.any([signal, controller.signal]);
   const relay = (documentId: string) =>
     createDocumentRelay({
+      bridge: legacyBridge(config).document(space.spaceOwner, documentId),
       subscribe: input.subscribe,
       origin: config.relayOrigin,
       space,
@@ -141,7 +143,7 @@ export const initializeDocumentPass = async (
         await activity.run("owner-directory", () => synchronizeDocument("records"), workSignal);
         workSignal.throwIfAborted();
         await activity.run("receiving-records", () => records.synchronize(), workSignal);
-        await activity.run("publishing-logs", () => logs.publish(), workSignal);
+        await activity.run("publishing-logs", () => logs.publish(legacyBridge(config).upgraded()), workSignal);
         workSignal.throwIfAborted();
         directory = await activity.run(
           "discovering",

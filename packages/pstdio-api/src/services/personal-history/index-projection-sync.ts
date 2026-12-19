@@ -3,7 +3,7 @@ import type { StorageOwner } from "pstdio-sync";
 import { openState, type SyncSpace, sealState } from "pstdio-sync/encryption";
 import { createLogTransfers, type LogStreamStore } from "pstdio-sync/logs";
 import type { DocumentRelay } from "pstdio-sync/relay";
-import { type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
+import { createBridgeDownload, type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
 import type { StateInfo, StoredUpdate } from "pstdio-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { readPersonalIndexDelta } from "./index-entry";
@@ -133,20 +133,23 @@ export const synchronizeIndexProjection = async (
 ) => {
   const transfers = createLogTransfers(input);
   const current = { ...input, transfers };
-  let { state, after } = await readIndex(current, own);
-  if (!own) return;
-  const ceiling = await input.store.pendingThrough();
-  while (true) {
-    const pending = await input.store.pending(100, ceiling);
-    if (!pending.length) break;
-    const delivery = await transfers.prepare(pending);
-    const { blobs } = await transfers.connect();
-    for (const blob of delivery.blobs) await blobs.put(blob.blobId, Buffer.from(blob.bytes, "base64"), blob.children);
-    const result = await input.relay.update(delivery.envelope);
-    if (result.sequence !== after - state.offset + 1) {
-      ({ state, after } = await readIndex(current, own));
-    } else after = await applyIndexUpdate(current, state, { ...delivery.envelope, sequence: result.sequence });
-  }
-  if (after - state.offset - (state.info?.through ?? 0) >= 1000)
-    await snapshotIndex(current, state, state.offset, after - state.offset);
+  await createBridgeDownload(input.relay, async (upgraded) => {
+    let { state, after } = await readIndex(current, own && !upgraded);
+    if (upgraded) return input.relay.bridge?.complete(after - state.offset);
+    if (!own) return;
+    const ceiling = await input.store.pendingThrough();
+    while (true) {
+      const pending = await input.store.pending(100, ceiling);
+      if (!pending.length) break;
+      const delivery = await transfers.prepare(pending);
+      const { blobs } = await transfers.connect();
+      for (const blob of delivery.blobs) await blobs.put(blob.blobId, Buffer.from(blob.bytes, "base64"), blob.children);
+      const result = await input.relay.update(delivery.envelope);
+      if (result.sequence !== after - state.offset + 1) {
+        ({ state, after } = await readIndex(current, own));
+      } else after = await applyIndexUpdate(current, state, { ...delivery.envelope, sequence: result.sequence });
+    }
+    if (after - state.offset - (state.info?.through ?? 0) >= 1000)
+      await snapshotIndex(current, state, state.offset, after - state.offset);
+  }).synchronize();
 };

@@ -161,3 +161,27 @@ test("a missing ordered tail update blocks a log read instead of claiming comple
   });
   await expect(broken.read({ after: 0 })).rejects.toThrow("missing");
 });
+
+test("frozen logs download the archived tail and keep local appends pending", async () => {
+  const { first, second, f } = await peers();
+  await first.store.append("remote", { id: "remote" });
+  await first.sync.publish();
+  await second.store.append("pending", { id: "pending" });
+  const heads: number[] = [];
+  const frozen = second.start({
+    ...f.relay,
+    bridge: {
+      upgraded: () => true,
+      freeze: async () => {},
+      complete: async (head) => {
+        heads.push(head);
+      },
+    },
+  });
+  await frozen.publish();
+  expect(heads).toEqual([1]);
+  expect(await frozen.compact()).toBe(false);
+  expect((await second.store.read({ after: 0 })).entries.map((item) => item.id)).toEqual(["remote", "pending"]);
+  expect(await second.store.pending(10)).toHaveLength(1);
+  expect(f.updates()).toHaveLength(1);
+});

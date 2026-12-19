@@ -7,7 +7,7 @@ import type { LogSyncInput } from "./log-types";
 
 type Transfers = ReturnType<typeof createLogTransfers>;
 export const publishLogCheckpoint = async (input: LogSyncInput, transfers: Transfers, found = false) => {
-  if (input.canCompact === false) return false;
+  if (input.canCompact === false || input.relay.bridge?.upgraded()) return false;
   const { relay, store, space, documentId } = input;
   const first = await relay.read(0);
   const status = await store.status();
@@ -47,7 +47,7 @@ export const ensureLogHistory = async (input: LogSyncInput, transfers: Transfers
   const first = await input.relay.read(0);
   const status = await input.store.status();
   if (first.state || first.lastSequence || !status.head) return first;
-  if (input.canCompact === false) {
+  if (input.canCompact === false || input.relay.bridge?.upgraded()) {
     if (status.completeThrough >= status.head)
       throw new RetainedLogHistoryError("Restoring a device log requires its writer");
     throw new Error("Restoring a device log requires its writer");

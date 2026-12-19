@@ -88,6 +88,30 @@ test("an extension's active log follower reads encrypted changes through its reg
   } finally {
     await reader.close();
   }
+  const heads: number[] = [];
+  const frozen = createRelayLogs({
+    owner,
+    space,
+    service: first.service.logs,
+    readOnly: true,
+    signal: first.controller.signal,
+    relay: (id) => ({
+      ...relays.relay(id),
+      bridge: {
+        upgraded: () => true,
+        freeze: async () => {},
+        complete: async (head) => {
+          heads.push(head);
+        },
+      },
+    }),
+  });
+  try {
+    await frozen.publish(true);
+    expect(heads.sort()).toEqual([1, 2]);
+  } finally {
+    await frozen.close();
+  }
   const retained = await peer(true);
   expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
   const idOnRelay = retained.subscriptions[0]!;

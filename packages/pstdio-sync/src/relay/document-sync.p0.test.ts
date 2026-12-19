@@ -950,3 +950,35 @@ test("upgraded document pulls the frozen head after refusal and retains later lo
     writer.sync.close();
   }
 });
+
+test("frozen sibling saves the verified head without publishing or certifying unreadable history", async () => {
+  const { relay, writes } = relayFixture();
+  const writer = device(relay);
+  const heads: number[] = [];
+  const frozen = {
+    ...relay,
+    bridge: {
+      upgraded: () => true,
+      freeze: async () => {},
+      complete: async (head: number) => {
+        heads.push(head);
+      },
+    },
+  };
+  const reader = device(frozen);
+  try {
+    await writer.set("shared", "last remote");
+    await writer.sync.synchronize();
+    await reader.set("local", "pending");
+    await reader.sync.synchronize();
+    expect(heads).toEqual([1]);
+    expect(writes.length).toBe(1);
+    await relay.update({ ...writes[0]!, payload: "AA==" });
+    await reader.sync.synchronize();
+    expect(heads).toEqual([1]);
+    expect((await reader.sync.status()).pending).toBe(true);
+  } finally {
+    reader.sync.close();
+    writer.sync.close();
+  }
+});

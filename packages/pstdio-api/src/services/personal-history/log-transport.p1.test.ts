@@ -103,6 +103,13 @@ test("publishing persists only completed changes and resumes without republishin
     expect(await receiver.behind([session.id], heads)).toEqual([]);
     await receiver.read([session.id], space, peer.relay);
     expect(peer.reads.at(-1)).toBe(2);
+    conversation.push({ op: "replace", path: "/messages/0", value: message("first", "after cutover") });
+    await publisher.publish([session.id], space, (id) => ({
+      ...peer.relay(id),
+      bridge: { upgraded: () => true, freeze: async () => {}, complete: async () => {} },
+    }));
+    expect(writes()).toHaveLength(2);
+    expect((await files.readPublished("publisher", session.id)).pending).toBeDefined();
   } finally {
     publisher.close();
   }

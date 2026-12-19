@@ -27,7 +27,9 @@ import type { SubscribeDocument } from "./live";
 import { ProjectUpgradedError } from "./project-upgrade";
 
 const requestDirection = (route: SyncRoute) =>
-  route.kind === "part" || route.kind === "blob-put" || (route.kind === "document" && route.operation !== "read")
+  route.kind === "part" ||
+  route.kind === "blob-put" ||
+  ((route.kind === "document" || route.kind === "blob") && route.operation !== "read")
     ? "upload"
     : "download";
 
@@ -41,6 +43,7 @@ export const createDocumentRelay = (input: {
   inactivityMs?: number;
   protocolVersion?: 1 | 2;
   documentFormat?: 1 | 2;
+  bridge?: DocumentRelay["bridge"];
   progress?: (event: { phase: string; direction: "upload" | "download"; bytes?: number; blobId?: string }) => void;
 }) => {
   input.subscribe?.(input.space.spaceOwner, input.documentId);
@@ -51,6 +54,7 @@ export const createDocumentRelay = (input: {
     return fetchWithBackoff(async () => {
       const headers = new Headers(init.headers);
       const direction = requestDirection(route);
+      if (direction === "upload" && input.bridge?.upgraded()) throw new ProjectUpgradedError();
       const blobId = "blobId" in route ? route.blobId : undefined;
       input.progress?.({ phase: "authorizing", direction, blobId });
       headers.set("authorization", `Bearer ${await input.token()}`);
@@ -76,7 +80,10 @@ export const createDocumentRelay = (input: {
     if (response.ok) return response;
     if (response.status === 426 && input.protocolVersion !== 2) {
       const error = syncErrorSchema.safeParse(await response.json().catch(() => undefined));
-      if (error.success && error.data.error === "project-upgraded") throw new ProjectUpgradedError();
+      if (error.success && error.data.error === "project-upgraded") {
+        await input.bridge?.freeze();
+        throw new ProjectUpgradedError();
+      }
     } else await response.body?.cancel();
     throw new Error(`Document relay request failed (${response.status})`);
   };
@@ -165,6 +172,7 @@ export const createDocumentRelay = (input: {
   };
 
   const relay = {
+    bridge: input.bridge,
     read: async (after) =>
       readResultSchema.parse(await (await checked(await post(document("read"), { after }))).json()),
     state: async (state) =>

@@ -4,6 +4,11 @@ import type { SyncSpace } from "../encryption";
 import type { AssetStore, DocumentStore, StorageOwner } from "../shared";
 
 export interface DocumentRelay {
+  bridge?: {
+    upgraded(): boolean;
+    freeze(): Promise<void>;
+    complete(head: number): Promise<void>;
+  };
   read(after: number): Promise<ReadResult>;
   state(state: StateInfo): Promise<Uint8Array>;
   update(update: UpdateEnvelope): Promise<UpdateResult>;

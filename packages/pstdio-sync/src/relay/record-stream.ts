@@ -237,8 +237,13 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     return !(await store.coversReceipts((await reader.summary(state)).receiptRoot ?? null));
   };
 
+  const finishRead = async (cursor: RecordStreamCursor, head: number, upgraded: boolean) => {
+    if (upgraded && cursor.after === head && isCompleteCopy(cursor, incomplete)) await relay.bridge?.complete(head);
+    return cursor;
+  };
+
   /** Applies everything the relay holds after the cursor, a page per transaction. Null when the relay lost the stream. */
-  const read = async (start: RecordStreamCursor): Promise<RecordStreamCursor | null> => {
+  const read = async (start: RecordStreamCursor, upgraded: boolean): Promise<RecordStreamCursor | null> => {
     let cursor = start;
     while (true) {
       const result = await relay.read(cursor.after);
@@ -256,7 +261,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
         continue;
       }
       cursor = await applyPage(cursor, result);
-      if (!result.more) return cursor;
+      if (!result.more) return finishRead(cursor, result.lastSequence, upgraded);
     }
   };
 
@@ -357,16 +362,17 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     return publish(cursor, "reuse");
   };
 
-  const bridge = createBridgeDownload(async (upgraded) => {
+  const bridge = createBridgeDownload(relay, async (upgraded) => {
     writable = !upgraded && ((await input.canWrite?.()) ?? true);
     await store.connect?.(space, relay);
     let cursor: RecordStreamCursor | null = await store.open();
     if (cursor.skipped) incomplete = true;
     if (!cursor.joined) cursor = await join(cursor);
     while (cursor) {
-      const received = await read(cursor);
+      const received = await read(cursor, upgraded);
       // A joined reader may hold the last copy, but only a writer can restore the missing stream.
       awaitingRestore = !received && !writable && (upgraded || input.trackReadOnlyChanges === true);
+
       const next: RecordStreamCursor | null = writable ? await send(received, cursor) : null;
       if (!next) break;
       cursor = next;

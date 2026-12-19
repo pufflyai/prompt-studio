@@ -4,6 +4,7 @@ import { createDocumentRelay, createDocumentSync, type SubscribeDocument } from 
 import { personalIndexLogName } from "../personal-history/index-projection-sync";
 import { historyReferenceName } from "../personal-history/references";
 import { documentProgress } from "./document-progress";
+import { legacyBridge } from "./legacy-bridge";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import type { createPersonalContext } from "./personal-context";
 import { createSyncQuarantine } from "./quarantine";
@@ -36,6 +37,7 @@ export const createPersonalDocuments = (input: {
     const attempt = teamAttempts.get(space);
     return (documentId: string) =>
       createDocumentRelay({
+        bridge: legacyBridge(config).document(space.spaceOwner, documentId),
         subscribe,
         origin: config.relayOrigin,
         space,

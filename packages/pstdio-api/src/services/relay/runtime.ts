@@ -1,5 +1,6 @@
 import { projectInfoDocumentId } from "pstdio-sync/records";
 import type { LiveConnection } from "pstdio-sync/relay";
+import { ProjectUpgradedError } from "pstdio-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { seenOwnerId } from "../../features/activity/resource-seen";
 import { publishedExtensionsId } from "../../features/extensions/publication/catalog";
@@ -14,6 +15,7 @@ import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
 import { createRelayExtensionConnections, type ExtensionConnection } from "./extension-connections";
 import { retireFolderCopies } from "./folder-copy-retirement";
+import { legacyBridge } from "./legacy-bridge";
 import { legacyProjectInfo } from "./legacy-project-info";
 import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
@@ -67,6 +69,7 @@ export interface RelayRuntimeInput {
 
 const createWorkbenchStatus =
   (input: {
+    workbenches: Map<string, RelayWorkbench>;
     readOwners: ReturnType<typeof createRelayExtensionConnections>["readOwners"];
     toolSetup(id: string): ReturnType<ReturnType<typeof startPublishedExtensions>["toolSetup"]>;
     live: Map<string, LiveConnection>;
@@ -87,6 +90,16 @@ const createWorkbenchStatus =
       [...known.values()],
     );
     if (awaitingWriter && progress.state === "synced") progress.state = "waiting-to-sync";
+    const config = input.workbenches.get(id);
+    if (config && legacyBridge(config).upgraded()) {
+      progress.state = "needs-attention";
+      progress.offlineReady = false;
+      const core = progress.sources[0];
+      if (core) {
+        core.error = new ProjectUpgradedError().message;
+        core.canRetry = false;
+      }
+    }
     const toolSetup = input.toolSetup(id);
     return { ...progress, ...(toolSetup && { toolSetup }) };
   };
@@ -196,6 +209,14 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const reconcile = async () => {
     for (const [workbenchId, config] of [...workbenches]) {
       if (!isCurrent(config)) continue;
+      legacyBridge(config).onUpgrade(() => {
+        if (!isCurrent(config)) return;
+        statusChanged(workbenchId);
+        for (const owner of [coreDocuments, publications, automations, activity, seen]) owner.get(workbenchId)?.wake();
+        void personal.get(workbenchId)?.retry();
+        for (const connection of connections.values())
+          if (connection.owner.workbenchId === workbenchId) connection.wake();
+      });
       for (const owners of lifecycleOwners) owners.ensure(config);
       await extensions
         .download(config, (owners) => scheduleActivation(config, owners))
@@ -268,6 +289,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       extensions: connections,
     }),
     status: createWorkbenchStatus({
+      workbenches,
       readOwners: extensions.readOwners,
       toolSetup: (id) => publications.get(id)?.toolSetup(),
       live,

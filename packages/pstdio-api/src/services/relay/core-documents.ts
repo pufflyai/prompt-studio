@@ -9,6 +9,7 @@ import {
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
+import { legacyBridge } from "./legacy-bridge";
 import { legacyProjectInfo } from "./legacy-project-info";
 import { createNativeDocumentChannel } from "./native-document-channel";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
@@ -95,6 +96,7 @@ export const startCoreDocumentSync = (input: {
       const relay = (documentId: string) => {
         documentIds.add(documentId);
         return createDocumentRelay({
+          bridge: legacyBridge(config).document(space.spaceOwner, documentId),
           subscribe,
           origin: config.relayOrigin,
           space,

@@ -76,7 +76,7 @@ export const createRelayLogs = (input: {
       }
     };
     state.remote = {
-      publish: () => (input.readOnly ? Promise.resolve() : run(sync.publish)),
+      publish: () => (input.readOnly && !relay.bridge?.upgraded() ? Promise.resolve() : run(sync.publish)),
       read: (options) =>
         readRetained(
           () => sync.read(options),
@@ -89,7 +89,7 @@ export const createRelayLogs = (input: {
     input.subscribe?.(input.space.spaceOwner, documentId);
     return state;
   };
-  const detach = input.service.attach(input.owner, async (entry, store) => {
+  const connect = async (entry: LogDirectoryEntry, store: LogStreamStore) => {
     const key = JSON.stringify([entry.name, entry.scope, entry.stream]);
     let current = entries.get(key);
     if (!current) {
@@ -97,11 +97,19 @@ export const createRelayLogs = (input: {
       entries.set(key, current);
     }
     return (await current).remote;
-  });
+  };
+  const detach = input.service.attach(input.owner, connect);
   return {
-    async publish() {
+    async publish(frozen = false) {
       input.signal.throwIfAborted();
-      if (!input.readOnly) await input.service.publish(input.owner);
+      if (frozen) {
+        // During the bridge window even never-opened device logs need a complete local copy.
+        for (const entry of await input.service.directory(input.owner)) {
+          input.signal.throwIfAborted();
+          const log = await connect(entry, await input.service.stream(input.owner, entry));
+          await log.publish();
+        }
+      } else if (!input.readOnly) await input.service.publish(input.owner);
       // Owner directory changes can reveal a new device stream to an active follower.
       input.service.notify(input.owner);
     },

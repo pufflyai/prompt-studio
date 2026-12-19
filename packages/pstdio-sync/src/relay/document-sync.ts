@@ -147,7 +147,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
         await loadState(result.state);
         continue;
       }
-      if (await readUpdates(result)) return;
+      if (await readUpdates(result)) return result.lastSequence;
       // A later page may introduce an incomplete state ahead of this cursor. Keep the edits we
       // already received in the local owner before replacing the relay replica with that state.
       if (!readOnly && (!store.initialHistory || stateId)) {
@@ -260,13 +260,14 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       local.destroy();
     }
   };
-  const bridge = createBridgeDownload(async (upgraded) => {
+  const bridge = createBridgeDownload(relay, async (upgraded) => {
     writable = !upgraded && ((await input.canWrite?.()) ?? true);
     if (!writable) {
-      await read();
+      const head = await read();
       const available = await readOnlyContentAvailable(input, remote, mergeLocal);
       if (input.trackReadOnlyChanges === true) await acknowledge();
       downloaded = !incomplete && available;
+      if (upgraded && downloaded && head === after) await relay.bridge?.complete(head);
       return;
     }
     while (true) {

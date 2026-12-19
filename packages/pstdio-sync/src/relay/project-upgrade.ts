@@ -1,4 +1,5 @@
 import { cutoverResultSchema, recordsSyncProtocolVersion, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import type { DocumentRelay } from "./document-sync-types";
 import { fetchWithBackoff, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
 
@@ -41,12 +42,13 @@ export const cutoverProject = async (input: {
 };
 
 /** Finish the download after a racing final v1 write. Never acknowledge or retry refused uploads. */
-export const createBridgeDownload = (run: (upgraded: boolean) => Promise<void>) => {
+export const createBridgeDownload = (relay: DocumentRelay, run: (upgraded: boolean) => Promise<void>) => {
   let upgraded = false;
   return {
-    upgraded: () => upgraded,
+    upgraded: () => upgraded || !!relay.bridge?.upgraded(),
     async synchronize() {
       try {
+        upgraded ||= !!relay.bridge?.upgraded();
         await run(upgraded);
       } catch (error) {
         if (upgraded || !(error instanceof ProjectUpgradedError)) throw error;
