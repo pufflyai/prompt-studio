@@ -10,7 +10,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { isTooltipLabelClipped, Tooltip, tooltipOpenDelay, useTooltipOverflow } from "@/components/primitives/tooltip";
+import { isTooltipLabelClipped, tooltipOpenDelay, useTooltipOverflow } from "@/components/primitives/tooltip";
 import { ScopedTooltip as ChakraTooltip } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import type { ListRowItem } from "./list-row.types";
@@ -42,7 +42,7 @@ interface ListRowChromeProps {
 }
 
 const canShowRowTooltip = (automatic: boolean, clipped: boolean, overAccessory: boolean) =>
-  !automatic || (clipped && !overAccessory);
+  !overAccessory && (!automatic || clipped);
 
 export const ListRowChrome = (props: ListRowChromeProps) => {
   const { children, item, menuOpen, overflowRef, onMenuOpenChange, onMenuSelect } = props;
@@ -50,7 +50,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   const [automaticOpen, setAutomaticOpen] = useState(false);
   const [overAccessory, setOverAccessory] = useState(false);
   const menuItems = item.menuItems?.length ? item.menuItems : undefined;
-  const clipped = useTooltipOverflow(menuItems ? undefined : overflowRef);
+  const clipped = useTooltipOverflow(overflowRef);
   // An automatic tooltip needs a browser to measure and anchor its label.
   const tooltip = item.tooltip || (overflowRef && typeof document !== "undefined" && item.label);
   const tooltipAvailable = canShowRowTooltip(Boolean(overflowRef), clipped, overAccessory);
@@ -67,7 +67,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
     onFocusCapture?: FocusEventHandler<HTMLElement>;
     onBlurCapture?: FocusEventHandler<HTMLElement>;
   }>;
-  const tooltipChild = overflowRef
+  const tooltipChild = tooltip
     ? cloneElement(focusableChild, {
         onPointerOverCapture: (event) => {
           focusableChild.props.onPointerOverCapture?.(event);
@@ -91,7 +91,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
           if (event.target !== row || !row.matches(":focus-visible")) return;
           // A neighbouring tooltip can still be closing when roving focus arrives.
           row.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            const label = overflowRef.current;
+            const label = overflowRef?.current;
             if (row.ownerDocument.activeElement === row && label && isTooltipLabelClipped(label))
               setAutomaticOpen(true);
           });
@@ -102,8 +102,16 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
         },
       })
     : children;
+  const trigger = tooltip ? (
+    <ChakraTooltip.Trigger asChild id={triggerId}>
+      {tooltipChild}
+    </ChakraTooltip.Trigger>
+  ) : (
+    children
+  );
+  let row = trigger;
   if (menuItems) {
-    return (
+    row = (
       <ListRowMenu
         triggerId={triggerId}
         items={menuItems}
@@ -112,44 +120,21 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
         onOpenChange={onMenuOpenChange}
         onSelect={onMenuSelect}
       >
-        {tooltip ? (
-          <Tooltip
-            content={tooltip}
-            overflowRef={overflowRef}
-            disabled={menuOpen || overAccessory}
-            positioning={positioning}
-            ids={{ trigger: triggerId }}
-            {...tooltipState}
-          >
-            {tooltipChild}
-          </Tooltip>
-        ) : (
-          children
-        )}
+        {trigger}
       </ListRowMenu>
     );
-  }
-
-  const trigger = tooltip ? (
-    <ChakraTooltip.Trigger asChild id={triggerId}>
-      {tooltipChild}
-    </ChakraTooltip.Trigger>
-  ) : (
-    children
-  );
-  const row =
-    item.contextMenuItems && item.contextMenuItems.length > 0 ? (
+  } else if (item.contextMenuItems?.length) {
+    row = (
       <ResourceContextMenu actions={createResourceContextActions(item.contextMenuItems)}>{trigger}</ResourceContextMenu>
-    ) : (
-      trigger
     );
+  }
   if (!tooltip) return row;
 
   return (
     <ChakraTooltip.Root
       openDelay={tooltipOpenDelay}
       closeDelay={100}
-      disabled={!tooltipAvailable}
+      disabled={!tooltipAvailable || menuOpen}
       positioning={positioning}
       ids={{ trigger: triggerId }}
       {...tooltipState}
