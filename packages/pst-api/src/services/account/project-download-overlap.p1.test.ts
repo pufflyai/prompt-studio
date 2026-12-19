@@ -69,12 +69,14 @@ test.each([
   let entered = false;
   let attempts = 0;
   const release = Promise.withResolvers<void>();
+  const retryStarted = Promise.withResolvers<void>();
   const activate = Promise.withResolvers<void>();
   const health = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch() {
       if (++attempts === 1) return new Response(null, { status: 503 });
+      retryStarted.resolve();
       await activate.promise;
       return new Response("ready");
     },
@@ -144,7 +146,8 @@ test.each([
       expect(attempts).toBe(1);
     } else {
       void fixture.publication!.retry();
-      expect(await until(() => attempts === 2)).toBe(true);
+      await retryStarted.promise;
+      expect(attempts).toBe(2);
       if (overlap === "completed activation") {
         activate.resolve();
         await fixture.waitForToolSetup(undefined);
@@ -161,7 +164,8 @@ test.each([
       expect(attempts).toBe(1);
       expect(fixture.publication!.toolSetup()?.state).toBe("needs-attention");
       await fixture.retry(fixture.id, "publications");
-      expect(await until(() => attempts === 2)).toBe(true);
+      await retryStarted.promise;
+      expect(attempts).toBe(2);
     }
     if (overlap !== "completed activation") expect(fixture.publication!.toolSetup()?.state).toBe("setting-up");
     activate.resolve();
