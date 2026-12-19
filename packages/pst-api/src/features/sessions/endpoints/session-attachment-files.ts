@@ -10,7 +10,7 @@ import { SessionAttachmentUploadError, uploadSessionAttachment } from "../sessio
 import {
   getProjectSessionAttachment,
   isMissingFileError,
-  isSessionAttachmentSubmitted,
+  removeUnsubmittedAttachment,
   sessionAttachmentContentUrl,
 } from "../session-attachments";
 
@@ -175,11 +175,9 @@ export const deleteSessionAttachmentHandler = (
     const file = await getProjectSessionAttachment(deps, projectId, fileId);
     if (!file) return c.json({ error: `Session attachment not found: ${fileId}` }, 404);
 
-    if (await isSessionAttachmentSubmitted(deps, projectId, fileId)) {
+    if (!(await removeUnsubmittedAttachment(deps, projectId, fileId))) {
       return c.json({ error: "Session attachment is already submitted." }, 409);
     }
-
-    await deps.fileService.remove(fileId);
 
     return c.body(null, 204);
   };

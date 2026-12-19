@@ -31,6 +31,60 @@ const blockDispatchStartedMarker = (isolated: Awaited<ReturnType<typeof createIs
   };
 };
 
+const submitStart = (
+  app: Awaited<ReturnType<typeof createIsolatedApp>>["app"],
+  projectId: string,
+  ...files: string[]
+) =>
+  app.request("/v1/sessions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      project_id: projectId,
+      title: "Shared attachment",
+      prompt: "Use this",
+      agent: FAKE_ID,
+      attachments: files.map((file_id) => ({ file_id })),
+    }),
+  });
+
+test("a concurrent DELETE cannot remove an attachment from an accepted prompt", async () => {
+  const isolated = await createIsolatedApp();
+  const { app, deps } = isolated;
+  const scanned = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  try {
+    const project = await createProject(app, "Deletion begun before submission");
+    const { file_id } = await uploadAttachment(app, project.id, {
+      name: "concurrent.txt",
+      content: "shared file",
+      type: "text/plain",
+    });
+    const list = deps.sessionService.list;
+    deps.sessionService.list = async (...args) => {
+      const rows = await list(...args);
+      scanned.resolve();
+      await finish.promise;
+      return rows;
+    };
+    const deletion = app.request(`/v1/projects/${project.id}/session-attachments/${file_id}`, { method: "DELETE" });
+    await scanned.promise;
+    deps.sessionService.list = list;
+    const response = await submitStart(app, project.id, file_id);
+    expect(response.status).toBe(201);
+    await waitForCompleted(isolated, (await response.json()).id);
+    finish.resolve();
+    const result = await deletion;
+    expect({ status: result.status, exists: !!(await deps.fileService.get(file_id)) }).toEqual({
+      status: 409,
+      exists: true,
+    });
+  } finally {
+    finish.resolve();
+    await isolated.close();
+  }
+});
+
 describe("session attachment delete guard", () => {
   test("rejects deleting a start attachment while create is submitting refs", async () => {
     const isolated = await createIsolatedApp();
@@ -44,31 +98,11 @@ describe("session attachment delete guard", () => {
       });
       const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
 
-      const createPromise = isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "Create submit race",
-          prompt: "Use this while submitting",
-          agent: FAKE_ID,
-          attachments: [{ file_id: attachment.file_id }],
-        }),
-      });
+      const createPromise = submitStart(isolated.app, project.id, attachment.file_id);
 
       await marker.waitUntilReached;
       // A second submission shares the file but fails to resolve another attachment.
-      const rejected = await isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "Rejected submission",
-          prompt: "Use both",
-          agent: FAKE_ID,
-          attachments: [{ file_id: attachment.file_id }, { file_id: crypto.randomUUID() }],
-        }),
-      });
+      const rejected = await submitStart(isolated.app, project.id, attachment.file_id, crypto.randomUUID());
       expect(rejected.status).toBe(400);
       const deleteRes = await isolated.app.request(
         `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
@@ -148,17 +182,7 @@ describe("session attachment delete guard", () => {
       });
       const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
 
-      const createRes = await isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "Immediate direct attachment",
-          prompt: "Use this before startup",
-          agent: FAKE_ID,
-          attachments: [{ file_id: attachment.file_id }],
-        }),
-      });
+      const createRes = await submitStart(isolated.app, project.id, attachment.file_id);
       expect(createRes.status).toBe(201);
       expect(isolated.harness.start).not.toHaveBeenCalled();
 
@@ -236,17 +260,7 @@ describe("session attachment delete guard", () => {
       });
       const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
 
-      const createRes = await isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "Direct attachment",
-          prompt: "Use this now",
-          agent: FAKE_ID,
-          attachments: [{ file_id: attachment.file_id }],
-        }),
-      });
+      const createRes = await submitStart(isolated.app, project.id, attachment.file_id);
       expect(createRes.status).toBe(201);
 
       for (let attempt = 0; attempt < 20 && isolated.harness.start.mock.calls.length === 0; attempt += 1) {
