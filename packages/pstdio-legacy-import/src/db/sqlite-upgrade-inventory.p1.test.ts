@@ -13,6 +13,7 @@ test("the upgrade inventory scans primary-key order across pages and isolates a 
     await pglite.exec(`
    INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Private title','PS',now(),now());
    INSERT INTO owners(project_id,extension_id) VALUES ('p','a'), ('p','b');
+   UPDATE owners SET joined=true,"after"=41,skipped=true WHERE extension_id='a';
    INSERT INTO records(owner_id,record_id,deleted,value)
     SELECT id, n::text, n=4, '{"title":"private payload"}'::jsonb FROM owners CROSS JOIN generate_series(1,70) n WHERE project_id='p' ORDER BY n DESC;
    UPDATE records SET meta='{"texts":{"/name":{},"/title":{}}}',native_sources='{"body":{}}',asset='{"sha256":"file"}' WHERE record_id='1';
@@ -22,6 +23,8 @@ test("the upgrade inventory scans primary-key order across pages and isolates a 
     const first = await readSqliteUpgradeInventory(pglite);
     expect(first.tables.find((t) => t.name === "records")?.count).toBe(140);
     expect(first.tables.find((t) => t.name === "documents")?.count).toBe(0);
+    expect(first.owners[0]).toMatchObject({ joined: true, after: 41, skipped: true });
+    expect(first.owners[1]).toMatchObject({ joined: false, after: 0, skipped: false });
     expect(first.owners).toMatchObject([
       {
         projectId: "p",
@@ -51,6 +54,8 @@ test("the upgrade inventory scans primary-key order across pages and isolates a 
       tables: ["owners", "records"],
       owners: [first.owners[1]!.id],
     });
+    await pglite.exec('UPDATE owners SET "after"=9007199254740992');
+    await expect(readSqliteUpgradeInventory(pglite)).rejects.toThrow("cursor");
   } finally {
     await source.close();
   }

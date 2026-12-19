@@ -7,6 +7,9 @@ type Owner = Digest &
     id: number;
     projectId: string;
     extensionId: string;
+    after: number;
+    skipped: boolean;
+    joined: boolean;
     live: number;
     tombstones: number;
     pending: number;
@@ -102,13 +105,18 @@ export const readSqliteUpgradeInventory = (engine: PGlite): Promise<Inventory> =
     await tx.exec(
       "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'; SET LOCAL bytea_output='hex'",
     );
-    const { rows } = await tx.query<{ id: number; projectId: string; extensionId: string }>(
-      'SELECT id,project_id AS "projectId",extension_id AS "extensionId" FROM public.owners ORDER BY id',
+    const { rows } = await tx.query<
+      Pick<Owner, "id" | "projectId" | "extensionId" | "joined" | "skipped"> & { after: string }
+    >(
+      'SELECT id,project_id AS "projectId",extension_id AS "extensionId", joined,skipped,"after"::text FROM public.owners ORDER BY id',
     );
     const owners = new Map<number, Owner>();
-    for (const row of rows)
+    for (const row of rows) {
+      const after = Number(row.after);
+      if (!Number.isSafeInteger(after) || after < 0) throw new Error("Invalid legacy owner cursor for SQLite upgrade");
       owners.set(row.id, {
         ...row,
+        after,
         ...empty(),
         live: 0,
         tombstones: 0,
@@ -119,6 +127,7 @@ export const readSqliteUpgradeInventory = (engine: PGlite): Promise<Inventory> =
         nativeFields: 0,
         assets: 0,
       });
+    }
     const tables = [];
     for (const table of await sources(tx)) {
       const digest = { name: table.name, ...empty() };
