@@ -120,14 +120,7 @@ test.each([
       (await catalog.read("test.retry-overlap")).revision,
     );
     fixture.publication!.wake();
-    // The first activation starts a real extension worker before the retry scenario begins.
-    expect(
-      await until(
-        async () =>
-          fixture.publication!.toolSetup()?.state === "needs-attention" && !(await fixture.publication!.status()).busy,
-        10_000,
-      ),
-    ).toBe(true);
+    await fixture.waitForToolSetup("needs-attention");
     expect(attempts).toBe(1);
     // Start a fresh Activity backoff after tool setup. An older one can expire
     // between reading the error and Download selecting the failed sources.
@@ -154,11 +147,7 @@ test.each([
       expect(await until(() => attempts === 2)).toBe(true);
       if (overlap === "completed activation") {
         activate.resolve();
-        expect(
-          await until(
-            async () => fixture.publication!.toolSetup() === undefined && !(await fixture.publication!.status()).busy,
-          ),
-        ).toBe(true);
+        await fixture.waitForToolSetup(undefined);
       }
     }
     stop();
@@ -176,11 +165,7 @@ test.each([
     }
     if (overlap !== "completed activation") expect(fixture.publication!.toolSetup()?.state).toBe("setting-up");
     activate.resolve();
-    expect(
-      await until(
-        async () => fixture.publication!.toolSetup() === undefined && !(await fixture.publication!.status()).busy,
-      ),
-    ).toBe(true);
+    await fixture.waitForToolSetup(undefined);
     expect(await until(fixture.canDownload)).toBe(true);
     expect(await fixture.host.deps.extensionService.listProjectExtensionInstances(fixture.id)).toHaveLength(1);
     const { runtime } = await fixture.host.deps.extensionRuntimeCatalog.get(fixture.id);
