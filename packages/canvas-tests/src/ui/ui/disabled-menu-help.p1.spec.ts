@@ -14,7 +14,7 @@ test("composer readiness keeps focus on the session row the person selected", as
   await expect(row).toBeFocused();
 });
 
-test("composer readiness keeps a chosen menu explanation focused", async ({ page }, testInfo) => {
+test("composer readiness keeps a chosen menu explanation focused", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/ui/examples/gallery/recipes/editors.canvas.tsx#PromptEditorFocus",
@@ -29,22 +29,6 @@ test("composer readiness keeps a chosen menu explanation focused", async ({ page
   await expect(preview.getByRole("status")).toHaveText("Loading finished");
   await expect(preview.getByLabel("Stop active or queued work before deleting.", { exact: true })).toBeFocused();
   await expect(preview.getByText("Stop active or queued work before deleting.", { exact: true })).toBeVisible();
-  const menu = (await preview
-    .getByRole("menu")
-    .filter({ has: preview.getByRole("menuitem", { name: /^Delete session/ }) })
-    .boundingBox())!;
-  const tip = (await preview.getByText("Stop active or queued work before deleting.", { exact: true }).boundingBox())!;
-  const x = Math.max(0, Math.min(menu.x, tip.x) - 12);
-  const y = Math.max(0, Math.min(menu.y, tip.y) - 12);
-  await page.screenshot({
-    path: testInfo.outputPath("composer-menu-focus-design.png"),
-    clip: {
-      x,
-      y,
-      width: Math.max(menu.x + menu.width, tip.x + tip.width) - x + 12,
-      height: Math.max(menu.y + menu.height, tip.y + tip.height) - y + 12,
-    },
-  });
   await page.keyboard.press("Escape");
   await expect(preview.getByRole("menu")).toHaveCount(0);
 });

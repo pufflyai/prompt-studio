@@ -500,6 +500,18 @@ user. The copy you were already running keeps the id until you say otherwise.
 The extension detail view shows the source folder of each installed extension, which is what tells
 two copies of the same extension apart.
 
+## Checking installed extension health
+
+Open **Extensions** to see a missing local `package.json` or a missing required dependency before
+opening the extension. The host can keep running the accepted version while you repair the folder.
+Run `pst extensions check --scope repo` to see directory checks and **Installed instances** for the
+project. Use `--scope user` for user installations or omit the scope for both. In JSON, `installed`
+lists instance errors with the extension ID, source path, code and message.
+
+Restore the manifest or install the checkout's locked dependencies and check again. To adopt a
+changed local definition, choose **Reload** in the extension details. When an upgrade is available,
+use **Update available → Upgrade**. Checking never adopts edits or installs packages.
+
 ## Changing The Extension API
 
 [API versioning](0014-api-versioning.md) defines the change levels, the one-step-per-release rule, and how APIs are deprecated and removed. When a release breaks the API, update your extension's code, then add a caret range for the new API version to `engines.pstdio`. When a release only adds APIs or fixes behavior, your existing range keeps working.

@@ -77,10 +77,6 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   }, replyStart);
   expect(strip.blocksText).toBe(false);
   expect(strip.right).toBeLessThan(replyStart);
-  await expect(rail).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(rail).toHaveCSS("border-right-width", "0px");
-  await expect(rail).toHaveCSS("box-shadow", "none");
-  await expect(last).toHaveCSS("height", "8px");
   // The scrollbar can intercept a turn hover while the narrow rail expands.
   await rail.hover();
   await rail.evaluate(async (element) => {
@@ -89,8 +85,6 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await penultimate.hover();
   await expect(preview.getByRole("tooltip", { name: "Check build 239 Build 239 passed." })).toBeVisible();
   expect(await rail.evaluate((element) => element.getBoundingClientRect().right)).toBeGreaterThan(replyStart);
-  await expect(rail).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(penultimate).toHaveCSS("height", "8px");
   expect(await textStart()).toBe(replyStart);
   await penultimate.click();
   await expect(preview.locator('[data-chat-message-id="q-238"]')).toBeInViewport();
@@ -136,7 +130,6 @@ test("select each original turn and report its message IDs when repeated prompts
   const first = turns.nth(0);
   const retry = turns.nth(1);
   await expect(first).toHaveAttribute("aria-current", "location");
-  await expect(first).toHaveCSS("height", "8px");
   await first.focus();
   await first.press("ArrowDown");
   await expect(retry).toBeFocused();

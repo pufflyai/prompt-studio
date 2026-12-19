@@ -7,32 +7,24 @@ import {
 const result = (id: string): CommandPaletteResourceResult => ({ id, label: id, activate: () => {} });
 
 describe("createCommandPaletteResourceRegistry", () => {
-  test("registers and lists providers", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    expect(registry.listProviders().map((provider) => provider.id)).toEqual(["a"]);
-  });
-
   test("throws on duplicate provider id", () => {
     const registry = createCommandPaletteResourceRegistry();
     registry.registerProvider({ id: "a", title: "A", query: async () => [] });
     expect(() => registry.registerProvider({ id: "a", title: "A2", query: async () => [] })).toThrow();
   });
 
-  test("an open palette lists again when a provider registers or unregisters", () => {
+  test("an open palette sees providers appear, refresh and disappear", () => {
     const registry = createCommandPaletteResourceRegistry();
-    const before = registry.store.getState().refreshToken;
-    const disposable = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    expect(registry.store.getState().refreshToken).toBe(before + 1);
-    disposable.dispose();
-    expect(registry.store.getState().refreshToken).toBe(before + 2);
-  });
-
-  test("unregisters via disposable", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    const disposable = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
-    disposable.dispose();
-    expect(registry.listProviders()).toEqual([]);
+    const listings: string[][] = [];
+    const unsubscribe = registry.store.subscribeSelector(
+      (state) => state.refreshToken,
+      () => listings.push(registry.listProviders().map((provider) => provider.id)),
+    );
+    const provider = registry.registerProvider({ id: "a", title: "A", query: async () => [] });
+    registry.refresh();
+    provider.dispose();
+    unsubscribe();
+    expect(listings).toEqual([["a"], ["a"], []]);
   });
 
   test("queries providers and aggregates results per provider", async () => {
@@ -67,13 +59,6 @@ describe("createCommandPaletteResourceRegistry", () => {
       { providerId: "ok", title: "Ok", results: [ok] },
       { providerId: "boom", title: "Boom", results: [] },
     ]);
-  });
-
-  test("refresh bumps the refresh token", () => {
-    const registry = createCommandPaletteResourceRegistry();
-    const before = registry.store.getState().refreshToken;
-    registry.refresh();
-    expect(registry.store.getState().refreshToken).toBe(before + 1);
   });
 });
 
