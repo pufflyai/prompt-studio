@@ -145,14 +145,16 @@ const upgradeFailure = (error: unknown) => {
     };
   if (error instanceof Error && error.name === "ExtensionUpgradeNeedsReviewError")
     return { body: { error: message, code: extensionUpgradeNeedsReviewCode }, status: 409 as const };
-  if (error instanceof ExtensionRuntimeLoadFailedError)
+  if (error instanceof ExtensionRuntimeLoadFailedError) {
+    const cause = error.cause instanceof Error ? ` ${error.cause.message.replace(/\.?$/, ".")}` : "";
     return {
       body: {
-        error: "The extension source was registered but could not be activated. Retry the upgrade to reconcile it.",
+        error: `The extension source was registered but could not be activated.${cause} Retry the upgrade to reconcile it.`,
         code: error.code,
       },
       status: 400 as const,
     };
+  }
   return {
     body: { error: message },
     status:

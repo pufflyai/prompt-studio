@@ -14,7 +14,10 @@ import {
 import { apiLogger } from "../../lib/logger";
 import { createCommandEnvironment } from "../extensions/command-environment";
 import { logCommandFailure } from "../extensions/extension-logger";
-import { resolveEnabledSourceForRecord } from "../extensions/project-extension-runtime-snapshot";
+import {
+  ExtensionRuntimeGenerationStaleError,
+  resolveEnabledSourceForRecord,
+} from "../extensions/project-extension-runtime-snapshot";
 import {
   authorizeRuntimeInvocation,
   runtimeInvocationGuard,
@@ -29,7 +32,8 @@ export interface WorkspaceProviderHandle {
   context: ExtensionContextBase;
   provider: WorkspaceTypeProvider;
   contextForScope?(scope: InvocationScope, processEnvironment?: Record<string, string>): Promise<ExtensionContextBase>;
-  runWithSnapshot?<T>(invoke: () => Promise<T>): Promise<T>;
+  /** Runs on the provider's runtime generation and passes the signal that retires it. */
+  runWithSnapshot?<T>(invoke: (signal?: AbortSignal) => Promise<T>): Promise<T>;
   normalizeParams?(schema: ParamObjectSchema): ParamObjectSchema;
 }
 
@@ -137,7 +141,8 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
-      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+      runWithSnapshot: (invoke) =>
+        runWithSelectedRuntimeSnapshot(snapshot, invoke, undefined, { extensionId: record.extensionId }),
       provider: attributeProvider(
         record.provider,
         { projectId: input.projectId, extensionId: record.extensionId },
@@ -213,13 +218,14 @@ export const runWorkspaceProviderOperation = async <T>(
     resourceSignal?: AbortSignal;
   } = {},
 ) => {
-  const invoke = async () => {
+  const invoke = async (generationSignal?: AbortSignal) => {
     let scope: InvocationScope | undefined;
     try {
       return await runWorkspaceProviderCall(async (signal) => {
+        const parents = [signal, options.resourceSignal, generationSignal].filter((value) => value !== undefined);
         scope = createInvocationScope({
           logger: providerLogger,
-          parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
+          parent: parents.length === 1 ? signal : AbortSignal.any(parents),
         });
         const context = handle.contextForScope
           ? await handle.contextForScope(scope, options.processEnvironment)
@@ -231,5 +237,18 @@ export const runWorkspaceProviderOperation = async <T>(
       await scope?.close();
     }
   };
-  return handle.runWithSnapshot ? handle.runWithSnapshot(invoke) : invoke();
+  if (!handle.runWithSnapshot) return invoke();
+  if (!options.resourceSignal) return handle.runWithSnapshot(invoke);
+  // Retirement aborts the provider's scope, but a create that still returns a reference owns
+  // external backing: the host keeps that result so it reaches persistence or late-create cleanup.
+  let late: Promise<T> | undefined;
+  try {
+    return await handle.runWithSnapshot((generationSignal) => {
+      late = invoke(generationSignal);
+      return late;
+    });
+  } catch (error) {
+    if (late && error instanceof ExtensionRuntimeGenerationStaleError) return late;
+    throw error;
+  }
 };
