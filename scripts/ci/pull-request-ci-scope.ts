@@ -6,6 +6,7 @@ import { affectedPackages } from "./ci-packages";
 import { createCiTestPlan } from "./ci-test-plan";
 import { selectIntegrationFiles } from "./coverage-ownership";
 import { integrationSourceOwners } from "./integration-source-owners";
+import { nativeSourceGroups } from "./native-source-coverage";
 import { partitionPackageChecks } from "./package-check-matrix";
 import {
   harnessCliLanes,
@@ -283,6 +284,7 @@ if (import.meta.main) {
   await Bun.write("test-results/ci/plan.json", JSON.stringify(plan, null, 2));
   const outputs = Object.entries({
     ...scope,
+    nativeSourceGroups,
     requiredJobs: requiredCiJobs(scope),
     gatePlan: plannedCiJobs(scope),
     coverageArtifacts: sourceCoverageArtifacts(scope, Number(process.env.GITHUB_RUN_ATTEMPT ?? 1)),

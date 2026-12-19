@@ -68,14 +68,25 @@ export const verifyApiReport = (root = ROOT) => {
   const output = path.join(root, ".api-report");
   rmSync(output, { recursive: true, force: true });
   mkdirSync(output, { recursive: true });
-  const tag = runApiCommand(root, ["git", "describe", "--tags", "--match", "pstdio@*", "--abbrev=0", "HEAD"]);
+  // A shipped fix may only exist on the release branch. The tag nearest
+  // HEAD can also be the unpublished candidate itself.
+  const baseline = process.env.PSTDIO_RELEASE_BASELINE;
+  const tag =
+    baseline ||
+    (process.env.GITHUB_ACTIONS === "true"
+      ? runApiCommand(root, ["gh", "release", "view", "--json", "tagName", "--jq", ".tagName"])
+      : process.env.PSTDIO_STABLE_TAG ||
+        runApiCommand(root, ["git", "describe", "--tags", "--match", "pstdio@*", "--abbrev=0", "HEAD"]));
+  if (!/^pstdio@\d+\.\d+\.\d+$/.test(tag)) throw new Error(`Invalid API baseline: ${tag}`);
   const released = versionAt(root, tag);
   if (!released) throw new Error(`Could not find extension API declaration at ${tag}.`);
   const current = readVersion(readFileSync(path.join(root, extensionApiFile), "utf8"));
   const releasedReports = withReleaseSource(root, tag, (source) => buildReport(source, path.join(output, "released")));
   const proposedReports = buildReport(root, path.join(output, "proposed"));
   const changed = changedApiEntries(releasedReports, proposedReports);
-  const onMain = versionAt(root, "origin/main");
+  // Keep the main downgrade guard on PRs. A release only compares with
+  // the stable version selected before verification started.
+  const onMain = baseline ? null : versionAt(root, "origin/main");
   const errors = checkExtensionApiReleaseStep({ released, current, reportChanged: changed.length > 0, onMain });
   writeDiff(output);
   const summary = [

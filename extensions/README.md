@@ -173,7 +173,7 @@ Core extensions share one version with pstdio, SDK, UI, workbench and desktop.
 
 1. Run `bun changeset` and select the extensions you changed.
 2. Merge the change into `main`. CI opens or updates the Version Packages PR.
-3. Merge the version PR. CI publishes one `pstdio@<version>` tag and one GitHub release titled `v<version>`. Its notes group summaries by package.
+3. Merge the version PR and [select the stable candidate](../documentation/guides/development/0015-ci-stages.md#stable-release-full-release). After verification, CI publishes one `pstdio@<version>` tag and one GitHub release titled `v<version>`. Its notes group summaries by package.
 
 Add new core extensions to the fixed group in `.changeset/config.json`. The highest pending bump sets the next shared version. SDK and UI dependency ranges only change in extension PRs after those dependencies publish. Third-party extensions keep their own repository, versions and release refs.
 

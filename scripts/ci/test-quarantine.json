@@ -1,6 +1,133 @@
 [
   {
     "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/ui/data-table-columns.p1.spec.ts",
+    "name": "editable table moves column data using the keyboard and keeps its resize after a move",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345100163",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300979137",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254364871"
+    ],
+    "removalCriteria": "Restore after first-attempt Linux Chromium evidence in the quarantine lane verifies #3230 with the original five-second drop-target wait, keyboard move, data, focus and resize checks. The same test passed twice before ArrowRight raced listener attachment.",
+    "failureMessageIncludes": [
+      "toHaveAttribute",
+      "getByRole('columnheader', { name: 'Role', exact: true })",
+      "Expected: \"true\"",
+      "Received: \"\"",
+      "timeout 5000ms",
+      "unexpected value \"null\""
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/keyboard-shortcuts.p2.spec.ts",
+    "name": "direct panel shortcuts open, focus, move and close tabs without entering shortcut mode",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300980772",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254365729",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345100710"
+    ],
+    "removalCriteria": "Restore after first-attempt Linux Chromium evidence in the quarantine lane confirms the #3225 editor selection with both menu and editor present. Keep the focus, move, close and panel shortcut assertions. Only the original two-match ambiguity qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Error: strict mode violation",
+      "getByRole('dialog', { name: 'Focus panel', exact: true })",
+      "getByRole('button', { name: /Secondary/ }) resolved to 2 elements",
+      "New session · Secondary 1",
+      "New session · Secondary 2"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/bash",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/bash. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/csh",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/csh. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with /bin/tcsh",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628626",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073493",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796319"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on /bin/tcsh. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "failureTimeoutMs": 120000,
+    "file": "clients/desktop/src/e2e/packaged-harness-detection.p2.spec.ts",
+    "name": "selects installed harnesses after a desktop launch with Windows PATH",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300628698",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50326884854/job/155254073729",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155344796252"
+    ],
+    "removalCriteria": "Restore after a first-attempt signed release run in the quarantine lane confirms #3225 on Windows PATH. Keep CLI and API discovery, all three harness selections, dismiss and reopen checks, shutdown and cleanup. Only the original conversation click blocked by the open overlay qualifies.",
+    "failureMessageIncludes": [
+      "locator.click: Target page, context or browser has been closed",
+      "getByLabel('Main', { exact: true }).getByRole('log')",
+      "data-ui-view-overlays",
+      "subtree intercepts pointer events"
+    ]
+  },
+  {
+    "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/pst-dashboard/panel-drag-open.p1.spec.ts",
     "name": "reopen the navigation, side, and bottom panels from their closed dividers",
     "platforms": ["darwin"],
@@ -458,6 +585,30 @@
     ],
     "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 219.51 ms; cloud review ef464f8b of the same product code failed after 5599.81 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
     "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-targets.p1.test.ts:627:52"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
+    "name": "a device index appends only changed rows and readers resume from their durable cursor",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50363405685/job/155380893972",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345099405",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300979201"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Windows reader log-cache replacement denial. Restore after a first-attempt Windows x64 run with all 2,000 rows, changed-row append, durable cursor resume, restart, deletion and head checks intact at the original 30-second limit. The unchanged case and storage code passed in 11.65 s and 13.00 s before the rename failed at 15.46 s. Keep timeouts, receipt writes and other paths blocking.",
+    "failureMessageIncludes": [
+      "EPERM: operation not permitted, rename",
+      "\\index-log-",
+      "\\reader\\database-index-nodes\\",
+      "\\logs\\",
+      ".tmp' -> '",
+      "extension-storage/index-node-files.ts:154:26",
+      "extension-storage/ordered-receipts-blobs.ts:62:21",
+      "pstdio-sync/src/logs/log-transfer.ts:80:23"
+    ]
   },
   {
     "runner": "bun",
