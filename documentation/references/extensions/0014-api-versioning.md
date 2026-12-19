@@ -45,6 +45,10 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
 API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
 configured opener commands. Older hosts cannot reopen saved web resources through
 these commands. See [Contributions](0004-contribution-api.md).

@@ -105,13 +105,17 @@ test("direct panel shortcuts open, focus, move and close tabs without entering s
     .getByRole("button", { name: /Session/i })
     .click();
   await expect(secondary.getByRole("tab")).toHaveCount(before + 1);
+  const composer = secondary.getByTestId("content-editable").filter({ visible: true });
+  await expect(composer).toBeVisible();
   await page.keyboard.press("Alt+Shift+F");
+  // Focus panel lists the editor before its resource menu, which can share the session title.
   await page
     .getByRole("dialog", { name: "Focus panel", exact: true })
-    .getByRole("button", { name: /Secondary/ })
+    .getByRole("button", { name: /· Secondary \d+$/ })
+    .first()
     .click();
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
-  await expect(secondary.getByRole("textbox").last()).toBeFocused();
+  await expect(composer).toBeFocused();
   await page.keyboard.press("Alt+Shift+Space");
   await page.keyboard.press("Alt+Shift+M");
   await expect(page.getByRole("dialog", { name: "Move tab", exact: true })).toBeVisible();

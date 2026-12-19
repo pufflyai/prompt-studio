@@ -1,5 +1,5 @@
 import { Text } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui";
+import { chartColor } from "@pstdio/ui/charts";
 import { barY, defineChart, dot } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -22,7 +22,7 @@ interface Props {
 export const BugOriginsPlot = (props: Props) => {
   const { buckets, aggregation, coverage } = props;
   const { color: override } = useHealthChartAppearance();
-  const color = override ?? psTheme.token.var("colors.red.500");
+  const color = override ?? chartColor("vis.alert.danger");
   const points = buckets.flatMap(({ date, merges }) => {
     const counts = merges?.bugOrigins;
     return counts?.features ? [{ date, ratio: counts.fixes / counts.features }] : [];
@@ -35,7 +35,7 @@ export const BugOriginsPlot = (props: Props) => {
     marks: [
       barY(
         points.filter(({ ratio }) => ratio > 0),
-        { x: "date", y: "ratio", fill: color, maxThickness: 64 },
+        { x: "date", y: "ratio", fill: color, radius: { end: 2 }, maxThickness: 64 },
       ),
       dot(
         points.filter(({ ratio }) => ratio === 0),

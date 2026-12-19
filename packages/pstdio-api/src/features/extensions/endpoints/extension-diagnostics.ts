@@ -5,6 +5,8 @@ import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { checkExtensionRoots } from "../extension-runtime";
 import { resolvePstdioHome } from "../install-extension-source";
+import { installedSourceIssue } from "../live-source-health";
+import { hasInstalledSource, sourceScope, toProjectExtensionInstance } from "../project-extension-instance";
 
 export const extensionDiagnosticsRoute = createRoute({
   method: "get",
@@ -51,5 +53,28 @@ export const extensionDiagnosticsHandler =
       path: check.extensionsRoot,
       check,
     }));
-    return c.json({ roots }, 200);
+    const records = await deps.extensionService.listProjectExtensionInstances(projectId);
+    const selected = records
+      .filter(
+        ({ installedSource }) =>
+          !scope || sourceScope(installedSource.source_path) === (scope === "user" ? "global" : "repo"),
+      )
+      .filter(hasInstalledSource);
+    const installed = (
+      await Promise.all(
+        selected.map(async ({ instance, installedSource }) => {
+          const { extensionId, sourcePath, lastError } = toProjectExtensionInstance(instance, installedSource);
+          const failures = instanceErrors(lastError);
+          const issue = instance.enabled ? await installedSourceIssue(sourcePath) : undefined;
+          if (issue) failures.push(issue);
+          return failures.map((failure) => ({ extensionId, sourcePath, ...failure }));
+        }),
+      )
+    ).flat();
+    return c.json({ roots, installed }, 200);
   };
+
+const instanceErrors = (error?: Record<string, unknown> | null) =>
+  error
+    ? [{ code: String(error.code ?? "extension_error"), message: String(error.message ?? "Extension failed to load") }]
+    : [];

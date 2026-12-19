@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionWebviewBuilder } from "./extension-webview-builder";
 import { EXTENSION_INSTALLING_MARKER } from "./install-extension-source";
+import { webviewFailures } from "./webview-failures";
 
 export type InstalledSourceWithManifest = {
   id: string;
@@ -12,12 +13,8 @@ export type InstalledSourceWithManifest = {
   last_error_json?: unknown;
 };
 
-export const failedWebviewId = (row: InstalledSourceWithManifest | null) => {
-  const error = row?.last_error_json;
-  if (!error || typeof error !== "object" || !("code" in error) || error.code !== "extension_webview_build_failed")
-    return;
-  return "webviewId" in error && typeof error.webviewId === "string" ? error.webviewId : undefined;
-};
+export const failedWebviewIds = (row: InstalledSourceWithManifest | null) =>
+  webviewFailures(row?.last_error_json).map((item) => item.webviewId);
 
 export const expectedWebviewBuildSource = (row: InstalledSourceWithManifest) => ({
   sourceHash: row.source_hash,
