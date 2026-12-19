@@ -1,20 +1,16 @@
 import { Box, Stack, type StackProps } from "@chakra-ui/react";
-import { DndContext, type DragMoveEvent, useDndMonitor } from "@dnd-kit/core";
-import { Component, Fragment, type MouseEvent as ReactMouseEvent, useContext, useState } from "react";
+import { DndContext } from "@dnd-kit/core";
+import { Component, Fragment, type MouseEvent as ReactMouseEvent, useContext } from "react";
 import { shallow } from "zustand/shallow";
+import { ReorderOverlay } from "../primitives/drag-image";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode, TreeListSection } from "./tree-list.types";
-import {
-  createTreeListDropHandler,
-  dragPointerY,
-  dropTargetFor,
-  treeListCollisionDetection,
-} from "./tree-list-drag-handling";
+import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
 import { SharedTreeListDragContext, useTreeListDragSensors } from "./tree-list-drag-provider";
-import { type TreeListDropIndicator, treeListDropIndicator } from "./tree-list-drop-indicator";
 import { buildVirtualRows, isActiveNode, type VirtualSectionHeaderRow } from "./tree-list-model";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
+import { type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
 import { toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
 import { TreeListReveal } from "./tree-list-reveal";
 import { TreeListSectionHeader } from "./tree-list-section-header";
@@ -39,7 +35,7 @@ interface SortableSectionGroupProps {
   onToggleNode?: (nodeId: string) => void;
   onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
   onSectionContextMenu?: (event: ReactMouseEvent<HTMLElement>, sectionId: string) => void;
-  indicator: TreeListDropIndicator | null;
+  preview: TreeListPreview;
   showEmptyDropZone: boolean;
   focusRowId?: string;
   onRowFocus: (id: string) => void;
@@ -76,7 +72,7 @@ class SortableSectionGroup extends Component<SortableSectionGroupProps> {
       current.section !== next.section ||
       !shallow(current.headerRow, next.headerRow) ||
       current.showEmptyDropZone !== next.showEmptyDropZone ||
-      current.indicator !== next.indicator ||
+      current.preview !== next.preview ||
       current.rowVariant !== next.rowVariant ||
       current.nodeGap !== next.nodeGap ||
       current.sectionGap !== next.sectionGap ||
@@ -121,7 +117,7 @@ const SectionContent = (props: SortableSectionGroupProps) => {
     onToggleNode,
     onMoveNode,
     onSectionContextMenu,
-    indicator,
+    preview,
     showEmptyDropZone,
     focusRowId,
     onRowFocus,
@@ -131,9 +127,9 @@ const SectionContent = (props: SortableSectionGroupProps) => {
     <SortableHost
       id={toSectionDragId(section.id)}
       disabled={section.canReorder === false}
-      indicator={indicator}
+      preview={null}
       handle="child"
-      highlighted={indicator?.groupId === section.id}
+      highlighted={preview?.groupId === section.id}
     >
       {(listeners) => (
         <>
@@ -142,6 +138,11 @@ const SectionContent = (props: SortableSectionGroupProps) => {
             // it, while click-to-collapse still works via the activation
             // distance on the pointer sensor.
             <Box
+              transform={
+                preview?.offset(toSectionDragId(section.id))
+                  ? `translateY(${preview.offset(toSectionDragId(section.id))}px)`
+                  : undefined
+              }
               onPointerDownCapture={(event) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
@@ -174,7 +175,7 @@ const SectionContent = (props: SortableSectionGroupProps) => {
               onToggleNode={onToggleNode}
               onMoveNode={onMoveNode}
               sortable
-              indicator={indicator}
+              preview={preview}
               focusRowId={focusRowId}
               onRowFocus={onRowFocus}
             />
@@ -201,22 +202,7 @@ type SortableSectionsProps = Omit<
 const SortableSections = (props: SortableSectionsProps) => {
   const selection = useContext(TreeListSelectionContext);
   const { sections, expandedSectionIds, expandedNodeIds, sectionGap, ...rest } = props;
-  // The shared drop registry changes whenever another section opens or closes.
-  // Only an actual drag can change the indicator or reveal empty drop zones.
-  const [drag, setDrag] = useState<{ target: ReturnType<typeof dropTargetFor> } | null>(null);
-  const updateDrag = (event: DragMoveEvent) =>
-    setDrag({
-      target: dropTargetFor(String(event.active.id), event.over, dragPointerY(event.activatorEvent, event.delta.y)),
-    });
-  useDndMonitor({
-    onDragStart: () => setDrag({ target: null }),
-    onDragMove: updateDrag,
-    onDragOver: updateDrag,
-    onDragEnd: () => setDrag(null),
-    onDragCancel: () => setDrag(null),
-  });
-  const target = drag?.target ?? null;
-  const indicator = treeListDropIndicator(sections, target, expandedNodeIds);
+  const { drag, preview } = useTreeDragPreview(sections);
   const rows = buildVirtualRows(sections, expandedSectionIds, expandedNodeIds);
   const keyboard = useTreeListKeyboardNavigation({
     rows,
@@ -227,7 +213,16 @@ const SortableSections = (props: SortableSectionsProps) => {
   });
   // Empty lists need real droppable sections; there are no virtual rows to attach them to.
   if (props.virtualize && props.scrollRef && rows.length > 0)
-    return <VirtualTreeList {...props} rows={rows} scrollRef={props.scrollRef} sortable indicator={indicator} />;
+    return (
+      <VirtualTreeList
+        {...props}
+        rows={rows}
+        scrollRef={props.scrollRef}
+        sortable
+        preview={preview}
+        draggedId={drag?.id}
+      />
+    );
   return (
     <Stack
       ref={keyboard.rootRef}
@@ -259,7 +254,7 @@ const SortableSections = (props: SortableSectionsProps) => {
             onToggleNode={rest.onToggleNode}
             onMoveNode={rest.onMoveNode}
             onSectionContextMenu={rest.onSectionContextMenu}
-            indicator={indicator}
+            preview={preview}
             showEmptyDropZone={
               Boolean(drag) &&
               !section.label &&
@@ -268,12 +263,7 @@ const SortableSections = (props: SortableSectionsProps) => {
             focusRowId={keyboard.focusRowId}
             onRowFocus={keyboard.onRowFocus}
           />
-          <SectionGap
-            sectionId={section.id}
-            nextSectionId={sections[index + 1]?.id}
-            gap={sectionGap}
-            indicator={indicator}
-          />
+          <SectionGap sectionId={section.id} nextSectionId={sections[index + 1]?.id} gap={sectionGap} />
         </Fragment>
       ))}
     </Stack>
@@ -338,6 +328,7 @@ export const TreeListSortable = (props: TreeListProps) => {
       {...verticalTreeDrag}
     >
       {content}
+      <ReorderOverlay />
     </DndContext>
   );
 };

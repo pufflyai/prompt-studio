@@ -1,15 +1,10 @@
 import { Flex } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import type { WorkbenchCore } from "../../model";
-import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { WorkbenchActivityBar } from "./workbench-panels";
+import { useWorkbenchArrangement } from "./use-workbench-arrangement";
 
-export const useWorkbenchArrangement = (workbench: WorkbenchCore) => {
-  const saved = useWorkbenchStore(workbench.layout.store, (state) => state.layout.arrangement);
-  return resolveArrangement(saved);
-};
+import { WorkbenchActivityBar } from "./workbench-panels";
 
 export const WorkbenchArrangementFrame = (props: {
   workbench: WorkbenchCore;

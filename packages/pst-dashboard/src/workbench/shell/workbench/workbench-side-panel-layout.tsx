@@ -12,9 +12,8 @@ import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchAttachedSidePanel } from "../side-panel/side-panel";
-import { ATTACHED_PANEL_DEFAULT_SIZE_PX } from "./panel-default-sizes";
-
-const ATTACHED_PANEL_MIN_SIZE_PX = 320;
+import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
+import { useAttachedPanelSize } from "./use-attached-panel-size";
 
 interface WorkbenchSidePanelRegionPortalProps {
   workbench: WorkbenchCore;
@@ -76,12 +75,11 @@ interface WorkbenchAttachedSidePanelLayoutProps {
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onReopenPreview } = props;
-  const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
+  const arrangement = useWorkbenchArrangement(workbench);
   const policy = usePanelPolicy(workbench, "side");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
-  const persistedSize = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.side.size);
   const modeSettings = useWorkbenchModeRegionSettings(workbench, "side");
-  const size = modeSettings?.size ?? workbench.layout.getRegionSize("side");
+  const size = useAttachedPanelSize(workbench);
   const collapsible = modeSettings?.collapsible ?? workbench.layout.getRegionCollapsible("side");
 
   return (
@@ -91,15 +89,16 @@ export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePan
         minH="0"
         minW="0"
         w="full"
-        resizableSide={position}
+        resizableSide={arrangement.side}
+        previewingPlacement={arrangement.previewingPlacement}
         contentPanel={contentPanel}
         resizablePanel={
           <WorkbenchAttachedSidePanel workbench={workbench} contentSlotRef={onAttachedSlotChange} header={header} />
         }
         collapsed={!attached}
-        defaultSizePx={persistedSize ?? size?.defaultPx ?? ATTACHED_PANEL_DEFAULT_SIZE_PX}
-        minSizePx={size?.minPx ?? ATTACHED_PANEL_MIN_SIZE_PX}
-        maxSizePx={size?.maxPx}
+        defaultSizePx={size.defaultPx}
+        minSizePx={size.minPx}
+        maxSizePx={size.maxPx}
         resizable={policy.resizable}
         collapsible={policy.canClose && collapsible}
         reopenOnDrag={!fullscreen && !policy.open && policy.canOpen}

@@ -43,7 +43,7 @@ export const queuedFollowUpRecipe = defineSlotRecipe({
       color: "fg",
       cursor: "pointer",
       "&[data-read-only]": { cursor: "default" },
-      "&[data-drag-source=true]": { opacity: 0.5 },
+      "&[data-drag-source=true]": { bg: "bg.muted", opacity: 0.85 },
       "&[data-combine-target=true]": { bg: "bg.button.primary.default", color: "fg.button.primary.default" },
       _focusVisible: { outline: "2px solid {colors.border.accent}", outlineOffset: "-2px" },
     },

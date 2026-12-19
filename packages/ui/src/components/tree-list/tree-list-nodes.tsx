@@ -1,13 +1,13 @@
 import { Box, Stack, type StackProps } from "@chakra-ui/react";
 import type { ComponentProps } from "react";
 import type { TreeListNode } from "./tree-list.types";
-import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
 import { TreeListGroupHeader } from "./tree-list-group-header";
 import { getNodeChildren, isFixedTreeListGroup, isNodeExpanded } from "./tree-list-model";
 import { TreeListNodeRow } from "./tree-list-node-row";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
+import type { TreeListPreview } from "./tree-list-preview";
 import { TreeListReveal } from "./tree-list-reveal";
-import { canStartTreeListDrag, DropLine, SortableHost } from "./tree-list-sortable-host";
+import { canStartTreeListDrag, SortableHost } from "./tree-list-sortable-host";
 
 interface TreeListNodesProps
   extends Omit<ComponentProps<typeof TreeListNodeRow>, "node" | "level" | "onFocus" | "tabIndex"> {
@@ -18,7 +18,7 @@ interface TreeListNodesProps
   focusRowId?: string;
   onRowFocus?: (id: string) => void;
   sortable?: boolean;
-  indicator?: TreeListDropIndicator | null;
+  preview?: TreeListPreview;
 }
 
 const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; gapBefore: StackProps["gap"] }) => {
@@ -32,7 +32,7 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
     focusRowId,
     onRowFocus,
     sortable,
-    indicator = null,
+    preview = null,
     ...rowProps
   } = props;
   const children = getNodeChildren(node);
@@ -71,33 +71,32 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
   if (sortable && level === 0 && !group) {
     return (
       <Box position="relative" minW="0" mt={gapBefore}>
-        <SortableHost
-          id={node.id}
-          disabled={node.canReorder === false}
-          indicator={indicator?.edge === "after" ? null : indicator}
-          handle="child"
-          liftedBg="bg.hover"
-        >
+        <SortableHost id={node.id} disabled={node.canReorder === false} preview={preview} handle="child">
           {(listeners) => (
-            <Box
-              onPointerDownCapture={(event) => {
-                if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
-              }}
-            >
-              {row}
-            </Box>
+            <>
+              <Box
+                onPointerDownCapture={(event) => {
+                  if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
+                }}
+              >
+                {row}
+              </Box>
+              {descendants}
+            </>
           )}
         </SortableHost>
-        {descendants}
-        {indicator?.lineId === node.id && indicator.edge === "after" ? <DropLine edge="after" /> : null}
       </Box>
     );
   }
   return (
-    <Box position="relative" minW="0" mt={gapBefore}>
+    <Box
+      position="relative"
+      minW="0"
+      mt={gapBefore}
+      transform={group && preview?.offset(node.id) ? `translateY(${preview.offset(node.id)}px)` : undefined}
+    >
       {row}
       {descendants}
-      {indicator?.lineId === node.id ? <DropLine edge={indicator.edge} /> : null}
     </Box>
   );
 };

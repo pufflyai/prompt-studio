@@ -1,11 +1,11 @@
 import { Box, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
-import { Header, ResourceContextMenu } from "@pstdio/ui";
+import { Header, ResourceContextMenu, reorderPreview } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { headerTrailingMenuPath, type WorkbenchCore, type WorkbenchPanelRegion } from "../../model";
 import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-header-settings";
-import { ActionBarDragPreview, SortableActionBarItem, useActionBarDrag } from "../action-bar/action-bar-drag";
+import { ActionBarDragShield, SortableActionBarItem, useActionBarDrag } from "../action-bar/action-bar-drag";
 import { type ActionBarDropEdge, applyActionBarOrder } from "../action-bar/action-bar-order";
 import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { resolvePanelMenuEntries } from "../panel-menu/panel-menu-entries";
@@ -78,6 +78,7 @@ export const WorkbenchContentHeader = (props: {
           onSelect: () => configure({ position: edge }),
         })),
       ];
+  const shift = reorderPreview(controls, drag.activeId, drag.drop);
   const toolbar = (
     <DndContext {...drag.context}>
       <ResourceContextMenu actions={actions}>
@@ -114,7 +115,7 @@ export const WorkbenchContentHeader = (props: {
           }}
         >
           {horizontal ? <Box flex="1" touchAction="none" /> : null}
-          {controls.map((control) => {
+          {controls.map((control, index) => {
             const menu = menus.find((entry) => entry.id === control.id);
             return (
               <SortableActionBarItem
@@ -123,7 +124,8 @@ export const WorkbenchContentHeader = (props: {
                 horizontal={horizontal}
                 reorderable={controls.length > 1}
                 flexible={horizontal && control.id === "contribution"}
-                dropEdge={drag.drop?.id === control.id ? drag.drop.edge : undefined}
+                shift={shift(index)}
+                gap="2xs"
               >
                 <Box
                   h={horizontal ? "8" : undefined}
@@ -153,7 +155,7 @@ export const WorkbenchContentHeader = (props: {
           {!horizontal ? <Box flex="1" w="full" touchAction="none" /> : null}
         </Stack>
       </ResourceContextMenu>
-      <ActionBarDragPreview label={controls.find((item) => item.id === drag.activeId)?.label} />
+      {drag.activeId ? <ActionBarDragShield /> : null}
     </DndContext>
   );
   const visible = controls.some((control) => presence[control.id]);

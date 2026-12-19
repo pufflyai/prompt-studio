@@ -5,6 +5,7 @@ import type { ResourceContextAction } from "@/components/overlays/resource-conte
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { CollectionPageBoundary } from "../collection-view/collection-page-boundary";
+import { reorderShift } from "../primitives/reorder-motion";
 import type { AttributeBadge } from "./kanban-renderer-helpers";
 import { KanbanRendererListRow } from "./kanban-renderer-list-row";
 import { KanbanListSkeletonRows } from "./kanban-renderer-skeleton";
@@ -42,6 +43,7 @@ export interface KanbanRendererListItem {
 export type KanbanRendererListExpandedState = Record<string, boolean>;
 
 export interface KanbanRendererListProps {
+  manualOrder?: boolean;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -115,12 +117,19 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
   const { items, selectedItemId = null, expandedGroups, onItemClick, onExpandedGroupChange } = props;
   const [localExpandedGroups, setLocalExpandedGroups] = useState<KanbanRendererListExpandedState>({});
   const [activeDropTargetId, setActiveDropTargetId] = useState<string | null>(null);
-  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<{ id: string; height: number } | null>(null);
+  const draggedItemId = dragged?.id ?? null;
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const expanded = expandedGroups ?? localExpandedGroups;
   const hasNextPage = Boolean(props.pageCursor || props.onLoadMore || props.loadingMore);
   const pagedGroups = items.some((item) => item.remainingRows !== undefined);
   const rows = flattenKanbanRendererListItems(items, expanded, 0, hasNextPage && pagedGroups);
+  const source = dragged ? rows.findIndex((row) => row.id === dragged.id) : -1;
+  // Group headers change attributes only. A sorted view owns its row order.
+  const slot =
+    activeDropTargetId && props.manualOrder !== false
+      ? rows.findIndex((row) => row.id === activeDropTargetId && !row.isGroup)
+      : -1;
   const virtualize = shouldVirtualizeKanban(rows.length);
   const pageBoundary = (row?: FlattenedKanbanRendererListItem) => (
     <CollectionPageBoundary
@@ -193,7 +202,10 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
                   selectedItemId={selectedItemId}
                   activeDropTargetId={activeDropTargetId}
                   draggedItemId={draggedItemId}
-                  onDraggedItemChange={setDraggedItemId}
+                  offset={
+                    source >= 0 && slot >= 0 && dragged ? reorderShift(index, source, slot) * dragged.height : undefined
+                  }
+                  onDraggedItemChange={setDragged}
                   onDropTargetChange={setActiveDropTargetId}
                   onItemClick={onItemClick}
                   onExpandedChange={handleExpandedChange}

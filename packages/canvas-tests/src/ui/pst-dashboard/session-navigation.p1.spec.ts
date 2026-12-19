@@ -214,3 +214,22 @@ test("notes dropped onto Main open their collection and note", async ({ page }) 
     await expect(main.getByRole("tab", { name: "Sample note", exact: true })).toBeVisible();
   }
 });
+
+test("navigation rows move out of the way and Escape restores their positions", async ({ page }) => {
+  const preview = await openCanvasPreview(page, source);
+  const sessions = preview.getByRole("option", { name: "Sessions", exact: true });
+  const notes = preview.getByRole("option", { name: "Notes", exact: true });
+  const start = (await sessions.boundingBox())!;
+  const end = (await notes.boundingBox())!;
+  await page.mouse.move(start.x + 30, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 30, end.y + end.height * 0.8, { steps: 10 });
+  await expect.poll(async () => (await notes.boundingBox())!.y).toBeLessThan(end.y - end.height / 2);
+  const image = preview.locator("[data-drag-image]");
+  await expect(image).toContainText("Sessions");
+  await expect.poll(async () => (await image.boundingBox())!.y).toBeGreaterThan(start.y + start.height / 2);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(image).toHaveCount(0);
+  await expect.poll(async () => (await notes.boundingBox())!.y).toBeCloseTo(end.y, 0);
+});

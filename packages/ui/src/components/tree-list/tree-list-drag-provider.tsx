@@ -1,5 +1,6 @@
 import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { createContext, type ReactNode, useRef } from "react";
+import { ReorderOverlay } from "../primitives/drag-image";
 import type { TreeListNode, TreeListSection } from "./tree-list.types";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
 import { findNodeLocation, type TreeListMovePolicy, verticalTreeDrag } from "./tree-list-reorder";
@@ -42,6 +43,7 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
       {...(props.onDropOutside ? {} : verticalTreeDrag)}
     >
       <SharedTreeListDragContext.Provider value>{children}</SharedTreeListDragContext.Provider>
+      <ReorderOverlay />
     </DndContext>
   );
 };

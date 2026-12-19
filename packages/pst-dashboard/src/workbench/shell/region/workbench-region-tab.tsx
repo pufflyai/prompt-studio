@@ -1,5 +1,5 @@
 import { Box, CloseButton, Tabs, Text, useTabsContext } from "@chakra-ui/react";
-import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
+import { PaletteShortcut, reorderMotion, Tooltip } from "@pstdio/ui";
 import { type ReactElement, type RefObject, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
@@ -98,7 +98,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const tabs = useTabsContext();
   const triggerId = tabs.getTriggerProps({ value: placement.widgetId }).id!;
   const behavior = useRegionTab(props, triggerId);
-  const { snapshot, drag, target, drop } = behavior;
+  const { snapshot, drag, target } = behavior;
   const label = snapshot.label ?? placement.resource?.label ?? placement.title ?? placement.contributionId;
   const labelId = `workbench-tab-label-${placement.widgetId}`;
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -115,6 +115,8 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         }}
         position="relative"
         data-workbench-tab={placement.widgetId}
+        {...reorderMotion({ ...drag, transform: null }, props.shift ?? 0, true, "2xs")}
+        style={{ opacity: drag.isDragging ? 0 : undefined }}
         css={{ "&:has([data-keyboard-tab-shortcut])": { minWidth: "min-content" } }}
         minW={placement.closable ? "tab-min" : undefined}
         flex={placement.closable ? "1 1 0" : "0 0 auto"}
@@ -133,7 +135,6 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             data-keyboard-selected={props.keyboardSelected ? "" : undefined}
             aria-keyshortcuts={sortable ? "Alt+ArrowLeft Alt+ArrowRight Shift+F10" : "Shift+F10"}
             fontStyle={placement.tabRetention === "preview" ? "italic" : undefined}
-            opacity={drag.isDragging ? 0.5 : undefined}
             w="full"
             {...drag.listeners}
             onKeyDown={behavior.onKeyDown}
@@ -204,7 +205,6 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             ) : null}
           </Tabs.Trigger>
         </RegionTabTooltip>
-        <TabDropIndicator drop={drop} />
       </Box>
       <RegionTabMenu
         menu={behavior.menu}
@@ -215,17 +215,5 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         workbench={workbench}
       />
     </>
-  );
-};
-
-const TabDropIndicator = (props: { drop: ReturnType<typeof useRegionTab>["drop"] }) => {
-  const { drop } = props;
-  if (!drop) return null;
-  return (
-    <DropIndicator
-      orientation="vertical"
-      left={drop.edge === "before" ? "0" : undefined}
-      right={drop.edge === "after" ? "0" : undefined}
-    />
   );
 };

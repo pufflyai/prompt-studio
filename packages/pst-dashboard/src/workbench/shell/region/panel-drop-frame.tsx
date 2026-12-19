@@ -42,10 +42,10 @@ const previewGap = {
 } as const;
 
 const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string }) => {
-  const { workbench, edge, region, panel, targetId } = props;
+  const { workbench, edge, region, targetId } = props;
   const { activeTitle } = useTabDrag();
   // A moved panel keeps its current footprint; a closed panel opens at its saved size.
-  const handle = panel ? document.querySelector(`[data-workbench-panel-drag="${region}"]`) : null;
+  const handle = document.querySelector(`[data-workbench-panel-drag="${region}"]`);
   const rect = (handle?.closest("[data-workbench-panel]") ?? handle)?.getBoundingClientRect();
   const size =
     (rect && (edge === "left" || edge === "right" ? rect.width : rect.height)) ||
@@ -74,7 +74,7 @@ const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string 
           color="fg.muted"
         >
           <Text textStyle="label/XS/medium" truncate>
-            {panel ? null : activeTitle}
+            {activeTitle}
           </Text>
         </Flex>
       </Flex>
@@ -84,12 +84,12 @@ const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string 
 
 const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
   const { edge, region, panel } = props;
-  const { drop, panelDrop } = useTabDrag();
+  const { drop } = useTabDrag();
   const { setNodeRef } = useDroppable({
     id: `edge:${panel ? "panel" : "tab"}:${region}:${edge}`,
     data: panel ? { panelRegion: region, position: edge } : { region, panelPosition: edge },
   });
-  const highlighted = panel ? panelDrop === edge : drop?.region === region && drop.panelPosition === edge;
+  const highlighted = !panel && drop?.region === region && drop.panelPosition === edge;
   const targetId = panel ? `panel-${edge}` : region;
   return (
     <>

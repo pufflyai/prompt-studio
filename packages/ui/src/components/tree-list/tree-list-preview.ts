@@ -1,0 +1,96 @@
+import { type DragMoveEvent, useDndMonitor } from "@dnd-kit/core";
+import { useState } from "react";
+import { shallow } from "zustand/shallow";
+import { reorderShift } from "../primitives/reorder-motion";
+import type { TreeListSection } from "./tree-list.types";
+import { dragPointerY, dropTargetFor } from "./tree-list-drag-handling";
+import type { TreeListDropTarget } from "./tree-list-drop";
+import type { VirtualRow } from "./tree-list-model";
+import { toSectionDragId } from "./tree-list-reorder";
+
+export interface TreeDrag {
+  id: string;
+  height: number;
+  target: TreeListDropTarget | null;
+}
+
+// A shared drag can move between independently scrolling trees. Each closes
+// or opens its own gap, keeping the registered droppable boxes stationary.
+export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | null) => {
+  if (!drag?.target) return null;
+  const { target, id, height } = drag;
+  const { positions, slot, groupId } = previewPositions(sections, target);
+  const source = positions.get(id) ?? Infinity;
+  if (source === Infinity && slot === Infinity) return null;
+  const offset = (key: string) => reorderShift(positions.get(key) ?? Infinity, source, slot) * height;
+  return { offset, groupId };
+};
+
+export type TreeListPreview = ReturnType<typeof treeListPreview>;
+
+const previewPositions = (sections: TreeListSection[], target: TreeListDropTarget) => {
+  const positions = new Map<string, number>();
+  let groupId: string | undefined;
+  let slot = Infinity;
+  for (const section of sections) {
+    const start = positions.size;
+    positions.set(toSectionDragId(section.id), start);
+    for (const node of section.nodes) positions.set(node.id, positions.size);
+    if (target.kind === "node") {
+      const index = positions.get(target.id);
+      if (index === undefined || index <= start) continue;
+      slot = index + Number(target.edge === "after");
+    } else {
+      if (section.id !== target.id) continue;
+      slot = target.edge === "before" ? start : positions.size;
+      if (target.edge !== "inside") continue;
+    }
+    groupId = section.label ? section.id : undefined;
+  }
+  return { positions, slot, groupId };
+};
+
+export const useTreeDragPreview = (sections: TreeListSection[]) => {
+  // The shared drop registry changes whenever another section opens or closes.
+  // Only an actual drag can change the preview or reveal empty drop zones.
+  const [drag, setDrag] = useState<TreeDrag | null>(null);
+  const updateDrag = (event: DragMoveEvent) => {
+    const id = String(event.active.id);
+    const height = event.active.rect.current.initial?.height ?? 0;
+    const target = dropTargetFor(id, event.over, dragPointerY(event.activatorEvent, event.delta.y));
+    setDrag((current) =>
+      current?.height === height && shallow(current.target, target) ? current : { id, height, target },
+    );
+  };
+  useDndMonitor({
+    onDragStart: ({ active }) => setDrag({ id: String(active.id), height: 0, target: null }),
+    onDragMove: updateDrag,
+    onDragOver: updateDrag,
+    onDragEnd: () => setDrag(null),
+    onDragCancel: () => setDrag(null),
+  });
+  const preview = treeListPreview(sections, drag);
+  return { drag, preview };
+};
+
+// Virtual rows have independent measured boxes. Carry a root's displacement
+// through the branch, and temporarily fold the branch being lifted.
+export const virtualTreePreview = (rows: VirtualRow[], source?: string, preview?: TreeListPreview) => {
+  const offsets = new Map<string, number>();
+  if (!source) return { rows, offsets };
+  let root = "";
+  const visible = rows.filter((row) => {
+    const section = toSectionDragId(row.sectionId);
+    if (row.kind === "section-header") return true;
+    if (section === source) return false;
+    if (row.kind === "group-header" || (row.kind === "node" && row.level === 0)) {
+      root = row.node.id;
+      if (row.kind === "node") return true;
+    }
+    const owner = row.kind === "section-empty" || row.key.startsWith("page:section:") ? section : root;
+    if (owner === source) return false;
+    offsets.set(row.key, preview?.offset(owner) ?? 0);
+    return true;
+  });
+  return { rows: visible, offsets };
+};

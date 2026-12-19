@@ -127,19 +127,11 @@ export const layerStyles = defineLayerStyles({
   panelSnapIndicator: {
     value: {
       width: "12",
-      height: "1.5",
-      borderRadius: "pill",
-      bg: "bg.drop.muted/40",
-      boxShadow: "sm",
-      "&[data-drop-active]:not([data-drop-surface=bubble])": { bg: "bg.drop" },
-      "&[data-drop-surface=bubble]": {
-        ...dropDot,
-        position: "relative",
-        height: "12",
-        borderRadius: "full",
-        bg: "transparent",
-        boxShadow: "none",
-      },
+      ...dropDot,
+      position: "relative",
+      height: "12",
+      borderRadius: "full",
+      bg: "transparent",
     },
   },
   floatingPanelResizeHandle: {
