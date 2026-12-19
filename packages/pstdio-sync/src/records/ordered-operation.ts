@@ -1,4 +1,4 @@
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { baseOperation, type OrderedBase, type OrderedSkip, orderedBase } from "./ordered-base";
 import {
   applyJsonChanges,

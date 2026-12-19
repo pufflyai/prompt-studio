@@ -31,7 +31,7 @@ relay. One row is one generation of one space: the account, the workbench, `proj
 - Removing a device, including the removal of every device during operator reconciliation, adds
   the next generation of every key of the account.
 - `GET /v1/workbenches/:id/keys` with a device credential returns every generation of both keys,
-  oldest first. The response shape is `spaceKeysSchema` in `pstdio-sync-contracts`.
+  oldest first. The response shape is `spaceKeysSchema` in `pst-sync-contracts`.
 - Removing a cloud project keeps its keys, so a project that syncs again still reads its relay data.
 - The sync transport must fetch the keys again every time it renews relay access. A rotation reaches
   every remaining device within one access lifetime. That is also how long the removed device's

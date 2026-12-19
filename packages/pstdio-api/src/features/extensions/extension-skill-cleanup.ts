@@ -1,4 +1,4 @@
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
 

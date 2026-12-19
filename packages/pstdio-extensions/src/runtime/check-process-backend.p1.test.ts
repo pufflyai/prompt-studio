@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 
 test("a main-thread source check reports a process-mode extension and exits", async () => {
   const root = await mkdtemp(join(tmpdir(), "check-process-backend-"));

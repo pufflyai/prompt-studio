@@ -1,4 +1,4 @@
-import { restoreProjectSchema } from "pstdio-api-contracts";
+import { restoreProjectSchema } from "pst-api-contracts";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 

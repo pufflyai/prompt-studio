@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedRecord, verifyOrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedRecord, verifyOrderedRecord } from "pst-sync/records";
 import { documents } from "../../db/schemas/documents";
 import { trackDocumentFiles } from "./document-files";
 import { type CanonicalRecordRow, canonicalRecordFromRow, isCompactedCanonicalMeta } from "./ordered-record-row";

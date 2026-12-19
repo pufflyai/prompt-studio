@@ -1,5 +1,5 @@
-import type { PerformanceCaptureSample } from "pstdio-api-contracts/performance-diagnostics";
-import { type PerformanceBackend, PerformanceCaptureCollector } from "pstdio-diagnostics";
+import type { PerformanceCaptureSample } from "pst-api-contracts/performance-diagnostics";
+import { type PerformanceBackend, PerformanceCaptureCollector } from "pst-diagnostics";
 import { createProcessSampler, type ProcessReading } from "./process-sampler";
 
 interface NativeCaptureInput {

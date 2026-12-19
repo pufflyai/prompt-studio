@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageIndexField } from "pstdio-sync-contracts";
+import type { StorageIndexField } from "pst-sync-contracts";
 import { expressionLiteral, expressionObject, expressionString } from "./query-expression-values";
 import { projectionStringTag } from "./record-projection-codec";
 

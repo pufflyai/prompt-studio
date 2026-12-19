@@ -1,4 +1,4 @@
-import { accountScopedPath } from "pstdio-sync-contracts";
+import { accountScopedPath } from "pst-sync-contracts";
 import { managerWorkbenchesSchema } from "./manager-account";
 import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";

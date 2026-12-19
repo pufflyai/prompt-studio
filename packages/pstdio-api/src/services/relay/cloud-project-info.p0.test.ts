@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
-import { coreOwnerId, projectInfoDocumentId, writeProjectInfo } from "pstdio-sync/records";
+import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
+import { coreOwnerId, projectInfoDocumentId, writeProjectInfo } from "pst-sync/records";
 import * as Y from "yjs";
 import { readCloudProjectInfo } from "./cloud-project-info";
 

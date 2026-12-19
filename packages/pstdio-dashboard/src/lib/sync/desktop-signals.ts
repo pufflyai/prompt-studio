@@ -1,4 +1,4 @@
-import { type DesktopSignal, desktopSignalSchema } from "pstdio-api-contracts";
+import { type DesktopSignal, desktopSignalSchema } from "pst-api-contracts";
 import { getCollection, type RuntimeCollections } from "./collections";
 
 type Listener = (signal?: DesktopSignal) => void;

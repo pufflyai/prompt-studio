@@ -1,5 +1,5 @@
-import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
-import { canonicalJson } from "pstdio-sync-contracts";
+import { createLiveConnection, type LiveConnection } from "pst-sync/relay";
+import { canonicalJson } from "pst-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import type { RelayDeps } from "./deps";
 import type { startRelayExtension } from "./extension-owner";

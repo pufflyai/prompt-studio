@@ -1,7 +1,7 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { createLogStreamSync } from "pstdio-sync/logs";
-import type { DocumentRelay } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import { createLogStreamSync } from "pst-sync/logs";
+import type { DocumentRelay } from "pst-sync/relay";
 import type { RouteDeps } from "../../features/deps";
 import type { SessionLogFiles } from "./log-files";
 

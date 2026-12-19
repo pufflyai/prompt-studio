@@ -1,5 +1,5 @@
-import { validatedCommandOutcomeSchema } from "pstdio-api-contracts";
-import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
+import { validatedCommandOutcomeSchema } from "pst-api-contracts";
+import type { CommandFailureDetails } from "pst-api-contracts/extension-kernel";
 import type { BackendSurface, SurfaceStep } from "./surface";
 
 /** Raised to every caller waiting on a worker that exited or was retired. Never replayed. */

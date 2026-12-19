@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { slowFrameReportSchema } from "pstdio-api-contracts/performance-diagnostics";
+import { slowFrameReportSchema } from "pst-api-contracts/performance-diagnostics";
 import { sanitizeScriptSource, toSlowFrame } from "./slow-frame-attribution";
 
 const origin = "http://127.0.0.1:43123";

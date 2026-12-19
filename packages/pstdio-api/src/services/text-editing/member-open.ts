@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
-import { validateTextEditorFrame, validateTextEditorState } from "pstdio-sync/text";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
+import { validateTextEditorFrame, validateTextEditorState } from "pst-sync/text";
 import {
   grantTextSource,
   requireTextGrant,

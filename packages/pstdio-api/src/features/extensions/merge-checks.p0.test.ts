@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionsCheckResponse } from "pst-api-contracts";
 import { mergeCheck } from "./merge-checks";
 
 const check = (overrides: Partial<ExtensionsCheckResponse> = {}): ExtensionsCheckResponse => ({

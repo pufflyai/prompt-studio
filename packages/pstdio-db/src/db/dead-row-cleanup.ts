@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { analyzeMissingRecordStatistics, analyzeRecordProjection } from "./record-projection-statistics";
 
 const FIRST_PASS_DELAY_MS = 60_000;

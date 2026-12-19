@@ -1,4 +1,4 @@
-export { defaultPageResourceCodec } from "pstdio-api-contracts";
+export { defaultPageResourceCodec } from "pst-api-contracts";
 export type {
   WorkbenchBreadcrumbChangeListener,
   WorkbenchBreadcrumbController,

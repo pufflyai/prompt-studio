@@ -11,8 +11,8 @@ For the user view, see [Local and remote work](../../guides/concepts/0004-local-
 | Project, workspace, session, and queue state | API domain services and database |
 | Ticket and review policy | Planner extension commands and storage |
 | Extension install, adoption, and lifecycle dispatch | API extension runtime |
-| Local worktree creation and removal | API workspace provider using `pstdio-wt` |
-| Local workspace merge | CLI merge workflow using `pstdio-wt`, with API-managed workspace state |
+| Local worktree creation and removal | API workspace provider using `pst-wt` |
+| Local workspace merge | CLI merge workflow using `pst-wt`, with API-managed workspace state |
 | Agent execution | Selected harness acting on the workspace execution target |
 | Remote files and execution | Workspace provider and compatible harness through declared capabilities/connections |
 

@@ -1,8 +1,8 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { resolvePstdioWorkspacesPath } from "pstdio-paths";
+import { resolvePstWorkspacesPath } from "pst-paths";
 
-export const managedWorkspacesRoot = () => resolvePstdioWorkspacesPath({ env: process.env });
+export const managedWorkspacesRoot = () => resolvePstWorkspacesPath({ env: process.env });
 
 export const canonicalWorkspacePath = async (path: string) => {
   let current = resolve(path);

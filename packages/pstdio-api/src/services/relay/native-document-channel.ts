@@ -1,4 +1,4 @@
-import type { LiveConnection } from "pstdio-sync/relay";
+import type { LiveConnection } from "pst-sync/relay";
 import { createNativeDocumentLive } from "./native-document-live";
 
 /** Presence follows the shared socket independently of any held durable document job. */

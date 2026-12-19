@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import type { CreateNotificationInput } from "pstdio-api-contracts";
+import type { CreateNotificationInput } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { NotificationsRouteDeps } from "../deps";
 import { createNotificationBodySchema, notificationResponseSchema, projectParamsSchema } from "../dto";

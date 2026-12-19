@@ -5,9 +5,9 @@ import {
   createApp,
   disableExtensionPreparationTimeout,
   resolveAppConfig,
-} from "pstdio-api/app";
-import type { RuntimeHost, RuntimeOwnerType } from "pstdio-api/runtime";
-import { createLogger, drainLogWrites } from "pstdio-logging";
+} from "pst-api/app";
+import type { RuntimeHost, RuntimeOwnerType } from "pst-api/runtime";
+import { createLogger, drainLogWrites } from "pst-logging";
 import { CLI_VERSION } from "@/features/cli-version";
 import { DEFAULT_EXTENSION_RELEASE_REF } from "@/features/extension-release-ref";
 import { injectConfig } from "../../dashboard/serve-dashboard";
@@ -73,7 +73,7 @@ const reportStartupError = (error: Error) => {
       event: "serve.startup.error",
       err: error,
     },
-    "pstdio serve failed to start",
+    "pst serve failed to start",
   );
 };
 
@@ -250,7 +250,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
       });
 
       const boundPort = server.port || port;
-      if (!boundPort) throw new Error("pstdio serve did not report its bound port");
+      if (!boundPort) throw new Error("pst serve did not report its bound port");
       const baseUrl = runtimeHost ? `http://127.0.0.1:${boundPort}` : `http://${host}:${boundPort}`;
       const publishRuntime = () => {
         if (runtime) publishBoundRuntime({ baseUrl, log: deps.log, runtime });

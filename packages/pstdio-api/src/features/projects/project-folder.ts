@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { CreateProjectInput, ExtensionSetupWarning } from "pstdio-api-contracts";
+import type { CreateProjectInput, ExtensionSetupWarning } from "pst-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";

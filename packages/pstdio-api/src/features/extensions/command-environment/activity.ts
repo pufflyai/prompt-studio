@@ -1,5 +1,5 @@
-import type { CommandSource } from "pstdio-api-contracts/extension-kernel";
-import type { CommandRunnerEnvironment } from "pstdio-extensions";
+import type { CommandSource } from "pst-api-contracts/extension-kernel";
+import type { CommandRunnerEnvironment } from "pst-extensions";
 import { createResourceActivityApi } from "../../activity/resource-activity-api";
 import type { ExtensionsRouteDeps } from "../deps";
 import type { EnabledSource } from "./types";

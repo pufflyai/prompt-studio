@@ -1,4 +1,4 @@
-import type { ExtensionWorkspaceProvider } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionWorkspaceProvider } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import type { WorkspacesRouteDeps } from "./deps";
 import { discoverWorkspaceProvider } from "./workspace-provider-discovery";

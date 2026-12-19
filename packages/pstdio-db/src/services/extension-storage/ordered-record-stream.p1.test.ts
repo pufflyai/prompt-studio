@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createSyncSpace, openBlob, openUpdate } from "pstdio-sync/encryption";
-import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, recordFrameLimit } from "pstdio-sync/relay";
-import type { Json } from "pstdio-sync-contracts";
+import { createSyncSpace, openBlob, openUpdate } from "pst-sync/encryption";
+import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, recordFrameLimit } from "pst-sync/relay";
+import type { Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
 import { projects } from "../../db/schemas.pg";

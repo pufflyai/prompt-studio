@@ -1,4 +1,4 @@
-import { initialWorkspaceSchema } from "pstdio-api-contracts";
+import { initialWorkspaceSchema } from "pst-api-contracts";
 import { rootProviderId } from "../workspaces/workspace-provider-service";
 import { preparingChosenProjectFolder } from "./chosen-project-folder";
 import type { ProjectsRouteDeps } from "./deps";

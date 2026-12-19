@@ -5,7 +5,7 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";
 import { createProjectService } from "./project-service";

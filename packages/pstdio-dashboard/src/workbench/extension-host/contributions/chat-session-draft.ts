@@ -1,5 +1,5 @@
 import type { ChatDraft } from "@pstdio/sdk/extensions";
-import { chatDraftSchema } from "pstdio-api-contracts";
+import { chatDraftSchema } from "pst-api-contracts";
 import type { ChatSessionInput } from "./chat-session";
 import type { createChatSnapshot } from "./chat-snapshot";
 

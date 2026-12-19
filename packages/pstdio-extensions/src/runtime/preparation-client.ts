@@ -1,5 +1,5 @@
 import { isMainThread, Worker } from "node:worker_threads";
-import { isPackagedRuntime, resolvePstdioHome } from "pstdio-paths";
+import { isPackagedRuntime, resolvePstHome } from "pst-paths";
 import { PreparationUnavailableError } from "./preparation-error";
 import { createPreparationWorkerSlots, type PreparationWorkerSlot } from "./preparation-worker-slot";
 import { runtimeHostKey } from "./runtime-cache";
@@ -223,7 +223,7 @@ export const createPreparationClient = (
       if (!isMainThread) throw new Error("Preparation workers must execute nested preparation directly.");
       if (stopping) return Promise.reject(new PreparationUnavailableError("Extension preparation is stopping."));
       if (options.signal?.aborted) return Promise.reject(options.signal.reason);
-      const home = options.home ?? resolvePstdioHome();
+      const home = options.home ?? resolvePstHome();
       homes.set(home, { home, env: { ...process.env } });
       const resources = options.resources && [...new Set(options.resources)].sort();
       const key = `${home}\0${task}\0${options.key ?? JSON.stringify(input)}\0${JSON.stringify(resources)}`;

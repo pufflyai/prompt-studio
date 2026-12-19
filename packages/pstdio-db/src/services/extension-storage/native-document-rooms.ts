@@ -1,8 +1,8 @@
 import { and, eq, gt, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { type NativeTextTarget, nativeTextTargetSchema } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
-import { applyTextEditorUpdate, readTextDocumentSeed } from "pstdio-sync/text";
+import { type NativeTextTarget, nativeTextTargetSchema } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
+import { applyTextEditorUpdate, readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";

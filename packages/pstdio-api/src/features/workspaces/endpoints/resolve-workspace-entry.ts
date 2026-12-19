@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { workspaceResolvedEntrySchema } from "pstdio-api-contracts";
-import { createWorkspaceFilesMount, WorkspaceFileAccessError } from "pstdio-extensions";
+import { workspaceResolvedEntrySchema } from "pst-api-contracts";
+import { createWorkspaceFilesMount, WorkspaceFileAccessError } from "pst-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { resolveWorkspaceExecutionTarget } from "../workspace-provider-execution-target";

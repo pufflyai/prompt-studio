@@ -1,5 +1,5 @@
-import type { ExtensionWorkspace, WorkspaceProvisionPayload } from "pstdio-api-contracts/extension-kernel";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionWorkspace, WorkspaceProvisionPayload } from "pst-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import {
   type ExtensionEventDeps,

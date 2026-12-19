@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 
 export const writeExtensionWithDependency = (root: string, apiVersions = `^${EXTENSION_API_VERSION}`) => {
   const extDir = join(root, "extensions", "dep-ext");

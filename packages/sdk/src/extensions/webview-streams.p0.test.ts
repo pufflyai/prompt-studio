@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { CommandOutcome } from "pstdio-api-contracts/extension-kernel";
+import type { CommandOutcome } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { createWebviewCommandStream } from "./webview-streams";
 

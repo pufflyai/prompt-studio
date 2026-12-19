@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createNativeSourceKey } from "pstdio-api-contracts";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import { createNativeSourceKey } from "pst-api-contracts";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { EventBus } from "../../features/sync/event-bus";
 import { expectRejection } from "../../test-utils/expect-rejection";

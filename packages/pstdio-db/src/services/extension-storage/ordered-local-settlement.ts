@@ -1,11 +1,11 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   applyOrderedNativeOperation,
   type OrderedAdmission,
   type OrderedDecision,
   type OrderedOperation,
   operationDependencies,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import { owners } from "../../db/schemas.pg";
 import type { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
 import type { OrderedJournal } from "./ordered-journal";

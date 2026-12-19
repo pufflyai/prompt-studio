@@ -1,4 +1,4 @@
-import type { AccountLogin, AccountSignInProvider } from "pstdio-api-contracts";
+import type { AccountLogin, AccountSignInProvider } from "pst-api-contracts";
 
 const providerOf = (url: string) => {
   try {

@@ -1,4 +1,4 @@
-import type { SharedEdit, StorageSaveOutcome } from "pstdio-sync-contracts";
+import type { SharedEdit, StorageSaveOutcome } from "pst-sync-contracts";
 import type { ExtensionAssetsApi } from "./assets";
 import type { JsonObject } from "./json";
 import type { ResourceRef } from "./resources";

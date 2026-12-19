@@ -1,4 +1,4 @@
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageRecord } from "pst-sync-contracts";
 import type { OrderedObservation } from "./ordered-operation";
 import type { GroupCommit } from "./types";
 

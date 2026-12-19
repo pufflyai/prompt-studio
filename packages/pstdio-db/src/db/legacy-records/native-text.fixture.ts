@@ -1,4 +1,4 @@
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
+import type { DocumentStore, StorageOwner } from "pst-sync";
 import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
 import type { DocumentTransactions } from "../../services/extension-storage/document-transactions";
 import {

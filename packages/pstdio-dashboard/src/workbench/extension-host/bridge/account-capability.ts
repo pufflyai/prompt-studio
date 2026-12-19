@@ -1,4 +1,4 @@
-import type { WebviewAccountManageParams, WebviewAccountReadParams } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewAccountManageParams, WebviewAccountReadParams } from "pst-api-contracts/extension-kernel";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 import { WebviewHostCapabilityError } from "./webview-capability-params";
 

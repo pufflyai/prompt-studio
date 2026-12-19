@@ -1,11 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace, openUpdate } from "pstdio-sync/encryption";
-import {
-  createRecordStreamSync,
-  decodeOrderedEntry,
-  decodeRecordFrame,
-  type RecordStreamStore,
-} from "pstdio-sync/relay";
+import { createSyncSpace, openUpdate } from "pst-sync/encryption";
+import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, type RecordStreamStore } from "pst-sync/relay";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
 import { projects, storage_ordered_operations } from "../../db/schemas.pg";

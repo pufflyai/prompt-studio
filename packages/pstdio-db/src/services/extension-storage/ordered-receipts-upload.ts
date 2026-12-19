@@ -1,8 +1,8 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedOperation } from "pstdio-sync/records";
-import type { createOrderedReceiptIndex } from "pstdio-sync/relay";
-import { encodeOrderedEntry, recordFrameCost } from "pstdio-sync/relay";
-import { assetSchema } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedOperation } from "pst-sync/records";
+import type { createOrderedReceiptIndex } from "pst-sync/relay";
+import { encodeOrderedEntry, recordFrameCost } from "pst-sync/relay";
+import { assetSchema } from "pst-sync-contracts";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
 import { pendingOrderedOperations } from "./ordered-pending";

@@ -1,5 +1,5 @@
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { StateEnvelope, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { StateEnvelope, StateInfo, StoredUpdate } from "pst-sync-contracts";
 
 export const logRelayFixture = () => {
   const updates = new Map<string, StoredUpdate[]>();

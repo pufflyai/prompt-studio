@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { DbClient } from "./connection.pglite";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 

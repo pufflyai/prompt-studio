@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createClient } from "@pstdio/sdk/client";
 import type { CommandOutcome, SessionMessage } from "@pstdio/sdk/extensions";
-import { type ChatRendererEvent, chatRendererStreamFrames } from "pstdio-api-contracts";
+import { type ChatRendererEvent, chatRendererStreamFrames } from "pst-api-contracts";
 import { createChatSession } from "./chat-session";
 
 const history = (count: number, bytes = 4096): SessionMessage[] =>

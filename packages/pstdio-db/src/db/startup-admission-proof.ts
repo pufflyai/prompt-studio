@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { extensionIdentityRenames } from "pstdio-api-contracts/extension-host";
+import { extensionIdentityRenames } from "pst-api-contracts/extension-host";
 
 // The exclusive DB lock covers reading, consuming and replacing this single
 // optional checkpoint. Only a clean close may vouch for the next ordinary open.

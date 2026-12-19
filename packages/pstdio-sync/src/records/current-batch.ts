@@ -1,4 +1,4 @@
-import type { StorageCurrentGroup, StorageRecord, StorageSaveOutcome } from "pstdio-sync-contracts";
+import type { StorageCurrentGroup, StorageRecord, StorageSaveOutcome } from "pst-sync-contracts";
 import type { GroupCommit } from "./types";
 
 type CurrentRecords = {

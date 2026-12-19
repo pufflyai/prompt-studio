@@ -1,4 +1,4 @@
-import { sessionSchema, workspaceSchema } from "pstdio-api-contracts";
+import { sessionSchema, workspaceSchema } from "pst-api-contracts";
 import { z } from "zod";
 
 export const deviceSchema = z.object({ ownerId: z.string(), id: z.string(), name: z.string() });

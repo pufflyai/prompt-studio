@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
-import { extensionDiagnosticsResponseSchema } from "pstdio-api-contracts";
+import { extensionDiagnosticsResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { checkExtensionRoots } from "../extension-runtime";
-import { resolvePstdioHome } from "../install-extension-source";
+import { resolvePstHome } from "../install-extension-source";
 import { installedSourceIssue } from "../live-source-health";
 import { hasInstalledSource, sourceScope, toProjectExtensionInstance } from "../project-extension-instance";
 
@@ -41,7 +41,7 @@ export const extensionDiagnosticsHandler =
     const projectFolder = workspace.execution_kind === "local" ? workspace.root_path : null;
     if (scope === "repo" && !projectFolder) return c.json({ error: "This project has no local folder." }, 409);
     const paths = [];
-    if (scope !== "repo") paths.push(join(resolvePstdioHome({ env: process.env }), "extensions"));
+    if (scope !== "repo") paths.push(join(resolvePstHome({ env: process.env }), "extensions"));
     if (scope !== "user" && projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
     // A scoped check cannot evaluate packages in the other root. Defer those references to a full check.
     const checks = await checkExtensionRoots(paths, {

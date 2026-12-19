@@ -1,4 +1,4 @@
-import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pstdio-api-contracts";
+import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pst-api-contracts";
 import { sessionLogger } from "../../lib/logger";
 import { withSessionInvocation } from "../invocation-authority/session";
 import type { SessionsRouteDeps } from "./deps";
@@ -15,7 +15,7 @@ import { trackHarnessSession } from "./track-harness-session";
 import type { WorkbenchSender } from "./workbench-context";
 
 type SpawnInput = {
-  sender?: import("pstdio-api-contracts").SessionMessageSender;
+  sender?: import("pst-api-contracts").SessionMessageSender;
   sessionId: string;
   projectId?: string;
   agentId: string;
@@ -136,7 +136,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
 };
 
 type ResumeInput = {
-  sender?: import("pstdio-api-contracts").SessionMessageSender;
+  sender?: import("pst-api-contracts").SessionMessageSender;
   sessionId: string;
   projectId?: string;
   agentSessionId: string;
@@ -229,7 +229,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
 };
 
 type ReattachInput = {
-  sender?: import("pstdio-api-contracts").SessionMessageSender;
+  sender?: import("pst-api-contracts").SessionMessageSender;
   prompt?: string;
   sessionId: string;
   projectId?: string;

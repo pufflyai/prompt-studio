@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createPreparationScope } from "pstdio-extensions";
+import { createPreparationScope } from "pst-extensions";
 
 const activeDefaultInstall = new AsyncLocalStorage<ReturnType<typeof createPreparationScope>>();
 const waiting = new Set<ReturnType<typeof createPreparationScope>>();

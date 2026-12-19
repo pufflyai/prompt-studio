@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-api-contracts",
+  "name": "pst-api-contracts",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "pstdio-sync-contracts": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "zod": "^4.3.6"
   },
   "devDependencies": {

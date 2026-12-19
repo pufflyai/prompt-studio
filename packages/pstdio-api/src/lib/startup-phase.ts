@@ -1,4 +1,4 @@
-import type { DbOpenPhase } from "pstdio-db";
+import type { DbOpenPhase } from "pst-db";
 import { startupLogger } from "./logger";
 
 export type StartupPhase = DbOpenPhase | "extensions_ready" | "app_ready";

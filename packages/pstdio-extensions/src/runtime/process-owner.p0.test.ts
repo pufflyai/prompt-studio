@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ProcessEvent, ProcessExit, ProcessHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessEvent, ProcessExit, ProcessHandle } from "pst-api-contracts/extension-kernel";
 import { createProcessHandleProxy, createProcessOwner } from "./process-owner";
 import { createInvocationScope } from "./runner/scope";
 

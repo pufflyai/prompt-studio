@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { readPackageManifest, readPackageManifestMetadata } from "./package-manifest";
 
 const tempDirs: string[] = [];
@@ -338,4 +338,27 @@ describe("readPackageManifest validation", () => {
       `main "${main}" resolves outside the package directory`,
     );
   });
+});
+
+test("an extension can opt into pst metadata without changing its publisher, scope or permissions", () => {
+  const identity = { name: "notes", publisher: "acme", main: "./extension.ts", version: "1.0.0" };
+  const range = `^${EXTENSION_API_VERSION}`;
+  const pst = { scope: "repo", processEnvironment: ["NOTES_PATH"] };
+  const read = (fields: object) => readPackageManifest(createPackage({ ...identity, ...fields }));
+  expect(read({ engines: { pst: range }, pst }).manifest).toMatchObject({
+    id: "acme.notes",
+    enginesPstdio: range,
+    pstdio: pst,
+  });
+  expect(read({ engines: { pst: "^0.6.6" }, pst }).manifest).toBeNull();
+  expect(read({ engines: { pst: range }, pst: { scope: "invalid" } }).diagnostics[0]?.message).toContain("pst.scope");
+  const legacy = { engines: { pstdio: range, pst: "unrelated" }, pstdio: { scope: "user" }, pst };
+  expect(read(legacy).manifest?.pstdio).toEqual({ scope: "user" });
+  const previous = { processEnvironment: ["PST_API_TOKEN", "NOTES_PATH"] };
+  expect(read({ ...legacy, pstdio: previous }).manifest?.pstdio?.processEnvironment).toEqual(
+    previous.processEnvironment,
+  );
+  expect(read({ engines: { pst: range }, pst: previous }).manifest).toBeNull();
+  expect(read({ engines: { pst: range }, pst, pstdio: { scope: "user" } }).manifest).toBeNull();
+  expect(read({ engines: { pst: range }, pst: { processEnvironment: ["PSTDIO_API_TOKEN"] } }).manifest).toBeNull();
 });

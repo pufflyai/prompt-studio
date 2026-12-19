@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createLogStreamSync } from "pstdio-sync/logs";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createLogStreamSync } from "pst-sync/logs";
 import { createDb } from "../../db/connection.pglite";
 import { projects } from "../../db/schemas.pg";
 import { createOrderedLogStore } from "./ordered-log-store";

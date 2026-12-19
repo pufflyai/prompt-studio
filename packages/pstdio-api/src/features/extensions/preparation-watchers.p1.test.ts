@@ -7,8 +7,8 @@ import {
   configureExtensionPreparationWorker,
   stopExtensionPreparation,
   subscribePreparationEvents,
-} from "pstdio-extensions";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+} from "pst-extensions";
+import { createPreparationClient } from "pst-extensions/preparation-client";
 import { runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";

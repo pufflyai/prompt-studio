@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAutomationDBService, createDb, createEnvironmentDBService, createSettingsDBService } from "pstdio-db";
-import { restoreReleasedPreferenceTables } from "pstdio-db/test-fixtures";
+import { createAutomationDBService, createDb, createEnvironmentDBService, createSettingsDBService } from "pst-db";
+import { restoreReleasedPreferenceTables } from "pst-db/test-fixtures";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { inputHash } from "./automation-policy";
 import {

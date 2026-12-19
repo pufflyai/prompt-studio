@@ -1,5 +1,5 @@
-import type { ResourceActivityCapabilities } from "pstdio-api-contracts";
-import type { CommandRef, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceActivityCapabilities } from "pst-api-contracts";
+import type { CommandRef, ResourceRef } from "pst-api-contracts/extension-kernel";
 import { canonicalResource } from "../extensions/command-environment/resource-link-policy";
 import { resolveResources } from "../extensions/command-environment/resource-resolution";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

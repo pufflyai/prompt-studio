@@ -1,4 +1,4 @@
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { checkpointConversation } from "./session-checkpoint";

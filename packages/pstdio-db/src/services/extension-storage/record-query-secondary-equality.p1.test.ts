@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { analyzeRecordProjection } from "../../db/record-projection-statistics";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";

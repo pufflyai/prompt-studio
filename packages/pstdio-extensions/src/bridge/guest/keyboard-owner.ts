@@ -1,4 +1,4 @@
-import type { WebviewKeyboardShortcut } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewKeyboardShortcut } from "pst-api-contracts/extension-kernel";
 
 export const isEditableKeyboardTarget = (target: EventTarget | null) =>
   Boolean(

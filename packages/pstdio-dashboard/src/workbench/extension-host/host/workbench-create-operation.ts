@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationInput, OperationRecovery } from "../../model/registries/mutations/operation-types";
 import { operationSubject, type WorkbenchOperations } from "../../model/registries/mutations/operations";

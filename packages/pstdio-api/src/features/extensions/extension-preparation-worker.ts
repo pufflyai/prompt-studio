@@ -2,8 +2,8 @@ import {
   createPreparationHandler,
   serializePreparationError,
   startPreparationWorker,
-} from "pstdio-extensions/preparation-server";
-import { runtimePreparationTasks } from "pstdio-extensions/preparation-worker";
+} from "pst-extensions/preparation-server";
+import { runtimePreparationTasks } from "pst-extensions/preparation-worker";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { listExtensionSourcesInWorker } from "./discover-extension-sources";
 import { validateCandidateInWorker } from "./extension-candidate";

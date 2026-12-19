@@ -10,8 +10,8 @@ export { createDiagnostic } from "./diagnostics";
 export {
   discoverExtensionPackages,
   discoverExtensionPackagesInUserRoot,
-  pstdioExtensionsRoot,
-  pstdioHomeRoot,
+  pstExtensionsRoot,
+  pstHomeRoot,
 } from "./discovery";
 export {
   checkExtensionHostCompatibility,

@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { sessionBrowserId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { sessionBrowserId, viewDataEvents } from "pst-api-contracts/extension-kernel";
 import type { ExtensionRuntime } from "./types/runtime";
 import { refreshEventIds } from "./workbench/metadata/workbench-extension-metadata-normalizers";
 

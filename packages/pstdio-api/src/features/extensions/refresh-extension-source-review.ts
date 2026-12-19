@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
+import type { ExtensionUpgradeReviewResolution } from "pst-api-contracts";
 import { assertExtensionUpgradeWorkingTree } from "./extension-upgrade-baseline";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { loadExtensionReviewRecord as loadRecord } from "./review-extension-source-record";

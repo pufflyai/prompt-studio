@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { getExtensionRuntimeScript, renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime";
+import { getExtensionRuntimeScript, renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime";
 import { apiLogger } from "../../lib/logger";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import type { AppBindings } from "../../types";

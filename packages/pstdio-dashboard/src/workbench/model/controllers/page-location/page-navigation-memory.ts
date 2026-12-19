@@ -1,5 +1,5 @@
 import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
-import { pageResourceStorageKey } from "pstdio-api-contracts";
+import { pageResourceStorageKey } from "pst-api-contracts";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { workbenchPageLocationKey, workbenchPageRefKey } from "./page-location-normalization";
 import type { RememberedWorkbenchPageLocation } from "./page-location-types";

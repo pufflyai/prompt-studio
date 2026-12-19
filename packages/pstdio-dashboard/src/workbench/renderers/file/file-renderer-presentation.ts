@@ -1,1 +1,1 @@
-export { type FileRendererPresentation, resolveFileRendererPresentation } from "pstdio-api-contracts";
+export { type FileRendererPresentation, resolveFileRendererPresentation } from "pst-api-contracts";

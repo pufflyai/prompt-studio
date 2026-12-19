@@ -4,6 +4,10 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 ## Package Manifest
 
+Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.7" }` and `"pst": { "scope": "repo" }`.
+
+Every range in `engines.pst` must start at 0.6.7 or later. Keep the original fields shown below for older hosts. When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
+
 Every extension package must include a `package.json` next to its entry file.
 
 ```json
@@ -93,7 +97,7 @@ Both forms start with a header that names what was checked and which versions we
 | --- | --- | --- |
 | `Checked:` | `source folder <absolute path> (not installed, so no host took part)` | `extensions installed on the host at <API URL> for project <id>` |
 | `This pst:` | Extension API, `pst`, and SDK versions of the `pst` you ran. | The same versions. The host checks `engines.pstdio` with its own extension API version, which it does not report yet. |
-| `Manifest engines.pstdio:` | The range in the source's `package.json`, or `not declared`. | Not printed. A range the host rejects appears as a diagnostic. |
+| `Manifest extension API range:` | The range in the source's `package.json`, or `not declared`. | Not printed. A range the host rejects appears as a diagnostic. |
 
 When a source check rejects the manifest range, the error says `this pst provides <version>` instead of `this host provides`. The host's own checks keep the host wording. If your runtime is a different release than that `pst`, the error describes the tool, not the extension: use the `pst` from the runtime's release, or install the extension and run the installed check.
 
@@ -330,6 +334,8 @@ change between evaluations; compute those in handlers. A worker whose entry repo
 definition than the stored one is refused with `backend_unavailable`, and the next load of the
 extension reads the entry again. Extensions without handlers, such as theme or template
 packages, never start a worker after that first read.
+
+New manifests using `engines.pst` must omit `PST_API_TOKEN`, `PST_AUTOMATION_TOKEN` and `PST_INVOCATION_TOKEN`. These names cannot supply host credentials. Workers never inherit them. Existing `engines.pstdio` extensions keep their declared names and grants. An authorized child may still use an unrelated provider value unless the corresponding host token is set or the value duplicates a host credential.
 
 The worker's `process.env` is the host's environment without Prompt Studio's credentials and the
 registry credentials: `PSTDIO_` names containing `TOKEN`, `SECRET`, `KEY`, `PASSWORD` or

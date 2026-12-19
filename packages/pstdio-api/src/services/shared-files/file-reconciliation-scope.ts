@@ -1,4 +1,4 @@
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createFileProjectionIO } from "./file-io";
 import type { fileProjection } from "./file-state";

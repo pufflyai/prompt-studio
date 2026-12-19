@@ -2,8 +2,8 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WatchDirectory } from "pstdio-extensions";
-import { git } from "pstdio-wt";
+import type { WatchDirectory } from "pst-extensions";
+import { git } from "pst-wt";
 import { watchWorkspaceFiles } from "./workspace-files-observation";
 
 test("an ordinary HEAD file does not start Git discovery", async () => {

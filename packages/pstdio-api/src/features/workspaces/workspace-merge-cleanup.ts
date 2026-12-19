@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { WorkspaceProviderMergedCheckoutInput, WorkspaceProviderRef } from "pstdio-api-contracts/extension-kernel";
-import { git, gitBytes } from "pstdio-wt";
+import type { WorkspaceProviderMergedCheckoutInput, WorkspaceProviderRef } from "pst-api-contracts/extension-kernel";
+import { git, gitBytes } from "pst-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { isGeneratedWorkspaceConfig, isGeneratedWorkspaceGitignore } from "./workspace-config";

@@ -1,5 +1,5 @@
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { coreOwnerId } from "pstdio-sync/records";
+import { coreOwnerId } from "pst-sync/records";
 import { trackDocumentFiles } from "../services/extension-storage/document-files";
 import { clearRetainedRecords } from "../services/extension-storage/retained-records";
 import type { DbClient } from "./connection.pglite";

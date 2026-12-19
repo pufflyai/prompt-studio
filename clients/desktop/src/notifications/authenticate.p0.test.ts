@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { type DesktopSignal, desktopProofInput } from "pstdio-api-contracts";
+import { type DesktopSignal, desktopProofInput } from "pst-api-contracts";
 import { authenticatedSignal } from "./authenticate";
 
 const runtime = { origin: "http://localhost", token: "fixture" };

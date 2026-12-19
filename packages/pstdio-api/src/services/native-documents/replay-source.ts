@@ -1,5 +1,5 @@
-import { NativeDocumentRoomError } from "pstdio-db";
-import { hasAnyTextSourceImport, hasTextSourceImport } from "pstdio-sync/text";
+import { NativeDocumentRoomError } from "pst-db";
+import { hasAnyTextSourceImport, hasTextSourceImport } from "pst-sync/text";
 import * as Y from "yjs";
 import { NativeDocumentSourceError } from "./source-error";
 

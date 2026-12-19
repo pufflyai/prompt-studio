@@ -1,6 +1,6 @@
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
-import { type PersonalIndexDelta, pageBoundary, pageLimit, queryPage } from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
+import { type PersonalIndexDelta, pageBoundary, pageLimit, queryPage } from "pst-db";
+import type { StorageOwner } from "pst-sync";
 import type { PersonalHistoryInput } from "./store";
 
 type Index = PersonalHistoryInput["index"];

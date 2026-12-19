@@ -1,10 +1,10 @@
-import { environmentIdentitySchema } from "pstdio-sync-contracts";
+import { environmentIdentitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { initialWorkspaceSchema } from "./projects";
 import { workspaceSchema } from "./workspaces";
 
-export type { EnvironmentIdentity, EnvironmentTarget } from "pstdio-sync-contracts";
-export { environmentIdentitySchema, environmentTargetSchema } from "pstdio-sync-contracts";
+export type { EnvironmentIdentity, EnvironmentTarget } from "pst-sync-contracts";
+export { environmentIdentitySchema, environmentTargetSchema } from "pst-sync-contracts";
 
 export const bindEnvironmentInputSchema = environmentIdentitySchema.extend({
   name: z.string().trim().min(1),

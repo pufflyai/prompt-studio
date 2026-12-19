@@ -1,5 +1,5 @@
 import type { ChatRendererAction } from "@pstdio/sdk/extensions";
-import { chatRendererActionResultSchema } from "pstdio-api-contracts";
+import { chatRendererActionResultSchema } from "pst-api-contracts";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 
 /** A queued control edits isolated request settings, not the base composer's values. */

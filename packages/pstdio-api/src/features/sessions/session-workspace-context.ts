@@ -1,4 +1,4 @@
-import type { HarnessWorkspaceContext, WorkspaceProviderRef } from "pstdio-api-contracts";
+import type { HarnessWorkspaceContext, WorkspaceProviderRef } from "pst-api-contracts";
 import { ProjectFolderMissingError } from "../projects/project-folder-missing";
 
 type WorkspaceRecord = {

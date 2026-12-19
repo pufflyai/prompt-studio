@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { workspaceQuerySchema } from "pstdio-api-contracts";
+import { workspaceQuerySchema } from "pst-api-contracts";
 import { queryReadableWorkspaces } from "../../../services/personal-history/queries";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";

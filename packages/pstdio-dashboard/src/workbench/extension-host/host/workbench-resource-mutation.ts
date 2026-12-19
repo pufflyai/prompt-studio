@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type { WorkbenchCommandExecutionContext } from "../../model";
 import type { ResourceChange } from "../../model/registries/resources/resource-preview";
 import { unwrapCommandValue } from "./command-response";

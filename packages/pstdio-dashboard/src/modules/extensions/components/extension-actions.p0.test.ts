@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PstdioApiError, PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import { extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import { getWorkbenchOperations } from "@/workbench/public/index";
 import { createExtensionActions, getExtensionActions } from "./extension-actions";
 

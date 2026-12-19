@@ -1,15 +1,15 @@
 import { dirname, join, posix, resolve } from "node:path";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 import {
   type ArtifactMountWriteObserver,
   createFileMount,
   createSafeFileRoot,
   normalizeMountRelativePath,
   resolveArtifactMountRoot,
-} from "pstdio-extensions";
-import { nativeTextAssetKey } from "pstdio-sync/records";
-import type { StorageGroup } from "pstdio-sync-contracts";
+} from "pst-extensions";
+import { nativeTextAssetKey } from "pst-sync/records";
+import type { StorageGroup } from "pst-sync-contracts";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { PublicationUpdateRequiredError } from "../../features/extensions/publication/types";

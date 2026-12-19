@@ -2,8 +2,8 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, packageSha256 } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createRegistryClient, packageSha256 } from "pst-extensions/distribution";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 

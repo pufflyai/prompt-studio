@@ -1,6 +1,6 @@
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { coreOwnerId, projectInfoDocumentId, projectInfoState, readProjectInfo } from "pstdio-sync/records";
-import { createDocumentRelay, createDocumentSync } from "pstdio-sync/relay";
+import { createMemoryDocumentStore } from "pst-sync";
+import { coreOwnerId, projectInfoDocumentId, projectInfoState, readProjectInfo } from "pst-sync/records";
+import { createDocumentRelay, createDocumentSync } from "pst-sync/relay";
 import { createNativeRelayAccess, fetchNativeSyncSpaces } from "./native-relay-access";
 import type { RelayWorkbench } from "./runtime";
 

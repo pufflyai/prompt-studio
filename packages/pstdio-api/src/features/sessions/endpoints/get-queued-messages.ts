@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { sessionQueuedMessagesResponseSchema } from "pstdio-api-contracts";
+import { sessionQueuedMessagesResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";

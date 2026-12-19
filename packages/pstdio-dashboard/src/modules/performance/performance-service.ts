@@ -1,7 +1,4 @@
-import type {
-  PerformanceControlOwner,
-  PerformanceDiagnosticsAdapter,
-} from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceControlOwner, PerformanceDiagnosticsAdapter } from "pst-api-contracts/performance-diagnostics";
 import { pausedExtensions } from "@/shared/extensions/paused-extensions";
 import type { PerformanceMonitoringController } from "./performance-monitoring-controller";
 

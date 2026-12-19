@@ -1,4 +1,4 @@
-import type { JsonPatch, SessionMessage } from "pstdio-api-contracts";
+import type { JsonPatch, SessionMessage } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "../deps";
 import { getSessionHistory, SessionNotFoundError } from "../session-history";
 import { type ActiveSession, IDLE_TURN_PATH } from "../session-store";

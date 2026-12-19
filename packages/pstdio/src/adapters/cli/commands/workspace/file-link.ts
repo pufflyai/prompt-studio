@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pst-api-contracts";
 import type { Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { findProjectRoot, readConfig } from "@/features/config/config";
@@ -45,7 +45,7 @@ export const createHandler =
   async (input: FileLinkInput) => {
     const root = deps.findProjectRoot(deps.cwd());
     const config = root ? deps.readConfig(root) : null;
-    if (!config) throw new Error("Not inside a pstdio project.");
+    if (!config) throw new Error("Not inside a pst project.");
     const path = posix.normalize(input.path.replaceAll("\\", "/"));
     if (
       path === "." ||

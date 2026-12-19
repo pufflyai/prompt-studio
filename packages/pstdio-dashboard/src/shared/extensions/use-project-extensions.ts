@@ -1,7 +1,7 @@
 import type { CommandExecuteRequest, ProjectExtensionInstance, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
+import type { ExtensionUpgradeReviewResolution } from "pst-api-contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { getAutomationPreferences } from "./automation-preferences";
 import { approvedInstall, type DirectReview } from "./direct-install";

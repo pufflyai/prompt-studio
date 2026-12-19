@@ -1,4 +1,4 @@
-# pstdio-db
+# pst-db
 
 Read [What belongs in the database](../../documentation/references/architecture/0031-database-contents.md) before adding a table, a column, or a stored document kind.
 

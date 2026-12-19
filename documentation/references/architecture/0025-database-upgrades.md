@@ -14,7 +14,7 @@ Every database folder carries `.pstdio-engine.json`. It names the PGlite engine 
 
 ## Homes from older releases
 
-At startup, `prepareCurrentPgliteHome` (`pstdio-db/src/db/pglite-current-home.ts`) checks the data folder.
+At startup, `prepareCurrentPgliteHome` (`pst-db/src/db/pglite-current-home.ts`) checks the data folder.
 
 | Data folder | What happens |
 | --- | --- |
@@ -217,7 +217,7 @@ A home written by the latest published nightly must open in the next build. `pac
 
 ## Extension data belongs to extensions
 
-The core database does not own extension data, so database code and migrations must not name extension ids. `pstdio-db/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `pstdio-db/src/db/extension-owned-ids.p0.test.ts` fails when another file names a first-party extension id.
+The core database does not own extension data, so database code and migrations must not name extension ids. `pst-db/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `pst-db/src/db/extension-owned-ids.p0.test.ts` fails when another file names a first-party extension id.
 
 An extension that renames its own commands, schedules, or stored values ships its migration with the extension, using [versioned storage migrations](../extensions/0018-data-migrations.md) and `ctx.storage.migrate` ([ADR 0077](../../adrs/0077-extension-owned-data-migrations.md)). Since 0.46, `ctx.storage.readLegacy` always resolves to `undefined`.
 

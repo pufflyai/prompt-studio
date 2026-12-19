@@ -4,7 +4,7 @@ import {
   type PageLocation,
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
-import { qualifyNavigationTarget } from "pstdio-api-contracts";
+import { qualifyNavigationTarget } from "pst-api-contracts";
 import {
   subscribeToExtensionEventFeed,
   subscribeToExtensionEventReset,

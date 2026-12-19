@@ -1,5 +1,5 @@
-import type { SessionExitCause } from "pstdio-api-contracts/extension-kernel";
-import type { createActivityEventsDBService } from "pstdio-db";
+import type { SessionExitCause } from "pst-api-contracts/extension-kernel";
+import type { createActivityEventsDBService } from "pst-db";
 
 type Activity = ReturnType<typeof createActivityEventsDBService>;
 export const readSessionExit = async (

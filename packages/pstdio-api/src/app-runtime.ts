@@ -1,8 +1,8 @@
 import { join } from "node:path";
-import { projectEvents } from "pstdio-api-contracts/extension-kernel";
-import { startDeadRowCleanup } from "pstdio-db";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
-import { closeBackendWorkers, withBackgroundPreparation } from "pstdio-extensions";
+import { projectEvents } from "pst-api-contracts/extension-kernel";
+import { startDeadRowCleanup } from "pst-db";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
+import { closeBackendWorkers, withBackgroundPreparation } from "pst-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWatchService } from "./features/extensions/artifact-mount-watch/watch-service";

@@ -110,7 +110,7 @@ Each canonical page has an owner. The owner reviews changes to it and keeps it t
 | --- | --- |
 | `guidance/` | Project maintainers |
 | `guides/getting-started/`, `guides/features/`, `guides/concepts/`, `references/cli/` | CLI and runtime maintainers (`pstdio`) |
-| `guides/extensions/`, `references/extensions/` | Extension platform maintainers (`pstdio-extensions`, `@pstdio/sdk/extensions`) |
+| `guides/extensions/`, `references/extensions/` | Extension platform maintainers (`pst-extensions`, `@pstdio/sdk/extensions`) |
 | `guides/sdk/`, `references/sdk/` | SDK maintainers (`@pstdio/sdk`) |
 | `references/workbench/` | Dashboard Workbench maintainers |
 | `references/architecture/`, ADRs | Maintainers of the package each page describes |

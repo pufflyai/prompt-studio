@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { WebviewCommandQuerySnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQuerySnapshot } from "pst-api-contracts/extension-kernel";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { GuestHost } from "../guest-host";
 import { createWebviewClient } from "../webview-client";

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { encodeRecordFrame } from "pstdio-sync/relay";
+import { encodeRecordFrame } from "pst-sync/relay";
 import * as Y from "yjs";
 import { convertLegacyOwner as ensureOrderedOwner } from "../../db/legacy-record-conversion";
 import { readConversion } from "../../db/legacy-records/ordered-conversion-state";

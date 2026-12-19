@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { HarnessParamsInfo } from "pstdio-api-contracts";
+import type { HarnessParamsInfo } from "pst-api-contracts";
 import i18n from "@/i18n";
 import { createRuntimeCollections } from "@/lib/sync/collections";
 import { registerExtensionTranslationBundles } from "@/shared/extensions/extension-localization";

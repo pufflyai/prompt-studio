@@ -1,6 +1,6 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import type { DbClient } from "pstdio-db";
+import type { DbClient } from "pst-db";
 import {
   createBoardViewsDBService,
   createDb,
@@ -12,7 +12,7 @@ import {
   createWorkspaceSessionsDBService,
   createWorkspacesDBService,
   workspaces,
-} from "pstdio-db";
+} from "pst-db";
 import { createSyncService } from "./sync-service";
 
 let db: DbClient;

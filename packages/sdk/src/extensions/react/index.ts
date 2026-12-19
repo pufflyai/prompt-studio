@@ -1,5 +1,5 @@
 import { type QueryKey, type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RendererEventReference } from "pstdio-api-contracts/extension-kernel";
+import type { RendererEventReference } from "pst-api-contracts/extension-kernel";
 import { useEffect, useRef } from "react";
 import type { WebviewEventsClient } from "../webview-events";
 

@@ -3,7 +3,7 @@ import {
   moveQueuedFollowUpInputSchema,
   queuedFollowUpUpdateResponseSchema,
   updateQueuedFollowUpInputSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";

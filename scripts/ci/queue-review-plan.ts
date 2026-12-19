@@ -55,7 +55,7 @@ export const queueReviewPlan = (
     owners: scope.packageMatrix.flatMap((row) => row.packages),
     smokeFiles: [...new Set(smoke.flatMap((run) => run.files))],
     browserOwners: smoke.length
-      ? packages.filter((pkg) => ["e2e", "pstdio-dashboard"].includes(pkg.name)).map((pkg) => pkg.name)
+      ? packages.filter((pkg) => ["e2e", "pst-dashboard"].includes(pkg.name)).map((pkg) => pkg.name)
       : [],
   };
 };

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { discoverExtensionPackages, discoverExtensionPackagesInUserRoot, pstdioHomeRoot } from "./discovery";
+import { discoverExtensionPackages, discoverExtensionPackagesInUserRoot, pstHomeRoot } from "./discovery";
 
 const tempDirs: string[] = [];
 const originalHome = process.env.HOME;
@@ -57,16 +57,16 @@ describe("discoverExtensionPackages", () => {
   });
 });
 
-describe("pstdioHomeRoot", () => {
+describe("pstHomeRoot", () => {
   test("respects PSTDIO_HOME override", () => {
     process.env.PSTDIO_HOME = "/custom/home";
-    expect(pstdioHomeRoot()).toBe(resolve("/custom/home"));
+    expect(pstHomeRoot()).toBe(resolve("/custom/home"));
   });
 
   test("falls back to $HOME/.pstdio", () => {
     delete process.env.PSTDIO_HOME;
     process.env.HOME = "/home/test";
-    expect(pstdioHomeRoot()).toBe(resolve("/home/test/.pstdio"));
+    expect(pstHomeRoot()).toBe(resolve("/home/test/.pstdio"));
   });
 });
 

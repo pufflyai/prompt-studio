@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import {
   type FileDocumentInput,

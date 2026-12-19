@@ -1,6 +1,6 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { commandRefId } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   Disposable,

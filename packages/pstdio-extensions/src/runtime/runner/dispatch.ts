@@ -9,7 +9,7 @@ import type {
   Struct,
 } from "@pstdio/sdk/extensions";
 import { commandRefId } from "@pstdio/sdk/extensions";
-import { queryChangeEnvelopeSchema, resolveEventReferenceId } from "pstdio-api-contracts";
+import { queryChangeEnvelopeSchema, resolveEventReferenceId } from "pst-api-contracts";
 import type { ExtensionRuntime, NormalizedExtension } from "../../types/runtime";
 import { canonicalRuntimeId } from "../contribution-aliases";
 import { serializeError } from "./internals";

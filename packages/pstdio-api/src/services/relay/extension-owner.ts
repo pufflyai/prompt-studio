@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import type { AssetOwner } from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
-import type { LiveConnection } from "pstdio-sync/relay";
-import { createDocumentRelayConnection } from "pstdio-sync/relay";
+import type { AssetOwner } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
+import type { LiveConnection } from "pst-sync/relay";
+import { createDocumentRelayConnection } from "pst-sync/relay";
 import { watchArtifactMount } from "../../features/extensions/artifact-mount-watch/mount-watcher";
 import {
   resolveWorkspaceFilesPath,

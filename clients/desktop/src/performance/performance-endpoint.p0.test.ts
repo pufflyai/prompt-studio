@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { connect, Server, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { readPerformanceEndpointDescriptor, resolvePstdioPerformanceEndpoint } from "pstdio-paths";
+import { readPerformanceEndpointDescriptor, resolvePstPerformanceEndpoint } from "pst-paths";
 import { openPerformanceEndpoint } from "./performance-endpoint";
 
 const roots: string[] = [];
@@ -11,7 +11,7 @@ const commands = new Set<{ controller: AbortController; done: Promise<string> }>
 const endpointPath = () => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-perf-"));
   roots.push(root);
-  return resolvePstdioPerformanceEndpoint({ env: { PSTDIO_HOME: root } });
+  return resolvePstPerformanceEndpoint({ env: { PSTDIO_HOME: root } });
 };
 
 const read = async (path: string, credential?: string) => {

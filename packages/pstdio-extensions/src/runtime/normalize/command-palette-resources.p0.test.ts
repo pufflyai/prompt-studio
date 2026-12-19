@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { defineCommandPaletteResource, defineExtension, defineResourceKind } from "@pstdio/sdk/extensions";
-import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
+import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { createWorkbenchExtensionMetadata } from "../../workbench/metadata/workbench-extension-metadata";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";

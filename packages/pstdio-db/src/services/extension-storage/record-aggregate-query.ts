@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { aggregateOptions, compareAggregateGroups } from "pstdio-sync/records";
-import type { Json, StorageAggregateQuery, StorageRecordIndex } from "pstdio-sync-contracts";
+import { aggregateOptions, compareAggregateGroups } from "pst-sync/records";
+import type { Json, StorageAggregateQuery, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { executeRecordQuery } from "./record-first-match";
 import { decodeProjectionValue, projectionKey } from "./record-projection-codec";

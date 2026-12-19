@@ -1,4 +1,4 @@
-import { registryVersionSchema } from "pstdio-extensions/distribution";
+import { registryVersionSchema } from "pst-extensions/distribution";
 import type { Arguments, Argv } from "yargs";
 import { defaultRegistry, publisherCredential, registryMutation } from "@/features/extensions/registry-publishing";
 

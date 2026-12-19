@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { extensionSourceGit } from "pstdio-scripts/testing";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { extensionSourceGit } from "pst-scripts/testing";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 

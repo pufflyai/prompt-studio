@@ -1,10 +1,4 @@
-import {
-  canonicalJson,
-  type Json,
-  type SharedEdit,
-  type StorageGroup,
-  type StorageRecord,
-} from "pstdio-sync-contracts";
+import { canonicalJson, type Json, type SharedEdit, type StorageGroup, type StorageRecord } from "pst-sync-contracts";
 
 /** The part of a record that a recovery point keeps. */
 export type RecoveryRecord = Pick<StorageRecord, "recordId" | "value" | "asset" | "shared">;

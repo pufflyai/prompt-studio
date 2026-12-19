@@ -1,4 +1,4 @@
-import type { MergeWorkspaceInput as WorkspaceMergeRequest } from "pstdio-api-contracts";
+import type { MergeWorkspaceInput as WorkspaceMergeRequest } from "pst-api-contracts";
 import { apiClient } from "@/features/api-client";
 import { getWorkspace } from "./api/get-workspace";
 

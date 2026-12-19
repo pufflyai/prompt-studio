@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
-import { viewFilterGroupSchema } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
+import { viewFilterGroupSchema } from "pst-api-contracts";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { registerWorkbenchExtensionKanbanRenderers } from "./kanban-renderer-contributions";
 

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
-import { type RuntimeArtifactMount, resolveArtifactMountRoot } from "pstdio-extensions";
+import { viewDataEvents } from "pst-api-contracts/extension-kernel";
+import { type RuntimeArtifactMount, resolveArtifactMountRoot } from "pst-extensions";
 import { apiLogger } from "../../../lib/logger";
 import { resolveWorkspaceFilesPath } from "../command-environment/workspace-files";
 import type { ExtensionsRouteDeps } from "../deps";

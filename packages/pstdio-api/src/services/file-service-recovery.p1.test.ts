@@ -13,9 +13,9 @@ import {
   createProjectsDBService,
   createSessionsDBService,
   files,
-} from "pstdio-db";
-import { stopUnownedExtensionPreparation } from "pstdio-extensions";
-import { createFilesStorageService } from "pstdio-storage";
+} from "pst-db";
+import { stopUnownedExtensionPreparation } from "pst-extensions";
+import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { uninstallProjectExtension } from "./extension-uninstall";
 import { createFileService } from "./file-service";

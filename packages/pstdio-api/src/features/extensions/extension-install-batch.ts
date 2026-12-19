@@ -1,4 +1,4 @@
-import type { PreparationOptions } from "pstdio-extensions";
+import type { PreparationOptions } from "pst-extensions";
 import { extensionInstallConcurrency } from "./extension-install-concurrency";
 import { runExtensionPreparation } from "./extension-preparation";
 import {

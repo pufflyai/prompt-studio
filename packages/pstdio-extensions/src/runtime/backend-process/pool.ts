@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { isPackagedRuntime } from "pstdio-paths";
+import { isPackagedRuntime } from "pst-paths";
 import {
   BackendUnavailableError,
   type BackendWorker,

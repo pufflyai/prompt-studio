@@ -1,8 +1,8 @@
-import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
-import type { PackageAssetDescriptor } from "pstdio-api-contracts/extension-kernel";
-import type { ExtensionRuntime } from "pstdio-extensions";
-import { readPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
-import { createWorkbenchExtensionMetadata, type ResolveWorkbenchExtensionWebview } from "pstdio-extensions/workbench";
+import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
+import type { PackageAssetDescriptor } from "pst-api-contracts/extension-kernel";
+import type { ExtensionRuntime } from "pst-extensions";
+import { readPublishedWebviewRevision } from "pst-extensions/prepared-cache";
+import { createWorkbenchExtensionMetadata, type ResolveWorkbenchExtensionWebview } from "pst-extensions/workbench";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 import { readWebviewBuildSignature } from "./extension-webview-build-cache";
 import { classifyWebviewEntry, resolveManagedWebviewPaths } from "./extension-webviews";

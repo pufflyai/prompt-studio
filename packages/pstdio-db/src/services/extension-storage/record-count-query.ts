@@ -1,12 +1,12 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   type StorageAggregateQuery,
   type StorageExpression,
   type StoragePredicate,
   type StorageRecordIndex,
   validateStorageExpression,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { recordIndexName } from "./record-index-lifecycle";
 import { projectionKey } from "./record-projection-codec";

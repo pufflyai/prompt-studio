@@ -19,7 +19,7 @@ afterAll(async () => {
   await api?.stop();
 });
 
-describe("pstdio agents (harness listing)", () => {
+describe("pst agents (harness listing)", () => {
   // Run in a temp git repo so `agents setup` doesn't install skills into the real project
   let repo: string;
   const apiDirs: string[] = [];
@@ -70,7 +70,7 @@ describe("pstdio agents (harness listing)", () => {
   );
 });
 
-describe("pstdio agents (filesystem)", () => {
+describe("pst agents (filesystem)", () => {
   const dirs: string[] = [];
   const run = (args: string[], cwd: string) => runPstdioAsync(args, cwd, { PSTDIO_API_URL: api.url });
   const readProjectId = (repo: string) => {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { initializeConversation } from "./initialize-conversation";
 import { steerQueuedFollowUp } from "./queued-steering";

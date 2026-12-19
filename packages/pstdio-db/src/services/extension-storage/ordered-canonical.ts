@@ -1,8 +1,8 @@
 import { and, inArray, type SQLWrapper, sql } from "drizzle-orm";
 import { alias, type PgInsertValue } from "drizzle-orm/pg-core";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedRecord } from "pstdio-sync/records";
-import type { Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedRecord } from "pst-sync/records";
+import type { Json } from "pst-sync-contracts";
 import { records } from "../../db/schemas.pg";
 import { noteCanonicalRecordWrite, type OrderedPublicationBaseline } from "./ordered-record-publication";
 import { confirmedRecordBase, stableRecordColumns } from "./ordered-record-row";

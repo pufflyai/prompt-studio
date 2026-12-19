@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedReceipt } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedReceipt } from "pst-sync/relay";
 import type { OperationReceipt } from "../../db/schemas/storage-ordered-records";
 import { storage_ordered_operations as operations } from "../../db/schemas.pg";
 import { operationReceipt } from "./ordered-receipt-values";

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
-import type { Json, StoragePredicate } from "pstdio-sync-contracts";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
+import type { Json, StoragePredicate } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

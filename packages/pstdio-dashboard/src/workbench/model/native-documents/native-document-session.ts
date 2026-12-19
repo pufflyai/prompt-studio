@@ -1,6 +1,6 @@
 import type { NativeDocumentJoined, NativeDocumentSnapshot, NativeDocumentsClient } from "@pstdio/sdk/client";
-import type { NativeParticipant } from "pstdio-api-contracts";
-import { createTextReplica } from "pstdio-sync/text";
+import type { NativeParticipant } from "pst-api-contracts";
+import { createTextReplica } from "pst-sync/text";
 import type * as Y from "yjs";
 import { registerNativeDocumentCloseGuard } from "./native-document-close-guard";
 import { createNativeDocumentPresence } from "./native-document-presence";

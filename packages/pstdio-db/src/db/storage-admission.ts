@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { StorageOwner } from "pstdio-sync";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { StorageOwner } from "pst-sync";
 
 // Admission reconstructs this set from retained migration inputs on every open.
 // It gates unavailable owners without querying historical tables during requests.

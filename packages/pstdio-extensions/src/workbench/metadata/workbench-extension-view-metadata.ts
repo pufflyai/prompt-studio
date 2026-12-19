@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata, WorkbenchExtensionViewBody } from "@pstdio/sdk/api";
 import type { CommandRef, PackageAssetDescriptor, ViewBody, WebviewContribution } from "@pstdio/sdk/extensions";
-import { normalizeKanbanViewDefaults, normalizeResourceListViewDefaults } from "pstdio-api-contracts";
+import { normalizeKanbanViewDefaults, normalizeResourceListViewDefaults } from "pst-api-contracts";
 import type { ExtensionRuntime } from "../../types/runtime";
 import {
   commandRef,

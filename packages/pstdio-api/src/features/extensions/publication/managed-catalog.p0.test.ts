@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import { createPublicationCatalog } from "./catalog-store";
 

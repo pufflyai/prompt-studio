@@ -1,4 +1,4 @@
-import type { ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionTerminalApi } from "pst-api-contracts/extension-kernel";
 import type { RouteDeps } from "../deps";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryDocumentStore } from "pstdio-sync";
+import { createMemoryDocumentStore } from "pst-sync";
 import { memoryPersonalIndexFixture } from "../personal-history/index.fixture";
 import { createSessionLogFiles } from "../personal-history/log-files";
 import { createPersonalHistoryStore } from "../personal-history/store";

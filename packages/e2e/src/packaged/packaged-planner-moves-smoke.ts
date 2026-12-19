@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
+import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
 
 export const expectPackagedPlannerMoves = async (input: {
   baseUrl: string;

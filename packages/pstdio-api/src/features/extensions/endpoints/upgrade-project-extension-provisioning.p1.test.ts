@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import type { AppBindings } from "../../../types";
 import { upgradeProjectExtensionHandler, upgradeProjectExtensionRoute } from "./upgrade-project-extension";
 

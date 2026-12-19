@@ -1,6 +1,6 @@
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay, createDocumentSync, type SubscribeDocument } from "pstdio-sync/relay";
+import type { DocumentStore, StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import { createDocumentRelay, createDocumentSync, type SubscribeDocument } from "pst-sync/relay";
 import { personalIndexLogName } from "../personal-history/index-projection-sync";
 import { historyReferenceName } from "../personal-history/references";
 import { documentProgress } from "./document-progress";

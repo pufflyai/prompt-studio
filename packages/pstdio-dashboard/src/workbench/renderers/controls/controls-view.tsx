@@ -9,7 +9,7 @@ import {
   type ParamValue,
   resolveParamEditorValues,
 } from "@pstdio/ui/param-editor";
-import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
+import { controlValueSchema, controlValuesSchema } from "pst-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {

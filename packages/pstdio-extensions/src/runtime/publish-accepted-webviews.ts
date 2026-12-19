@@ -1,6 +1,6 @@
 import { constants, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock } from "pst-paths";
 import {
   acceptedRevisionPath,
   type PreparedExtensionRevision,

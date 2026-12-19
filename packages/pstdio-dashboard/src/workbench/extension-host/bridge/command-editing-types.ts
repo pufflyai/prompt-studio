@@ -1,5 +1,5 @@
-import type { WebviewCommandsExecuteParams, WebviewEditingSessionParams } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewCommandsExecuteParams, WebviewEditingSessionParams } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore } from "../../model";
 
 export type EditingExecutor = (input: WebviewCommandsExecuteParams, signal?: AbortSignal) => Promise<unknown>;

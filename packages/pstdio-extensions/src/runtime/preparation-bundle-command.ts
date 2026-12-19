@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isProcessGroupAlive } from "pstdio-paths";
+import { isProcessGroupAlive } from "pst-paths";
 import type { SpawnOwnedCommand } from "./preparation-command";
 
 export interface BundleCommandInput {

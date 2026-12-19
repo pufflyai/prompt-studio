@@ -1,4 +1,4 @@
-import type { StorageRecordIndex, StorageRelatedSelection } from "pstdio-sync-contracts";
+import type { StorageRecordIndex, StorageRelatedSelection } from "pst-sync-contracts";
 import { queryField, validateQueryField } from "./record-query-field";
 
 const validateIdentity = (index: StorageRecordIndex) => {

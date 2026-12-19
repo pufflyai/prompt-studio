@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { resource_numbers } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";

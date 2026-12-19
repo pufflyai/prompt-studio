@@ -1,13 +1,13 @@
 import { commandRefId } from "@pstdio/sdk/extensions";
-import type { ResourceOpener, ResourceRef } from "pstdio-api-contracts";
+import type { ResourceOpener, ResourceRef } from "pst-api-contracts";
 import {
   isNavigationHref,
   isNavigationTarget,
   type NavigationTarget,
   qualifyNavigationTarget,
   resourceKey,
-} from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary, type ExtensionRuntime, isRuntimeNavigationTargetAvailable } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createReadBoundary, type ExtensionRuntime, isRuntimeNavigationTargetAvailable } from "pst-extensions";
 import { canonicalResource, ResourceReferenceError } from "../extensions/command-environment/resource-link-policy";
 import { resolveResourceRecords } from "../extensions/command-environment/resource-resolution";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import type { WorkspaceQuery } from "pstdio-api-contracts";
+import type { WorkspaceQuery } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { workspaces } from "../../db/schemas.pg";
 import { workspaceColumns } from "../legacy-resource-links";

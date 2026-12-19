@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { compareQueryValues, validateIndexes } from "pstdio-sync/records";
-import type { Json, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { compareQueryValues, validateIndexes } from "pst-sync/records";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { traceStorageQuery } from "./query-trace";
 import { retainDateFormatIndexes } from "./record-date-format";

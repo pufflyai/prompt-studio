@@ -187,7 +187,7 @@ test("receipt field order does not change its immutable logical identity", async
 test("an authenticated receipt page cannot supply another operation's decision or omit its identity binding", async () => {
   const f = fixture();
   const { createEncryptedManifestNodes } = await import("./ordered-receipt-index-blobs");
-  const { fingerprint, jsonSchema } = await import("pstdio-sync-contracts");
+  const { fingerprint, jsonSchema } = await import("pst-sync-contracts");
   const nodes = createEncryptedManifestNodes(space, f.blobs);
   const original = receipt("looked-up-save");
   const key = await fingerprint([
@@ -256,7 +256,7 @@ test("a backup without an admission resolves the first retained receipt without 
 test("a retained representative whose receipt page is unavailable cannot be silently replaced", async () => {
   const f = fixture();
   const { createEncryptedManifestNodes } = await import("./ordered-receipt-index-blobs");
-  const { fingerprint } = await import("pstdio-sync-contracts");
+  const { fingerprint } = await import("pst-sync-contracts");
   const original = receipt("representative", "old-order");
   const key = await fingerprint(["ordered-receipts", "identity", original.decision.operationId, null]);
   const nodes = createEncryptedManifestNodes(space, f.blobs);

@@ -1,7 +1,7 @@
 import type { ExtensionCommandRecord } from "@pstdio/sdk/api";
 import { CommandOutcomeError, type ResourceRef } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
-import { text } from "pstdio-extensions/workbench";
+import { defaultPageResourceCodec } from "pst-api-contracts/extension-kernel";
+import { text } from "pst-extensions/workbench";
 import { z } from "zod";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import { operationSubject, type WorkbenchOperations } from "../../model/registries/mutations/operations";

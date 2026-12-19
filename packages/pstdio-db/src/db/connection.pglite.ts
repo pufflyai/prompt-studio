@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
-import { normalizeEmbeddedFileName } from "pstdio-paths";
+import { normalizeEmbeddedFileName } from "pst-paths";
 import { pruneDocumentFiles } from "../services/extension-storage/document-file-retention";
 import { attachDocumentCollector, documentFilesFor } from "../services/extension-storage/document-files";
 import {

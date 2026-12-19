@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createExtensionProcessEnvironment, createInvocationScope, type InvocationScope } from "pstdio-extensions";
+import { createExtensionProcessEnvironment, createInvocationScope, type InvocationScope } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createProcessApi, credentialEnvironment } from "./extension-process-api";
 import { createProcessEnvironmentPermissions, type ProcessEnvironmentSource } from "./process-environment/permissions";

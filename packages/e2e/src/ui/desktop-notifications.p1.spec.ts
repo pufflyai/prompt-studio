@@ -1,4 +1,4 @@
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { fakeHarnessId } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";

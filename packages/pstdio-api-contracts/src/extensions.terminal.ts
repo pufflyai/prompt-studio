@@ -1,6 +1,6 @@
 import type { ResourceRef } from "./extension-kernel/types/resources";
 
-// Terminal session contracts shared between the host PTY supervisor (pstdio-api),
+// Terminal session contracts shared between the host PTY supervisor (pst-api),
 // the extension SDK surface (ctx.terminal), and the renderer-side terminal package.
 //
 // Shell resolution (documented here as the source of truth for the host supervisor):

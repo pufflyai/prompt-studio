@@ -1,5 +1,5 @@
 import { bigint, foreignKey, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { NativeTextTarget } from "pstdio-api-contracts";
+import type { NativeTextTarget } from "pst-api-contracts";
 import { owners } from "./owners";
 import { bytea } from "./types";
 

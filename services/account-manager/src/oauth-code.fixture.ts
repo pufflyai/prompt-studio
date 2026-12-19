@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import type { AccountSignInProvider } from "pstdio-sync-contracts";
+import type { AccountSignInProvider } from "pst-sync-contracts";
 
 export const fixtureMicrosoftTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
 export const fixtureMicrosoftClient = {

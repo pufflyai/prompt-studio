@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { recordQueryTextOrders } from "pstdio-sync/records";
-import type { StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import { recordQueryTextOrders } from "pst-sync/records";
+import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 
 type PredicateCache = Map<string, { column: string; value: SQL }>;
 const bindings = new WeakMap<

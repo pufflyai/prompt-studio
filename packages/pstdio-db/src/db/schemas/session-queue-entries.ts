@@ -1,5 +1,5 @@
 import { index, integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
-import type { SessionMessageSender } from "pstdio-api-contracts";
+import type { SessionMessageSender } from "pst-api-contracts";
 import { isoTimestamp } from "./iso-timestamp";
 import { sessions } from "./sessions";
 

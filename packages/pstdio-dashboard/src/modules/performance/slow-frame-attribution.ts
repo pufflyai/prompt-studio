@@ -1,5 +1,5 @@
-import { EXTENSION_WEBVIEW_PATH_PREFIX } from "pstdio-api-contracts/extension-host";
-import { PERFORMANCE_LIMITS, type SlowFrame } from "pstdio-api-contracts/performance-diagnostics";
+import { EXTENSION_WEBVIEW_PATH_PREFIX } from "pst-api-contracts/extension-host";
+import { PERFORMANCE_LIMITS, type SlowFrame } from "pst-api-contracts/performance-diagnostics";
 
 // The subset of PerformanceLongAnimationFrameTiming and PerformanceScriptTiming this
 // view reads. Long tasks share the timing fields but carry no scripts.

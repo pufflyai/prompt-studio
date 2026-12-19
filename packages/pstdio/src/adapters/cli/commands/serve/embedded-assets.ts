@@ -1,5 +1,5 @@
 import { extname } from "node:path";
-import { relativeEmbeddedFileName } from "pstdio-paths";
+import { relativeEmbeddedFileName } from "pst-paths";
 
 type EmbeddedFile = Blob & { name: string };
 

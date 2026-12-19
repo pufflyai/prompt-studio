@@ -1,6 +1,6 @@
-import type { AssetStore, StorageObserver, StorageOwner } from "pstdio-sync";
-import { createLegacyRecordStorage, moveCollection, scopeRecordStorage, storageRecordId } from "pstdio-sync/records";
-import type { Json, StorageTextDeclaration } from "pstdio-sync-contracts";
+import type { AssetStore, StorageObserver, StorageOwner } from "pst-sync";
+import { createLegacyRecordStorage, moveCollection, scopeRecordStorage, storageRecordId } from "pst-sync/records";
+import type { Json, StorageTextDeclaration } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { createArtifactFileProjectionsDBService } from "./artifact-file-projections";
 import { dataMigrationContext } from "./data-migration-context";

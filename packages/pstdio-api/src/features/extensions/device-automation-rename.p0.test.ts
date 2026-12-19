@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { normalizeExtensionSources } from "pstdio-extensions";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { normalizeExtensionSources } from "pst-extensions";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { ExtensionsRouteDeps } from "./deps";
 import {

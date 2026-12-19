@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { rm, truncate } from "node:fs/promises";
-import type { DeviceCommand } from "pstdio-api-contracts";
-import { DeviceCommandInputError } from "pstdio-sync/relay";
-import { deviceCommandInputLimit } from "pstdio-sync-contracts";
+import type { DeviceCommand } from "pst-api-contracts";
+import { DeviceCommandInputError } from "pst-sync/relay";
+import { deviceCommandInputLimit } from "pst-sync-contracts";
 import { uploadSessionAttachment } from "../../features/sessions/session-attachment-upload";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";

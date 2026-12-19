@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { accountSignInProviderSchema, deviceCommandSchema } from "pstdio-api-contracts";
-import { teamMembershipReadSchema, teamMembershipWriteSchema } from "pstdio-sync-contracts";
+import { accountSignInProviderSchema, deviceCommandSchema } from "pst-api-contracts";
+import { teamMembershipReadSchema, teamMembershipWriteSchema } from "pst-sync-contracts";
 import { managerOriginSchema } from "../../services/account/manager-client";
 import {
   AccountRequestError,

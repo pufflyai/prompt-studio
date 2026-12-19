@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { type ResourceRef, sessionBrowser } from "@pstdio/sdk/extensions";
-import { parsePageUrl } from "pstdio-api-contracts";
+import { parsePageUrl } from "pst-api-contracts";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { registerSessionProvider } from "@/modules/sessions/session-provider.fixture";
 import { createWorkspacesModule } from "@/modules/workspaces/module";

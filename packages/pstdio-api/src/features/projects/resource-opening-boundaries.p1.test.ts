@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { JsonObject } from "pstdio-api-contracts";
+import type { JsonObject } from "pst-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createResourcesApi } from "../extensions/command-environment/resources";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";

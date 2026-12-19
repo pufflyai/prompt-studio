@@ -35,7 +35,7 @@ const completeBrowserReport = (
   );
 const hasNativeCases = (run: PlannedRun) =>
   ["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner) ||
-  (run.runner === "integration" && ["pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(run.owner));
+  (run.runner === "integration" && ["pst-relay", "pst-relay-monitoring", "pst-psx"].includes(run.owner));
 export const collectRunEvidence = (
   root: string,
   directory: string,

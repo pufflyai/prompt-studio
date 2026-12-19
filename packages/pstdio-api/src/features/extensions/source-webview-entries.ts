@@ -1,5 +1,5 @@
-import type { PackageAssetDescriptor } from "pstdio-api-contracts/extension-kernel";
-import { contributionAliases, normalizeExtensionSources } from "pstdio-extensions";
+import type { PackageAssetDescriptor } from "pst-api-contracts/extension-kernel";
+import { contributionAliases, normalizeExtensionSources } from "pst-extensions";
 import type { CachedSource, LoadableExtensionSource } from "./project-extension-runtime-sources";
 
 // Asset requests need a declared entry, not a fresh mutable contribution registry for every chunk.

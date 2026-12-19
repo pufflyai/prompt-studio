@@ -13,8 +13,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createDb, createInstalledExtensionSourcesDBService } from "pst-db";
 import {
   acceptPreparedRevision,
   createPreparationScope,
@@ -24,8 +24,8 @@ import {
   readAcceptedRevision,
   stopExtensionPreparation,
   withBackgroundPreparation,
-} from "pstdio-extensions";
-import { readPublishedWebviewRevision, recordPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
+} from "pst-extensions";
+import { readPublishedWebviewRevision, recordPublishedWebviewRevision } from "pst-extensions/prepared-cache";
 import { reportWebviewBuildFailure, reportWebviewBuildSuccess } from "../../services/extension-reload";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { checkCandidateSource } from "./extension-candidate";
@@ -775,7 +775,7 @@ test.each([
   "webview",
 ])("a failed reload preserves the accepted revision after %s failure", async (failure) => {
   const { source } = fixture();
-  const { createDb, createInstalledExtensionSourcesDBService } = await import("pstdio-db");
+  const { createDb, createInstalledExtensionSourcesDBService } = await import("pst-db");
   const { reloadInstalledSourceBySourcePath } = await import("../../services/extension-reload");
   const first = await installExtensionSource({ source, skipInstall: true });
   await acceptPreparedRevision(first.targetPath, first.preparedRevision!);

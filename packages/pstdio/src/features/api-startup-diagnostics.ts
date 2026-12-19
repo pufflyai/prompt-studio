@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { redactSensitiveText } from "pstdio-logging";
+import { redactSensitiveText } from "pst-logging";
 
 const MAX_DIAGNOSTIC_BYTES = 8_192;
 

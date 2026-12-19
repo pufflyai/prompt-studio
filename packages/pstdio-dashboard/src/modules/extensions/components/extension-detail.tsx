@@ -2,7 +2,7 @@ import { Button, Flex, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { AlertMessage } from "@pstdio/ui";
 import { Blocks, SlidersHorizontal } from "lucide-react";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";

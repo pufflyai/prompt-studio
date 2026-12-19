@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { RelatedResourceQuery, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { RelatedResourceQuery, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { resourceLinkRows } from "./resource-link-rows";
 

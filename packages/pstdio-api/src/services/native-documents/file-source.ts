@@ -4,9 +4,9 @@ import {
   type NativeTextTarget,
   nativeFileContentSchema,
   resolveFileRendererPresentation,
-} from "pstdio-api-contracts";
-import { canonicalRuntimeId, createReadBoundary } from "pstdio-extensions";
-import { StorageRevisionChangedError } from "pstdio-sync";
+} from "pst-api-contracts";
+import { canonicalRuntimeId, createReadBoundary } from "pst-extensions";
+import { StorageRevisionChangedError } from "pst-sync";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { withNativeFileWrite } from "./file-write-context";

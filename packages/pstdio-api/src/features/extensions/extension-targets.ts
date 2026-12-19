@@ -6,8 +6,8 @@ import type {
   ProcessSpawnInput,
   WorkspaceProviderRef,
   WorkspaceTypeProvider,
-} from "pstdio-api-contracts/extension-kernel";
-import { createInvocationScope, processError } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createInvocationScope, processError } from "pst-extensions";
 import type { WorkspacesRouteDeps } from "../workspaces/deps";
 import {
   findWorkspaceProvider,

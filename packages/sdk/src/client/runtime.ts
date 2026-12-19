@@ -1,7 +1,7 @@
 import type { RequestFn } from "./request";
 
 export type RuntimeClient = {
-  ready: () => Promise<import("pstdio-api-contracts").RuntimeReadyResponse>;
+  ready: () => Promise<import("pst-api-contracts").RuntimeReadyResponse>;
   claimBrowserSession: (code: string) => Promise<{ secret: string }>;
   environment: () => Promise<EnvironmentIdentity>;
   resolveTarget: (target: EnvironmentTarget) => Promise<Workspace>;
@@ -17,5 +17,5 @@ export const createRuntimeClient = (request: RequestFn): RuntimeClient => ({
   createBrowserLogin: () => request<{ url: string }>("/runtime/browser-login", { method: "POST" }),
 });
 
-import type { EnvironmentIdentity, EnvironmentTarget } from "pstdio-api-contracts";
+import type { EnvironmentIdentity, EnvironmentTarget } from "pst-api-contracts";
 import type { Workspace } from "../resources";

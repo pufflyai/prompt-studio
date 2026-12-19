@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+import { createPreparationClient } from "pst-extensions/preparation-client";
 
 test("removes watched source bytes on the preparation worker without inspecting a partial tree", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "source-removal-")));

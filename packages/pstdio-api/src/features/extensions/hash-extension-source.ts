@@ -1,1 +1,1 @@
-export * from "pstdio-extensions/authoring";
+export * from "pst-extensions/authoring";

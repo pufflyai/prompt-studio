@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pstdio-db";
+import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pst-db";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createMemoryConnectionSecretStore } from "./connection-secret-store";
 import { createExtensionConnectionService, createExtensionConnectionsApi } from "./extension-connection-service";

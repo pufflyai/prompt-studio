@@ -1,5 +1,5 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import { queryChangeEnvelopeSchema } from "pstdio-api-contracts/extension-kernel";
+import { queryChangeEnvelopeSchema } from "pst-api-contracts/extension-kernel";
 import { canonicalRegistryId } from "../../shared/contributions/identity-aliases";
 import {
   type ContributionMetadata,

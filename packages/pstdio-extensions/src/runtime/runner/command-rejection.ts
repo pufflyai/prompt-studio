@@ -1,4 +1,4 @@
-import type { CommandFailureDetails, CommandReject } from "pstdio-api-contracts/extension-kernel";
+import type { CommandFailureDetails, CommandReject } from "pst-api-contracts/extension-kernel";
 
 const rejects = new WeakMap<object, CommandFailureDetails>();
 

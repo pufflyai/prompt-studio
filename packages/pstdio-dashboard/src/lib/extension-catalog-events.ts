@@ -1,6 +1,6 @@
 import { type QueryChangeEnvelope, viewDataEvents } from "@pstdio/sdk/extensions";
 import { hashKey } from "@tanstack/react-query";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { CollectionChange, RuntimeCollections, SyncedRow } from "./sync/collections";
 
 const projectScope = (row: SyncedRow) =>

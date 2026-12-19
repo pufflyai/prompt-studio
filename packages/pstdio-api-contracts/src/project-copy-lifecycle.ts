@@ -1,4 +1,4 @@
-import { identitySchema, projectDeletionStatusSchema, startProjectDeletionSchema } from "pstdio-sync-contracts";
+import { identitySchema, projectDeletionStatusSchema, startProjectDeletionSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 export const localCopyPresenceSchema = z.enum(["downloaded", "cloud-only", "removing", "downloading"]);

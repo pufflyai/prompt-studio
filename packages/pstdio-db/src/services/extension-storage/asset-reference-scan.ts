@@ -1,4 +1,4 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
+import { assetReferenceSchema } from "pst-api-contracts";
 
 export const collectReferences = (value: unknown, candidates: Set<string>, orderedChanges = false) => {
   const pending = [value];

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects, storage_personal_history } from "pstdio-db";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createDb, createExtensionStorageDBService, projects, storage_personal_history } from "pst-db";
+import { createSyncSpace } from "pst-sync/encryption";
 import { logRelayFixture } from "./log-transport.fixture";
 import { createPersonalHistoryStore } from "./store";
 

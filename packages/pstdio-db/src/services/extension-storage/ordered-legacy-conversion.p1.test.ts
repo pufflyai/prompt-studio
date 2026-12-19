@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { coreOwnerId } from "pstdio-sync/records";
+import { coreOwnerId } from "pst-sync/records";
 import { convertLegacyOwner as ensureOrderedOwner } from "../../db/legacy-record-conversion";
 import { readConversion } from "../../db/legacy-records/ordered-conversion-state";
 import { createResourceRecords } from "../../db/legacy-records/resource-records";

@@ -1,5 +1,5 @@
 import { type Browser, expect } from "@playwright/test";
-import type { PendingQueuedFollowUpsResponse, Session, SessionAttachment } from "pstdio-api-contracts";
+import type { PendingQueuedFollowUpsResponse, Session, SessionAttachment } from "pst-api-contracts";
 import { isSessionChatAction } from "../helpers/session-chat-actions";
 import { logQueuedPhase } from "./packaged-queued-fixture";
 

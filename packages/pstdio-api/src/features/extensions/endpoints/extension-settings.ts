@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { listExtensionSettingsResponseSchema, updateExtensionSettingRequestSchema } from "pstdio-api-contracts";
-import { type ExtensionRuntime, toSettingDefinitionRecord } from "pstdio-extensions";
+import { listExtensionSettingsResponseSchema, updateExtensionSettingRequestSchema } from "pst-api-contracts";
+import { type ExtensionRuntime, toSettingDefinitionRecord } from "pst-extensions";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { ExtensionSettingError, type ExtensionSettingsContext } from "../extension-settings-service";

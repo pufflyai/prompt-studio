@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { sessionConversationSourcesSchema } from "pstdio-api-contracts";
+import { sessionConversationSourcesSchema } from "pst-api-contracts";
 import type { AppBindings } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";

@@ -1,7 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget as ExtensionNavigationTarget } from "@pstdio/sdk/extensions";
 import { commandRefId } from "@pstdio/sdk/extensions";
-import type { ExtensionKeybindingRecord } from "pstdio-api-contracts";
+import type { ExtensionKeybindingRecord } from "pst-api-contracts";
 import type { WorkbenchModuleContext } from "../../model";
 import { toWorkbenchNavigationTarget } from "./extension-navigation-target";
 

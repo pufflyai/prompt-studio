@@ -14,7 +14,7 @@ import {
   type StorageRelatedSelection,
   storageLimits,
   validateStorageExpression,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { validateDependencyOrder } from "./record-dependency-order";
 import { queryField, typedFieldValue } from "./record-query-field";
 import { compareQueryStrings as compareStrings } from "./record-query-string-order";

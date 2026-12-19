@@ -1,4 +1,4 @@
-import type { StateInfo, StorageLogRead, StoredUpdate } from "pstdio-sync-contracts";
+import type { StateInfo, StorageLogRead, StoredUpdate } from "pst-sync-contracts";
 import type { DocumentRelay } from "../relay";
 import { decodeLogCursor, logBatchEnd } from "./log-cursor";
 import { createLogPageIndex } from "./log-page-index";

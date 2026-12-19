@@ -1,4 +1,4 @@
-import type { createWorkspaceSessionsDBService } from "pstdio-db";
+import type { createWorkspaceSessionsDBService } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createWorkspaceMaintenance } from "./workspace-maintenance";
 

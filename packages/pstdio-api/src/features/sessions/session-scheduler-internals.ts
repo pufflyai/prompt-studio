@@ -4,7 +4,7 @@ import type {
   QuestionResponse,
   SessionAttachmentRef,
   SessionMessageSender,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { logStartupFailure } from "./session-startup-failure";
 import type { ActiveSession } from "./session-store";

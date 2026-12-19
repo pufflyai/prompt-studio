@@ -1,6 +1,6 @@
-import type { ExtensionConnectionsApi } from "pstdio-api-contracts/extension-kernel";
-import type { HarnessContextFactory } from "pstdio-api-runtime-host";
-import { createInvocationScope, markHostContext, processError } from "pstdio-extensions";
+import type { ExtensionConnectionsApi } from "pst-api-contracts/extension-kernel";
+import type { HarnessContextFactory } from "pst-api-runtime-host";
+import { createInvocationScope, markHostContext, processError } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import {
   createProcessApi,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { createFilesStorageService } from "pstdio-storage";
+import { createFilesStorageService } from "pst-storage";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveSessionAttachments } from "./session-attachments";
 

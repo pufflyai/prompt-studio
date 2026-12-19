@@ -3,7 +3,7 @@ import {
   activityPageSchema,
   listSessionActivityInputSchema,
   listSessionActivityResponseSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { listActivityEvents } from "../../activity/activity-events";
 import type { SessionsRouteDeps } from "../deps";

@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { harnessCommandStateSchema } from "pstdio-api-contracts";
+import { harnessCommandStateSchema } from "pst-api-contracts";
 
 export const harnessCommandDiscoverySchema = harnessCommandStateSchema.extend({
   harnessId: z.string(),

@@ -4,7 +4,7 @@ import {
   type HarnessAuthenticationQuestion,
   type HarnessAuthenticationServerMessage,
   harnessAuthenticationClientMessageSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RouteDeps } from "../deps";
 
 export const createHarnessAuthenticationWebSocketEvents = (deps: Pick<RouteDeps, "harnessRegistry">): WSEvents => {

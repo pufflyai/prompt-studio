@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { JsonPatch, SessionMessage } from "pstdio-api-contracts";
+import type { JsonPatch, SessionMessage } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStream } from "../../../test-utils/session-stream";
 import { inertSessionChannelHooks } from "../session-store.test-utils";

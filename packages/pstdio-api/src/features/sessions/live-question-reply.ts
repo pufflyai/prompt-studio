@@ -1,4 +1,4 @@
-import type { QuestionResponse } from "pstdio-api-contracts";
+import type { QuestionResponse } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHistory } from "./session-history";
 import type { ActiveSession } from "./session-store";

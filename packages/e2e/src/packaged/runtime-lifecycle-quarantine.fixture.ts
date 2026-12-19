@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
-import { ownedDescendants, signalDescendants } from "pstdio-scripts/owned-process-tree";
+import { ownedDescendants, signalDescendants } from "pst-scripts/owned-process-tree";
 
 const isolatedLane =
   process.env.E2E_TEST_LANE === "quarantine" && process.platform === "darwin" && process.arch === "arm64";

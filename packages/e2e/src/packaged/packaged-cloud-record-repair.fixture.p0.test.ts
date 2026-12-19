@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pstdio-db";
-import { createSyncSpace, openState, openSummary, sealBlob, sealState } from "pstdio-sync/encryption";
-import { createDocumentRelay, createRecordStreamSync, encodeRecordFrame, type SyncFailure } from "pstdio-sync/relay";
+import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pst-db";
+import { createSyncSpace, openState, openSummary, sealBlob, sealState } from "pst-sync/encryption";
+import { createDocumentRelay, createRecordStreamSync, encodeRecordFrame, type SyncFailure } from "pst-sync/relay";
 import { createPackagedSyncPeer, packagedProjectKey } from "./packaged-sync-relay.fixture";
 
 // This is the production record-stream adapter, distinct from the Yjs text-document sync tests.

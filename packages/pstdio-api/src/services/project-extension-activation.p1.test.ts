@@ -10,7 +10,7 @@ import {
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { getFullState } from "../features/sync/get-full-state";
 import { createExtensionService } from "./extension-service";

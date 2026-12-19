@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
-import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import runtimeScript from "pst-extensions/bridge/webview-runtime.bundle.js?raw";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 import { useEffect, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { getBridgeWebviewHostEventPublisher, renderBridgeWebviewFrame } from "../../../public/extensions";

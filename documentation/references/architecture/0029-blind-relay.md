@@ -66,7 +66,7 @@ Clients seal every payload with keys from the account manager before it leaves t
 R12). The relay never holds keys. [ADR 0085](../../adrs/0085-encrypt-sync-data-with-account-manager-keys.md)
 records the key model and its known limit.
 
-- `fetchSyncSpaces` (`pstdio-sync/relay`) reads the project key and the user's private-data key
+- `fetchSyncSpaces` (`pst-sync/relay`) reads the project key and the user's private-data key
   from `GET /v1/workbenches/:id/keys` with the device credential. It returns one sync space each.
   The document transport calls it on every synchronization pass, including after access renewal,
   so remaining devices pick up a rotation.

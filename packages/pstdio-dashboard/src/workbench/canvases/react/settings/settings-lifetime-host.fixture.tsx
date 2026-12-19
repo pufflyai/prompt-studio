@@ -1,4 +1,4 @@
-import type { PerformanceDiagnosticsAdapter } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceDiagnosticsAdapter } from "pst-api-contracts/performance-diagnostics";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { getBridgeWebviewHostEventPublisher, renderBridgeWebviewFrame } from "../../../public/extensions";

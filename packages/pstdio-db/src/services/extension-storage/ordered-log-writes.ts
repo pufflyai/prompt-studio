@@ -1,6 +1,6 @@
 import { and, inArray } from "drizzle-orm";
 import type { PgInsertValue } from "drizzle-orm/pg-core";
-import { canonicalJson, fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
 import { storage_log_entries as entries } from "../../db/schemas.pg";
 import {
   decodeLogPayload,

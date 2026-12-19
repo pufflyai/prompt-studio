@@ -1,4 +1,4 @@
-import { canonicalJson, fingerprint, type Json } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, type Json } from "pst-sync-contracts";
 import { jsonPointer, parseJsonPointer } from "./ordered-json";
 import {
   type OrderedEdit,

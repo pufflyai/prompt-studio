@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 export const integrateNativeRoom = async (

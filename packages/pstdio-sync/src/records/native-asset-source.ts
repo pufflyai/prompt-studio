@@ -1,4 +1,4 @@
-import { type Asset, canonicalJson } from "pstdio-sync-contracts";
+import { type Asset, canonicalJson } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { decodeBytes, NativeSourceRecoveryError } from "../shared";
 import { assertCompatibleTextImports, initialTextDocumentState, readTextDocumentSeed } from "../text";

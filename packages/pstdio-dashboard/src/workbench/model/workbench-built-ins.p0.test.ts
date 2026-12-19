@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findReservedKeybindingConflict } from "pstdio-extensions";
+import { findReservedKeybindingConflict } from "pst-extensions";
 import { createWebviewKeyboardShortcuts } from "../shell/keybindings/webview-keyboard-shortcuts";
 import { getNavigationTargetKey } from "./registries/navigation/navigation-target-key";
 import { createWorkbench } from "./workbench-core";

@@ -1,4 +1,4 @@
-import type { SessionMessageSender, SessionMessageSource, WorkbenchOrigin } from "pstdio-api-contracts";
+import type { SessionMessageSender, SessionMessageSource, WorkbenchOrigin } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 
 // Sender labels are copied into durable queue rows; keep the display scalar small.

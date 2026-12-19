@@ -10,16 +10,16 @@ using `storage.records`, the deprecated KV and collection methods, and the file 
 
 | Package | Responsibility |
 | --- | --- |
-| `pstdio-sync` | Record and text engines, transient presence, encryption and relay transport, separated by module APIs. |
-| `pstdio-db` | Durable document state, atomic current-record projections, query indexes, incremental updates, local retry identities, migration versions. |
-| `pstdio-api` | Public storage adapters, verified assets, file projection and notifications after local commits. |
+| `pst-sync` | Record and text engines, transient presence, encryption and relay transport, separated by module APIs. |
+| `pst-db` | Durable document state, atomic current-record projections, query indexes, incremental updates, local retry identities, migration versions. |
+| `pst-api` | Public storage adapters, verified assets, file projection and notifications after local commits. |
 | `@pstdio/sdk/testing` | The same document engine with an in-memory store. |
 | Extensions | Domain data and validation, without merge rules or relay code. |
 
 The [blind relay](0029-blind-relay.md) stores encrypted payloads. Clients seal them with
 the functions in `packages/pstdio-sync/src/encryption/` and keys from the account manager
 ([ADR 0085](../../adrs/0085-encrypt-sync-data-with-account-manager-keys.md)). Document
-transport and latest-state uploads run in `pstdio-sync/src/relay/`. The runtime starts
+transport and latest-state uploads run in `pst-sync/src/relay/`. The runtime starts
 encrypted document sync for each enabled extension. Local reads and saves do not wait
 for the relay.
 
@@ -30,13 +30,13 @@ operation instead of a root barrel that exposes every implementation.
 
 | Entry point | Owns | May depend on |
 | --- | --- | --- |
-| `pstdio-sync` | Shared storage ports, document history and byte utilities | Synchronization contracts and Yjs |
-| `pstdio-sync/text` | Plain shared text, initial histories, adoption, file diffs and browser replicas | Shared ports |
-| `pstdio-sync/records` | Structured values, resource lifetimes, record queries and record-to-text bindings | Shared ports and text |
-| `pstdio-sync/presence` | Transient, connection-owned participant values and leases | Shared owner identity |
-| `pstdio-sync/encryption` | Sealing, opening and sync-space keys | Shared byte utilities |
-| `pstdio-sync/relay` | Encrypted document and record-stream transport, authenticated manifest-node primitives | Shared ports, records, text and encryption |
-| `pstdio-sync/logs` | Immutable append-only entries, bounded cursor pages, retention and lazy encrypted transport | Shared ports, records, encryption and relay |
+| `pst-sync` | Shared storage ports, document history and byte utilities | Synchronization contracts and Yjs |
+| `pst-sync/text` | Plain shared text, initial histories, adoption, file diffs and browser replicas | Shared ports |
+| `pst-sync/records` | Structured values, resource lifetimes, record queries and record-to-text bindings | Shared ports and text |
+| `pst-sync/presence` | Transient, connection-owned participant values and leases | Shared owner identity |
+| `pst-sync/encryption` | Sealing, opening and sync-space keys | Shared byte utilities |
+| `pst-sync/relay` | Encrypted document and record-stream transport, authenticated manifest-node primitives | Shared ports, records, text and encryption |
+| `pst-sync/logs` | Immutable append-only entries, bounded cursor pages, retention and lazy encrypted transport | Shared ports, records, encryption and relay |
 
 The text engine has no Markdown, Monaco, React, HTTP or database dependency. Its
 replica owns received history and pending local frames. Workbench sessions supply
@@ -60,9 +60,9 @@ form uses record operations for structured fields and a bound text document for 
 body. Two editors of the same field must use that same authority. Raw JSON source
 editing does not automatically provide structured JSON merging or syntax validation.
 
-Database adapters and indexed projections stay in `pstdio-db`. Source authorization,
-HTTP endpoints and physical file saves stay in `pstdio-api`. Extension declarations
-stay in the public SDK. UI components remain outside `pstdio-sync`.
+Database adapters and indexed projections stay in `pst-db`. Source authorization,
+HTTP endpoints and physical file saves stay in `pst-api`. Extension declarations
+stay in the public SDK. UI components remain outside `pst-sync`.
 
 `verify-boundaries.ts` checks this module dependency graph. Production imports across
 modules must use their entry points. Text and presence cannot import record, relay,
@@ -264,7 +264,7 @@ restored from another device's project folder.
 
 Each extension owner syncs its records through one relay document, named
 `[extensionId, "record-stream"]` before hashing. The transport lives in
-`pstdio-sync/src/relay/record-stream.ts`; `pstdio-db` implements its store in
+`pst-sync/src/relay/record-stream.ts`; `pst-db` implements its store in
 `record-stream-store.ts`.
 
 | Part | Rule |

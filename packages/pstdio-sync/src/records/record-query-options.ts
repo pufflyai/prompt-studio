@@ -4,13 +4,13 @@ import type {
   StoragePredicate,
   StorageRecordIndex,
   StorageRecordQuery,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import {
   storageExpressionInfo,
   validateStorageExpression,
   validateStorageExpressionResult,
   validateViewDateFormat,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { compareQueryValues } from "./record-query";
 import { queryField, validateQueryField } from "./record-query-field";
 import { withRecordQueryTextOrder } from "./record-query-text-order";

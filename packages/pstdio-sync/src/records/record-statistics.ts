@@ -4,7 +4,7 @@ import {
   type StorageAggregateQuery,
   type StorageRecordIndex,
   type StorageStatisticResult,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { histogramBucket, histogramResult } from "./record-histogram";
 import { compareQueryValues } from "./record-query";
 import { queryField } from "./record-query-field";

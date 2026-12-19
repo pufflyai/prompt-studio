@@ -1,4 +1,4 @@
-import { canonicalRuntimeId } from "pstdio-extensions";
+import { canonicalRuntimeId } from "pst-extensions";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import { findEnabledSource } from "../command-environment/types";

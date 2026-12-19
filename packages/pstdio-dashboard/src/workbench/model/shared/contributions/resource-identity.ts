@@ -1,5 +1,5 @@
 import type { ResourceConstraint, ResourceRef } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId, historicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import { resourceMatchesConstraint } from "./reference-id";
 
 export const canonicalResourceRef = (resource: ResourceRef): ResourceRef =>

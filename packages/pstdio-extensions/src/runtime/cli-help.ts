@@ -20,7 +20,7 @@ const ensureChild = (parent: CliHelpNode, segment: string, pathKeyParts: string[
 
 /**
  * Build a tree of CLI commands grouped by extension package name. Pure read of the
- * runtime registry. Useful for rendering `pstdio --help` or a dashboard CLI explorer.
+ * runtime registry. Useful for rendering `pst --help` or a dashboard CLI explorer.
  */
 export const buildCliHelpTree = (runtime: Pick<ExtensionRuntime, "cli">): CliHelpNode[] => {
   const roots = new Map<string, CliHelpNode>();

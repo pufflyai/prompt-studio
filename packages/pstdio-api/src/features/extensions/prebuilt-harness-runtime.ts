@@ -1,6 +1,6 @@
 import { access, copyFile, mkdtemp, rm, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { PreparedExtensionRevision } from "pstdio-extensions";
+import type { PreparedExtensionRevision } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { installedDependencyHash } from "./hash-extension-dependency-inputs";
 import { installDependencies, shouldInstallDependencies } from "./install-extension-dependencies";

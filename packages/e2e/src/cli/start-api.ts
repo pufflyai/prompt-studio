@@ -63,6 +63,7 @@ export const startApi = async (options: StartApiOptions = {}) => {
       ...process.env,
       PORT: String(port),
       PSTDIO_DB_PATH: ":memory:",
+      PSTDIO_STORAGE_PATH: storagePath,
       PSTDIO_DEFAULT_EXTENSIONS: PSTDIO_E2E_DEFAULT_EXTENSIONS,
       PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
       PSTDIO_EVENT_BUS_BUFFER_SIZE:

@@ -1,5 +1,5 @@
 import { describe, expect, jest, mock, test } from "bun:test";
-import type { HarnessExit, TimeoutStrategy } from "pstdio-api-contracts";
+import type { HarnessExit, TimeoutStrategy } from "pst-api-contracts";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createTrackedSessionStore } from "./session-store.test-utils";
 import { resumeAgentSession, spawnAgentSession } from "./spawn-agent";

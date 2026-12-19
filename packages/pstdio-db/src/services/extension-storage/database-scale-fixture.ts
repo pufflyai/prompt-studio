@@ -8,8 +8,8 @@ import {
   orderedProjection,
   projectOrderedOperation,
   verifyOrderedOperation,
-} from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import { createRow, owners, scaleStorageIndexes, seedOwner, type Workload, workload } from "storage-scale-fixture";
 import { createDb, type DbClient } from "../../db/connection.pglite";
 import { projects, owners as recordOwners, storage_ordered_operations } from "../../db/schemas.pg";

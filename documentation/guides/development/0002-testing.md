@@ -46,7 +46,7 @@ bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra
 ```bash
 bun run test -- --file packages/pstdio-dashboard/src/workbench.p0.test.ts
 bun run --cwd packages/pstdio-dashboard test -- src/workbench.p0.test.ts
-bun run test -- --scope pstdio-api --priority p1
+bun run test -- --scope pst-api --priority p1
 bun run test -- --stage merge_queue --base origin/main --list
 bun run test -- --file packages/e2e/src/ui/startup.p1.spec.ts
 ```
@@ -231,7 +231,7 @@ bun test:p0
 bun test:p1
 bun test:p2
 bun test:p3
-bun test:p0 --scope pstdio-paths
+bun test:p0 --scope pst-paths
 bun test:p1 --runner component
 bun test:p2 --list
 ```
@@ -247,7 +247,7 @@ See [CI stages](0015-ci-stages.md) for when each priority runs.
 `bun run knip` reports unused files, exports, and dependencies across the workspace. CI runs it in the `static_checks` job, so a pull request fails when it leaves dead code or an unused dependency behind. Configure it in `knip.jsonc`:
 
 - Add an entry point when code is loaded by path instead of imported. Examples are webview entries passed to `packageAsset()`, fixtures that tests spawn, and files named in build configs.
-- Add an `ignoreDependencies` entry only when a dependency is used where knip cannot see it, and write a comment that names the user. For example, the workbench build inlines `pstdio-extensions` and `pstdio-api-contracts`, so its `dist` imports their `rimless` and `zod` dependencies.
+- Add an `ignoreDependencies` entry only when a dependency is used where knip cannot see it, and write a comment that names the user. For example, the workbench build inlines `pst-extensions` and `pst-api-contracts`, so its `dist` imports their `rimless` and `zod` dependencies.
 
 ## Coverage
 
@@ -315,7 +315,7 @@ Package verification provisions Chromium through the compiled CLI before startin
 Packaged tests need a compiled binary that contains the dashboard. `buildBinary` in the tests compiles `dist/pstdio` but does not build the dashboard, so build it first. Without it, `GET /` returns 404 and browser sign-in waits until its timeout. To prove a clean environment, use a new browser folder and home:
 
 ```bash
-bun run build -- --scope pstdio-dashboard --include-dependencies
+bun run build -- --scope pst-dashboard --include-dependencies
 bun run --cwd scripts build:host
 export PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" PSTDIO_HOME="$(mktemp -d)" E2E_PACKAGED_BINARY_PATH="$PWD/dist/pstdio"
 dist/pstdio extensions install-browser

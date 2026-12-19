@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-const packageArtifactScopes = ["pstdio-dashboard", "pstdio-api"];
+const packageArtifactScopes = ["pst-dashboard", "pst-api"];
 
 export const createPackageArtifactBuildArgs = () => [
   "run",

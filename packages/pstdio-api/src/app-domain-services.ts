@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { resourceEvents, viewDataEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
-import { createAssetBytesStorage, createFilesStorageService } from "pstdio-storage";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import { resourceEvents, viewDataEvents, workspaceEvents } from "pst-api-contracts/extension-kernel";
+import { createAssetBytesStorage, createFilesStorageService } from "pst-storage";
 import type { createAppDatabaseServices } from "./app-database";
 import type { RouteDeps } from "./features/deps";
 import { validateLegacyAnchors } from "./features/extensions/command-environment/resource-link-policy";

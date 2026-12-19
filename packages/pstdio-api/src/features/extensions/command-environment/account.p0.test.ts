@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { accountEvents } from "pstdio-api-contracts/extension-kernel";
+import { accountEvents } from "pst-api-contracts/extension-kernel";
 import { accountUnavailableMessage, createNativeAccount } from "../../../services/account/native-account";
 import { createNativeStore } from "../../../services/account/native-store";
 import { createProjectSyncEvents } from "../../../services/account/project-sync-events";

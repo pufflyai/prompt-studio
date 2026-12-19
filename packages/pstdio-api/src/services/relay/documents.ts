@@ -1,4 +1,4 @@
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveServerMessage } from "pst-sync-contracts";
 import { type ExtensionDocumentSyncInput, initializeDocumentPass } from "./document-pass";
 import { documentProgress } from "./document-progress";
 import { fetchNativeSyncSpaces } from "./native-relay-access";

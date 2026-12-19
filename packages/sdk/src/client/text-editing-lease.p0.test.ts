@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import type { RequestFn } from "./request";
 import type { ClientStreamSubscription, SessionStreamListener } from "./session-stream";
 import { readSseStream } from "./sse";

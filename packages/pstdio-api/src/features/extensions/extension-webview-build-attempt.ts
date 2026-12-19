@@ -1,8 +1,8 @@
 import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { inspectExtensionLoadKey } from "pstdio-extensions";
-import { readPublishedWebview, recordPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
+import { inspectExtensionLoadKey } from "pst-extensions";
+import { readPublishedWebview, recordPublishedWebviewRevision } from "pst-extensions/prepared-cache";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import { signatureFor } from "./extension-webview-build-backoff";

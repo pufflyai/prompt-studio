@@ -10,9 +10,9 @@ import {
   nativeCloudProjectCatalogSchema,
   removeLocalProjectInputSchema,
   removeLocalProjectResultSchema,
-} from "pstdio-api-contracts";
-import { expandHomePath } from "pstdio-paths";
-import { identitySchema } from "pstdio-sync-contracts";
+} from "pst-api-contracts";
+import { expandHomePath } from "pst-paths";
+import { identitySchema } from "pst-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import { LocalRemovalPending } from "../../services/account/local-project-removal";
 import type { createNativeAccount } from "../../services/account/native-account";

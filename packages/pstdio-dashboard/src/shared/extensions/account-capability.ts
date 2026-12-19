@@ -1,5 +1,5 @@
 import type { PstdioClient } from "@pstdio/sdk/client";
-import type { ExtensionAccountApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionAccountApi } from "pst-api-contracts/extension-kernel";
 import i18n from "@/i18n";
 import { getApiClient } from "@/lib/api";
 

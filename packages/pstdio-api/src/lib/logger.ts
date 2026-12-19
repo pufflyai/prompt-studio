@@ -1,4 +1,4 @@
-import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
+import { createLogger, resolveDefaultLogPath } from "pst-logging";
 
 const rootLoggers = new Map<string, ReturnType<typeof createLogger>>();
 

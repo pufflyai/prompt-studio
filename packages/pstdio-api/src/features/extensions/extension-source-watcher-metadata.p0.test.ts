@@ -8,7 +8,7 @@ import {
   createPreparationScope,
   stopExtensionPreparation,
   subscribePreparationEvents,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";

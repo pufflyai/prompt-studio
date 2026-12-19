@@ -1,4 +1,4 @@
-import type { OrderedDecision } from "pstdio-sync/records";
+import type { OrderedDecision } from "pst-sync/records";
 import type { OperationReceipts } from "../../db/schemas/storage-ordered-records";
 
 export const operationReceipt = (receipts: OperationReceipts, epoch: string) =>

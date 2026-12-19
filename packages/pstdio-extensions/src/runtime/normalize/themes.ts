@@ -1,5 +1,5 @@
 import type { ThemeContribution } from "@pstdio/sdk/extensions";
-import { parseVsCodeColorTheme } from "pstdio-theme";
+import { parseVsCodeColorTheme } from "pst-theme";
 import type { NormalizedExtension, RuntimeThemeRecord } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import { type Accumulator, isRecord, type RegistryIndex } from "./accumulator";

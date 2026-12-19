@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, ne, or, type SQL, sql } from "drizzle-orm";
-import type { SetNotificationStatusInput } from "pstdio-api-contracts";
+import type { SetNotificationStatusInput } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { notifications } from "../../db/schemas.pg";
 

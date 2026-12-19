@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstHome } from "pst-paths";
 import type { RouteDeps } from "../features/deps";
 import { reconcileProviderWorkspaces } from "../features/workspaces/workspace-provider-reconciliation";
 import { ProjectNotFoundError } from "../services/extension-service";
@@ -19,7 +19,7 @@ export const adoptExtractedDefaultTools = async (
     if (
       !source ||
       source.extension_id !== `pstdio.${name}` ||
-      resolve(source.source_path) !== join(resolvePstdioHome(), "extensions", name)
+      resolve(source.source_path) !== join(resolvePstHome(), "extensions", name)
     )
       continue;
     for (const projectId of projectIds) {

@@ -1,7 +1,7 @@
 import { watch, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { workerData } from "node:worker_threads";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock } from "pst-paths";
 import { runPreparationCommand, withPreparationBuildCommand } from "./preparation-command";
 import { type PreparationHandler, publishPreparationEvent, startPreparationWorker } from "./preparation-server";
 

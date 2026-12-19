@@ -1,4 +1,4 @@
-import { normalizeMessageResults } from "pstdio-api-contracts";
+import { normalizeMessageResults } from "pst-api-contracts";
 import type { SessionLogFiles } from "./log-files";
 import { sessionLogVersion } from "./log-publication";
 import type { PersonalHistoryStore } from "./store";

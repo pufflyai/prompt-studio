@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { exportExtension } from "pstdio-extensions/distribution";
+import { exportExtension } from "pst-extensions/distribution";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 

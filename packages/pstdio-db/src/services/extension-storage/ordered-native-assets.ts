@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { observeJson, readOrderedObservation } from "pstdio-sync/records";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { observeJson, readOrderedObservation } from "pst-sync/records";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import type { NativeProjectedRecord } from "./native-record-projection";
 import { readNativeTextIn } from "./native-record-projection";
 import type { OrderedTransaction } from "./ordered-sql";

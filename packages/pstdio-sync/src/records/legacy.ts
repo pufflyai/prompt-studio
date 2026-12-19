@@ -1,4 +1,4 @@
-import type { Json, StorageRecord } from "pstdio-sync-contracts";
+import type { Json, StorageRecord } from "pst-sync-contracts";
 import { createLegacyCollection, legacyJson } from "./legacy-collection";
 import { legacyNamespaceStorage } from "./namespaces";
 import type { GroupCommit } from "./types";

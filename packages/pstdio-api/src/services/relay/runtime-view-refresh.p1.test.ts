@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace } from "pst-sync/encryption";
 import * as mountWatcher from "../../features/extensions/artifact-mount-watch/mount-watcher";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import { loadExtensionSource } from "../../features/extensions/extension-runtime";

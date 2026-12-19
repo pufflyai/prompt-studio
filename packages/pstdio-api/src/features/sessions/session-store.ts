@@ -6,8 +6,8 @@ import type {
   JsonPatch,
   QuestionService,
   SessionMessage,
-} from "pstdio-api-contracts";
-import { createApprovalService, createEventStore, createQuestionService } from "pstdio-api-runtime-host";
+} from "pst-api-contracts";
+import { createApprovalService, createEventStore, createQuestionService } from "pst-api-runtime-host";
 import { createSessionConversation, type SessionConversation } from "./session-conversation";
 import { latestReply, sameReply } from "./session-messages";
 
@@ -24,7 +24,7 @@ export type ActiveSession = {
   invocationRequestId?: string;
   invocationSteeringCount: number;
   invocationLease?: { revoke(): void; interruptCalls(): void };
-  workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
+  workbenchOrigin?: import("pst-api-contracts").WorkbenchOrigin;
   eventStore: ReturnType<typeof createEventStore>;
   approvalService: ReturnType<typeof createApprovalService>;
   questionService: QuestionService;

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
-import { nativeFieldValue } from "pstdio-sync/records";
+import { type StorageOwner, StorageRevisionChangedError } from "pst-sync";
+import { nativeFieldValue } from "pst-sync/records";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { NativeDocumentSourceError } from "./source-error";
 

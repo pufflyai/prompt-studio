@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { ExtensionCatalog } from "../features/extensions/extension-catalog";
 import { mergedReleaseBase } from "../features/extensions/extension-upgrade-baseline";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";

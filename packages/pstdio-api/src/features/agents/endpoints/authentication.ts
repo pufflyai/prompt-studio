@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { harnessAuthenticationSchema } from "pstdio-api-contracts";
+import { harnessAuthenticationSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { AgentsRouteDeps } from "../deps";
 import { agentProjectQuerySchema } from "../dto";

@@ -1,5 +1,5 @@
 import type { RendererEventReference } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { z } from "zod";
 import { refreshEventIds } from "../../workbench/metadata/workbench-extension-metadata-normalizers";
 import { createDiagnostic } from "../diagnostics";

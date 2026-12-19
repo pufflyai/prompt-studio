@@ -1,6 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, Next } from "hono";
-import { errorDetails, redactSensitiveText } from "pstdio-logging";
+import { errorDetails, redactSensitiveText } from "pst-logging";
 import { registerClientErrors } from "./client-errors";
 import { createAccountRoutes } from "./features/account/routes";
 import { createResourceActivityRoutes } from "./features/activity/resource-activity-routes";

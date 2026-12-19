@@ -67,7 +67,7 @@ for (const flags of [[], ["--json"], ["--stream"]]) {
 
 test("canonical namespace help lists concise commands and labels deprecated aliases in detail", () => {
   const table = buildExtensionCommandTable([command]);
-  expect(renderNamespaceHelp("pstdio.notes", table)).toContain("pstdio pstdio.notes create");
+  expect(renderNamespaceHelp("pstdio.notes", table)).toContain("pst pstdio.notes create");
   expect(renderNamespaceHelp("pstdio.notes", table)).not.toContain("pstdio.notes notes create");
   expect(renderCommandHelp(command)).toContain("deprecated");
 });

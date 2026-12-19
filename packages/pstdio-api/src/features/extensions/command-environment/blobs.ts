@@ -1,4 +1,4 @@
-import type { CommandRunnerEnvironment } from "pstdio-extensions";
+import type { CommandRunnerEnvironment } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 type ExtensionFileRow = NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["extensionFileService"]["getOwnedFile"]>>>;

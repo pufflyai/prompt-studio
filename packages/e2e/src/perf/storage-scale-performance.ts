@@ -2,13 +2,13 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { startNativePerformanceCapture } from "pstdio/performance";
 import {
   createPerformanceRecording,
   readPerformanceRecordings,
   restoreRecordedCapture,
   summarizePerformanceEvidence,
-} from "pstdio-diagnostics";
+} from "pst-diagnostics";
+import { startNativePerformanceCapture } from "pstdio/performance";
 import { PACKAGED_BINARY_PATH } from "../packaged/packaged-helpers";
 import type { PackagedRuntimeObservation } from "../packaged/packaged-serve-helpers";
 import { configuredContainer, readContainerProcess } from "./storage-scale-container";

@@ -1,4 +1,4 @@
-import type { Asset, StorageGroup } from "pstdio-sync-contracts";
+import type { Asset, StorageGroup } from "pst-sync-contracts";
 export interface AssetStore {
   verifyComplete(assets: Asset[]): Promise<void>;
   read(asset: Asset): Promise<ReadableStream<Uint8Array>>;

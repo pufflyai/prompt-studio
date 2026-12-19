@@ -11,13 +11,13 @@ database:
   - changed-files:
       - any-glob-to-any-file:
           - packages/pstdio-db/**
-          - packages/pstdio-storage/**
+          - packages/pst-storage/**
           - services/account-manager/**
 extension-runtime:
   - changed-files:
       - any-glob-to-any-file:
           - packages/pstdio-extensions/**
-          - packages/pstdio-api-runtime-host/**
+          - packages/pst-api-runtime-host/**
           - packages/pstdio-api/src/features/extensions/**
 security:
   - changed-files:

@@ -1,9 +1,5 @@
 import { createHmac } from "node:crypto";
-import {
-  type CloudWorkspaceRequest,
-  type CloudWorkspaceSession,
-  cloudWorkspaceRequestSchema,
-} from "pstdio-api-contracts";
+import { type CloudWorkspaceRequest, type CloudWorkspaceSession, cloudWorkspaceRequestSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { readProtectedResponse } from "../../features/extensions/extension-connection-transport";
 import { AccountRequestError } from "./account-errors";

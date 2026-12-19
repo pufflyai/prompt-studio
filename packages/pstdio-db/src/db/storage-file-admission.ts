@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
-import { extensionIdentityRenames } from "pstdio-api-contracts/extension-host";
-import type { StorageOwner } from "pstdio-sync";
+import { extensionIdentityRenames } from "pst-api-contracts/extension-host";
+import type { StorageOwner } from "pst-sync";
 import { migrateExtensionIdentities, moveRenamedIndexNodes } from "../services/extension-identity-migration";
 import type { IndexNodeFiles } from "../services/extension-storage/index-node-files";
 import { upgradeIndexNodesToFiles } from "../services/extension-storage/index-node-upgrade";

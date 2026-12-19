@@ -1,4 +1,4 @@
-import { DeviceCommandInputError } from "pstdio-sync/relay";
+import { DeviceCommandInputError } from "pst-sync/relay";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "../account/native-account";
 import { DeviceCommandAttachmentError } from "./device-command-attachments";

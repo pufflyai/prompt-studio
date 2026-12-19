@@ -1,10 +1,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extensionTransportName } from "pstdio-api-contracts/extension-host";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { coreOwnerId, projectInfoDocumentId } from "pstdio-sync/records";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { extensionTransportName } from "pst-api-contracts/extension-host";
+import { createSyncSpace } from "pst-sync/encryption";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import { createLiveConnection } from "pst-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createTestApp } from "../../test-utils/create-test-app";

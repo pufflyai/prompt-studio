@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace } from "pst-sync/encryption";
 import {
   createDeviceCommandChannel,
   createDocumentRelayConnection,
   createLiveConnection,
   type LiveConnection,
-} from "pstdio-sync/relay";
-import { liveProtocolHeader, liveProtocolVersion, syncPath } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import { liveProtocolHeader, liveProtocolVersion, syncPath } from "pst-sync-contracts";
 import { defaultRelayLimits } from "../limits";
 import { createLiveHub } from "./live";
 import { createRateLimit } from "./rate-limit";

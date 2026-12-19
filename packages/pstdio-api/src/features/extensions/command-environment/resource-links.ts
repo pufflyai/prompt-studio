@@ -4,14 +4,14 @@ import {
   removeResourceAnchorsSchema,
   resourceAnchorQuerySchema,
   resourceAnchorsQuerySchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type {
   RelatedResourceQuery,
   ResourceAnchor,
   ResourceAnchorQuery,
   ResourceRef,
-} from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createReadBoundary } from "pst-extensions";
 import { publishResourceAnchorChanges, refreshResourceAnchorEndpoints } from "../../../services/resource-anchor-events";
 import type { ExtensionsRouteDeps } from "../deps";
 import { canonicalResource, createAnchorPolicy } from "./resource-link-policy";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import { prepareOrderedOperation } from "pstdio-sync/records";
+import { prepareOrderedOperation } from "pst-sync/records";
 import { projects } from "../../db/schemas.pg";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { withOrderedOwner } from "./ordered-journal";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { liveClientMessageSchema, liveProtocolVersion } from "pstdio-sync-contracts";
+import { liveClientMessageSchema, liveProtocolVersion } from "pst-sync-contracts";
 import { createSyncSpace, openLive, sealLive } from "../encryption/index";
 import { createDocumentRelayConnection } from "./connection";
 import { createLiveConnection } from "./live";

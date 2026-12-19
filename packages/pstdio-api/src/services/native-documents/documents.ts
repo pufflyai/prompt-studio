@@ -1,12 +1,12 @@
-import type { NativeDocumentSelection, NativeTextTarget } from "pstdio-api-contracts";
-import { NativeDocumentRoomError } from "pstdio-db";
+import type { NativeDocumentSelection, NativeTextTarget } from "pst-api-contracts";
+import { NativeDocumentRoomError } from "pst-db";
 import {
   NativeSourcePendingError,
   NativeSourceRecoveryError,
   NativeSourceRetiredError,
   type StorageOwner,
   StorageRevisionChangedError,
-} from "pstdio-sync";
+} from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../project-work";

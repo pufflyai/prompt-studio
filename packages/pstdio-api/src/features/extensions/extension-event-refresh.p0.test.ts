@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { defineHook } from "@pstdio/sdk/extensions";
-import type { EventContext } from "pstdio-api-contracts/extension-kernel";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import type { EventContext } from "pst-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { normalizeExtensionSources } from "pst-extensions";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { EventBus } from "../sync/event-bus";
 import { fireExtensionEvent } from "./extension-event-runtime";

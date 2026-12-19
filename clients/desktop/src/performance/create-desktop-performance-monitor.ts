@@ -1,8 +1,8 @@
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { app } from "electron";
-import { type PerformanceBackend, readPerformanceRecordings } from "pstdio-diagnostics";
-import { resolvePstdioPerformanceEndpoint } from "pstdio-paths";
+import { type PerformanceBackend, readPerformanceRecordings } from "pst-diagnostics";
+import { resolvePstPerformanceEndpoint } from "pst-paths";
 import { createDesktopCapture } from "./create-performance-capture";
 import { openPerformanceEndpoint } from "./performance-endpoint";
 import { DesktopPerformanceMonitor } from "./performance-monitor";
@@ -35,7 +35,7 @@ export const createDesktopPerformanceMonitor = (input: DesktopPerformanceMonitor
     cpuCount: cpus().length,
     openEndpoint: async (read) => {
       try {
-        return await openPerformanceEndpoint(resolvePstdioPerformanceEndpoint(), read);
+        return await openPerformanceEndpoint(resolvePstPerformanceEndpoint(), read);
       } catch (error) {
         // The app keeps its own view; only `pst performance` loses the snapshot.
         logEndpointFailure(error);

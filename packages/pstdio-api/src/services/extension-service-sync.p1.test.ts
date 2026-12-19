@@ -8,7 +8,7 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
 import { makeExtension } from "../features/extensions/install-extension-source-test-fixtures";
 import { toProjectExtensionInstance } from "../features/extensions/project-extension-instance";

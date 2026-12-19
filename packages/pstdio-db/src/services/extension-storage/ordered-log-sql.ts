@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_log_streams as streams } from "../../db/schemas.pg";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";

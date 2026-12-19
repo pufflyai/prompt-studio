@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { queryField } from "pstdio-sync/records";
-import type { Json, StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import { queryField } from "pst-sync/records";
+import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { recordIdentityPrefixSql } from "./record-identity-order";
 import { recordPrefixCandidatesSql } from "./record-prefix-candidates";
 import { projectionKey } from "./record-projection-codec";

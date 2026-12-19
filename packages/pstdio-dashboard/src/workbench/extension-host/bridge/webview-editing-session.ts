@@ -7,8 +7,8 @@ import {
   type WebviewEditingChange,
   type WebviewEditingSessionParams,
   type WebviewEditingSnapshot,
-} from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+} from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 

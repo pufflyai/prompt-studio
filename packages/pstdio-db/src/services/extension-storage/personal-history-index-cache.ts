@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, type SQL, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { canonicalJson } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { canonicalJson } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_personal_history as rows } from "../../db/schemas.pg";
 import { storageOwnerKey } from "./storage-owner-key";

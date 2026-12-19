@@ -1,5 +1,5 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import type { createWorkspacesDBService } from "pstdio-db";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import type { createWorkspacesDBService } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 import { catalogProviderId } from "../features/workspaces/workspace-provider-identity";
 import { apiLogger } from "../lib/logger";

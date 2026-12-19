@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { readBackendDefinitionReadCount } from "pstdio-extensions";
+import { readBackendDefinitionReadCount } from "pst-extensions";
 import type { AppBindings } from "../../types";
 import type { RouteDeps } from "../deps";
 

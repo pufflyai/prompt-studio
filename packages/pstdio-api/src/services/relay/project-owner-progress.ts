@@ -1,4 +1,4 @@
-import type { ProjectSyncSource } from "pstdio-api-contracts";
+import type { ProjectSyncSource } from "pst-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { projectSyncStatus } from "./project-status";
 

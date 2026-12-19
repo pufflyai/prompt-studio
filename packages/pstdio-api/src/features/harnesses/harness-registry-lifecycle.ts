@@ -1,5 +1,5 @@
-import type { HarnessHandle, HarnessRegistry } from "pstdio-api-runtime-host";
-import type { RuntimeHarnessRecord } from "pstdio-extensions";
+import type { HarnessHandle, HarnessRegistry } from "pst-api-runtime-host";
+import type { RuntimeHarnessRecord } from "pst-extensions";
 import {
   type ProcessEnvironmentSource,
   processEnvironmentSourceIdentity,

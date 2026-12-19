@@ -4,7 +4,7 @@ Prompt Studio desktop is a private Electron client in `clients/desktop`. Electro
 
 ## Process boundary
 
-- Electron main discovers the default-home runtime descriptor or starts the packaged `pstdio serve --foreground --owner desktop --host 127.0.0.1 --port 0` sidecar.
+- Electron main discovers the default-home runtime descriptor or starts the packaged `pst serve --foreground --owner desktop --host 127.0.0.1 --port 0` sidecar.
 - The Bun sidecar remains the only API, domain-service, extension, agent, terminal, storage, and database owner.
 - The visible workbench is the existing runtime-served dashboard. Electron bundles only small startup, recovery, and closing lifecycle surfaces. The quit confirmation is a dialog inside the dashboard.
 - The preload exposes a frozen typed capability object. It never exposes raw IPC, filesystem, shell, environment, process, or runtime credentials.
@@ -120,7 +120,7 @@ The Prompt Studio Performance Monitoring extension (`extensions/pstdio-performan
 Measurement has one owner per process:
 
 - Electron main owns process sampling. `DesktopPerformanceMonitor` (`clients/desktop/src/performance/`) calls `app.getAppMetrics()` every 2 seconds, keeps 15 CPU samples per live process for a 30-second warning window, and drops history for exited processes. Electron divides each process's CPU by the number of logical CPUs; the monitor multiplies it back, so one busy core reads about 100%. The legacy process fields keep Electron memory in kibibytes; schema-2 capture fields convert them to bytes.
-- Main attributes renderer processes by walking the attached frames of the windows it owns. A process that hosts the workbench or startup main frame takes that role. Other renderers list the extension webviews they host, parsed with the shared `pstdio-api-contracts/extension-host` grammar. Main accepts frames only on the exact runtime origin. Only the installed extension and webview IDs leave main; the URL and its capability do not. Main does not verify the capability, and a webview can navigate its own frame to an error page under another extension's path, so the names describe hosted frames, not proven owners. A sample that fails because a frame was disposed during a reload is skipped.
+- Main attributes renderer processes by walking the attached frames of the windows it owns. A process that hosts the workbench or startup main frame takes that role. Other renderers list the extension webviews they host, parsed with the shared `pst-api-contracts/extension-host` grammar. Main accepts frames only on the exact runtime origin. Only the installed extension and webview IDs leave main; the URL and its capability do not. Main does not verify the capability, and a webview can navigate its own frame to an error page under another extension's path, so the names describe hosted frames, not proven owners. A sample that fails because a frame was disposed during a reload is skipped.
 - Extension webviews are sandboxed frames on the runtime origin, so Chromium usually runs all of them in one renderer process, separate from the workbench. That process lists every extension it hosts, and its CPU and memory are shown once for all of them, never split or repeated. GPU work for every renderer stays in the shared GPU process.
 - The dashboard owns its slow-frame observer. It observes `long-animation-frame` entries, or `longtask` entries when that is all the renderer supports, sanitizes script attribution to file names, and sends at most one report per second. Main validates each report with the bounded `slowFrameReportSchema` and keeps the newest 50 frames.
 - The dashboard owns its frame counter and the list of paused extensions. The counter counts `requestAnimationFrame` callbacks in 1-second buckets, keeps 30 seconds, and stops while the window is hidden. The dashboard sends both values to main with `reportRendererState` when a second completes or a pause changes. Main validates each report with the bounded `rendererStateReportSchema` and keeps only the latest one. The snapshot returns them as `frameRate` and `pausedExtensionIds`.
@@ -129,7 +129,7 @@ Nothing runs while the switch is off: no timer, observer, metrics IPC, or endpoi
 
 Pausing an extension from the meter's popover unmounts every webview of that extension in the window. When no other extension view uses its renderer process, Chromium ends that process. The pause lives only in the dashboard's memory and does not reach the runtime, so the extension's commands, hooks, and schedules keep running.
 
-The preload adds five sender-checked capabilities: `getPerformanceMonitoring`, `setPerformanceMonitoring(boolean)`, `getPerformanceSnapshot`, `reportSlowFrames(report)`, and `reportRendererState(report)`. The snapshot type lives in `pstdio-api-contracts/performance-diagnostics`.
+The preload adds five sender-checked capabilities: `getPerformanceMonitoring`, `setPerformanceMonitoring(boolean)`, `getPerformanceSnapshot`, `reportSlowFrames(report)`, and `reportRendererState(report)`. The snapshot type lives in `pst-api-contracts/performance-diagnostics`.
 
 People and agents read the same snapshot. While monitoring is on, main listens on an OS-assigned port bound only to 127.0.0.1. It creates a fresh 256-bit credential in `PSTDIO_HOME/performance/endpoint.json`. The containing directory grants access only to the current user: mode 0700 on Unix and an explicit current-user ACL on Windows. The file is created only after securing that directory. Each request must present the credential before the server reads a snapshot; request size and connection time are bounded. Closing the endpoint destroys connections and removes the descriptor. `pst performance` reads it without starting or calling a runtime, so local process data never reaches a remote server. The command accepts version-1 and version-2 desktop snapshots. An active endpoint cannot be replaced by another app; reopening after a crash replaces its stale descriptor and rotates the credential. Opening the endpoint does not delay runtime startup; if it fails, main logs `desktop.performance.endpoint.failed` and the meter keeps working.
 
@@ -323,7 +323,7 @@ Package recovery distinguishes these failures before process launch:
 - `unsupported_target` or `target_mismatch`: the current platform/architecture has no package or the staged manifest names another target;
 - `invalid_permissions`: the POSIX executable bit was lost;
 - `invalid_manifest` or `checksum_mismatch`: package metadata or bytes are corrupt;
-- `version_mismatch`: Electron, the manifest, and `pstdio --version` disagree.
+- `version_mismatch`: Electron, the manifest, and `pst --version` disagree.
 
 Rebuild with `bun run --cwd clients/desktop package`. If an installed package reports one of these failures, reinstall the matching package artifact; do not copy an arbitrary CLI into `resources/bin` or point source Electron at a production-home runtime.
 

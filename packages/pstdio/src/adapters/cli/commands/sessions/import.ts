@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { sessionImportSourceSchema } from "pstdio-api-contracts";
+import { sessionImportSourceSchema } from "pst-api-contracts";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 

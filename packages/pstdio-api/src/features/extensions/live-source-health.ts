@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 
 const readRequirements = async (path: string) => {

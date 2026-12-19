@@ -1,6 +1,6 @@
 import { Client } from "pg";
-import { createAccountManager, migrateAccountManager } from "pstdio-account-manager";
-import { createAuthenticationFixture } from "pstdio-account-manager/testing";
+import { createAccountManager, migrateAccountManager } from "pst-account-manager";
+import { createAuthenticationFixture } from "pst-account-manager/testing";
 import { migrateRelayStorage } from "../src/index";
 import { createFixtureAuthentication, fixtureManagerConfig } from "./manager.fixture";
 

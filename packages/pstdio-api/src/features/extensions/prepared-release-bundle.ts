@@ -1,14 +1,14 @@
 import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type PreparedExtensionRevision, readPackageManifest } from "pstdio-extensions";
+import { type PreparedExtensionRevision, readPackageManifest } from "pst-extensions";
 import {
   type ExtensionReleaseBundle,
   packExtensionReleaseBundle,
   releaseBundleEntry,
   releaseBundleViews,
   unpackExtensionReleaseBundle,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import {
   PreparedEntryUnavailableError,
   preparationHostIdentity,
@@ -16,7 +16,7 @@ import {
   retainPreparedRevision,
   revisionDigest,
   revisionId,
-} from "pstdio-extensions/prepared-cache";
+} from "pst-extensions/prepared-cache";
 import { copyExtensionSource } from "./copy-extension-source";
 
 const packagePathToken = "__PSTDIO_RELEASE_PACKAGE_PATH__";

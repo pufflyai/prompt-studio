@@ -1,4 +1,4 @@
-import type { HarnessParams } from "pstdio-api-contracts";
+import type { HarnessParams } from "pst-api-contracts";
 export const resolveExtensionPrompt = (input: { prompt?: string }) => input.prompt ?? "";
 
 export const resolveHarnessInput = (harness: unknown) => {

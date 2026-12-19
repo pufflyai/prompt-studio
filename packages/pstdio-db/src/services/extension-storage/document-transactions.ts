@@ -1,5 +1,5 @@
-import { canonicalOwner } from "pstdio-api-contracts/extension-host";
-import type { DocumentState, DocumentStore, StorageOwner } from "pstdio-sync";
+import { canonicalOwner } from "pst-api-contracts/extension-host";
+import type { DocumentState, DocumentStore, StorageOwner } from "pst-sync";
 import type * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

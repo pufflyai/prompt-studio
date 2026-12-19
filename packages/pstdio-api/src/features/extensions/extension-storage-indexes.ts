@@ -1,6 +1,6 @@
-import { resolveCollectionIndexes } from "pstdio-api-contracts";
-import type { createExtensionStorageDBService } from "pstdio-db";
-import type { ExtensionRuntime } from "pstdio-extensions";
+import { resolveCollectionIndexes } from "pst-api-contracts";
+import type { createExtensionStorageDBService } from "pst-db";
+import type { ExtensionRuntime } from "pst-extensions";
 import { activityStorageOwner, resourceActivityIndexes } from "../activity/resource-activity-store";
 
 export type ExtensionStorageIndexService = Pick<ReturnType<typeof createExtensionStorageDBService>, "installIndexes">;

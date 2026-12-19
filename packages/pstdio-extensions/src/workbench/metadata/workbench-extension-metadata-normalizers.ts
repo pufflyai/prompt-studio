@@ -6,8 +6,8 @@ import type {
   NavigationTarget,
   RendererEventReference,
 } from "@pstdio/sdk/extensions";
-import { resolveEventReferenceId } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { resolveEventReferenceId } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 
 export const normalizedRef = <Kind extends ContributionKind>(
   ref: ContributionRef<Kind>,

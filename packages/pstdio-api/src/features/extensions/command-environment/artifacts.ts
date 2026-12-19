@@ -1,6 +1,6 @@
-import { historicalContributionId } from "pstdio-api-contracts/extension-host";
-import type { ArtifactMountWriteObserver, CommandRunnerEnvironment, RuntimeArtifactMount } from "pstdio-extensions";
-import { createReadBoundary, migrateExtensionFiles } from "pstdio-extensions";
+import { historicalContributionId } from "pst-api-contracts/extension-host";
+import type { ArtifactMountWriteObserver, CommandRunnerEnvironment, RuntimeArtifactMount } from "pst-extensions";
+import { createReadBoundary, migrateExtensionFiles } from "pst-extensions";
 import { createSharedArtifactMount } from "../../../services/shared-files/artifact-mount";
 import type { ExtensionsRouteDeps } from "../deps";
 import type { FileAccess } from "./workspace-files";

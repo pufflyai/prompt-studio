@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { channel } from "node:diagnostics_channel";
 import { Hono } from "hono";
-import { finishRuntimeOperation, runtimeOperationChannel, startRuntimeOperation } from "pstdio-diagnostics";
+import { finishRuntimeOperation, runtimeOperationChannel, startRuntimeOperation } from "pst-diagnostics";
 import { runtimeOperationOrigin } from "./operation-origin";
 
 test("HTTP query origins use the registered route pattern without request data", async () => {

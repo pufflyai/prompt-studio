@@ -1,5 +1,5 @@
 import { boolean, index, jsonb, pgTable, text } from "drizzle-orm/pg-core";
-import type { ExtensionSessionUsage } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionUsage } from "pst-api-contracts/extension-kernel";
 import { sessionStatusEnum } from "./enums";
 import { files } from "./files";
 import { isoTimestamp } from "./iso-timestamp";
@@ -11,7 +11,7 @@ type HarnessParamsJson = Record<string, string | boolean>;
 export const sessions = pgTable(
   "sessions",
   {
-    change_positions: jsonb("change_positions").$type<import("pstdio-api-contracts").SessionChangePositions>(),
+    change_positions: jsonb("change_positions").$type<import("pst-api-contracts").SessionChangePositions>(),
     usage_json: jsonb("usage_json").$type<ExtensionSessionUsage>(),
     id: text("id").primaryKey(),
     workspace_id: text("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),

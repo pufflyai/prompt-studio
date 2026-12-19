@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import { createSyncSpace } from "../encryption";
 import { createEncryptedManifestNodes, type OrderedIndexReference, readOrderedIndexReference } from "../relay";
 import { createLogPageIndex } from "./log-page-index";

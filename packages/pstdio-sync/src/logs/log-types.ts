@@ -1,4 +1,4 @@
-import type { StorageLogEntry, StorageLogPage, StorageLogRead, UpdateEnvelope } from "pstdio-sync-contracts";
+import type { StorageLogEntry, StorageLogPage, StorageLogRead, UpdateEnvelope } from "pst-sync-contracts";
 import type { SyncSpace } from "../encryption";
 import type { DocumentRelay, OrderedIndexBlobs } from "../relay";
 

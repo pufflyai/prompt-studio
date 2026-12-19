@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pstdio-api-contracts";
+import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pst-api-contracts";
 export interface SyncEvent {
   table: string;
   op: "set" | "delete";

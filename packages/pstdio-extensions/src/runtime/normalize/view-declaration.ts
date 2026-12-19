@@ -5,7 +5,7 @@ import {
   localizableStringSchema,
   packageAssetDescriptorSchema,
   viewToolbarActionSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { z } from "zod";
 import { callbackSchema } from "./composition-declarations";
 import { localRefSchema } from "./navigation-declaration";

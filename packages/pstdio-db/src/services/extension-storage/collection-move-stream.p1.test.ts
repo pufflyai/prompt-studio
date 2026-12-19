@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
-import { createLegacyRecordStorage, moveCollection, storageRecordId } from "pstdio-sync/records";
-import { createRecordStreamSync, encodeRecordFrame, recordFrameLimit } from "pstdio-sync/relay";
+import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
+import { createLegacyRecordStorage, moveCollection, storageRecordId } from "pst-sync/records";
+import { createRecordStreamSync, encodeRecordFrame, recordFrameLimit } from "pst-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import { projects, records, storage_ordered_operations, owners as storageOwners } from "../../db/schemas.pg";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";

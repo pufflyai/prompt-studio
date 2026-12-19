@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as lucideIcons from "lucide-react";
-import { workbenchIconNames } from "pstdio-extensions";
+import { workbenchIconNames } from "pst-extensions";
 
 // The `extensions check` icon diagnostic validates against this generated list, and
 // the workbench resolves icons against lucide-react. This test guards drift between

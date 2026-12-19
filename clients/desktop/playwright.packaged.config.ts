@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
+import { playwrightQuarantineSelection } from "pst-scripts/testing";
 
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
 const executionPath = [process.env.CI_TEST_EXECUTION_ID, process.env.CI_PLAN_RUN_ID].filter(Boolean).join("/");

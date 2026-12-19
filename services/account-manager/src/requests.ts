@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
 import { requests } from "./schema";
 import { withAccountTransaction } from "./transactions";

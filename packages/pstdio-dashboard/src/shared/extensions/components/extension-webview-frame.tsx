@@ -1,10 +1,10 @@
 import { Center, Text } from "@chakra-ui/react";
 import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
 import { getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
-import type { NativeDocumentTarget } from "pstdio-api-contracts";
-import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
-import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { NativeDocumentTarget } from "pst-api-contracts";
+import { parseExtensionWebviewPath } from "pst-api-contracts/extension-host";
+import type { WebviewSizing } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";

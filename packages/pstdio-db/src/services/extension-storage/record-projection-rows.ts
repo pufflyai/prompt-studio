@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { assertStorageLimits } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { assertStorageLimits } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { jsonBatches } from "./json-batches";
 import { type NativeProjectedRecord, projectNativeRecordText } from "./native-record-projection";

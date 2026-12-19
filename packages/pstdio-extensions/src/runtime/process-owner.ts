@@ -4,7 +4,7 @@ import type {
   ProcessHandle,
   ProcessSpawnErrorCode,
   TargetFileErrorCode,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { markCleanupFunction } from "./backend-process/remote-markers";
 
 export const processError = (code: ProcessSpawnErrorCode | TargetFileErrorCode, message: string, cause?: unknown) =>

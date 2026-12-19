@@ -5,7 +5,7 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { AlwaysEnabledExtensionError } from "../features/extensions/always-on-extensions";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";

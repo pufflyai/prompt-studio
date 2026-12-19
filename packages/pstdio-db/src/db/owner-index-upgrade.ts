@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
-import type { Json, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { formatDatabasePrefix } from "../services/extension-storage/record-format-key";
 import { dropRecordIndexObjects, queryDefinitionName } from "../services/extension-storage/record-index-lifecycle";
 import { recordIndexRows, saveRecordIndexRow } from "../services/extension-storage/record-index-rows";

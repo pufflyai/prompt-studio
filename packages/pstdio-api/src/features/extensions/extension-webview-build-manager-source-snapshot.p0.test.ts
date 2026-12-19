@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extensionLoadKey } from "pstdio-extensions";
+import { extensionLoadKey } from "pst-extensions";
 import { loadExtensionSource } from "./extension-runtime";
 import { setup } from "./test-utils/webview-failure-fixture";
 

@@ -1,10 +1,4 @@
-import type {
-  Json,
-  StorageLogDefinition,
-  StorageLogEntry,
-  StorageLogPage,
-  StorageLogRead,
-} from "pstdio-sync-contracts";
+import type { Json, StorageLogDefinition, StorageLogEntry, StorageLogPage, StorageLogRead } from "pst-sync-contracts";
 import type { StorageScope } from "./storage";
 
 export type {
@@ -13,7 +7,7 @@ export type {
   StorageLogPage,
   StorageLogRead,
   StorageTextDeclaration,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 export interface ExtensionStorageDeclaration {
   records?: { text?: readonly { prefix: string; fields: readonly string[] }[] };
   logs?: readonly (string | StorageLogDefinition)[];

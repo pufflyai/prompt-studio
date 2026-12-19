@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { registrySourceRef } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { registrySourceRef } from "pst-extensions/distribution";
 import { parseExtensionSourceRef } from "./extension-source-ref";
 import { createExtensionUpgradeService, type ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 

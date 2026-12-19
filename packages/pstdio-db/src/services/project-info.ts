@@ -4,7 +4,7 @@ import {
   projectInfoDocumentId,
   readProjectInfo,
   writeProjectInfo,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import * as Y from "yjs";
 import type { DbClient } from "../db/connection.pglite";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";

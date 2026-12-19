@@ -1,5 +1,5 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
-import type { WebviewArtifactsReadParams, WebviewHostCapabilityResults } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewArtifactsReadParams, WebviewHostCapabilityResults } from "pst-api-contracts/extension-kernel";
 import { createExtensionSlot, executeWorkbenchExtensionCommandResponse } from "../host/workbench-extension-command";
 import type { CreateBridgeWebviewHostAdapters } from "./bridge-webview-renderer";
 import type { ExtensionWebviewFilesAdapter } from "./extension-webview-host-adapters";

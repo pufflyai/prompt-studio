@@ -6,7 +6,7 @@ import {
   boardViewsSchema,
   boardViewUpdateSchema,
   pageQuerySchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import type { AppBindings } from "../../types";
 import { createBoardViewsService } from "./board-views-service";

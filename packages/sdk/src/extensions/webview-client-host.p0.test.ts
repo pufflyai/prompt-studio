@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostProps } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { createWebviewClient } from "./webview-client";
 

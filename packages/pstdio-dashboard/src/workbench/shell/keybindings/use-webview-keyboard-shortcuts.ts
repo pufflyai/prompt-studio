@@ -1,5 +1,5 @@
 import type { WebviewKeyboardShortcut } from "@pstdio/sdk/extensions";
-import { hasLocalKeyboardOwner } from "pstdio-extensions/bridge/host";
+import { hasLocalKeyboardOwner } from "pst-extensions/bridge/host";
 import { useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import { getWebviewKeyboardShortcutStore } from "./webview-keyboard-shortcut-store";

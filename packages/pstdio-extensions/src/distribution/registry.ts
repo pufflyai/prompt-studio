@@ -1,4 +1,4 @@
-import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { compatibleReleaseHost } from "../runtime/prepared-revision";
 import {

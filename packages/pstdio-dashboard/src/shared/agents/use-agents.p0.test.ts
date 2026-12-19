@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { settleAgentAvailability, UNCONFIRMED_AVAILABILITY_GRACE_MS } from "./use-agents";
 
 const agent = (availability: AgentInfo["availability"]): AgentInfo => ({

@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
 import { ExtensionUpgradeNeedsReviewError } from "../features/extensions/extension-upgrade-baseline";
 import type { EnableInstalledSourceInput } from "./extension-service";
 

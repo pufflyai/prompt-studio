@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { ExtensionSessionControlsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionControlsApi } from "pst-api-contracts/extension-kernel";
 import { uploadSessionAttachment } from "../../sessions/session-attachment-upload";
 import { getProjectSessionAttachment, isSessionAttachmentSubmitted } from "../../sessions/session-attachments";
 import type { ExtensionsRouteDeps } from "../deps";

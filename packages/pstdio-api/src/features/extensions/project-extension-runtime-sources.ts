@@ -8,7 +8,7 @@ import {
   normalizeExtensionSources,
   type PreparedExtensionRevision,
   readAcceptedRevision,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { hashExtensionSourceAsync } from "./extension-preparation";
 import { preparePrebuiltHarnessRuntime } from "./prebuilt-harness-runtime";
 import type { EnabledExtensionSource } from "./project-extension-runtime-snapshot";

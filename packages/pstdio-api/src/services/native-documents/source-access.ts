@@ -1,9 +1,5 @@
-import {
-  type NativeDocumentSource,
-  type NativeTextTarget,
-  resolveFileRendererPresentation,
-} from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import { type NativeDocumentSource, type NativeTextTarget, resolveFileRendererPresentation } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { resolveNativeFilePresentation } from "./file-source";
 import { resolveNativeLoadedSource, resolveNativeSource } from "./source-binding";

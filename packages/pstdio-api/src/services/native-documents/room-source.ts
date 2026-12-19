@@ -1,6 +1,6 @@
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import { NativeDocumentRoomError } from "pstdio-db";
-import { NativeSourceRecoveryError, type StorageOwner } from "pstdio-sync";
+import type { NativeTextTarget } from "pst-api-contracts";
+import { NativeDocumentRoomError } from "pst-db";
+import { NativeSourceRecoveryError, type StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError } from "./file-source";
 import { validateReplaySource } from "./replay-source";

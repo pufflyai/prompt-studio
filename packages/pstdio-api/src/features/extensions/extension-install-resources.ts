@@ -1,9 +1,9 @@
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { canonicalExtensionId, extensionIdentityRenames } from "pstdio-api-contracts/extension-host";
-import { extensionStorageDirectory, readPackageManifestMetadata } from "pstdio-extensions";
-import { expandHomePath, resolvePstdioHome } from "pstdio-paths";
+import { canonicalExtensionId, extensionIdentityRenames } from "pst-api-contracts/extension-host";
+import { extensionStorageDirectory, readPackageManifestMetadata } from "pst-extensions";
+import { expandHomePath, resolvePstHome } from "pst-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
 import type { InstallExtensionSourceInput } from "./install-extension-source-types";
 
@@ -46,7 +46,7 @@ const extensionInstallDestinationResources = (input: InstallExtensionSourceInput
       names.add(`${owner.publisher}.${owner.name}`);
     }
   }
-  const roots = [join(resolvePstdioHome(input), "extensions")];
+  const roots = [join(resolvePstHome(input), "extensions")];
   if (input.repoPath) roots.push(join(input.repoPath, ".pstdio", "extensions"));
   // Scope can come from the manifest; reserve both possible destinations.
   return [...new Set(roots.flatMap((root) => [...names].flatMap((name) => resourcePaths(join(root, name)))))];

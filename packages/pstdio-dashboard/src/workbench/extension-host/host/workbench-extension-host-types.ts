@@ -1,7 +1,7 @@
 import type { CommandExecuteRequest, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NativeDocumentsClient, TextEditingTransportClient } from "@pstdio/sdk/client";
 import type { QueryChangeEnvelope, ScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { ExtensionKeybindingRecord } from "pstdio-api-contracts";
+import type { ExtensionKeybindingRecord } from "pst-api-contracts";
 import type {
   Disposable,
   MenuItem,
@@ -97,7 +97,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   captureChatContext?: (
     workbench: import("../../model").WorkbenchCore,
     composer: string,
-  ) => import("pstdio-api-contracts").WorkbenchOrigin | undefined;
+  ) => import("pst-api-contracts").WorkbenchOrigin | undefined;
   workbench: WorkbenchModuleContext;
 }
 

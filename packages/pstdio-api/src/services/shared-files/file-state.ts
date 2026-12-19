@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
-import { type ArtifactFileProjection, artifactFileProjectionSchema } from "pstdio-api-contracts";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { createExtensionStorageDBService } from "pstdio-db";
-import { resolvePstdioHome } from "pstdio-paths";
-import type { StorageOwner } from "pstdio-sync";
+import { type ArtifactFileProjection, artifactFileProjectionSchema } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { createExtensionStorageDBService } from "pst-db";
+import { resolvePstHome } from "pst-paths";
+import type { StorageOwner } from "pst-sync";
 
 export type FileProjection = ArtifactFileProjection;
 const pending = new Map<string, Promise<unknown>>();
@@ -24,7 +24,7 @@ export const artifactProjectionKey = (owner: StorageOwner, repoRoot: string) =>
   ]);
 export const projectionAddress = (key: string) => {
   const hash = createHash("sha256").update(key).digest("hex");
-  return { key: hash, path: join(resolvePstdioHome({ env: process.env }), "state", "artifact-files", `${hash}.json`) };
+  return { key: hash, path: join(resolvePstHome({ env: process.env }), "state", "artifact-files", `${hash}.json`) };
 };
 export const fileProjection = (
   key: string,

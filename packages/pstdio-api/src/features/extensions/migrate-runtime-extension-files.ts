@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { canonicalExtensionId, historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { migrateExtensionFiles } from "pstdio-extensions";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
+import { migrateExtensionFiles } from "pst-extensions";
 import type { createWorkspaceService } from "../../services/workspace-service";
 
 export const migrateRuntimeExtensionFiles = async (

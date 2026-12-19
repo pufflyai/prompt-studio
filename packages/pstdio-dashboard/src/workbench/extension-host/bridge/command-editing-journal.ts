@@ -7,7 +7,7 @@ import {
   type WebviewEditingCommandResult,
   type WebviewEditingSessionParams,
   type WebviewEditingSnapshot,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationFailure } from "../../model/registries/mutations/operation-types";
 import { type CommandEditingMember, type CommandEditingOpen, editingFailure } from "./command-editing-types";

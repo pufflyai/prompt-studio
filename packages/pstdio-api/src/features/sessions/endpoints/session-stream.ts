@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
-import { commandExecuteBodySchema, resourceLinkRefSchema } from "pstdio-api-contracts";
+import { commandExecuteBodySchema, resourceLinkRefSchema } from "pst-api-contracts";
 import { sessionLogger } from "../../../lib/logger";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import { streamResourceActivity } from "../../activity/resource-activity-stream";

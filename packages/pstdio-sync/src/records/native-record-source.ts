@@ -1,4 +1,4 @@
-import { type Asset, canonicalJson, type Json, type StorageGroup } from "pstdio-sync-contracts";
+import { type Asset, canonicalJson, type Json, type StorageGroup } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { encodeBytes, NativeSourceRecoveryError } from "../shared";
 import { recordTypeName } from "./document-edits";

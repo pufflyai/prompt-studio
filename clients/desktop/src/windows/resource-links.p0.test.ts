@@ -33,6 +33,9 @@ test("a startup URL waits for the primary workbench and is consumed just once", 
   expect(links.take(controller())).toBeUndefined();
   expect(links.take(primary)).toEqual(resource);
   expect(links.take(primary)).toBeUndefined();
+  app.emit("second-instance", {}, ["app", link.replace("pst:", "pstdio:")]);
+  expect(links.take(primary)).toEqual(resource);
+  expect(links.take(primary)).toBeUndefined();
 });
 
 test("macOS URLs and forwarded launches restore the window that owns the project", () => {
@@ -71,7 +74,7 @@ test("external inputs cannot supply lifecycle pages, unscoped resources or extra
   for (const uri of [
     "pstdio://lifecycle/index.html",
     "pst://lifecycle/index.html",
-    link.replace("pst:", "pstdio:"),
+    link.replace("pst:", "pstdio:").replace("extension-resource", "other"),
     "https://example.com",
     link.split("?")[0]!,
     link.replace("one", "%00"),

@@ -1,5 +1,5 @@
-import type { ExtensionKeybindingRecord, ExtensionsCheckResponse } from "pstdio-api-contracts";
-import { keybindingDedupeEntries } from "pstdio-extensions";
+import type { ExtensionKeybindingRecord, ExtensionsCheckResponse } from "pst-api-contracts";
+import { keybindingDedupeEntries } from "pst-extensions";
 import { addDiagnostic } from "./extension-diagnostics";
 import { reservedDashboardModeIds } from "./extension-mode-identity";
 

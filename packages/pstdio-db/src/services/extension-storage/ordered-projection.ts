@@ -1,7 +1,7 @@
 import { and, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedRecord } from "pstdio-sync/records";
-import { assertStorageLimits } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedRecord } from "pst-sync/records";
+import { assertStorageLimits } from "pst-sync-contracts";
 import { records as current, owners as projections } from "../../db/schemas.pg";
 import { orderedCommitVersionColumns } from "./ordered-commit-cache";
 import { projectOrderedNativeAssets } from "./ordered-native-assets";
@@ -18,9 +18,9 @@ import { refreshResourceQueryValues } from "./resource-query-values";
 import { createRetainedPages } from "./retained-pages";
 import { hasRetainedRecords, removeRetainedRecords } from "./retained-records";
 
-export { orderedBody, orderedProjection } from "pstdio-sync/records";
+export { orderedBody, orderedProjection } from "pst-sync/records";
 
-import { orderedProjection } from "pstdio-sync/records";
+import { orderedProjection } from "pst-sync/records";
 
 export const publishOrderedProjection = async (
   tx: OrderedTransaction,

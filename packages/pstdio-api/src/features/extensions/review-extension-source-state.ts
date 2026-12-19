@@ -1,8 +1,8 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
-import { withFileMutationLock } from "pstdio-paths";
+import type { ExtensionUpgradeReviewResolution } from "pst-api-contracts";
+import { withFileMutationLock } from "pst-paths";
 import { ExtensionUpgradeNeedsReviewError } from "./extension-upgrade-baseline";
 import type { ReviewRecord } from "./review-extension-source-record";
 import { planExtensionReview, readExtensionReviewTree } from "./review-extension-source-tree";

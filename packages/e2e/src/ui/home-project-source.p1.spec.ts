@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import type { ListProjectExtensionsResponse } from "pstdio-api-contracts";
+import type { ListProjectExtensionsResponse } from "pst-api-contracts";
 import { test } from "../helpers/causal-evidence-test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { homeFrame, homePage } from "../helpers/home-loading";

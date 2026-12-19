@@ -5,7 +5,7 @@ import type {
   TerminalSessionHandle,
   TerminalWebSocketClientMessage,
   TerminalWebSocketServerMessage,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { createRetainedTerminals } from "./retained-terminals";
 import { createTerminalWebSocketEvents, isTerminalWebSocketOriginAllowed } from "./routes";
 

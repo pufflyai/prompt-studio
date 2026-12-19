@@ -3,9 +3,9 @@ import type {
   ExtensionProjectContext,
   ExtensionTerminalApi,
   TerminalSessionRequest,
-} from "pstdio-api-contracts/extension-kernel";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
-import type { InvocationScope, ProcessOwner, ScopedHostApis } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
+import type { InvocationScope, ProcessOwner, ScopedHostApis } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createProcessApi } from "../extension-process-api";
 import { resolveProcessTarget } from "../extension-targets";
@@ -56,7 +56,7 @@ export const createScopedHostApis = (
     projectId: string;
     workspaceId?: string;
     eventId?: string;
-    workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
+    workbenchOrigin?: import("pst-api-contracts").WorkbenchOrigin;
     /** The installed source generation this invocation runs. Host environment grants are checked against it. */
     source: ProcessEnvironmentSource;
     extensionOwner: () => ProcessOwner;

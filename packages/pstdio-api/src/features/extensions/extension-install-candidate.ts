@@ -1,6 +1,6 @@
-import type { PreparedExtensionRevision } from "pstdio-extensions";
-import { retainPreparedRevision } from "pstdio-extensions/prepared-cache";
-import { redactSensitiveText } from "pstdio-logging";
+import type { PreparedExtensionRevision } from "pst-extensions";
+import { retainPreparedRevision } from "pst-extensions/prepared-cache";
+import { redactSensitiveText } from "pst-logging";
 import { extensionInstallLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { hasBlockingErrors } from "./extension-diagnostics";

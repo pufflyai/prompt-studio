@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { createNativeStore } from "../../../services/account/native-store";
 import { messageEntries } from "../../../services/personal-history/log-entries";
 import { historyNamespace } from "../../../services/personal-history/log-files";

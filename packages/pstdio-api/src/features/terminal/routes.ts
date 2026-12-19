@@ -8,7 +8,7 @@ import type {
   TerminalViewOpenRequest,
   TerminalWebSocketClientMessage,
   TerminalWebSocketServerMessage,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppBindings } from "../../types";
 import type { TerminalRouteDeps } from "./deps";
 import {

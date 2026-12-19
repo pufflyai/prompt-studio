@@ -1,4 +1,4 @@
-import type { ReportFailure } from "pstdio-service-telemetry";
+import type { ReportFailure } from "pst-service-telemetry";
 import type { RelayOwners } from "./owners";
 import { relayResponse } from "./responses";
 import type { RelaySocket } from "./sockets";

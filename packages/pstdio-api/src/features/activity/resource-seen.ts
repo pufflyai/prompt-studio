@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { ChangeHead } from "pstdio-api-contracts";
-import { resourceKey } from "pstdio-api-contracts/extension-kernel";
+import type { ChangeHead } from "pst-api-contracts";
+import { resourceKey } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 
 export const seenOwnerId = (login?: { managerOrigin: string; accountId: string } | null) =>

@@ -92,7 +92,7 @@
         "state": {
           "input": {
             "command": "bun add mustache --cwd packages/pstdio-api",
-            "description": "Add mustache dependency to pstdio-api"
+            "description": "Add mustache dependency to pst-api"
           },
           "output": {
             "stdout": "bun add v1.3.10 (30e609e0)\nResolving dependencies\nResolved, downloaded and extracted [14]\nSaved lockfile\n\ninstalled mustache@4.2.0 with binaries:\n - mustache\n\n[616.00ms] done",

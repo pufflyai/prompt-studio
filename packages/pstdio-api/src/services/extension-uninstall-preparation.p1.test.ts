@@ -9,8 +9,8 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { configureExtensionPreparationWorker, stopExtensionPreparation } from "pstdio-extensions";
+} from "pst-db";
+import { configureExtensionPreparationWorker, stopExtensionPreparation } from "pst-extensions";
 import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService } from "./extension-service";

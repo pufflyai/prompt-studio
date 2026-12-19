@@ -1,7 +1,7 @@
 import type { WorkbenchExtensionCommandPaletteResourceRecord } from "@pstdio/sdk/api";
 import type { NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
-import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
-import { text } from "pstdio-extensions/workbench";
+import { isNavigationHref } from "pst-api-contracts/extension-kernel";
+import { text } from "pst-extensions/workbench";
 import type { CommandPaletteResourceResult, Disposable } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";

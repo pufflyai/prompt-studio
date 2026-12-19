@@ -9,7 +9,7 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionEnablement } from "./extension-enablement";
 import { createExtensionService } from "./extension-service";

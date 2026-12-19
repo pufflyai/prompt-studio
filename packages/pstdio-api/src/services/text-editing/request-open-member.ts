@@ -1,4 +1,4 @@
-import type { TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import { validateTextGrant } from "./admission";
 import { textFailure } from "./errors";
 import { failTextClose, readyTextClose } from "./events";

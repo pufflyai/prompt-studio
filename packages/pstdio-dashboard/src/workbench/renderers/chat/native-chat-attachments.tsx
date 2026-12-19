@@ -3,7 +3,7 @@ import { type ChatAttachment, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Paperclip, X } from "lucide-react";
-import { canPreviewChatImage, maxSessionAttachmentBytes } from "pstdio-api-contracts/session-attachment-types";
+import { canPreviewChatImage, maxSessionAttachmentBytes } from "pst-api-contracts/session-attachment-types";
 import { useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";

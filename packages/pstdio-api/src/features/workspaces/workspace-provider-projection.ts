@@ -1,4 +1,4 @@
-import type { WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import type { WorkspacesRouteDeps } from "./deps";
 
 export type WorkspaceRecord = NonNullable<Awaited<ReturnType<WorkspacesRouteDeps["workspaceService"]["get"]>>>;

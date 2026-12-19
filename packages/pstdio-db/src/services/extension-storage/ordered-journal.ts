@@ -1,12 +1,12 @@
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   type OrderedAdmission,
   type OrderedDecision,
   type OrderedOperation,
   validateOrderedNativeOperation,
   verifyOrderedOperation,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_ordered_operations as operations } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

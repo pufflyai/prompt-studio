@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { bindEnvironmentInputSchema, environmentBindingSchema } from "pstdio-api-contracts";
+import { bindEnvironmentInputSchema, environmentBindingSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { workspaceResponseSchema } from "../../workspaces/dto";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";

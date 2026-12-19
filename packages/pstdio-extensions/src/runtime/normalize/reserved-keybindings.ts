@@ -5,7 +5,7 @@ import {
   type ReservedKeybindingPlatform,
   type ReservedKeybindingReason,
   withNamedKeyCase,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export { listReservedKeybindings, type ReservedKeybindingPlatform, type ReservedKeybindingReason };
 

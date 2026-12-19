@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { SessionMessage } from "pstdio-api-contracts";
-import { createEventStore } from "pstdio-api-runtime-host";
+import type { SessionMessage } from "pst-api-contracts";
+import { createEventStore } from "pst-api-runtime-host";
 import { createSessionConversation } from "./session-conversation";
 
 const message = (id: string, text = id): SessionMessage => ({

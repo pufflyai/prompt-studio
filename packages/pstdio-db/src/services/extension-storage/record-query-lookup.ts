@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageIndexField, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageIndexField, StorageRecordIndex } from "pst-sync-contracts";
 import { expressionArray, expressionComparable } from "./query-expression-values";
 
 import type { FirstRecordLookups } from "./record-first-match";

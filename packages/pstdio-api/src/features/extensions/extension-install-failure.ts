@@ -1,6 +1,6 @@
 import { basename, dirname } from "node:path";
-import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pstdio-extensions/distribution";
-import { GitUnavailableError } from "pstdio-wt";
+import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pst-extensions/distribution";
+import { GitUnavailableError } from "pst-wt";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../services/extension-service";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import { AlwaysEnabledExtensionError } from "./always-on-extensions";

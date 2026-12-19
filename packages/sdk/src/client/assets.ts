@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import type { AssetReference, AssetTransfer } from "pstdio-api-contracts";
+import type { AssetReference, AssetTransfer } from "pst-api-contracts";
 import { hashAssetSource } from "./asset-source";
 import { PstdioApiError, PstdioConnectionError, type RequestFn } from "./request";
 

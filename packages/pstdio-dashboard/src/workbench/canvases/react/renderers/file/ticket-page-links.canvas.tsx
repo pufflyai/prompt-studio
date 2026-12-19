@@ -1,6 +1,6 @@
 import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pst-api-contracts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createMemoryWorkbenchPageLocationBrowser } from "../../../../model/controllers/page-location/page-location-memory";
 import { createWorkbench, getWorkbenchRenderers } from "../../../../model/index";

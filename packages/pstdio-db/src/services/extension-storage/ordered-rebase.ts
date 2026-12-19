@@ -1,11 +1,11 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   coreOwnerId,
   type OrderedAdmission,
   type OrderedDecision,
   type OrderedOperation,
   projectOrderedNativeOperation,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
 import type { OrderedJournal } from "./ordered-journal";
 import { type OrderedLocalSettlement, settleLocalOrderedSaves } from "./ordered-local-settlement";
@@ -21,9 +21,9 @@ import { publishOrderedProjection, removeOrderedProjection } from "./ordered-pro
 import { foldOrderedSaves } from "./ordered-return";
 import type { OrderedTransaction } from "./ordered-sql";
 
-export { operationDependencies } from "pstdio-sync/records";
+export { operationDependencies } from "pst-sync/records";
 
-import { operationDependencies } from "pstdio-sync/records";
+import { operationDependencies } from "pst-sync/records";
 
 export const prepareOrderedAdmission = async (
   journal: OrderedJournal,

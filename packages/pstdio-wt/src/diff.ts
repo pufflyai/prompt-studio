@@ -1,5 +1,5 @@
 import { lstat, readlink } from "node:fs/promises";
-import { getImagePreviewMimeType, isImagePreviewPath } from "pstdio-file-types";
+import { getImagePreviewMimeType, isImagePreviewPath } from "pst-file-types";
 import { readTrackedDiffSummary } from "./diff-summary";
 import { git, gitBytes } from "./git";
 

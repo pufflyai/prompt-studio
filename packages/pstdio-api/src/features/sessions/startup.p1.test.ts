@@ -3,13 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import type { HarnessEventSink, HarnessSession, SessionMessage } from "pstdio-api-contracts";
+import type { HarnessEventSink, HarnessSession, SessionMessage } from "pst-api-contracts";
 import {
   backendWorkerCommand,
   createExtensionProcessEnvironment,
   HANDLER_MARKER,
   startBackendWorker,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createSessionService } from "../../services/session-service";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";

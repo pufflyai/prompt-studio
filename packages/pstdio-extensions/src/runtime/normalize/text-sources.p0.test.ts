@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { defineTextSource, params } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";

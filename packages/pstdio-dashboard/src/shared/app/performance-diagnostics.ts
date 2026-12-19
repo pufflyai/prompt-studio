@@ -1,5 +1,5 @@
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
-import type { PerformanceDiagnosticsAdapter, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceDiagnosticsAdapter, PerformanceSnapshot } from "pst-api-contracts/performance-diagnostics";
 import type { SettingsRegistry } from "@/workbench/public/index";
 
 type Adapter = PerformanceDiagnosticsAdapter & { snapshotQuery?: ScopedQuery<PerformanceSnapshot | null> };

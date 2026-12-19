@@ -1,5 +1,5 @@
 import { availableParallelism } from "node:os";
-import { startPreparationWorker } from "pstdio-extensions/preparation-server";
+import { startPreparationWorker } from "pst-extensions/preparation-server";
 import { buildExtensionWebview, withExtensionWebviewBuildSlot } from "./extension-webview-builder";
 import { prepareWebviewArtifact, prepareWebviewArtifacts } from "./prepared-webview";
 import { inspectWebviewDependencyInputs } from "./webview-input-inspection";

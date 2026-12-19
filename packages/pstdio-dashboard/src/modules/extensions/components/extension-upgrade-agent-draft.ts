@@ -1,5 +1,5 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { ExtensionUpgradeReview, ExtensionUpgradeReviewFile } from "pstdio-api-contracts";
+import type { ExtensionUpgradeReview, ExtensionUpgradeReviewFile } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
 import { seedChatBrowserDraft } from "@/workbench/public/extensions";

@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 
@@ -35,7 +35,7 @@ export const readExtensionManifests = (root: string, files: string[]) => {
       continue;
     }
 
-    const enginesPstdio = manifest.engines?.pstdio;
+    const enginesPstdio = manifest.engines?.pstdio ?? manifest.engines?.pst;
     if (!enginesPstdio) continue;
 
     manifests.push({ file, enginesPstdio });
@@ -49,7 +49,7 @@ export const checkExtensionApiVersions = (manifests: ExtensionManifest[], hostVe
     .filter((manifest) => !supportsExtensionApiVersion(manifest.enginesPstdio, hostVersion))
     .map(
       (manifest) =>
-        `${manifest.file}: engines.pstdio is "${manifest.enginesPstdio}" but must include "${hostVersion}" using caret ranges separated by "||", such as "^${hostVersion}"`,
+        `${manifest.file}: the extension API range is "${manifest.enginesPstdio}" but must include "${hostVersion}" using caret ranges separated by "||", such as "^${hostVersion}"`,
     );
 
 const main = () => {

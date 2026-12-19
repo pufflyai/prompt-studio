@@ -1,5 +1,5 @@
 import type { HASHES, SignToolOptions } from "@electron/windows-sign/dist/esm/types";
-import type { UpdateChannel } from "pstdio-paths";
+import type { UpdateChannel } from "pst-paths";
 import { prerelease, rcompare, valid } from "semver";
 
 const RELEASE_REPOSITORY = "pufflyai/prompt-studio";

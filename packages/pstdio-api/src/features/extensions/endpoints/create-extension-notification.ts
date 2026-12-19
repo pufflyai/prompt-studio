@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import type { CreateNotificationInput } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import type { CreateNotificationInput } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import { createNotificationBodySchema, notificationResponseSchema } from "../../notifications/dto";

@@ -4,8 +4,8 @@ import {
   canonicalExtensionId,
   extensionIdentityRenames,
   historicalExtensionId,
-} from "pstdio-api-contracts/extension-host";
-import { readPackageManifestMetadata } from "pstdio-extensions";
+} from "pst-api-contracts/extension-host";
+import { readPackageManifestMetadata } from "pst-extensions";
 
 /** Preserve an existing installation's origin path while its visible owner changes. */
 export const installedIdentityPath = (

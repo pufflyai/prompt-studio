@@ -69,9 +69,8 @@ test("started commands receive real approval and question answers", async () => 
   const asking = Promise.withResolvers<void>();
   const approving = Promise.withResolvers<void>();
   const complete = Promise.withResolvers<void>();
-  const received: Array<
-    import("pstdio-api-contracts").ApprovalResponse | import("pstdio-api-contracts").QuestionResponse
-  > = [];
+  const received: Array<import("pst-api-contracts").ApprovalResponse | import("pst-api-contracts").QuestionResponse> =
+    [];
   let resumes = 0;
   const app = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([

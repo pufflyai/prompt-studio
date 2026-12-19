@@ -51,7 +51,7 @@ const resolveSessionIdMatch = (sessions: SessionRecord[], cwd: string | undefine
 export const resolveSessionIdRoute = createRoute({
   method: "post",
   path: "/sessions/resolve-session-id",
-  description: "Resolve a pstdio session ID from external agent session identity.",
+  description: "Resolve a pst session ID from external agent session identity.",
   tags: ["Sessions"],
   request: {
     query: z.object({}).strict(),

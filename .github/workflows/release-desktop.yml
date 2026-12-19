@@ -382,7 +382,7 @@ jobs:
             bun --cwd clients/desktop -e '
               import { appendFileSync, mkdirSync } from "node:fs";
               import { createInterface } from "node:readline";
-              import { redactSensitiveText } from "pstdio-logging";
+              import { redactSensitiveText } from "pst-logging";
               const secrets = Object.entries(process.env)
                 .filter(([name, value]) => /TOKEN|SECRET|PASSWORD|KEY|ISSUER|IDENTITY/.test(name) && value)
                 .map(([, value]) => value);

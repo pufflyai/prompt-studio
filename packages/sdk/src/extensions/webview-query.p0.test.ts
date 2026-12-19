@@ -81,7 +81,7 @@ test("switching account authority disposes old snapshots and cannot reuse a coll
     projectId: "same",
     queryScope: { runtimeId: "runtime", accountId: "one", accountOrigin: "https://first" },
   };
-  const listeners = new Set<(props: import("pstdio-api-contracts/extension-kernel").WebviewHostProps) => void>();
+  const listeners = new Set<(props: import("pst-api-contracts/extension-kernel").WebviewHostProps) => void>();
   const host: GuestHost = {
     extensionId: "example",
     call: async () => {

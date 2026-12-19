@@ -10,9 +10,9 @@
     "stableTypeOrdering": true,
     "paths": {
       "@/*": ["./src/*"],
-      "pstdio-api-contracts": ["../pstdio-api-contracts/src/index.ts"],
-      "pstdio-api-contracts/*": ["../pstdio-api-contracts/src/*"],
-      "pstdio-sync-contracts": ["../pstdio-sync-contracts/src/index.ts"]
+      "pst-api-contracts": ["../pstdio-api-contracts/src/index.ts"],
+      "pst-api-contracts/*": ["../pstdio-api-contracts/src/*"],
+      "pst-sync-contracts": ["../pstdio-sync-contracts/src/index.ts"]
     }
   },
   "include": ["src", "../pstdio-api-contracts/src", "../pstdio-sync-contracts/src/*.ts"],

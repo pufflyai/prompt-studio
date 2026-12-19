@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import type { NavigationTargetPage, PageLocation } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "pstdio-dashboard/testing";
+import type { WorkbenchCore } from "pst-dashboard/testing";
 import { executePlannerCommand } from "../../helpers/planner-api";
 import { uiOrigin } from "../../ui-server";
 

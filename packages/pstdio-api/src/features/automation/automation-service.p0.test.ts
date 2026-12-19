@@ -1,5 +1,5 @@
 import { describe, expect, jest, mock, test } from "bun:test";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import { normalizeExtensionSources } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createAutomationService } from "./automation-service";
 

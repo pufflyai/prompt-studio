@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fingerprint, type Json, type ReadResult, type StorageLogEntry } from "pstdio-sync-contracts";
+import { fingerprint, type Json, type ReadResult, type StorageLogEntry } from "pst-sync-contracts";
 import { decodeLogCursor } from "./log-cursor";
 import { planLogStream } from "./log-stream-plan";
 import type { LogStreamStore } from "./log-types";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { initialNotificationSettings } from "pstdio-api-contracts";
+import { initialNotificationSettings } from "pst-api-contracts";
 import { createNotificationPolicy, mergeNotificationSettings } from "./policy";
 
 const event = { id: "one", projectId: "project", sessionId: "s", kind: "success" as const };

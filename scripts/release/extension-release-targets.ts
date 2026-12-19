@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { packageCatalogMetadata, type RegistryRelease } from "pstdio-extensions/distribution";
+import { packageCatalogMetadata, type RegistryRelease } from "pst-extensions/distribution";
 import { publishedExtensionDirs } from "../verify/verify-published-extensions";
 
 export const extensionReleaseTargets = async (root: string, ids?: string[]) => {

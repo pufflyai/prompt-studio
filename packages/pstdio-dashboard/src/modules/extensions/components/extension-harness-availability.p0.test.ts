@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { WorkbenchExtensionHarnessRecord } from "@pstdio/sdk/api";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 
 const extension = { extensionId: "example.remote", enabled: true };

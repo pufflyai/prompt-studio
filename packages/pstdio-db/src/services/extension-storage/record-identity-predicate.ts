@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { isLocaleQueryText } from "pstdio-sync/records";
-import type { StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import { isLocaleQueryText } from "pst-sync/records";
+import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { recordTextMatch } from "./query-string-codec";
 import { identityQueryText } from "./record-identity-query";
 import type { QuerySqlOwner } from "./record-query-sql";

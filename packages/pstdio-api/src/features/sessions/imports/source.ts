@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-import { type SessionImportSource, sessionMessageSchema, sessionUsageSchema } from "pstdio-api-contracts";
+import { type SessionImportSource, sessionMessageSchema, sessionUsageSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { createImportFileIndex } from "./file-index";
 

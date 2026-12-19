@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { nativePresenceLimits } from "pstdio-api-contracts";
+import { nativePresenceLimits } from "pst-api-contracts";
 import { createNativePresence } from "./presence";
 
 const owner = { workbenchId: "project", extensionId: "example.notes" };

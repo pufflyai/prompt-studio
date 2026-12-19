@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentSync } from "pstdio-sync/relay";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentSync } from "pst-sync/relay";
 import { createRelayDocumentJobs } from "./document-jobs";
 import { numberRelayFixture } from "./resource-number-sync.fixture";
 

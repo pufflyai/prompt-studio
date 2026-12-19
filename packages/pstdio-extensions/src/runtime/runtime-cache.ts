@@ -18,7 +18,7 @@ const removeQuietly = (path: string) => {
   try {
     rmSync(path, { recursive: true, force: true });
   } catch (error) {
-    console.warn(`[pstdio-extensions] Could not remove runtime cache folder ${path}`, error);
+    console.warn(`[pst-extensions] Could not remove runtime cache folder ${path}`, error);
   }
 };
 

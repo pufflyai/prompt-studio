@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { HarnessStartInput } from "pstdio-api-contracts";
+import type { HarnessStartInput } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
 import { createSessionScheduler } from "../session-scheduler";

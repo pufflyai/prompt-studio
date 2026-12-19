@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { withFileMutationLockAsync } from "pstdio-paths";
+import { withFileMutationLockAsync } from "pst-paths";
 import { type PreparedExtensionRevision, preparedCacheRoot } from "./prepared-revision";
 
 export { preparationHostIdentity, preparedCacheRoot, revisionDigest, revisionId } from "./prepared-revision";

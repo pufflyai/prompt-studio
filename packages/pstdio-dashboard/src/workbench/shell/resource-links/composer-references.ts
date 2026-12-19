@@ -1,7 +1,7 @@
 import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { ReferenceSearch } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
-import { parseResourceLink } from "pstdio-api-contracts";
+import { parseResourceLink } from "pst-api-contracts";
 import { createElement, useState } from "react";
 import type { WorkbenchCore, WorkbenchModuleContext } from "../../model";
 import { workbenchText } from "../../model/shared/localization";

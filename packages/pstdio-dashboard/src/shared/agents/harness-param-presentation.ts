@@ -1,6 +1,6 @@
 import type { ReactOptions } from "i18next";
-import type { AgentModel, HarnessParamsInfo } from "pstdio-api-contracts";
-import { resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
+import type { AgentModel, HarnessParamsInfo } from "pst-api-contracts";
+import { resolveAgentModelParams } from "pst-api-contracts/agent-model-params";
 import { useTranslation } from "react-i18next";
 import type i18n from "@/i18n";
 import { getRuntimeCollections } from "@/lib/sync/collections";

@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   applyJsonChanges,
   hasEarlierRecordLifetime,
@@ -8,9 +8,9 @@ import {
   parseJsonPointer,
   recordLifetime,
   retainedResourceBody,
-} from "pstdio-sync/records";
-import { readTextDocumentSeed } from "pstdio-sync/text";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { readTextDocumentSeed } from "pst-sync/text";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { NativeProjectedRecord } from "../../services/extension-storage/native-record-projection";
 import { nativeDocumentId } from "../../services/extension-storage/native-record-projection";

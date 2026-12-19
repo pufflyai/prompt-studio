@@ -1,4 +1,4 @@
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { canonicalResource } from "../extensions/command-environment/resource-link-policy";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 

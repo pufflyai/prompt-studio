@@ -3,7 +3,7 @@ import type {
   BackendDiagnosticSummary,
   BackendProfileCaptureData,
   BackendScriptCoverage,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { frequentFunctions } from "./functions";
 import { post, wait, withProfiler } from "./inspector";
 import { collectOperationTrace } from "./operation-trace";

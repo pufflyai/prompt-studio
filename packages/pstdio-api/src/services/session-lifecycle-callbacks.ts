@@ -1,4 +1,4 @@
-import { sessionEvents } from "pstdio-api-contracts/extension-kernel";
+import { sessionEvents } from "pst-api-contracts/extension-kernel";
 import { fireSessionLifecycleEvent } from "../features/hooks/session-hooks";
 
 export const createSessionLifecycleCallbacks = (getDeps: () => Parameters<typeof fireSessionLifecycleEvent>[0]) => {

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { recovery_point_owners } from "../../db/schemas.pg";
 import type { AssetProof } from "./asset-collection-proof";

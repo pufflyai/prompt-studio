@@ -1,4 +1,4 @@
-import { type ExtensionWorkspace, worktreeEvents } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionWorkspace, worktreeEvents } from "pst-api-contracts/extension-kernel";
 import { fireExtensionEventAsync } from "../extensions/extension-event-runtime";
 import type { WorkspacesRouteDeps } from "./deps";
 import { removeProviderWorkspaceBacking } from "./workspace-provider-lifecycle";

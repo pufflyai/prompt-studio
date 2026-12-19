@@ -3,14 +3,14 @@ import { runCiChecks } from "./run-ci-checks";
 const [service, ...files] = process.argv.slice(2);
 const isolation = "../../packages/pstdio-sync-contracts/scripts/isolated.ts";
 const serviceCommands = () => {
-  if (service === "pstdio-account-manager") return [["bun", "scripts/test-isolated.ts", ...files]];
-  if (service === "pstdio-relay")
+  if (service === "pst-account-manager") return [["bun", "scripts/test-isolated.ts", ...files]];
+  if (service === "pst-relay")
     return [
       ["bun", "scripts/test-isolated.ts"],
       ["bun", isolation, ...files],
     ];
-  if (service === "pstdio-relay-monitoring") return [["bun", isolation, ...files]];
-  if (service === "pstdio-psx") return [["bun", isolation, ...files]];
+  if (service === "pst-relay-monitoring") return [["bun", isolation, ...files]];
+  if (service === "pst-psx") return [["bun", isolation, ...files]];
 };
 const commands = serviceCommands();
 if (!commands) throw new Error(`Unknown isolated service: ${service}`);

@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { createOrderedJournal } from "../services/extension-storage/ordered-journal";
 import { markOrderedNumberProjectionCurrent } from "../services/extension-storage/ordered-number-projection";
 import { rebaseOrderedProjection } from "../services/extension-storage/ordered-rebase";
