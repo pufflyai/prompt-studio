@@ -4,7 +4,11 @@ Channels sets up one Slack connection per Prompt Studio project. The selected de
 
 ## Install
 
-In the linked project on that device, install this package with `pst extensions add /absolute/path/to/extensions/pst-channels`. Production sends require a host with verified task authority. The extension pins Chat SDK and its Slack adapter at 4.47.0. It can be installed without Persistent Agents.
+Install Channels and [Slack for Channels](../channel-slack/README.md) on the assigned device. For local sources, run `pst extensions add /absolute/path/to/extensions/pst-channels` and `pst extensions add /absolute/path/to/extensions/channel-slack`. Use a host with extension API 0.6.8 or later for conditional steering and independently installed toolbar commands. Supervisor is optional.
+
+**Upgrading** — Have both packages available before changing the installation. Stop the old connection before enabling Slack for Channels. Update Channels in place to keep its project records. Reconnect in the same project with the original workspace and app. The new provider cannot read credentials saved by Channels. Leave a previously disconnected account off. Check saved sources, member lists and deliveries before testing a thread. Check Slack before resolving any uncertain receipt. Channels never resends it automatically.
+
+See the [provider commands](../channel-slack/README.md#provider-commands) for adding another service.
 
 ## Set up Slack
 
@@ -89,7 +93,7 @@ Channels keeps a thread’s session across restarts. Earlier Slack history is ne
 
 ### Share files
 
-Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, stop the connection in **Settings → Channels → Slack** by turning **Connect to Slack** off and saving, enter the new token, then turn **Connect to Slack** on and save. The gateway reads each file from Slack with the bot token and uploads it as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
+Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, stop the connection in **Settings → Channels → Slack** by turning **Connect to Slack** off and saving, enter the new token, then turn **Connect to Slack** on and save. The Slack provider reads each file with the bot token. Channels uploads the bytes as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
 
 - Channels attaches Slack-hosted uploads and text snippets in the session attachment formats: PDF, CSV, XLSX, text, Markdown, PNG, SVG and code files.
 - A file can be up to 25 MB. A message can attach up to 10 files and 50 MB in total.
@@ -110,7 +114,7 @@ Slack cannot open Prompt Studio page links such as `/projects/…/ticket?resourc
 
 In **Settings → Channels → Slack**, choose **Add source** or **Edit source**, select **Supervisor** as the target and save. Allowed members can use Supervisor’s instructions and project memory. Everyone who can see the thread can read replies. New threads use the current instructions and project memory. Existing threads stay with their original session. Private user memory stays outside this integration.
 
-Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings need Channels and their provider.
 
 When a Slack message reaches a Supervisor thread, Channels posts the Supervisor's opening explanation to the thread as soon as the run produces it: once the Supervisor moves on to reasoning or a tool, waits for an approval, or leaves a complete sentence unchanged for five seconds. A quiet acknowledgement (`NO_SLACK_REPLY`) never posts. The final answer then posts as a new reply below the plan, in the binding's reply format, without repeating it. If the plan was the whole answer, nothing more posts. If the run fails, is cancelled, loses its session, or ends without an answer, Channels adds a reply saying the request stopped and some steps in the plan may not have been done. If Slack refuses that note, the conversation shows the problem so someone can tell the thread.
 

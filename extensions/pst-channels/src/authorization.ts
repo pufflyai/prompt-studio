@@ -105,8 +105,8 @@ export const admitAuthorizedDelivery = async (
   if (!aliasPattern.test(input.destination) || !receiptKey.test(input.key))
     throw channelError("invalid_delivery", "Use a saved destination alias and a delivery key of up to 128 characters.");
   const { projectId, deviceId, subject } = authority;
-  const { value: connection } = await readConnection(storage);
   const { record, value: destination } = await readDestination(storage, input.destination);
+  const { value: connection } = await readConnection(storage, destination?.teamId);
   if (
     !connection?.desired ||
     !connection.runId ||
@@ -172,7 +172,7 @@ export const deliveryAllowed = async (
   )
     return false;
   const { record, value } = await readDestination(storage, delivery.destination);
-  const { value: connection } = await readConnection(storage);
+  const { value: connection } = await readConnection(storage, delivery.target.teamId);
   if (!connection || !value) return false;
   const source = await destinationSource(storage, connection, value, delivery.grantSubject);
   return (

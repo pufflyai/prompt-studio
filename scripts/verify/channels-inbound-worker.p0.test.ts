@@ -4,12 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { channelCommands } from "./commands";
-import { type DeliveryTransport, resolveDelivery } from "./delivery";
-import { gatewayStream } from "./gateway-protocol";
-import { gatewayReactions, receiveReactions, recoverReaction } from "./gateway-reactions";
-import { gatewayStatus, receiveStatus } from "./gateway-status";
-import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { gatewayStream } from "channel-slack/src/gateway-protocol";
+import { gatewayReactions, receiveReactions } from "channel-slack/src/gateway-reactions";
+import { gatewayStatus, receiveStatus } from "channel-slack/src/gateway-status";
+import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "channel-slack/src/gateway-transport";
+import type { SlackMessage } from "channel-slack/src/slack-ingress";
+import { openSlackOutbound } from "channel-slack/src/slack-outbound";
+import { channelCommands } from "channels/src/commands";
+import { type DeliveryTransport, resolveDelivery } from "channels/src/delivery";
 import {
   acceptInbound,
   type Binding,
@@ -18,14 +20,13 @@ import {
   readInbound,
   writeBinding,
   writeInbound,
-} from "./inbound-store";
-import { drainInbound } from "./inbound-worker";
-import { conversations } from "./inspect";
-import { planOpening } from "./reply-plan";
-import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
-import { requestOwner } from "./request-owner";
-import type { SlackMessage } from "./slack-ingress";
-import { openSlackOutbound } from "./slack-outbound";
+} from "channels/src/inbound-store";
+import { drainInbound } from "channels/src/inbound-worker";
+import { conversations } from "channels/src/inspect";
+import { recoverReaction } from "channels/src/reaction-recovery";
+import { planOpening } from "channels/src/reply-plan";
+import { planEarlierReplySegments, planReplySegments } from "channels/src/reply-segments";
+import { requestOwner } from "channels/src/request-owner";
 import {
   type Connection,
   channelIndexes,
@@ -33,8 +34,8 @@ import {
   listDeliveries,
   readConnection,
   writeConnection,
-} from "./store";
-import { replyDelivery } from "./task-reply";
+} from "channels/src/store";
+import { replyDelivery } from "channels/src/task-reply";
 
 const binding: Binding = {
   schema: 1,
@@ -200,7 +201,7 @@ test("a lost admission response is recovered, ordered replies reuse the one thre
   ]);
   await drain();
   await drain();
-  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
+  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1" });
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
 });
 
@@ -210,7 +211,12 @@ const joinSteeredReplies = ({ ctx, completed, submitted }: Awaited<ReturnType<ty
   const submit = submissions.submit.bind(submissions);
   submissions.submit = async (input) => {
     const receipt = await submit(input);
-    if (input.target.kind !== "existing" || !input.target.steer) return receipt;
+    if (
+      input.target.kind !== "existing" ||
+      !("steerIfRequestId" in input.target) ||
+      input.target.steerIfRequestId !== completed.get(submitted[0]!.key)!.requestId
+    )
+      return receipt;
     const joined = { ...receipt, requestId: completed.get(submitted[0]!.key)!.requestId };
     completed.set(input.key, joined);
     return joined;
@@ -248,7 +254,11 @@ test("a reply sent while the agent works joins its running request and the threa
   await acceptInbound(storage, reply);
   await drain();
   await drain();
-  expect(submitted[1]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
+  expect(submitted[1]?.target).toMatchObject({
+    kind: "existing",
+    sessionId: "session-1",
+    steerIfRequestId: "request-1",
+  });
   expect((await readInbound(storage, inboundId(reply))).value).toMatchObject({
     status: "submitted",
     requestId: "request-1",
@@ -680,7 +690,7 @@ test.each([
     await drain();
     await drain();
     expect(submitted[index]?.target).toEqual(
-      index ? { kind: "existing", sessionId: "session-1", steer: true } : expect.objectContaining({ kind: "new" }),
+      index ? { kind: "existing", sessionId: "session-1" } : expect.objectContaining({ kind: "new" }),
     );
     if (index) expect(submitted[index]?.prompt).toContain("NO_SLACK_REPLY");
     expect(submitted[index]?.prompt).toEndWith(turn.text);
@@ -1204,7 +1214,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   await acceptInbound(storage, root);
   for (let n = 0; n < 3; n++) await drain();
   expect(reactions).toEqual(["add"]);
-  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen", steer: true });
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen" });
   const caller = (requestId: string) =>
     makeCommandContext({
       storage,
@@ -1467,4 +1477,342 @@ test.each([
     status: "failed",
     diagnostic,
   });
+});
+
+import { readBinding } from "channels/src/inbound-store";
+import { receive } from "channels/src/provider-intake";
+import { providerSource } from "channels/src/provider-sources";
+import { permit, providerTransport } from "channels/src/provider-worker";
+import { describeConnection } from "channels/src/providers";
+
+const providerFile = ({ fileId, maxBytes }: Extract<DeliveryRequest, { operation: "file" }>) => {
+  if (fileId === "busy") return { kind: "retry" };
+  if (fileId === "limited") return { kind: "rateLimited", retryAfterMs: 30000 };
+  return {
+    kind: "file",
+    name: "file.txt",
+    size: 1,
+    mimeType: "text/plain",
+    ...(maxBytes ? { data: "YQ==" } : {}),
+  };
+};
+
+test.each([
+  true,
+  false,
+])("plain provider routes opaque IDs through shared intake and one-use write checks (threads %s)", async (threads) => {
+  const { ctx, storage, submitted, finish } = await setup();
+  const provider = "example.mail";
+  const teamId = "@example.mail/account:one";
+  const channelId = "@example.mail/inbox/one";
+  const connection = { ...running, teamId, inboundAppId: "bot@example.org", providerWorker: "mail-worker", threads };
+  await writeConnection(storage, (await readConnection(storage, teamId)).record, connection);
+  const authority = { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId };
+  const worker = (commandRef: string, runId: string) => ({
+    ...ctx,
+    invocation: {
+      authority: {
+        ...authority,
+        subject: { kind: "automation" as const, deviceId: running.deviceId, commandRef, runId },
+      },
+    },
+  });
+  ctx.extensions = {
+    list: async () =>
+      ({
+        extensions: [{ extensionId: provider, enabled: installed, status: "loaded", instanceUpdatedAt: "now" }],
+      }) as never,
+    install: async () => {},
+  };
+  const router = worker("pstdio.channels.command.supervise", running.runId!);
+  const sender = worker("example.mail.command.gateway", "mail-worker");
+  let installed = true;
+  const sent: unknown[] = [];
+  ctx.automation.get = async () => ({ status: "running" }) as never;
+  ctx.commands.discover = async (contract) =>
+    installed ? ([{ extensionId: provider, command: { id: contract.id, extensionId: provider } }] as never) : [];
+  ctx.commands.execute = (async (ref, input) => {
+    const request = (input?.params as { request: DeliveryRequest }).request;
+    if (ref.id === "provider.describe.v1")
+      return {
+        ok: true,
+        status: "success",
+        value: {
+          account: "account:one",
+          appId: "bot@example.org",
+          features: threads ? ["threads", "files", "audience"] : [],
+          workerId: "mail-worker",
+          health: "verified",
+        },
+      };
+    if (ref.id !== "provider.deliver.v1") throw new Error("Unexpected command");
+    if (request.operation === "audience") return { ok: true, status: "success", value: true };
+    if (request.operation === "file") return { ok: true, status: "success", value: providerFile(request) };
+    if (request.operation !== "post") throw new Error("Unexpected operation");
+    if ((await permit.run(router, { id: request.id })) !== true)
+      return { ok: true, status: "success", value: { kind: "accessDenied" } };
+    expect(await permit.run(router, { id: request.id })).toBe(false);
+    sent.push({ address: request.address, text: request.text });
+    return { ok: true, status: "success", value: { kind: "delivered", messageId: "<receipt@one>" } };
+  }) as typeof ctx.commands.execute;
+  const owner = {
+    ...ctx,
+    invocation: { authority: { ...authority, subject: { kind: "human" as const, principalId: "owner" } } },
+  };
+  const source = { provider, conversation: "inbox/one", senderIds: "member@example.org", harnessId: "fake-harness" };
+  await providerSource.run(owner, source);
+  const request = {
+    account: "account:one",
+    appId: connection.inboundAppId,
+    generation: 1,
+    conversation: source.conversation,
+    eventId: "id:one",
+    sender: source.senderIds,
+    text: "Check this.",
+    mentioned: true,
+    ...(threads ? { thread: "thread:one" } : {}),
+  };
+  await expect(receive.run(owner, { request })).rejects.toThrow();
+  await expect(receive.run(worker("other.mail.command.gateway", "mail-worker"), { request })).rejects.toThrow();
+  expect(await receive.run(sender, { request: { ...request, sender: "intruder" } })).toMatchObject({
+    disposition: "ignored",
+  });
+  if (threads)
+    expect(await receive.run(sender, { request: { ...request, thread: undefined } })).toMatchObject({
+      disposition: "ignored",
+    });
+  const many = Array.from({ length: 11 }, (_, i) => ({ id: String(i) }));
+  const overflow = { ...request, eventId: "many", files: many };
+  expect(await receive.run(sender, { request: { ...overflow, files: [...many, many[10]] } })).toMatchObject({
+    disposition: "ignored",
+  });
+  const first = await receive.run(sender, { request });
+  expect(first).toMatchObject({ disposition: "persisted" });
+  expect(await receive.run(sender, { request })).toEqual(first);
+  expect(await receive.run(sender, { request: { ...request, text: "Changed" } })).toMatchObject({
+    disposition: "ignored",
+  });
+  const api = await describeConnection(router, connection, "status");
+  const { transport } = providerTransport(router, connection, api);
+  if (threads) {
+    const target = { teamId, channelId, generation: 1 };
+    const file = { target, eventId: "file-event", maxBytes: 1 };
+    expect(await transport.slackFile?.({ ...file, fileId: "busy" })).toEqual({ kind: "retry" });
+    expect(await transport.slackFile?.({ ...file, fileId: "limited" })).toEqual({
+      kind: "rateLimited",
+      retryAfterMs: 30000,
+    });
+    expect(await transport.slackFile?.({ ...file, fileId: "opaque" })).toMatchObject({
+      kind: "file",
+      size: 1,
+    });
+  }
+  const drain = () => drainInbound(router, connection, transport, async () => installed);
+  await drain();
+  await drain();
+  await drain();
+  expect(submitted).toHaveLength(1);
+  finish(0);
+  await drain();
+  await drain();
+  expect(sent).toEqual([
+    {
+      address: {
+        account: request.account,
+        conversation: request.conversation,
+        thread: threads ? "thread:one" : undefined,
+      },
+      text: "Final text",
+    },
+  ]);
+  const next = {
+    ...request,
+    eventId: "id:two",
+    mentioned: false,
+    ...(threads ? { text: "", files: [{ id: "file-1" }] } : {}),
+  };
+  expect(await receive.run(sender, { request: next })).toMatchObject({ disposition: "persisted" });
+  await drain();
+  await drain();
+  expect(submitted[1]?.target).toMatchObject({ kind: "existing", sessionId: "session-1" });
+  finish(1);
+  installed = false;
+  await expect(receive.run(sender, { request: next })).rejects.toThrow();
+  await drain();
+  installed = true;
+  await providerSource.run(owner, { ...source, generation: 1 });
+  expect((await readBinding(storage, channelId)).value?.generation).toBe(2);
+  await drain();
+  await drain();
+  expect(sent).toHaveLength(1);
+  expect(await receive.run(sender, { request: overflow })).toMatchObject({ disposition: "persisted" });
+  many[10]!.id = "other";
+  expect(await receive.run(sender, { request: overflow })).toMatchObject({ disposition: "ignored" });
+});
+
+import { gateways } from "channel-slack/src/gateway-process";
+import { deliverSlack, describeSlack } from "channel-slack/src/provider";
+import type { DeliveryRequest } from "channels/src/contracts";
+import { slack } from "channels/src/providers";
+
+test("the Slack provider and router check both workers and revoke an in-flight reply after the audience check", async () => {
+  const { ctx, storage } = await setup();
+  const connection = { ...running, providerWorker: "socket" };
+  await writeConnection(storage, (await readConnection(storage)).record, connection);
+  const account = running.teamId;
+  const generation = running.generation;
+  const authority = { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId };
+  const worker = (commandRef: string, runId: string) => ({
+    ...ctx,
+    invocation: {
+      authority: {
+        ...authority,
+        subject: { kind: "automation" as const, deviceId: running.deviceId, commandRef, runId },
+      },
+    },
+  });
+  const router = worker("pstdio.channels.command.supervise", running.runId!);
+  const sender = worker("pstdio.channel-slack.command.gateway", "socket");
+  const payload = { request: { generation, account, appId: root.appId, message: root } };
+  const calls: string[] = [];
+  ctx.automation.get = async () => ({ status: "running" }) as never;
+  const inventory = {
+    list: async () =>
+      ({ extensions: [{ extensionId: slack, status: "loaded", instanceUpdatedAt: "now", enabled: true }] }) as never,
+    install: async () => {},
+  };
+  router.extensions = inventory;
+  sender.extensions = inventory;
+  ctx.commands.discover = async (contract) =>
+    [{ extensionId: slack, command: { extensionId: slack, id: contract.id } }] as never;
+  ctx.commands.execute = (async (ref, invocation) => {
+    const input = invocation?.params as { request: object; id: string };
+    if (ref.id === "permit-v1") return { ok: true, status: "success", value: await permit.run(router, input) };
+    if (ref.id === "provider.describe.v1")
+      return { ok: true, status: "success", value: await describeSlack.run(router, input) };
+    if (ref.id === "provider.deliver.v1")
+      return { ok: true, status: "success", value: await deliverSlack.run(router, input) };
+    throw new Error("Unexpected call");
+  }) as typeof ctx.commands.execute;
+  let allowed = true;
+  const transport = gatewayRequests({ teamId: account, generation }, async (frame) => {
+    const [data] = [...gatewayStream()(frame)] as { kind: string; correlationId: string; permission?: boolean }[];
+    const envelope = { version: 1, teamId: account, generation, correlationId: data!.correlationId };
+    if (data!.kind === "post") {
+      allowed = false;
+      transport.receive({ ...envelope, kind: "checkWrite" });
+    } else if (data!.kind === "writePermission") {
+      if (data!.permission) calls.push("posted");
+      transport.receive({ ...envelope, kind: "receipt", result: { kind: "accessDenied" } });
+    }
+  });
+  const controller = new AbortController();
+  expect((await describeConnection(router, connection, "status")).info.health).toBe("offline");
+  gateways.set(ctx.projectId, {
+    connection: {
+      teamId: account,
+      generation,
+      inboundAppId: root.appId,
+      router: running.runId!,
+      workspaceId: running.workspaceId,
+    },
+    workerId: "socket",
+    transport,
+    renew: () => {},
+    stop: () => {},
+    working: gatewayStatus(running, async () => {}, controller.signal),
+    reactions: gatewayReactions(running, async () => {}, controller.signal),
+  });
+  try {
+    await expect(deliverSlack.run(sender, { request: {} })).rejects.toThrow();
+    await expect(receive.run(router, payload)).rejects.toThrow();
+    expect(await receive.run(sender, payload)).toEqual({ disposition: "persisted", receiptId: inboundId(root) });
+    const api = await describeConnection(router, connection, "status");
+    const adapter = providerTransport(router, connection, api);
+    const result = await adapter.transport.post({
+      target: { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs },
+      text: "answer",
+      authorize: async () => allowed,
+    });
+    expect(result).toEqual({ kind: "accessDenied" });
+    expect(calls).toEqual([]);
+  } finally {
+    controller.abort();
+    transport.close();
+    gateways.delete(ctx.projectId);
+  }
+});
+
+test("overlapping threads in a shared session have separate requests even when live steering is available", async () => {
+  const fixture = await setup();
+  const { storage, ctx, drain, submitted, posts, finish } = fixture;
+  joinSteeredReplies(fixture);
+  const { harness: _, ...rest } = binding;
+  await writeBinding(storage, { ...rest, sessionId: "chosen" });
+  ctx.sessions.get = async () =>
+    ({ ...(await ctx.sessions.getConversation("chosen")).session, id: "chosen" }) as NonNullable<
+      Awaited<ReturnType<typeof ctx.sessions.get>>
+    >;
+  const other = { ...root, threadTs: "1710000003.000003", messageTs: "1710000003.000003", eventId: "EvOther" };
+  for (const event of [root, other]) {
+    await acceptInbound(storage, event);
+    for (let i = 0; i < 3; i++) await drain();
+  }
+  expect(submitted.map((item) => item.target)).toEqual(Array(2).fill({ kind: "existing", sessionId: "chosen" }));
+  expect((await readInbound(storage, inboundId(other))).value?.requestId).toBe("request-2");
+  finish(0);
+  finish(1);
+  for (let i = 0; i < 5; i++) await drain();
+  expect(posts.map((p) => p.target.threadTs).sort()).toEqual([root.threadTs, other.threadTs].sort());
+});
+
+import { gateway } from "channel-slack/src/provider";
+
+test.each([
+  [1, "offline"],
+  [2, "offline"],
+  [3, "credential_unavailable"],
+] as const)("Slack discovery exit %s reports %s", async (exitCode, health) => {
+  const { ctx } = await setup();
+  ctx.source = "automation";
+  ctx.invocation = {
+    authority: {
+      version: 1,
+      projectId: ctx.projectId,
+      deviceId: running.deviceId,
+      subject: {
+        kind: "automation",
+        deviceId: running.deviceId,
+        commandRef: "pstdio.channel-slack.command.gateway",
+        runId: "socket",
+      },
+    },
+  };
+  ctx.workspaces.getDefault = async () => ({
+    id: running.workspaceId,
+    rootPath: "/test",
+    isDefault: true,
+    executionKind: "local",
+  });
+  ctx.process.run = async () => ({ exitCode, stdout: "", stderr: "" }) as never;
+  expect(await gateway.run(ctx, { request: { ...running, router: "router" } })).toEqual({ health });
+});
+
+test.each([
+  undefined,
+  1,
+])("recovery cleans up without restoring revoked working indicators (generation %s)", async (generation) => {
+  const { ctx, storage, transport, drain } = await setup();
+  await acceptInbound(storage, root, generation);
+  for (let i = 0; i < 3; i++) await drain();
+  const calls: string[] = [];
+  const worker = {
+    ...ctx,
+    workingIds: new Set<string>(),
+    restoreOwner: () => calls.push("restored"),
+    statusReady: () => calls.push("ready"),
+  };
+  await drainInbound(worker, { ...running, legacyRevoked: true, deliveryGeneration: 2 }, transport, async () => true);
+  expect(calls).toEqual(["ready"]);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("skipped");
 });

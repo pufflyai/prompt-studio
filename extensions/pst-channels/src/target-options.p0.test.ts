@@ -6,7 +6,7 @@ import { connectionCommands } from "./connection";
 import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import { channelIndexes, readConnection, readDestination, save, writeConnection, writeDestination } from "./store";
-import { removeSource, saveSource, targetOptions } from "./target-options";
+import { removeSource, saveSource, sourceInput, targetOptions } from "./target-options";
 
 const setup = async (connectionDevice: string | null = "device") => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
@@ -83,6 +83,15 @@ const setup = async (connectionDevice: string | null = "device") => {
       },
     },
   });
+  ctx.commands.execute = (async (ref, input) => {
+    if (ref.id !== "inspect") throw new Error("Unexpected command");
+    const result = await ctx.process.run({
+      command: ["inspect", (input?.params as { channelId: string }).channelId],
+      envFromHost: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"],
+    });
+    if (result.exitCode !== 0) throw new Error("Could not verify Slack.");
+    return { ok: true, status: "success", value: JSON.parse(result.stdout) };
+  }) as typeof ctx.commands.execute;
   return { ctx, storage };
 };
 
@@ -199,8 +208,7 @@ test("one Slack connection has independent sources with one target each, includi
     stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
     stderr: "",
   });
-  const add = channelSettings.body.toolbarActions.find((item) => item.id === "add-source");
-  const defaultResponse = add?.input?.respond.defaultValue;
+  const defaultResponse = sourceInput.respond.defaultValue;
   expect(defaultResponse).toBe("threads");
   const first = {
     ...(await action(ctx)),

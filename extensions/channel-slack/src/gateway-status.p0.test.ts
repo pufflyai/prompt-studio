@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { gatewayStream } from "./gateway-protocol";
 import { gatewayReactions, receiveReactions } from "./gateway-reactions";
 import { gatewayStatus, receiveStatus } from "./gateway-status";
-import type { Inbound } from "./inbound-store";
+
 import { reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 
 const address = { teamId: "T123", generation: 1 };
 const threadTs = "1710000000.000001";
-const event: Inbound = {
+const event = {
   ...address,
   schema: 1,
   appId: "A123",

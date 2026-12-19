@@ -7,7 +7,7 @@ import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
 import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
-import { reactionMarkers } from "./reaction-markers";
+import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { removeEyes } from "./slack-reactions";
 
@@ -16,6 +16,26 @@ import { removeEyes } from "./slack-reactions";
 const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
 const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
 const codeTail = `${reply}\n\`\`\``;
+
+const gatewayClient = (
+  target: { teamId: string; generation: number },
+  transport: Awaited<ReturnType<typeof openSlackOutbound>>,
+) => {
+  const address = { teamId: target.teamId, generation: target.generation };
+  const readChild = gatewayStream();
+  const readHost = gatewayStream();
+  const permissions = gatewayWritePermissions(address, (frame) => {
+    for (const value of readHost(frame)) client.receive(value);
+  });
+  const client = gatewayRequests(address, async (frame) => {
+    for (const value of readChild(frame)) {
+      if (!permissions.receive(value)) {
+        client.receive(await serveGatewayPost(address, transport, value, permissions.check));
+      }
+    }
+  });
+  return { client, permissions, address };
+};
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
@@ -150,19 +170,7 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         kind: "rejected",
       });
 
-      const address = { teamId: target.teamId, generation: target.generation };
-      const readChild = gatewayStream();
-      const readHost = gatewayStream();
-      const permissions = gatewayWritePermissions(address, (frame) => {
-        for (const value of readHost(frame)) client.receive(value);
-      });
-      const client = gatewayRequests(address, async (frame) => {
-        for (const value of readChild(frame)) {
-          if (!permissions.receive(value)) {
-            client.receive(await serveGatewayPost(address, transport, value, permissions.check));
-          }
-        }
-      });
+      const { client, permissions, address } = gatewayClient(target, transport);
       let permitted = true;
       const authorize = async () => permitted;
       onAudienceLookup = () => {
@@ -246,6 +254,7 @@ test("disconnect defers outstanding and late permission checks without sending a
 test("the gateway downloads only Slack-hosted files with its bot token and within host, size, time and redirect limits", async () => {
   const token = "xoxb-fake-for-loopback-only";
   const body = new Uint8Array(70_000).map((_, index) => index % 251);
+  let lookups = 0;
   const downloads: { path: string; authorization: string | null }[] = [];
   const files: Record<string, Record<string, unknown>> = {};
   const fileInfo = (id: string) => {
@@ -263,6 +272,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       const url = new URL(request.url);
       if (url.pathname === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
       if (url.pathname === "/api/files.info") {
+        lookups++;
         const id = String((await request.formData()).get("file"));
         return fileInfo(id);
       }
@@ -270,6 +280,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       if (url.pathname === "/redirect") return Response.redirect(new URL("/download", request.url).href, 302);
       if (url.pathname === "/sign-in")
         return new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
+      if (url.pathname === "/timeout") return new Response(null, { status: 408 });
       if (url.pathname === "/busy") return new Response(null, { status: 503 });
       if (url.pathname === "/slow") return new Response(new ReadableStream({ start() {} }));
       return new Response(body);
@@ -287,6 +298,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       ...extra,
     };
   };
+  hosted("F109", "/timeout");
   hosted("F108", "/busy", { name: "image-1.png", mimetype: "image/png" });
   hosted("F100", "/download");
   hosted("F101", "/redirect");
@@ -310,6 +322,17 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
     expect(await read("F998")).toEqual({ kind: "unavailable", reason: "missing_scope" });
     expect(await read("F100")).toEqual({ kind: "file", name: "report.pdf", mimeType: "application/pdf", size: 70_000 });
     expect(downloads).toEqual([]);
+    const { client, permissions } = gatewayClient(target, transport);
+    const before = lookups;
+    const denied = await client.slackFile?.({
+      target: { ...target, threadTs: "1710000000.000001" },
+      fileId: "F100",
+      maxBytes: body.length,
+      authorize: async () => lookups === before,
+    });
+    expect(lookups).toBe(before + 1);
+    expect(denied).toEqual({ kind: "retry" });
+    expect(downloads).toEqual([]);
     const downloaded = await read("F100", body.length);
     expect(downloaded?.kind === "file" && Buffer.from(downloaded.data ?? []).equals(Buffer.from(body))).toBe(true);
     expect(downloads).toEqual([{ path: "/download", authorization: `Bearer ${token}` }]);
@@ -320,6 +343,9 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
     expect(await transport.slackFile?.({ target: { ...target, teamId: "T999" }, fileId: "F100" })).toEqual({
       kind: "unavailable",
     });
+    expect(await client.slackFile?.({ target, fileId: "F996" })).toEqual({ kind: "retry" });
+    expect(await client.slackFile?.({ target, fileId: "F109", maxBytes: body.length })).toEqual({ kind: "retry" });
+    permissions.close();
     expect(await read("F996")).toEqual({ kind: "retry" });
     expect(await read("F997")).toEqual({ kind: "retry" });
     expect(await read("F108", body.length)).toEqual({ kind: "retry" });
@@ -330,6 +356,7 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
       "/redirect",
       "/sign-in",
       "/download",
+      "/timeout",
       "/busy",
       "/slow",
     ]);
@@ -734,5 +761,47 @@ test("restart retries an unavailable marker directory", async () => {
   } finally {
     controller.abort();
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("upgrading twice transfers only the verified bot's cleanup markers", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-upgrade-"));
+  try {
+    const old = join(root, "pstdio.channels", "gateway");
+    const next = join(root, "pstdio.channel-slack", "gateway");
+    for (const path of [old, next]) mkdirSync(path, { recursive: true });
+    const target = ["C123", "1710000001.000002"] as const;
+    await reactionMarkers(old, "T123", "U456").remember(...target);
+    for (const kind of ["eyes", "status"] as const)
+      await reactionMarkers(old, "T123", "U123", kind).remember(...target);
+    for (let i = 0; i < 2; i++) await migrateMarkers(next, "T123", "U123");
+    for (const kind of ["eyes", "status"] as const) {
+      expect(await reactionMarkers(old, "T123", "U123", kind).owns(...target)).toBe(false);
+      expect(await reactionMarkers(next, "T123", "U123", kind).owns(...target)).toBe(true);
+    }
+    expect(await reactionMarkers(old, "T123", "U456").owns(...target)).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  ["internal_error", "offline"],
+  ["invalid_auth", "credential_unavailable"],
+])("gateway authentication classifies %s after discovery", async (error, code) => {
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({ ok: false, error }) });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-auth-"));
+  try {
+    await expect(
+      openSlackOutbound({
+        token: "xoxb-fake-for-loopback-only",
+        teamId: "T123",
+        stateRoot,
+        apiUrl: new URL("api/", server.url).href,
+      }),
+    ).rejects.toMatchObject({ code });
+  } finally {
+    server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
   }
 });

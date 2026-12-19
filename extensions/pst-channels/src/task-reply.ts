@@ -3,7 +3,7 @@ import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
 import { ownerOf } from "./request-owner";
-import { readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
+import { currentDelivery, readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
 
 export const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
 export const draftReply = async (ctx: CommandContext, event: Inbound) => {
@@ -58,12 +58,14 @@ export const reply = defineCommand({
   async run(ctx, { message }) {
     const { subject, deviceId } = requireTaskAuthority(ctx);
     if (subject.kind !== "session-request" || subject.deviceId !== deviceId) throw refused();
-    const { value: connection } = await readConnection(ctx.storage);
-    if (!connection?.desired || connection.deviceId !== deviceId || !connection.inboundAppId) throw refused();
+
     // Messages that joined the request have no reply of their own; the message that started it answers.
     const { record, value: event } = await ownerOf(ctx.storage, subject.requestId, { sessionId: subject.sessionId });
+    const { value: connection } = await readConnection(ctx.storage, event?.teamId);
+    if (!connection?.desired || connection.deviceId !== deviceId || !connection.inboundAppId) throw refused();
     if (
       !event ||
+      !currentDelivery(connection, event.connectionGeneration) ||
       event.status !== "submitted" ||
       event.requestId !== subject.requestId ||
       event.sessionId !== subject.sessionId ||

@@ -1,0 +1,37 @@
+{
+  "name": "channel-slack",
+  "version": "0.0.0",
+  "displayName": "Slack for Channels",
+  "description": "Connect Slack to saved Channels sources and destinations.",
+  "publisher": "pstdio",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.6.8 || ^0.7.0"
+  },
+  "pstdio": {
+    "scope": "repo",
+    "processEnvironment": [
+      "CHANNELS_SLACK_BOT_TOKEN",
+      "CHANNELS_SLACK_APP_TOKEN"
+    ]
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "check": "bun run typecheck",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chat-adapter/slack": "4.47.0",
+    "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13",
+    "@slack/socket-mode": "2.0.7",
+    "@slack/web-api": "7.18.0",
+    "chat": "4.47.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  },
+  "icon": "Slack"
+}
