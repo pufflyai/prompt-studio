@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { readAcceptedRevision } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { writeExtension } from "./default-extensions-test-fixtures";
@@ -52,7 +53,7 @@ test("project setup adopts the frontend output its repo default already validate
     expect(outputs).toHaveLength(1);
     expect(readFileSync(outputs[0]!.module, "utf8")).toContain("Prepared repo view");
     const target = join(repo, ".pstdio", "extensions", "prepared-repo");
-    const accepted = await readAcceptedRevision(target);
+    const accepted = await readAcceptedRevision(target, legacyExtensionApi);
     expect(accepted).not.toBeNull();
     expect(accepted?.webviews?.["pstdio.prepared-repo.view.page"]?.id).toBe(outputs[0]!.id);
     const sources = await app.deps.extensionService.listProjectExtensionInstances(project.id);
