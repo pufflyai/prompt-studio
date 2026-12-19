@@ -43,20 +43,6 @@ const createInitializedRepo = (name: string) => {
 
 describe("pstdio pstdio.planner create-ticket", () => {
   test(
-    "creates a ticket and shows shorthand",
-    () => {
-      const repo = createInitializedRepo("tk-create");
-
-      const ticket = JSON.parse(run('pstdio.planner create-ticket --content "My first ticket"', repo));
-
-      expect(ticket.shorthand).toBe("TC-1");
-      expect(ticket.title).toBe("My first ticket");
-      expect(ticket.draft).toBe(false);
-    },
-    TEST_TIMEOUT,
-  );
-
-  test(
     "fails outside a pstdio project",
     () => {
       const repo = createGitRepo();
@@ -71,19 +57,13 @@ describe("pstdio pstdio.planner create-ticket", () => {
 
 describe("pstdio pstdio.planner list-tickets", () => {
   test(
-    "lists created tickets",
+    "creates published tickets and paginates them by cursor",
     () => {
       const repo = createInitializedRepo("tk-list");
 
-      run('pstdio.planner create-ticket --content "Ticket A"', repo);
+      const created = JSON.parse(run('pstdio.planner create-ticket --content "Ticket A"', repo));
+      expect(created).toMatchObject({ shorthand: "TL-1", title: "Ticket A", draft: false });
       run('pstdio.planner create-ticket --content "Ticket B"', repo);
-
-      const tickets = JSON.parse(run("pstdio.planner list-tickets", repo)).tickets;
-
-      const titles = tickets.map((ticket: { title: string }) => ticket.title);
-      expect(titles).toContain("Ticket A");
-      expect(titles).toContain("Ticket B");
-      expect(tickets.map((ticket: { shorthand: string }) => ticket.shorthand)).toContain("TL-1");
 
       const first = JSON.parse(run("pstdio.planner list-tickets --limit 1", repo));
       expect(first.total).toBe(2);
@@ -93,10 +73,12 @@ describe("pstdio pstdio.planner list-tickets", () => {
       expect(second.total).toBe(2);
       expect(second.tickets).toHaveLength(1);
       expect(second.cursor).toBeNull();
-      expect([...first.tickets, ...second.tickets].map((ticket: { title: string }) => ticket.title).sort()).toEqual([
-        "Ticket A",
-        "Ticket B",
-      ]);
+      expect([...first.tickets, ...second.tickets]).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ shorthand: created.shorthand, title: "Ticket A" }),
+          expect.objectContaining({ title: "Ticket B" }),
+        ]),
+      );
     },
     TEST_TIMEOUT,
   );

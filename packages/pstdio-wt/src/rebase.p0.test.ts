@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("rebaseOntoTarget", () => {
-  test("no-op when branch is already up-to-date", async () => {
+  test("defaults to the current branch and skips an up-to-date rebase", async () => {
     const wtPath = join(repo.dir, "wt-rebase");
     await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-1", path: wtPath });
 
@@ -33,14 +33,13 @@ describe("rebaseOntoTarget", () => {
     const result = await rebaseOntoTarget({
       repoRoot: repo.dir,
       branch: "task/rebase-1",
-      target: "main",
     });
 
     expect(result.rebased).toBe(true);
     expect(result.upToDate).toBe(true);
   });
 
-  test("rebases branch onto advanced target", async () => {
+  test("rebases onto an advanced target and reports it to hooks", async () => {
     const wtPath = join(repo.dir, "wt-rebase");
     await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-2", path: wtPath });
 
@@ -53,7 +52,9 @@ describe("rebaseOntoTarget", () => {
     await git(repo.dir, ["add", "."]);
     await git(repo.dir, ["commit", "-m", "main commit"]);
 
+    const dispatch = noopDispatch();
     const result = await rebaseOntoTarget({
+      dispatch,
       repoRoot: repo.dir,
       branch: "task/rebase-2",
       target: "main",
@@ -68,43 +69,18 @@ describe("rebaseOntoTarget", () => {
     const log = await git(repo.dir, ["log", "--oneline", "--all"]);
     expect(log).toContain("branch commit");
     expect(log).toContain("main commit");
-  });
 
-  test("fails on conflict", async () => {
-    const wtPath = join(repo.dir, "wt-rebase");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-3", path: wtPath });
-
-    // both sides modify the same file
-    await Bun.write(join(wtPath, "README.md"), "branch version");
-    await commitChanges({ worktreePath: wtPath, message: "branch change" });
-
-    await Bun.write(join(repo.dir, "README.md"), "main version");
-    await git(repo.dir, ["add", "."]);
-    await git(repo.dir, ["commit", "-m", "main change"]);
-
-    await expect(
-      rebaseOntoTarget({
-        repoRoot: repo.dir,
-        branch: "task/rebase-3",
-        target: "main",
-      }),
-    ).rejects.toThrow("Rebase of task/rebase-3 onto main failed");
-  });
-
-  test("defaults target to current branch", async () => {
-    const wtPath = join(repo.dir, "wt-rebase");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-4", path: wtPath });
-
-    await Bun.write(join(wtPath, "feature.txt"), "feature");
-    await commitChanges({ worktreePath: wtPath, message: "branch commit" });
-
-    // we're on main, so target defaults to main
-    const result = await rebaseOntoTarget({
-      repoRoot: repo.dir,
-      branch: "task/rebase-4",
+    expect(dispatch.firePreHook).toHaveBeenCalledWith("preRebase", {
+      repoPath: repo.dir,
+      branch: "task/rebase-2",
+      target: "main",
     });
 
-    expect(result.rebased).toBe(true);
+    expect(dispatch.firePostHook).toHaveBeenCalledWith("postRebase", {
+      repoPath: repo.dir,
+      branch: "task/rebase-2",
+      target: "main",
+    });
   });
 
   test("pre-rebase hook aborts rebase on failure", async () => {
@@ -129,7 +105,7 @@ describe("rebaseOntoTarget", () => {
     ).rejects.toThrow("HOOK preRebase FAILED");
   });
 
-  test("on-conflict hook runs when rebase fails", async () => {
+  test("rejects a conflicting rebase and reports the conflict", async () => {
     const wtPath = join(repo.dir, "wt-rebase");
     await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-conflict", path: wtPath });
 
@@ -145,7 +121,7 @@ describe("rebaseOntoTarget", () => {
 
     await expect(
       rebaseOntoTarget({ repoRoot: repo.dir, branch: "task/rebase-conflict", target: "main", dispatch }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Rebase of task/rebase-conflict onto main failed");
 
     expect(dispatch.firePostHook).toHaveBeenCalledWith(
       "onConflict",
@@ -156,38 +132,5 @@ describe("rebaseOntoTarget", () => {
         operation: "rebase",
       }),
     );
-  });
-
-  test("dispatch ctx contains expected fields", async () => {
-    const wtPath = join(repo.dir, "wt-rebase");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/rebase-payload", path: wtPath });
-
-    const dispatch = noopDispatch();
-
-    await Bun.write(join(wtPath, "feature.txt"), "feature");
-    await commitChanges({ worktreePath: wtPath, message: "branch commit" });
-
-    await Bun.write(join(repo.dir, "main-change.txt"), "main change");
-    await git(repo.dir, ["add", "."]);
-    await git(repo.dir, ["commit", "-m", "main commit"]);
-
-    await rebaseOntoTarget({
-      repoRoot: repo.dir,
-      branch: "task/rebase-payload",
-      target: "main",
-      dispatch,
-    });
-
-    expect(dispatch.firePreHook).toHaveBeenCalledWith("preRebase", {
-      repoPath: repo.dir,
-      branch: "task/rebase-payload",
-      target: "main",
-    });
-
-    expect(dispatch.firePostHook).toHaveBeenCalledWith("postRebase", {
-      repoPath: repo.dir,
-      branch: "task/rebase-payload",
-      target: "main",
-    });
   });
 });
