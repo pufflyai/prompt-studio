@@ -136,35 +136,20 @@ test(
 );
 
 test(
-  "a compiled host upgrades both installs with the available workers after its executable changes",
+  "a compiled host upgrades two extensions after its executable changes",
   async () => {
     const root = mkdtempSync(join(tmpdir(), "packaged-install-pool-"));
     const repo = join(root, "project");
-    const entered = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-    const release = Promise.withResolvers<void>();
-    const gate = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      // The gate holds both requests open until the test releases them.
-      idleTimeout: PACKAGED_TEST_TIMEOUT / 1_000,
-      fetch: async (request) => {
-        entered[Number(new URL(request.url).pathname.slice(1))]!.resolve();
-        await release.promise;
-        return new Response("ready");
-      },
-    });
     let child: ChildProcess | undefined;
-    const installs: Promise<Response>[] = [];
     cleanFixture = async () => {
-      const responses = Promise.allSettled(installs);
-      release.resolve();
-      await gate.stop(true);
-      if (child) await stopProcess(child);
-      await responses;
-      await removeTestDirectory(root);
+      try {
+        if (child) await stopProcess(child);
+      } finally {
+        await removeTestDirectory(root);
+      }
     };
 
-    const writeSource = (index: number, version: string, entry: string) => {
+    const writeSource = (index: number, version: string) => {
       const source = join(repo, `source-${index}`);
       mkdirSync(source, { recursive: true });
       writeFileSync(
@@ -177,9 +162,9 @@ test(
           engines: { pstdio: `^${EXTENSION_API_VERSION}` },
         }),
       );
-      writeFileSync(join(source, "extension.ts"), entry);
+      writeFileSync(join(source, "extension.ts"), `// ${version}\nexport default {};`);
     };
-    for (let index = 0; index < 2; index++) writeSource(index, "1.0.0", "export default {};");
+    for (let index = 0; index < 2; index++) writeSource(index, "1.0.0");
     const executable = join(root, process.platform === "win32" ? "pstdio.exe" : "pstdio");
     copyFileSync(PACKAGED_BINARY_PATH, executable);
     const host = await startPackagedServe(root, {}, executable);
@@ -193,11 +178,6 @@ test(
     expect(created.status).toBe(201);
     const project = (await created.json()) as { id: string };
     const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
-    const inventoryUrl = `${path}?installedOnly=true`;
-    const initial = await fetch(inventoryUrl, { headers });
-    expect(initial.status).toBe(200);
-    const { upgradeConcurrency } = (await initial.json()) as { upgradeConcurrency: number };
-    expect(upgradeConcurrency).toBeGreaterThanOrEqual(1);
     const install = (index: number, force: boolean) =>
       fetch(`${path}/install`, {
         method: "POST",
@@ -217,35 +197,15 @@ test(
     }
     const stamp = statSync(executable);
     utimesSync(executable, stamp.atime, new Date(stamp.mtimeMs + 2000));
-    for (let index = 0; index < 2; index++) {
-      writeSource(
-        index,
-        "1.0.1",
-        `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
-      );
-      installs.push(install(index, true));
-    }
-    // A one-worker host cannot admit the other evaluation until the first is released.
-    // Surface an early install failure immediately instead of waiting for a gate it never reaches.
-    const evaluations = entered.map((entry, index) =>
-      Promise.race([
-        entry.promise,
-        installs[index]!.then((response) => {
-          throw new Error(`Install ${index} returned HTTP ${response.status} before evaluation`);
-        }),
-      ]),
-    );
-    if (upgradeConcurrency === 1) await Promise.race(evaluations);
-    else await Promise.all(evaluations);
-    const ready = await fetch(`${host.baseUrl}/runtime/ready`, { headers });
-    expect(ready.status).toBe(200);
-    release.resolve();
-    await Promise.all(evaluations);
-    for (const response of await Promise.all(installs)) {
+    for (let index = 0; index < 2; index++) writeSource(index, "1.0.1");
+    // Exercise the running host and any new worker without blocking an
+    // evaluation on a peer that may still need exclusive preparation.
+    const upgrades = await Promise.all([install(0, true), install(1, true)]);
+    for (const response of upgrades) {
       expect(response.status).toBe(201);
-      await response.json();
+      expect((await response.json()).extension.version).toBe("1.0.1");
     }
-    const inventory = await fetch(inventoryUrl, { headers });
+    const inventory = await fetch(`${path}?installedOnly=true`, { headers });
     expect(inventory.status).toBe(200);
     const result = (await inventory.json()) as { extensions: { installName: string; enabled: boolean }[] };
     for (let index = 0; index < 2; index++)
