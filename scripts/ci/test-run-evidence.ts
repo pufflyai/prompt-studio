@@ -149,13 +149,13 @@ export const collectRunEvidence = (
       quarantine = verifyBunQuarantineCases(cases, expected);
     } else if (
       run.lane === "stable" &&
-      ["packaged-browser", "component"].includes(run.runner) &&
+      ["packaged-browser", "component", "desktop"].includes(run.runner) &&
       run.quarantineIds.length
     ) {
       const expected = quarantineRegistry.filter(
         (entry) => reportedFiles.includes(entry.file) && run.quarantineIds.includes(`${entry.file}:${entry.name}`),
       );
-      // Packaged shards report registered cases as skipped; component selection filters them out.
+      // Packaged shards report registered cases as skipped; component and desktop selection filter them out.
       assertStableQuarantineExclusions(cases, expected, run.runner === "packaged-browser");
     }
     if (!complete) reason = "Runner evidence is incomplete or does not match the selected plan";
