@@ -175,7 +175,10 @@ test("session resources use their panel menu and toggle from its opener", async 
 test("the Side launcher leaves the session composer operable beside its resources", async ({ page }) => {
   const preview = await openCanvasPreview(page, source.replace("#Interactive", "#ComposerWithResources"));
   const main = preview.locator('[data-workbench-panel="main"]');
-  await expect(main.getByRole("option", { name: "Relationship test", exact: true })).toBeVisible();
+  const resource = main.getByRole("option", { name: "Relationship test", exact: true });
+  await expect(resource).toBeHidden();
+  await main.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+  await expect(resource).toBeVisible();
   await main.getByTestId("send-message-button").click();
   await expect(main.getByRole("status", { name: "Submitted follow-up" })).toHaveText("Check related resources");
   const before = (await main.boundingBox())!;
