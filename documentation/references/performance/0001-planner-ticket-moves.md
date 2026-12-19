@@ -65,7 +65,7 @@ Every measured manual move made two visible board queries. Sorted moves made one
 
 [createSharedCollectionViews](../../../packages/pstdio-dashboard/src/shared/collections/collection-views.ts) uses the board's content refresh events to reload saved views. This happens even when no view or filter field changed.
 
-The captured 1,000-ticket run made two `GET /boards/.../views` requests per manual move and one per sorted move. Each view-list read calls [resolveBoardFields](../../../packages/pstdio-api/src/features/views/resolve-board.ts), which runs the full Planner query to discover its attributes. These server-side queries are additional to the board queries visible as command requests. View validation and cleanup then inspect all saved views.
+The captured 1,000-ticket run made two `GET /boards/.../views` requests per manual move and one per sorted move. Each view-list read calls [resolveBoardFields](../../../packages/pst-api/src/features/views/resolve-board.ts), which runs the full Planner query to discover its attributes. These server-side queries are additional to the board queries visible as command requests. View validation and cleanup then inspect all saved views.
 
 Fifteen views made the measured 500-ticket interactions slower, but the test does not establish a universal percentage or a special threshold at ten views.
 

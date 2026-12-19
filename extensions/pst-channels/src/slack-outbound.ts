@@ -90,6 +90,10 @@ const downloadFile = async (url: unknown, size: number, token: string, files: Fi
     const after = Number(response.headers.get("retry-after"));
     return { kind: "rateLimited", retryAfterMs: Number.isFinite(after) && after >= 0 ? after * 1000 : 0 } as const;
   }
+  if (response.status >= 500 || response.status === 408) {
+    await response.body?.cancel();
+    return { kind: "retry" } as const;
+  }
   const declared = response.headers.get("content-length");
   if (response.status !== 200 || (declared !== null && Number(declared) !== size)) {
     await response.body?.cancel();
@@ -115,7 +119,7 @@ const slackFileReader =
       const { url, ...metadata } = found;
       if (maxBytes === undefined) return metadata;
       if (metadata.size > Math.min(maxBytes, maxSlackFileBytes)) return { kind: "unavailable" };
-      const data = await downloadFile(url, metadata.size, token, files);
+      const data = await downloadFile(url, metadata.size, token, files).catch(() => ({ kind: "retry" as const }));
       if (!data) return { kind: "unavailable" };
       return "kind" in data ? data : { ...metadata, data };
     } catch (error) {
