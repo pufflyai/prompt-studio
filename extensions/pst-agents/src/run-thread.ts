@@ -1,7 +1,7 @@
 import type { CommandContext, ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { type Agent, loadAgent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
-import { hasFinishedScheduledSession } from "./run-expiry";
+import { hasFinishedScheduledSession, isTerminalRequest } from "./run-expiry";
 import { type AgentRun, loadRun } from "./run-schema";
 import { saveRecords } from "./storage";
 
@@ -60,13 +60,26 @@ export async function replyTarget(ctx: CommandContext, agent: Agent, run: AgentR
   const thread = await replyThread(ctx, run.agentId, agent.deviceId, threadId, run.triggerKind === "routine");
   if (run.triggerKind === "manual") {
     if (run.targetSessionId && run.targetSessionId !== thread.sessionId) throw unavailableThread();
-    if (agent.activeRunId !== run.id) {
-      // Another thread may start meanwhile. A newer turn in this thread supersedes the reply.
-      const active = agent.activeRunId ? await loadRun(ctx.storage, agent.activeRunId) : null;
-      if (!active || matchesThread(active.run, thread)) throw unavailableThread();
-    }
+    await checkNewerReplies(ctx, agent.activeRunId, run, thread);
   }
   return thread.target;
+}
+
+// A different conversation can be at the head while a newer reply to
+// this thread is still waiting behind it. Stop at our own saved intent.
+async function checkNewerReplies(ctx: CommandContext, head: string | null, run: AgentRun, thread: AgentRun) {
+  if (!head) throw unavailableThread();
+  const visited = new Set<string>();
+  let id: string | undefined = head;
+  while (id && id !== run.id && id !== run.previousRunId) {
+    if (visited.has(id)) throw unavailableThread();
+    visited.add(id);
+    const saved: AgentRun | undefined = (await loadRun(ctx.storage, id))?.run;
+    if (!saved) throw unavailableThread();
+    const finished = isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused";
+    if (!finished && matchesThread(saved, thread)) throw unavailableThread();
+    id = saved.previousRunId;
+  }
 }
 
 export function matchesThread(run: AgentRun, thread?: AgentRun) {

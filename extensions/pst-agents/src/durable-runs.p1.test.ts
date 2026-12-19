@@ -9,6 +9,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
+import { replyTarget } from "./run-thread";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
@@ -1236,4 +1237,17 @@ test("a failed Activity notification preserves an accepted reply", async () => {
   const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
   expect(reply.requestId).toBe(receipts.get(reply.admissionKey!)!.requestId);
   expect(receipts.size).toBe(2);
+});
+
+test("an older reply cannot overtake a newer turn behind another conversation", async () => {
+  const { ctx, agent } = await routineFixture();
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  const older = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "older", prompt: "Older" });
+  const newer = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "newer", prompt: "Newer" });
+  const other = await activitySubmit.run(ctx, { agentId, key: "other", prompt: "Elsewhere" });
+  expect(other.previousRunId).toBe(newer.id);
+  const current = { ...agent, activeRunId: other.id };
+  await expect(replyTarget(ctx, current, older, root.id)).rejects.toThrow("unavailable");
+  expect(await replyTarget(ctx, current, newer, root.id)).toMatchObject({ sessionId: root.sessionId });
 });
