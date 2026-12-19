@@ -22,7 +22,7 @@ export type WorkbenchPanelMenuStateChangeListener = (state: WorkbenchPanelMenuSt
 export interface WorkbenchPanelMenuStateController {
   store: WorkbenchStore<WorkbenchPanelMenuState>;
   isOpen(menuId: string): boolean;
-  setOpen(menuId: string, open: boolean): void;
+  setOpen(menuId: string, open: boolean | undefined): void;
   setSelection(menuIds: readonly string[], openMenuId?: string): void;
   toggle(menuId: string): void;
   setPersistenceScope(scope: string | undefined): void;
@@ -74,13 +74,10 @@ export const createWorkbenchPanelMenuStateController = (
     setOpen(menuId, open) {
       const snapshot = store.getState();
       if (snapshot.openByMenuId[menuId] === open) return;
-      store.setState(
-        {
-          openByMenuId: { ...snapshot.openByMenuId, [menuId]: open },
-        },
-        false,
-        "setMenuOpen",
-      );
+      const openByMenuId = { ...snapshot.openByMenuId };
+      if (open === undefined) delete openByMenuId[menuId];
+      else openByMenuId[menuId] = open;
+      store.setState({ openByMenuId }, false, "setMenuOpen");
       persistState();
     },
 
