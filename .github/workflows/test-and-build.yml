@@ -1621,7 +1621,7 @@ jobs:
           - image: pstdio/landing-page
             dockerfile: clients/landing-page/Dockerfile
           - image: pstdio/api
-            dockerfile: packages/pstdio-api/Dockerfile
+            dockerfile: packages/pst-api/Dockerfile
       fail-fast: false
     steps:
       - uses: actions/checkout@v5

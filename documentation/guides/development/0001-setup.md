@@ -310,7 +310,7 @@ bun run pstdio:local:add  # put `pst` and `pstdio` on your PATH, pointing at thi
 pst --help                # inspect CLI help; use the isolated stack for development
 ```
 
-`pstdio:local:add` installs a thin `#!/bin/sh` wrapper that runs `bun packages/pstdio/src/index.ts` from this checkout (no `--conditions` flag), so edits to CLI or API source take effect on the next `pst` run with no rebuild. What `pst serve` still loads from disk has to be built first, though: rerun `bun run build` after changing the dashboard (served from `packages/pstdio-dashboard/dist`), and regenerate Drizzle migrations after a schema change (see [Database Development](#database-development) below). The initial `bun run build` above also vendors the PGlite runtime assets and writes `packages/pstdio/src/_embed-manifest.generated.ts`, which the CLI entry imports on startup. Remove the wrapper with `bun run pstdio:local:remove`.
+`pstdio:local:add` installs a thin `#!/bin/sh` wrapper that runs `bun packages/pstdio/src/index.ts` from this checkout (no `--conditions` flag), so edits to CLI or API source take effect on the next `pst` run with no rebuild. What `pst serve` still loads from disk has to be built first, though: rerun `bun run build` after changing the dashboard (served from `packages/pst-dashboard/dist`), and regenerate Drizzle migrations after a schema change (see [Database Development](#database-development) below). The initial `bun run build` above also vendors the PGlite runtime assets and writes `packages/pstdio/src/_embed-manifest.generated.ts`, which the CLI entry imports on startup. Remove the wrapper with `bun run pstdio:local:remove`.
 
 `pst` runs against the real `~/.pstdio` home, unlike `bun run dev:isolated` (Docker, isolated).
 
@@ -324,10 +324,10 @@ See [runtime commands](../../references/cli/0003-setup.md) for how the runtime s
 
 ## Database Development
 
-The database package is `packages/pstdio-db`. Generate Drizzle migrations from the schema source:
+The database package is `packages/pst-db`. Generate Drizzle migrations from the schema source:
 
 ```bash
-bun run --cwd packages/pstdio-db db:generate
+bun run --cwd packages/pst-db db:generate
 ```
 
 Never edit generated SQL by hand. Keep one migration entry per PR. Verify migrations through isolated test/startup workflows. Do not connect directly to the local PGlite database or run Drizzle Studio against production state. Use public APIs for inspection. See [database ownership and clean shutdown](../../lessons-learned/0002-pglite-wal-corruption.md).

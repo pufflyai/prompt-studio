@@ -91,7 +91,7 @@
         "status": "completed",
         "state": {
           "input": {
-            "command": "bun add mustache --cwd packages/pstdio-api",
+            "command": "bun add mustache --cwd packages/pst-api",
             "description": "Add mustache dependency to pstdio-api"
           },
           "output": {

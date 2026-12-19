@@ -2,7 +2,7 @@
 
 Proposed: 2026-10-06
 
-Status: Accepted. Process separation is implemented under PS-525; OS sandboxes (point 4) remain open. Every extension backend runs in a private worker process, which the packaged CLI starts (`packages/pstdio-extensions/src/runtime/backend-process`). The API process never imports an extension entry. Its context calls reach only host members the host allowlists. Every contribution kind runs there: commands, middleware, private handlers, hooks, harnesses, workspace types, text sources and resource hierarchy providers. Handlers can pass callbacks to host APIs. They can use the handles, promises and streams the host returns, which stay valid while either side holds them. Every `ctx` member is available, including `ctx.terminal` and `ctx.process.spawn`, whose handles the worker returns at once and connects to the host's session or child when it opens.
+Status: Accepted. Process separation is implemented under PS-525; OS sandboxes (point 4) remain open. Every extension backend runs in a private worker process, which the packaged CLI starts (`packages/pst-extensions/src/runtime/backend-process`). The API process never imports an extension entry. Its context calls reach only host members the host allowlists. Every contribution kind runs there: commands, middleware, private handlers, hooks, harnesses, workspace types, text sources and resource hierarchy providers. Handlers can pass callbacks to host APIs. They can use the handles, promises and streams the host returns, which stay valid while either side holds them. Every `ctx` member is available, including `ctx.terminal` and `ctx.process.spawn`, whose handles the worker returns at once and connects to the host's session or child when it opens.
 
 Workers start lazily. A short-lived worker reads an entry's definition once per prepared revision, and the host stores it with the revision (ADR 0147), so a host start with stored definitions starts no worker until a handler runs.
 
@@ -16,7 +16,7 @@ One worker serves every project that enables the same content revision. It there
 
 [The mission](../guidance/0001-mission.md) lists "keeping secrets away from tools and limiting what a tool may touch" as core work, and expects people to install tools that others built.
 
-Today the host `import()`s every enabled extension entry into the API process (`packages/pstdio-extensions/src/runtime/loader.ts`, called from `packages/pstdio-api/src/features/extensions/extension-runtime.ts` and `project-extension-runtime-sources.ts`). Extension code shares the process with the host, so it can:
+Today the host `import()`s every enabled extension entry into the API process (`packages/pst-extensions/src/runtime/loader.ts`, called from `packages/pst-api/src/features/extensions/extension-runtime.ts` and `project-extension-runtime-sources.ts`). Extension code shares the process with the host, so it can:
 
 - read `process.env`, including provider keys such as `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` from the shell that started Prompt Studio;
 - read the connection secret files under the storage root (ADR 0034);
@@ -26,7 +26,7 @@ Today the host `import()`s every enabled extension entry into the API process (`
 
 The extension context (`ctx`) never hands out a secret value or reference, but nothing stops code from going around it. A community extension, or a compromised npm dependency of one, can read every stored secret and send it out. The host cannot stop or detect this. The audit in PS-497 (security finding 4) confirmed this.
 
-Some limits already work. Child processes and terminals started through `ctx` get an allowlisted environment (`packages/pstdio-extensions/src/runtime/process-environment.ts`). Connection requests pin the base URL and block redirects (`extension-connection-request-service.ts`). Webviews run in sandboxed iframes and can only call the bridge capabilities they declare.
+Some limits already work. Child processes and terminals started through `ctx` get an allowlisted environment (`packages/pst-extensions/src/runtime/process-environment.ts`). Connection requests pin the base URL and block redirects (`extension-connection-request-service.ts`). Webviews run in sandboxed iframes and can only call the bridge capabilities they declare.
 
 ## Decision
 

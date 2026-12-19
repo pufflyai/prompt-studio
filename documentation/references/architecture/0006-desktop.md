@@ -335,7 +335,7 @@ names, verification commands, and operator recovery.
 
 ### External runtime process capture
 
-The schema-2 capture extends the existing device-owned performance monitor. It does not introduce another preference or public snapshot service. Main owns one capture, one bounded writer, and one packaged `pstdio performance-observer` child while enabled. The observer reads OS process information over private pipes and does not depend on the runtime event loop or external command-line utilities. Native adapters use macOS libproc, Windows kernel32 process APIs, and Linux procfs. Start identity prevents PID reuse from joining histories.
+The schema-2 capture extends the existing device-owned performance monitor. It does not introduce another preference or public snapshot service. Main owns one capture, one bounded writer, and one packaged `pst performance-observer` child while enabled. The observer reads OS process information over private pipes and does not depend on the runtime event loop or external command-line utilities. Native adapters use macOS libproc, Windows kernel32 process APIs, and Linux procfs. Start identity prevents PID reuse from joining histories.
 
 The existing two-second interval retains at most 150 live samples and 512 KiB of encoded sample data. Four JSONL files of at most 1 MiB each retain sanitized capture lifecycle and measurement records. Capture shutdown aborts outstanding requests and closes the observer. A stopped capture cannot publish a late response. Failed startup and failed writer shutdown still release collection and endpoint resources.
 

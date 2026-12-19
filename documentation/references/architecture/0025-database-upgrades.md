@@ -4,7 +4,7 @@ Prompt Studio keeps local data in an embedded PGlite database. This page explain
 
 ## The 0.49 baseline
 
-The schema starts at one generated migration in `pstdio-db/drizzle`, the 0.49 baseline. A new schema change adds a generated migration on top of it with `bun run --cwd packages/pstdio-db db:generate`. Never edit migration SQL by hand.
+The schema starts at one generated migration in `pst-db/drizzle`, the 0.49 baseline. A new schema change adds a generated migration on top of it with `bun run --cwd packages/pst-db db:generate`. Never edit migration SQL by hand.
 
 Every database folder carries `.pstdio-engine.json`. It names the PGlite engine and the baseline:
 
@@ -37,7 +37,7 @@ Restoring a retired pre-0.46 database requires manual recovery. An agent can rea
 ## Upgrading existing projects to 0.49
 
 Fresh databases use one generated schema migration. The SQL and checksums in
-`pstdio-db/drizzle-0.46` are frozen inputs for the one-time upgrade.
+`pst-db/drizzle-0.46` are frozen inputs for the one-time upgrade.
 Published 0.46.0 and 0.47.0 databases can upgrade directly. They run the earlier
 conversions they missed, then adopt the 0.49 baseline. The local-only reset
 applies specifically to the later 0.48 storage format.

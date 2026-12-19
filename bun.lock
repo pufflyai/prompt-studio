@@ -325,7 +325,7 @@
     },
     "extensions/harness-open-code": {
       "name": "harness-open-code",
-      "version": "0.48.5",
+      "version": "0.49.0",
       "dependencies": {
         "@opencode/cli": "2.5.1",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -338,7 +338,7 @@
     },
     "extensions/harness-pi": {
       "name": "harness-pi",
-      "version": "0.46.5",
+      "version": "0.47.0",
       "dependencies": {
         "@earendil-works/pi-coding-agent": "0.79.10",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -352,7 +352,7 @@
     },
     "extensions/pst-agents": {
       "name": "agents",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@chakra-ui/react": "^3.21.0",
         "@emotion/react": "^11.0.0",
@@ -372,7 +372,7 @@
     },
     "extensions/pst-channels": {
       "name": "channels",
-      "version": "0.5.1",
+      "version": "0.6.1",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
         "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13",
@@ -488,7 +488,7 @@
     },
     "extensions/pstdio-notes": {
       "name": "notes",
-      "version": "0.47.5",
+      "version": "0.47.6",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -499,7 +499,7 @@
     },
     "extensions/pstdio-onboarding": {
       "name": "onboarding",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -522,7 +522,7 @@
     },
     "extensions/pstdio-performance": {
       "name": "performance",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -567,7 +567,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.6",
+      "version": "0.6.7",
       "dependencies": {
         "@pstdio/sdk": "0.53.0-preview.sha-34fda5aabfeaaaec7a11eec123e88dfdcd547d9d",
         "@tanstack/react-query": "^5.90.21",
@@ -601,7 +601,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.7",
+      "version": "0.46.8",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -771,44 +771,7 @@
         "yjs": "^13.6.29",
       },
     },
-    "packages/pstdio": {
-      "name": "pstdio",
-      "version": "0.53.0",
-      "bin": {
-        "pstdio": "./bin/pstdio.cjs",
-        "pst": "./bin/pstdio.cjs",
-      },
-      "dependencies": {
-        "@tanstack/react-db": "^0.1.74",
-        "react": "19.2.4",
-        "yargs": "^18.0.0",
-      },
-      "devDependencies": {
-        "@pstdio/sdk": "workspace:*",
-        "@types/bun": "1.4.4",
-        "@types/node": "^24.3.0",
-        "@types/react": "^19.2.14",
-        "@types/yargs": "^17.0.35",
-        "fflate": "0.8.3",
-        "playwright-core": "1.60.0",
-        "pstdio-api": "workspace:*",
-        "pstdio-api-contracts": "workspace:*",
-        "pstdio-diagnostics": "workspace:*",
-        "pstdio-extensions": "workspace:*",
-        "pstdio-logging": "workspace:*",
-        "pstdio-paths": "workspace:*",
-        "typescript": "6.0.2",
-      },
-      "optionalDependencies": {
-        "@pstdio/cli-darwin-arm64": "0.53.0",
-        "@pstdio/cli-darwin-x64": "0.53.0",
-        "@pstdio/cli-linux-arm64": "0.53.0",
-        "@pstdio/cli-linux-x64": "0.53.0",
-        "@pstdio/cli-win-arm64": "0.53.0",
-        "@pstdio/cli-win-x64": "0.53.0",
-      },
-    },
-    "packages/pstdio-api": {
+    "packages/pst-api": {
       "name": "pstdio-api",
       "dependencies": {
         "@hono/swagger-ui": "^0.5.2",
@@ -848,7 +811,7 @@
         "workspaces": "workspace:*",
       },
     },
-    "packages/pstdio-api-contracts": {
+    "packages/pst-api-contracts": {
       "name": "pstdio-api-contracts",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
@@ -860,18 +823,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-api-runtime-host": {
-      "name": "pstdio-api-runtime-host",
-      "dependencies": {
-        "pstdio-api-contracts": "workspace:*",
-        "pstdio-extensions": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-dashboard": {
+    "packages/pst-dashboard": {
       "name": "pstdio-dashboard",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
@@ -918,7 +870,7 @@
         "ws": "^8.21.3",
       },
     },
-    "packages/pstdio-db": {
+    "packages/pst-db": {
       "name": "pstdio-db",
       "dependencies": {
         "@electric-sql/pglite": "0.4.6",
@@ -943,7 +895,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-diagnostics": {
+    "packages/pst-diagnostics": {
       "name": "pstdio-diagnostics",
       "dependencies": {
         "pstdio-api-contracts": "workspace:*",
@@ -953,7 +905,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-extensions": {
+    "packages/pst-extensions": {
       "name": "pstdio-extensions",
       "dependencies": {
         "@pstdio/sdk": "workspace:*",
@@ -980,6 +932,94 @@
         "react",
       ],
     },
+    "packages/pst-paths": {
+      "name": "pstdio-paths",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-sync": {
+      "name": "pstdio-sync",
+      "dependencies": {
+        "fast-diff": "^1.3.0",
+        "pstdio-sync-contracts": "workspace:*",
+        "yjs": "^13.6.29",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "storage-scale-fixture": "workspace:*",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-sync-contracts": {
+      "name": "pstdio-sync-contracts",
+      "dependencies": {
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-wt": {
+      "name": "pstdio-wt",
+      "dependencies": {
+        "pstdio-file-types": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio": {
+      "name": "pstdio",
+      "version": "0.53.0",
+      "bin": {
+        "pstdio": "./bin/pstdio.cjs",
+        "pst": "./bin/pstdio.cjs",
+      },
+      "dependencies": {
+        "@tanstack/react-db": "^0.1.74",
+        "react": "19.2.4",
+        "yargs": "^18.0.0",
+      },
+      "devDependencies": {
+        "@pstdio/sdk": "workspace:*",
+        "@types/bun": "1.4.4",
+        "@types/node": "^24.3.0",
+        "@types/react": "^19.2.14",
+        "@types/yargs": "^17.0.35",
+        "fflate": "0.8.3",
+        "playwright-core": "1.60.0",
+        "pstdio-api": "workspace:*",
+        "pstdio-api-contracts": "workspace:*",
+        "pstdio-diagnostics": "workspace:*",
+        "pstdio-extensions": "workspace:*",
+        "pstdio-logging": "workspace:*",
+        "pstdio-paths": "workspace:*",
+        "typescript": "6.0.2",
+      },
+      "optionalDependencies": {
+        "@pstdio/cli-darwin-arm64": "0.53.0",
+        "@pstdio/cli-darwin-x64": "0.53.0",
+        "@pstdio/cli-linux-arm64": "0.53.0",
+        "@pstdio/cli-linux-x64": "0.53.0",
+        "@pstdio/cli-win-arm64": "0.53.0",
+        "@pstdio/cli-win-x64": "0.53.0",
+      },
+    },
+    "packages/pstdio-api-runtime-host": {
+      "name": "pstdio-api-runtime-host",
+      "dependencies": {
+        "pstdio-api-contracts": "workspace:*",
+        "pstdio-extensions": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/pstdio-file-types": {
       "name": "pstdio-file-types",
       "devDependencies": {
@@ -998,13 +1038,6 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-paths": {
-      "name": "pstdio-paths",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pstdio-storage": {
       "name": "pstdio-storage",
       "dependencies": {
@@ -1016,41 +1049,8 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-sync": {
-      "name": "pstdio-sync",
-      "dependencies": {
-        "fast-diff": "^1.3.0",
-        "pstdio-sync-contracts": "workspace:*",
-        "yjs": "^13.6.29",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "storage-scale-fixture": "workspace:*",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-sync-contracts": {
-      "name": "pstdio-sync-contracts",
-      "dependencies": {
-        "zod": "^4.3.6",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pstdio-theme": {
       "name": "pstdio-theme",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-wt": {
-      "name": "pstdio-wt",
-      "dependencies": {
-        "pstdio-file-types": "workspace:*",
-      },
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -4558,27 +4558,27 @@
 
     "pstdio-account-manager": ["pstdio-account-manager@workspace:services/account-manager"],
 
-    "pstdio-api": ["pstdio-api@workspace:packages/pstdio-api"],
+    "pstdio-api": ["pstdio-api@workspace:packages/pst-api"],
 
-    "pstdio-api-contracts": ["pstdio-api-contracts@workspace:packages/pstdio-api-contracts"],
+    "pstdio-api-contracts": ["pstdio-api-contracts@workspace:packages/pst-api-contracts"],
 
     "pstdio-api-runtime-host": ["pstdio-api-runtime-host@workspace:packages/pstdio-api-runtime-host"],
 
     "pstdio-benchmarks": ["pstdio-benchmarks@workspace:packages/benchmarks"],
 
-    "pstdio-dashboard": ["pstdio-dashboard@workspace:packages/pstdio-dashboard"],
+    "pstdio-dashboard": ["pstdio-dashboard@workspace:packages/pst-dashboard"],
 
-    "pstdio-db": ["pstdio-db@workspace:packages/pstdio-db"],
+    "pstdio-db": ["pstdio-db@workspace:packages/pst-db"],
 
-    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pstdio-diagnostics"],
+    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pst-diagnostics"],
 
-    "pstdio-extensions": ["pstdio-extensions@workspace:packages/pstdio-extensions"],
+    "pstdio-extensions": ["pstdio-extensions@workspace:packages/pst-extensions"],
 
     "pstdio-file-types": ["pstdio-file-types@workspace:packages/pstdio-file-types"],
 
     "pstdio-logging": ["pstdio-logging@workspace:packages/pstdio-logging"],
 
-    "pstdio-paths": ["pstdio-paths@workspace:packages/pstdio-paths"],
+    "pstdio-paths": ["pstdio-paths@workspace:packages/pst-paths"],
 
     "pstdio-psx": ["pstdio-psx@workspace:services/psx"],
 
@@ -4594,15 +4594,15 @@
 
     "pstdio-storage": ["pstdio-storage@workspace:packages/pstdio-storage"],
 
-    "pstdio-sync": ["pstdio-sync@workspace:packages/pstdio-sync"],
+    "pstdio-sync": ["pstdio-sync@workspace:packages/pst-sync"],
 
-    "pstdio-sync-contracts": ["pstdio-sync-contracts@workspace:packages/pstdio-sync-contracts"],
+    "pstdio-sync-contracts": ["pstdio-sync-contracts@workspace:packages/pst-sync-contracts"],
 
     "pstdio-terminal": ["pstdio-terminal@workspace:extensions/pstdio-terminal"],
 
     "pstdio-theme": ["pstdio-theme@workspace:packages/pstdio-theme"],
 
-    "pstdio-wt": ["pstdio-wt@workspace:packages/pstdio-wt"],
+    "pstdio-wt": ["pstdio-wt@workspace:packages/pst-wt"],
 
     "pump": ["pump@3.0.4", "", { "dependencies": { "end-of-stream": "^1.1.0", "once": "^1.3.1" } }, "sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA=="],
 

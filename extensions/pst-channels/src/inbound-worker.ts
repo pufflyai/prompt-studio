@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
+import { admissionErrorCode, isHostBusy, readAgentRequest, resolveAgentRequest } from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
 import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
@@ -195,7 +195,7 @@ const advanceInbound = async (
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true || !binding.agentTarget) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = await readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId ? permit() : false;
   };
@@ -345,6 +345,8 @@ export const drainInbound = async (
       if (value.status !== "submitted") handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
+      // Every later message would hit the same busy host. False lets the worker back off.
+      if (isHostBusy(error)) return false;
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }
