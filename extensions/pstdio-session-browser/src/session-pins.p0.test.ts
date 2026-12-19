@@ -4,7 +4,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { browse, browsePage } from "./browse";
 import { nativeSubmissionIndex, readNativeSubmissions, saveNativeSubmission } from "./native-submission";
-import { pinSession, readSessionPins, sessionPinsIndex } from "./session-pins";
+import { pinSession, readSessionPins, sessionPinsChanged, sessionPinsIndex, setSessionPinned } from "./session-pins";
 
 test("dropping onto Pinned persists the first pin and dropping onto a pinned row saves another", async () => {
   const sessions = ["first", "second"].map(
@@ -191,4 +191,67 @@ test("pin changes do not announce conversation changes", async () => {
   expect(
     events.every((event) => typeof event !== "string" && event.extensionId === "pstdio.pstdio-session-browser"),
   ).toBe(true);
+});
+
+test("reordering never restores a neighbour another client unpinned after the index query", async () => {
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+  });
+  await setSessionPinned(ctx, { sessionId: "b", pinned: true });
+  await setSessionPinned(ctx, { sessionId: "a", pinned: true });
+  const project = storage.scope({ type: "project" });
+  const query = project.records.query;
+  project.records.query = async (input) => {
+    const page = await query(input);
+    await setSessionPinned(ctx, { sessionId: "b", pinned: false });
+    return page;
+  };
+  const racing = { ...ctx, storage: { ...storage, scope: () => project } };
+  await setSessionPinned(racing, { sessionId: "a", pinned: true, placement: { after: "b" } });
+  expect(await readSessionPins(ctx, [{ id: "a" }, { id: "b" }])).toEqual(
+    new Map([
+      ["a", true],
+      ["b", false],
+    ]),
+  );
+});
+
+test("a failed second batch still announces the pins saved by the first", async () => {
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const project = storage.scope({ type: "project" });
+  await project.records.commit({
+    operationId: project.ids.create(),
+    edits: Array.from({ length: 100 }, (_, order) => ({
+      recordId: project.records.id(`pin:${order}`),
+      replace: { pinnedSessionId: String(order), pinned: true, order },
+    })),
+  });
+  const commit = project.records.commit;
+  let batches = 0;
+  project.records.commit = async (group) => {
+    if (++batches === 2) throw new Error("Order changed");
+    return commit(group);
+  };
+  const events: (string | EventRef)[] = [];
+  const ctx = makeCommandContext({
+    storage: { ...storage, scope: () => project },
+    params: {},
+    overrides: {
+      sessions: { get: async (id) => ({ id }) as never },
+      events: {
+        emit: async (event) => {
+          events.push(event);
+          return { delivered: 0 };
+        },
+      },
+    },
+  });
+  await expect(setSessionPinned(ctx, { sessionId: "new", pinned: true })).rejects.toThrow(
+    "Only part of the pinned session order was saved",
+  );
+  expect((await readSessionPins(ctx, [{ id: "new" }])).get("new")).toBe(true);
+  expect(events).toEqual([sessionPinsChanged]);
 });
