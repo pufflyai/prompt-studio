@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import type { TreeListNode } from "./tree-list.types";
 import { TreeListGroupHeader } from "./tree-list-group-header";
 import { getNodeChildren, isFixedTreeListGroup, isNodeExpanded } from "./tree-list-model";
-import { TreeListNodeRow } from "./tree-list-node-row";
+import { MoveContent, TreeListNodeRow } from "./tree-list-node-row";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import type { TreeListPreview } from "./tree-list-preview";
 import { TreeListReveal } from "./tree-list-reveal";
@@ -40,7 +40,9 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
   if (focusRowId !== undefined) tabIndex = node.id === focusRowId ? 0 : -1;
   const group = isFixedTreeListGroup(node, level);
   const row = group ? (
-    <TreeListGroupHeader node={node} />
+    <MoveContent id={node.id}>
+      <TreeListGroupHeader node={node} />
+    </MoveContent>
   ) : (
     <TreeListNodeRow
       {...rowProps}

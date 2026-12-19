@@ -252,7 +252,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   );
 };
 
-const MoveContent = ({ id, children }: { id: string; children: React.ReactNode }) => {
+export const MoveContent = ({ id, children }: { id: string; children: React.ReactNode }) => {
   const preview = useContext(TreeMovePreview);
   if (!preview) return children;
   const active = Boolean(preview.target);

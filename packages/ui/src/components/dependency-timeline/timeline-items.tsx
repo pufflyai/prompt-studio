@@ -43,7 +43,7 @@ export const TimelineItems = (props: ItemsProps) => {
           >
             <Box
               transform={moved ? `translate(${next.x - position.x}px, ${next.y - position.y}px)` : undefined}
-              pointerEvents={dropTarget ? "none" : undefined}
+              pointerEvents={props.draggedId && dropTarget ? "none" : undefined}
               opacity={dropTarget && props.draggedId === item.id ? 0 : undefined}
             >
               {item.content}
