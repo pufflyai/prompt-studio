@@ -153,7 +153,11 @@ function identityText(input: string) {
   return markdown;
 }
 
-export async function createAgent(ctx: ExtensionContextBase, input: AgentSettings & { identity: string }) {
+export async function createAgent(
+  ctx: ExtensionContextBase,
+  input: AgentSettings & { identity: string },
+  options = { startProjectCheck: true },
+) {
   const existing = await projectAgents(ctx.storage);
   if (existing.length) {
     const { deviceId } = await ctx.workspaces.getDevice();
@@ -200,7 +204,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const { records } = ctx.storage;
   try {
     await saveRecords(ctx.storage, [
-      projectCheck,
+      { ...projectCheck, replace: { ...projectCheck.replace, enabled: options.startProjectCheck } },
       { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
       {
         recordId: records.id(identityKey(identityRevision)),

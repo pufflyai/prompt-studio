@@ -30,15 +30,18 @@ export const createHarnessReadCapability =
       ? confirmed
       : (getProjectDefaultOperations().project(projectId, confirmed) ?? confirmed);
     // Each read is a new picker initialization, including explicit harness switches.
-    const saved = input.harnessId ? readRecentHarnessSetup(projectId, input.harnessId, options.storage) : undefined;
+    const { current, recent } = harnessHistory(projectId, input, options.storage);
+    const origin = { usedProjectDefaults: input.preferProjectDefault };
+    if (input.preferProjectDefault && missingDefault(harnesses, project.default_agent_id))
+      return { ...origin, harnesses, models: [] };
     const initial = resolveInitialHarnessSelection({
-      current: { harnessId: input.harnessId ?? "", model: input.model || saved?.model || "" },
-      recent: readRecentHarnessSelection(projectId, options.storage),
+      current,
+      recent,
       defaultAgent: project.default_agent_id,
       agents: harnesses,
     });
     const selected = harnesses.find((harness) => harness.id === initial.harnessId);
-    if (!selected) return { harnesses, models: [] };
+    if (!selected) return { ...origin, harnesses, models: [] };
     const models = selected.supportsModels ? await api.agents.models(selected.id, projectId) : [];
     const synchronized = resolveSynchronizedModel({
       currentAgent: selected.id,
@@ -52,6 +55,7 @@ export const createHarnessReadCapability =
     // Model-specific options only apply when the schema is read for the selected model.
     const parameters = await api.agents.getParamDefaults(projectId, selected.id, model);
     return {
+      ...origin,
       harnesses,
       models,
       schema: parameters.schema ?? undefined,
@@ -59,3 +63,22 @@ export const createHarnessReadCapability =
       selection: { harnessId: selected.id, ...(model ? { model } : {}) },
     };
   };
+
+function harnessHistory(
+  projectId: string,
+  input: WebviewHostCapabilityParams["harnesses.read"],
+  storage?: RecentHarnessStorage,
+) {
+  const saved =
+    !input.preferProjectDefault && input.harnessId
+      ? readRecentHarnessSetup(projectId, input.harnessId, storage)
+      : undefined;
+  return {
+    current: { harnessId: input.harnessId ?? "", model: input.model || saved?.model || "" },
+    recent: input.preferProjectDefault ? undefined : readRecentHarnessSelection(projectId, storage),
+  };
+}
+
+function missingDefault(agents: { id: string; availability?: { type: string } }[], id?: string | null) {
+  return id && !agents.some((agent) => agent.id === id && agent.availability?.type !== "NOT_FOUND");
+}
