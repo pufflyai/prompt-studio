@@ -144,7 +144,15 @@ test("native public editors preserve selection and table drafts retain foreign e
   for (let index = 0; index < 13; index++) await left.press("Shift+ArrowRight");
   const selection = () => nativePage.evaluate(() => window.getSelection()?.toString());
   await expect.poll(selection).toBe("Shared source");
-  await right.fill(`PREFIX ${concurrent}`);
+  // Start checking remote rendering once the second editor's prefix has reached the host.
+  const [submitted] = await Promise.all([
+    secondPage.waitForRequest((request) => {
+      if (!request.url().endsWith("/text-editing/request") || request.method() !== "POST") return false;
+      return request.postDataJSON()?.request?.operation === "submit";
+    }),
+    right.fill(`PREFIX ${concurrent}`),
+  ]);
+  expect((await submitted.response())?.ok()).toBe(true);
   await expect(left).toHaveText(`PREFIX ${concurrent}`);
   await expect.poll(physical).toBe(`PREFIX ${concurrent}`);
   await expect.poll(selection).toBe("Shared source");
