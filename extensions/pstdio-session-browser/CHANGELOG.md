@@ -1,5 +1,13 @@
 # pstdio-session-browser
 
+## 0.6.7
+
+_2026-12-19_
+
+### Patch Changes
+
+- 5f80acd: Refresh the Session Browser archive to include the updated session recovery test fixture. Session behavior is unchanged.
+
 ## 0.6.6
 
 _2026-12-18_
