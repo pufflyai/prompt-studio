@@ -6,7 +6,9 @@ import { asyncService } from "./async-service";
 import { combinePending } from "./combine-pending";
 import { setDispatchSenderBoundary } from "./dispatch-senders";
 import { movePending } from "./move-pending";
+import { createSteeredSubmissionOperations } from "./steered-submissions";
 import { createSteeringDeliveryOperations } from "./steering-deliveries";
+import { createSubmissionOperations, removePendingEntry, type SubmissionCheck } from "./submissions";
 import { swapPending } from "./swap-pending";
 
 type QueueEntryRecord = typeof session_queue_entries.$inferSelect;
@@ -37,7 +39,7 @@ export type UpdateInput = Partial<
   >
 >;
 const nowTimestamp = () => new Date().toISOString();
-export const createSessionQueueEntriesDBService = (db: DbClient) => {
+export const createSessionQueueEntriesDBService = (db: DbClient, check?: SubmissionCheck) => {
   const hasEntries = (sessionId: string) => {
     const entries = db
       .select({ position: session_queue_entries.queue_position })
@@ -174,32 +176,21 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
   const remove = (queuePosition: number) => {
     db.delete(session_queue_entries).where(eq(session_queue_entries.queue_position, queuePosition)).run();
   };
-  const removePending = (queuePosition: number, expectedRevision?: string) => {
-    const removed = db
-      .delete(session_queue_entries)
-      .where(
-        and(
-          eq(session_queue_entries.queue_position, queuePosition),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
-          expectedRevision ? eq(session_queue_entries.revision, expectedRevision) : undefined,
-        ),
-      )
-      .returning({ queuePosition: session_queue_entries.queue_position })
-      .all();
-    return removed.length > 0;
-  };
+  const removePending = (position: number, expectedRevision?: string) =>
+    removePendingEntry(db, position, expectedRevision);
   const removeBySession = (sessionId: string) => {
     db.delete(session_queue_entries).where(eq(session_queue_entries.session_id, sessionId)).run();
   };
-  return asyncService(
-    withHistoryJournal(db, "queue", {
+  return asyncService({
+    ...createSubmissionOperations(db),
+    ...withHistoryJournal(db, "queue", {
       setDispatchSenderBoundary: (position: number, afterTurn: number, runStartedAt: string) =>
         setDispatchSenderBoundary(db, position, afterTurn, runStartedAt),
       hasEntries,
       get,
       movePending: (input: Parameters<typeof movePending>[1]) => movePending(db, input),
       ...createSteeringDeliveryOperations(db),
+      ...createSteeredSubmissionOperations(db, insert, check),
       combinePending: (input: Parameters<typeof combinePending>[1]) => combinePending(db, input),
       create,
       createSteeringDelivery,
@@ -217,5 +208,5 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
       removePending,
       removeBySession,
     }),
-  );
+  });
 };

@@ -5,6 +5,7 @@ import type {
   SessionSubmissionsApi,
 } from "pstdio-api-contracts/extension-kernel";
 import { SessionSubmissionPreconditionError } from "pstdio-db";
+import { SessionSubmissionPreconditionError as SqliteSubmissionPreconditionError } from "pstdio-db/sqlite";
 import { createReadBoundary } from "pstdio-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
@@ -226,7 +227,8 @@ export const createSessionSubmissionsApi = (
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);
       }).catch((error: unknown) => {
-        if (error instanceof SessionSubmissionPreconditionError) throw new SessionCreateRefused(error);
+        if (error instanceof SessionSubmissionPreconditionError || error instanceof SqliteSubmissionPreconditionError)
+          throw new SessionCreateRefused(error);
         throw error;
       }),
   };

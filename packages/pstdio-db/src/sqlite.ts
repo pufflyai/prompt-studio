@@ -27,6 +27,7 @@ export { createSessionQueueEntriesDBService } from "./app-services/session-queue
 export { createSqliteSessionsAppService } from "./app-services/sessions";
 export { createSqliteSessionLocalService } from "./app-services/sessions-local";
 export { createSqliteSettingsAppService } from "./app-services/settings";
+export { SessionSubmissionPreconditionError, type SubmissionCheck } from "./app-services/submissions";
 export { createSqliteSyncState } from "./app-services/sync-state";
 export { createSqliteWebviewPreferencesAppService } from "./app-services/webview-preferences";
 export { createSqliteWorkspaceSessionsAppService } from "./app-services/workspace-sessions";

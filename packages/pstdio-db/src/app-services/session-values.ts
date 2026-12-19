@@ -3,6 +3,7 @@ import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { type session_queue_entries, sessions } from "../db/schemas.sqlite";
 import { sessionColumns } from "./local-columns";
+import type { SubmissionAdmission } from "./submissions";
 export type SessionRecord = Omit<typeof sessions.$inferSelect, "workspace_id">;
 type HarnessParamsJson = Record<string, string | boolean>;
 export type SessionStatus =
@@ -25,7 +26,10 @@ export type CreateInput = {
   anchors?: ResourceAnchor[];
   status?: SessionStatus;
 };
+
 export type CreateQueuedInput = Omit<CreateInput, "status"> & {
+  submission?: SubmissionAdmission;
+  submissionWorkspaceId?: string;
   prompt: string;
   request_kind: string;
   sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
@@ -36,6 +40,8 @@ export type CreateQueuedInput = Omit<CreateInput, "status"> & {
   params_json?: HarnessParamsJson;
 };
 export type QueueExistingInput = {
+  submission?: SubmissionAdmission;
+  selection?: Pick<UpdateInput, "last_selected_model" | "params_json">;
   expectedRun?: {
     status: string;
     startedAt: string | null;

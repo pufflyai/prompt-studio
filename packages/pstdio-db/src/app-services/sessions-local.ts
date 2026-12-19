@@ -1,6 +1,7 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries, sessions } from "../db/schemas.sqlite";
+import type { CoreClient } from "../sqlite-services/client";
 import { withHistoryJournal } from "../sqlite-services/history-journal";
 import { asyncService } from "./async-service";
 import { sessionColumns } from "./local-columns";
@@ -24,9 +25,32 @@ import {
   recoverQueuedDispatchClaim,
   requeueAfterTerminal,
 } from "./sessions-queue-ops";
+import { insertSubmission, type SubmissionCheck } from "./submissions";
 
+const insertQueuedEntry = (tx: CoreClient, input: QueueExistingInput, timestamp: string, check?: SubmissionCheck) => {
+  const entry = tx
+    .insert(session_queue_entries)
+    .values({
+      session_id: input.id,
+      model: input.model ?? null,
+      revision: crypto.randomUUID(),
+      prompt: input.prompt,
+      request_kind: input.request_kind,
+      sender_json: input.sender_json ?? null,
+      question_response_json: input.question_response_json ?? null,
+      attachments_json: input.attachments_json ?? null,
+      params_json: input.params_json ?? null,
+      dispatch_started_at: null,
+      created_at: timestamp,
+      updated_at: timestamp,
+    })
+    .returning()
+    .get()!;
+  if (input.submission) insertSubmission(tx, input.submission, input.id, entry.queue_position, check);
+  return entry;
+};
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const;
-export const createLocalSessionOperations = (db: DbClient) => {
+export const createLocalSessionOperations = (db: DbClient, check?: SubmissionCheck) => {
   const create = (input: CreateInput) => {
     const record = buildRecord(input);
     const created = db.transaction((tx) => {
@@ -40,23 +64,10 @@ export const createLocalSessionOperations = (db: DbClient) => {
     const record = buildRecord({ ...input, status: "queued" });
     const timestamp = nowTimestamp();
     const created = db.transaction((tx) => {
-      tx.insert(sessions).values(record).run();
-      tx.insert(session_queue_entries)
-        .values({
-          session_id: record.id,
-          model: input.last_selected_model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
+      tx.insert(sessions)
+        .values({ ...record, workspace_id: input.submissionWorkspaceId })
         .run();
+      insertQueuedEntry(tx, { ...input, id: record.id, model: input.last_selected_model }, timestamp, check);
       const [row] = tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id)).all();
       return row!;
     });
@@ -76,31 +87,14 @@ export const createLocalSessionOperations = (db: DbClient) => {
         return { session: null, entry: null };
       const [row] = tx
         .update(sessions)
-        .set({ status: "queued", updated_at: timestamp })
+        .set({ ...input.selection, status: "queued", updated_at: timestamp })
         .where(eq(sessions.id, input.id))
         .returning(sessionColumns)
         .all();
       const updated = row ?? null;
       if (!updated) return { session: null, entry: null };
-      const [entry] = tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning()
-        .all();
-      return { session: updated, entry: entry ?? null };
+      const entry = insertQueuedEntry(tx, input, timestamp, check);
+      return { session: updated, entry };
     });
   };
   const insertEntryForActive = (input: QueueExistingInput) => {
@@ -115,25 +109,13 @@ export const createLocalSessionOperations = (db: DbClient) => {
       )
         return null;
       const timestamp = nowTimestamp();
-      const [entry] = tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning()
-        .all();
-      return entry ?? null;
+      const entry = insertQueuedEntry(tx, input, timestamp, check);
+      if (input.selection)
+        tx.update(sessions)
+          .set({ ...input.selection, updated_at: timestamp })
+          .where(eq(sessions.id, input.id))
+          .run();
+      return entry;
     });
   };
   const get = createSessionRead(db);

@@ -1,6 +1,6 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, between, eq, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
-import { session_queue_entries } from "../db/schemas.sqlite";
+import { session_queue_entries, session_submissions } from "../db/schemas.sqlite";
 export interface MovePendingInput {
   sessionId: string;
   queuePosition: number;
@@ -41,6 +41,24 @@ export const movePending = (db: DbClient, input: MovePendingInput) =>
     if (!source || (input.expectedRevision && source.revision !== input.expectedRevision)) return null;
     const destination = index + (input.direction === "up" ? -input.steps : input.steps);
     if (destination < 0 || destination >= entries.length) return null;
+    // A move rotates prompt content between fixed positions. Never rotate through a durable receipt.
+    if (
+      tx
+        .select({ position: session_submissions.queue_position })
+        .from(session_submissions)
+        .where(
+          and(
+            eq(session_submissions.session_id, input.sessionId),
+            between(
+              session_submissions.queue_position,
+              entries[Math.min(index, destination)].queue_position,
+              entries[Math.max(index, destination)].queue_position,
+            ),
+          ),
+        )
+        .get()
+    )
+      return null;
     const reordered = [...entries];
     reordered.splice(index, 1);
     reordered.splice(destination, 0, source);

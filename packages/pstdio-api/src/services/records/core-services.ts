@@ -1,3 +1,4 @@
+import type { SubmissionCheck } from "pstdio-db/sqlite";
 import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
 import { createHistoryRelations } from "../core-records/history/relations";
@@ -15,6 +16,7 @@ import { createCoreSeen } from "../core-records/seen";
 import { createSettingModelInputs, type SettingModelInputOptions } from "../core-records/setting-model-inputs";
 import { createSettingSourceFactory } from "../core-records/setting-source";
 import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
+import { ownerKey, position, recordId } from "./identity";
 import type { SpaceHandle } from "./service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
 
@@ -49,7 +51,20 @@ export const createCoreRecordServices = (input: {
     privateOwner: context.privateOwner,
   });
   const settingSource = createSettingSourceFactory({ preferences, records });
+  // SQLite submissions use RecordView.at. A canonical rev alone misses offline pending edits.
+  const checkSubmission: SubmissionCheck = (projectId, ownerId, guard) => {
+    const owner = { projectId, ownerId };
+    const space = input.peek(owner);
+    if (
+      !space ||
+      guard.revision !== position(`${ownerKey(owner)}:${ownerId}`, space.store.meta(), space.local.snapshot())
+    )
+      return false;
+    const record = space.store.get(recordId(ownerId, guard.recordId));
+    return !!record && !record.vdeleted && record.kind.startsWith(`${ownerId}/`);
+  };
   return {
+    checkSubmission,
     history,
     historySessionReads: (options: HistoryWorkspaceReadOptions) =>
       createHistorySessionReads({

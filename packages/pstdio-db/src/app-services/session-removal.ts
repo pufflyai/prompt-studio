@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
-import { files, sessions, workspaces } from "../db/schemas.sqlite";
+import { files, session_submissions, sessions, workspaces } from "../db/schemas.sqlite";
 import { markHistoryChange } from "../sqlite-services/history-changes";
 import { createSqliteResourceRemovals } from "../sqlite-services/resource-removals";
 import { withSqliteFile } from "./file-operations";
@@ -90,6 +90,10 @@ const commitRemoval = (db: SqliteDbClient, expected: Session, candidate: File | 
           ? candidate.id
           : undefined;
       const link = workspaceSessionLink(current);
+      tx.update(session_submissions)
+        .set({ deleted_at: new Date().toISOString(), assistant_message_ids: [] })
+        .where(eq(session_submissions.session_id, current.id))
+        .run();
       tx.delete(sessions).where(eq(sessions.id, current.id)).run();
       markHistoryChange(tx, "session", current.id, current.project_id);
       if (current.project_id)

@@ -207,3 +207,64 @@ test("SQLite app state close memoizes before cleanup reentry and preserves both 
     });
   }
 });
+
+test("guarded session admission uses the extension's live Records observation and rolls back stale work", async () => {
+  const f = fixture();
+  const { app, manager, local } = f.state;
+  try {
+    const owner = { projectId: "p", ownerId: "example.bot" };
+    await manager.records.registerKinds({ ...owner, kinds: { binding: {} } });
+    const records = manager.records.forOwner(owner);
+    const write = async (label: string) =>
+      records.commit({ operationId: label, edits: [{ id: "b", kind: "binding", replace: { label } }] });
+    await write("first");
+    const original = (await records.get("b"))!;
+    const identity = {
+      project_id: "p",
+      owner_id: "alice",
+      extension_id: owner.ownerId,
+      key: "k",
+      device_id: "device",
+      fingerprint: "digest",
+    };
+    const submit = (revision: string, extension_id = owner.ownerId) =>
+      app.sessionsDBService.createQueuedWithEntry({
+        project_id: "p",
+        agent: "test",
+        title: "Guard",
+        prompt: "Hello",
+        request_kind: "start",
+        submission: { ...identity, extension_id, preconditions: [{ recordId: "b", revision }] },
+      });
+    await write("second");
+    const current = (await records.get("b"))!;
+    const before = local.history.revision();
+    await expectRejection(submit(original.at)).toThrow("saved state changed");
+    await expectRejection(submit(current.at, "example.other")).toThrow("saved state changed");
+    expect(local.history.revision()).toBe(before);
+    expect(await app.sessionQueueEntriesDBService.listPending()).toEqual([]);
+    const created = await submit(current.at);
+    const queue = app.sessionQueueEntriesDBService;
+    expect(await queue.getSubmission(identity)).toMatchObject({ session_id: created.id, status: "queued" });
+    await records.commit({ operationId: "remove", edits: [{ id: "b", kind: "binding", delete: true }] });
+    const after = (await records.query({ kind: "binding", limit: 1 })).at;
+    await expectRejection(
+      app.sessionsDBService.queueExistingWithEntry({
+        id: created.id,
+        prompt: "More",
+        request_kind: "follow_up",
+        selection: { last_selected_model: "wrong" },
+        submission: { ...identity, key: "more", precondition: { recordId: "b", revision: after } },
+      }),
+    ).toThrow("saved state changed");
+    expect((await app.sessionsDBService.get(created.id))?.last_selected_model).toBeNull();
+    expect(await queue.listPending()).toHaveLength(1);
+    await app.sessionsDBService.cancelQueued(created.id);
+    expect((await app.sessionsDBService.remove(created.id, async () => {})).status).toBe("removed");
+    const deleted = await queue.getSubmission(identity);
+    expect(deleted?.deleted_at).toBeTruthy();
+    expect(deleted?.assistant_message_ids).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});

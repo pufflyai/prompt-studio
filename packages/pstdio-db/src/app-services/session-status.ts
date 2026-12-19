@@ -3,7 +3,9 @@ import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries, sessions } from "../db/schemas.sqlite";
 import { sessionColumns } from "./local-columns";
 import { nextSessionRunStart } from "./session-run-start";
+import { settleSubmissions } from "./submissions";
 export type SessionStatusGuards = {
+  submissionOutputPending?: "pending" | "saved";
   exitCause?: string;
   expectedLastRequestEnded?: string | null;
   expectedLastRequestStarted?: string | null;
@@ -61,6 +63,11 @@ export const updateSessionStatus = (
       .where(eq(sessions.id, id))
       .returning(sessionColumns)
       .all();
+    if (terminal && updated)
+      settleSubmissions(tx, id, status, options?.exitCause, {
+        queued: current.status === "queued",
+        outputPending: options?.submissionOutputPending,
+      });
     // Stopping an active run preserves accepted follow-ups for explicit later use.
     // Only terminal work that was still queued relinquishes its undelivered request.
     if (current.status === "queued" && terminal) {

@@ -26,6 +26,7 @@ import {
   type LocalResourceCleanupHandlers,
   type LocalResourceLinks,
   type SqliteDbClient,
+  type SubmissionCheck,
 } from "pstdio-db/sqlite";
 import { createSqliteHistoryNotifications } from "./sqlite-app-history-notifications";
 
@@ -33,19 +34,21 @@ import { createSqliteHistoryNotifications } from "./sqlite-app-history-notificat
 export const createSqliteAppLocalServices = (input: {
   db: SqliteDbClient;
   history: Pick<ReturnType<typeof createSqliteCoreServices>["history"], "revision">;
-  core: { links: LocalResourceLinks; preferences: CorePreferenceAdmission };
+  core: { links: LocalResourceLinks; preferences: CorePreferenceAdmission; checkSubmission: SubmissionCheck };
   cleanup: LocalResourceCleanupHandlers;
 }) => {
   const { db, core, cleanup } = input;
   const historyChanges = createSqliteHistoryNotifications(input.history);
-  const sessionsDBService = historyChanges.observe(createSqliteSessionsAppService(db, core.links, cleanup));
+  const sessionsDBService = historyChanges.observe(
+    createSqliteSessionsAppService(db, core.links, cleanup, core.checkSubmission),
+  );
   const workspacesDBService = historyChanges.observe(createSqliteWorkspacesAppService(db, core.links, cleanup));
   const extensionConnectionsDBService = createSqliteExtensionConnectionsAppService(db, core.preferences);
   return {
     environmentDBService: createSqliteEnvironmentAppService(db),
     projectsDBService: createSqliteProjectsAppService(db),
     automationDBService: createSqliteAutomationTokensAppService(db),
-    sessionQueueEntriesDBService: historyChanges.observe(createSessionQueueEntriesDBService(db)),
+    sessionQueueEntriesDBService: historyChanges.observe(createSessionQueueEntriesDBService(db, core.checkSubmission)),
     sessionsDBService,
     settingsDBService: createSqliteSettingsAppService(db),
     workspacesDBService,

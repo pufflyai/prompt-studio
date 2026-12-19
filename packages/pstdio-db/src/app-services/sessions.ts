@@ -9,13 +9,15 @@ import { withSessionOperation } from "./session-operations";
 import { createLocalSessionQuery } from "./session-query";
 import { createSqliteSessionRemoval, createSqliteSessionRemovalOwner } from "./session-removal";
 import { createLocalSessionOperations } from "./sessions-local";
+import type { SubmissionCheck } from "./submissions";
 
 export const createSqliteSessionsAppService = (
   db: SqliteDbClient,
   links: LocalResourceLinks,
   handlers: LocalResourceCleanupHandlers,
+  check?: SubmissionCheck,
 ) => {
-  const raw = createLocalSessionOperations(db);
+  const raw = createLocalSessionOperations(db, check);
   const cleanup = createSqliteResourceCleanup(db, links, handlers);
   const service = withLocalResourceViews(
     "session",

@@ -1,8 +1,9 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
-import { session_queue_entries, sessions } from "../db/schemas.sqlite";
+import { session_queue_entries, session_submissions, sessions } from "../db/schemas.sqlite";
 import { sessionColumns } from "./local-columns";
 import { nextSessionRunStart } from "./session-run-start";
+import { settleSubmissions } from "./submissions";
 
 class QueueClaimFailed extends Error {}
 const nowTimestamp = () => new Date().toISOString();
@@ -37,6 +38,16 @@ export const claimQueuedForDispatch = (db: DbClient, id: string, queuePosition: 
         .returning()
         .all();
       if (!entry) throw new QueueClaimFailed();
+      tx.update(session_submissions)
+        .set({ status: "running" })
+        .where(
+          and(
+            eq(session_submissions.session_id, id),
+            eq(session_submissions.queue_position, queuePosition),
+            eq(session_submissions.status, "queued"),
+          ),
+        )
+        .run();
       return updated;
     });
   } catch (error) {
@@ -67,6 +78,16 @@ export const recoverQueuedDispatchClaim = (
       .returning()
       .all();
     if (!entry) return null;
+    tx.update(session_submissions)
+      .set({ status: "queued" })
+      .where(
+        and(
+          eq(session_submissions.session_id, id),
+          eq(session_submissions.queue_position, queuePosition),
+          eq(session_submissions.status, "running"),
+        ),
+      )
+      .run();
     const [updated] = tx
       .update(sessions)
       .set({ status: "queued", updated_at: timestamp })
@@ -96,6 +117,7 @@ export const cancelQueued = (db: DbClient, id: string) => {
       .returning(sessionColumns)
       .all();
     if (!updated) return null;
+    settleSubmissions(tx, id, "cancelled", "user_stop", { queued: true });
     tx.delete(session_queue_entries)
       .where(and(eq(session_queue_entries.session_id, id), isNull(session_queue_entries.steering_delivery_json)))
       .run();
