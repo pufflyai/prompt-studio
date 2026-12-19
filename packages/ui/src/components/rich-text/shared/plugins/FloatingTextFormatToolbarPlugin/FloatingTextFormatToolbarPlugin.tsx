@@ -33,6 +33,7 @@ import { setFloatingElemPos } from "../LinkEditorPlugin/utils/setFloatingElemPos
 import { FloatingToolbarButtons } from "./floating-toolbar-buttons";
 import { type BlockType, resolveBlockTypeFromAnchor } from "./resolve-block-type";
 import { shouldShowFloatingToolbar } from "./should-show-floating-toolbar";
+import { registerStrikethroughShortcut } from "./strikethrough-shortcut";
 
 // Increase the vertical gap (negative places it below the selection) to avoid overlap
 const GAP = -4;
@@ -71,6 +72,7 @@ function FloatingTextToolbar({
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
+  const [isStrikethrough, setIsStrikethrough] = useState(false);
   const [isCode, setIsCode] = useState(false);
   const [isLink, setIsLink] = useState(false);
   const isPointerSelectingRef = useRef(false);
@@ -132,6 +134,7 @@ function FloatingTextToolbar({
     setIsBold(selection.hasFormat("bold"));
     setIsItalic(selection.hasFormat("italic"));
     setIsUnderline(selection.hasFormat("underline"));
+    setIsStrikethrough(selection.hasFormat("strikethrough"));
     setIsCode(selection.hasFormat("code"));
 
     const node = getSelectedNode(selection);
@@ -268,6 +271,7 @@ function FloatingTextToolbar({
         },
         COMMAND_PRIORITY_HIGH,
       ),
+      registerStrikethroughShortcut(editor),
     );
   }, [editor]);
 
@@ -286,6 +290,7 @@ function FloatingTextToolbar({
           isBold={isBold}
           isItalic={isItalic}
           isUnderline={isUnderline}
+          isStrikethrough={isStrikethrough}
           isCode={isCode}
           isLink={isLink}
           formatHeading={formatHeading}
