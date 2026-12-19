@@ -372,7 +372,7 @@
     },
     "extensions/pst-channels": {
       "name": "channels",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
         "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13",
@@ -771,43 +771,6 @@
         "yjs": "^13.6.29",
       },
     },
-    "packages/pstdio": {
-      "name": "pstdio",
-      "version": "0.53.0",
-      "bin": {
-        "pstdio": "./bin/pstdio.cjs",
-        "pst": "./bin/pstdio.cjs",
-      },
-      "dependencies": {
-        "@tanstack/react-db": "^0.1.74",
-        "react": "19.2.4",
-        "yargs": "^18.0.0",
-      },
-      "devDependencies": {
-        "@pstdio/sdk": "workspace:*",
-        "@types/bun": "1.4.4",
-        "@types/node": "^24.3.0",
-        "@types/react": "^19.2.14",
-        "@types/yargs": "^17.0.35",
-        "fflate": "0.8.3",
-        "playwright-core": "1.60.0",
-        "pstdio-api": "workspace:*",
-        "pstdio-api-contracts": "workspace:*",
-        "pstdio-diagnostics": "workspace:*",
-        "pstdio-extensions": "workspace:*",
-        "pstdio-logging": "workspace:*",
-        "pstdio-paths": "workspace:*",
-        "typescript": "6.0.2",
-      },
-      "optionalDependencies": {
-        "@pstdio/cli-darwin-arm64": "0.53.0",
-        "@pstdio/cli-darwin-x64": "0.53.0",
-        "@pstdio/cli-linux-arm64": "0.53.0",
-        "@pstdio/cli-linux-x64": "0.53.0",
-        "@pstdio/cli-win-arm64": "0.53.0",
-        "@pstdio/cli-win-x64": "0.53.0",
-      },
-    },
     "packages/pst-api": {
       "name": "pstdio-api",
       "dependencies": {
@@ -854,17 +817,6 @@
         "@noble/hashes": "^2.4.0",
         "pstdio-sync-contracts": "workspace:*",
         "zod": "^4.3.6",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-api-runtime-host": {
-      "name": "pstdio-api-runtime-host",
-      "dependencies": {
-        "pstdio-api-contracts": "workspace:*",
-        "pstdio-extensions": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -980,37 +932,8 @@
         "react",
       ],
     },
-    "packages/pstdio-file-types": {
-      "name": "pstdio-file-types",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-logging": {
-      "name": "pstdio-logging",
-      "dependencies": {
-        "pino": "^9.14.0",
-        "pstdio-paths": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pst-paths": {
       "name": "pstdio-paths",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pstdio-storage": {
-      "name": "pstdio-storage",
-      "dependencies": {
-        "pstdio-paths": "workspace:*",
-        "pstdio-sync-contracts": "workspace:*",
-      },
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -1039,18 +962,95 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-theme": {
-      "name": "pstdio-theme",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pst-wt": {
       "name": "pstdio-wt",
       "dependencies": {
         "pstdio-file-types": "workspace:*",
       },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio": {
+      "name": "pstdio",
+      "version": "0.53.0",
+      "bin": {
+        "pstdio": "./bin/pstdio.cjs",
+        "pst": "./bin/pstdio.cjs",
+      },
+      "dependencies": {
+        "@tanstack/react-db": "^0.1.74",
+        "react": "19.2.4",
+        "yargs": "^18.0.0",
+      },
+      "devDependencies": {
+        "@pstdio/sdk": "workspace:*",
+        "@types/bun": "1.4.4",
+        "@types/node": "^24.3.0",
+        "@types/react": "^19.2.14",
+        "@types/yargs": "^17.0.35",
+        "fflate": "0.8.3",
+        "playwright-core": "1.60.0",
+        "pstdio-api": "workspace:*",
+        "pstdio-api-contracts": "workspace:*",
+        "pstdio-diagnostics": "workspace:*",
+        "pstdio-extensions": "workspace:*",
+        "pstdio-logging": "workspace:*",
+        "pstdio-paths": "workspace:*",
+        "typescript": "6.0.2",
+      },
+      "optionalDependencies": {
+        "@pstdio/cli-darwin-arm64": "0.53.0",
+        "@pstdio/cli-darwin-x64": "0.53.0",
+        "@pstdio/cli-linux-arm64": "0.53.0",
+        "@pstdio/cli-linux-x64": "0.53.0",
+        "@pstdio/cli-win-arm64": "0.53.0",
+        "@pstdio/cli-win-x64": "0.53.0",
+      },
+    },
+    "packages/pstdio-api-runtime-host": {
+      "name": "pstdio-api-runtime-host",
+      "dependencies": {
+        "pstdio-api-contracts": "workspace:*",
+        "pstdio-extensions": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-file-types": {
+      "name": "pstdio-file-types",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-logging": {
+      "name": "pstdio-logging",
+      "dependencies": {
+        "pino": "^9.14.0",
+        "pstdio-paths": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-storage": {
+      "name": "pstdio-storage",
+      "dependencies": {
+        "pstdio-paths": "workspace:*",
+        "pstdio-sync-contracts": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-theme": {
+      "name": "pstdio-theme",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
