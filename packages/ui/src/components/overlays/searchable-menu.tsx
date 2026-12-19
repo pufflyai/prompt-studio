@@ -65,7 +65,6 @@ interface SearchableMenuProps<T extends SearchableMenuItem> {
   maxListHeight?: string;
   showSearch?: boolean;
   closeOnSelect?: MenuRootProps["closeOnSelect"];
-  lazyMount?: MenuRootProps["lazyMount"];
   open?: MenuRootProps["open"];
   positioning?: MenuRootProps["positioning"];
   onOpenChange?: MenuRootProps["onOpenChange"];
@@ -211,7 +210,6 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     maxListHeight = "18rem",
     showSearch = true,
     closeOnSelect = true,
-    lazyMount = false,
     open,
     positioning,
     onOpenChange,
@@ -365,9 +363,12 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     </Menu.Positioner>
   );
 
+  // A closed menu mounts nothing. Composer menus list every workspace or model, and every
+  // streamed session event re-renders the composer, so mounted rows cost each update.
   return (
     <Menu.Root
-      lazyMount={lazyMount}
+      lazyMount
+      unmountOnExit
       closeOnSelect={config.closeOnSelect}
       open={open}
       positioning={positioning}

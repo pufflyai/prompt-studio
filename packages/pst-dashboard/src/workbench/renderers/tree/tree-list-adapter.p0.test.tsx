@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { Box } from "@chakra-ui/react";
 import { TreeRowTags } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
-import { createWorkbench, type ResourceRef, resourceContextMenuPath } from "../../model";
+import { createWorkbench, type ResourceRef, resourceContextMenuPath, type TreeNode } from "../../model";
 import {
   createResourceViewerFixture,
   viewerPage,
@@ -620,4 +620,33 @@ test("external destinations keep the resource status and add an outbound arrow o
   expect(section.nodes[0]?.endContent).toMatchObject({ props: { children: { props: { name: "arrow-up-right" } } } });
   expect(section.nodes[1]?.endContent).toBeUndefined();
   for (const node of section.nodes.slice(2)) expect(node.endContent).toMatchObject({ props: { children: undefined } });
+});
+
+// Critical: one session's change reads the whole session list again. Rebuilding every row re-renders every row's
+// tooltip and menu in the Sidenav while agents stream.
+test("an unchanged row keeps its adapted row when its tree reads again, and calls the latest callbacks", () => {
+  const workbench = createWorkbench();
+  const kept: TreeNode = {
+    id: "kept",
+    label: "Kept",
+    actions: [{ id: "rename", label: "Rename", params: { name: { type: "text" as const } }, run: () => {} }],
+  };
+  const group: TreeNode = { id: "today", label: "Today", collapsible: true, children: [kept] };
+  const requests: string[] = [];
+  const adapt = (nodes: TreeNode[], label: string) =>
+    toTreeListSection({ id: "sessions", nodes }, {}, { workbench, onRequestParams: () => requests.push(label) })
+      .nodes[0]!;
+
+  const first = adapt([group], "first");
+  const second = adapt([group], "second");
+  expect(second).toBe(first);
+  second.children?.[0]?.contextMenuItems?.find((item) => item.label === "Rename")?.onAction?.();
+  expect(requests).toEqual(["second"]);
+
+  const changed = adapt([{ ...group, children: [kept, { id: "new", label: "New" }] }], "third");
+  expect(changed).not.toBe(first);
+  expect(changed.children?.[0]).toBe(first.children?.[0]);
+
+  workbench.context.set("test.flag", true);
+  expect(adapt([group], "fourth").children?.[0]).not.toBe(first.children?.[0]);
 });

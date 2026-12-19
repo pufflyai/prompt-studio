@@ -353,3 +353,23 @@ test("projects inline editors to their visible rows while preserving command arg
     inlineInput: { nodeId: "note-list:n1" },
   });
 });
+
+// Critical: the session list reads again whenever any session changes, so unchanged rows must keep their projection.
+test("a row its renderer kept keeps its projection when the tree reads again", async () => {
+  const kept = { id: "kept", label: "Kept" };
+  let nodes = [kept, { id: "changed", label: "Before" }];
+  const registry = createNavigationTreeRegistry({ getViewSections: () => [{ id: "sessions", nodes }] });
+  registry.registerContribution({
+    id: "sessions",
+    owner: project,
+    sourceExtensionId: "sessions",
+    declarationIndex: 0,
+    viewId: "sessions-view",
+  });
+  const [first] = await registry.getSections(project);
+  nodes = [kept, { id: "changed", label: "After" }];
+  const [second] = await registry.getSections(project);
+  expect(second?.nodes[0]).toBe(first?.nodes[0]);
+  expect(second?.nodes[1]).not.toBe(first?.nodes[1]);
+  expect(second?.nodes[1]?.label).toBe("After");
+});

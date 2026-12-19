@@ -56,6 +56,7 @@ const toNode = (workbench: WorkbenchModuleContext, item: NavigationItem): TreeNo
 const toSections = (
   workbench: WorkbenchModuleContext,
   items: NavigationItem[],
+  nodes: Map<NavigationItem, TreeNode>,
   createWhenExpression: RegisterWorkbenchExtensionNavigationItemsInput["createWhenExpression"],
 ) => {
   const sections = new Map<string, TreeViewSection>();
@@ -71,7 +72,7 @@ const toSections = (
       canReorder: true,
       nodes: [],
     };
-    section.nodes.push(toNode(workbench, item));
+    section.nodes.push(nodes.get(item) ?? toNode(workbench, item));
     sections.set(id, section);
   }
   return [...sections.values()];
@@ -95,6 +96,8 @@ const registerItems = (input: RegisterWorkbenchExtensionNavigationItemsInput) =>
   groupItems(input.metadata.navigationItems).map((items) => {
     const first = items[0]!;
     const resourceDependent = items.some((item) => item.when?.resourceType?.length || item.when?.metadata);
+    // Every Sidenav read lists these rows again. The same row each time lets the tree skip rendering them.
+    const nodes = new Map(items.map((item) => [item, toNode(input.workbench, item)]));
     return input.workbench.navigationTrees.registerContribution({
       id: `${first.extensionId}.navigation-items.${first.owner.kind}.${contributionRefId(first.owner)}.${first.slot}`,
       owner: toOwner(first.owner),
@@ -103,7 +106,7 @@ const registerItems = (input: RegisterWorkbenchExtensionNavigationItemsInput) =>
       slot: first.slot,
       defaultExpandedSectionIds: defaultExpandedGroupIds(items),
       ...(!resourceDependent ? { resolveResource: () => undefined } : {}),
-      getSections: () => toSections(input.workbench, items, input.createWhenExpression),
+      getSections: () => toSections(input.workbench, items, nodes, input.createWhenExpression),
       listActions: () =>
         items.map((item) => ({
           label: text(item.label, item.id),

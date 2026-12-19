@@ -31,7 +31,7 @@ test("loaded-child previews preserve extension callbacks for other folders", asy
   const sections = await trees.getBody(treeId);
   const preview = previewTreeResources(sections, { loaded: [] }, new Map());
   const [projectedFolder, projectedFile] = preview[0]!.nodes;
-  expect(projectedFolder).not.toBe(sections[0]!.nodes[0]);
+  expect(projectedFolder).toBe(sections[0]!.nodes[0]);
   expect(await trees.getChildren(treeId, projectedFolder!)).toMatchObject([{ id: "folder/child" }]);
   await trees.getTreeRenderer(treeId)!.moveNode!(projectedFile!, projectedFolder!, {
     state: trees.getTreeState(treeId),
