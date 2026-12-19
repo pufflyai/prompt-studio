@@ -92,7 +92,6 @@ export const readBoundedBody = async (body: ReadableStream<Uint8Array> | null) =
       if (chunk.done) break;
       total += chunk.value.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
-        await reader.cancel();
         throw new ResponseBodyLimitError("Connection response body is too large.");
       }
       chunks.push(chunk.value);
