@@ -1,5 +1,6 @@
 import { Box, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
-import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
+import { type ResourceContextAction, ResourceContextMenu, TooltipPanel } from "@pstdio/ui";
+import { useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -20,6 +21,7 @@ interface WorkbenchSidenavProps {
 export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, contextActions } = props;
+  const panel = useRef<HTMLDivElement>(null);
   const drag = usePanelDragSurface(workbench, "sidenav");
   const positionActions = usePanelPositionActions(workbench, "sidenav");
 
@@ -41,8 +43,10 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
           overflow="hidden"
           w="full"
         >
-          <Box flex="1" minH="0" minW="0" overflow="hidden">
-            <WorkbenchRegion workbench={workbench} region="sidenav" title={translate("sidenav")} />
+          <Box ref={panel} flex="1" minH="0" minW="0" overflow="hidden">
+            <TooltipPanel value={panel}>
+              <WorkbenchRegion workbench={workbench} region="sidenav" title={translate("sidenav")} />
+            </TooltipPanel>
           </Box>
         </WorkbenchFocusRegion>
       </Box>
