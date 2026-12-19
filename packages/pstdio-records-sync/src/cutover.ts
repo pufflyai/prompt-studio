@@ -46,10 +46,9 @@ export const prepareConvertedSpace = async (input: StateInput, token: () => Prom
   const remote = await input.relay.read(0);
   signal.throwIfAborted();
   if (remote.state) {
-    // Only the original founding pages can prove an identical base. Compacted or
-    // divergent copies require per-path reconciliation and recovery before switching.
+    // The replica checks the full first-epoch pages against the converted canonical
+    // values and histories. Compaction retains stamps needed to protect newer writes.
     if (remote.state.stateId !== legacy.foundingStateId) {
-      if (remote.state.through !== 0) return false;
       return adoptLatestState(input, remote.state, "converted-peer");
     }
     // A previous attempt can have won the CAS but lost its reply.

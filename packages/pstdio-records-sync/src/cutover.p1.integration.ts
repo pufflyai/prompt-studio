@@ -209,3 +209,35 @@ test("returning devices with the same converted base join a peer's state and res
     await cluster.close();
   }
 }, 60_000);
+
+test("returning peers keep founding bases after a compacted edit and revert", async () => {
+  const { cluster, replica, link, owner } = await setup();
+  try {
+    const change = replica.save([
+      { id: "base", kind: "test/ticket", set: { "/title": "local", "/details": "keep me" } },
+    ]);
+    const peer = await cluster.add(false);
+    peer.replica.orderer = new LocalOrderer();
+    peer.replica.online = true;
+    peer.replica.saveValue("base", "test/ticket", { title: "converted" });
+    peer.replica.online = false;
+    peer.replica.orderer = peer.link;
+    await peer.link.connect();
+    for (const title of ["edited", "converted"]) {
+      peer.replica.saveValue("base", "test/ticket", { title });
+      await peer.link.synchronize();
+    }
+    expect(await peer.link.buildLatestState()).toBe(true);
+    expect(peer.replica.meta().manifestUpTo).toBe(2);
+    await link.connect();
+    expect(link.status()).toMatchObject({ downloaded: true, needsAttention: false, pending: false });
+    await cluster.settle();
+    expect(peer.replica.store.get("base")?.val).toEqual({ title: "converted", details: "keep me" });
+    expect(peer.replica.store.get("pending")?.val.title).toBe("only here");
+    await cluster.restart(0);
+    expect(owner.replica.meta().legacy).toBeNull();
+    expect(await owner.replica.outcome(change.id)).toMatchObject({ dropped: [{ id: "base", path: "/title" }] });
+  } finally {
+    await cluster.close();
+  }
+}, 60000);

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { bucketOf } from "../core/ids";
 import { checkLimits } from "../core/limits";
 import { flatten } from "../core/paths";
-import type { Change, Json, RecordState, Save } from "../core/types";
+import { type Change, type Json, type RecordState, type Save, seqOf } from "../core/types";
 import { ownerOf } from "../store/registry";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
@@ -103,9 +103,12 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
   const mine = input.devices[device] ?? 0;
   // A converted device has not sent these saves in any epoch. Keep its atomic conflict checks.
   const converted = store.meta().legacy?.state === "converted";
+  // A converted save observed the foundation, never the later writes folded into a page.
+  // Even an edit followed by a revert must keep its conflict stamp against that save.
+  const base = converted ? 0 : input.upToPos;
   const remaining = input.refound
     ? pending.map((entry) => ({
-        save: { ...rebase(entry.save, input.upToPos), conditional: converted ? entry.save.conditional : undefined },
+        save: { ...rebase(entry.save, base), conditional: converted ? entry.save.conditional : undefined },
         batch: null,
       }))
     : pending.filter((entry) => entry.batch === null || entry.batch > mine);
@@ -141,14 +144,26 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
   };
 };
 
+const validFirstEpoch = (input: Adoption, device: string) => {
+  if (!input.refound || input.epoch !== 1 || Object.hasOwn(input.devices, device)) return false;
+  if (input.upToSeq === 0) return input.upToPos === 0 && Object.keys(input.devices).length === 0;
+  if (seqOf(input.upToPos) !== input.upToSeq || !Object.keys(input.devices).length) return false;
+  return input.records.every(
+    (record) =>
+      record.rev <= input.upToPos &&
+      Object.values(record.stamps).every(
+        ([position, author]) => position <= input.upToPos && (position === 0 || author !== device),
+      ),
+  );
+};
+
 // A peer may also have records absent here. These are safe to import if no local row (including
 // a pending create) occupies their address. Compare canonical values, never optimistic
 // values or device-local positions. A matching rendered string alone cannot prove Yjs ancestry.
-export const matchesConvertedBase = (store: StoreReadView, input: Adoption) => {
+export const matchesConvertedBase = (store: StoreReadView, input: Adoption, device: string) => {
   const meta = store.meta();
   if (meta.legacy?.state !== "converted" || meta.joined || meta.epoch || meta.quarantined.length) return false;
-  if (!input.refound || input.epoch !== 1 || input.upToSeq || input.upToPos || Object.keys(input.devices).length)
-    return false;
+  if (!validFirstEpoch(input, device)) return false;
   const buckets = new Set(input.buckets);
   for (let bucket = 0; bucket < BUCKETS; bucket++) if (!buckets.has(bucket)) return false;
   const remote = new Map(input.records.map((record) => [record.id, record]));

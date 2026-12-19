@@ -327,6 +327,17 @@ test("returning peers keep their copy on text ancestry, local-only or pending id
     expect(local.pendingCount()).toBe(2);
     expect(local.store.get("document")?.val.body).toBe("my edit");
   }
+  const compacted = { ...state, records: base, upToSeq: 1, upToPos: pos(1, 0), devices: { B: 1 } };
+  for (const candidate of [
+    { ...compacted, epoch: 2 },
+    { ...compacted, devices: { A: 1 } },
+    { ...compacted, upToPos: pos(2, 0) },
+    { ...compacted, records: [{ ...base[0], rev: pos(2, 0) }] },
+    { ...compacted, records: [{ ...base[0], val: { body: "changed" } }] },
+  ]) {
+    expect(local.tryAdoptConvertedPeer(candidate)).toBe(false);
+    expect(local.pendingCount()).toBe(2);
+  }
   const additional = { ...base[0], id: "extra" };
   const tombstone = { ...base[0], id: "retired", deleted: true, val: {}, texts: {} };
   expect(local.tryAdoptConvertedPeer({ ...state, records: [...base, additional, tombstone] })).toBe(true);

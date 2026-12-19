@@ -329,7 +329,7 @@ export class Replica {
 
   /** Verify and switch in the same synchronous turn. A restart can never see half the switch. */
   tryAdoptConvertedPeer(input: Adoption) {
-    if (hasNativeTransitionState(this.store) || !matchesConvertedBase(this.store, input)) return false;
+    if (hasNativeTransitionState(this.store) || !matchesConvertedBase(this.store, input, this.device)) return false;
     const before = this.pendingList;
     for (const { save, batch } of before) {
       if (batch !== null || save.device !== this.device) return false;
