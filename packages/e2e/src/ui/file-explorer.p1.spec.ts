@@ -19,7 +19,6 @@ test("file explorer updates externally and creates and confirms deletion over it
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
-    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     await tree.locator('[data-tree-list-node-id="README.md"]').click();
     await expectWorkspaceDocument(page, "README.md");
@@ -96,7 +95,6 @@ test("opening a deeply nested file preserves the expanded tree and scroll positi
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
-    await page.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     await tree.locator('[data-tree-list-node-id="before"]').click();
     const viewport = tree.locator('[data-scope="scroll-area"][data-part="viewport"]');
@@ -135,6 +133,46 @@ test("opening a deeply nested file preserves the expanded tree and scroll positi
     expect(positions.every((position) => position !== null && Math.abs(position - before) < 2)).toBe(true);
     expect((await target.boundingBox())!.y).toBeCloseTo(before, 0);
     expect(await viewport.evaluate((element) => element.scrollTop)).toBeCloseTo(scrollTop, 0);
+  } finally {
+    await request.delete(`/v1/projects/${project.id}`);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Files shows the tree beside the editor or one pane at a time on narrow screens", async ({ page, request }) => {
+  const root = mkdtempSync(join(tmpdir(), "pstdio-narrow-files-"));
+  writeFileSync(join(root, "first.txt"), "First document");
+  writeFileSync(join(root, "second.txt"), "Second document");
+  const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Narrow files" }, root) });
+  expect(response.ok()).toBe(true);
+  const project = await response.json();
+  try {
+    await prepareDashboard(page, project.id);
+    await page.goto(`/projects/${project.id}`);
+    await page.getByRole("option", { name: "Files", exact: true }).click();
+    const tree = page.getByRole("region", { name: "Files", exact: true });
+    const editor = page.getByRole("code");
+    await expect(tree).toBeVisible();
+    await page.setViewportSize({ width: 540, height: 780 });
+    await expect(tree).toBeVisible();
+    await expect(page.getByText("Select a file", { exact: true })).toBeHidden();
+    await tree.locator('[data-tree-list-node-id="first.txt"]').click();
+    await expect(editor).toBeVisible();
+    await expect(tree).toBeHidden();
+    await page.getByRole("button", { name: "Back to Files", exact: true }).click();
+    await expect(tree).toBeVisible();
+    await expect(editor).toBeHidden();
+    await tree.locator('[data-tree-list-node-id="first.txt"]').click();
+    await expect(editor).toBeVisible();
+    await expect(tree).toBeHidden();
+    await page.getByRole("button", { name: "Back to Files", exact: true }).click();
+    await tree.locator('[data-tree-list-node-id="second.txt"]').click();
+    await expect(editor).toBeVisible();
+    await expect(tree).toBeHidden();
+    await expect(page).toHaveURL(/document=second.txt/);
+    await page.setViewportSize({ width: 1376, height: 780 });
+    await expect(tree).toBeVisible();
+    await expect(editor).toBeVisible();
   } finally {
     await request.delete(`/v1/projects/${project.id}`);
     rmSync(root, { recursive: true, force: true });

@@ -73,7 +73,7 @@ export const createWorkbenchPanelMenuStateController = (
 
     setOpen(menuId, open) {
       const snapshot = store.getState();
-      if (isPanelMenuOpen(snapshot, menuId) === open) return;
+      if (snapshot.openByMenuId[menuId] === open) return;
       store.setState(
         {
           openByMenuId: { ...snapshot.openByMenuId, [menuId]: open },

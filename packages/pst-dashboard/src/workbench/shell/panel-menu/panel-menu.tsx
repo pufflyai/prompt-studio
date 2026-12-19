@@ -24,10 +24,13 @@ const WorkbenchPanelMenu = ({ view }: { view: WorkbenchPanelMenuView }) => {
 const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuView; children: ReactNode }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, view, children } = props;
+  const singlePane = view.collapsed ? "content" : "panel";
   return (
     <ResizableSplitLayout
       minH="0"
       minW="0"
+      layout={view.singlePane ? singlePane : "split"}
+      resizable={!view.singlePane}
       resizableSide={view.side}
       resizablePanel={<WorkbenchPanelMenu view={view} />}
       contentPanel={children}

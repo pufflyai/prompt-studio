@@ -1,6 +1,7 @@
 import { useUiScope } from "@pstdio/ui";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
+  getWorkbenchRenderers,
   isWorkbenchModePanelAvailable,
   type WorkbenchCore,
   type WorkbenchPanelMenuRegion,
@@ -9,10 +10,11 @@ import {
   type WorkbenchRegionSize,
   workbenchPanelMenuRegions,
 } from "../../model";
-import { isPanelMenuOpen } from "../../model/controllers/panel-menus/panel-menu-state-controller";
+import { resolveWorkbenchActivePanel } from "../shared/use-workbench-active-panel";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { resolvePanelCollapsible } from "../workbench/workbench-panel-state";
+import { useFloatingMenu } from "./floating-menu-context";
 import { resolvePanelMenuRegionState } from "./panel-menu-placements";
 import { getWorkbenchPanelMenuAttachment } from "./panel-menu-sizing";
 import { usePanelMenuContent } from "./use-panel-menu-content";
@@ -38,6 +40,9 @@ export interface WorkbenchPanelMenuView {
   region: WorkbenchPanelMenuRegion;
   placementId?: string;
   canAttach?: boolean;
+  fileTree?: boolean;
+  singlePane?: boolean;
+  selectedFile?: boolean;
   side: WorkbenchPanelMenuSide;
   label: string;
   title: string;
@@ -69,13 +74,26 @@ const useWorkbenchPanelMenu = (
   const hasContent = usePanelMenuContent(workbench, activePlacement);
   const collapsible = useWorkbenchStore(workbench.layout.store, () => resolvePanelCollapsible(workbench, region));
   const panelStateKey = activePlacement ? `panel-menu:${activePlacement.widgetId}` : region;
-  const open = useWorkbenchStore(workbench.panelMenuState.store, (state) => isPanelMenuOpen(state, panelStateKey));
+  const preference = useWorkbenchStore(workbench.panelMenuState.store, (state) => state.openByMenuId[panelStateKey]);
+  const owner = resolveWorkbenchActivePanel(workbench, panel);
+  const renderers = getWorkbenchRenderers(workbench);
+  // A workspace file viewer depends on its tree for choosing a document.
+  const fileTree = Boolean(
+    owner?.resource?.type === "workspace" &&
+      owner.viewId &&
+      renderers.getFileRenderer(owner.viewId)?.documentKey &&
+      activePlacement?.viewId &&
+      renderers.treeStore.getState().trees[activePlacement.viewId],
+  );
+  const open = preference ?? fileTree;
 
   return {
     region,
     placementId: activePlacement?.widgetId,
+    fileTree,
+    selectedFile: fileTree && Boolean(owner?.resource?.metadata?.workspaceFilePath),
     side,
-    label: getWorkbenchPanelMenuLabel(panel, side),
+    label: fileTree && widget ? widget.title : getWorkbenchPanelMenuLabel(panel, side),
     title: widget?.title ?? getWorkbenchPanelMenuLabel(panel, side),
     icon: widget?.icon ?? (side === "left" ? "PanelLeftOpen" : "PanelRightOpen"),
     has:
@@ -104,7 +122,14 @@ export const useWorkbenchPanelMenus = (
     useWorkbenchPanelMenu(workbench, panel, "bottom"),
   ] as const;
   const attachment = useWorkbenchPanelMenuAttachment(workbench, panel, views, onResizeTransition);
-  return views.map((view, index) => ({ ...view, canAttach: Boolean(attachment[index]) }));
+  const menu = useFloatingMenu();
+  return views.map((view, index) => {
+    if (view.fileTree && view.placementId && view.has && !attachment[index]) {
+      const choosing = !view.selectedFile || menu.ids.includes(view.placementId);
+      return { ...view, singlePane: true, collapsed: !choosing, canAttach: true };
+    }
+    return { ...view, canAttach: Boolean(attachment[index]) };
+  });
 };
 
 export const useWorkbenchPanelMenusPresent = (workbench: WorkbenchCore, panel: WorkbenchPanelRegion) => {
@@ -138,7 +163,7 @@ const useWorkbenchPanelMenuAttachment = (
   const lastSize = useRef<{ width: number; height: number } | undefined>(undefined);
   const dismissChangedMenus = useEffectEvent((before: boolean[], after: boolean[]) => {
     views.forEach((view, index) => {
-      if ((view.has || view.placementId) && view.collapsible && before[index] !== after[index])
+      if (!view.fileTree && (view.has || view.placementId) && view.collapsible && before[index] !== after[index])
         onResizeTransition?.(view);
     });
   });

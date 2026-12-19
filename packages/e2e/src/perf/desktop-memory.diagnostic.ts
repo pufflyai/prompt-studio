@@ -147,7 +147,6 @@ try {
     .filter({ hasText: workspace.workspace_shorthand })
     .click();
   const files = activePage.getByRole("region", { name: "Files", exact: true });
-  await activePage.getByRole("button", { name: "Open Main left menu", exact: true }).click();
   await files.getByRole("option", { name: "memory.ts", exact: true }).click();
   await activePage.locator(".monaco-editor:visible").waitFor();
   const filePath = new URL(activePage.url()).pathname + new URL(activePage.url()).search;

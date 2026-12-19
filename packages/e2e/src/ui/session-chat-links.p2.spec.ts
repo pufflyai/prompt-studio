@@ -105,7 +105,6 @@ test("opens chat workspace files and restores selected documents through history
     // The link's own page URL opens the document in Main, survives reload, and history returns to the conversation.
     await page.goto(sourceHref!);
     await expect(main.locator(".monaco-editor .view-lines")).toContainText("secondLine");
-    await main.getByRole("button", { name: "Open Main left menu", exact: true }).click();
     await expect(page.getByRole("option").filter({ hasText: "app.ts" }).first()).toHaveAttribute(
       "aria-selected",
       "true",
