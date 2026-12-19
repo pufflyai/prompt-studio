@@ -47,6 +47,7 @@ export const createExtensionSourceWatcher = async (
   // Project attachment can repeat without changing the accepted runtime.
   // Keep that baseline separate from the most recent watched frontend edit.
   const acceptedHashes = new Map<string, string | undefined>();
+  const adoptions = new Map<string, symbol>();
   let attaching: Promise<void> | undefined;
   const updateFrontend = async (path: string, origin: Change["origin"]) => {
     const refresh = origin === "attachment" ? (input.onSourceAttached ?? input.onSourceChanged) : input.onSourceChanged;
@@ -156,6 +157,7 @@ export const createExtensionSourceWatcher = async (
       if (!paths.has(path)) {
         observedHashes.delete(path);
         acceptedHashes.delete(path);
+        adoptions.delete(path);
         attachments.delete(path);
       }
     for (const row of rows) {
@@ -176,6 +178,7 @@ export const createExtensionSourceWatcher = async (
     attachments.clear();
     observedHashes.clear();
     acceptedHashes.clear();
+    adoptions.clear();
     unsubscribe();
     await refreshOwner.dispose();
     await Promise.allSettled([...running.values()].map((change) => change.work));
@@ -186,8 +189,11 @@ export const createExtensionSourceWatcher = async (
     // The runtime adopted the accepted bytes and builds their views. A watch event that reports
     // the same hash, such as an upgrade written into a watched folder, only reconciles like a repeat.
     adopt: async (path: string) => {
+      // Two upgrades can finish reading the accepted revision out of order.
+      const adoption = Symbol();
+      if (observedHashes.has(path)) adoptions.set(path, adoption);
       const hash = (await readAcceptedRevision(path))?.sourceHash;
-      if (hash && observedHashes.has(path)) {
+      if (hash && adoptions.get(path) === adoption) {
         if (acceptedHashes.get(path) !== hash || observedHashes.get(path) === undefined) observedHashes.set(path, hash);
         acceptedHashes.set(path, hash);
       }
@@ -198,6 +204,7 @@ export const createExtensionSourceWatcher = async (
       attachments.clear();
       observedHashes.clear();
       acceptedHashes.clear();
+      adoptions.clear();
       unsubscribe();
       await refreshOwner.dispose();
       await Promise.allSettled(
