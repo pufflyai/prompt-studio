@@ -4,6 +4,7 @@ import type { TreeActionParamsRequest } from "./tree-actions";
 
 interface TreeRowContext {
   workbench: WorkbenchCore;
+  sectionId?: string;
   isSidenav?: boolean;
   shortcutHints?: boolean;
   onCommandError?: (error: unknown) => void;
@@ -39,6 +40,7 @@ const reusable = (
 ) =>
   previous.workbench === context.workbench &&
   previous.resource === resource &&
+  previous.callbacks.current.sectionId === context.sectionId &&
   previous.isSidenav === context.isSidenav &&
   previous.shortcutHints === context.shortcutHints &&
   Boolean(previous.callbacks.current.onCommandError) === Boolean(context.onCommandError) &&

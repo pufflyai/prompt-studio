@@ -37,6 +37,7 @@ interface TreeNodeRenderContext {
   workbench: WorkbenchCore;
   resource?: ResourceRef;
   sectionSource?: { resource?: ResourceRef };
+  sectionId?: string;
   isSidenav?: boolean;
   /** Row and section actions give way to keyboard hints while shortcut mode or its preview shows them. */
   shortcutHints?: boolean;
@@ -306,6 +307,7 @@ export const toTreeListSection = (
   const sectionContext = {
     ...context,
     sectionSource: getNavigationTreeSectionSource(section),
+    sectionId: section.id,
     onRequestParams: (request: TreeActionParamsRequest) =>
       context.onRequestParams?.({ ...request, sectionId: section.id }),
   };
