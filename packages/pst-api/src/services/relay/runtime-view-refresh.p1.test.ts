@@ -34,10 +34,15 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     },
   });
   let runtime: Awaited<ReturnType<typeof startRelayRuntime>> | undefined;
-  const synced = async () => {
+  // Activation runs in the background. The previous connection can still report synced.
+  const synced = async (afterReads?: number) => {
     const end = Date.now() + 3000;
     do {
-      if ((await runtime!.status(owner.workbenchId)).state === "synced") return;
+      if (
+        (afterReads === undefined || reads.length > afterReads) &&
+        (await runtime!.status(owner.workbenchId)).state === "synced"
+      )
+        return;
       await Bun.sleep(10);
     } while (Date.now() < end);
     expect((await runtime!.status(owner.workbenchId)).state).toBe("synced");
@@ -114,7 +119,7 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     await writeFile(packagePath, JSON.stringify({ ...manifest, version: "1.0.1" }));
     await app.deps.extensionService.reloadInstalledSourceBySourcePath(path);
     await runtime.update([config]);
-    await synced();
+    await synced(beforeSourceChange);
     expect(reads.length).toBeGreaterThan(beforeSourceChange);
     expect((await store.records.read("note")).value).toBe("after");
     const beforeWorkspaceChange = reads.length;
@@ -123,7 +128,7 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     await mkdir(nextFolder);
     await app.deps.workspaceService.updateProviderProjection(workspace!.id, { root_path: nextFolder });
     await runtime.update([config]);
-    await synced();
+    await synced(beforeWorkspaceChange);
     expect(reads.length).toBeGreaterThan(beforeWorkspaceChange);
   } finally {
     await runtime?.close();

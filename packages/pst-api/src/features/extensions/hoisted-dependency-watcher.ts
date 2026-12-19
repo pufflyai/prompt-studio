@@ -52,16 +52,23 @@ export const createHoistedDependencyWatcher = (
     }
   };
 
+  const renamed = (dir: string, file: string | null, interests: Map<string, Set<string>>) => {
+    // On Windows, removing a watched directory can repeatedly report its
+    // own absolute path while the parent only reports a change.
+    if (file === dir) return detach(dir);
+    for (const [path, names] of interests) {
+      if (file && !names.has(file)) continue;
+      schedule(path);
+      for (const name of file ? [file] : names) detach(join(dir, name));
+    }
+  };
+
   const subscribe = (dir: string) => {
     const interests = new Map<string, Set<string>>();
     try {
       const watcher = watch(dir, { persistent: false }, (event, file) => {
-        if (event !== "rename") return;
-        for (const [path, names] of interests) {
-          if (file && !names.has(file)) continue;
-          schedule(path);
-          for (const name of file ? [file] : names) detach(join(dir, name));
-        }
+        if (event !== "rename" || handles.get(dir)?.watcher !== watcher) return;
+        renamed(dir, file, interests);
       });
       watcher.on("error", report);
       const handle = { watcher, interests };
