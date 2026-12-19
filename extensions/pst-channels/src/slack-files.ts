@@ -32,6 +32,7 @@ const skipReasons: Record<SkipReason, string> = {
   limit: limitReason,
   unavailable: "Slack did not provide the file",
   rate_limited: "Slack limited file requests",
+  retrieval_failed: "file retrieval failed after retries",
   failed: "the upload failed",
 };
 
@@ -80,10 +81,10 @@ const uploadFailure = (error: unknown): SkipReason => {
   return "failed";
 };
 
-type Wait = { waitMs: number; name: string };
+type Wait = { waitMs: number; name: string; skipped: "rate_limited" | "retrieval_failed" };
 const wait = (result: SlackFileResult, name: string): Wait | undefined => {
-  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name };
-  if (result.kind === "retry") return { waitMs: 1000, name };
+  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name, skipped: "rate_limited" };
+  if (result.kind === "retry") return { waitMs: 1000, name, skipped: "retrieval_failed" };
 };
 
 const prepareFile = async (
@@ -172,7 +173,7 @@ const recordWait = async (
 ) => {
   const attempts = (current.fileRetry?.slackFileId === slackFileId ? current.fileRetry.attempts : 0) + 1;
   if (attempts >= maxFileAttempts || pending.waitMs > maxFileWaitMs)
-    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "rate_limited" });
+    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: pending.skipped });
   const delay = Math.max(pending.waitMs, 1000);
   await writeInbound(ctx.storage, observed, {
     ...current,
