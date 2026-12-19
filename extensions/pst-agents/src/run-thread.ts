@@ -1,6 +1,7 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { type Agent, loadAgent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
+import { hasFinishedScheduledSession, isTerminalRequest } from "./run-expiry";
 import { type AgentRun, loadRun } from "./run-schema";
 import { saveRecords } from "./storage";
 
@@ -57,13 +58,28 @@ export async function replyThread(ctx: CommandContext, agentId: string, deviceId
 
 export async function replyTarget(ctx: CommandContext, agent: Agent, run: AgentRun, threadId: string) {
   const thread = await replyThread(ctx, run.agentId, agent.deviceId, threadId, run.triggerKind === "routine");
-  if (
-    run.triggerKind === "manual" &&
-    (agent.activeRunId !== run.id || (run.targetSessionId && run.targetSessionId !== thread.sessionId))
-  ) {
-    throw unavailableThread();
+  if (run.triggerKind === "manual") {
+    if (run.targetSessionId && run.targetSessionId !== thread.sessionId) throw unavailableThread();
+    await checkNewerReplies(ctx, agent.activeRunId, run, thread);
   }
   return thread.target;
+}
+
+// A different conversation can be at the head while a newer reply to
+// this thread is still waiting behind it. Stop at our own saved intent.
+async function checkNewerReplies(ctx: CommandContext, head: string | null, run: AgentRun, thread: AgentRun) {
+  if (!head) throw unavailableThread();
+  const visited = new Set<string>();
+  let id: string | undefined = head;
+  while (id && id !== run.id && id !== run.previousRunId) {
+    if (visited.has(id)) throw unavailableThread();
+    visited.add(id);
+    const saved: AgentRun | undefined = (await loadRun(ctx.storage, id))?.run;
+    if (!saved) throw unavailableThread();
+    const finished = isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused";
+    if (!finished && matchesThread(saved, thread)) throw unavailableThread();
+    id = saved.previousRunId;
+  }
 }
 
 export function matchesThread(run: AgentRun, thread?: AgentRun) {
@@ -75,12 +91,36 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
 export class AgentBusy extends Error {}
 export class PendingReply extends Error {}
 
-export async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
+export async function checkCompetingRun(ctx: CommandContext, agent: Agent, manual: boolean) {
   const current = await loadAgent(ctx.storage, agent.id);
   if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
-  const winner = await loadRun(ctx.storage, current.agent.activeRunId);
-  if (winner && matchesThread(winner.run, thread)) throw new PendingReply();
+  // A person's message waits for the other admission and then starts beside it.
+  if (manual) throw new PendingReply();
   throw new AgentBusy("This agent already has an active request.");
+}
+
+const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
+
+export async function checkActiveRun(
+  ctx: ExtensionContextBase,
+  active: AgentRun,
+  receipt?: SessionSubmissionReceipt,
+  thread?: AgentRun,
+) {
+  const sameThread = matchesThread(active, thread);
+  if (sameThread && active.status === "uncertain" && active.targetSessionId) checkPendingReply(active);
+  if (active.admissionKey) {
+    if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
+    if (sameThread && receipt) return active;
+    throw new AgentBusy("This agent already has an active request.");
+  }
+  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
+  if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
+  if (active.status === "submitted" && active.sessionId) {
+    const session = await ctx.sessions.get(active.sessionId);
+    if (sameThread) return active;
+    if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
+  }
 }
 
 const unconfirmed = "Acceptance is unconfirmed. Review this reply or retry it.";
@@ -90,7 +130,10 @@ export function checkPendingReply(run: AgentRun) {
   // A worker that exits abruptly cannot mark its intent. After the grace period
   // require explicit recovery with the original key, never a new submission.
   if (run.reason || Date.now() - Date.parse(run.createdAt) >= admissionGraceMs) {
-    throw new Error(run.reason ?? unconfirmed);
+    const message = run.targetSessionId
+      ? unconfirmed
+      : "Check the unconfirmed task in Supervisor Activity before sending another message.";
+    throw new Error(run.reason ?? message);
   }
   throw new PendingReply();
 }

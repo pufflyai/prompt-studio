@@ -9,6 +9,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
+import { replyTarget } from "./run-thread";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
@@ -83,7 +84,6 @@ test("reads terminal evidence for the exact request rather than the latest sessi
   const f = await routineFixture();
   const first = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "one", prompt: "Check work" });
   expect(await refreshRun(f.ctx, first.id)).toMatchObject({ requestStatus: "running" });
-  await expect(wakeAgent(f.ctx, { agentId: f.agent.id, key: "two", prompt: "More work" })).rejects.toThrow();
   const receipt = [...f.receipts.values()][0];
   receipt.status = "completed";
   receipt.exitCause = "completed";
@@ -141,11 +141,12 @@ test("same-key callers share one outstanding admission and a refusal cannot outl
   await entered.promise;
   const second = wakeAgent(f.ctx, request);
   await Promise.resolve();
-  await expect(wakeAgent(f.ctx, { ...request, key: "different" })).rejects.toThrow();
+  // Another task does not wait for this admission.
+  const other = wakeAgent(f.ctx, { ...request, key: "different" });
   release.resolve();
-  const results = await Promise.all([first, second]);
-  expect(submissions).toBe(1);
-  expect(results.map((run) => run.status)).toEqual(["refused", "refused"]);
+  const results = await Promise.all([first, second, other]);
+  expect(submissions).toBe(2);
+  expect(results.map((run) => run.status)).toEqual(["refused", "refused", "refused"]);
 });
 
 test("retry recovers the stored task and reuses the run folder after a lost request", async () => {
@@ -649,7 +650,7 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
   checkDelivery,
 );
 
-test("rapid Activity replies queue in order and keep the agent busy until the thread drains", async () => {
+test("rapid Activity replies queue in order while other threads start beside them", async () => {
   const { ctx, agent, inputs, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const start = (key: string) => activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key });
@@ -661,7 +662,7 @@ test("rapid Activity replies queue in order and keep the agent busy until the th
   const queue = [receipts.get(first.admissionKey!)!];
   ctx.sessions.submissions.submit = async (input) => {
     const receipt = await submit(input);
-    if (input.target.kind === "existing" && !queue.includes(receipt)) {
+    if (input.target.kind === "existing" && input.target.sessionId === first.sessionId && !queue.includes(receipt)) {
       if (queue.length) receipt.status = "queued";
       queue.push(receipt);
     }
@@ -684,9 +685,10 @@ test("rapid Activity replies queue in order and keep the agent busy until the th
     ["second", "queued"],
     ["third", "queued"],
   ]);
-  await expect(reply("switch", other.id)).rejects.toThrow("active request");
+  expect(await reply("switch", other.id)).toMatchObject({ status: "submitted", sessionId: other.sessionId });
+  const fresh = await start("new");
+  expect(fresh.sessionId).not.toBe(first.sessionId);
   for (const turn of [first, second, third]) {
-    await expect(start("new")).rejects.toThrow("active request");
     const running = queue.shift()!;
     expect(running).toMatchObject({ key: turn.admissionKey, status: "running" });
     running.status = "completed";
@@ -701,7 +703,7 @@ test("rapid Activity replies queue in order and keep the agent busy until the th
     ["second", "completed"],
     ["third", "completed"],
   ]);
-  expect((await start("new")).requestId).toBeDefined();
+  expect((await start("new")).requestId).toBe(fresh.requestId);
 });
 
 test("cancelling the last reply keeps earlier work protected and retrying an upload reuses its receipt", async () => {
@@ -722,10 +724,9 @@ test("cancelling the last reply keeps earlier work protected and retrying an upl
   expect(inputs).toHaveLength(2);
   expect(inputs[1].attachments).toEqual([{ file_id: "file-id" }]);
   receipts.get(saved.admissionKey!)!.status = "cancelled";
+  // A new thread starts beside the running root and stays linked to it.
   const next = { agentId, key: "other", prompt: "New thread" };
-  await expect(activitySubmit.run(ctx, next)).rejects.toThrow("active request");
-  receipts.get(first.admissionKey!)!.status = "completed";
-  expect((await activitySubmit.run(ctx, next)).requestId).toBe("r3");
+  expect(await activitySubmit.run(ctx, next)).toMatchObject({ requestId: "r3", previousRunId: first.id });
 });
 
 test("Activity can recover an unconfirmed reply after reopening the thread", async () => {
@@ -747,7 +748,7 @@ test("Activity can recover an unconfirmed reply after reopening the thread", asy
   expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
 });
 
-test("replies wait for a visible root's admission and stopping a queued reply leaves the root running", async () => {
+test("replies wait for a visible root's admission, other threads start beside it, and stopping a queued reply leaves the root running", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
@@ -766,11 +767,13 @@ test("replies wait for a visible root's admission and stopping a queued reply le
   await visible.promise;
   const [turn] = (await activityList.run(ctx, { agentId })).items;
   const reply = activitySubmit.run(ctx, { agentId, threadId: turn.id, key: "next", prompt: "Continue" });
-  const outcome = Promise.all([root, reply]);
-  await expect(activitySubmit.run(ctx, { agentId, key: "unrelated", prompt: "other" })).rejects.toThrow("starting");
+  const unrelated = activitySubmit.run(ctx, { agentId, key: "unrelated", prompt: "other" });
+  const outcome = Promise.all([root, reply, unrelated]);
   release.resolve();
-  const [first, next] = await outcome;
+  const [first, next, other] = await outcome;
   expect(next.sessionId).toBe(first.sessionId);
+  expect(other).toMatchObject({ status: "submitted" });
+  expect(other.sessionId).not.toBe(first.sessionId);
   let stopped = false;
   ctx.sessions.stop = async () => {
     stopped = true;
@@ -1234,4 +1237,17 @@ test("a failed Activity notification preserves an accepted reply", async () => {
   const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
   expect(reply.requestId).toBe(receipts.get(reply.admissionKey!)!.requestId);
   expect(receipts.size).toBe(2);
+});
+
+test("an older reply cannot overtake a newer turn behind another conversation", async () => {
+  const { ctx, agent } = await routineFixture();
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  const older = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "older", prompt: "Older" });
+  const newer = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "newer", prompt: "Newer" });
+  const other = await activitySubmit.run(ctx, { agentId, key: "other", prompt: "Elsewhere" });
+  expect(other.previousRunId).toBe(newer.id);
+  const current = { ...agent, activeRunId: other.id };
+  await expect(replyTarget(ctx, current, older, root.id)).rejects.toThrow("unavailable");
+  expect(await replyTarget(ctx, current, newer, root.id)).toMatchObject({ sessionId: root.sessionId });
 });
