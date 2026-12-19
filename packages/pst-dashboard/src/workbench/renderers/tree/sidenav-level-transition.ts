@@ -1,4 +1,3 @@
-import { useMediaQuery } from "@chakra-ui/react";
 import { type AnimationEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import { resolveNavigationLevels } from "../../model/controllers/page-location/navigation-level";
@@ -74,8 +73,15 @@ export const useLevelTransition = (depth: number, loading: boolean, reduced = fa
   };
 };
 
+const motionPreference = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const subscribeToMotion = (listener: () => void) => {
+  motionPreference?.addEventListener("change", listener);
+  return () => motionPreference?.removeEventListener("change", listener);
+};
+const prefersReducedMotion = () => motionPreference?.matches ?? true;
+
 export const useLevelMotion = (depth: number, loading: boolean) => {
-  const [reduced] = useMediaQuery(["(prefers-reduced-motion: reduce)"]);
+  const reduced = useSyncExternalStore(subscribeToMotion, prefersReducedMotion, prefersReducedMotion);
   return useLevelTransition(depth, loading, reduced);
 };
 
