@@ -164,6 +164,7 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
 
 /** Drain a contiguous relay tail; adopt complete states before crossing a pruned gap. */
 export const readRemote = async (input: StateInput, onError?: (error: unknown) => void) => {
+  if (input.replica.meta().legacy) throw new Error("Converted space awaits project cutover");
   let bytesRead = 0;
   for (;;) {
     input.signal.throwIfAborted();

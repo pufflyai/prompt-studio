@@ -1,0 +1,131 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { LocalOrderer } from "pstdio-records";
+import { createDocumentRelay } from "pstdio-sync/relay";
+import { prepareConvertedSpace } from "./cutover";
+import { openCluster, recordsFixture } from "./relay.fixture";
+
+const fixture = recordsFixture();
+beforeAll(() => fixture.initialize());
+afterAll(() => fixture.close());
+
+const setup = async () => {
+  const cluster = await openCluster(fixture, 0);
+  const owner = await cluster.add(false);
+  const { replica, link } = owner;
+  const { space, server, context } = cluster;
+  const legacyId = await space.documentId("legacy");
+  const legacy = createDocumentRelay({
+    origin: server.url.origin,
+    space,
+    documentId: legacyId,
+    token: async () => context.token,
+    signal: new AbortController().signal,
+  });
+  await legacy.update({ updateId: crypto.randomUUID(), blobIds: [], payload: "AA==" });
+  replica.orderer = new LocalOrderer();
+  replica.online = true;
+  replica.saveValue("base", "test/ticket", { title: "converted" });
+  replica.orderer = link;
+  replica.online = false;
+  replica.saveValue("pending", "test/ticket", { title: "only here" });
+  const converted = {
+    state: "converted",
+    origin: server.url.origin,
+    projectId: space.projectId,
+    spaceOwner: null,
+    owners: [{ documentId: legacyId, after: 1, skipped: false }],
+  };
+  replica.store.commit({ meta: { legacy: converted } });
+  await replica.store.durable();
+  return { cluster, replica, link, converted, owner };
+};
+
+test("a complete converted space founds at zero then uploads pending work in an ordinary batch", async () => {
+  const { cluster, replica, link, owner } = await setup();
+  try {
+    await link.connect();
+    expect(replica.meta()).toMatchObject({ epoch: 1, joined: true, legacy: null, appliedSeq: 1 });
+    const peer = await cluster.add();
+    expect(peer.replica.store.get("base")).toMatchObject({ rev: 0, val: { title: "converted" } });
+    expect(peer.replica.store.get("pending")?.val.title).toBe("only here");
+    await cluster.restart(0);
+    expect(owner.replica.pendingCount()).toBe(0);
+    expect(await cluster.relayHistory()).toEqual({ states: 1, updates: 1 });
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);
+
+test("a lagging or skipped owner never founds, publishes or loses pending work", async () => {
+  const { cluster, replica, link, converted } = await setup();
+  try {
+    for (const owners of [[], [{ ...converted.owners[0]!, after: 0 }], [{ ...converted.owners[0]!, skipped: true }]]) {
+      replica.store.commit({ meta: { legacy: { ...converted, owners } } });
+      await replica.store.durable();
+      await link.connect();
+      expect(link.status()).toMatchObject({ downloaded: false, needsAttention: true, pending: true });
+      expect(replica.meta().joined).toBe(false);
+      expect(replica.store.get("pending")?.val.title).toBe("only here");
+      expect(await cluster.relayHistory()).toEqual({ states: 0, updates: 0 });
+      await link.disconnect();
+    }
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);
+
+test("a lost founding reply resumes from the exact published state without sending pending work twice", async () => {
+  const { cluster, replica, converted, owner } = await setup();
+  try {
+    const { space, server, context } = cluster;
+    const documentId = await space.documentId("records-v2");
+    const input = { origin: server.url.origin, space, documentId, signal: new AbortController().signal };
+    const token = async () => context.token;
+    const relay = createDocumentRelay({ ...input, token, protocolVersion: 2 });
+    const result = await prepareConvertedSpace(
+      {
+        ...input,
+        replica,
+        relay: {
+          ...relay,
+          replace: async (envelope) => {
+            if (!(await relay.replace(envelope))) throw new Error("expected first publication");
+            throw new Error("reply lost");
+          },
+        },
+      },
+      token,
+    ).catch((error) => error);
+    expect(result).toMatchObject({ message: "reply lost" });
+    expect(replica.meta().legacy).toMatchObject({ ...converted, foundingStateId: expect.any(String) });
+    expect(replica.pendingCount()).toBe(1);
+    await cluster.restart(0);
+    expect(owner.replica.meta().legacy).toBeNull();
+    expect(owner.replica.store.get("pending")?.val.title).toBe("only here");
+    expect(await cluster.relayHistory()).toEqual({ states: 1, updates: 1 });
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);
+
+test("a different founding state never turns a returning device's stale copy into new edits", async () => {
+  const { cluster, replica, link } = await setup();
+  try {
+    const peer = await cluster.add(false);
+    peer.replica.orderer = new LocalOrderer();
+    peer.replica.online = true;
+    peer.replica.saveValue("base", "test/ticket", { title: "peer" });
+    peer.replica.online = false;
+    peer.replica.orderer = peer.link;
+    await peer.link.connect();
+    await link.connect();
+    expect(link.status()).toMatchObject({ downloaded: false, needsAttention: true, pending: true });
+    expect(await link.buildLatestState()).toBe(false);
+    expect(replica.store.get("base")?.val.title).toBe("converted");
+    expect(replica.store.get("pending")?.val.title).toBe("only here");
+    expect(peer.replica.store.get("base")?.val.title).toBe("peer");
+    expect(await cluster.relayHistory()).toEqual({ states: 1, updates: 0 });
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);

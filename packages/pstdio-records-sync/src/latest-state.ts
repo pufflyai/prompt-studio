@@ -149,7 +149,12 @@ const replaceState = async (
 };
 
 /** Publish a complete copy before retiring any durable dirty-page metadata. */
-export const publishLatestState = async (input: StateInput, baseStateId: string | null, reset = false) => {
+export const publishLatestState = async (
+  input: StateInput,
+  baseStateId: string | null,
+  reset = false,
+  beforeReplace?: (stateId: string) => Promise<void>,
+) => {
   const { replica, space, documentId } = input;
   await replica.store.durable();
   const meta = replica.meta();
@@ -176,6 +181,7 @@ export const publishLatestState = async (input: StateInput, baseStateId: string 
     summary: encode(summary),
     blobIds: await allPageRoots(input, pages),
   });
+  await beforeReplace?.(envelope.stateId);
   const native = reset ? await prepareNativeReset(input, manifest, envelope.stateId, stateBytes, records) : undefined;
   try {
     input.signal.throwIfAborted();

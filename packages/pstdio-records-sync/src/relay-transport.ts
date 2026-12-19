@@ -11,6 +11,7 @@ import { inlineUpdateMaxBytes, type StateInfo, type StoredUpdate } from "pstdio-
 import { flatBlobIds } from "./asset-pages";
 import type { RecordsAssetTransport } from "./asset-types";
 import { batchAssetUses, validateAssetDescriptors } from "./asset-wire";
+import { prepareConvertedSpace } from "./cutover";
 import { publishLatestState } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
 import { applyInlineUpdate, readRemote } from "./remote-reader";
@@ -125,7 +126,7 @@ export class RelayTransport implements Orderer {
       await this.replica.store.durable();
       signal.throwIfAborted();
       const meta = this.replica.meta();
-      const ready = this.replica.online && meta.joined && !meta.quarantined.length;
+      const ready = !meta.legacy && this.replica.online && meta.joined && !meta.quarantined.length;
       if (
         ready &&
         update &&
@@ -179,7 +180,8 @@ export class RelayTransport implements Orderer {
 
   status() {
     const state = this.connection?.status();
-    const incomplete = this.replica.meta().quarantined.length > 0;
+    const meta = this.replica.meta();
+    const incomplete = !!meta.legacy || meta.quarantined.length > 0;
     return {
       firstDownloaded: this.firstDownloaded,
       downloaded: this.firstDownloaded && !incomplete,
@@ -221,6 +223,11 @@ export class RelayTransport implements Orderer {
   private async cycle() {
     await this.replica.store.durable();
     this.replica.online = false;
+    if (
+      this.replica.meta().legacy &&
+      !(await prepareConvertedSpace(this.stateInput(), async () => (await this.options.access()).token))
+    )
+      return;
     await this.pull();
     this.replica.online = true;
     this.replica.flush();
@@ -258,6 +265,7 @@ export class RelayTransport implements Orderer {
 
   async buildLatestState() {
     await this.connect();
+    if (this.replica.meta().legacy) return false;
     let result = false;
     await this.enqueue(async () => {
       await this.pull();
