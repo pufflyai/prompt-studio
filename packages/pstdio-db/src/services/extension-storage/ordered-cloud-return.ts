@@ -28,8 +28,8 @@ import {
   orderedReturnSummary,
 } from "./ordered-return-review";
 import { decodeOrderedJson } from "./ordered-sql";
+import { projectSummaries } from "./ordered-status-cache";
 
-/** The account whose project list last included this owner; private to this device. */
 /** How many changed or replaced records a status lists; totals still count all of them. */
 const listed = 50;
 
@@ -51,7 +51,7 @@ export interface CloudReturnStatus {
 
 const joinedOwners = (db: Pick<DbClient, "select">, projectIds?: string[]) =>
   db
-    .select({ workbenchId: owners.project_id, extensionId: owners.extension_id })
+    .select({ ownerId: owners.id, workbenchId: owners.project_id, extensionId: owners.extension_id })
     .from(owners)
     .where(
       and(
@@ -63,8 +63,10 @@ const joinedOwners = (db: Pick<DbClient, "select">, projectIds?: string[]) =>
       ),
     );
 
-const withStates = (db: Pick<DbClient, "select">, rows: { workbenchId: string; extensionId: string }[]) =>
-  Promise.all(rows.map(async (row) => ({ ...row, state: await readOrderedReturnState(db, row) })));
+const withStates = (
+  db: Pick<DbClient, "select">,
+  rows: { ownerId: number; workbenchId: string; extensionId: string }[],
+) => Promise.all(rows.map(async (row) => ({ ...row, state: await readOrderedReturnState(db, row) })));
 
 /** Fields inside the record value; other channels such as files keep their own names. */
 const fields = (paths: string[]) => [
@@ -181,12 +183,21 @@ export const createOrderedCloudReturn = (
     async status(projectId: string): Promise<CloudReturnStatus> {
       assertStorageProjectAdmitted(db, projectId);
       const rows = (await withStates(db, await joinedOwners(db, [projectId]))).filter((row) => row.state);
+      const entries = projectSummaries(db, projectId, new Set(rows.map((row) => row.extensionId)));
       const changed: CloudReturnStatus["changed"] = { total: 0, deletions: 0, records: [] };
       for (const row of rows) {
         const owner = { workbenchId: row.workbenchId, extensionId: row.extensionId };
         // Admission finishes conversion before this read-only status is available.
-        const summary = await db.transaction((tx) => orderedReturnSummary(createOrderedJournal(tx, owner)));
-        changed.total += summary.records.length;
+        const summary = await db.transaction(async (tx) => {
+          const cached = entries.get(owner.extensionId);
+          if (cached?.ownerId === row.ownerId) return cached;
+          const { records, deletions } = await orderedReturnSummary(createOrderedJournal(tx, owner));
+          const next = { ownerId: row.ownerId, total: records.length, deletions, records: records.slice(0, listed) };
+          // A return can finish between listing owners and this transaction.
+          if (await readOrderedReturnState(tx, owner)) entries.set(owner.extensionId, next);
+          return next;
+        });
+        changed.total += summary.total;
         changed.deletions += summary.deletions;
         for (const record of summary.records.slice(0, listed - changed.records.length))
           changed.records.push({

@@ -8,6 +8,7 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pst-db";
+import { toProjectExtensionInstance } from "../features/extensions/project-extension-instance";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";
 import { createProjectService } from "./project-service";
@@ -179,6 +180,12 @@ test.each(["success", "failure"])("ignores a late build %s after uninstall", asy
   expect(await installedExtensionSourcesService.get(enabled.installedSource.id)).toBeNull();
 });
 
+const health = async (id: string) =>
+  toProjectExtensionInstance(
+    { id: "instance", scope_id: "project", display_name_override: null, enabled: true, config_json: {} },
+    (await installedExtensionSourcesService.get(id))!,
+  ).lastError?.message;
+
 describe("extensionService webview build status", () => {
   test("records webview build failures and clears them after a successful rebuild", async () => {
     const eventBus = new EventBus();
@@ -227,12 +234,30 @@ describe("extensionService webview build status", () => {
       webviewId: "pstdio.lab.view.page",
     });
 
+    const current = async () => ({
+      updatedAt: (await installedExtensionSourcesService.get(registered.id))!.updated_at,
+      sourceHash: "hash-1",
+      sourcePath: "/extensions/lab",
+    });
+    await buildService.reportWebviewBuildFailure(
+      registered.id,
+      "pstdio.lab.view.second",
+      new Error("second failed"),
+      await current(),
+    );
+    expect(await health(registered.id)).toContain("pstdio.lab.view.page (/extensions/lab): build failed");
+    expect(await health(registered.id)).toContain("pstdio.lab.view.second (/extensions/lab): second failed");
+    const partial = reportedSource(
+      await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.second", await current()),
+    );
+    expect(await health(registered.id)).not.toContain("second failed");
+    expect(partial).toMatchObject({
+      status: "error",
+      last_error_json: { webviewId: "pstdio.lab.view.page", message: "build failed" },
+    });
+
     const recovered = reportedSource(
-      await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.page", {
-        updatedAt: (await installedExtensionSourcesService.get(registered.id))!.updated_at,
-        sourceHash: "hash-1",
-        sourcePath: "/extensions/lab",
-      }),
+      await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.page", await current()),
     );
 
     expect(recovered.status).toBe("loaded");
@@ -240,22 +265,17 @@ describe("extensionService webview build status", () => {
     expect(recovered.loaded_revision).toBeString();
     expect(refreshCount).toBe(0);
     expect(events.filter((event) => event.table === "installed_extension_sources" && event.op === "set").length).toBe(
-      3,
+      5,
     );
 
     const rebuilt = reportedSource(
-      await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.page", {
-        updatedAt: (await installedExtensionSourcesService.get(registered.id))!.updated_at,
-        sourceHash: "hash-1",
-
-        sourcePath: "/extensions/lab",
-      }),
+      await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.page", await current()),
     );
 
     expect(rebuilt.loaded_revision).toBeString();
     expect(rebuilt.loaded_revision).not.toBe(recovered.loaded_revision);
     expect(events.filter((event) => event.table === "installed_extension_sources" && event.op === "set").length).toBe(
-      4,
+      6,
     );
   });
 

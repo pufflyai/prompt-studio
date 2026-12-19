@@ -17,18 +17,23 @@ const run = (args: string) => runPstdio(args, process.cwd(), { PSTDIO_API_URL: a
 
 const runSafe = (args: string) => runPstdioSafe(args, process.cwd(), { PSTDIO_API_URL: api.url });
 
-describe("pst projects delete", () => {
+describe("pst projects", () => {
   test(
-    "deletes an existing project",
+    "lists a project until it is deleted",
     async () => {
       const project = await createProjectViaApi(api.url, "delete-me");
+
+      const before = run("projects list");
+      expect(before).toContain(project.id);
+      expect(before).toContain("delete-me");
 
       const output = run(`projects delete ${project.id}`);
 
       expect(output).toContain("deleted");
 
       const listOutput = run("projects list");
-      expect(listOutput).not.toContain("delete-me");
+      expect(listOutput).not.toContain(project.id);
+      expect(listOutput).toContain("No projects found");
     },
     TEST_TIMEOUT,
   );

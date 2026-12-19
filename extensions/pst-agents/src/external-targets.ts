@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { alertSession } from "./alert-session";
+import { changed } from "./events";
 import {
   currentTarget,
   installationSchema,
@@ -265,6 +266,7 @@ const resolveExternal = async (
       if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
     });
   }
+  if (!thread || operation !== "read") await changed(ctx, agent.id).catch(() => undefined);
   return reply(receipt, key, audiencePartition);
 };
 

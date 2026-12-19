@@ -4,6 +4,7 @@ import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
 import { blocksActivation } from "./extension-diagnostics";
+import { liveSourceHealth } from "./live-source-health";
 import { migrateRuntimeExtensionFiles } from "./migrate-runtime-extension-files";
 import {
   bindAdoptedSourceRevisions,
@@ -22,6 +23,7 @@ export const prepareProjectRuntime = async (
   deps: PreparationDeps,
   sources: ReturnType<typeof createExtensionSourceCache>,
   projectId: string,
+  sampledHealth: Map<string, string | undefined>,
   onEnabledSources: (sources: EnabledExtensionSource[]) => void,
 ) => {
   const project = await deps.projectService.get(projectId);
@@ -47,6 +49,32 @@ export const prepareProjectRuntime = async (
     ],
     { projectFolder: workspace?.root_path ?? undefined },
   );
+  // A checkout failure must not invalidate the accepted contributions.
+  const live = await Promise.all(
+    runtime.extensions.map(async (extension) => {
+      const path = extension.originalPackagePath;
+      if (
+        !path ||
+        !cachedSources.some(
+          ({ source }) =>
+            source.sourcePath === extension.sourcePath &&
+            source.preparedRevision &&
+            !source.preparedRevision.prebuiltRelease,
+        )
+      )
+        return;
+      const issue = await liveSourceHealth(path);
+      sampledHealth.set(path, issue?.message);
+      if (issue)
+        return {
+          ...issue,
+          extensionId: extension.id,
+          severity: "warning" as const,
+          metadata: { liveSourcePath: path },
+        };
+    }),
+  );
+  runtime.diagnostics.push(...live.filter((issue) => issue !== undefined));
   const retainBackends = () => {
     const selected = new Set(runtime.extensions.map((extension) => extension.definition));
     const releases = cachedSources.flatMap(({ source }) =>

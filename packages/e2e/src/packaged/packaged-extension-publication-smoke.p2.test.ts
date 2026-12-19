@@ -3,8 +3,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ProjectExtensionInstance } from "pst-api-contracts";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
+import { waitForProcessReady } from "../scripts/process-readiness";
 import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -35,7 +37,7 @@ test(
       join(source, "extension.ts"),
       `export default { commands: [{ id: "migrate", ref: { kind: "command", id: "migrate" }, title: "Migrate", async run(ctx) { await ctx.storage.migrate(1, async () => { await ctx.storage.set("migration", "ran"); }); return await ctx.storage.get("migration"); } }] };`,
     );
-    const host = await startPackagedServe(home, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
+    let host = await startPackagedServe(home);
     try {
       const response = await fetch(`${host.baseUrl}/v1/projects`, {
         method: "POST",
@@ -68,9 +70,15 @@ test(
       expect(saved.value.version).toBe("1.0.0");
       const headers = runtimeAuthorization(host.descriptor);
       const url = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
-      const previous = (
-        (await (await fetch(url, { headers })).json()) as { extensions: { id: string; sourcePath: string }[] }
-      ).extensions[0]!;
+      const extensions = async (signal?: AbortSignal) => {
+        const response = await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions`, {
+          headers: runtimeAuthorization(host.descriptor),
+          signal,
+        });
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { extensions: ProjectExtensionInstance[] }).extensions;
+      };
+      const previous = (await extensions()).find((entry) => entry.enabled)!;
       const migrated = await fetch(`${url}/commands/example.unrelated.command.migrate/execute`, {
         method: "POST",
         headers: { ...headers, "content-type": "application/json" },
@@ -79,15 +87,21 @@ test(
       expect(migrated.status).toBe(200);
       expect(((await migrated.json()) as { outcome: { value: unknown } }).outcome.value).toBe("ran");
       expect(JSON.parse(run("extensions", "publication", "adopt", "example.unrelated")).status).toBe("active");
-      const active = (
-        (await (await fetch(url, { headers })).json()) as { extensions: { id: string; sourcePath: string }[] }
-      ).extensions[0]!;
+      const active = (await extensions()).find((entry) => entry.enabled)!;
       expect(active.id).not.toBe(previous.id);
       expect(JSON.parse(active.id.slice("project-extension:".length))[0]).toBe(project.id);
       expect(active.sourcePath).not.toBe(source);
       run("extensions", "publication", "disable", "example.unrelated");
       expect(JSON.parse(run("extensions", "publication", "list"))[0].value.enabled).toBe(false);
       expect((await fetch(`${url}/${encodeURIComponent(active.id)}`, { method: "DELETE", headers })).status).toBe(204);
+      // Adoption leaves the original user folder on disk. Startup rediscovers it as disabled,
+      // which changes the affected projects bound to the replacement approval.
+      await stopProcess(host.child);
+      host = await startPackagedServe(home);
+      const original = await waitForProcessReady(host.child, "Original extension discovery", async (signal) =>
+        (await extensions(signal)).find((entry) => entry.sourcePath === previous.sourcePath),
+      );
+      expect(original.enabled).toBe(false);
       const replacement = await reviewExtensionReplacement(
         host.descriptor,
         project.id,

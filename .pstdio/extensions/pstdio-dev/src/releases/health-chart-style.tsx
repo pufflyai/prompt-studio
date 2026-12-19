@@ -1,7 +1,7 @@
 import { Box, defineStyle, Stack, type StackProps } from "@chakra-ui/react";
+import { Chart, type ChartProps } from "@pstdio/ui/charts";
 import type { DashboardColorSettings, DashboardWidgetAppearance } from "@pstdio/ui/dashboard-renderer";
 import type { ChartValue } from "@tanstack/charts";
-import { Chart, type ChartProps } from "@tanstack/charts/react";
 import { createContext, type ReactNode, useContext } from "react";
 
 export const releaseHealthDashboardLayout = defineStyle({
@@ -34,8 +34,8 @@ export function HealthPlot<T, X extends ChartValue, Y extends ChartValue>(
 ) {
   // Keep the rendered SVG from setting the plot's intrinsic size during widget resize.
   return (
-    <Box flex="1" minH="24" contain="size" color="fg.muted" textStyle="label/XS">
-      <Chart {...props} style={{ height: "100%" }} />
+    <Box flex="1" minH="24" contain="size">
+      <Chart {...props} />
     </Box>
   );
 }

@@ -74,6 +74,7 @@ test("ticket history and arbitrary related resources load only their visible pag
     expect(secondNodes).toHaveLength(100);
     if (id === "related") {
       expect(first.label).toBeUndefined();
+      expect(first).toMatchObject({ groupsAsSections: true, defaultExpanded: true });
       expect(first.nodes).toHaveLength(1);
       expect(second.nodes).toHaveLength(2);
       expect(new Set([...first.nodes, ...second.nodes].map((node) => node.id)).size).toBe(2);

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { HostCapabilityRegistry } from "pst-extensions/bridge/contract";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench, type WorkbenchPanelInstance } from "../../model";
+import { releaseViewerHosts } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { BRIDGE_WEBVIEW_RENDERER_ID, createBridgeWebviewRenderer } from "./bridge-webview-renderer";
 
 const setupWebviewWidget = () => {
@@ -127,6 +129,30 @@ describe("createBridgeWebviewRenderer", () => {
 
     expect(hostEvents).toHaveLength(2);
     expect(hostEvents[1]).toBe(hostEvents[0]);
+  });
+
+  test.each([
+    { name: "meter", region: "status", statusBar: undefined },
+    { name: "popover", region: "main", statusBar: true },
+  ] as const)("the status $name keeps receiving events across panel cleanup", ({ region, statusBar }) => {
+    const { workbench, widget, placement } = setupWebviewWidget();
+    const renderer = createBridgeWebviewRenderer();
+    const render = () => {
+      const element = renderer.render({
+        workbench,
+        panel: { ...widget, region },
+        instance: placement,
+        statusBar,
+        refresh: () => undefined,
+      }) as { props: { hostEvents: HostEventPublisher } };
+      return element.props.hostEvents;
+    };
+    const readings: unknown[] = [];
+    render().bind((event) => readings.push(event.payload));
+    // Neither the meter nor its popover belongs to the page's retained panels.
+    releaseViewerHosts(workbench, new Set());
+    render().emit({ scope: "commands.query", payload: "new reading" });
+    expect(readings).toEqual(["new reading"]);
   });
 });
 

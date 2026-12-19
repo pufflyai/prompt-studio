@@ -1,19 +1,14 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui";
+import { Flex, Text } from "@chakra-ui/react";
+import { Chart, chartColor, chartPalette } from "@pstdio/ui/charts";
 import { areaY, defineChart, dot, lineY, ruleY } from "@tanstack/charts";
-import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scalePoint } from "@tanstack/charts/scales/point";
 import type { TrendMetric, TrendPoint } from "../benchmarks/analysis";
 import { PLATFORMS } from "../benchmarks/platforms";
 import { formatValue } from "../webview/format";
 
-// Charts paint with theme tokens, so they follow the light and dark themes.
-const token = (name: string) => psTheme.token.var(`colors.${name}`);
-
 // Each platform keeps one color on every chart, so the shared legend reads for all of them.
-export const platformColor = (platform: string) =>
-  token(`vis.categorical.${PLATFORMS.findIndex((entry) => entry.id === platform) + 1}`);
+export const platformColor = (platform: string) => chartPalette[PLATFORMS.findIndex((entry) => entry.id === platform)];
 
 export interface PlatformSeries {
   platform: string;
@@ -61,13 +56,13 @@ export const TrendChart = (props: TrendChartProps) => {
             ? [areaY(entry.points, { x: "version", y1: "low", y2: "high", fill: color, fillOpacity: 0.18 })]
             : []),
           lineY(entry.points, { x: "version", y: "median", stroke: color, strokeWidth: 2 }),
-          dot(entry.points, { x: "version", y: "median", fill: color, r: 4, stroke: token("bg"), strokeWidth: 2 }),
+          dot(entry.points, { x: "version", y: "median", fill: color, r: 4, stroke: chartColor("bg"), strokeWidth: 2 }),
         ];
       }),
-      ruleY(budget, { y: (value) => value, stroke: token("fg.muted"), strokeDasharray: "4 4", strokeWidth: 1 }),
+      ruleY(budget, { y: (value) => value, stroke: chartColor("fg.muted"), strokeDasharray: "4 4", strokeWidth: 1 }),
     ],
     scales: {
-      x: { scale: () => scalePoint<string>().domain(versions).padding(0.5) },
+      x: { scale: scalePoint<string>().domain(versions).padding(0.5) },
       y: {
         scale: scaleLinear,
         nice: true,
@@ -77,13 +72,11 @@ export const TrendChart = (props: TrendChartProps) => {
     },
   });
   return (
-    <Box color="fg.muted" textStyle="label/XS">
-      <Chart
-        definition={definition}
-        height={height}
-        ariaLabel={`${metric.label} across releases, median per platform`}
-        onFocusChange={(focused) => onFocusPoint?.((focused?.datum as FocusedPoint | undefined) ?? null)}
-      />
-    </Box>
+    <Chart
+      definition={definition}
+      height={height}
+      ariaLabel={`${metric.label} across releases, median per platform`}
+      onFocusChange={(focused) => onFocusPoint?.((focused?.datum as FocusedPoint | undefined) ?? null)}
+    />
   );
 };

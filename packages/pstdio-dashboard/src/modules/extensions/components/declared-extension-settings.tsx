@@ -1,3 +1,4 @@
+import { Button } from "@chakra-ui/react";
 import { AlertMessage, EmptyState, SettingsContentSkeleton } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -15,9 +16,15 @@ interface DeclaredExtensionSettingsProps {
   projectId: string;
   extensionId: string;
   keys: string[];
+  openSetup?: () => Promise<unknown>;
 }
 
-export const DeclaredExtensionSettings = ({ projectId, extensionId, keys }: DeclaredExtensionSettingsProps) => {
+export const DeclaredExtensionSettings = ({
+  projectId,
+  extensionId,
+  keys,
+  openSetup,
+}: DeclaredExtensionSettingsProps) => {
   const { t } = useTranslation("projects");
   const { inventory, extension } = useEnabledProjectExtension(projectId, extensionId);
   const target = { projectId, instanceId: extension?.id, installedExtensionId: extension?.installedExtensionId };
@@ -33,6 +40,11 @@ export const DeclaredExtensionSettings = ({ projectId, extensionId, keys }: Decl
   return (
     <>
       {errorNotice}
+      {openSetup && (
+        <Button size="sm" onClick={() => void openSetup().catch((error: Error) => showError({ title: error.message }))}>
+          Open project setup
+        </Button>
+      )}
       <ExtensionSettingsForm
         settings={settings}
         visibleKeys={keys}

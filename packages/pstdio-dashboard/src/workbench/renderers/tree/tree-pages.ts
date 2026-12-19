@@ -2,6 +2,26 @@ import { isScopedQueryCancellation } from "@pstdio/sdk/extensions";
 import type { TreeNode, TreeNodePage, TreePageLoader, TreePageStatus, TreeViewSection } from "../../model";
 import { TreeContinuationCancelled } from "./tree-continuation-reads";
 
+// Group after joining pages so a shared cursor can extend a group or introduce a new one.
+// Keep its sentinel separate so collapsing the last group cannot hide later groups.
+export const treeSections = (sections: TreeViewSection[]): TreeViewSection[] => {
+  if (!sections.some((section) => section.groupsAsSections)) return sections;
+  return sections.flatMap((section): TreeViewSection[] => {
+    if (!section.groupsAsSections) return [section];
+    const groups: TreeViewSection[] = section.nodes.map((node) => ({
+      id: node.id,
+      label: node.label,
+      actions: node.actions,
+      collapsible: node.collapsible ?? true,
+      defaultExpanded: section.defaultExpanded,
+      nodes: node.children ?? [],
+    }));
+    if (section.pagination)
+      groups.push({ id: section.id, collapsible: false, nodes: [], pagination: section.pagination });
+    return groups;
+  });
+};
+
 export interface TreePageRead {
   key: string;
   depth: number;

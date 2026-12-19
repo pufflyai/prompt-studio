@@ -22,7 +22,7 @@ import { requestOwner } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
-import { slackRequest } from "./thread-reply";
+import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
@@ -260,7 +260,14 @@ const settleJoined = async (
   const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
   if (!ended) return;
   const owner = (await readInbound(ctx.storage, ownerId)).value;
-  if (owner && inboundUnfinished(owner.status)) return;
+  if (owner && (inboundUnfinished(owner.status) || owner.status === "uncertain")) return;
+  if (owner?.status === "failed" || owner?.status === "skipped") {
+    // Attachment problems belong to the individual Slack message, not the shared reply.
+    const reason = owner.diagnostic?.split(" ").find((code) => !code.startsWith("files_"));
+    return setInboundStatus(ctx, event, owner.status, reason ?? "request_failed");
+  }
+  if (owner?.quiet && !(await allowsQuietReply(ctx, event)))
+    return setInboundStatus(ctx, event, "failed", "missing_reply");
   if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
   return setInboundStatus(ctx, event, "failed", "request_failed");
 };

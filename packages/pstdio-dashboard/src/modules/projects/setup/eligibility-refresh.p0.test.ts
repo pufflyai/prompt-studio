@@ -75,3 +75,89 @@ test("same-project removal waits for the latest metadata without opening stale s
     writer.remove(projectId);
   }
 });
+
+test("failed initial registration keeps the opening until project tools can load", async () => {
+  const projectId = "setup-load-recovery";
+  const workbench = createWorkbench();
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.modes.setActiveMode("project");
+  selectDashboardProject(workbench, { id: projectId, name: "Retry" });
+  let fail = true;
+  const extensions = workbench.registerModule(
+    createExtensionsModule({
+      loadAppearance: async () => emptyAppearance,
+      loadMetadata: async () => {
+        if (fail) throw new Error("offline");
+        const extensionId = metadata.extensions[0].id;
+        return {
+          ...metadata,
+          projectSetups: [{ extensionId, view: { kind: "view" as const, extensionId, id: "labPage" } }],
+        };
+      },
+    }),
+  );
+  const opening = createProjectOpeningModule();
+  const setup = workbench.registerModule(opening.module);
+  try {
+    await opening.open(Promise.resolve({ id: projectId, created: true }));
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    const retry = workbench.notifications
+      .listNotifications()
+      .flatMap((n) => n.actions ?? [])
+      .find((a) => a.commandId === "dashboard.retryProjectTools");
+    expect(retry).toBeDefined();
+    fail = false;
+    await workbench.commands.executeCommand(retry!.commandId);
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(workbench.layout.getActivePanel("overlay")?.viewId).toBe(metadata.views[0].id);
+  } finally {
+    setup.dispose();
+    extensions.dispose();
+  }
+});
+
+test("a manual request during a failed warm refresh offers retry without using stale setup", async () => {
+  const projectId = "setup-warm-failure";
+  const workbench = createWorkbench();
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.modes.setActiveMode("project");
+  selectDashboardProject(workbench, { id: projectId, name: "Retry" });
+  const extensionId = metadata.extensions[0].id;
+  const refresh = Promise.withResolvers<WorkbenchExtensionMetadata>();
+  let calls = 0;
+  const extensions = workbench.registerModule(
+    createExtensionsModule({
+      loadAppearance: async () => emptyAppearance,
+      loadMetadata: async () =>
+        ++calls === 2
+          ? refresh.promise
+          : {
+              ...metadata,
+              projectSetups: [{ extensionId, view: { kind: "view" as const, extensionId, id: "labPage" } }],
+            },
+    }),
+  );
+  const setup = workbench.registerModule(createProjectOpeningModule().module);
+  try {
+    await flushMicrotasks();
+    await flushMicrotasks();
+    await workbench.commands.executeCommand("dashboard.retryProjectTools");
+    const opened = workbench.commands.executeCommand("dashboard.openProjectSetup");
+    refresh.reject(new Error("offline"));
+    await opened;
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    expect(
+      workbench.notifications
+        .listNotifications()
+        .some((n) => n.actions?.[0]?.commandId === "dashboard.retryProjectTools"),
+    ).toBe(true);
+    await workbench.commands.executeCommand("dashboard.retryProjectTools");
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(workbench.layout.getActivePanel("overlay")?.viewId).toBe(metadata.views[0].id);
+  } finally {
+    setup.dispose();
+    extensions.dispose();
+  }
+});

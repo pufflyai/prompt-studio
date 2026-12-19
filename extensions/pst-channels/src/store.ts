@@ -74,6 +74,8 @@ export const channelIndexes: StorageRecordIndex[] = [
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
       grantRevision: { path: ["grantRevision"], type: "string" },
+      targetTeam: { path: ["target", "teamId"], type: "string" },
+      targetChannel: { path: ["target", "channelId"], type: "string" },
       alertSource: { path: ["alertSource"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
       streamAction: { path: ["streamAction"], type: "string" },

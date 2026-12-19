@@ -79,19 +79,22 @@ const checkInstalled = async (deps: Deps, argv: Arguments<ExtensionsCheckArgs>) 
       `No linked project found from ${deps.cwd()}. Installed checks ask the host of a linked project, so run this from your project folder. To check a source folder without a host, run \`pst extensions check <path>\`.`,
     );
   await deps.ensureApi(process.env.PSTDIO_API_URL);
-  const { roots } = await deps.diagnostics(projectId, { scope: argv.scope });
+  const { roots, installed = [] } = await deps.diagnostics(projectId, { scope: argv.scope });
   const checks = roots.map(({ scope, check }) => ({ scope, ...check }));
   const target = { kind: "installed", projectId, host: deps.apiUrl() };
   deps.log(
     argv.json
-      ? JSON.stringify({ target, versions: toolVersions, checks }, null, 2)
+      ? JSON.stringify({ target, versions: toolVersions, checks, installed }, null, 2)
       : [
           `Checked: extensions installed on the host at ${target.host} for project ${projectId}`,
           `${toolLine}. The host checks the declared extension API range with its own extension API version.`,
           ...checks.map((check) => `\n${check.scope} extensions\n${formatExtensionsCheck(check)}`),
+          "\nInstalled instances",
+          ...installed.map((issue) => `${issue.extensionId} (${issue.sourcePath}) ${issue.code}: ${issue.message}`),
+          ...(installed.length ? [] : ["No installed instance errors."]),
         ].join("\n"),
   );
-  const errors = checks.reduce((count, check) => count + check.errorCount, 0);
+  const errors = checks.reduce((count, check) => count + check.errorCount, installed.length);
   if (errors) throw new Error(`Extension check failed with ${errors} error(s)`);
 };
 

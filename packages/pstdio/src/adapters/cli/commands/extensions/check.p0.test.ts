@@ -159,3 +159,20 @@ test("installed and source checks name the rejected contract diagnostic", async 
   await expect(createHandler(installed)({} as never)).rejects.toThrow("error(s)");
   expect(installed.log.mock.calls[0]![0]).toContain(code);
 });
+
+test("reports installed instance failures even when directory checks pass", async () => {
+  const deps = makeDeps();
+  const installed = [
+    {
+      extensionId: "demo.lab",
+      sourcePath: "/host/extensions/lab",
+      code: "extension_import_failed",
+      message: "Missing demo-dep",
+    },
+  ];
+  const handler = createHandler({ ...deps, diagnostics: async () => ({ ...(await deps.diagnostics()), installed }) });
+  for (const json of [true, false]) await expect(handler({ json } as never)).rejects.toThrow("1 error");
+  expect(JSON.parse(deps.log.mock.calls[0]![0]).installed).toEqual(installed);
+  expect(deps.log.mock.calls[1]![0]).toContain("demo.lab");
+  expect(deps.log.mock.calls[1]![0]).toContain("Missing demo-dep");
+});

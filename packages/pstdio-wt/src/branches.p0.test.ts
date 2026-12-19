@@ -14,16 +14,6 @@ afterEach(async () => {
 });
 
 describe("listBranches", () => {
-  test("returns the current branch marked as current", async () => {
-    const branches = await listBranches(repo.dir);
-
-    expect(branches.length).toBe(1);
-    expect(branches[0].name).toBe("main");
-    expect(branches[0].isCurrent).toBe(true);
-    expect(branches[0].isRemote).toBe(false);
-    expect(branches[0].lastCommitDate).toBeTruthy();
-  });
-
   test("returns multiple branches with correct current marker", async () => {
     await git(repo.dir, ["branch", "feature-a"]);
     await git(repo.dir, ["branch", "feature-b"]);
@@ -35,7 +25,8 @@ describe("listBranches", () => {
 
     const current = branches.filter((b) => b.isCurrent);
     expect(current.length).toBe(1);
-    expect(current[0].name).toBe("main");
+    expect(current[0]).toMatchObject({ name: "main", isRemote: false });
+    expect(current[0].lastCommitDate).toBeTruthy();
   });
 
   test("marks remote branches as remote", async () => {

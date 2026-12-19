@@ -55,6 +55,7 @@ const codeRanges = (markdown: string) => {
 
 // A rewritten link, which opens the desktop app.
 const slackLink = /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(pst:\/\/extension-resource\/[^)\s]+\)/g;
+const legacyLink = /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(pstdio:(\/\/extension-resource\/[^)\s]+)\)/gi;
 
 const linkSpans = (markdown: string, pattern: RegExp) => {
   const code = codeRanges(markdown);
@@ -78,13 +79,14 @@ const decode = (value: string) => {
 // The pst:// link a page path carries, in the form the desktop app accepts: one type and id, one
 // extension, and the path's project. Anything ambiguous, mismatched or extra returns undefined so
 // Slack never opens the wrong resource.
-const resourceLink = (path: string) => {
+const resourceLink = (path: string, previous: boolean) => {
   try {
     const url = new URL(path, "http://dashboard.local");
     const projectId = decode(url.pathname.split("/")[2] ?? "");
     const resources = url.searchParams.getAll("resource");
     if (!projectId || resources.length !== 1) return;
-    const match = /^pst:\/\/extension-resource\/([^/?#]+)\/([^/?#]+)(?:\?([^#]*))?$/i.exec(resources[0]!);
+    if (previous && !/^pst:/i.test(resources[0]!)) return;
+    const match = /^pst(?:dio)?:\/\/extension-resource\/([^/?#]+)\/([^/?#]+)(?:\?([^#]*))?$/i.exec(resources[0]!);
     if (!match) return;
     const [type, id] = [decode(match[1]!), decode(match[2]!)];
     const params = new URLSearchParams(match[3] ?? "");
@@ -112,12 +114,20 @@ const resourceLink = (path: string) => {
  * opens the desktop app there. Other page links keep their text without a broken link.
  * Code keeps its text exactly.
  */
-export const slackLinks = (markdown: string) => {
+export const slackLinks = (markdown: string, previous = false) => {
   if (!markdown.includes("](")) return markdown;
+  // The earlier Channels build left direct legacy links untouched and reduced legacy page links
+  // to labels. Reproduce both choices when matching an in-flight reply to its saved receipts.
+  if (!previous && /pstdio:/i.test(markdown)) {
+    const direct = new Set(linkSpans(markdown, legacyLink).map(([start]) => start));
+    markdown = markdown.replace(legacyLink, (link, label: string, destination: string, offset: number) =>
+      direct.has(offset) ? `[${label}](pst:${destination})` : link,
+    );
+  }
   const links = new Set(linkSpans(markdown, pageLink).map(([start]) => start));
   return markdown.replace(pageLink, (link, label: string, angled?: string, bare?: string, offset = 0) => {
     if (!links.has(offset)) return link;
-    const href = resourceLink((angled ?? bare)!);
+    const href = resourceLink((angled ?? bare)!, previous);
     return href ? `[${label}](${href})` : label;
   });
 };

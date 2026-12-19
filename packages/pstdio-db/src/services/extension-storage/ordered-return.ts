@@ -20,6 +20,7 @@ import { readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata"
 import { pendingOrderedOperations } from "./ordered-pending";
 import { knownDependencies } from "./ordered-rebase";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
+import { forgetPendingSummary } from "./ordered-status-cache";
 import { orderedOwnerJoinedCloud, readOrderedOwner } from "./ordered-stream-state";
 
 /**
@@ -85,7 +86,10 @@ export const setOrderedReturnState = async (
   options: Omit<OrderedReturnMarker, "state"> = {},
 ) => {
   if (state) await saveOrderedMarker(tx, owner, returnMarker, { state, ...options } satisfies OrderedReturnMarker);
-  else await tx.delete(documents).where(and(orderedOwnerWhere(documents, owner), eq(documents.key, returnMarker)));
+  else {
+    forgetPendingSummary(tx, owner);
+    await tx.delete(documents).where(and(orderedOwnerWhere(documents, owner), eq(documents.key, returnMarker)));
+  }
 };
 
 export const editRecords = (local: Local) => local.operation.edits.map((edit) => edit.recordId);
@@ -242,6 +246,7 @@ const blockedRecords = (groups: Local[]) => {
 
 /** Drop unsent saves. Each identity row stays so retries and outcomes still resolve. */
 export const dropPending = async (tx: OrderedTransaction, owner: StorageOwner, ids: string[]) => {
+  if (ids.length) forgetPendingSummary(tx, owner);
   for (let offset = 0; offset < ids.length; offset += 1_000) {
     const page = ids.slice(offset, offset + 1_000);
     await tx

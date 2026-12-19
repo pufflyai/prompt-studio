@@ -4,9 +4,10 @@ import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations, projects } from "../../db/schemas.pg";
+import { storage_ordered_operations as operations, owners, projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
-import { orderedReturnLimits, readOrderedReturnState } from "./ordered-return";
+import { withOrderedOwner } from "./ordered-journal";
+import { orderedReturnLimits, readOrderedReturnState, setOrderedReturnState } from "./ordered-return";
 import { orderedOwnerWhere } from "./ordered-sql";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -96,7 +97,7 @@ const devices = async () => {
     await desktop.sync.synchronize();
     await laptop.sync.synchronize();
   };
-  return { laptop, desktop, sync, projectId };
+  return { laptop, desktop, sync, projectId, owner };
 };
 
 const seeded = async (tickets: Record<string, Json>) => {
@@ -148,6 +149,174 @@ test("signing out keeps every edit, folds unsent saves and keeps one pending sav
   }
   expect(await laptop.state()).toBeNull();
   expect(await laptop.pending()).toBe(0);
+});
+
+const countOperationReads = (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
+  // Count any operations query, including aggregates that scan all pending rows.
+  let pageReads = 0;
+  const transaction = db.transaction.bind(db);
+  db.transaction = ((run: Parameters<typeof transaction>[0], ...rest: unknown[]) =>
+    transaction(
+      (tx) => {
+        const select = tx.select.bind(tx);
+        tx.select = ((...fields: Parameters<typeof select>) => {
+          const query = select(...fields);
+          const from = query.from.bind(query);
+          query.from = ((table: Parameters<typeof from>[0]) => {
+            if (table === operations) pageReads += 1;
+            return from(table);
+          }) as typeof from;
+          return query;
+        }) as typeof select;
+        return run(tx);
+      },
+      ...(rest as []),
+    )) as typeof transaction;
+  return () => pageReads;
+};
+
+test("status forgets pending saves when their owner leaves return review", async () => {
+  const { laptop, owner, projectId } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
+  const first = await laptop.status();
+  const mark = (state: "held" | "signed-out" | null) =>
+    withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, state));
+  await mark("held");
+  await laptop.service.cloudReturn.apply(projectId);
+  // Re-enter before upload with exactly the same pending rows.
+  await mark("signed-out");
+  const pages = countOperationReads(laptop.db);
+  expect(await laptop.status()).toEqual(first);
+  expect(pages()).toBeGreaterThan(0);
+
+  await mark(null);
+  expect((await laptop.status()).changed.total).toBe(0);
+  await mark("signed-out");
+  const before = pages();
+  expect(await laptop.status()).toEqual(first);
+  expect(pages()).toBeGreaterThan(before);
+});
+
+test("an in-flight status cannot repopulate an owner cleared during the read", async () => {
+  const { laptop, projectId, owner } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.db.insert(owners).values({ project_id: projectId, extension_id: "example.other", joined: true });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Changed" } });
+  const first = await laptop.status();
+  const transaction = laptop.db.transaction.bind(laptop.db);
+  // Clear the marker between listing active owners and reading their summaries.
+  laptop.db.transaction = (async (run: Parameters<typeof transaction>[0], ...rest: unknown[]) => {
+    laptop.db.transaction = transaction;
+    await withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, null));
+    return transaction(run, ...(rest as []));
+  }) as typeof transaction;
+  await laptop.status();
+  await withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, "signed-out"));
+  const reads = countOperationReads(laptop.db);
+  expect(await laptop.status()).toEqual(first);
+  expect(reads()).toBeGreaterThan(0);
+});
+
+test("status evicts the least recently read project after 32 projects", async () => {
+  const { laptop, projectId, owner } = await seeded({ "PS-1": { title: "Seed" } });
+  const ids = Array.from({ length: 32 }, () => crypto.randomUUID());
+  const now = new Date().toISOString();
+  await laptop.db.insert(projects).values(
+    ids.map((id, i) => ({
+      id,
+      name: id,
+      shorthand: `P${i}`,
+      created_at: now,
+      updated_at: now,
+    })),
+  );
+  await laptop.db.insert(owners).values(
+    ids.map((id) => ({
+      project_id: id,
+      extension_id: owner.extensionId,
+      joined: true,
+    })),
+  );
+  const cloud = laptop.service.cloudReturn;
+  await cloud.signOut();
+  await cloud.status(projectId);
+  for (const id of ids.slice(0, 31)) await cloud.status(id);
+  await cloud.status(projectId);
+  await cloud.status(ids[31]!);
+  const reads = countOperationReads(laptop.db);
+  await cloud.status(projectId);
+  expect(reads()).toBe(0);
+  await cloud.status(ids[0]!);
+  expect(reads()).toBeGreaterThan(0);
+});
+
+test("a save refreshes only its owner and a recreated owner starts with no cached edits", async () => {
+  const { laptop, projectId } = await seeded({ "PS-1": { title: "Seed" } });
+  const other = { workbenchId: projectId, extensionId: "example.other" };
+  const join = async () => {
+    await laptop.db.insert(owners).values({ project_id: projectId, extension_id: other.extensionId, joined: true });
+    await laptop.service.cloudReturn.signOut();
+  };
+  await join();
+  await laptop.save("PS-1", { set: { "/title": "Changed" } });
+  await laptop.service.open({ owner: other }).records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: "other", replace: { title: "Offline" } }],
+  });
+  const reads = countOperationReads(laptop.db);
+  expect((await laptop.status()).changed.total).toBe(2);
+  const both = reads();
+  await laptop.save("PS-1", { set: { "/status": "Ready" } });
+  const before = reads();
+  const updated = await laptop.status();
+  expect(updated.changed.total).toBe(2);
+  expect(reads() - before).toBeGreaterThan(0);
+  expect(reads() - before).toBeLessThan(both);
+
+  await laptop.db.delete(owners).where(orderedOwnerWhere(owners, other));
+  await join();
+  expect((await laptop.status()).changed.records.map((record) => record.recordId)).toEqual(["PS-1"]);
+});
+
+test("cached status counts every pending record beyond the listed slice", async () => {
+  const { laptop } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: Array.from({ length: 51 }, (_, i) => ({ recordId: `new-${i}`, replace: { title: "New" } })),
+  });
+  const first = await laptop.status();
+  expect(first.changed.total).toBe(51);
+  expect(first.changed.records).toHaveLength(50);
+  expect(await laptop.status()).toEqual(first);
+});
+
+test("repeated status reads reuse the unsent-save summary until a pending save changes", async () => {
+  const { laptop } = await seeded({ "PS-1": { title: "Seed" }, "PS-3": { title: "Three" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
+  await laptop.save("PS-3", { set: { "/assignee": "Ben" } });
+  const first = await laptop.status();
+  const pageReads = countOperationReads(laptop.db);
+  expect(await laptop.status()).toEqual(first);
+  expect(pageReads()).toBe(0);
+  // Journal identity binds the fingerprint. Editing an existing pending record folds
+  // it into a replacement operation. Even reusing its position must not hide that edit.
+  const pending = and(isNotNull(operations.envelope), isNull(operations.settled_epoch));
+  const [original] = await laptop.db.select().from(operations).where(pending).orderBy(operations.local_sequence);
+  await laptop.save("PS-1", { set: { "/status": "Done" } });
+  const rewritten = await laptop.db
+    .update(operations)
+    .set({ local_sequence: original!.local_sequence })
+    .where(and(pending, sql`'PS-1' = ANY(${operations.touches})`))
+    .returning();
+  expect(rewritten).toHaveLength(1);
+  expect(rewritten[0]!.operation_id).not.toBe(original!.operation_id);
+  const before = pageReads();
+  const next = await laptop.status();
+  expect(pageReads()).toBeGreaterThan(before);
+  expect(next.changed.records.find((record) => record.recordId === "PS-1")?.fields).toEqual(["/status", "/title"]);
 });
 
 test("the same field changed on both devices keeps the in-sync value and tells the returning device", async () => {

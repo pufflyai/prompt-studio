@@ -3,12 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 
-test("shares saved ticket views while keeping active views local", async ({
-  page,
-  context,
-  browser,
-  request,
-}, testInfo) => {
+test("shares saved ticket views while keeping active views local", async ({ page, context, browser, request }) => {
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Shared ticket views" }) });
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
@@ -159,7 +154,6 @@ test("shares saved ticket views while keeping active views local", async ({
     await execute("ticket-status.delete", { statusId: status.id });
     for (const client of [page, second])
       await expect(client.getByRole("button", { name: "Remove Status filter", exact: true })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("shared-board-views.png") });
   } finally {
     await secondContext.close();
     await request.delete(`/v1/projects/${project.id}`);

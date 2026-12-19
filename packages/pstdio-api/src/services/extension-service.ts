@@ -33,6 +33,7 @@ import {
 } from "./extension-prune";
 import {
   createWebviewBuildReports,
+  reconcileRestoredSource,
   reloadInstalledSourceBySourcePath as reloadInstalledSourceBySourcePathImpl,
 } from "./extension-reload";
 import { createExtensionSourceMutations, createExtensionSourceRefresh } from "./extension-source-mutations";
@@ -66,6 +67,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
   };
 
   const reloadDeps = {
+    mutateSource,
     authorizeChange: assertInstalledSourceChoice,
     installedExtensionSourcesService: deps.installedExtensionSourcesService,
     emitInstalledSource,
@@ -241,6 +243,12 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
         (await deps.extensionInstancesService.list({ installed_extension_id: sourceId, scope_type: "project" })).map(
           ({ scope_id }) => scope_id,
         ),
+      reconcileRestoredSource: (sourcePath: string, sourceHash: string) =>
+        mutateSource(sourcePath, async () => {
+          const sources = deps.installedExtensionSourcesService;
+          const observed = await sources.getBySourcePath(sourcePath);
+          return observed && reconcileRestoredSource(sources, observed, sourceHash);
+        }),
       reloadInstalledSourceBySourcePath: (sourcePath: string) =>
         reloadInstalledSourceBySourcePathImpl(reloadDeps, sourcePath),
       removeProjectExtensionInstance,

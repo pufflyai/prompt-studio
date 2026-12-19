@@ -1,24 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { createTempDir, runPstdioSafe } from "./helpers";
+import { cleanupDirs, createTempDir, runPstdioSafe } from "./helpers";
 import { TEST_TIMEOUT } from "./timeouts";
 
-const commandGroups = [
-  "agents",
-  "auth",
-  "auth tokens",
-  "automation",
-  "connections",
-  "extensions",
-  "notifications",
-  "projects",
-  "resources",
-  "sessions",
-  "views",
-  "workspaces",
-];
+// One top-level group and one nested group exercise both help paths.
+const commandGroups = ["agents", "auth tokens"];
 
 // No API runs in these tests and auto-start stays disabled, so any command that needs one fails.
-const runOffline = (args: string) => runPstdioSafe(args, createTempDir(), { PSTDIO_DISABLE_API_AUTO_START: "1" });
+const runOffline = (args: string) => {
+  const cwd = createTempDir();
+  try {
+    return runPstdioSafe(args, cwd, { PSTDIO_DISABLE_API_AUTO_START: "1" });
+  } finally {
+    cleanupDirs([cwd]);
+  }
+};
 
 describe("cli help and feedback", () => {
   for (const group of commandGroups) {

@@ -171,6 +171,8 @@ export const landingSlotRecipe = defineSlotRecipe({
         display: "flex",
         flexDirection: "column",
         minHeight: "full",
+        // The rotated floors extend beyond the panel. Keep them out of its horizontal scroll range.
+        overflowX: "clip",
       },
     },
     heroLayout: {

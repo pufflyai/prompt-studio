@@ -45,6 +45,14 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
+API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
+configured opener commands. Older hosts cannot reopen saved web resources through
+these commands. See [Contributions](0004-contribution-api.md).
+
 API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
 Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
@@ -783,4 +791,4 @@ Declare a `resolveMany` command with `readOnly: true` on the extension-owned res
 
 Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
 
-*Updated at: 2026-12-16*
+*Updated at: 2026-12-18*

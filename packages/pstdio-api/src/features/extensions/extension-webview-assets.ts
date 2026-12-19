@@ -1,11 +1,14 @@
 import { existsSync, statSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, join, relative, resolve, sep } from "node:path";
+import { readAcceptedRevision } from "pst-extensions";
 import { readPublishedWebview } from "pst-extensions/prepared-cache";
 import type { createExtensionService } from "../../services/extension-service";
+import { publishAcceptedWebviews } from "./accepted-webview-output";
 import { readWebviewBuildSignature } from "./extension-webview-build-cache";
-import { classifyWebviewEntry, resolveManagedWebviewPaths } from "./extension-webviews";
+import { classifyWebviewEntry, resolveManagedWebviewPaths, resolveWebviewSourceEntry } from "./extension-webviews";
 import { resolvePstHome } from "./install-extension-source";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
+import { webviewFailures } from "./webview-failures";
 
 type InstalledSourceLookup = Pick<ReturnType<typeof createExtensionService>, "getInstalledSourceById">;
 type InstalledSource = Awaited<ReturnType<InstalledSourceLookup["getInstalledSourceById"]>>;
@@ -24,17 +27,39 @@ export const findWebviewBuildError = async (
     selectedSource === undefined
       ? await deps.extensionService.getInstalledSourceById(input.installedExtensionId)
       : selectedSource;
-  if (!source?.last_error_json || typeof source.last_error_json !== "object") return null;
+  return webviewFailures(source?.last_error_json).find((item) => item.webviewId === input.webviewId) ?? null;
+};
 
-  const record = source.last_error_json as Record<string, unknown>;
-  if (record.code !== "extension_webview_build_failed") return null;
-  if (record.webviewId !== input.webviewId) return null;
+// A legacy dist directory can survive a failed build. Only a verified
+// publication of the adopted view may stand in for a missing live input.
+const recoverMissingWebview = async (
+  deps: ExtensionWebviewAssetDeps,
+  source: InstalledSource,
+  error: WebviewBuildError,
+) => {
+  if (!source) return false;
+  const accepted = await readAcceptedRevision(source.source_path);
+  const view = await deps.extensionRuntimeCatalog.getSourceWebview(source, error.webviewId);
+  if (!accepted || !view || !accepted.webviews?.[view.id]) return false;
+  const missingManifest =
+    error.message.includes("package.json") && !existsSync(join(source.source_path, "package.json"));
+  const entry = resolveWebviewSourceEntry(view.entry, source.source_path, accepted.packagePath);
+  // The batch compiler names an absolute entry, individual builds a relative one.
+  const path = relative(source.source_path, entry).replaceAll("\\", "/");
+  const missingEntry = !existsSync(entry) && error.message.replaceAll("\\", "/").includes(path);
+  if (!missingManifest && !missingEntry) return false;
+  return publishAcceptedWebviews(source, deps.webviewCacheRoot ?? defaultWebviewCacheRoot(), accepted, view.id);
+};
 
-  const message =
-    typeof record.message === "string" && record.message.length > 0
-      ? record.message
-      : "Extension webview build failed.";
-  return { message, webviewId: input.webviewId };
+export const blockingWebviewError = async (
+  deps: ExtensionWebviewAssetDeps,
+  source: InstalledSource | undefined,
+  webviewId: string,
+) => {
+  if (!source) return null;
+  const error = await findWebviewBuildError(deps, { installedExtensionId: source.id, webviewId }, source);
+  if (!error || (await recoverMissingWebview(deps, source, error))) return null;
+  return error;
 };
 
 export const renderWebviewBuildErrorModule = (error: WebviewBuildError) =>

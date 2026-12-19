@@ -23,14 +23,16 @@ afterEach(async () => {
 });
 
 describe("mergeWorktree", () => {
-  test("fast-forward merges a branch into target", async () => {
+  test("fast-forwards the target and reports the merge to hooks", async () => {
     const wtPath = join(repo.dir, "wt-merge");
     await createWorktree({ repoRoot: repo.dir, branch: "task/merge", path: wtPath });
 
     await Bun.write(join(wtPath, "feature.txt"), "feature content");
     await commitChanges({ worktreePath: wtPath, message: "add feature" });
 
+    const dispatch = noopDispatch();
     const result = await mergeWorktree({
+      dispatch,
       repoRoot: repo.dir,
       branch: "task/merge",
       target: "main",
@@ -42,6 +44,25 @@ describe("mergeWorktree", () => {
 
     const mainLog = await git(repo.dir, ["log", "-1", "--format=%s"]);
     expect(mainLog).toBe("add feature");
+
+    expect(dispatch.firePreHook).toHaveBeenCalledWith("preMerge", {
+      repoPath: repo.dir,
+      branch: "task/merge",
+      target: "main",
+      squash: false,
+      commitMessage: null,
+    });
+
+    expect(dispatch.firePostHook).toHaveBeenCalledWith(
+      "postMerge",
+      expect.objectContaining({
+        repoPath: repo.dir,
+        branch: "task/merge",
+        target: "main",
+        squash: false,
+        commitSha: result.sha,
+      }),
+    );
   });
 
   test("squash merges a diverged branch", async () => {
@@ -68,26 +89,6 @@ describe("mergeWorktree", () => {
     expect(result.target).toBe("main");
   });
 
-  test("fails ff-only merge on diverged branches", async () => {
-    const wtPath = join(repo.dir, "wt-merge");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/diverge2", path: wtPath });
-
-    await Bun.write(join(wtPath, "feature.txt"), "feature");
-    await commitChanges({ worktreePath: wtPath, message: "branch commit" });
-
-    await Bun.write(join(repo.dir, "main-change.txt"), "main change");
-    await git(repo.dir, ["add", "."]);
-    await git(repo.dir, ["commit", "-m", "main commit"]);
-
-    await expect(
-      mergeWorktree({
-        repoRoot: repo.dir,
-        branch: "task/diverge2",
-        target: "main",
-      }),
-    ).rejects.toThrow("Merge of task/diverge2 into main failed");
-  });
-
   test("pre-merge hook aborts merge on failure", async () => {
     const wtPath = join(repo.dir, "wt-merge");
     await createWorktree({ repoRoot: repo.dir, branch: "task/hook-fail", path: wtPath });
@@ -105,7 +106,7 @@ describe("mergeWorktree", () => {
     ).rejects.toThrow("HOOK preMerge FAILED");
   });
 
-  test("on-conflict hook runs when merge fails", async () => {
+  test("rejects a diverged fast-forward and reports the conflict", async () => {
     const wtPath = join(repo.dir, "wt-merge");
     await createWorktree({ repoRoot: repo.dir, branch: "task/conflict", path: wtPath });
 
@@ -120,7 +121,7 @@ describe("mergeWorktree", () => {
 
     await expect(
       mergeWorktree({ repoRoot: repo.dir, branch: "task/conflict", target: "main", dispatch }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Merge of task/conflict into main failed");
 
     expect(dispatch.firePostHook).toHaveBeenCalledWith(
       "onConflict",
@@ -129,42 +130,6 @@ describe("mergeWorktree", () => {
         branch: "task/conflict",
         target: "main",
         operation: "merge",
-      }),
-    );
-  });
-
-  test("dispatch ctx contains expected fields", async () => {
-    const wtPath = join(repo.dir, "wt-merge");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/merge-payload", path: wtPath });
-
-    const dispatch = noopDispatch();
-
-    await Bun.write(join(wtPath, "feature.txt"), "feature");
-    await commitChanges({ worktreePath: wtPath, message: "add feature" });
-
-    await mergeWorktree({
-      repoRoot: repo.dir,
-      branch: "task/merge-payload",
-      target: "main",
-      dispatch,
-    });
-
-    expect(dispatch.firePreHook).toHaveBeenCalledWith("preMerge", {
-      repoPath: repo.dir,
-      branch: "task/merge-payload",
-      target: "main",
-      squash: false,
-      commitMessage: null,
-    });
-
-    expect(dispatch.firePostHook).toHaveBeenCalledWith(
-      "postMerge",
-      expect.objectContaining({
-        repoPath: repo.dir,
-        branch: "task/merge-payload",
-        target: "main",
-        squash: false,
-        commitSha: expect.stringMatching(/^[0-9a-f]{40}$/),
       }),
     );
   });

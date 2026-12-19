@@ -9,8 +9,11 @@ export const validateExtensionWebviews = async (
   packagePath: string,
   installName: string,
   signal = new AbortController().signal,
+  viewId?: string,
 ) => {
-  const views = collectExtensionWebviews(loaded).filter((view) => classifyWebviewEntry(view.entry).kind === "managed");
+  const views = collectExtensionWebviews(loaded).filter(
+    (view) => (!viewId || view.id === viewId) && classifyWebviewEntry(view.entry).kind === "managed",
+  );
   if (loaded.preparedRevision) loaded.preparedRevision.webviews = {};
   const inputs = views.map((view) => ({
     entryPath: resolveWebviewSourceEntry(view.entry, packagePath, loaded.preparedRevision?.packagePath),

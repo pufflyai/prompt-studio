@@ -32,7 +32,7 @@ const isPublished = (distDir: string, artifact: { id: string; distDir: string })
     : published.distDir === artifact.distDir && existsSync(publishedWebviewModule(published.distDir));
 };
 
-const publishAcceptedWebviews = async (
+export const publishAcceptedWebviews = async (
   row: InstalledSourceWithManifest,
   cacheRoot: string,
   accepted: PreparedExtensionRevision,

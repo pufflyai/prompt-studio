@@ -34,7 +34,7 @@ export const resolveResourceOpeningsHandler =
   async (c) => {
     const { projectId } = c.req.valid("param");
     if (!(await deps.projectService.get(projectId))) return c.json({ error: "Project not found" }, 404);
-    const { resources, desktopSourceId } = c.req.valid("json");
+    const { resources, desktopSourceId, includeWeb } = c.req.valid("json");
     if (resources.some((resource) => resource.projectId && resource.projectId !== projectId))
       return c.json({ error: "Resource belongs to another project." }, 400);
     try {
@@ -47,7 +47,14 @@ export const resolveResourceOpeningsHandler =
         return c.json(resourceOpeningsResponseSchema.parse(result ? [result] : []), 200);
       }
       const openings = await resolveResourceOpenings(deps, { projectId, signal: c.req.raw.signal }, resources);
-      return c.json(resourceOpeningsResponseSchema.parse(openings), 200);
+      return c.json(
+        resourceOpeningsResponseSchema.parse(
+          includeWeb
+            ? openings
+            : openings.map((item) => (item.target?.kind === "href" ? { resource: item.resource } : item)),
+        ),
+        200,
+      );
     } catch (error) {
       if (error instanceof ResourceProjectMismatchError) return c.json({ error: error.message }, 400);
       throw error;

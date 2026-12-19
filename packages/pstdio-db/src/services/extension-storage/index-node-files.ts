@@ -1,9 +1,10 @@
-import { link, mkdir, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { link, mkdir, open, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { DbClient } from "../../db/connection.pglite";
 import { flushDirectory } from "../../db/pglite-home-recovery";
+import { renameWithWindowsSharing } from "../../db/rename-with-windows-sharing";
 
 /**
  * Encrypted index nodes live in files, never in the database (rule 0006.2.16).
@@ -151,7 +152,7 @@ export const createIndexNodeFiles = (root: string): IndexNodeFiles => {
   };
   const publish = async (kind: IndexNodeKind, file: string, temporary: string, replace: boolean) => {
     try {
-      if (replace) await rename(temporary, file);
+      if (replace) await renameWithWindowsSharing(temporary, file);
       else await link(temporary, file);
     } catch (error) {
       if (replace || !exists(error)) throw error;

@@ -91,16 +91,23 @@ export const reconcileBridgeWebviewHostEventPublishers = (
 export const getBridgeWebviewHostEventPublisher = (
   workbench: WorkbenchCore,
   instance: WorkbenchPanelInstance,
-  projectId = workbench.pages.store.getState().projectId ?? undefined,
-  renderedViewId = instance.viewId ?? instance.panelId,
+  options: { projectId?: string; renderedViewId?: string; statusBar?: boolean } = {},
 ) => {
+  const {
+    projectId = workbench.pages.store.getState().projectId ?? undefined,
+    renderedViewId = instance.viewId ?? instance.panelId,
+    statusBar,
+  } = options;
   let owners = hostEventPublishersByWorkbench.get(workbench.layout.store);
   if (!owners) {
     owners = new Map();
     hostEventPublishersByWorkbench.set(workbench.layout.store, owners);
   }
-  // A transfer can replace the widget ID without disconnecting the mounted frame.
-  const host = captureViewerHost(workbench, instance.instanceId);
+  // Movable panels follow their host across widget IDs. Status items and popovers
+  // live outside the panel inventory, so panel cleanup must not replace their publisher.
+  const host = statusBar
+    ? { key: ["status", instance.instanceId], widgetId: instance.instanceId }
+    : captureViewerHost(workbench, instance.instanceId);
   const key = JSON.stringify([projectId, host.key, renderedViewId]);
   const retained = owners.get(key);
   if (retained) return retained.hostEvents;
@@ -197,16 +204,17 @@ const renderBridgeWebview = (
   const { workbench, panel, instance } = input;
   const webview = isBridgeWebviewConfig(panel.config) ? panel.config : null;
   if (!webview) return null;
+  const statusBar = input.statusBar ?? panel.region === "status";
 
   return renderBridgeWebviewFrame({
     visible: input.visible,
-    statusBar: input.statusBar ?? panel.region === "status",
+    statusBar,
     sizing: input.sizing ?? (panel.region === "status" ? "content-width" : undefined),
     context: {
       workbench,
       webviewId: instance.panelId,
       placement: instance,
-      hostEvents: getBridgeWebviewHostEventPublisher(workbench, instance),
+      hostEvents: getBridgeWebviewHostEventPublisher(workbench, instance, { statusBar }),
     },
     createHostAdapters,
     createProps,
