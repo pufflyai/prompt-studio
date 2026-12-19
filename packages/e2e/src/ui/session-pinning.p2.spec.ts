@@ -19,10 +19,10 @@ test("pinned sessions keep their dragged order after reload and return to histor
   }
   await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await page.goto(`/projects/${project.id}`);
-  const open = page.locator('[data-workbench-region="sidenav"]').getByRole("option", { name: "Sessions", exact: true });
-  await open.click();
-  const panel = page.locator('[data-workbench-panel="side"]');
+  const panel = page.locator('[data-workbench-region="sidenav"]');
   const row = (name: string) => panel.getByRole("option", { name, exact: true });
+  const open = row("Sessions");
+  await open.click();
   const plan = row("Plan release");
   const research = row("Research");
   const history = row("Draft notes");
@@ -34,9 +34,11 @@ test("pinned sessions keep their dragged order after reload and return to histor
   };
   // The tree previews each move before the server saves it.
   const drag = async (source: typeof plan, target: typeof plan, y: number) => {
-    const saved = page.waitForResponse("**/*.tree.onMove/execute");
-    await source.dragTo(target, { targetPosition: { x: 40, y } });
-    expect((await saved).ok()).toBe(true);
+    const [saved] = await Promise.all([
+      page.waitForResponse("**/*.tree.onMove/execute", { timeout: 15000 }),
+      source.dragTo(target, { targetPosition: { x: 40, y }, timeout: 15000 }),
+    ]);
+    expect(saved.ok()).toBe(true);
   };
   await drag(plan, row("Drop a session here"), 8);
   await above(plan, today);
@@ -46,8 +48,8 @@ test("pinned sessions keep their dragged order after reload and return to histor
   await drag(research, plan, 3);
   await above(research, plan);
   await page.reload();
-  await expect(open).toBeVisible();
-  if (!(await panel.isVisible())) await open.click();
+  await expect(open.or(plan)).toBeVisible();
+  if (await open.isVisible()) await open.click();
   await above(research, plan);
   await above(plan, today);
   await drag(research, history, 8);
