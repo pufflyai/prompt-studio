@@ -11,11 +11,7 @@ import { createGitRepo } from "./helpers/workspace-session-attempt";
 // Whole-case allowance includes cold project/tool preparation and owned cleanup (PS-1232).
 test.setTimeout(120_000);
 
-test("saved ticket document links survive copy, reload, history and rename", async ({
-  page,
-  request,
-  context,
-}, testInfo) => {
+test("saved ticket document links survive copy, reload, history and rename", async ({ page, request, context }) => {
   const root = createGitRepo("pstdio-ticket-links-", "Workspace README");
   const created = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: "Saved document links" }, root),
@@ -81,7 +77,6 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await page.goto(fileUrl);
     await expect(page.getByText(/Document unavailable/).first()).toBeVisible();
     await expect(page.getByText("Saved body bytes", { exact: false })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("unavailable-document.png") });
 
     mkdirSync(join(root, ".pstdio", "extension-storage", "pstdio.planner", "tickets", ticket.shorthand), {
       recursive: true,

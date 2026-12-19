@@ -1,7 +1,6 @@
 import { Box, HStack, Stack, Text } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui";
+import { Chart, chartColor } from "@pstdio/ui/charts";
 import { defineChart, dot, lineY } from "@tanstack/charts";
-import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type { Aggregation } from "../webview/period";
@@ -9,7 +8,6 @@ import { periodChartMargin, periodTitle, timelineScale } from "../webview/period
 import { type StartupBucket, startupBucketMetrics } from "./startup-timeline";
 import { formatMs } from "./waterfall";
 
-const color = (value: string) => psTheme.token.var(`colors.${value}`);
 const SERIES = [
   { id: "ready", label: "Average runtime ready", color: "vis.categorical.1" },
   { id: "setup", label: "Average slowest project setup", color: "vis.categorical.2" },
@@ -35,8 +33,15 @@ export const StartupChart = (props: StartupChartProps) => {
   const marks = SERIES.flatMap((series) => {
     const data = points.filter((point) => point.series === series.id);
     return [
-      lineY(data, { x: "date", y: "seconds", stroke: color(series.color), strokeWidth: 2 }),
-      dot(data, { x: "date", y: "seconds", fill: color(series.color), r: 3, stroke: color("bg"), strokeWidth: 1 }),
+      lineY(data, { x: "date", y: "seconds", stroke: chartColor(series.color), strokeWidth: 2 }),
+      dot(data, {
+        x: "date",
+        y: "seconds",
+        fill: chartColor(series.color),
+        r: 3,
+        stroke: chartColor("bg"),
+        strokeWidth: 1,
+      }),
     ];
   });
   const definition = defineChart({
@@ -56,9 +61,9 @@ export const StartupChart = (props: StartupChartProps) => {
           title: periodTitle(bucket.date, aggregation),
           rows: [
             { label: "Launches", value: String(bucket.launches.length) },
-            { label: "Average ready", value: formatMs(bucket.ready), color: color(SERIES[0].color) },
+            { label: "Average ready", value: formatMs(bucket.ready), color: chartColor(SERIES[0].color) },
             { label: "Slowest ready", value: formatMs(bucket.slowestReady) },
-            { label: "Average slowest setup", value: formatMs(bucket.setup), color: color(SERIES[1].color) },
+            { label: "Average slowest setup", value: formatMs(bucket.setup), color: chartColor(SERIES[1].color) },
           ],
         };
       },
@@ -67,17 +72,15 @@ export const StartupChart = (props: StartupChartProps) => {
   return (
     <Stack gap="2xs">
       <Text textStyle="label/M/medium">Startup history</Text>
-      <Box color="fg.muted" textStyle="label/XS">
-        <Chart
-          definition={definition}
-          height={220}
-          ariaLabel={`Average runtime ready and slowest project setup by ${aggregation}, UTC`}
-          onFocusChange={(focused) => {
-            const launch = byDate.get(String(focused?.xValue))?.launches.at(0);
-            if (launch) onChoose(launch.id);
-          }}
-        />
-      </Box>
+      <Chart
+        definition={definition}
+        height={220}
+        ariaLabel={`Average runtime ready and slowest project setup by ${aggregation}, UTC`}
+        onFocusChange={(focused) => {
+          const launch = byDate.get(String(focused?.xValue))?.launches.at(0);
+          if (launch) onChoose(launch.id);
+        }}
+      />
       <HStack gap="md" flexWrap="wrap">
         {SERIES.map((series) => (
           <HStack key={series.id} gap="2xs">

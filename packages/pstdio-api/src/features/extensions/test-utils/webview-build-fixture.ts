@@ -31,6 +31,7 @@ export const writeExtension = (
       ([key, path]) => `{
         id: "${key}",
         title: "${key}",
+        ref: {kind:"view",id:"${key}"},
         body: { kind: "webview", entry: { kind: "package-asset", path: "./${path}", baseUrl: import.meta.url } },
       }`,
     )

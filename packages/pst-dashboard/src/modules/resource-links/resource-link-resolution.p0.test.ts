@@ -52,7 +52,9 @@ test("bare links resolve once and preview in Side without leaving their source p
       refs[1]!,
       refs[0]!,
     ]);
-    expect(calls).toEqual([{ path: "/v1/projects/project/resource-openings", body: { resources: refs } }]);
+    expect(calls).toEqual([
+      { path: "/v1/projects/project/resource-openings", body: { resources: refs, includeWeb: true } },
+    ]);
     expect(result).toMatchObject([
       { resource: refs[0], target },
       { resource: refs[1], target: undefined, open: undefined },

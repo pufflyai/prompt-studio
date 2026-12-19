@@ -1,7 +1,9 @@
 import { type CommandContext, defineCommand, params } from "@pstdio/sdk/extensions";
 import { generateRecipe } from "./art/generate";
+import { paletteNames } from "./art/palettes";
+import { layouts } from "./art/recipe";
 import { piecesChanged } from "./events";
-import { deletePiece, listPieces, readPiece, renderPiece, savePiece } from "./pieces/pieces";
+import { deletePiece, listPieces, readPiece, renderPiece, savePair, savePiece } from "./pieces/pieces";
 
 const projectFiles = (ctx: Pick<CommandContext, "projectFiles">) => {
   if (!ctx.projectFiles) throw new Error("Shape Art needs a local project folder");
@@ -19,6 +21,8 @@ export const commands = {
     description: "Randomize composition and paint settings, then save the recipe and PNG under design/art.",
     params: {
       ...pieceParam,
+      layout: params.select({ label: "Layout", options: layouts.map((value) => ({ value, label: value })) }),
+      palette: params.select({ label: "Palette", options: paletteNames.map((value) => ({ value, label: value })) }),
       background: params.select({
         label: "Background preset",
         options: [
@@ -66,6 +70,19 @@ export const commands = {
       const saved = await savePiece(projectFiles(ctx), input.id, input.recipe ?? {});
       await ctx.events.emit(piecesChanged, { id: input.id });
       return saved;
+    },
+  }),
+  "piece.pair": defineCommand({
+    id: "piece.pair",
+    cli: true,
+    mutating: true,
+    title: "Export paper and ink pair",
+    description: "Save a new ink piece and a matching -light piece. Both file names must be unused.",
+    params: { ...pieceParam, recipe: params.json({ label: "Recipe", required: true }) },
+    async run(ctx, input) {
+      const pair = await savePair(projectFiles(ctx), input.id, input.recipe);
+      await ctx.events.emit(piecesChanged, { id: input.id });
+      return pair;
     },
   }),
   "piece.render": defineCommand({

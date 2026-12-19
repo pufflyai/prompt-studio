@@ -338,7 +338,7 @@ test("reused webview placement identities have separate project owners", async (
     workbench.layout.setPersistenceScope(projectId);
     const identity = workbench.shellPlacements.openPlacement({ placementId: "shared-guest", region: "secondary" });
     const instance = workbench.layout.listPanelInstances().find((panel) => panel.viewId === "guest")!;
-    const events = getBridgeWebviewHostEventPublisher(workbench, instance, projectId);
+    const events = getBridgeWebviewHostEventPublisher(workbench, instance, { projectId });
     const capability = createExtensionWebviewHostCapabilities(
       { terminal: workbench.terminal, hostEvents: events },
       projectId,

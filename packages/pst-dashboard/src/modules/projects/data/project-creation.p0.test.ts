@@ -63,12 +63,20 @@ test("previews an acknowledged project for onboarding while preserving a later s
       expect(request.headers.get("prefer")).toBe("respond-async");
       return Response.json({ id: "project", name: "Notes", created: true, setupPending: true }, { status: 201 });
     }
+    if (pathname.endsWith("/retry-setup")) return Response.json({});
     if (pathname === "/v1/projects/project") {
       if (++checks === 1) return checkProject.promise;
       return Response.json({ id: "project" });
     }
     if (pathname !== "/v1/workspaces") return new Response(null, { status: 404 });
-    return Response.json([{ is_default: true, setup_error: "Could not set up the folder", root_path: "/notes" }]);
+    return Response.json([
+      {
+        is_default: true,
+        setup_error: checks > 2 ? null : "Could not set up the folder",
+        provider_state: "ready",
+        root_path: "/notes",
+      },
+    ]);
   }, originalFetch);
   try {
     const creation = getProjectCreation();
@@ -85,9 +93,10 @@ test("previews an acknowledged project for onboarding while preserving a later s
     await expect(opening).rejects.toThrow("Could not set up the folder");
     expect(checks).toBe(2);
     expect(creation.read().recovery[0]?.draft).toMatchObject({
-      project: { id: "project", created: false },
+      project: { id: "project", created: true },
       setupFailed: true,
     });
+    expect(await creation.open("/notes")).toMatchObject({ id: "project", created: true });
   } finally {
     globalThis.fetch = originalFetch;
   }

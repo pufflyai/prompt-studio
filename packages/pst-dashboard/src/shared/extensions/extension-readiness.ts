@@ -1,6 +1,7 @@
 import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
+const failedProjectKey = "dashboard.extensions.failedProjectId";
 const dashboardExtensionsReadyProjectIdContextKey = "dashboard.extensions.readyProjectId";
 const dashboardExtensionsRegisteredProjectIdContextKey = "dashboard.extensions.registeredProjectId";
 
@@ -8,6 +9,7 @@ type DashboardExtensionReadinessContext = Pick<WorkbenchModuleContext, "context"
 
 export const clearDashboardExtensionsReadyProject = (ctx: DashboardExtensionReadinessContext) => {
   ctx.context.delete(dashboardExtensionsReadyProjectIdContextKey);
+  ctx.context.delete(failedProjectKey);
 };
 
 export const setDashboardExtensionsReadyProject = (ctx: DashboardExtensionReadinessContext, projectId: string) => {
@@ -51,3 +53,11 @@ export const subscribeDashboardExtensionsRegisteredProject = (
     (state) => state.values[dashboardExtensionsRegisteredProjectIdContextKey],
     listener,
   );
+
+export const markExtensionReadFailure = (ctx: DashboardExtensionReadinessContext, id: string) => {
+  ctx.context.set(failedProjectKey, id);
+};
+export const failedExtensionRead = (ctx: DashboardExtensionReadinessContext, id: string) =>
+  ctx.context.get(failedProjectKey) === id;
+export const subscribeExtensionReadFailure = (ctx: DashboardExtensionReadinessContext, listener: () => void) =>
+  ctx.context.store.subscribeSelector((state) => state.values[failedProjectKey], listener);

@@ -4,7 +4,7 @@ import type {
   KanbanRendererAttributeDescriptor,
   ResourceListRendererRow,
 } from "@pstdio/sdk/extensions";
-import { l10n, resourceKey } from "@pstdio/sdk/extensions";
+import { l10n, resourceKey, sessionStatusPresentation } from "@pstdio/sdk/extensions";
 import { type Device, deviceGroupAttribute, workspaceDeviceGroups } from "./device-groups";
 import { sessionTarget, workspaceKind, workspaceResource, workspaceTarget } from "./model";
 import { relatedChips } from "./related-chips";
@@ -33,21 +33,19 @@ const readDevices = async (ctx: ExtensionContextBase) => {
     });
   return { local, devices, rosterAvailable: roster !== undefined };
 };
-const sessionIcon = (status: string) => {
-  if (status === "running") return "loader-circle";
-  if (status === "awaiting_input") return "circle-help";
-  if (status === "failed") return "circle-alert";
-  return "message-square";
-};
 export const sessionRows = (sessions: ExtensionSession[], projectId: string): ResourceListRendererRow[] =>
-  sessions.map((session) => ({
-    id: session.id,
-    title: session.title || "Session",
-    icon: sessionIcon(session.status),
-    target: sessionTarget(session, projectId),
-    resource: sessionTarget(session, projectId).resource,
-    attributes: { status: session.status, harness: session.agent ?? "", date: session.createdAt },
-  }));
+  sessions.map((session) => {
+    const presentation = sessionStatusPresentation(session);
+    const target = sessionTarget(session, projectId);
+    return {
+      id: session.id,
+      title: session.title || "Session",
+      icon: presentation.icon,
+      target,
+      resource: { ...target.resource!, ...presentation },
+      attributes: { status: session.status, harness: session.agent ?? "", date: session.createdAt },
+    };
+  });
 export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
   const [workspaces, { local, devices, rosterAvailable }] = await Promise.all([
     ctx.workspaces.list(),
@@ -101,7 +99,7 @@ export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
   const refs = [...new Map(links.map((link) => [resourceKey(link.target), link.target])).values()];
   const related: Awaited<ReturnType<typeof ctx.resources.resolveOpenings>> = [];
   for (let index = 0; index < refs.length; index += 100)
-    related.push(...(await ctx.resources.resolveOpenings(refs.slice(index, index + 100))));
+    related.push(...(await ctx.resources.resolveOpenings(refs.slice(index, index + 100), { includeWeb: true })));
   const rows: ResourceListRendererRow[] = workspaces.map((workspace) => {
     const device = workspace.device?.id ?? local.deviceId;
     return {

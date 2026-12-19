@@ -9,6 +9,7 @@ export const onboardingStateSchema = z.object({
   workAreas: z.array(onboardingWorkAreaSchema).nullable(),
 });
 export const updateOnboardingSchema = z.discriminatedUnion("step", [
+  z.object({ step: z.literal("start") }).strict(),
   z.object({ step: z.literal("skip") }).strict(),
   z.object({ step: z.literal("visibility"), hidden: z.boolean() }).strict(),
   z.object({ step: z.literal("harnesses"), harnesses: z.array(onboardingHarnessSchema) }).strict(),
@@ -16,6 +17,7 @@ export const updateOnboardingSchema = z.discriminatedUnion("step", [
 ]);
 export const onboardingInfoSchema = z.object({
   state: onboardingStateSchema,
+  resumeWork: z.boolean().optional(),
   detectedHarnesses: z.array(onboardingHarnessSchema),
   installedExtensions: z.array(z.string()),
   platform: z.string(),

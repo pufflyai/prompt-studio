@@ -111,3 +111,26 @@ test("a palette destination without a durable resource opener is not a mention",
   });
   expect(await searchLinkResources(ctx as WorkbenchModuleContext, "project", "")).toEqual([]);
 });
+
+test("the picker presents external status without storing a transient icon in the link", async () => {
+  const ctx = setup();
+  const target = { kind: "href" as const, href: "https://example.org/build" };
+  const indicator = { icon: "circle-x", color: "fg.error", label: "Failed" };
+  ctx.commandPaletteResources.registerProvider({
+    id: "builds",
+    title: "Builds",
+    query: async () => [
+      {
+        id: "42",
+        label: "Build 42",
+        resource: { type: "workspace", extensionId: "pstdio", id: "42", icon: "workflow" },
+        target,
+        indicator,
+        activate() {},
+      },
+    ],
+  });
+  const [item] = await searchLinkResources(ctx as WorkbenchModuleContext, "project", "42");
+  expect(item).toMatchObject({ target, indicator, description: "Builds · Failed", resource: { icon: "workflow" } });
+  await ctx.dispose();
+});

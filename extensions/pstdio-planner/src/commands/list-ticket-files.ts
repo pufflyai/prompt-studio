@@ -12,7 +12,7 @@ export const listTicketFilesCommand = defineCommand({
   id: "list-ticket-files",
   title: "List ticket files",
   cli: {
-    examples: ["pstdio pstdio.planner list-ticket-files --id PS-1"],
+    examples: ["pst pstdio.planner list-ticket-files --id PS-1"],
   },
   params: { id: params.text({ required: true }) },
   async run(ctx, commandParams) {
