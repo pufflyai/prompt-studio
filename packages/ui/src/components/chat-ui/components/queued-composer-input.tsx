@@ -1,4 +1,5 @@
 import { Box, Button, Text } from "@chakra-ui/react";
+import { PaletteShortcut } from "@/components/command-palette/palette-shortcut";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputEditor } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
@@ -39,7 +40,13 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   const running = streaming && !editing;
   // While a turn runs, Enter queues the message behind it, so the empty input names the shortcut.
   const canQueue = running && !readOnlyQueue && !submitDisabled && !inputDisabled;
-  const placeholder = canQueue ? "↵ to queue" : chatInputPlaceholder;
+  const placeholder = canQueue ? (
+    <>
+      <PaletteShortcut binding="Enter" /> to queue
+    </>
+  ) : (
+    chatInputPlaceholder
+  );
   return (
     <Box
       onKeyDown={(event) => {

@@ -30,7 +30,8 @@ export interface ChatInputProps {
   defaultState: string;
   /** Plain-text prompts from the active conversation, newest first. */
   recentUserMessages?: string[];
-  placeholder?: string;
+  /** Shown while the input is empty. Pass a node to show keys as key chips, such as `<PaletteShortcut binding="Enter" />`. */
+  placeholder?: ReactNode;
   onSubmit?: (
     text: string,
     attachments: string[],
@@ -75,7 +76,7 @@ export interface ChatInputProps {
   commands?: PromptCommand[];
 }
 
-const ChatInputPlaceholder = (props: { placeholder?: string }) => {
+const ChatInputPlaceholder = (props: { placeholder?: ReactNode }) => {
   const { placeholder } = props;
   if (!placeholder) return null;
 
