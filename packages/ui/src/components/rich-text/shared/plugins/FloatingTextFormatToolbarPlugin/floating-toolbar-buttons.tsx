@@ -1,7 +1,7 @@
 import { IconButton, Stack, Text } from "@chakra-ui/react";
 import type { HeadingTagType } from "@lexical/rich-text";
 import { FORMAT_TEXT_COMMAND, type LexicalEditor } from "lexical";
-import { Code, Link as LinkIcon, List, ListOrdered, ListTodo, TextQuote } from "lucide-react";
+import { Code, Link as LinkIcon, List, ListOrdered, ListTodo, Strikethrough, TextQuote } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import type { BlockType } from "./resolve-block-type";
 
@@ -98,9 +98,7 @@ export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
           aria-label="Strikethrough"
           size="xs"
         >
-          <Text textDecoration="line-through" fontSize=".75rem">
-            S
-          </Text>
+          <Strikethrough size={14} />
         </IconButton>
       </Tooltip>
       <ToolbarSeparator />
