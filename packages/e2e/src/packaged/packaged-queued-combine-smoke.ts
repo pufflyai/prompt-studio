@@ -21,7 +21,7 @@ export const expectQueuedInsertion = async (
   originalY: number,
   target: "before" | "after",
 ) => {
-  await expect(page.locator("[data-drag-image]")).toBeVisible();
+  await expect(page.locator("[data-ui-scope] [data-drag-image]")).toBeVisible();
   const direction = target === "before" ? 1 : -1;
   await expect
     .poll(async () => {

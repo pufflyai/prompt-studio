@@ -1,6 +1,7 @@
-import { Box, Portal } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { DragOverlay, useDndContext } from "@dnd-kit/core";
 import { useLayoutEffect, useRef } from "react";
+import { Portal } from "@/utils/ui-scope";
 
 // A row or tab can cross clipped scroll areas. Keep the original mounted for
 // focus and measurement, and paint its appearance in the drag overlay.

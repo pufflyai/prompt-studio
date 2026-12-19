@@ -225,7 +225,7 @@ test("navigation rows move out of the way and Escape restores their positions", 
   await page.mouse.down();
   await page.mouse.move(end.x + 30, end.y + end.height * 0.8, { steps: 10 });
   await expect.poll(async () => (await notes.boundingBox())!.y).toBeLessThan(end.y - end.height / 2);
-  const image = preview.locator("[data-drag-image]");
+  const image = preview.locator("[data-ui-scope] [data-drag-image]");
   await expect(image).toContainText("Sessions");
   await expect.poll(async () => (await image.boundingBox())!.y).toBeGreaterThan(start.y + start.height / 2);
   await page.keyboard.press("Escape");
