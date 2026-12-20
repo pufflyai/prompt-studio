@@ -6,9 +6,8 @@ import {
   type NativeSourceAdmission,
   type NativeSubmitInput,
   nativeBindingKey,
-  nativeFieldLifetime,
 } from "pstdio-records";
-import { kindName, ownerKey, recordId } from "../records/identity";
+
 import type { createAppRecordsServices } from "../records/service";
 import type { RecordsOwner } from "../records/types";
 import type { NativeIssuerBackendInput } from "./backend";
@@ -106,20 +105,12 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
         space: request.owner.space && { ...request.owner.space },
         signal: operation.signal,
       };
-      const { ownerId, projectId } = owner;
+      const { projectId } = owner;
       try {
         admission.assertCurrent();
-        const row = await manager.records.forOwner(owner).get(id);
-        if (!row) throw new Error("Native field record is unavailable");
-        const address = {
-          projectId,
-          spaceKey: ownerKey(owner),
-          ownerId,
-          itemId: recordId(ownerId, id),
-          kind: kindName(ownerId, row.kind),
-          path,
-        };
-        const field = { ...address, lifetime: nativeFieldLifetime(address) };
+        const current = await manager.records.nativeField(owner, id, path);
+        if (!current) throw new Error("Native field record is unavailable");
+        const field = current.binding;
         const { initial, engine, signer } = await manager.records.withProjectAdmission(
           projectId,
           `native-field:${field.lifetime}`,

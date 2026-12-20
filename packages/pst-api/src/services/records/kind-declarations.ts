@@ -1,5 +1,6 @@
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import type { Schema } from "pstdio-records";
+import { readRecordField } from "../records-native/source";
 import { kindName, requestHash } from "./identity";
 import { kindRegistry } from "./project-observers";
 import type { SpaceHandle } from "./service";
@@ -24,6 +25,13 @@ export const createRecordKindService = (input: {
   peek(owner: RecordsOwner): SpaceHandle | undefined;
   assertOwner(owner: RecordsOwner): void;
 }) => ({
+  async nativeField(owner: RecordsOwner, id: string, path: string) {
+    const handle = await input.open(owner);
+    await handle.store.durable();
+    input.assertOwner(owner);
+    if (input.peek(owner) !== handle) throw new Error("Native Records space changed");
+    return readRecordField(handle, owner, id, path);
+  },
   kindSignature(owner: RecordsOwner, expected?: RecordKindDeclarations) {
     input.assertOwner(owner);
     const handle = input.peek(owner);

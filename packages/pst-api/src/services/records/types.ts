@@ -5,7 +5,7 @@ import type {
   Records,
 } from "pst-api-contracts/extension-kernel";
 import type { createSqliteCoreServices, LocalResourceLinks } from "pst-db/sqlite";
-import type { ChangeEvent } from "pstdio-records";
+import type { ChangeEvent, NativeFieldBinding } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
@@ -35,6 +35,11 @@ export interface RecordsService {
     rows: { src: string; role: string; dst: string }[];
     next: string | null;
   }>;
+  nativeField(
+    owner: RecordsOwner,
+    id: string,
+    path: string,
+  ): Promise<{ binding: NativeFieldBinding; content: string; revision: string } | undefined>;
   registerKinds(input: RecordsOwner & { kinds: RecordKindDeclarations }): Promise<void>;
   /** Existing admitted schema only; no Records-space opening or value hydration. */
   kindSignature(input: RecordsOwner, expected?: RecordKindDeclarations): string | undefined;

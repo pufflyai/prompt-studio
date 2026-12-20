@@ -15,6 +15,7 @@ import { WorkspaceTargetUnavailableError } from "../../features/extensions/comma
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { legacyStorage } from "../../features/legacy-storage";
 import { ProjectFolderMissingError } from "../../features/projects/project-folder-missing";
+import { resolveRecordField } from "../records-native/source";
 import { fileRecordId } from "../shared-files/file-tree";
 import { workspaceFileObservationKey } from "../shared-files/observed-file-mount";
 import { withStorageObservation } from "../shared-files/storage-observation";
@@ -95,8 +96,20 @@ export const resolveNativeSource = async (
   deps: ExtensionsRouteDeps,
   owner: StorageOwner,
   source: NativeDocumentSource,
+  observation?: { content: string; versions: Record<string, string> },
 ) => {
   const address = await resolveNativeDeclaration(deps, owner, source);
+  if (deps.extensionApiMode?.storage === "records" && address.recordId && "field" in address && address.field)
+    return resolveRecordField(
+      deps.recordsService,
+      owner,
+      {
+        ...address,
+        recordId: address.recordId,
+        field: address.field,
+      },
+      observation,
+    );
   if (address.recordId === undefined)
     return { ...address, backingRecordId: null, lifetime: "initial", generation: undefined };
   const resolved: { documentKey: string; lifetime: string; generation?: string } = await legacyStorage(
@@ -118,7 +131,8 @@ export const resolveNativeLoadedSource = async (
     versions: Record<string, string>;
   },
 ) => {
-  const address = await resolveNativeSource(deps, input.owner, input.source);
+  const address = await resolveNativeSource(deps, input.owner, input.source, input);
+  if ("fileStorageVersions" in address) return { ...address, copy: undefined };
   let copy: { projectionKey: string; content: string } | undefined;
   if (input.source.kind === "workspace") {
     const root = await workspaceRoot(deps, input.owner.workbenchId, input.source.workspaceId);
