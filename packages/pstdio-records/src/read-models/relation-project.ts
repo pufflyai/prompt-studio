@@ -6,6 +6,7 @@ import { modelWhereSql } from "./predicate";
 import { ModelProjectionFailure } from "./projection-error";
 import { conditionRelations, modelCondition } from "./relation-condition";
 import { modelItemComponent } from "./relation-keys";
+import { memberRows } from "./relation-members";
 import type { CompiledRelation, ModelSource, ModelSourceRead } from "./relation-types";
 import { modelPredicateFields, modelTable, modelValueSql } from "./sql";
 import type { ModelStatements } from "./statements";
@@ -45,6 +46,29 @@ export const modelPairSource = (relation: CompiledRelation, key: unknown, read: 
   return source && !source.vdel && source.kind === relation.canonical.kind ? source : null;
 };
 
+const relatedMatch = (
+  statements: ModelStatements,
+  relation: CompiledRelation,
+  key: unknown,
+  predicate?: ModelPredicate,
+) => {
+  const { target, targetField, membership } = relation;
+  const state = statements.get("SELECT ready FROM rm_models WHERE id=?").get(target.id) as { ready: number } | null;
+  if (!state?.ready) throw new ReadModelError("model_not_ready", "Related metadata is being prepared");
+  const where = modelWhereSql(target, predicate);
+  if (membership === "containedBy") {
+    const sql = `SELECT 1 ${memberRows(target.id)} AND (${where.sql}) LIMIT 1`;
+    return (
+      typeof key === "string" &&
+      !!statements.indexed(sql, [target.id, targetField, modelHash(key), ...where.bindings]).length
+    );
+  }
+  const sql = `SELECT 1 FROM ${modelTable(target.id)} WHERE ${modelValueSql("h", targetField)}=? AND (${where.sql}) LIMIT 1`;
+  const matches = (value: unknown) =>
+    typeof value === "string" && !!statements.indexed(sql, [modelHash(value), ...where.bindings]).length;
+  return membership === "contains" ? Array.isArray(key) && key.some(matches) : matches(key);
+};
+
 /** Decode/read related sources before entering the pure projection-error boundary. */
 export const projectModelSource = (
   model: CompiledModel,
@@ -78,16 +102,7 @@ export const projectModelSource = (
           : false,
       );
     } else {
-      const state = statements.get("SELECT ready FROM rm_models WHERE id=?").get(relation.target.id) as {
-        ready: number;
-      } | null;
-      if (!state?.ready) throw new ReadModelError("model_not_ready", "Related metadata is being prepared");
-      const where = modelWhereSql(relation.target, node.where);
-      const sql = `SELECT 1 FROM ${modelTable(relation.target.id)} WHERE ${modelValueSql("h", relation.targetField)}=? AND (${where.sql}) LIMIT 1`;
-      prepared.set(
-        node,
-        typeof key === "string" && !!statements.indexed(sql, [modelHash(key), ...where.bindings]).length,
-      );
+      prepared.set(node, relatedMatch(statements, relation, key, node.where));
     }
   }
   try {

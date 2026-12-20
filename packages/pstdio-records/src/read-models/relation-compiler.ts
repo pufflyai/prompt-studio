@@ -55,9 +55,19 @@ const compileEdge = (
   models: Readonly<Record<string, CompiledModel>>,
 ): CompiledRelation => {
   const target = models[edge.model];
-  if (!target || edge.on.length !== 1 || (edge.on[0].op && edge.on[0].op !== "eq"))
-    invalid("This family requires one same-bundle scalar equality");
-  const { sourceField, targetField } = edge.on[0];
+  if (!target || edge.on.length !== 1) invalid("A relation needs one declared field pair");
+  const { sourceField, targetField, op } = edge.on[0];
+  if (op === "contains" || op === "containedBy") {
+    const [set, field, scalar, key] =
+      op === "contains"
+        ? ([source, sourceField, target, targetField] as const)
+        : ([target, targetField, source, sourceField] as const);
+    if (set.definition.fields[field]?.type !== "array" || set.deferred?.has(field) || !scalarKey(scalar, key))
+      invalid("Membership relations need a current string key and array");
+    set.members = [...new Set([...(set.members ?? []), field])];
+    return { target, sourceField, targetField, membership: op };
+  }
+  if (op !== undefined && op !== "eq") invalid("Unsupported relation operator");
   if (!scalarKey(source, sourceField) || !scalarKey(target, targetField))
     invalid("Related keys require current scalar identity fields");
   const recipe = target.definition.fields[targetField].derive;
@@ -128,7 +138,7 @@ const classifyFields = (model: CompiledModel) => {
   propagateDeferred(model, deferred);
 };
 
-/** Fixed same-bundle equality edges; canonical targets are addressed by their declared reversible key. */
+/** Fixed same-bundle edges; canonical targets are addressed by their declared reversible key. */
 export const compileModelRelations = (models: Readonly<Record<string, CompiledModel>>) => {
   for (const model of Object.values(models))
     model.relations = Object.fromEntries(

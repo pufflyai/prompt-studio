@@ -51,6 +51,8 @@ class PredicateCompiler {
   private relation(node: Extract<ModelPredicate, { relation: string }>, depth: number) {
     const edge = this.model.relations?.[node.relation];
     if (!edge) throw new ReadModelError("model_input_invalid", "Unknown declared relation");
+    if (edge.membership)
+      throw new ReadModelError("model_input_invalid", "Link membership requires a maintained condition");
     let target = edge.target;
     let where = node.where;
     let args = this.args;
