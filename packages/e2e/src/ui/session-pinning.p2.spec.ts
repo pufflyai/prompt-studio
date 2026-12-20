@@ -30,7 +30,13 @@ test("pinned sessions keep their dragged order after reload and return to histor
   const above = async (upper: typeof plan, lower: typeof plan) => {
     await expect(upper).toBeVisible();
     await expect(lower).toBeVisible();
-    await expect.poll(async () => (await upper.boundingBox())!.y < (await lower.boundingBox())!.y).toBe(true);
+    // The tree replaces the optimistic rows when the saved order arrives.
+    await expect
+      .poll(async () => {
+        const [top, bottom] = await Promise.all([upper.boundingBox(), lower.boundingBox()]);
+        return top !== null && bottom !== null && top.y < bottom.y;
+      })
+      .toBe(true);
   };
   // The tree previews each move before the server saves it.
   const drag = async (source: typeof plan, target: typeof plan, y: number) => {
