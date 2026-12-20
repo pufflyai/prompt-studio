@@ -14,6 +14,7 @@ import {
 import { initialRecordRevision } from "pst-sync/records";
 import { createRecordAssets } from "../extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { legacyStorage } from "../legacy-storage";
 import { type ActivityOperation, resourceActivityAccess, runActivityOwnerCommand } from "./resource-activity-access";
 import { handoffResourceActivity } from "./resource-activity-handoff";
 import { createResourceActivityStore, resourceActivityOwnerId } from "./resource-activity-store";
@@ -26,11 +27,18 @@ const activityStore = (deps: ExtensionsRouteDeps, projectId: string) => {
   const owner = { workbenchId: projectId, extensionId: resourceActivityOwnerId };
   return {
     storage: "legacy" as const,
-    store: createResourceActivityStore(deps.extensionStorageService, projectId, {
-      assets: createRecordAssets(deps.assetTransferService, owner),
-      stage: (id, body) => deps.assetTransferService.stage(owner, id, new Blob([body], { type: "text/markdown" })),
-      read: async (asset) => new Response(await deps.assetTransferService.read(owner, asset)).text(),
-    }),
+    store: createResourceActivityStore(
+      {
+        open: (...args) => legacyStorage(deps).open(...args),
+        installIndexes: (...args) => legacyStorage(deps).installIndexes(...args),
+      },
+      projectId,
+      {
+        assets: createRecordAssets(deps.assetTransferService, owner),
+        stage: (id, body) => deps.assetTransferService.stage(owner, id, new Blob([body], { type: "text/markdown" })),
+        read: async (asset) => new Response(await deps.assetTransferService.read(owner, asset)).text(),
+      },
+    ),
   };
 };
 
@@ -181,7 +189,7 @@ export const createResourceActivityApi = (
         size: blob.size,
         sha256,
       });
-      const opened = await deps.extensionStorageService.open({
+      const opened = await legacyStorage(deps).open({
         owner,
         assets: createRecordAssets(deps.assetTransferService, owner),
       });

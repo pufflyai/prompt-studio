@@ -94,6 +94,10 @@ const createCoreWithAccount = async (
   return { core, account };
 };
 
+type LegacyRouteDeps = RouteDeps &
+  Required<Pick<RouteDeps, "boardViewsService" | "extensionStorageService" | "extensionResourceSequencesService">> & {
+    activityEventsService: ReturnType<typeof createAppDatabaseServices>["activityEventsDBService"];
+  };
 export const buildApp = async (
   input: CreateAppInput,
   dependencies: AppDependencies = productionAppDependencies,
@@ -141,8 +145,7 @@ export const buildApp = async (
       createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
     );
 
-    let deps!: RouteDeps &
-      Required<Pick<RouteDeps, "boardViewsService">> & { activityEventsService: typeof dbs.activityEventsDBService };
+    let deps!: LegacyRouteDeps;
     const {
       extensionRuntime,
       extensionStartup,

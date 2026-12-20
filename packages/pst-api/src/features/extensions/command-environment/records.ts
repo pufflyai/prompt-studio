@@ -1,6 +1,7 @@
 import { resolveCollectionIndexes } from "pst-api-contracts";
 import type { ExtensionRecordsApi } from "pst-api-contracts/extension-host";
 import { createReadBoundary } from "pst-extensions";
+import { legacyStorage } from "../../legacy-storage";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createRecordAssets } from "./record-assets";
 
@@ -25,7 +26,7 @@ export const createExtensionRecordsApi = (
     const declaration = snapshot.runtime.extensions.find((extension) => extension.id === owner.extensionId)?.definition
       .storage;
     const textFields = declaration && "records" in declaration ? declaration.records?.text : undefined;
-    const storage = await deps.extensionStorageService.open({
+    const storage = await legacyStorage(deps).open({
       owner,
       textFields: textFields?.map(({ prefix, fields }) => ({ prefix, fields: [...fields] })),
       assets: createRecordAssets(deps.assetTransferService, owner, input.signal),
@@ -40,7 +41,7 @@ export const createExtensionRecordsApi = (
   };
   const read = createReadBoundary(input.signal);
   const api: ExtensionRecordsApi = {
-    id: (key) => deps.extensionStorageService.recordId(input.scopeType, input.scopeId, key),
+    id: (key) => legacyStorage(deps).recordId(input.scopeType, input.scopeId, key),
     read: (id, branch) => read(async () => (await records()).read(id, branch)),
     list: () => read(async () => (await records()).list()),
     defineIndexes: async (indexes) =>

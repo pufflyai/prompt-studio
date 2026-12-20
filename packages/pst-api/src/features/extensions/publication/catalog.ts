@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { PublishedExtensionChoice } from "../../../services/core-records/published-extension-types";
+import { legacyStorage } from "../../legacy-storage";
 import { createRecordAssets } from "../command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../deps";
 import { readPublishedChoice } from "./catalog-access";
@@ -49,7 +50,7 @@ export const openPublishedCatalog = async (deps: PublishedCatalogDeps, workbench
   const owner = publishedOwner(workbenchId);
   const assets = createRecordAssets(deps.assetTransferService, owner, signal);
   // The catalog verifies package bytes before it takes the owner lock, so commits skip a second hash.
-  const { records } = await deps.extensionStorageService.open({
+  const { records } = await legacyStorage(deps).open({
     owner,
     assets: { ...assets, verifyComplete: async () => {} },
   });

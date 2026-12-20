@@ -6,6 +6,7 @@ import {
   deviceAutomationsOwnerId,
   projectAssignments,
 } from "../../services/core-records/automations";
+import { legacyStorage } from "../legacy-storage";
 
 import type { ExtensionsRouteDeps } from "./deps";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "./extension-automations";
@@ -20,7 +21,7 @@ export const automationRecords = (deps: ExtensionsRouteDeps) => {
 };
 
 export const openDeviceAutomations = (deps: ExtensionsRouteDeps, projectId: string) =>
-  deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId: deviceAutomationsOwnerId } });
+  legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId: deviceAutomationsOwnerId } });
 
 export const listDeviceAutomations = async (deps: ExtensionsRouteDeps, projectId: string) => {
   const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
@@ -121,7 +122,7 @@ const changeDeviceAutomations = async <T>(
 
 const changes = new WeakMap<object, Map<string, Promise<unknown>>>();
 const serializeAutomationChange = <T>(deps: ExtensionsRouteDeps, projectId: string, change: () => Promise<T>) => {
-  const storage = automationRecords(deps) ?? deps.extensionStorageService;
+  const storage = automationRecords(deps) ?? legacyStorage(deps);
   let projects = changes.get(storage);
   if (!projects) {
     projects = new Map();

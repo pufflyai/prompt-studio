@@ -78,7 +78,7 @@ const replayActivity = async (
 
 /** Core-owned records use the same durable journals, indexed queries and Cloud sync as other shared resources. */
 export const createResourceActivityStore = (
-  service: ReturnType<typeof createExtensionStorageDBService>,
+  service: Pick<ReturnType<typeof createExtensionStorageDBService>, "open" | "installIndexes">,
   projectId: string,
   content?: {
     assets: AssetStore;

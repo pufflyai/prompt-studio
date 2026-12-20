@@ -2,7 +2,7 @@ import type { NativeTextTarget } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createNativeProjectionQueue } from "./projection-queue";
 import { NativeDocumentSourceError } from "./source-error";
 export interface Room {
@@ -27,7 +27,7 @@ export interface RoomRequest {
 }
 
 export const createNativeRoomSnapshot = (
-  storage: ExtensionsRouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   files: ReturnType<typeof createNativeProjectionQueue>,
 ) => {
   const snapshot = async (room: Room, roomId: string) => {

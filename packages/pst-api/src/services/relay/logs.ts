@@ -9,7 +9,7 @@ import {
   RetainedLogHistoryError,
 } from "pst-sync/logs";
 import type { DocumentRelay, SubscribeDocument } from "pst-sync/relay";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 
 type Entry = { documentId: string; remote: LogRemote; tail: Promise<unknown>; error?: unknown };
 
@@ -17,7 +17,7 @@ type Entry = { documentId: string; remote: LogRemote; tail: Promise<unknown>; er
 export const createRelayLogs = (input: {
   owner: StorageOwner;
   space: SyncSpace;
-  service: ExtensionsRouteDeps["extensionStorageService"]["logs"];
+  service: LegacyStorage["logs"];
   relay: (documentId: string) => DocumentRelay;
   signal: AbortSignal;
   readOnly?: boolean;

@@ -8,6 +8,7 @@ import {
   StorageRevisionChangedError,
 } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../project-work";
 import { createNativeFileProjector } from "./file-projection";
@@ -44,7 +45,7 @@ const recoverSource = async (documentKey: string, action: () => Promise<unknown>
 
 /** Acknowledgements follow both room persistence and canonical integration. */
 export const createNativeDocumentService = (deps: {
-  storage: ExtensionsRouteDeps["extensionStorageService"];
+  storage: LegacyStorage;
   catalog?: ExtensionsRouteDeps["extensionRuntimeCatalog"];
   load: (input: Parameters<typeof loadNativeMarkdownFile>[1]) => ReturnType<typeof loadNativeMarkdownFile>;
   access: Parameters<typeof validateWritableSource>[0];

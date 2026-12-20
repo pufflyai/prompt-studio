@@ -379,6 +379,7 @@ test("device-bound maintenance recovers after setup and checks the owner on ever
     writeScheduledExtension({ deviceRecordKey: "connection" }),
   );
   const projectId = "project-1";
+  if (!deps.extensionStorageService) throw new Error("Missing legacy test storage");
   const { records } = await deps.extensionStorageService.open({
     owner: { workbenchId: projectId, extensionId: "pstdio.lab" },
   });

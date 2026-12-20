@@ -8,6 +8,7 @@ import { validateLegacyAnchors } from "./features/extensions/command-environment
 import { fireExtensionEventAsync } from "./features/extensions/extension-event-runtime";
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
+import type { LegacyStorage } from "./features/legacy-storage";
 import type { EventBus } from "./features/sync/event-bus";
 import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionFileService, type ExtensionFileServiceDeps } from "./services/extension-file-service";
@@ -116,7 +117,7 @@ export const createCoreDomainServices = (input: {
 };
 
 export const createAppPersonalHistory = (
-  storage: RouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   input: Omit<Parameters<typeof createPersonalHistoryService>[0], "documents" | "index" | "logStreams">,
 ) =>
   createPersonalHistoryService({

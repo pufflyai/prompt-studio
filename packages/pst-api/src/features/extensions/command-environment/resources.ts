@@ -5,6 +5,7 @@ import { createReadBoundary, resourceChangeProviders } from "pst-extensions";
 import { issueReceipt } from "../../activity/change-receipt";
 import { admitChangeResource } from "../../activity/change-resource";
 import { seenOwnerId } from "../../activity/resource-seen";
+import { legacySequences } from "../../legacy-storage";
 import { resolveResourceOpenings } from "../../projects/resource-openers";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createResourceLinksApi } from "./resource-links";
@@ -128,24 +129,20 @@ export const createResourcesApi = (
 ): ExtensionResourcesApi => ({
   ...createResourceCommonApi(deps, input),
   identity: ({ kind, id }) =>
-    readOwnedKind(deps, input, kind, () => deps.extensionResourceSequencesService.identity({ ...input, kind, id })),
+    readOwnedKind(deps, input, kind, () => legacySequences(deps).identity({ ...input, kind, id })),
   identityMany: ({ kind, ids }) =>
-    readOwnedKind(deps, input, kind, () =>
-      deps.extensionResourceSequencesService.identityMany({ ...input, kind, ids }),
-    ),
+    readOwnedKind(deps, input, kind, () => legacySequences(deps).identityMany({ ...input, kind, ids })),
   findByShorthand: ({ kind, shorthand }) =>
-    readOwnedKind(deps, input, kind, () =>
-      deps.extensionResourceSequencesService.findByShorthand({ ...input, kind, shorthand }),
-    ),
+    readOwnedKind(deps, input, kind, () => legacySequences(deps).findByShorthand({ ...input, kind, shorthand })),
   allocate: async ({ kind, idPrefix }) =>
-    deps.extensionResourceSequencesService.allocate({
+    legacySequences(deps).allocate({
       ...input,
       kind,
       prefix: await allocationPrefix(deps, input, kind),
       idPrefix,
     }),
   allocateMany: async ({ kind, count, idPrefix }) =>
-    deps.extensionResourceSequencesService.allocateMany({
+    legacySequences(deps).allocateMany({
       ...input,
       kind,
       count,

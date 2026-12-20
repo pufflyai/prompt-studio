@@ -1,5 +1,6 @@
 import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 
 /** Storage commits affect progress; preview-only patches do not wake durable synchronization. */
 export const watchPersonalHistory = (input: {
@@ -46,7 +47,7 @@ export const watchPersonalHistory = (input: {
     if (patch?.op === "replace" && patch.path === `/messages/${count - 1}`) return;
     input.conversationChanged(id);
   });
-  const stopStorage = deps.extensionStorageService.watch((changed) => {
+  const stopStorage = legacyStorage(deps).watch((changed) => {
     if (changed.workbenchId === owner.workbenchId && changed.extensionId === owner.extensionId) input.statusChanged?.();
   });
   return async () => {

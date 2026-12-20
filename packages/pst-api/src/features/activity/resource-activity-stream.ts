@@ -1,5 +1,6 @@
 import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { legacyStorage } from "../legacy-storage";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 import { resourceActivityAccess } from "./resource-activity-access";
 import { activityStorageOwner } from "./resource-activity-store";
@@ -22,9 +23,7 @@ export const streamResourceActivity = async (
   let writing = false;
   let ready = false;
   const legacy =
-    deps.extensionApiMode.storage === "legacy"
-      ? (await deps.extensionStorageService.open({ owner })).records
-      : undefined;
+    deps.extensionApiMode.storage === "legacy" ? (await legacyStorage(deps).open({ owner })).records : undefined;
   const store =
     deps.extensionApiMode.storage === "records" ? deps.resourceActivityStore?.(input.project_id) : undefined;
   if (deps.extensionApiMode.storage === "records" && !store)
@@ -34,7 +33,7 @@ export const streamResourceActivity = async (
         unscoped = true;
         pump();
       })
-    : deps.extensionStorageService.watch((changed) => {
+    : legacyStorage(deps).watch((changed) => {
         if (ended || changed.workbenchId !== owner.workbenchId || changed.extensionId !== owner.extensionId) return;
         if (!changed.recordIds) unscoped = true;
         for (const id of changed.recordIds ?? []) if (id.startsWith("entry/")) ids.add(id);

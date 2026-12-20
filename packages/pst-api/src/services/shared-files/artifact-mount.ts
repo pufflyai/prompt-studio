@@ -13,6 +13,7 @@ import type { StorageGroup } from "pst-sync-contracts";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { PublicationUpdateRequiredError } from "../../features/extensions/publication/types";
+import { type LegacyStorage, legacyStorage } from "../../features/legacy-storage";
 import { assertArtifactBoundary, canLookupArtifactPath } from "./artifact-path";
 import { artifactTreeReader } from "./artifact-tree-reader";
 import { createFileProjectionIO, sameFile } from "./file-io";
@@ -22,7 +23,7 @@ import { createFileTree, type FileNode, fileRecordId, within } from "./file-tree
 import { withoutStorageObservation } from "./storage-observation";
 
 type FileDeps = Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTransferService">;
-type ArtifactStorage = Awaited<ReturnType<FileDeps["extensionStorageService"]["open"]>>;
+type ArtifactStorage = Awaited<ReturnType<LegacyStorage["open"]>>;
 const missing = (path: string) => Object.assign(new Error(`Artifact not found: ${path}`), { code: "ENOENT" });
 
 const openArtifactStorage = async (
@@ -77,11 +78,11 @@ export const createSharedArtifactMount = (
   const assertBoundary = (path: string) => assertArtifactBoundary(boundary, path);
   const packageRoot = root.slice(0, -prefix.length - 1);
   const key = artifactProjectionKey(owner, input.repoRoot);
-  const projection = fileProjection(key, deps.extensionStorageService.fileProjections);
+  const backend = legacyStorage(deps);
+  const projection = fileProjection(key, backend.fileProjections);
   const assets = deps.assetTransferService;
   const fullPath = (path: string) => posix.join(prefix, normalizeMountRelativePath(path));
-  const open = () =>
-    deps.extensionStorageService.open({ owner, assets: createRecordAssets(assets, owner, input.signal) });
+  const open = () => backend.open({ owner, assets: createRecordAssets(assets, owner, input.signal) });
   const io = createFileProjectionIO({
     ...input,
     root: packageRoot,
@@ -96,7 +97,7 @@ export const createSharedArtifactMount = (
   });
   const reconcile = createFileReconciler({
     owner,
-    storageService: deps.extensionStorageService,
+    storageService: backend,
     roots,
     tree,
     local: createFileMount(packageRoot, input.signal),
@@ -200,8 +201,7 @@ export const createSharedArtifactMount = (
       const entry = await pointFile(storage, fullPath(path));
       if (!entry?.record.asset) throw missing(path);
       const key = nativeTextAssetKey(entry.record);
-      if (key)
-        return new Blob([await deps.extensionStorageService.openNativeTextDocument({ owner, fileId: key }).read()]);
+      if (key) return new Blob([await backend.openNativeTextDocument({ owner, fileId: key }).read()]);
       return assets.read(owner, entry.record.asset, input.signal);
     }, fullPath(path));
   const api: ArtifactMount = {
@@ -267,7 +267,7 @@ export const createSharedArtifactMount = (
     refresh: () => run(async () => {}),
     matchesImport: (paths: string[]) => matchesImport(key, paths.map(fullPath), (path) => unchanged(path, "watch")),
     async refreshText(documentKey: string) {
-      const copies = await deps.extensionStorageService.nativeFileProjections.copies({ owner, documentKey });
+      const copies = await backend.nativeFileProjections.copies({ owner, documentKey });
       for (const copy of copies) {
         if (!copy.startsWith('["artifact-file",')) continue;
         const [, savedRoot, path] = JSON.parse(copy) as [string, string, string];

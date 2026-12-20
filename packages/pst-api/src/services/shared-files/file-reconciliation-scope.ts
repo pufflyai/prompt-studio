@@ -1,10 +1,10 @@
 import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createFileProjectionIO } from "./file-io";
 import type { fileProjection } from "./file-state";
 import { type createFileTree, fileRecordId, isLocalOnlyPath, within } from "./file-tree";
 
-type Storage = Awaited<ReturnType<ExtensionsRouteDeps["extensionStorageService"]["open"]>>;
+type Storage = Awaited<ReturnType<LegacyStorage["open"]>>;
 interface ScopeAddress {
   paths?: string[];
   subtree?: string;

@@ -1,5 +1,6 @@
 import type { ExtensionLogApi, ExtensionLogOptions, StorageLogEntry } from "pst-api-contracts/extension-host";
 import { createReadBoundary } from "pst-extensions";
+import { legacyStorage } from "../../legacy-storage";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createExtensionLogApi = (
@@ -40,7 +41,7 @@ export const createExtensionLogApi = (
         : undefined;
     if (!declaration) throw new Error(`Log is not declared: ${name}`);
     const definition = typeof declaration === "string" ? { name: declaration } : declaration;
-    return deps.extensionStorageService.logs.open(
+    return legacyStorage(deps).logs.open(
       { workbenchId: input.projectId, extensionId: input.extensionId },
       definition,
       selectedScope(),

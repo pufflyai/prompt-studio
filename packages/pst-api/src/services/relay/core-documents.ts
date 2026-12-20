@@ -6,6 +6,7 @@ import {
   createDocumentSync,
   createLiveConnection,
 } from "pst-sync/relay";
+import { legacySequences } from "../../features/legacy-storage";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
@@ -131,7 +132,7 @@ export const startCoreDocumentSync = (input: {
       numbers ??= await createResourceNumberSync({
         owner,
         space,
-        service: deps.extensionResourceSequencesService,
+        service: legacySequences(deps),
         relay,
         quarantine,
       });
@@ -159,7 +160,7 @@ export const startCoreDocumentSync = (input: {
     input.statusChanged?.();
   };
   const stops = [
-    deps.extensionResourceSequencesService.watchChanges(changed),
+    legacySequences(deps).watchChanges(changed),
     projectInfo.watchChanges((event, origin) => {
       changed(event);
       if (

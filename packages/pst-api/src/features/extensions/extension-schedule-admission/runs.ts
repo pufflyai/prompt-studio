@@ -1,3 +1,4 @@
+import { type LegacyStorage, legacyStorage } from "../../legacy-storage";
 import { type DeviceAutomation, scheduleIdentity } from "../device-automations";
 import { createLatestScheduleJournal } from "./latest-schedule-journal";
 import { automationRunId } from "./occurrence";
@@ -15,7 +16,7 @@ const minute = (date: Date) => new Date(Math.floor(date.getTime() / 60_000) * 60
 // These records never join a relay connection. Claims and cursors belong to the
 // executing environment, alongside the sessions/processes a command may create.
 export const openAutomationRuns = (deps: ExtensionsRouteDeps, projectId: string) =>
-  deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId: automationRunsId } });
+  legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId: automationRunsId } });
 
 type RunRecords = Awaited<ReturnType<typeof openAutomationRuns>>["records"];
 const readTimeline = async (records: RunRecords, identity: { recordId: string; scheduleId: string }) => {
@@ -117,10 +118,7 @@ const createRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
   };
 };
 
-const journalsByStorage = new WeakMap<
-  ExtensionsRouteDeps["extensionStorageService"],
-  Map<string, ReturnType<typeof createRunJournal>>
->();
+const journalsByStorage = new WeakMap<LegacyStorage, Map<string, ReturnType<typeof createRunJournal>>>();
 export const createAutomationRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
   if (deps.extensionApiMode?.storage === "records") {
     if (!deps.scheduleCursors)
@@ -131,10 +129,10 @@ export const createAutomationRunJournal = (deps: ExtensionsRouteDeps, projectId:
       identity: (id) => scheduleIdentity(deps, projectId, id),
     });
   }
-  let journals = journalsByStorage.get(deps.extensionStorageService);
+  let journals = journalsByStorage.get(legacyStorage(deps));
   if (!journals) {
     journals = new Map();
-    journalsByStorage.set(deps.extensionStorageService, journals);
+    journalsByStorage.set(legacyStorage(deps), journals);
   }
   let journal = journals.get(projectId);
   if (!journal) {

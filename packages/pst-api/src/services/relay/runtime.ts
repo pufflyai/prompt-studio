@@ -4,6 +4,7 @@ import { ProjectUpgradedError } from "pst-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { seenOwnerId } from "../../features/activity/resource-seen";
 import { publishedExtensionsId } from "../../features/extensions/publication/catalog";
+import { legacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "../account/native-account";
 import { signedInIdentity } from "../account/native-store";
@@ -240,7 +241,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       })();
     return running;
   };
-  const stopStorage = deps.extensionStorageService.watch((owner, origin) => {
+  const stopStorage = legacyStorage(deps).watch((owner, origin) => {
     const documentId = owner.documentId;
     const config = workbenches.get(owner.workbenchId);
     if (!config) return;

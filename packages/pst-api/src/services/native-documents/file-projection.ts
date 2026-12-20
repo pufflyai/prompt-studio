@@ -1,6 +1,6 @@
 import type { NativeTextTarget } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { createNativeFileCopy } from "./file-copy";
 import type { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./file-source";
 import { NativeDocumentSourceError } from "./source-error";
@@ -14,7 +14,7 @@ interface Address {
 type Loaded = Awaited<ReturnType<typeof loadNativeMarkdownFile>>;
 
 export const createNativeFileProjector = (deps: {
-  storage: ExtensionsRouteDeps["extensionStorageService"];
+  storage: LegacyStorage;
   load: (input: Parameters<typeof loadNativeMarkdownFile>[1]) => ReturnType<typeof loadNativeMarkdownFile>;
   save: (input: Parameters<typeof saveNativeMarkdownFile>[1]) => ReturnType<typeof saveNativeMarkdownFile>;
 }) => {

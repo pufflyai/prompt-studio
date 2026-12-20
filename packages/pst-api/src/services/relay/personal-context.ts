@@ -3,6 +3,7 @@ import { openLive, type SyncSpace } from "pst-sync/encryption";
 import type { DocumentRelay } from "pst-sync/relay";
 import type { LiveServerMessage } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { capturePersonalHistory, captureSessionChanges } from "../personal-history/capture";
 import { createLiveReceiver, personalLiveTopic } from "../personal-history/live-messages";
 import { historyNamespace, type SessionLogFiles } from "../personal-history/log-files";
@@ -76,19 +77,17 @@ export const personalLiveReceiver =
   };
 
 export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRouteDeps) => {
+  const backend = legacyStorage(deps);
   const history = createPersonalHistoryStore({
     projectId: config.workbenchId,
     accountId: config.userId ?? config.accountId,
     managerOrigin: config.managerOrigin,
-    documents: deps.extensionStorageService.documents,
+    documents: backend.documents,
     files: deps.personalHistoryService.logs,
-    index: deps.extensionStorageService.personalHistoryIndex,
-    logs: deps.extensionStorageService.logs,
+    index: backend.personalHistoryIndex,
+    logs: backend.logs,
   });
-  const references = createHistoryReferences(
-    deps.extensionStorageService.documents.open(historyReferenceName),
-    config.workbenchId,
-  );
+  const references = createHistoryReferences(backend.documents.open(historyReferenceName), config.workbenchId);
   const namespace = historyNamespace({
     managerOrigin: config.managerOrigin,
     accountId: config.userId ?? config.accountId,
@@ -96,7 +95,7 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
   });
   const streams = createPersonalLogStreams({
     owner: history.owner,
-    service: deps.extensionStorageService.logs,
+    service: backend.logs,
     files: deps.personalHistoryService.logs,
     namespace,
   });
@@ -105,7 +104,7 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
     references,
     namespace,
     streams,
-    logs: deps.extensionStorageService.logs,
+    logs: backend.logs,
     files: deps.personalHistoryService.logs,
     upgraded: legacyBridge(config).upgraded,
   };

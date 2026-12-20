@@ -5,6 +5,7 @@ import {
   seenPrincipal as seenOwnerId,
 } from "../../services/core-records/seen";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { legacyStorage } from "../legacy-storage";
 
 export { seenPrincipal as seenOwnerId } from "../../services/core-records/seen";
 
@@ -25,7 +26,7 @@ export const seenStoreFor = async (
     return deps.resourceSeenRecords.open({ projectId, principal });
   }
   const owner = { workbenchId: projectId, extensionId: principal };
-  const { records } = await deps.extensionStorageService.open({ owner });
+  const { records } = await legacyStorage(deps).open({ owner });
   return {
     principal,
     async query(heads: (ChangeHead & { provider: string })[]) {

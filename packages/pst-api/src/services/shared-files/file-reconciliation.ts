@@ -3,6 +3,7 @@ import type { AssetReference } from "pst-api-contracts";
 import { initialRecordRevision, nativeTextAssetKey } from "pst-sync/records";
 import type { StorageGroup } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createSharedArtifactMount } from "./artifact-mount";
 import { absentFile, type createFileProjectionIO, type FileIdentity, sameFile } from "./file-io";
 import { createFileReconciliationScope } from "./file-reconciliation-scope";
@@ -10,7 +11,7 @@ import type { FileProjection, fileProjection } from "./file-state";
 import { type createFileTree, type FileNode, fileRecordId } from "./file-tree";
 import { createNativeArtifactProjection, createPendingNativeFiles } from "./native-artifact-projection";
 
-type Storage = Awaited<ReturnType<ExtensionsRouteDeps["extensionStorageService"]["open"]>>;
+type Storage = Awaited<ReturnType<LegacyStorage["open"]>>;
 export const createFileReconciler = (input: {
   owner: { workbenchId: string; extensionId: string };
   roots: string[];
@@ -22,7 +23,7 @@ export const createFileReconciler = (input: {
   open: () => Promise<Storage>;
   signal?: AbortSignal;
   assertWritable?: () => Promise<void>;
-  storageService: ExtensionsRouteDeps["extensionStorageService"];
+  storageService: LegacyStorage;
 }) => {
   const { tree, io } = input;
   const native = createNativeArtifactProjection(input);

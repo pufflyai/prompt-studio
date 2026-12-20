@@ -1,3 +1,4 @@
+import { legacyStorage } from "../../features/legacy-storage";
 import { legacyCloudOwners } from "../legacy-cloud-owners";
 import { startCoreRecordSync } from "./core-records";
 import type { RelayDeps } from "./deps";
@@ -116,7 +117,7 @@ export const createRelayExtensionConnections = (input: {
     const { workbenchId } = config;
     const [{ owners, enabled, announced }, stored] = await Promise.all([
       inventory(workbenchId),
-      deps.extensionStorageService.storedProjectExtensions(workbenchId),
+      legacyStorage(deps).storedProjectExtensions(workbenchId),
     ]);
     for (const id of stored) if (!owners.has(id)) owners.set(id, id);
     if (!isCurrent(config)) return;

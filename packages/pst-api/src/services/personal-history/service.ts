@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createPersonalIdentity } from "./identity";
 import { createHistoryListeners } from "./listeners";
 import { historyNamespace, type SessionLogFiles } from "./log-files";
@@ -15,8 +16,8 @@ export const createPersonalHistoryService = (input: {
   identity: ReturnType<typeof createPersonalIdentity>;
   projects: Pick<RouteDeps["projectService"], "list">;
   logs: SessionLogFiles;
-  index: RouteDeps["extensionStorageService"]["personalHistoryIndex"];
-  logStreams: RouteDeps["extensionStorageService"]["logs"];
+  index: LegacyStorage["personalHistoryIndex"];
+  logStreams: LegacyStorage["logs"];
 }) => {
   const account = input.identity;
   const listeners = createHistoryListeners(account);

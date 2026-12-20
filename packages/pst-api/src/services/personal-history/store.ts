@@ -1,6 +1,6 @@
 import type { DocumentStore } from "pst-sync";
 import { canonicalJson, type Json } from "pst-sync-contracts";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { createPersonalIndexLog } from "./index-log";
 import type { SessionLogFiles } from "./log-files";
 import { type SessionLogPublication, sessionLogPublicationSchema } from "./log-publication";
@@ -18,8 +18,8 @@ export interface PersonalHistoryInput {
   accountId: string;
   managerOrigin: string;
   documents: HistoryDocuments;
-  index: RouteDeps["extensionStorageService"]["personalHistoryIndex"];
-  logs: RouteDeps["extensionStorageService"]["logs"];
+  index: LegacyStorage["personalHistoryIndex"];
+  logs: LegacyStorage["logs"];
   files?: SessionLogFiles;
 }
 export const personalHistoryOwner = (

@@ -287,7 +287,7 @@ export const createAppCloser = (input: {
 };
 
 export const closeAppDatabase = async (
-  deps: Pick<RouteDeps, "extensionResourceSequencesService" | "extensionStorageService">,
+  deps: Required<Pick<RouteDeps, "extensionResourceSequencesService" | "extensionStorageService">>,
   closeDb: () => Promise<void>,
 ) => {
   try {

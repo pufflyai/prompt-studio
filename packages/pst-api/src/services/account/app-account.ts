@@ -6,6 +6,7 @@ import type { RouteDeps } from "../../features/deps";
 import { fireExtensionEventAsync } from "../../features/extensions/extension-event-runtime";
 import { exportManagedPackage } from "../../features/extensions/publication/managed-package-source";
 import { startManagedProjectUpdates } from "../../features/extensions/publication/managed-reconciliation";
+import { legacyStorage } from "../../features/legacy-storage";
 import { prepareChosenProjectFolder } from "../../features/projects/chosen-project-folder";
 import { evictProjectCopy, summarizeProjectCopyCleanup } from "../../features/projects/cleanup-project";
 import { recoverCloudProject } from "../../features/projects/cloud-project-recovery";
@@ -121,7 +122,7 @@ export const createAppAccount = (
           const points =
             app.deps.extensionApiMode.storage === "records"
               ? app.deps.recordsRecovery
-              : app.deps.extensionStorageService.recovery;
+              : legacyStorage(app.deps).recovery;
           if (!points) throw new Error("Missing Records recovery service");
           const recovery = startRecoveryCapture({
             recovery: points,
@@ -186,7 +187,7 @@ export const createAppAccount = (
             (connection, signal, created) => recoverCloudProject(app.deps, connection, signal, created),
             relay.retry,
             relay.call,
-            "continueProjectSync" in relay ? undefined : app.deps.extensionStorageService.cloudReturn,
+            "continueProjectSync" in relay ? undefined : legacyStorage(app.deps).cloudReturn,
             "continueProjectSync" in relay ? relay.continueProjectSync : undefined,
           );
           const { environmentId } = await environment.get();

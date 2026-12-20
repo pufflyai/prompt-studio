@@ -1,6 +1,7 @@
 import type { LiveConnection } from "pst-sync/relay";
 import { createDocumentRelayConnection } from "pst-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { createExtensionDocumentSync } from "./documents";
 import type { RelayWorkbench } from "./runtime";
 
@@ -37,7 +38,7 @@ export const startCoreRecordSync = (input: {
     synchronize: documents.synchronize,
     onStatusChange: input.statusChanged,
   });
-  const stop = input.deps.extensionStorageService.watch((changed) => {
+  const stop = legacyStorage(input.deps).watch((changed) => {
     if (changed.workbenchId === owner.workbenchId && changed.extensionId === owner.extensionId) {
       connection.wake();
       input.statusChanged();

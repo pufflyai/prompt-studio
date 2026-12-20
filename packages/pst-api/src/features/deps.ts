@@ -115,7 +115,7 @@ export interface RouteDeps {
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   extensionAutomationPreferencesService: ReturnType<typeof createExtensionAutomationPreferencesService>;
   resourceLinksService: ReturnType<typeof createResourceEdges>;
-  extensionResourceSequencesService: ReturnType<typeof createExtensionResourceSequencesDBService>;
+  extensionResourceSequencesService?: ReturnType<typeof createExtensionResourceSequencesDBService>;
   projectInfoService: Pick<ReturnType<typeof createCoreProjectInfo>, "read" | "write">;
   extensionFileService: ReturnType<typeof createExtensionFileService | typeof createSqliteExtensionFileService>;
   extensionConnectionService: ReturnType<typeof createExtensionConnectionService>;
@@ -131,7 +131,7 @@ export interface RouteDeps {
   ensureExtensionWebviews: (installedExtensionId: string, webviewId?: string) => Promise<void>;
   extensionRuntimeCatalog: ProjectExtensionRuntimeCatalog;
   extensionSettingsService: ReturnType<typeof createExtensionSettingsService>;
-  extensionStorageService: ReturnType<typeof createExtensionStorageDBService>;
+  extensionStorageService?: ReturnType<typeof createExtensionStorageDBService>;
   /** Writes made through the artifact mount API, so the mount watcher does not report them. */
   artifactMountWrites: ArtifactMountWriteLedger;
   syncService: ReturnType<typeof createSyncService>;

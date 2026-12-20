@@ -7,6 +7,7 @@ import {
 } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { createRecordAssets } from "../../extensions/command-environment/record-assets";
+import { legacyStorage } from "../../legacy-storage";
 import type { ProjectsRouteDeps } from "../deps";
 
 const json = <T extends z.ZodType>(schema: T) => ({ content: { "application/json": { schema } } });
@@ -29,8 +30,7 @@ export const listRecoveryPointsHandler =
   async (c) => {
     const { id } = c.req.valid("param");
     if (!(await deps.projectService.get(id))) return c.json({ error: "Project not found" }, 404);
-    const points =
-      deps.extensionApiMode.storage === "records" ? deps.recordsRecovery : deps.extensionStorageService.recovery;
+    const points = deps.extensionApiMode.storage === "records" ? deps.recordsRecovery : legacyStorage(deps).recovery;
     if (!points) throw new Error("Missing Records recovery service");
     return c.json(await points.list(id), 200);
   };
@@ -63,7 +63,7 @@ export const restoreProjectHandler =
       const result =
         deps.extensionApiMode.storage === "records"
           ? await points!.restore(id, c.req.valid("json"))
-          : await deps.extensionStorageService.recovery.restore(id, c.req.valid("json"), (owner) =>
+          : await legacyStorage(deps).recovery.restore(id, c.req.valid("json"), (owner) =>
               createRecordAssets(deps.assetTransferService, owner),
             );
       // Open extension views reload their data, as after any storage change.

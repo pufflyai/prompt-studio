@@ -5,7 +5,7 @@ import { createLogTransfers, type LogStreamStore } from "pst-sync/logs";
 import type { DocumentRelay } from "pst-sync/relay";
 import { createBridgeDownload, type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { StateInfo, StoredUpdate } from "pst-sync-contracts";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { readPersonalIndexDelta } from "./index-entry";
 import { readIndexProjection, writeIndexProjection } from "./index-projection-pages";
 
@@ -15,7 +15,7 @@ interface Input {
   owner: StorageOwner;
   sourceId: string;
   accountId: string;
-  index: RouteDeps["extensionStorageService"]["personalHistoryIndex"];
+  index: LegacyStorage["personalHistoryIndex"];
   store: LogStreamStore;
   space: SyncSpace;
   documentId: string;

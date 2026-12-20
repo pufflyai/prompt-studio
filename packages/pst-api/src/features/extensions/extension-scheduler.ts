@@ -1,5 +1,6 @@
 import type { ExtensionLoggerApi, Localizable } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
+import { legacyStorage } from "../legacy-storage";
 import type { ScheduleAdmissionDeps } from "./deps";
 import { automationRecords, deviceAutomationsOwnerId } from "./device-automations";
 import { createScheduleAdmission } from "./extension-schedule-admission";
@@ -183,7 +184,7 @@ export const createExtensionScheduler = (input: Input) => {
     ? records.subscribeProjectChanges(({ projectId, kinds }) => {
         if (kinds.includes("core/automation")) void refresh(projectId);
       })
-    : input.deps.extensionStorageService.watch?.((owner) => {
+    : legacyStorage(input.deps).watch?.((owner) => {
         if (owner.extensionId === deviceAutomationsOwnerId) void refresh(owner.workbenchId);
       });
   const stopCatalog = input.deps.extensionRuntimeCatalog.subscribeInvalidation(({ projectId, reason }) => {

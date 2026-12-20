@@ -1,5 +1,6 @@
 import { hostname } from "node:os";
 import type { RouteDeps } from "./features/deps";
+import type { LegacyStorage } from "./features/legacy-storage";
 import type { createAppAccount } from "./services/account/app-account";
 import { createNativeDocumentService } from "./services/native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/native-documents/file-source";
@@ -17,7 +18,7 @@ export const createAppNativeDocuments = (
   deviceId: string,
   account: ReturnType<typeof createAppAccount>["accountService"],
   getDeps: () => RouteDeps,
-  storage: RouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   catalog: RouteDeps["extensionRuntimeCatalog"],
   projectWork: ReturnType<typeof createProjectWork>,
 ) => {

@@ -1,10 +1,11 @@
 import type { ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./native-account";
 
 /** The storage side of signing out and returning to Cloud. */
-export type CloudReturn = RouteDeps["extensionStorageService"]["cloudReturn"];
+export type CloudReturn = LegacyStorage["cloudReturn"];
 
 /**
  * Signing out, a rejection or removing this device ends sync here: unsent saves fold and later saves

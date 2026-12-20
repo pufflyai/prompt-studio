@@ -1,5 +1,6 @@
 import type { RuntimeScheduleRecord } from "pst-extensions";
 import { storageRecordId } from "pst-sync/records";
+import { legacyStorage } from "../../legacy-storage";
 import type { ScheduleAdmissionDeps } from "../deps";
 import { automationRecords, readDeviceAutomation } from "../device-automations";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "../extension-automations";
@@ -17,8 +18,8 @@ const recordOwner = async (deps: ScheduleAdmissionDeps, projectId: string, exten
     const present = rows.filter((row) => row !== undefined);
     return present.length === 1 && present[0]!.value.deviceId === (await deps.environmentService.get()).environmentId;
   }
-  const { records } = await deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId } });
-  const record = await records.read(deps.extensionStorageService.recordId("project", projectId, key));
+  const { records } = await legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId } });
+  const record = await records.read(legacyStorage(deps).recordId("project", projectId, key));
   if (record.deleted) return false;
   if (!record.exists) return undefined;
   const value = record.value;

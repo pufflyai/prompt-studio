@@ -1,4 +1,5 @@
 import type { LiveServerMessage } from "pst-sync-contracts";
+import { legacyStorage } from "../../features/legacy-storage";
 import { type ExtensionDocumentSyncInput, initializeDocumentPass } from "./document-pass";
 import { documentProgress } from "./document-progress";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
@@ -12,7 +13,7 @@ interface SyncInput extends ExtensionDocumentSyncInput {
 export const createExtensionDocumentSync = (input: SyncInput) => {
   const activity = createSourceActivity(input.statusChanged);
   let current: Awaited<ReturnType<typeof initializeDocumentPass>> | undefined;
-  const stop = input.deps.extensionStorageService.watch((owner) => {
+  const stop = legacyStorage(input.deps).watch((owner) => {
     if (owner.workbenchId !== input.owner.workbenchId || owner.extensionId !== input.owner.extensionId) return;
     if (current) current.invalidate(owner.documentId);
     else input.statusChanged?.();

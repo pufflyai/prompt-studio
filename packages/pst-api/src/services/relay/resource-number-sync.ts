@@ -2,13 +2,13 @@ import { createMemoryDocumentStore, type StorageOwner } from "pst-sync";
 import type { SyncSpace } from "pst-sync/encryption";
 import { coreOwnerId, resourceNumbersDocumentId } from "pst-sync/records";
 import { createDocumentSync, createRecordStreamSync, type DocumentRelay, type SyncFailure } from "pst-sync/relay";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacySequences } from "../../features/legacy-storage";
 
 /** A new stream first imports the old relay source, including when every older device is offline. */
 export const createResourceNumberSync = async (input: {
   owner: StorageOwner;
   space: SyncSpace;
-  service: ExtensionsRouteDeps["extensionResourceSequencesService"];
+  service: LegacySequences;
   relay: (documentId: string) => DocumentRelay;
   quarantine: (documentId: string) => (failure: SyncFailure) => Promise<void>;
 }) => {
