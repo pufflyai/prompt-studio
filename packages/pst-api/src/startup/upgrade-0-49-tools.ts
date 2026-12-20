@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve } from "node:path";
 import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
-import type { createInstalledExtensionSourcesDBService, createPreferencesDBService } from "pstdio-db";
+import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
@@ -17,7 +17,10 @@ type Source = NonNullable<Awaited<ReturnType<ReturnType<typeof createInstalledEx
 
 /** Historical migration only: preserve the recorded origin and edited source. */
 export async function upgrade049Tools(
-  preferences: Pick<ReturnType<typeof createPreferencesDBService>, "get" | "remove">,
+  preferences: {
+    get(key: typeof pending): Promise<{ value: unknown } | null | undefined>;
+    remove(key: typeof pending): Promise<unknown>;
+  },
   sources: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "get">,
   service: Pick<ReturnType<typeof createExtensionUpgradeService>, "upgradeInstalled" | "registry" | "releaseRef">,
   extensionApiMode: ExtensionApiMode,

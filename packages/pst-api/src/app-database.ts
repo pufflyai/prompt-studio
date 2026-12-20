@@ -13,6 +13,7 @@ import {
   createExtensionSettingsDBService,
   createExtensionSkillPreferencesDBService,
   createExtensionStorageDBService,
+  createExtensionUserDataDBService,
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
   createNotificationsDBService,
@@ -71,6 +72,7 @@ export const createAppDatabaseServices = (
   extensionFilesDBService: createExtensionFilesDBService(db),
   extensionSkillPreferencesDBService: createExtensionSkillPreferencesDBService(db),
   extensionAutomationPreferencesDBService: createExtensionAutomationPreferencesDBService(db),
+  extensionUserDataService: createExtensionUserDataDBService(db),
   extensionStorageDBService: createExtensionStorageDBService(db, storageObserver, {
     freeBytes: freeBytes(databasePath),
     legacyRecoveryOwners: legacyCloudOwners,

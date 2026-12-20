@@ -149,8 +149,9 @@ export const createExtensionInstancesDBService = (db: DbClient) => {
     adoptProjectDefault: (input: Parameters<typeof adoptProjectDefault>[1]) => adoptProjectDefault(db, input),
     hasProjectDefaultChoice: (projectId: string, extensionId: string) =>
       hasProjectDefaultChoice(db, projectId, extensionId),
-    recordProjectDefaultChoice: (projectId: string, extensionId: string) =>
-      recordProjectDefaultChoice(db, projectId, extensionId),
+    recordProjectDefaultChoice: async (projectId: string, extensionId: string) => {
+      await recordProjectDefaultChoice(db, projectId, extensionId);
+    },
     remove,
   };
 };

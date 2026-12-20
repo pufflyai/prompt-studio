@@ -1,14 +1,9 @@
 import { join } from "node:path";
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
-import type { createPreferencesDBService } from "pstdio-db";
-import {
-  type createExtensionConnectionsDBService,
-  type createExtensionInstancesDBService,
-  type createExtensionStorageDBService,
+import type { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import type {
+  createExtensionInstancesDBService,
   createExtensionUserDataDBService,
-  type createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-  type DbClient,
+  createInstalledExtensionSourcesDBService,
 } from "pstdio-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
@@ -24,6 +19,7 @@ import { subscribeExtensionEnablementInvalidation } from "./features/extensions/
 import { createExtensionProcessOwners } from "./features/extensions/extension-process-owners";
 import { createExtensionReleasePrefetcher } from "./features/extensions/extension-release-prefetch";
 import type { LoadedExtensionSnapshot } from "./features/extensions/extension-runtime";
+import type { ExtensionStorageIndexService } from "./features/extensions/extension-storage-indexes";
 import { createExtensionTargets } from "./features/extensions/extension-targets";
 import { installExtensionPack } from "./features/extensions/install-extension-pack";
 import { installExtensionSource } from "./features/extensions/install-extension-source";
@@ -32,6 +28,7 @@ import { createProcessEnvironmentPermissions } from "./features/extensions/proce
 import { hasInstalledSource } from "./features/extensions/project-extension-instance";
 import { completeProjectExtensionInstallation } from "./features/extensions/project-extension-lifecycle";
 import { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
+import type { RuntimeRecordOwner, RuntimeRecordService } from "./features/extensions/project-runtime-record-source";
 import { subscribeProjectWorkspaceExtensionRefresh } from "./features/extensions/project-workspace-extension-refresh";
 import type { PackMemberInstaller } from "./features/extensions/upgrade-extension-pack";
 import { createHarnessRegistryService } from "./features/harnesses/harness-registry-service";
@@ -50,17 +47,28 @@ import type { createWorkspaceService } from "./services/workspace-service";
 import { upgrade049Tools } from "./startup/upgrade-0-49-tools";
 
 interface WireExtensionServicesInput {
-  extensionApiMode: ExtensionApiMode;
+  storage:
+    | {
+        extensionApiMode: typeof legacyExtensionApi;
+        extensionStorageService: ExtensionStorageIndexService;
+      }
+    | {
+        extensionApiMode: typeof recordsExtensionApi;
+        recordStorageService: RuntimeRecordService;
+        attachCatalog(catalog: ReturnType<typeof createProjectExtensionRuntimeCatalog>): void;
+        resolveRecordOwner(projectId: string, extensionId: string): RuntimeRecordOwner | null;
+      };
   whenQuiet?: (run: () => void) => () => void;
   accountService: Pick<ReturnType<typeof createNativeAccount>, "isExtensionManaged" | "status">;
-  preferences: ReturnType<typeof createPreferencesDBService>;
+  preferences: Parameters<typeof upgrade049Tools>[0];
   config: AppConfig["extensions"];
-  db: DbClient;
+  projectsDBService: { get(id: string): Promise<{ id: string } | null | undefined> };
+  extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+  recovery: Parameters<typeof createExtensionService>[0]["recovery"];
   dependencies: AppDependencies;
   eventBus: EventBus;
   extensionInstancesDBService: ReturnType<typeof createExtensionInstancesDBService>;
-  extensionStorageDBService: ReturnType<typeof createExtensionStorageDBService>;
-  extensionConnectionsDBService: ReturnType<typeof createExtensionConnectionsDBService>;
+  extensionConnectionsDBService: Parameters<typeof createExtensionConnectionService>[0]["connectionsDBService"];
   installedExtensionSourcesDBService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   projectService: ReturnType<typeof createProjectService>;
   assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;
@@ -113,7 +121,7 @@ const createProjectCatalogInstallers = (
   extensionUpgradeService: ReturnType<typeof createExtensionUpgradeService>,
 ) => {
   const catalogInstallation = {
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     extensionService,
     extensionUpgradeService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
@@ -161,14 +169,14 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     await refreshInstalledExtensionProcesses(sourcePath, validatedSource);
   };
   const extensionService = createExtensionService({
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     isProjectExtensionManaged: input.accountService.isExtensionManaged,
     extensionInstancesService: input.extensionInstancesDBService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
-    extensionUserDataService: createExtensionUserDataDBService(input.db),
+    extensionUserDataService: input.extensionUserDataService,
     removeWithCredentials: (projectId, extensionId, remove): Promise<void> =>
       extensionProcessEnvironment.revoke(projectId, extensionId, remove),
-    recovery: input.extensionStorageDBService.recovery,
+    recovery: input.recovery,
     fileService: input.fileService,
     assetTransferService: input.assetTransferService,
     eventBus: input.eventBus,
@@ -179,7 +187,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   });
   const releasePrefetch = createExtensionReleasePrefetcher(input.whenQuiet);
   const extensionUpgradeService = createExtensionUpgradeService({
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     extensionService,
     installExtensionSource: input.dependencies.installExtensionSource,
     release: input.config.release,
@@ -194,12 +202,12 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   ));
 
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({
-    extensionApiMode: input.extensionApiMode,
+    ...input.storage,
     extensionService,
-    extensionStorageService: input.extensionStorageDBService,
     projectService: input.projectService,
     workspaceService: input.workspaceService,
   });
+  if ("attachCatalog" in input.storage) input.storage.attachCatalog(extensionRuntimeCatalog);
   const extensionConnectionService = createExtensionConnectionService({
     connectionsDBService: input.extensionConnectionsDBService,
     secretStore: await connectionSecrets(input),
@@ -248,7 +256,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
       ),
   });
   const extensionProcessEnvironment = createProcessEnvironmentPermissions({
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     releaseRegistry: extensionUpgradeService.registry,
     path: join(input.storageRoot, "extension-process-environment.json"),
     findSource: async (projectId, extensionId, enabledOnly) => {
@@ -285,7 +293,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
       "PSTDIO_EXTENSION_PROCESS_ENV is no longer read. Enter credentials in the extension's settings.",
     );
   const harnessRegistry = input.dependencies.createHarnessRegistry({
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
     extensionRuntimeCatalog,
     createConnectionsApi: (scope) => createExtensionConnectionsApi(extensionConnectionService, scope),
@@ -297,12 +305,12 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     input.preferences,
     input.installedExtensionSourcesDBService,
     extensionUpgradeService,
-    input.extensionApiMode,
+    input.storage.extensionApiMode,
   ).catch((err) =>
     apiLogger.warn({ err, event: "extensions.upgrade_0_49.pending" }, "First-party tool upgrade will retry on restart"),
   );
   const extensionRuntime = createInstalledExtensionRuntime({
-    extensionApiMode: input.extensionApiMode,
+    extensionApiMode: input.storage.extensionApiMode,
     whenQuiet: input.whenQuiet,
     eventBus: input.eventBus,
     extensionService,
@@ -331,7 +339,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   });
   // Check persisted membership directly. A project may temporarily be hidden
   // by a provisioning lock even while its data and credentials are still live.
-  const projects = createProjectsDBService(input.db);
+  const projects = input.projectsDBService;
   const extensionStartup = waitForExtensionStartup([
     extensionRuntime.ready,
     extensionConnectionService.reconcile(),

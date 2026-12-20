@@ -23,7 +23,6 @@ const fixture = () => {
     deviceId: "device",
     eventBus,
     identity: () => shared,
-    runtime: () => undefined,
     cleanup: {
       onCleanupError: (error) => {
         throw error;

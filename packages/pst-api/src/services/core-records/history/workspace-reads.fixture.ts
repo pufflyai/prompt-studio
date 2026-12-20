@@ -77,18 +77,14 @@ export const workspaceReadsFixture = async () => {
   const work = createProjectWork();
   let runtimeReads = 0;
   let connection = openSqliteDatabase({ home, experimental: true });
-  const create = () =>
-    createSqliteAppRecordsState({
+  const create = () => {
+    const state = createSqliteAppRecordsState({
       db: connection.db,
       home,
       storageRoot: join(home, "storage"),
       deviceId: "receiver",
       eventBus,
       identity: () => identity,
-      runtime: () => {
-        runtimeReads++;
-        return undefined;
-      },
       cleanup: {
         onCleanupError: (error) => {
           throw error;
@@ -96,6 +92,14 @@ export const workspaceReadsFixture = async () => {
         onRepaired: () => {},
       },
     });
+    state.extensionBindings.storage.attachCatalog({
+      get recordModelDeclarations(): never {
+        runtimeReads++;
+        throw new Error("History reads cannot depend on the extension catalog");
+      },
+    });
+    return state;
+  };
   let state = create();
   state.local.projects.create({ id: "p", name: "Project" });
   const template = state.local.workspaces.create({

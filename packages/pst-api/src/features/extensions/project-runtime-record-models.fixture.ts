@@ -36,7 +36,6 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
   const eventBus = new EventBus();
   let sharedIdentity: ReturnType<typeof createPersonalIdentity> | undefined;
-  let runtimeCatalog: ReturnType<typeof createProjectExtensionRuntimeCatalog> | undefined;
   const recordsState = createSqliteAppRecordsState({
     db: connection.db,
     home,
@@ -44,7 +43,6 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
     deviceId: "device",
     eventBus,
     identity: () => sharedIdentity,
-    runtime: () => runtimeCatalog,
     cleanup: {
       onCleanupError: (error) => {
         throw error;
@@ -112,7 +110,7 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
       }
     | undefined;
   const catalog = createProjectExtensionRuntimeCatalog({
-    extensionApiMode: recordsExtensionApi,
+    ...recordsState.extensionBindings.storage,
     projectService,
     workspaceService: { getDefault: async () => null, list: async () => [] },
     extensionService: {
@@ -137,11 +135,9 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
       }
       return { sources: [source], diagnostics: [] };
     },
-    recordStorageService: services.records,
-    resolveRecordOwner: localApp.extensionOwners.resolveActive,
     observer,
   });
-  runtimeCatalog = catalog;
+  recordsState.extensionBindings.storage.attachCatalog(catalog);
   return {
     ...services,
     catalog,

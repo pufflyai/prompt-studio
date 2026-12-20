@@ -22,7 +22,6 @@ test("local domain services use actual SQLite and Records ports for workspaces, 
     deviceId: "device",
     eventBus,
     identity: () => undefined,
-    runtime: () => undefined,
     cleanup: {
       onCleanupError: (error) => {
         throw error;

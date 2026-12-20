@@ -28,7 +28,6 @@ export const appHistoryFixture = async (initial: string | null = "alice") => {
     deviceId: "device-a",
     eventBus,
     identity: () => shared,
-    runtime: () => undefined,
     cleanup: {
       onCleanupError: (error) => {
         throw error;

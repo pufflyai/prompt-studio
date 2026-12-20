@@ -1,3 +1,4 @@
+import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type SqliteDbClient } from "pstdio-db/sqlite";
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
@@ -8,6 +9,8 @@ import { type RecordModelInputPort, recordModelError } from "./services/records/
 import { createAppRecordsServices } from "./services/records/service";
 import { createSqliteAppLocalServices } from "./sqlite-app-local-services";
 
+type Catalog = Pick<ReturnType<typeof createProjectExtensionRuntimeCatalog>, "recordModelDeclarations">;
+
 /** One SQLite app's real local/Records owners; identity and runtime remain app-owned inputs. */
 export const createSqliteAppRecordsState = (input: {
   db: SqliteDbClient;
@@ -16,7 +19,6 @@ export const createSqliteAppRecordsState = (input: {
   deviceId: string;
   eventBus: EventBus;
   identity(): ReturnType<typeof createPersonalIdentity> | undefined;
-  runtime(): Pick<ReturnType<typeof createProjectExtensionRuntimeCatalog>, "recordModelDeclarations"> | undefined;
   cleanup: LocalResourceCleanupHandlers;
 }) => {
   const local = createSqliteCoreServices(input.db);
@@ -24,10 +26,10 @@ export const createSqliteAppRecordsState = (input: {
     const identity = input.identity();
     return identity ? readPrivateRecordOwner(identity) : undefined;
   };
+  let catalog: Catalog | undefined;
   const declarations = () => {
-    const runtime = input.runtime();
-    if (!runtime) throw recordModelError("model_source_changed", "The app runtime declaration owner is unavailable");
-    return runtime.recordModelDeclarations;
+    if (!catalog) throw recordModelError("model_source_changed", "The app runtime declaration owner is unavailable");
+    return catalog.recordModelDeclarations;
   };
   const settings = () => {
     const identity = input.identity();
@@ -93,5 +95,22 @@ export const createSqliteAppRecordsState = (input: {
     })().then(completion.resolve, completion.reject);
     return closeJob;
   };
-  return { local, manager, app, privateOwner, close };
+  const extensionBindings = {
+    storage: {
+      extensionApiMode: recordsExtensionApi,
+      recordStorageService: manager.records,
+      resolveRecordOwner: app.extensionOwners.resolveActive,
+      // Model admission can run during extension discovery, before startup resolves.
+      attachCatalog(ready: Catalog) {
+        if (catalog && catalog !== ready) throw new Error("SQLite extension catalog is already attached");
+        catalog = ready;
+      },
+    },
+    preferences: app.preferencesDBService,
+    projectsDBService: app.projectsDBService,
+    extensionInstancesDBService: app.extensionInstancesDBService,
+    installedExtensionSourcesDBService: app.installedExtensionSourcesDBService,
+    extensionConnectionsDBService: app.extensionConnectionsDBService,
+  };
+  return { local, manager, app, privateOwner, extensionBindings, close };
 };
