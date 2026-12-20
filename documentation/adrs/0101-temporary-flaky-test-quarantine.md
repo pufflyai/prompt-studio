@@ -171,3 +171,11 @@ PS-554 is archived and none of the 48 unarchived Planner tickets owns this repai
 Local Darwin arm64 Chromium run `1797732988590-95739` opened five terminals and confirmed focus, but the terminal showed only the prompt after the 15-second wait for the typed marker. The same test passed in [10.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50563243072/job/156023189328) and [12.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952072023). The test, terminal and Secondary Panel code were unchanged. The log does not show where the input was lost.
 
 PS-165 and PS-157 are archived. None of the 48 unarchived Planner tickets owns the repair. Remove the rapid startup case and its dedicated focus diagnostics. The adjacent case still checks terminal selection and tab restoration. Restore the rapid startup case with an active owner, a fix for the missing input and first-attempt Darwin and Linux evidence for five rapid opens, immediate focused input, the visible marker, no page errors, original deadlines and cleanup.
+
+### 2026-12-20 — Restoring Sidenav rows to empty slots
+
+The empty-slot journey passed in [16.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50563243072/job/156023189319) and [21.8 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952072003). The earlier run predates live reorder previews. The later run used the same test and drag code as local Darwin arm64 Chromium run `1797732988590-95739`. The intervening level animation does not run during same-level reordering.
+
+Locally, Search moved but the drop zone remained for 15 seconds. Waiting for the final pointer move to paint passed in isolation in 10 seconds, then Search stayed first for 15 seconds in review `run-wQ0tmG` at `c003cf39c2`. Neither result identifies why the drag failed.
+
+PS-439 is archived. None of the 48 unarchived Planner tickets owns the repair. Remove the empty-slot case, including the experimental wait. Visibility and customization checks remain. Restore it with an active owner, a fix for both drag outcomes and first-attempt Darwin and Linux evidence covering the empty header and footer, scrolling under a held pointer, row placement, original deadlines and cleanup.
