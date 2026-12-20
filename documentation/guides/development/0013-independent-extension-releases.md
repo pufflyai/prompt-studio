@@ -17,6 +17,14 @@ the ordinary package/runtime preparation tools. `build:all` defaults to the nati
 each target and fail when they are missing. The API container uses the same seed
 format; its `PSTDIO_EXTENSION_SEED_MANIFEST` points to the four packaged archives.
 
+During SQLite qualification a development checkout can contain starters that
+require extension API 0.7. The development build prepares all four checkout
+sources for the SQLite pilot. For the default 0.6.8 host it also embeds the
+pinned, verified PSX releases of Sessions and Onboarding when their checkout
+sources require 0.7. This build needs registry access. Both sets run offline.
+A build with `PSTDIO_EXPERIMENTAL_SQLITE=1` prepares only the pilot set.
+Stable and nightly releases keep using the shipping host's registry packages.
+
 Code and Planning are normal published extension packs. Their `extensionPack`
 manifest lists are the source for onboarding's work-area selections. Other
 publishers can publish packs with the same public commands. See

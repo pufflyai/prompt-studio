@@ -3,6 +3,8 @@ import type { RegistryRelease } from "./registry";
 
 export interface EmbeddedRegistrySeed {
   registry: string;
+  /** Optional development checkout for the explicitly selected Records host. */
+  records?: EmbeddedRegistrySeed["releases"];
   releases: Record<string, { release: RegistryRelease; source: string; runtime?: string }>;
 }
 declare const PSTDIO_BUILD_EXTENSION_SEED: EmbeddedRegistrySeed | undefined;
@@ -12,8 +14,12 @@ const containerSeed = () =>
     ? (JSON.parse(readFileSync(process.env.PSTDIO_EXTENSION_SEED_MANIFEST, "utf8")) as EmbeddedRegistrySeed)
     : undefined;
 
-export const embeddedRegistrySeed = () =>
-  typeof PSTDIO_BUILD_EXTENSION_SEED === "undefined" ? containerSeed() : PSTDIO_BUILD_EXTENSION_SEED;
+export const embeddedRegistrySeed = () => {
+  const seed = typeof PSTDIO_BUILD_EXTENSION_SEED === "undefined" ? containerSeed() : PSTDIO_BUILD_EXTENSION_SEED;
+  if (seed?.records && process.env.PSTDIO_EXPERIMENTAL_SQLITE === "1")
+    return { registry: seed.registry, releases: seed.records };
+  return seed;
+};
 
 export const embeddedRegistryRelease = (registry: string, id: string) => {
   const seed = embeddedRegistrySeed();
