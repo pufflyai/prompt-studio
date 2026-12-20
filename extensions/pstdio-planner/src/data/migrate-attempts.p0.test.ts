@@ -317,3 +317,29 @@ test("a private override leaves attempt history and obsolete settings to the pub
   expect(await attempts.get("ws")).toBeDefined();
   expect(await legacySettings(storage).get("auto-build")).toEqual({ enabled: true });
 });
+
+test("sync during an attempt query restarts the read without losing a summary", async () => {
+  const storage = plannerStorage();
+  const activity = createMemoryActivity();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Sync" });
+  const attempts = legacyAttempts(storage);
+  await attempts.put("ws", { ticketId: ticket.id, workspaceShorthand: "WS" });
+  const models = storage.records.readModels;
+  const project = models.project.bind(models);
+  let interrupted = false;
+  models.project = async (input) => {
+    if (!interrupted) {
+      interrupted = true;
+      await legacySettings(storage).put("unrelated", { saved: true });
+    }
+    return project(input);
+  };
+  await migrateAttempts(ctx);
+  expect(interrupted).toBe(true);
+  expect(await attempts.get("ws")).toBeUndefined();
+  const page = await activity.query({
+    resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id },
+  });
+  expect(page.items.filter(({ kind }) => kind === "change")).toHaveLength(1);
+});

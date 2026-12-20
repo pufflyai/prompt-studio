@@ -1,4 +1,5 @@
 import type { RecordReadModelBundle, Records } from "@pstdio/sdk/extensions";
+import { readStableTicketPage } from "./read-ticket-page";
 export const legacyCollections = [
   "planner-attempts",
   "planner-attempts-v1-backup",
@@ -29,15 +30,16 @@ export const attemptModel = {
     unowned: { ...page, where: { field: "ticketId", op: "empty" } },
   },
 } as const satisfies RecordReadModelBundle;
-export const attemptPage = async ({ readModels }: Records, after?: string) => {
-  const prepared = await readModels.prepare({ bundle: attemptModel.id });
-  try {
-    const { binding } = prepared;
-    const { selection } = await readModels.select(
-      after === undefined ? { binding, plan: "unowned" } : { binding, plan: "next", args: { after } },
-    );
-    return await readModels.project({ selection, limit: after === undefined ? 100 : 1 });
-  } finally {
-    await prepared.close();
-  }
-};
+export const attemptPage = ({ readModels }: Records, after?: string) =>
+  readStableTicketPage(false, async () => {
+    const prepared = await readModels.prepare({ bundle: attemptModel.id });
+    try {
+      const { binding } = prepared;
+      const { selection } = await readModels.select(
+        after === undefined ? { binding, plan: "unowned" } : { binding, plan: "next", args: { after } },
+      );
+      return await readModels.project({ selection, limit: after === undefined ? 100 : 1 });
+    } finally {
+      await prepared.close();
+    }
+  });
