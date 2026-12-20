@@ -39,8 +39,8 @@ export const sessionReadsFixture = async () => {
   return {
     base,
     publish,
-    async checkpoint(id: string) {
-      const bytes = Buffer.from(JSON.stringify({ version: 1, messages: [{ role: "user", parts: [] }] }));
+    async checkpoint(id: string, content: unknown = { version: 1, messages: [{ role: "user", parts: [] }] }) {
+      const bytes = Buffer.from(JSON.stringify(content));
       const path = join(base.home, `${id}.json`);
       await writeFile(path, bytes);
       return base.state.local.files.insert({

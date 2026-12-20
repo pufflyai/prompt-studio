@@ -79,6 +79,16 @@ export const openSqliteAppHost = async (input: HostInput) => {
       }),
     );
     await publication.start();
+    const { close: stopSessionReads, ...sessionReads } = state.manager.core.historySessionReads({
+      identity,
+      projectWork,
+    });
+    stops.push(stopSessionReads);
+    const { close: stopWorkspaceReads, ...workspaceReads } = state.manager.core.historyWorkspaceReads({
+      identity,
+      projectWork,
+    });
+    stops.push(stopWorkspaceReads);
 
     const sessions = createAppSessions({
       sessionsDBService: state.app.sessionsDBService,
@@ -111,6 +121,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
+      history: { ...sessionReads, ...workspaceReads },
       account,
       sessions,
       close,

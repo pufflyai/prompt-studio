@@ -46,7 +46,7 @@ const read = async (input: SessionSourceInput, prepared: Awaited<ReturnType<Reco
   );
   const parsed = personalSessionSchema.parse(dto.row);
   const session = { ...parsed, usage_json: parsed.usage_json ?? null };
-  if (!input.queue) return { ats, session, queue: null };
+  if (!input.queue) return { ats, session, queue: null, transcript: source.transcript };
   const queueAt = await models.select(
     { binding: prepared.binding, plan: "queueBySessionSource", args: { ...args, sourceDevice: source.deviceId } },
     { signal },

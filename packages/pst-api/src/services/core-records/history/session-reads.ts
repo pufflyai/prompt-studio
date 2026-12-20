@@ -1,4 +1,6 @@
+import { normalizeMessageResults, type SessionMessage, sessionMessageSchema } from "pst-api-contracts";
 import { ReadModelEngine } from "pstdio-records";
+import { sessionLogVersion } from "../../personal-history/log-publication";
 import type { HistorySessionReads } from "../../personal-history/session-reads";
 import { coreModelKindSignature } from "../../records/core-model-declarations";
 import { requestHash } from "../../records/identity";
@@ -9,6 +11,7 @@ import { coreKinds } from "../kinds";
 import { historyOwnerKey } from "./identity";
 import type { HistoryLinkReader } from "./relations-types";
 import { readSessionSource } from "./session-read-source";
+import { readTranscript } from "./transcript";
 import {
   createWorkspaceReadContext,
   sameWorkspacePrincipal,
@@ -16,6 +19,7 @@ import {
 } from "./workspace-read-context";
 import type { HistoryWorkspaceReadOptions } from "./workspace-reads";
 
+type Selection = "session" | "queue" | "messages" | { version: string };
 interface SessionReadInput extends HistoryWorkspaceReadOptions {
   records: RecordsService;
   local: LocalRecordServices;
@@ -27,7 +31,7 @@ interface SessionReadInput extends HistoryWorkspaceReadOptions {
 /** One borrowed-manager owner for point DTOs and read-only previews, without losing either source witness. */
 export const createHistorySessionReads = (input: SessionReadInput) => {
   const context = createWorkspaceReadContext(input);
-  const empty = { session: null, queue: null };
+  const empty = { session: null, queue: null, messages: null };
   const available = (id: string) => {
     const project = input.local.projects.get(id);
     return input.projectWork.canRead(id) && !input.projectWork.blocked(id) && !!project && !project.deleted_at;
@@ -46,10 +50,24 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
     if (input.records.kindSignature(owner, coreKinds) !== coreModelKindSignature)
       throw recordModelError("model_source_changed", "History Core declaration changed");
   };
+  const readMessages = async (
+    selection: Selection,
+    result: Awaited<ReturnType<typeof readSessionSource>>,
+    owner: RecordsOwner,
+    signal: AbortSignal,
+  ) => {
+    if (!result.session || selection === "session" || selection === "queue") return null;
+    if (selection !== "messages" && sessionLogVersion(result.session) !== selection.version) return null;
+    if (!result.transcript) return result.session.session_file_id ? null : [];
+    const bytes = readTranscript(result.transcript, input.records.forAssets(owner), signal);
+    const array = await new Response(bytes).json();
+    signal.throwIfAborted();
+    return sessionMessageSchema.array().parse(array).map(normalizeMessageResults);
+  };
   const lookup = (
     projectId: string,
     id: string,
-    queue: boolean,
+    selection: Selection,
     scope: WorkspaceReadPrincipal,
     upstream: AbortSignal,
   ) =>
@@ -67,7 +85,16 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
         const handle = await input.open(owner);
         context.assertCurrent(scope, signal);
         const models = input.records.forReadModels(owner);
-        const result = await readSessionSource({ ...input, models, projectId, id, queue, scope, signal });
+        const result = await readSessionSource({
+          ...input,
+          models,
+          projectId,
+          id,
+          queue: selection === "queue",
+          scope,
+          signal,
+        });
+        const messages = await readMessages(selection, result, owner, signal);
         const current = await context.principal(signal);
         context.assertCurrent(current, signal);
         if (!sameWorkspacePrincipal(scope, current)) return { ...empty, current: false };
@@ -76,12 +103,12 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
         // Nothing asynchronous or user-owned runs between this complete fence and logical delivery.
         fence(owner, handle, clock, current, signal);
         if (result.session) input.identity.remember("sessions", id, projectId);
-        return { session: result.session, queue: result.queue, current: true };
+        return { session: result.session, queue: result.queue, messages, current: true };
       },
       upstream,
       { cancelOnFreeze: true },
     );
-  const scan = async (id: string, queue: boolean, scope: WorkspaceReadPrincipal, signal: AbortSignal) => {
+  const scan = async (id: string, selection: Selection, scope: WorkspaceReadPrincipal, signal: AbortSignal) => {
     let after: string | undefined;
     for (;;) {
       context.check(signal);
@@ -89,25 +116,33 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
       if (!page.length) return empty;
       for (const candidate of page) {
         if (!available(candidate.id)) continue;
-        const result = await lookup(candidate.id, id, queue, scope, signal);
+        const result = await lookup(candidate.id, id, selection, scope, signal);
         if (!result.current || result.session) return result;
       }
       after = page.at(-1)!.id;
     }
   };
-  const find = async (id: string, projectId: string | undefined, queue: boolean, signal: AbortSignal) => {
+  const find = async (id: string, projectId: string | undefined, selection: Selection, signal: AbortSignal) => {
     const scope = await context.principal(signal);
     context.assertCurrent(scope, signal);
     if (!scope.login) return empty;
-    if (projectId) return available(projectId) ? lookup(projectId, id, queue, scope, signal) : empty;
-    return scan(id, queue, scope, signal);
+    if (projectId) return available(projectId) ? lookup(projectId, id, selection, scope, signal) : empty;
+    return scan(id, selection, scope, signal);
   };
-  const api: HistorySessionReads & { close(): Promise<void> } = {
+  const api: HistorySessionReads & {
+    close(): Promise<void>;
+    messages(id: string, projectId: string): Promise<SessionMessage[] | null>;
+    messagesReady(id: string, projectId: string, version: string): Promise<boolean>;
+  } = {
     close: context.close,
     getSession: (id, projectId, options) =>
-      context.run(options?.signal, async (signal) => (await find(id, projectId, false, signal)).session),
+      context.run(options?.signal, async (signal) => (await find(id, projectId, "session", signal)).session),
     queuedMessages: (id, projectId, options) =>
-      context.run(options?.signal, async (signal) => (await find(id, projectId, true, signal)).queue),
+      context.run(options?.signal, async (signal) => (await find(id, projectId, "queue", signal)).queue),
+    messages: (id, projectId) =>
+      context.run(undefined, async (signal) => (await find(id, projectId, "messages", signal)).messages),
+    messagesReady: (id, projectId, version) =>
+      context.run(undefined, async (signal) => (await find(id, projectId, { version }, signal)).messages !== null),
   };
   return api;
 };

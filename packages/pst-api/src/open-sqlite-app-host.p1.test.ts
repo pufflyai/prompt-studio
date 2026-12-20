@@ -46,6 +46,9 @@ test("SQLite host boots the account, queue, settings and local history with one 
         params_json: {},
       });
       await first.publication.drain();
+      expect(await first.history.getSession(sessionId, "p")).toBeNull();
+      expect(await first.history.messages(sessionId, "p")).toBeNull();
+      expect(await first.history.getWorkspace("other", "p")).toBeNull();
       expect(first.state.local.history.owner("session", sessionId)).toBeNull();
       expect((await first.domain.syncService.getFullState()).sessions).toContainEqual(
         expect.objectContaining({ id: sessionId }),
@@ -54,6 +57,8 @@ test("SQLite host boots the account, queue, settings and local history with one 
       await Promise.all([first.close(), first.close()]);
     }
     expect(first.identity.signal.aborted).toBe(true);
+    await expect(first.history.messages(sessionId, "p")).rejects.toThrow("closed");
+    await expect(first.history.getWorkspace("other", "p")).rejects.toThrow("closed");
     const second = await openSqliteAppHost(options(home));
     try {
       expect(second.deviceId).toBe(deviceId);
