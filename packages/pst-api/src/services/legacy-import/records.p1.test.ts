@@ -274,14 +274,12 @@ test("relay verification never authorizes only the understood part of the clone"
     const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
     const source = await createDb({ path: join(home, "pstdio.db") });
     try {
-      await source.pglite.exec(
-        "INSERT INTO skills(id,project_id,name,created_at,updated_at) VALUES ('skill','p','existing',now(),now())",
-      );
+      await source.pglite.exec("INSERT INTO recovery_points(project_id,hours,captured_at) VALUES ('p',1,now())");
     } finally {
       await source.close();
     }
     await stageSqliteRecords(input);
-    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("skills");
+    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("recovery_points");
     const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
     try {
       expect(store.meta().legacy?.state).toBeUndefined();

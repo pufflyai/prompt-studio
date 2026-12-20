@@ -21,6 +21,7 @@ import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
+import { legacySkillGroups, legacySkillPages } from "./sqlite-upgrade-skills";
 import { legacyTransfers } from "./sqlite-upgrade-transfers";
 
 type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
@@ -79,6 +80,9 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   numberProjects: () => legacyNumberProjects(tx),
   prefixes: (projectId: string) => legacyPrefixes(tx, projectId),
   numbers: (projectId: string, rows: LegacyRecordRow[]) => legacyNumbers(tx, projectId, rows),
+  skillGroups: () => legacySkillGroups(tx),
+  skillPages: (projectId: string) => legacySkillPages(tx, projectId),
+  skillDigest: inventory.tables.filter((t) => t.name === "skills" || t.name === "files"),
   boardDigest: inventory.tables.find((t) => t.name === "board_views"),
   boards: () => legacyBoards(tx),
   viewPages: (board: Parameters<typeof legacyViewPages>[1]) => legacyViewPages(tx, board),

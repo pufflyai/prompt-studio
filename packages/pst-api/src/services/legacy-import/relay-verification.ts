@@ -7,6 +7,7 @@ import { coreKinds } from "../core-records/kinds";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { segment } from "../records/space-file";
+import { localKinds } from "./local-items";
 import type { RecordPlan } from "./record-stage";
 
 export const openPreferenceStage = (home: string, projectId: string, file: string) => {
@@ -68,7 +69,7 @@ export const relayVerification = () => {
   return {
     accept(group: { projectId: string; sync: string }, plan: RecordPlan | undefined, legacy: Meta["legacy"]) {
       if (group.sync !== "team" || !plan?.relay || !legacy) throw new Error("Unverified legacy relay space");
-      const expected = ["core/preference", ...new Set(plan.boards.map((b) => b.fullKind))];
+      const expected = localKinds(plan);
       if (!isDeepStrictEqual(legacy.localOnlyKinds, expected))
         throw new Error("Invalid local-only conversion metadata");
       projects.set(group.projectId, legacy);

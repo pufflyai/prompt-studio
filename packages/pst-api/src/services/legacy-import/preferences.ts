@@ -15,7 +15,7 @@ import { historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
-import type { Boards } from "./boards";
+
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
 import { openPreferenceStage, relayVerification, verifyStagingState } from "./relay-verification";
 
@@ -56,10 +56,10 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   const rows = legacy?.rows ?? 0;
   const pending = legacy?.pending ?? 0;
   const metadata = legacy?.metadata ?? legacy?.versions ?? 0;
-  const views = legacy?.views ?? 0;
+  const localItems = legacy?.localItems ?? legacy?.views ?? 0;
   const transfers = store.stagedAssetKeys();
   if (transfers.length !== (legacy?.transfers ?? 0)) throw new Error("Invalid staged transfer checkpoint");
-  if (!plan && (views || rows || pending || metadata || transfers.length || legacy?.owners))
+  if (!plan && (localItems || rows || pending || metadata || transfers.length || legacy?.owners))
     throw new Error("Cannot replace staged records with a preference-only import");
   verifyStagingState(legacy, signature, verifyRelay);
   if (
@@ -76,10 +76,10 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
     rows < 0 ||
     store.pending().length !== pending ||
     store.count("core/migration") + store.count("core/project") + store.count("core/resource-prefix") !== metadata ||
-    typeof views !== "number" ||
-    !Number.isSafeInteger(views) ||
-    views < 0 ||
-    store.storedCount() !== copied + rows + Number(metadata) + views ||
+    typeof localItems !== "number" ||
+    !Number.isSafeInteger(localItems) ||
+    localItems < 0 ||
+    store.storedCount() !== copied + rows + Number(metadata) + localItems ||
     store.count("core/preference") !== copied
   )
     throw new Error("Invalid staged preference checkpoint");
@@ -200,12 +200,18 @@ const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOw
   return { spaces, privateFile: state.privateFile };
 };
 
-const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, boards: Boards) => {
+const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, enabled: boolean) => {
+  const skillCounts = new Map<string, number>();
+  if (!enabled) return { boards: [], skillCounts };
+  const boards = await legacy.boards();
+  const skills = await legacy.skillGroups();
+  for (const row of skills) skillCounts.set(row.projectId, row.count);
   const team = new Set(groups.filter((g) => g.sync === "team").map((g) => g.projectId));
-  for (const { projectId } of [...legacy.owners, ...boards, ...(await legacy.numberProjects())]) {
+  for (const { projectId } of [...legacy.owners, ...boards, ...skills, ...(await legacy.numberProjects())]) {
     if (!team.has(projectId)) groups.push({ projectId, sync: "team", count: 0 });
     team.add(projectId);
   }
+  return { boards, skillCounts };
 };
 
 const stageSpaces = async (
@@ -225,14 +231,20 @@ const stageSpaces = async (
     async (target, source, legacy) => {
       if (verification) await legacy.checkRelayCoverage();
       const groups = await source.groups();
-      const boards = recordInput ? await legacy.boards() : [];
-      if (recordInput) await includeProjects(groups, legacy, boards);
+      const { boards, skillCounts } = await includeProjects(groups, legacy, !!recordInput);
       const manifest = rememberGroups(target, groups, input.privateOwner);
       for (const group of manifest.spaces.values()) {
         const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
         const plan =
           recordInput && group.sync === "team"
-            ? await recordPlan(target, legacy, recordInput, group.projectId, boards)
+            ? await recordPlan(
+                target,
+                legacy,
+                recordInput,
+                group.projectId,
+                boards,
+                skillCounts.get(group.projectId) ?? 0,
+              )
             : undefined;
         const staged = await stageGroup(
           target,

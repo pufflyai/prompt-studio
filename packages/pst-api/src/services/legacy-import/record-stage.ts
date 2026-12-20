@@ -10,7 +10,8 @@ import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
-import { type Boards, boardPlan, stageBoards } from "./boards";
+import { type Boards, boardPlan } from "./boards";
+import { localKinds, stageLocalItems } from "./local-items";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { numberPages, numberTargets } from "./numbers";
 import { pendingAllocation, verifyPendingFloors } from "./pending-numbers";
@@ -72,6 +73,7 @@ export const recordPlan = async (
   input: RecordInput,
   projectId: string,
   groups: Boards,
+  skillCount: number,
 ) => {
   if (!input.deviceId) throw new Error("Missing import device ID");
   const installed = new Set(
@@ -105,7 +107,9 @@ export const recordPlan = async (
     declarations,
   );
   const signature = requestHash([
-    7,
+    8,
+    skillCount,
+    skillCount ? source.skillDigest : null,
     source.numberDigest ?? null,
     boards,
     boards.length ? (source.boardDigest ?? null) : null,
@@ -123,6 +127,7 @@ export const recordPlan = async (
     : undefined;
   return {
     targets,
+    skillCount,
     source,
     projectId,
     storageRoot,
@@ -202,7 +207,7 @@ async function* convertedPages(
   owners: Map<number, RecordOwner>,
   queue: ReturnType<typeof pendingIndex>,
 ) {
-  const reserved = new Set(plan.boards.map((b) => b.fullKind));
+  const reserved = new Set(localKinds(plan));
   const verifyAssets = legacyAssetVerifier(plan.storageRoot, plan.projectId);
   for await (const page of plan.source.pages(plan.projectId, "extensions")) {
     const puts = [];
@@ -210,7 +215,7 @@ async function* convertedPages(
       const owner = owners.get(row.ownerId)!;
       await verifyAssets(owner.extensionId, row);
       const record = await importRecord(owner, row, queue, !!plan.relay);
-      if (reserved.has(record.kind)) throw new Error("Legacy record uses the saved-view kind");
+      if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
       plan.targets?.index(owner, record);
       puts.push({ record, deleted: record.vdeleted });
     }
@@ -246,7 +251,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   }
   if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
-  await stageBoards(store, plan.source, plan.boards);
+  await stageLocalItems(store, plan);
   stagePending(store, relay ? saves : []);
   return { live, tombstones, pending: relay ? saves.length : 0 };
 };
