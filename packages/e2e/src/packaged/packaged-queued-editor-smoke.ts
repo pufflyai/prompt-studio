@@ -48,10 +48,14 @@ export const expectPackagedQueuedEditorCancellation = async (
     const topRadius = await queue.evaluate((element) => getComputedStyle(element).borderTopRightRadius);
     await grip.focus();
     await grip.press("Space");
-    await expect(page.locator("[data-queued-follow-up-id][data-drag-source=true]")).toHaveCount(1);
+    const dragging = page.locator("[data-queued-follow-up-id][data-drag-source=true]");
+    await expect(dragging).toHaveCount(1);
     await expect(page.locator("[data-queue-send-now]")).toHaveCount(acceptsLiveInput ? 1 : 0);
     if (!acceptsLiveInput) await expect(queue).toHaveCSS("border-top-right-radius", topRadius);
+    // dnd-kit defers its keyboard listener until the next task after pickup.
+    await grip.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     await grip.press("Escape");
+    await expect(dragging).toHaveCount(0);
     const remove = page.getByRole("button", { name: "Remove queued follow-up", exact: true }).first();
     await page.getByRole("button", { name: "Edit queued message: First", exact: true }).hover({ timeout: 5000 });
     expect(
