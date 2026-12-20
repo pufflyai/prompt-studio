@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries } from "../../db/schemas.pg";
 import { combinePending } from "./combine-pending";
@@ -49,6 +49,14 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
       .where(eq(session_queue_entries.session_id, sessionId))
       .limit(1);
     return entries.length > 0;
+  };
+  const hasAttachment = async (fileId: string) => {
+    const matches = await db
+      .select({ position: session_queue_entries.queue_position })
+      .from(session_queue_entries)
+      .where(sql`${session_queue_entries.attachments_json} @> ${JSON.stringify([{ file_id: fileId }])}::jsonb`)
+      .limit(1);
+    return matches.length > 0;
   };
   const get = async (queuePosition: number) => {
     const [entry] = await db
@@ -222,6 +230,7 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     setDispatchSenderBoundary: (position: number, afterTurn: number, runStartedAt: string) =>
       setDispatchSenderBoundary(db, position, afterTurn, runStartedAt),
     hasEntries,
+    hasAttachment,
     get,
     movePending: (input: Parameters<typeof movePending>[1]) => movePending(db, input),
     ...createSteeringDeliveryOperations(db),

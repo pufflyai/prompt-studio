@@ -23,6 +23,7 @@ test("fork preserves history and settings while follow-ups use a separate native
   ];
   const native = new Map([["original", structuredClone(fullHistory)]]);
   const resumed: string[] = [];
+  const forkRoots: (string | undefined)[] = [];
   let starts = 0;
   const harness = createTestHarnessRecord("fork", {
     provider: {
@@ -31,6 +32,7 @@ test("fork preserves history and settings while follow-ups use a separate native
         throw new Error("Forking must not run the model");
       },
       fork: (_ctx, input) => {
+        forkRoots.push(input.cwd);
         expect(input.messageId).toBe(input.agentSessionId === "original" ? "answer" : "fork-answer");
         const source = native.get(input.agentSessionId!)!;
         const nativeId = input.agentSessionId === "original" ? "forked" : "forked-again";
@@ -73,6 +75,7 @@ test("fork preserves history and settings while follow-ups use a separate native
     const source = (await response.json()) as { id: string; workspaceId: string };
     await handle.deps.sessionService.update(source.id, {
       agent_session_id: "original",
+      cwd: null,
       last_selected_model: "chosen-model",
       params_json: { effort: "high" },
     });
@@ -81,6 +84,9 @@ test("fork preserves history and settings while follow-ups use a separate native
       method: "POST",
     });
     expect(forkResponse.status).toBe(201);
+    const workspace = await handle.deps.workspaceService.get(source.workspaceId);
+    expect(workspace?.root_path).toBeTruthy();
+    expect(forkRoots).toEqual([workspace!.root_path!]);
     const fork = (await forkResponse.json()) as { id: string; sessionFileId: string };
     expect(fork).toMatchObject({
       title: "Explore (fork)",
