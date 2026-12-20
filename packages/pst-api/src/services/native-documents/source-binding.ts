@@ -15,6 +15,7 @@ import { WorkspaceTargetUnavailableError } from "../../features/extensions/comma
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { legacyStorage } from "../../features/legacy-storage";
 import { ProjectFolderMissingError } from "../../features/projects/project-folder-missing";
+import { resolveArtifactField } from "./../records-native/artifact-source";
 import { resolveBlobField } from "./../records-native/blob-source";
 import { resolveRecordField } from "../records-native/source";
 import { fileRecordId } from "../shared-files/file-tree";
@@ -100,6 +101,8 @@ export const resolveNativeSource = async (
   observation?: { content: string; versions: Record<string, string> },
 ) => {
   const address = await resolveNativeDeclaration(deps, owner, source);
+  if (deps.extensionApiMode?.storage === "records" && source.kind === "artifact" && address.recordId)
+    return resolveArtifactField(deps, owner, source, address.recordId, address.documentKey, observation?.content);
   if (deps.extensionApiMode?.storage === "records" && source.kind === "blob")
     return resolveBlobField(deps, owner, address.documentKey, source.id, observation?.content);
   if (deps.extensionApiMode?.storage === "records" && address.recordId && "field" in address && address.field)

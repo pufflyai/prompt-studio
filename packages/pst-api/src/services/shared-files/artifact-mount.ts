@@ -62,6 +62,9 @@ const matchesImport = async (key: string, paths: string[], unchanged: (path: str
     () => false,
   ));
 
+const readUtf8 = async (source: Promise<Blob | ReadableStream<Uint8Array>>) =>
+  new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await new Response(await source).arrayBuffer());
+
 const mountBackend = (
   deps: FileDeps,
   owner: { workbenchId: string; extensionId: string },
@@ -76,7 +79,10 @@ const mountBackend = (
     return {
       backend: undefined,
       projection: recordFileProjection(recordProjections, scope, root, signal),
-      open: () => openRecordArtifacts(recordsService, scope),
+      open: () =>
+        openRecordArtifacts(recordsService, scope, async (asset) =>
+          new Response(await deps.assetTransferService.read(owner, asset, signal)).arrayBuffer(),
+        ),
     };
   }
   const backend = legacyStorage(deps);
@@ -148,9 +154,7 @@ export const createSharedArtifactMount = (
     const entry = (await pointTree(storage, target)).live.get(target);
     return entry?.node.kind === "file" ? { record: entry.record, node: entry.node } : undefined;
   };
-  // A point read can reuse its projection when both the journal and local bytes still match.
-  // Recheck ancestors and the real-path boundary each time; remote edits and deletes fall back
-  // to reconciliation, as do external filesystem edits and cold reads.
+  // Reuse a projection only after checking ancestor revisions, path boundaries and local bytes.
   const unchanged = async (path: string, source: "read" | "watch" = "read") => {
     await assertBoundary(posix.relative(prefix, path));
     const paths = [...tree.ancestors(path), path];
@@ -231,6 +235,7 @@ export const createSharedArtifactMount = (
     run(async (storage) => {
       const entry = await pointFile(storage, fullPath(path));
       if (!entry?.record.asset) throw missing(path);
+      if (entry.record.document) return new Blob([entry.record.document.text]);
       const key = nativeTextAssetKey(entry.record);
       if (backend && key) return new Blob([await backend.openNativeTextDocument({ owner, fileId: key }).read()]);
       return assets.read(owner, entry.record.asset, input.signal);
@@ -242,10 +247,7 @@ export const createSharedArtifactMount = (
           fullPath(path) === prefix || (await pointTree(storage, fullPath(path))).live.has(fullPath(path)),
         fullPath(path),
       ),
-    readText: async (path) =>
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-        await new Response(await read(path)).arrayBuffer(),
-      ),
+    readText: (path) => readUtf8(read(path)),
     readBytes: async (path) => new Uint8Array(await new Response(await read(path)).arrayBuffer()),
     writeText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), false),
     updateText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), true),
@@ -292,7 +294,9 @@ export const createSharedArtifactMount = (
         )
           return;
         const entry = await pointFile(await openArtifactStorage(mountStorage, target), target);
-        return entry && { path: name, size: entry.record.asset?.byteLength, updatedAt: entry.node.updatedAt };
+        if (!entry) return;
+        const size = entry.record.document?.byteLength ?? entry.record.asset?.byteLength;
+        return { path: name, size, updatedAt: entry.node.updatedAt };
       });
     },
     refresh: () => run(async () => {}),
