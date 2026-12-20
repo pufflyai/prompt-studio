@@ -1,7 +1,7 @@
 import { type AssetOwner, type AssetReference, assetOwnerSchema } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { createAssetBytesStorage } from "pst-storage";
-import type { createProjectWork } from "../project-work";
+import { createProjectWork } from "../project-work";
 import type { RecordsService } from "../records/types";
 import type { AssetStagingSource, RecordAssetTransfers } from "./asset-types";
 
@@ -19,17 +19,33 @@ export const createRecordAssetTransferService = (input: {
       signal,
     });
   };
+  const assetWork = createProjectWork();
   const run = async <T>(
     owner: AssetOwner,
     signal: AbortSignal | undefined,
-    action: (transfers: RecordAssetTransfers, active?: AbortSignal) => Promise<T>,
-  ) =>
-    input.projectWork
-      ? input.projectWork.run(owner.workbenchId, (active) => action(port(owner, active), active), signal, {
-          cancelOnFreeze: true,
-        })
-      : action(port(owner, signal), signal);
+    action: (transfers: RecordAssetTransfers, active: AbortSignal) => Promise<T>,
+  ) => {
+    const start = (active: AbortSignal) => action(port(owner, active), active);
+    const options = { cancelOnFreeze: true };
+    return assetWork.run(
+      owner.workbenchId,
+      (active) =>
+        input.projectWork ? input.projectWork.run(owner.workbenchId, start, active, options) : start(active),
+      signal,
+      options,
+    );
+  };
   return {
+    async withProjectRemoval<Result>(id: string, remove: () => Promise<Result>) {
+      assetWork.assertAvailable(id);
+      assetWork.freeze(id);
+      try {
+        await assetWork.drain(id);
+        return await remove();
+      } finally {
+        assetWork.release(id);
+      }
+    },
     removeProjectBytes: createAssetBytesStorage(input.storageRoot).removeProject,
     begin: (owner: AssetOwner, id: string, expected: AssetReference, signal?: AbortSignal) =>
       run(owner, signal, (transfers, active) => transfers.begin(id, expected, active)),
@@ -42,7 +58,8 @@ export const createRecordAssetTransferService = (input: {
       }),
     complete: (owner: AssetOwner, id: string, signal?: AbortSignal) =>
       run(owner, signal, (transfers, active) => transfers.complete(id, active)),
-    cancel: async (owner: AssetOwner, id: string) => (await port(owner).cancel(id)) ?? null,
+    cancel: (owner: AssetOwner, id: string) =>
+      run(owner, undefined, async (transfers) => (await transfers.cancel(id)) ?? null),
     receive: (
       owner: AssetOwner,
       id: string,
@@ -50,8 +67,13 @@ export const createRecordAssetTransferService = (input: {
       open: Parameters<RecordAssetTransfers["receive"]>[2],
       signal?: AbortSignal,
     ) => run(owner, signal, (transfers, active) => transfers.receive(id, expected, open, active)),
-    stage: (owner: AssetOwner, id: string, source: AssetStagingSource, signal?: AbortSignal) =>
-      run(owner, signal, (transfers, active) => transfers.stage(id, source, active)),
+    stage: (
+      owner: AssetOwner,
+      id: string,
+      source: AssetStagingSource,
+      signal?: AbortSignal,
+      assertWritable?: () => Promise<void>,
+    ) => run(owner, signal, (transfers, active) => transfers.stage(id, source, active, assertWritable)),
     read: (owner: AssetOwner, asset: AssetReference, signal?: AbortSignal) =>
       run(owner, signal, (transfers, active) => transfers.read(asset, active)),
     verifyComplete: (owner: AssetOwner, assets: AssetReference[], signal?: AbortSignal) =>

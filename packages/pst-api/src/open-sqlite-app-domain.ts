@@ -3,7 +3,9 @@ import { ensureStorageRoot } from "pst-storage";
 import type { AppLifecycle } from "./app-contracts";
 import { createAppLocalDomainServices } from "./app-local-domain-services";
 import { createAppRecordsBindings } from "./app-records-bindings";
+import type { RouteDeps } from "./features/deps";
 import { createRecordsBoardSync } from "./features/views/records-board-sync";
+import { createRecordAssetTransferService } from "./services/record-storage/asset-service";
 import { createSqliteSyncService } from "./services/sqlite-sync-service";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
@@ -48,6 +50,10 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     const domain = {
       ...local,
       ...createAppRecordsBindings(state.manager),
+      assetTransferService: {
+        ...createRecordAssetTransferService({ records, storageRoot, projectWork: local.projectService.work }),
+        ...state.manager.extensionAssets,
+      } satisfies RouteDeps["assetTransferService"],
       extensionFileService: state.extensionFiles(local.fileService, input.beforeFileWrite),
       scheduleCursors: state.local.schedules,
       recordsRecovery: state.manager.recovery,

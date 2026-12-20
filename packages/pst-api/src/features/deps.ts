@@ -82,7 +82,8 @@ export interface RouteDeps {
   invocationAuthority: ReturnType<typeof import("./invocation-authority/authority").createInvocationAuthority>;
   accountService: ReturnType<typeof createNativeAccount>;
   personalHistoryService: ReturnType<typeof createPersonalHistoryService>;
-  assetTransferService: ReturnType<typeof createAssetTransferService>;
+  assetTransferService: Omit<ReturnType<typeof createAssetTransferService>, "collect"> &
+    Partial<Pick<ReturnType<typeof createAssetTransferService>, "collect">>;
   environmentService: ReturnType<typeof createEnvironmentDBService>;
   storagePositions: ExtensionStoragePositionsApi;
   boardViewsService: ReturnType<typeof createBoardViewsDBService>;

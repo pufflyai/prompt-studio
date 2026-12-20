@@ -16,7 +16,12 @@ export interface RecordAssetTransfers {
     open: (offset: number, signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>,
     signal?: AbortSignal,
   ): Promise<AssetReference>;
-  stage(id: string, source: AssetStagingSource, signal?: AbortSignal): Promise<AssetReference>;
+  stage(
+    id: string,
+    source: AssetStagingSource,
+    signal?: AbortSignal,
+    assertWritable?: () => Promise<void>,
+  ): Promise<AssetReference>;
   read(asset: AssetReference, signal?: AbortSignal): Promise<ReadableStream<Uint8Array>>;
   verifyComplete(assets: AssetReference[], signal?: AbortSignal): Promise<void>;
 }

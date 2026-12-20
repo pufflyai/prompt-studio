@@ -164,7 +164,7 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
       );
     },
     receive: (id, asset, open, signal) => run(id, (active) => receive(id, asset, open, active), signal),
-    stage: (id, source, signal) =>
+    stage: (id, source, signal, assertWritable) =>
       run(
         id,
         async (active) => {
@@ -173,6 +173,8 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
             byteLength: source.size,
             mediaType: source.type || "application/octet-stream",
           });
+          await assertWritable?.();
+          active.throwIfAborted();
           return receive(id, expected, async (offset) => source.slice(offset).stream(), active);
         },
         signal,

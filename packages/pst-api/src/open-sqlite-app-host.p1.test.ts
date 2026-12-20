@@ -110,3 +110,53 @@ WHEN NEW.key='settings_created_at' BEGIN SELECT RAISE(ABORT,'settings unavailabl
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("host transfer admission rechecks installation after hashing, drains on removal and reopens after a failed removal", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-host-assets-"));
+  try {
+    const host = await openSqliteAppHost(options(home));
+    try {
+      await host.domain.projectService.create({ id: "p", name: "Local" });
+      const assets = host.domain.assetTransferService;
+      const owner = { workbenchId: "p", extensionId: "example.upload" };
+      const bytes = new Blob(["do not stage"]);
+      await expect(
+        assets.stage(owner, "stale", bytes, undefined, async () => {
+          throw new Error("installation changed");
+        }),
+      ).rejects.toThrow("installation changed");
+      expect(await assets.get(owner, "stale")).toBeNull();
+      const started = Promise.withResolvers<void>();
+      const cancelled = Promise.withResolvers<void>();
+      const stalled = assets
+        .stage(owner, "blocked", {
+          size: 7,
+          type: "text/plain",
+          stream: () =>
+            new ReadableStream<Uint8Array<ArrayBuffer>>({
+              pull: () => {
+                started.resolve();
+              },
+              cancel: () => cancelled.resolve(),
+            }),
+          slice: () => bytes,
+        })
+        .catch((error: unknown) => error);
+      await started.promise;
+      await expect(
+        assets.withProjectRemoval("p", async () => {
+          await cancelled.promise;
+          expect(await stalled).toBeInstanceOf(Error);
+          await expect(assets.get(owner, "blocked")).rejects.toThrow("removing");
+          throw new Error("removal interrupted");
+        }),
+      ).rejects.toThrow("removal interrupted");
+      const reference = await assets.stage(owner, "blocked", bytes);
+      expect(await new Response(await assets.read(owner, reference)).text()).toBe("do not stage");
+    } finally {
+      await host.close();
+    }
+  } finally {
+    rmSync(home, { force: true, recursive: true });
+  }
+});
