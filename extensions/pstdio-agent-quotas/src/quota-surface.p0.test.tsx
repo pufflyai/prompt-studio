@@ -95,12 +95,13 @@ test("without readings the graph toggle stays hidden even for enabled harnesses"
   const empty: ProviderQuotas[] = [
     { ...providers[0]!, limits: [] },
     { ...providers[1]!, status: "unsupported", limits: [], message: "Unsupported" },
-    { ...providers[2]!, status: "unavailable", message: "Not signed in" },
+    { ...providers[2]!, status: "unavailable", message: "Replace the saved API key." },
   ];
   for (const dashboard of [false, true]) {
     const markup = renderPopover(providers[0], dashboard, { providers: empty });
     expect(markup).not.toContain("aria-pressed");
     expect(markup.match(/No quota data available\./g)).toHaveLength(3);
+    expect(markup).toContain(">Replace the saved API key.</p>");
     expect(markup).not.toContain("quota history");
     expect(renderPopover(undefined, dashboard, { providers: [] })).not.toContain("aria-pressed");
     expect(renderPopover(undefined, dashboard, {})).not.toContain("aria-pressed");

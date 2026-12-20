@@ -85,7 +85,7 @@ const providers: ProviderQuotas[] = [
     status: "unavailable",
     checkedAt,
     limits: [],
-    message: "No account quota is available.",
+    message: "Check the installation and sign-in.",
   },
 ];
 
@@ -138,6 +138,7 @@ export const Dashboard: CanvasFrame<PreviewProps> = {
 
 export const Unavailable: CanvasFrame<PreviewProps> = {
   name: "No quota readings",
-  description: "All enabled harnesses stay listed with the same empty message and no dashboard control.",
+  description:
+    "Every harness keeps its name and empty label. Sign-in guidance stays visible. There is no dashboard control.",
   args: { state: "unavailable" },
 };

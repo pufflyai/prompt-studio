@@ -81,6 +81,7 @@ const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; 
   const { provider, dashboard, now } = props;
   const t = useT();
   const nameId = useId();
+  const available = hasReadings(provider);
   return (
     <Stack
       as="li"
@@ -93,33 +94,36 @@ const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; 
       borderRadius={dashboard ? "xs" : undefined}
       borderColor="border.subtle"
     >
-      <HStack gap="xs">
-        <QuotaIcon name={provider.icon ?? "terminal"} />
-        <Text minW="0" truncate id={nameId} textStyle="paragraph/M/medium">
-          {provider.label}
-        </Text>
-      </HStack>
-      <Stack
-        gap="md"
-        minW="0"
-        display={dashboard ? "grid" : "flex"}
-        gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
-      >
-        {hasReadings(provider) ? (
-          provider.limits.map((limit) => (
-            <Limit key={limit.id} limit={limit} provider={provider} detailed={dashboard} now={now} />
-          ))
-        ) : (
-          <Text
-            textStyle="paragraph/S/regular"
-            color="fg.muted"
-            title={provider.message}
-            aria-description={provider.message}
-          >
+      <HStack gap="xs" justify="space-between" flexWrap="wrap">
+        <HStack gap="xs" minW="0">
+          <QuotaIcon name={provider.icon ?? "terminal"} />
+          <Text minW="0" truncate id={nameId} textStyle="paragraph/M/medium">
+            {provider.label}
+          </Text>
+        </HStack>
+        {!available && (
+          <Text textStyle="label/XS" color="fg.muted">
             {t("details.noData", "No quota data available.")}
           </Text>
         )}
-      </Stack>
+      </HStack>
+      {available && (
+        <Stack
+          gap="md"
+          minW="0"
+          display={dashboard ? "grid" : "flex"}
+          gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
+        >
+          {provider.limits.map((limit) => (
+            <Limit key={limit.id} limit={limit} provider={provider} detailed={dashboard} now={now} />
+          ))}
+        </Stack>
+      )}
+      {!available && provider.message && (
+        <Text textStyle="paragraph/S/regular" color="fg.muted">
+          {provider.message}
+        </Text>
+      )}
     </Stack>
   );
 };
