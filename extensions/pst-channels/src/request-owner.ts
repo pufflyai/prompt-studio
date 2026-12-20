@@ -1,4 +1,5 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { channelPage } from "./channel-model";
 import { type Inbound, maxPending, pendingInbound, readInbound } from "./inbound-store";
 
 /**
@@ -23,21 +24,17 @@ export const requestOwner = async (storage: ExtensionStorageApi, event: Inbound,
 export const ownerOf = async (
   storage: ExtensionStorageApi,
   requestId: string,
-  scope: { conversationId?: string; sessionId?: string; before?: Pick<Inbound, "id" | "createdAt"> },
+  scope: { sessionId: string; before?: never } | { conversationId: string; before: Pick<Inbound, "id" | "createdAt"> },
 ) => {
-  const { records } = await storage.records.query({
-    index: "slack-inbox",
-    where: {
-      all: [
-        { field: "requestId", op: "eq", value: requestId },
-        ...(scope.conversationId ? [{ field: "conversationId", op: "eq" as const, value: scope.conversationId }] : []),
-        ...(scope.sessionId ? [{ field: "sessionId", op: "eq" as const, value: scope.sessionId }] : []),
-        ...(scope.before ? [{ field: "createdAt", op: "lte" as const, value: scope.before.createdAt }] : []),
-      ],
-    },
-    fields: ["id"],
-    limit: maxPending,
-  });
+  const { rows: records } =
+    "sessionId" in scope
+      ? await channelPage(storage, "sessionOwner", { requestId, sessionId: scope.sessionId }, maxPending)
+      : await channelPage(
+          storage,
+          "priorOwner",
+          { requestId, conversationId: scope.conversationId, createdAt: scope.before.createdAt },
+          maxPending,
+        );
   const owners: Awaited<ReturnType<typeof readInbound>>[] = [];
   for (const { fields } of records) {
     if (typeof fields.id !== "string" || fields.id === scope.before?.id) continue;
@@ -51,7 +48,7 @@ export const ownerOf = async (
 /** Let the host compare the request under its steering lock, including when a local turn took over. */
 export async function steering(storage: ExtensionStorageApi, event: Inbound) {
   const page = await pendingInbound(storage, maxPending, event.conversationId);
-  for (const { fields } of page.records) {
+  for (const { fields } of page.rows) {
     if (typeof fields.id !== "string" || fields.id === event.id) continue;
     const { value } = await readInbound(storage, fields.id);
     if (value?.status === "submitted" && value.generation === event.generation && value.requestId && !value.joinedId)

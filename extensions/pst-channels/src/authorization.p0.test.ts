@@ -1,22 +1,14 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
+import { channelsStorage } from "./channels-storage.fixture";
 import { channelCommands } from "./commands";
 import { dispatchDelivery } from "./delivery";
-import {
-  acceptInbound,
-  inboundId,
-  inboxIndexes,
-  readBinding,
-  readInbound,
-  writeBinding,
-  writeInbound,
-} from "./inbound-store";
+import { acceptInbound, inboundId, readBinding, readInbound, writeBinding, writeInbound } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { status } from "./setup-status";
 import {
-  channelIndexes,
   deliveryJournal,
   listDeliveries,
   readConnection,
@@ -38,7 +30,7 @@ const subject = {
 const encoded = { version: 1 as const, projectId: "project-a", deviceId: "device-a", subject };
 const owner = { ...encoded, subject: { kind: "human" as const, principalId: "owner-a" } };
 const setup = async () => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = channelsStorage();
   const { record } = await readConnection(storage);
   await writeConnection(storage, record, {
     schema: 1,
@@ -66,7 +58,7 @@ test("a saved destination accepts verified tasks without a grant and scopes deli
   const { storage, admit } = await setup();
   const receipts = await Promise.all([admit(), admit()]);
   expect(receipts[0]).toEqual(receipts[1]);
-  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  expect((await listDeliveries(storage)).rows).toHaveLength(1);
   await expect(admit({ text: "different payload" })).rejects.toThrow("delivery key");
   const other = { ...encoded, subject: { ...subject, requestId: "other" } };
   expect((await admit({}, other)).id).not.toBe(receipts[0].id);
@@ -175,10 +167,10 @@ test("an idle worker backs off and wakes at once when a delivery is queued", asy
   const { value: connection } = await readConnection(storage);
   if (!connection) throw new Error("Missing test connection");
   const controller = new AbortController();
-  const query = storage.records.query.bind(storage.records);
+  const query = storage.records.readModels.select.bind(storage.records.readModels);
   let passes = 0;
-  storage.records.query = async (input) => {
-    if (JSON.stringify(input.where).includes('"queued"')) passes++;
+  storage.records.readModels.select = async (input) => {
+    if (input.plan === "queued") passes++;
     return query(input);
   };
   const ctx = makeCommandContext({
@@ -226,9 +218,9 @@ test("the owning worker keeps running when a delivered status fails to save, and
   const pending = await admit();
   const { value: connection } = await readConnection(storage);
   if (!connection) throw new Error("Missing test connection");
-  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  const commit = storage.records.commit.bind(storage.records);
   let failSave = true;
-  storage.records.commitIfCurrent = async (input) => {
+  storage.records.commit = async (input) => {
     const delivered = input.edits.some(
       (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
     );
@@ -275,7 +267,7 @@ test("the owning worker keeps running when a delivered status fails to save, and
 });
 
 test("one pass recovers every interrupted delivery of the worker, past the first page", async () => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = channelsStorage();
   const journal = deliveryJournal(storage);
   const ids = Array.from({ length: 51 }, (_, index) => `delivery-${index}`);
   for (const [index, id] of ids.entries()) {
@@ -390,7 +382,6 @@ const source = {
 test("Supervisor alerts follow the only matching source or default, and fence queued posts after changes", async () => {
   const { storage, commands, ctx, automated, human, input, changeRevision, changeProfile, setEnabled } =
     await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   const send = () => commands.post.run(automated, input);
@@ -425,7 +416,7 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   const result = await send();
   expect(result.status).toBe("queued");
   await send();
-  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  expect((await listDeliveries(storage)).rows).toHaveLength(1);
   const queued = (await deliveryJournal(storage).read(result.id))!;
   expect(queued.target.channelId).toBe("C123");
   expect(await commands.postAllowed(ctx, queued)).toBe(true);
@@ -480,7 +471,6 @@ const supervisorReply = {
 
 test("unmentioned answers to a manual Supervisor post require its confirmed root and current source", async () => {
   const { commands, automated, storage } = await alertFixture(false);
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   await writeBinding(storage, source);
@@ -505,7 +495,6 @@ test("unmentioned answers to a manual Supervisor post require its confirmed root
 
 test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
   const { ctx, commands, automated, input, storage } = await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   await writeBinding(storage, source);
@@ -514,7 +503,7 @@ test("only a confirmed alert from the same Supervisor source links replies to it
     throw new Error("temporarily unavailable");
   };
   await expect(commands.post.run(automated, input)).rejects.toThrow();
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  expect((await listDeliveries(storage)).rows).toHaveLength(0);
   automated.commands.execute = lookup;
   const result = await commands.post.run(automated, input);
   const queued = await deliveryJournal(storage).read(result.id);
@@ -610,7 +599,7 @@ test("the short send form retries the same message once per caller", async () =>
     channelCommands.send.run(caller(requestId), { channel: "daily", message: "test" });
 
   expect(await send()).toEqual(await send());
-  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  expect((await listDeliveries(storage)).rows).toHaveLength(1);
 });
 
 test("explicit Slack names resolve separately from aliases, including names with underscores", async () => {
@@ -651,7 +640,7 @@ test("explicit Slack names resolve separately from aliases, including names with
   const query = storage.records.query.bind(storage.records);
   storage.records.query = async (input) => {
     const snapshot = await query(input);
-    if (input.index === "destinations") await name("reassigned");
+    if (input.kind === "destinations") await name("reassigned");
     return snapshot;
   };
   await expect(send("#team_updates")).rejects.toMatchObject({ code: "access_denied" });
@@ -708,7 +697,6 @@ test("an older task-created alias cannot receive project messages until the owne
 
 test("a saved alias works only while approved for the source and still pointing at the same audience", async () => {
   const { storage, ctx, commands, automated } = await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   await writeBinding(storage, { ...source, postTargets: ["leadership"] });
@@ -736,7 +724,6 @@ test("a saved alias works only while approved for the source and still pointing 
 
 test("a failed Activity hook retries from the saved Slack post after restart without requeueing", async () => {
   const { storage, automated, commands } = await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   await writeBinding(storage, source);
@@ -775,12 +762,11 @@ test("a failed Activity hook retries from the saved Slack post after restart wit
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
   expect(attempts[0]).toMatchObject({ postId: queued.id });
-  expect((await listDeliveries(storage)).records).toHaveLength(2);
+  expect((await listDeliveries(storage)).rows).toHaveLength(2);
 });
 
 test("allowed replies to a direct send start Supervisor with the update on a legacy source", async () => {
   const { storage, ctx } = await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   const current = { ...connection.value!, inboundAppId: "A123" };
   await writeConnection(storage, connection.record, current);
@@ -901,7 +887,7 @@ test("Supervisor destinations reject direct task notifications across aliases bu
       denied,
     );
   }
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  expect((await listDeliveries(storage)).rows).toHaveLength(0);
   expect((await channelCommands.ownerTestDestination.run(human, {})).status).toBe("queued");
 });
 
@@ -961,12 +947,11 @@ test("a Supervisor reservation during a message file read prevents queueing the 
     code: "access_denied",
     message: expect.stringContaining("Supervisor"),
   });
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  expect((await listDeliveries(storage)).rows).toHaveLength(0);
 });
 
 test("losing the gateway before authorization leaves an explicit send queued", async () => {
   const { storage, admit } = await setup();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const pending = await admit();
   const connection = (await readConnection(storage)).value!;
   const controller = new AbortController();
@@ -988,7 +973,6 @@ test("losing the gateway before authorization leaves an explicit send queued", a
 
 test("a disabled second provider cannot take the only matching routine alert", async () => {
   const { storage, commands, automated, input } = await alertFixture();
-  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   const active = { ...connection.value!, inboundAppId: "A123" };
   await writeConnection(storage, connection.record, active);

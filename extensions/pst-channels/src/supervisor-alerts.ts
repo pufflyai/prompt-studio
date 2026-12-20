@@ -5,6 +5,7 @@ import {
   type ExtensionStorageApi,
 } from "@pstdio/sdk/extensions";
 import { lookupSupervisor } from "./agent-target";
+import { channelPage } from "./channel-model";
 import type { Delivery } from "./delivery";
 import { type Binding, readBinding } from "./inbound-store";
 import { discoverProvider, installed, providerOf } from "./providers";
@@ -22,6 +23,11 @@ function matchingSource(source: Binding | undefined, connection: Connection, age
   );
 }
 
+const supervisorPage = (storage: ExtensionStorageApi, agentId?: string, cursor?: string) =>
+  agentId
+    ? channelPage(storage, "supervisor", { agentId }, 50, cursor)
+    : channelPage(storage, "supervisors", {}, 50, cursor);
+
 // Never broadcast. If multiple sources match, only the saved default breaks the tie.
 async function selectedSource(storage: ExtensionStorageApi, connection: Connection, agentId?: string) {
   if (!connection.inboundAppId) return;
@@ -29,14 +35,8 @@ async function selectedSource(storage: ExtensionStorageApi, connection: Connecti
   let selected: { source: Binding; revision: string } | "ambiguous" | undefined;
   let cursor: string | undefined;
   do {
-    const page = await storage.records.query({
-      index: "slack-bindings",
-      where: agentId ? { field: "agentId", op: "eq", value: agentId } : { field: "agentId", op: "exists" },
-      fields: ["channelId"],
-      limit: 50,
-      cursor,
-    });
-    for (const { fields } of page.records) {
+    const page = await supervisorPage(storage, agentId, cursor);
+    for (const { fields } of page.rows) {
       if (typeof fields.channelId !== "string") continue;
       const { value: source, record } = await readBinding(storage, fields.channelId);
       if (!matchingSource(source, connection, agentId)) continue;
@@ -44,7 +44,7 @@ async function selectedSource(storage: ExtensionStorageApi, connection: Connecti
       if (preferred?.teamId === source.teamId && preferred.channelId === source.channelId) return route;
       selected = selected ? "ambiguous" : route;
     }
-    cursor = page.cursor ?? undefined;
+    cursor = page.after ?? undefined;
   } while (cursor);
   return selected;
 }

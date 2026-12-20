@@ -1,16 +1,17 @@
 import { expect, jest, test } from "bun:test";
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { AutomationRun } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { channelsStorage } from "./channels-storage.fixture";
 import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import type { Delivery } from "./delivery";
 
-import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
+import { readBinding, writeBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import {
   type Connection,
-  channelIndexes,
   deliveryJournal,
   readConnection,
   readDestination,
@@ -42,7 +43,7 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
 });
 
 const setup = async (value?: Connection, previousRun = automationRun("terminal", "succeeded")) => {
-  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  const storage = channelsStorage();
   if (value) await writeConnection(storage, (await readConnection(storage)).record, value);
   const local = value ?? baseConnection;
   const runs: string[] = [];
@@ -633,9 +634,9 @@ test("unreadable setup records leave the connection status and disconnect contro
     { ...baseConnection, health: "verified", inboundAppId: "A123" },
     automationRun("terminal", "running"),
   );
-  const read = storage.records.read.bind(storage.records);
-  const failed = storage.records.id("destination/default");
-  storage.records.read = async (id) => {
+  const read = storage.records.get.bind(storage.records);
+  const failed = projectRecordId(storage.records.projectId, "destination/default");
+  storage.records.get = async (id) => {
     if (id === failed) throw new Error("storage unavailable");
     return read(id);
   };
@@ -734,9 +735,9 @@ test("the supervisor keeps its gateway lease during slow work only while it owns
   });
   const blocked = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
-  const query = storage.records.query.bind(storage.records);
-  storage.records.query = async (input) => {
-    if (input.index === "deliveries") {
+  const query = storage.records.readModels.select.bind(storage.records.readModels);
+  storage.records.readModels.select = async (input) => {
+    if (input.plan === "interrupted") {
       blocked.resolve();
       await resume.promise;
     }

@@ -1,15 +1,17 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { projectRecordId } from "@pstdio/sdk/data";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { inboundCommands } from "./bindings";
+import { channelsStorage } from "./channels-storage.fixture";
 import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
-import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
+import { allowsInbound, readBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
-import { channelIndexes, readConnection, readDestination, save, writeConnection, writeDestination } from "./store";
+import { readConnection, readDestination, save, writeConnection, writeDestination } from "./store";
 import { removeSource, saveSource, sourceInput, targetOptions } from "./target-options";
 
 const setup = async (connectionDevice: string | null = "device") => {
-  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  const storage = channelsStorage();
   const base = makeCommandContext({ storage, params: {} });
   const connection = {
     schema: 1 as const,
@@ -189,7 +191,7 @@ test("stopping Slack as a source is committed cannot leave a binding or destinat
   });
   const commit = storage.records.commit.bind(storage.records);
   storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => edit.recordId === storage.records.id("binding/C456"))) {
+    if (group.edits.some((edit) => edit.id === projectRecordId(storage.records.projectId, "binding/C456"))) {
       const { record, value } = await readConnection(storage);
       await writeConnection(storage, record, { ...value!, desired: false });
     }
@@ -225,8 +227,8 @@ test("one Slack connection has independent sources with one target each, includi
     defaultReplies: "bound",
     supervisorAlerts: "off",
   });
-  const destinations = await storage.records.query({ index: "destinations", limit: 10 });
-  expect(destinations.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456"]);
+  const destinations = await storage.records.query({ kind: "destinations", limit: 10 });
+  expect(destinations.rows.map((r) => r.value.channelId).sort()).toEqual(["C123", "C456"]);
   const a = (await readBinding(storage, "C123")).value;
   const b = (await readBinding(storage, "C456")).value;
   expect(a?.harness).toEqual(harness);
@@ -256,8 +258,8 @@ test("one Slack connection has independent sources with one target each, includi
   await saveSource.run(ctx, { ...(await action(ctx, "edit-source", "C456")), allow: "U777" });
   expect((await readBinding(storage, "C456")).value?.mentionsOnly).toBe(true);
   expect((await readDestination(storage, "slack-c456")).value).toEqual(changed.value);
-  const audiences = await storage.records.query({ index: "destinations", limit: 10 });
-  expect(audiences.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456", "C789"]);
+  const audiences = await storage.records.query({ kind: "destinations", limit: 10 });
+  expect(audiences.rows.map((r) => r.value.channelId).sort()).toEqual(["C123", "C456", "C789"]);
   const secondSource = (await readBinding(storage, "C456")).value;
   expect(secondSource?.senderIds).toEqual(["U777"]);
   const remove = await action(ctx, "remove-source", "C123");

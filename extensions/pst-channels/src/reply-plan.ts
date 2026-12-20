@@ -1,6 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { readAgentRequest } from "./agent-target";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
+import { channelSlot } from "./channel-records";
 import {
   type Delivery,
   type DeliveryAuthorization,
@@ -71,7 +72,7 @@ export const planMayBeVisible = (plan: Delivery) => {
 };
 
 // The message the plan came from, so a later transcript without request metadata still finds it.
-const planMessage = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-message/${id}`);
+const planMessage = (ctx: CommandContext, id: string) => channelSlot(ctx.storage, `reply-plan-message/${id}`);
 
 // Posts the agent's opening explanation while its request is still running. Every write rechecks
 // the binding and that the same request is still active, so a finished request never gets a late plan.
@@ -97,7 +98,7 @@ export const sendEarlyPlan = async (
   const id = planStepIds(event, receipt.requestId).plan;
   let plan = await deliveryJournal(ctx.storage).read(id);
   if (!plan) {
-    const skipped = await ctx.storage.records.read(planSkipped(ctx, id));
+    const skipped = await planSkipped(ctx, id);
     if (schemaValue(skipped)) return;
     const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
     // The conversation lists prompts waiting in the queue after its history. They have not started yet.
@@ -112,7 +113,7 @@ export const sendEarlyPlan = async (
     const opener = openingMessage(receipt.requestId, started, receipt.assistantMessageIds);
     if (opener)
       // The opening can grow after it settled. Only the text posted here counts as the plan.
-      await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
+      await save(ctx.storage, await planMessage(ctx, id), {
         schema: 1,
         messageId: opener.id,
         length: text.length,
@@ -302,9 +303,7 @@ const openingShape = async (
   receipt: SessionSubmissionReceipt,
   messages: ConversationMessages,
 ) => {
-  const saved = schemaValue<{ schema: 1; messageId: string; length?: number }>(
-    await ctx.storage.records.read(planMessage(ctx, planId)),
-  );
+  const saved = schemaValue<{ schema: 1; messageId: string; length?: number }>(await planMessage(ctx, planId));
   const opener =
     messages.find((message) => message.id === saved?.messageId) ??
     openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
@@ -347,7 +346,7 @@ async function beforeAnswer(
     if (opening) {
       plan = await replyDelivery(ctx, event, planId, limitOpening(opening));
     } else if (await waitingForPosts(ctx, event)) {
-      const skipped = await ctx.storage.records.read(planSkipped(ctx, planId));
+      const skipped = await planSkipped(ctx, planId);
       if (!schemaValue(skipped)) await save(ctx.storage, skipped, { schema: 1 });
     }
   }

@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { type ChannelSlot, channelSlot } from "./channel-records";
 import type { Inbound } from "./inbound-store";
 import { save, schemaValue, stageDeliveryPayload } from "./store";
 
@@ -9,15 +10,15 @@ const digestOf = (value: string) => Bun.CryptoHasher.hash("sha256", value, "hex"
 
 // The answer a Supervisor request ends with, decided once so every retry sends the same text. The
 // text lives in file storage. The request's final status removes the record and its file.
-const decisionId = (storage: Storage, event: Pick<Inbound, "conversationId">, requestId: string) =>
-  storage.records.id(`reply-answer/${digestOf(JSON.stringify([event.conversationId, requestId]))}`);
+const decisionSlot = (storage: Storage, event: Pick<Inbound, "conversationId">, requestId: string) =>
+  channelSlot(storage, `reply-answer/${digestOf(JSON.stringify([event.conversationId, requestId]))}`);
 
 /**
  * The decided answer: its text, an empty text when the request ended without one, or undefined
  * before a decision.
  */
 export const readAnswerDecision = async (storage: Storage, event: Inbound, requestId: string) => {
-  const record = await storage.records.read(decisionId(storage, event, requestId));
+  const record = await decisionSlot(storage, event, requestId);
   const value = schemaValue<Decision>(record);
   if (!value) return { record, decided: undefined };
   if (!value.digest) return { record, decided: { answer: "", diagnostic: value.diagnostic } };
@@ -30,7 +31,7 @@ export const readAnswerDecision = async (storage: Storage, event: Inbound, reque
 /** Saves the decision unless one exists. False when another attempt decided first. */
 export const saveAnswerDecision = async (
   storage: Storage,
-  record: Awaited<ReturnType<Storage["records"]["read"]>>,
+  record: ChannelSlot,
   answer: string,
   diagnostic?: string,
 ) => {
@@ -42,7 +43,7 @@ export const saveAnswerDecision = async (
 /** The edit that removes the decision once the request has its final status. */
 export const forgetAnswerDecision = async (storage: Storage, event: Inbound) => {
   if (!event.requestId) return [];
-  const record = await storage.records.read(decisionId(storage, event, event.requestId));
-  if (!record.exists || record.deleted) return [];
-  return [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true as const, asset: null }];
+  const record = await decisionSlot(storage, event, event.requestId);
+  if (!record.row) return [];
+  return [{ slot: record, remove: true as const }];
 };

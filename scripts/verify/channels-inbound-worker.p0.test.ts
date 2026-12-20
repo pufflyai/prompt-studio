@@ -3,20 +3,20 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { gatewayStream } from "channel-slack/src/gateway-protocol";
 import { gatewayReactions, receiveReactions } from "channel-slack/src/gateway-reactions";
 import { gatewayStatus, receiveStatus } from "channel-slack/src/gateway-status";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "channel-slack/src/gateway-transport";
 import type { SlackMessage } from "channel-slack/src/slack-ingress";
 import { openSlackOutbound } from "channel-slack/src/slack-outbound";
+import { channelsStorage } from "channels/src/channels-storage.fixture";
 import { channelCommands } from "channels/src/commands";
 import { type DeliveryTransport, resolveDelivery } from "channels/src/delivery";
 import {
   acceptInbound,
   type Binding,
   inboundId,
-  inboxIndexes,
   readInbound,
   writeBinding,
   writeInbound,
@@ -27,14 +27,7 @@ import { recoverReaction } from "channels/src/reaction-recovery";
 import { planOpening } from "channels/src/reply-plan";
 import { planEarlierReplySegments, planReplySegments } from "channels/src/reply-segments";
 import { requestOwner } from "channels/src/request-owner";
-import {
-  type Connection,
-  channelIndexes,
-  deliveryJournal,
-  listDeliveries,
-  readConnection,
-  writeConnection,
-} from "channels/src/store";
+import { type Connection, deliveryJournal, listDeliveries, readConnection, writeConnection } from "channels/src/store";
 import { replyDelivery } from "channels/src/task-reply";
 
 const binding: Binding = {
@@ -85,7 +78,7 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
   const submitted: SessionSubmissionInput[] = [];
   const completed = new Map<string, SessionSubmissionReceipt>();
   const posts: Parameters<DeliveryTransport["post"]>[0][] = [];
-  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const defaults = makeCommandContext({ storage, params: {} });
   const conversation: Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>> = {
@@ -137,7 +130,7 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
           async submit(input) {
             await beforeAdmission?.(input);
             const guard = input.precondition;
-            if (guard && (await storage.records.read(guard.recordId)).revision !== guard.revision)
+            if (guard && !storage.checkSubmission(guard))
               throw refused("The saved state changed before session admission.");
             submitted.push(input);
             const sessionId = input.target.kind === "existing" ? input.target.sessionId : `session-${submitted.length}`;
@@ -383,7 +376,7 @@ test.each([
   await drain();
   await drain();
   expect(submitted).toHaveLength(1);
-  const { records } = await listDeliveries(storage);
+  const { rows: records } = await listDeliveries(storage);
   expect(records).toHaveLength(1);
   const { id, revision } = records[0]!.fields;
   await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "confirm", messageId });
@@ -421,7 +414,7 @@ test.each([
   await drain();
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
   messages.length = 0;
-  const { records } = await listDeliveries(storage);
+  const { rows: records } = await listDeliveries(storage);
   expect(records).toHaveLength(1);
   const { id, revision } = records[0]!.fields;
   await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "confirm", messageId });
@@ -1136,12 +1129,14 @@ test("a stalled acknowledgement cannot hold the audience receipt or admission", 
     );
   await acceptInbound(storage, root);
   await drain();
-  const commit = storage.records.commitIfCurrent.bind(storage.records);
-  storage.records.commitIfCurrent = async (input) => {
+  const commit = storage.records.commit.bind(storage.records);
+  storage.records.commit = async (input) => {
     if (
       input.edits.some(
         (edit) =>
-          edit.recordId === storage.records.id(`ingress/${inboundId(root)}`) &&
+          edit.kind === "inbox" &&
+          "replace" in edit &&
+          edit.replace.id === inboundId(root) &&
           (edit.replace as { status?: string })?.status === "submitting",
       )
     )
@@ -1273,7 +1268,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   const answer = () => channelCommands.reply.run(caller("request-1"), { message: "\uFEFFJust this reply" });
   expect(await answer()).toMatchObject({ status: "pending" });
   await answer();
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  expect((await listDeliveries(storage)).rows).toHaveLength(0);
   if (result === "disabled") {
     await writeBinding(storage, { ...binding, enabled: false });
     await drain();
@@ -1281,7 +1276,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
     expect(item.value?.status).toBe("skipped");
     expect(item.record.asset).toBeFalsy();
     expect(reactions).toEqual(["add", "remove"]);
-    expect((await listDeliveries(storage)).records).toHaveLength(0);
+    expect((await listDeliveries(storage)).rows).toHaveLength(0);
     expect(posts).toHaveLength(0);
     return;
   }
@@ -1319,11 +1314,11 @@ test.each(["recover", "shutdown"])("reaction recovery handles a transient inbox 
   await drain();
   await drain();
   const controller = new AbortController();
-  const read = storage.records.read.bind(storage.records);
+  const read = storage.records.get.bind(storage.records);
   let attempts = 0;
   let warnings = 0;
   const removed: string[] = [];
-  storage.records.read = async (id) => {
+  storage.records.get = async (id) => {
     if (++attempts === 1) throw new Error("temporary inbox read failure");
     return read(id);
   };
@@ -1403,10 +1398,10 @@ for (const mode of ["ordinary", "multipart", "stream"] as const) {
     };
     if (mode === "stream") transport.stream = send;
     else transport.post = send;
-    const commit = storage.records.commitIfCurrent.bind(storage.records);
-    storage.records.commitIfCurrent = async (input) => {
+    const commit = storage.records.commit.bind(storage.records);
+    storage.records.commit = async (input) => {
       if (calls.includes("post")) {
-        storage.records.commitIfCurrent = commit;
+        storage.records.commit = commit;
         calls.push("receipt");
         if (!retryable) throw new Error("temporary receipt failure");
       }
@@ -1561,7 +1556,7 @@ test.each([
   for (let pass = 0; pass < 5; pass++) await drain();
   if (outcome === "uncertain") {
     expect((await readInbound(storage, inboundId(mention))).value?.status).toBe("submitted");
-    const { records } = await listDeliveries(storage);
+    const { rows: records } = await listDeliveries(storage);
     const { id, revision } = records.find(({ fields }) => fields.status === "uncertain")!.fields;
     await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "abandon" });
     for (let pass = 0; pass < 5; pass++) await drain();

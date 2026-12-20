@@ -1,14 +1,15 @@
 import { expect, test } from "bun:test";
 import type { AutomationRun, InvocationSubject } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { retireBinding } from "./binding-retirement";
 import { inboundCommands } from "./bindings";
+import { channelsStorage } from "./channels-storage.fixture";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
-import { channelIndexes, readConnection, readDestination, writeConnection } from "./store";
+import { readConnection, readDestination, writeConnection } from "./store";
 
 test("an owner can save a Supervisor source directly and only the Channels job can finish its retirement", async () => {
   const commandId = "pstdio.channels.command.prepare-binding-approval";
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = channelsStorage();
   const deviceId = "local-device";
   const projectId = "project";
   await writeConnection(storage, (await readConnection(storage)).record, {

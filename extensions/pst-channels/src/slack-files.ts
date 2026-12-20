@@ -1,5 +1,6 @@
 import { sessionAttachmentMimeTypesByExtension as attachmentTypes } from "@pstdio/sdk/api";
-import type { CommandContext, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { type ChannelSlot, type ChannelWrite, channelSlot, commitChannels } from "./channel-records";
 import { type DeliveryTransport, maxSlackFileBytes, type SlackFileResult, type SlackTarget } from "./delivery";
 import { type Inbound, type InboundFile, readInbound, writeInbound } from "./inbound-store";
 import { save, schemaValue } from "./store";
@@ -144,9 +145,9 @@ const maxOutcomeWrites = 3;
 // Saves one file outcome. A thrown write may still have committed, so the record decides.
 // A failed or conflicting write is retried against the current request at once, so an
 // upload rarely depends on this worker's memory.
-const recordOutcome = async (ctx: CommandContext, observed: StorageRecord, current: Inbound, next: InboundFile) => {
+const recordOutcome = async (ctx: CommandContext, observed: ChannelSlot, current: Inbound, next: InboundFile) => {
   const key = unrecordedKey(ctx.projectId, current.id, next.slackFileId);
-  let latest: { record: StorageRecord; value: Inbound | undefined } = { record: observed, value: current };
+  let latest: { record: ChannelSlot; value: Inbound | undefined } = { record: observed, value: current };
   for (let attempt = 0; attempt < maxOutcomeWrites && latest.value; attempt++) {
     const { fileRetry: _retry, ...request } = latest.value;
     const attachments = [...(latest.value.attachments ?? []), next];
@@ -174,7 +175,7 @@ const recordOutcome = async (ctx: CommandContext, observed: StorageRecord, curre
 // Waits as long as Slack asks, then gives up on the file so the rest of the request can proceed.
 const recordWait = async (
   ctx: CommandContext,
-  observed: StorageRecord,
+  observed: ChannelSlot,
   current: Inbound,
   slackFileId: string,
   pending: Wait,
@@ -193,7 +194,7 @@ const recordWait = async (
 // Prepares and saves the outcome for one file. False leaves the request for a later pass.
 const prepareNext = async (
   ctx: CommandContext,
-  record: StorageRecord,
+  record: ChannelSlot,
   current: Inbound,
   ref: NonNullable<Inbound["files"]>[number],
   index: number,
@@ -247,7 +248,7 @@ export const prepareSlackFiles = async (
 
 type CleanupQueue = { schema: 1; files: { fileId: string; attempts: number; retryAt?: number }[] };
 const readCleanup = async (storage: ExtensionStorageApi) => {
-  const record = await storage.records.read(storage.records.id("slack-file-cleanup"));
+  const record = await channelSlot(storage, "slack-file-cleanup");
   return { record, files: schemaValue<CleanupQueue>(record)?.files ?? [] };
 };
 const queued = (files: CleanupQueue["files"], fileIds: string[]): CleanupQueue => ({
@@ -268,43 +269,26 @@ export const unsubmittedFiles = (event: Inbound) =>
  */
 export const saveWithCleanup = async (
   storage: ExtensionStorageApi,
-  observed: StorageRecord,
+  observed: ChannelSlot,
   next: Inbound,
   fileIds: string[],
   clearReply = false,
   // Other records removed in the same commit.
-  removals: { recordId: string; expectedRevision: string; deleted: true; asset: null }[] = [],
+  removals: ChannelWrite[] = [],
 ) => {
   const request = {
-    recordId: observed.recordId,
-    expectedRevision: observed.revision,
+    slot: observed,
     replace: next,
     ...(clearReply ? { asset: null } : {}),
   };
   if (!fileIds.length && !removals.length) return save(storage, observed, next, clearReply ? null : undefined);
-  if (!fileIds.length) return commitEdits(storage, [request, ...removals]);
-  let cleanup = await readCleanup(storage);
-  if (!cleanup.record.exists) {
-    await save(storage, cleanup.record, { schema: 1, files: [] });
-    cleanup = await readCleanup(storage);
-  }
-  return commitEdits(storage, [
+  if (!fileIds.length) return commitChannels(storage, [request, ...removals]);
+  const cleanup = await readCleanup(storage);
+  return commitChannels(storage, [
     request,
-    {
-      recordId: cleanup.record.recordId,
-      expectedRevision: cleanup.record.revision,
-      replace: queued(cleanup.files, fileIds),
-    },
+    { slot: cleanup.record, replace: queued(cleanup.files, fileIds) },
     ...removals,
   ]);
-};
-
-const commitEdits = async (
-  storage: ExtensionStorageApi,
-  edits: Parameters<ExtensionStorageApi["records"]["commitIfCurrent"]>[0]["edits"],
-) => {
-  const outcome = await storage.records.commitIfCurrent({ operationId: storage.ids.create(), edits });
-  return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
 // Deletes an upload, or queues it when the host cannot. False when neither worked.

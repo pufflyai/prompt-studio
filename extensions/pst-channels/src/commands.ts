@@ -144,8 +144,8 @@ const destinations = defineCommand({
   cli: { path: ["destinations", "list"] },
   params: { cursor: params.text({ label: l10n("destinations.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
-    const { records, cursor: nextCursor } = await listDestinations(ctx.storage, cursor);
-    return { items: records.map(({ fields, revision }) => ({ ...fields, revision })), nextCursor };
+    const { rows: items, next: nextCursor } = await listDestinations(ctx.storage, cursor);
+    return { items, nextCursor };
   },
 });
 
@@ -219,8 +219,8 @@ const deliveries = defineCommand({
   cli: { path: ["deliveries", "list"] },
   params: { cursor: params.text({ label: l10n("deliveries.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
-    const { records, cursor: nextCursor } = await listDeliveries(ctx.storage, cursor);
-    return { items: records.map(({ fields }) => fields), nextCursor };
+    const { rows: records, after } = await listDeliveries(ctx.storage, cursor);
+    return { items: records.map(({ fields }) => fields), nextCursor: after ?? null };
   },
 });
 
