@@ -9,6 +9,7 @@ import { serviceAddress } from "pst-sync/relay";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
 import { deviceAutomationsOwnerId } from "../core-records/automations";
+import type { createPromotedFileStage } from "../record-storage/promoted-files";
 import { operationId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
@@ -89,6 +90,7 @@ export const recordPlan = async (
   projectId: string,
   groups: Boards,
   skillCount: number,
+  promoted: ReturnType<typeof createPromotedFileStage>,
 ) => {
   if (!input.deviceId) throw new Error("Missing import device ID");
   const installed = new Set(
@@ -160,6 +162,7 @@ export const recordPlan = async (
       : undefined;
   stageDeviceLinks(target.home, projectId, signature, links?.deviceLinks);
   return {
+    promoteFile: promoted.plan(storageRoot, projectId),
     documents,
     links,
     targets,
@@ -277,6 +280,8 @@ async function* convertedPages(
       fields += row.native?.fields.length ?? 0;
       await verifyAssets(owner.extensionId, row);
       const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, store, plan.links);
+      if (!record.vdeleted && row.recordId.startsWith('["blob-file",'))
+        await plan.promoteFile(canonicalExtensionId(owner.extensionId), row.recordId, record.val);
       if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
       if (!plan.links) plan.targets?.index(owner, record);
       puts.push({ record, deleted: row.deleted });

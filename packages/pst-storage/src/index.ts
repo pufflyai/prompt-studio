@@ -1,3 +1,4 @@
+export { adoptExtensionAsset } from "./services/adopt-extension-asset";
 export { AssetIntegrityError, createAssetBytesStorage } from "./services/asset-bytes";
 export { removeOwnedDirectory } from "./services/asset-directories";
 export { importFileRanges } from "./services/asset-ranges";

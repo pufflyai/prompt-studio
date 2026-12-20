@@ -8,6 +8,7 @@ import { emptyRecord, flatten, recordBytes, type Store, storageLimits } from "ps
 import { z } from "zod";
 import { historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";
+import { createPromotedFileStage } from "../record-storage/promoted-files";
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
 import { type HistoryPlan, privatePlans, stagePrivateHistory } from "./private-history";
@@ -297,6 +298,7 @@ const stageSpaces = async (
     undefined,
     async (target, source, legacy) => {
       if (verification) await legacy.checkRelayCoverage();
+      const promoted = recordInput && createPromotedFileStage(target.db, legacy.owners);
       const groups = await source.groups();
       const { boards, skillCounts } = await includeProjects(groups, legacy, target, !!recordInput);
       const histories = await stageDevice(target, legacy, recordInput);
@@ -305,7 +307,7 @@ const stageSpaces = async (
       let projections = 0;
       for (const { group, file } of tasks) {
         const plan =
-          recordInput && group.sync === "team"
+          recordInput && promoted && group.sync === "team"
             ? await recordPlan(
                 target,
                 legacy,
@@ -313,6 +315,7 @@ const stageSpaces = async (
                 group.projectId,
                 boards,
                 skillCounts.get(group.projectId) ?? 0,
+                promoted,
               )
             : undefined;
         const staged = await stageGroup(
@@ -342,7 +345,10 @@ const stageSpaces = async (
           records.pending += staged.records.pending;
         }
       }
-      if (recordInput) verifyProjectionCount(legacy, projections);
+      if (promoted) {
+        verifyProjectionCount(legacy, projections);
+        promoted.seal();
+      }
     },
     verification?.finish,
   );

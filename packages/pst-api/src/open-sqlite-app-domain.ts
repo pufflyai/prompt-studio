@@ -6,6 +6,7 @@ import { createAppRecordsBindings } from "./app-records-bindings";
 import type { RouteDeps } from "./features/deps";
 import { createRecordsBoardSync } from "./features/views/records-board-sync";
 import { createRecordAssetTransferService } from "./services/record-storage/asset-service";
+import { recoverPromotedFiles } from "./services/record-storage/promoted-files";
 import { createSqliteSyncService } from "./services/sqlite-sync-service";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
@@ -44,6 +45,7 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     stops.push(state.close);
     await state.app.recover();
     const { records } = state.manager;
+    await recoverPromotedFiles(db, records, storageRoot);
     const boards = createRecordsBoardSync({ records, eventBus, projectIds: state.app.syncState.projectIds });
     stops.push(boards.close);
     const local = createAppLocalDomainServices({
