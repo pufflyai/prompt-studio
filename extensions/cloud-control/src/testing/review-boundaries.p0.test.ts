@@ -1,11 +1,13 @@
 import { expect, spyOn, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { PocketCoderError } from "./connection";
 import { cleanupEnvironmentCommand, recoverEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { runDeadline } from "./run-deadline";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { saveTimedOutRun } from "./run-timeout";
 import { checkRun, type RunRecord } from "./runs";
 
@@ -27,12 +29,19 @@ test.each([
 ])("a cleanup intent cannot stop the workspace before its timeout outcome is durable (%s)", async (stage) => {
   const store = createRunStorage();
   const run = record();
-  await store.set("run:run", run);
+  await seedRun(store, "run:run", run);
   await claimEnvironment(store, "env", "run");
   const parent = new AbortController();
-  const commit = store.records.commitIfCurrent;
-  store.records.commitIfCurrent = async (group) => {
-    if (group.edits.some((edit) => edit.set?.[stage === "checkpoint" ? "/pendingResult" : "/summary"])) {
+  const commit = store.records.commit;
+  store.records.commit = async (group) => {
+    if (
+      group.edits.some(
+        (edit) =>
+          edit.kind === "runs" &&
+          "replace" in edit &&
+          edit.replace[stage === "checkpoint" ? "pendingResult" : "summary"],
+      )
+    ) {
       parent.abort(new Error("Host restarted before timeout checkpoint"));
       throw parent.signal.reason;
     }
@@ -56,7 +65,7 @@ test.each([
     saveLog: async () => "unused",
   };
   await expect(saveTimedOutRun(deps, run, summary, false, true, parent.signal)).rejects.toThrow("Host restarted");
-  expect((await store.get<RunRecord>("run:run"))?.summary).toBeUndefined();
+  expect((await runSlot(store, "run")).run?.summary).toBeUndefined();
   let stops = 0;
   const queued: string[] = [];
   const request: ExtensionConnectionsApi["request"] = async <T>(
@@ -99,29 +108,30 @@ test.each([
   await cleanupEnvironmentCommand.run(ctx, { environmentId: "env", runId: "run", stop: true });
   expect(stops).toBe(0);
   expect(await activeRun(store, "env")).toBe("run");
-  expect(await store.collection("environment-cleanups").get("run:env")).toBeDefined();
-  store.records.commitIfCurrent = commit;
+  expect(await workQueue(store, "environment-cleanups").lookup("run:env")).toBeDefined();
+  store.records.commit = commit;
   await expect(saveTimedOutRun(deps, run, summary, false, true)).resolves.toEqual(summary);
   await cleanupEnvironmentCommand.run(ctx, { environmentId: "env", runId: "run", stop: true });
   expect(stops).toBe(1);
-  expect((await store.get<RunRecord>("run:run"))?.summary).toEqual(summary);
+  expect((await runSlot(store, "run")).run?.summary).toEqual(summary);
   expect(await activeRun(store, "env")).toBeNull();
 });
 
 test("crossing the deadline during saved-record reload gets a fresh final receipt", async () => {
   const store = createRunStorage();
   const run = { ...record(), startedAt: new Date(Date.now() - 1_860_000 + 150).toISOString() };
-  await store.set("run:run", run);
+  await seedRun(store, "run:run", run);
   await claimEnvironment(store, "env", "run");
-  const get = store.get;
+  const get = store.records.get;
+  const address = (await runSlot(store, "run")).id;
   let reads = 0;
   let delayed = false;
-  store.get = async <T>(key: string) => {
-    if (key === "run:run" && reads === 1 && !delayed) {
+  store.records.get = async (key) => {
+    if (key === address && reads === 1 && !delayed) {
       delayed = true;
       await Bun.sleep(Math.max(0, runDeadline(run) - Date.now()) + 5);
     }
-    return get<T>(key);
+    return get(key);
   };
   const result = await checkRun(
     {
@@ -145,12 +155,12 @@ test("crossing the deadline during saved-record reload gets a fresh final receip
   );
   expect(result).toMatchObject({ status: "passed", durationMs: 17 });
   expect(reads).toBe(3); // Two receipt reads plus the normal post-result workspace stop.
-  expect(await store.collection("environment-cleanups").get("run:env")).toBeUndefined();
+  expect(await workQueue(store, "environment-cleanups").lookup("run:env")).toBeUndefined();
 });
 
 test("legacy claims for ended owned workspaces are reconciled and released without another stop", async () => {
   const store = createRunStorage();
-  await store.collection("environment-claims").put("env", { runId: "run", until: Date.now() - 1 });
+  await seedWork(store, "environment-claims", "env", { runId: "run", until: Date.now() - 1 });
   const queued: Parameters<import("@pstdio/sdk/extensions").ExtensionAutomationApi["enqueue"]>[0][] = [];
   let stops = 0;
   const request: ExtensionConnectionsApi["request"] = async <T>(
@@ -203,7 +213,7 @@ test("legacy claims for ended owned workspaces are reconciled and released witho
 test("a deadline crossed after the receipt helper returns cannot authorize a timeout", async () => {
   const store = createRunStorage();
   const run = record();
-  await store.set("run:run", run);
+  await seedRun(store, "run:run", run);
   await claimEnvironment(store, "env", "run");
   const deadline = runDeadline(run);
   let returned = false;
@@ -234,7 +244,7 @@ test("a deadline crossed after the receipt helper returns cannot authorize a tim
   try {
     expect(await checkRun(deps, run)).toBeNull();
     expect(reads).toBe(1);
-    expect((await store.get<RunRecord>("run:run"))?.summary).toBeUndefined();
+    expect((await runSlot(store, "run")).run?.summary).toBeUndefined();
     clock.mockReturnValue(deadline + 2);
     expect(await checkRun(deps, run)).toMatchObject({ status: "passed", durationMs: 17 });
     expect(reads).toBe(2);

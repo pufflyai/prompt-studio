@@ -1,3 +1,4 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionProcessApi, ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import type { BranchKind, BranchSource, TemplateRef } from "./branch-templates";
 import type { RunnerBinding } from "./cloud-runner";
@@ -17,6 +18,7 @@ import { persistResult } from "./result-persistence";
 import { readCollectionReceipt, readCollectionState } from "./run-collection-state";
 import { runTimeoutSeconds, TRANSFER_ALLOWANCE_SECONDS } from "./run-deadline";
 import { type Receipt, receiptSummary, summarize, timeoutSummary } from "./run-result";
+import { startRunRecord } from "./run-store";
 import { isDefinitiveSubmissionRejection, saveSubmissionFailure } from "./run-submission";
 import { saveTimedOutRun } from "./run-timeout";
 import type { Settings } from "./settings";
@@ -189,7 +191,7 @@ async function startOperatorRun(deps: RunDeps, input: Parameters<typeof startRun
       ...(template ? { template } : {}),
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     };
-    await deps.store.set(`run:${runId}`, record);
+    await startRunRecord(deps.store, record);
     await activateEnvironment(deps.store, environment.id, runId);
     submissionAttempted = true;
     await deps.api({
@@ -202,7 +204,13 @@ async function startOperatorRun(deps: RunDeps, input: Parameters<typeof startRun
     await deps.store.records
       .commit({
         operationId: crypto.randomUUID(),
-        edits: [{ recordId: deps.store.records.id(`run:${runId}`), set: { "/submissionPending": false } }],
+        edits: [
+          {
+            kind: "runs",
+            id: projectRecordId(deps.store.records.projectId, `run:${runId}`),
+            set: { "/submissionPending": false },
+          },
+        ],
       })
       .catch(() => {});
     await notifyRunChange(deps);

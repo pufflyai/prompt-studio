@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { collectRun, waitForCollection } from "./collection";
 import { finishPendingResult } from "./result-persistence";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import type { RunRecord } from "./runs";
 
 test("a large log stays readable while the collection worker returns a small receipt", async () => {
@@ -13,7 +14,7 @@ test("a large log stays readable while the collection worker returns a small rec
   const log = `${"🔧".repeat(1_900_000)}finished`;
   const fetchTarget: { fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch> } = globalThis;
   const download = spyOn(fetchTarget, "fetch").mockImplementation(async () => new Response(log));
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   const record: RunRecord = {
     runId: "run",
     environmentId: "env",
@@ -25,7 +26,7 @@ test("a large log stays readable while the collection worker returns a small rec
     timeoutSeconds: 60,
     stopAfterRun: false,
   };
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   const ctx = makeCommandContext({
     storage: store,
     params: {},
@@ -71,14 +72,15 @@ test("a large log stays readable while the collection worker returns a small rec
     expect(Buffer.byteLength(summary.tail)).toBeLessThanOrEqual(16 * 1024);
     expect(summary.tail).toEndWith("finished");
     expect(log).toEndWith(summary.tail);
-    expect(Buffer.byteLength(JSON.stringify(await store.get("run:run")))).toBeLessThan(256 * 1024);
+    expect(Buffer.byteLength(JSON.stringify((await runSlot(store, "run")).run))).toBeLessThan(256 * 1024);
     expect(await Bun.file(join(root, "runs/run.log")).text()).toBe(log);
 
     // Resume an existing checkpoint whose full log was already saved by an older collector.
     const { tail: _tail, ...metadata } = summary;
     const pending = { ...record, pendingResult: { id: "resume", release: false, summary: metadata } };
-    await store.set("run:run", pending);
-    const recovered = await finishPendingResult({ store, readSavedLog: async () => log }, pending);
+    const prior = createRunStorage();
+    await seedRun(prior, "run:run", pending);
+    const recovered = await finishPendingResult({ store: prior, readSavedLog: async () => log }, pending);
     expect(recovered.tail).toBe(summary.tail);
 
     expect(download).toHaveBeenCalledTimes(1);

@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
+import { preference, savePreference } from "./cloud-records";
 import { instancesFor, PocketCoderHttpError } from "./instances";
 import { isTerminal, type Machine, machinePath } from "./machines";
 import { changed } from "./resources";
@@ -54,7 +55,7 @@ export const watchMachine = createMachineWatch();
 export async function ensureMachineWatch(ctx: ExtensionContextBase, instance: string, machine: Machine) {
   if (isTerminal(machine)) return;
   const key = `machine-watch:${instance}:${machine.id}`;
-  const previousId = await ctx.storage.get<string>(key);
+  const previousId = await preference<string>(ctx.storage, key);
   const previous = previousId ? await ctx.automation.get(previousId) : undefined;
   if (previous && ["queued", "running"].includes(previous.status)) return;
   const run = await ctx.automation.enqueue({
@@ -62,5 +63,5 @@ export async function ensureMachineWatch(ctx: ExtensionContextBase, instance: st
     input: { params: { instance, machineId: machine.id } },
     key: `${key}:${previous?.id ?? "first"}`,
   });
-  await ctx.storage.set(key, run.id);
+  await savePreference(ctx.storage, key, run.id);
 }

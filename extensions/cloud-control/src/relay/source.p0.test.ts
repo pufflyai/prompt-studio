@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createRunStorage } from "../testing/run-storage-fixture";
 import { monitoringCommands } from "../workspace-monitoring-commands";
 import { checkConnection } from "./connection";
 import { readFailures, readLogPage } from "./failures";
 import { readGcpComputeCost, readSnapshot } from "./source";
 
 function fixture() {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
+  const ctx = makeCommandContext({ storage: createRunStorage(), projectId: "project", params: {} });
   ctx.workspaces.getDefault = async () => ({ id: "local", executionKind: "local", rootPath: "/project" });
   let session = {
     accountId: "operator",

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionAutomationApi, ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { PocketCoderError } from "./connection";
 import {
   cleanupEnvironmentCommand,
@@ -12,10 +13,11 @@ import {
 } from "./environment-cleanup";
 import { activeRun, claimEnvironment, releaseEnvironment } from "./environments";
 import { unfinishedRuns } from "./run-recovery";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 
 test.each(["network", "server"])("failed-launch cleanup recovers a temporary stop failure (%s)", async (failure) => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "owner");
   let attempts = 0;
   const result = await cleanupRunEnvironment(
@@ -39,7 +41,7 @@ test.each(["network", "server"])("failed-launch cleanup recovers a temporary sto
 });
 
 test("a failed-launch cleanup retry preserves a newer environment owner", async () => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "owner");
   let stops = 0;
   const result = await cleanupRunEnvironment(
@@ -62,7 +64,7 @@ test("a failed-launch cleanup retry preserves a newer environment owner", async 
 
 type Job = NonNullable<Awaited<ReturnType<ExtensionAutomationApi["get"]>>>;
 async function recoveryFixture() {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "owner");
   const jobs = new Map<string, Job>();
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
@@ -150,27 +152,26 @@ test("durable cleanup reconciles after a non-retryable host failure and retains 
 });
 
 test("cleanup releases ownership when a same-owner record changes during release", async () => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "owner");
   let first = true;
   const racing = {
     ...store,
-    collection<T>(name: string) {
-      const collection = store.collection<T>(name);
-      return {
-        ...collection,
-        async deleteIfValue(id: string, value: T) {
-          if (name === "environment-claims" && first) {
-            first = false;
-            const claims = store.collection<{ runId: string; until: number }>(name);
-            const current = await claims.read(id);
-            if (!current) throw new Error("Expected an owned claim");
-            await claims.updateIfUnchanged(id, current.revision, { ...current.value, until: Date.now() + 120000 });
-            return false;
-          }
-          return collection.deleteIfValue(id, value);
-        },
-      };
+    records: {
+      ...store.records,
+      commit: async (group: Parameters<typeof store.records.commit>[0]) => {
+        if (
+          first &&
+          group.edits.some((edit) => edit.kind === "environment-claims" && "replace" in edit && edit.replace.released)
+        ) {
+          first = false;
+          const claims = workQueue<{ runId: string; until: number }>(store, "environment-claims");
+          const current = await claims.open("env");
+          if (!current) throw new Error("Expected an owned claim");
+          await claims.revise(current, { ...current.value, until: Date.now() + 120000 });
+        }
+        return store.records.commit(group);
+      },
     },
   };
   let stops = 0;
@@ -196,15 +197,12 @@ test("canceled setup queues cleanup before reading its canceled host storage", a
   const parent = new AbortController();
   const scoped = {
     ...f.store,
-    collection<T>(name: string) {
-      const collection = f.store.collection<T>(name);
-      return {
-        ...collection,
-        async read(id: string) {
-          parent.signal.throwIfAborted();
-          return collection.read(id);
-        },
-      };
+    records: {
+      ...f.store.records,
+      get: async (id: string) => {
+        parent.signal.throwIfAborted();
+        return f.store.records.get(id);
+      },
     },
   };
   const canceled = makeCommandContext({
@@ -227,7 +225,7 @@ test("recovery resumes a saved timeout's independent workspace cleanup", async (
   const f = await recoveryFixture();
   const input = { environmentId: "env", runId: "owner", stop: true };
   await rememberEnvironmentCleanup(f.store, input);
-  await f.store.set("run:owner", {
+  await seedRun(f.store, "run:owner", {
     runId: "owner",
     environmentId: "env",
     requestId: "request",
@@ -254,12 +252,12 @@ test("recovery resumes a saved timeout's independent workspace cleanup", async (
   await cleanupEnvironmentCommand.run(f.ctx, input);
   expect(f.stops()).toBe(1);
   expect(await activeRun(f.store, "env")).toBeNull();
-  expect(await f.store.get("run:owner")).toMatchObject({ summary: { status: "timed_out" } });
+  expect((await runSlot(f.store, "owner")).run).toMatchObject({ summary: { status: "timed_out" } });
 });
 
 test("an expired setup claim is recoverable without a run or cleanup record", async () => {
   const f = await recoveryFixture();
-  await f.store.collection("environment-claims").put("env", {
+  await seedWork(f.store, "environment-claims", "env", {
     runId: "owner",
     setup: { until: Date.now() - 1, stop: false, environmentId: "env" },
   });
@@ -274,7 +272,7 @@ test("an expired setup claim is recoverable without a run or cleanup record", as
 
 test("a record-backed claim recovers collection after acknowledgement but before collector admission", async () => {
   const f = await recoveryFixture();
-  await f.store.set("run:owner", {
+  await seedRun(f.store, "run:owner", {
     runId: "owner",
     environmentId: "env",
     requestId: "request",
@@ -297,7 +295,7 @@ test("a record-backed claim recovers collection after acknowledgement but before
 test("an unfinished durable run recovers after terminal-proof release but before summary persistence", async () => {
   const f = await recoveryFixture();
   await releaseEnvironment(f.store, "env", "owner");
-  await f.store.set("run:owner", {
+  await seedRun(f.store, "run:owner", {
     runId: "owner",
     environmentId: "env",
     requestId: "request",
@@ -321,7 +319,7 @@ test("unfinished-run recovery visits later pages while completed summaries chang
   await releaseEnvironment(f.store, "env", "owner");
   for (let index = 0; index < 101; index++) {
     const runId = `run-${String(index).padStart(3, "0")}`;
-    await f.store.set(`run:${runId}`, {
+    await seedRun(f.store, `run:${runId}`, {
       runId,
       environmentId: "env",
       requestId: `request-${index}`,
@@ -337,7 +335,7 @@ test("unfinished-run recovery visits later pages while completed summaries chang
   const visited = new Set<string>();
   for await (const record of unfinishedRuns(f.store)) {
     visited.add(record.runId);
-    await f.store.set(`run:${record.runId}`, { ...record, summary: { status: "passed" } });
+    await seedRun(f.store, `run:${record.runId}`, { ...record, summary: { status: "passed" } });
   }
   expect(visited.size).toBe(101);
   expect(f.stops()).toBe(0);
@@ -345,10 +343,11 @@ test("unfinished-run recovery visits later pages while completed summaries chang
 
 test("unfinished recovery leaves a record owned by its matching setup claim alone", async () => {
   const f = await recoveryFixture();
-  await f.store
-    .collection("environment-claims")
-    .put("env", { runId: "owner", setup: { environmentId: "env", until: Date.now() + 60000, stop: false } });
-  await f.store.set("run:owner", {
+  await seedWork(f.store, "environment-claims", "env", {
+    runId: "owner",
+    setup: { environmentId: "env", until: Date.now() + 60000, stop: false },
+  });
+  await seedRun(f.store, "run:owner", {
     runId: "owner",
     environmentId: "env",
     requestId: "request",
@@ -367,7 +366,7 @@ test("unfinished recovery leaves a record owned by its matching setup claim alon
 
 test("an expired legacy orphan stays owned until its owned workspace is stopped", async () => {
   const f = await recoveryFixture();
-  await f.store.collection("environment-claims").put("env", { runId: "owner", until: Date.now() - 1 });
+  await seedWork(f.store, "environment-claims", "env", { runId: "owner", until: Date.now() - 1 });
   let state = "ready";
   let stops = 0;
   f.ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => {
@@ -422,17 +421,15 @@ test("cleanup recovers a non-retryable release failure without repeating an acce
     }
     return { status: 200, headers: {}, body: { id: "env", state } as T };
   };
-  const collection = f.store.collection.bind(f.store);
+  const commit = f.store.records.commit;
   let unavailable = true;
-  f.store.collection = <T>(name: string) => {
-    const current = collection<T>(name);
-    return {
-      ...current,
-      deleteIfValue: async (id: string, value: T) => {
-        if (unavailable && name === "environment-claims") throw new Error("Release storage unavailable");
-        return current.deleteIfValue(id, value);
-      },
-    };
+  f.store.records.commit = async (group) => {
+    if (
+      unavailable &&
+      group.edits.some((edit) => edit.kind === "environment-claims" && "replace" in edit && edit.replace.released)
+    )
+      throw new Error("Release storage unavailable");
+    return commit(group);
   };
   await enqueueEnvironmentCleanup(f.ctx, input);
   await expect(cleanupEnvironmentCommand.run(f.ctx, input)).rejects.toThrow("Release storage unavailable");
@@ -451,13 +448,13 @@ test.each([
   "during lookup",
 ])("legacy cleanup hands a newly visible run back to collection (%s)", async (visible) => {
   const f = await recoveryFixture();
-  await f.store.collection("environment-claims").put("env", {
+  await seedWork(f.store, "environment-claims", "env", {
     runId: "owner",
     until: Number.MAX_SAFE_INTEGER,
     legacy: { environmentId: "env" },
   });
   const reveal = () =>
-    f.store.set("run:owner", {
+    seedRun(f.store, "run:owner", {
       runId: "owner",
       environmentId: "env",
       requestId: "request",
@@ -478,7 +475,7 @@ test.each([
   };
   await cleanupEnvironmentCommand.run(f.ctx, { environmentId: "env", runId: "owner", stop: true, orphan: true });
   expect(stops).toBe(0);
-  expect(await f.store.collection("environment-claims").get("env")).toEqual({
+  expect(await workQueue(f.store, "environment-claims").lookup("env")).toEqual({
     runId: "owner",
     until: Number.MAX_SAFE_INTEGER,
   });

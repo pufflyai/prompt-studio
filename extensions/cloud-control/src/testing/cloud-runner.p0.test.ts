@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { openPromptStudio } from "./branch-commands";
-import { recoveryApi, runnerKey } from "./cloud-runner";
+import { bindRunner, recoveryApi } from "./cloud-runner";
 import { createEnvironmentCommand, status } from "./commands";
 import { runDeps } from "./context";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage } from "./run-storage-fixture";
 import { isDefinitiveSubmissionRejection } from "./run-submission";
 
 const session = {
@@ -16,7 +16,7 @@ const session = {
 const id = "4ee84dc4-afed-400c-bdd9-ae8a34c80812";
 const limits = { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 };
 function fixture(code = 200) {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
+  const ctx = makeCommandContext({ storage: createRunStorage(), projectId: "project", params: {} });
   ctx.settings.all = async () => ({});
   ctx.account.workspaceSession = async () => session;
   const calls: Parameters<typeof ctx.account.workspaceRequest>[0][] = [];
@@ -72,7 +72,7 @@ test("an explicit operator configuration never falls through to Cloud", async ()
 test("recovery stays with the original account and deployment even after settings change", async () => {
   const { ctx, calls } = fixture();
   const runId = crypto.randomUUID();
-  await ctx.storage.set(runnerKey(runId), (await runDeps(ctx, { recover: false })).binding!);
+  await bindRunner(ctx.storage, runId, (await runDeps(ctx, { recover: false })).binding!);
   ctx.settings.all = async () => ({ storageBucket: "operator" });
   const before = calls.length;
   ctx.account.workspaceSession = async () => ({ ...session, managerOrigin: "https://another.example.test/accounts" });
@@ -91,7 +91,7 @@ test("recovery stays with the original account and deployment even after setting
 test("collectors refresh the owner login, ignore broken launch preferences and refuse other accounts", async () => {
   const { ctx } = fixture();
   const runId = crypto.randomUUID();
-  await ctx.storage.set(runnerKey(runId), (await runDeps(ctx, { recover: false })).binding!);
+  await bindRunner(ctx.storage, runId, (await runDeps(ctx, { recover: false })).binding!);
   const launch = await runDeps(ctx, { recover: false });
   const collecting = await runDeps(ctx, { runId, recover: false });
   const refreshed = { ...session, generation: "b".repeat(43) };

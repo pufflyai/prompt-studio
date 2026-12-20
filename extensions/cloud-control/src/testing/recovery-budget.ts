@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { workQueue } from "../cloud-records";
 
 type RecoveryKind = "cleanup" | "log" | "collector";
 type Admission = { at: number; kind: RecoveryKind };
@@ -15,18 +16,16 @@ export async function reserveRecoveryAdmission(
   clock?: number,
   candidate?: string,
 ) {
-  const budgets = store.collection<Budget>("recovery-admissions");
+  const budgets = workQueue<Budget>(store, "recovery-admissions");
   while (true) {
     const now = clock ?? Date.now();
-    const current = await budgets.read("rolling");
+    const current = await budgets.open("rolling");
     const admissions = (current?.value.admissions ?? []).filter((entry) => entry.at > now - 60_000);
     if (admissions.length >= 20 || admissions.filter((entry) => entry.kind === kind).length >= limits[kind])
       return false;
     admissions.push({ at: now, kind });
     const value = { admissions, cursors: { ...current?.value.cursors, ...(candidate ? { [kind]: candidate } : {}) } };
-    const saved = current
-      ? await budgets.updateIfUnchanged("rolling", current.revision, value)
-      : await budgets.createIfAbsent("rolling", value);
+    const saved = current ? await budgets.revise(current, value) : await budgets.reserve("rolling", value);
     if (saved) return true;
   }
 }
@@ -49,7 +48,7 @@ export function budgetedRecovery(ctx: BudgetContext, kind: RecoveryKind) {
 }
 
 export async function recoveryCursor(store: ExtensionStorageApi, kind: RecoveryKind) {
-  return (await store.collection<Budget>("recovery-admissions").get("rolling"))?.cursors?.[kind];
+  return (await workQueue<Budget>(store, "recovery-admissions").lookup("rolling"))?.cursors?.[kind];
 }
 
 export async function recoveryOrder<T>(

@@ -1,13 +1,15 @@
 import { expect, spyOn, test } from "bun:test";
 import type { ExtensionAutomationApi, ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { collectRun, startCollection } from "./collection";
 import { showRun } from "./commands";
 import { PocketCoderError } from "./connection";
 import { cleanupEnvironmentCommand } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { reserveRecoveryAdmission } from "./recovery-budget";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { checkRun, type RunRecord } from "./runs";
 import { activateEnvironment } from "./setup-claims";
 
@@ -28,7 +30,7 @@ async function fixture(execute = false, setupMs = 60000, missing = false) {
     submissionPending: true,
   };
   await claimEnvironment(store, "env", "run", { until: Date.now() + setupMs, stop: false });
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   let reads = 0;
   let stops = 0;
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
@@ -110,7 +112,7 @@ test("collector admission refuses live setup and admits real collection after ac
   const f = await fixture();
   await expect(startCollection(f.ctx, "run")).rejects.toThrow("setup");
   expect(f.queued).toHaveLength(0);
-  expect(await f.store.collection("run-collectors").get("run")).toBeUndefined();
+  expect(await workQueue(f.store, "run-collectors").lookup("run")).toBeUndefined();
   await activateEnvironment(f.store, "env", "run");
   expect(await startCollection(f.ctx, "run")).toBe("job-0");
   expect(f.queued).toHaveLength(1);
@@ -139,7 +141,7 @@ test("checkRun never polls or times out a matching live setup even beyond the re
   ).toBeNull();
   expect(reads).toBe(0);
   expect(cleanup).toHaveLength(0);
-  expect((await f.store.get<RunRecord>("run:run"))?.summary).toBeUndefined();
+  expect((await runSlot(f.store, "run")).run?.summary).toBeUndefined();
   expect(await activeRun(f.store, "env")).toBe("run");
 });
 
@@ -161,11 +163,11 @@ test.each([
     expect(f.queued).toHaveLength(0);
     expect(f.reads()).toBe(0);
     expect(f.stops()).toBe(0);
-    expect((await f.store.get<RunRecord>("run:run"))?.summary).toBeUndefined();
+    expect((await runSlot(f.store, "run")).run?.summary).toBeUndefined();
     await activateEnvironment(f.store, "env", "run");
     const result = await pending;
     expect(result).not.toHaveProperty("error");
-    expect((await f.store.get<RunRecord>("run:run"))?.summary).toMatchObject({
+    expect((await runSlot(f.store, "run")).run?.summary).toMatchObject({
       status: "passed",
       durationMs: 17,
       tail: "actual test output",
@@ -229,7 +231,7 @@ test.each(["show", "check"])("saved setup result stays visible when %s cleanup a
         );
   expect(result).toMatchObject({ status: "error", error: "Environment setup expired before request submission." });
   expect(await activeRun(f.store, "env")).toBe("run");
-  expect(await f.store.collection("environment-cleanups").get("run:env")).toMatchObject({ stop: false });
+  expect(await workQueue(f.store, "environment-cleanups").lookup("run:env")).toMatchObject({ stop: false });
   expect(f.reads()).toBe(0);
   expect(f.stops()).toBe(0);
   if (entry === "show") expect(errors[0]).toContain("Queue unavailable");
@@ -264,7 +266,7 @@ test("explicit cleanup uses the last admission slot without replaying a known fa
   expect(await showRun.run(f.ctx, { runId: "run" })).toEqual(first);
   expect(f.queued).toHaveLength(2);
   expect(f.queued[1]?.key).toBe("remote-tests:cleanup:run:env:job-0");
-  const budget = await f.store.collection<{ admissions: unknown[] }>("recovery-admissions").get("rolling");
+  const budget = await workQueue<{ admissions: unknown[] }>(f.store, "recovery-admissions").lookup("rolling");
   expect(budget?.admissions).toHaveLength(8);
 });
 
@@ -275,13 +277,14 @@ test("a known first cleanup cannot overwrite a newer active generation link", as
   prior.status = "failed";
   prior.error = { code: "command_failed", message: "Storage unavailable", retryable: false };
   f.jobs.set("newer", { ...prior, id: "newer", status: "running", error: null });
-  const intents = f.store.collection<{ environmentId: string; runId: string; stop: boolean; jobId?: string }>(
+  const intents = workQueue<{ environmentId: string; runId: string; stop: boolean; jobId?: string }>(
+    f.store,
     "environment-cleanups",
   );
-  const current = await intents.read("run:env");
-  await intents.updateIfUnchanged("run:env", current!.revision, { ...current!.value, jobId: "newer" });
+  const current = await intents.open("run:env");
+  await intents.revise(current!, { ...current!.value, jobId: "newer" });
   expect(await showRun.run(f.ctx, { runId: "run" })).toEqual(first);
   expect(f.queued).toHaveLength(1);
-  expect((await intents.get("run:env"))?.jobId).toBe("newer");
-  expect(await f.store.collection("recovery-admissions").get("rolling")).toBeUndefined();
+  expect((await intents.lookup("run:env"))?.jobId).toBe("newer");
+  expect(await workQueue(f.store, "recovery-admissions").lookup("rolling")).toBeUndefined();
 });

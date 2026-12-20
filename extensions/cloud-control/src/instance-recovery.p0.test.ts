@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { writeControllerFixture } from "./controller.test-fixture";
 import { createInstanceCommands } from "./instance-commands";
 import { createInstances } from "./instances";
 import { localMachineFixture } from "./local-machine.test-fixture";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 test("a fresh instance starts and stops with the released CLI's no-state status output", async () => {
   const root = await fs.mkdtemp(join(tmpdir(), "pc-cli-state-"));
@@ -66,7 +67,7 @@ test("Stop reports a missing executable instead of claiming a live controller st
       }),
     );
     const command = createInstanceCommands(() => f.ref.instances).stopInstance;
-    const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+    const ctx = makeCommandContext({ storage: createRunStorage(), params: {} });
     await expect(command.run(ctx, { instanceId: f.ref.instanceId })).rejects.toThrow("executable not found");
   } finally {
     await f.close();

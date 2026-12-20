@@ -1,16 +1,18 @@
 import { expect, test } from "bun:test";
 import type { ExtensionAutomationApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import {
   cleanupEnvironmentCommand,
   recoverEnvironmentCleanup,
   rememberEnvironmentCleanup,
 } from "./environment-cleanup";
 import { activeRun, type Claim, claimEnvironment } from "./environments";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import type { RunRecord, RunSummary } from "./runs";
 
-async function fixture(status: RunSummary["status"] = "passed") {
+async function fixture(status: RunSummary["status"] = "passed", seed = true) {
   const store = createRunStorage();
   const record: RunRecord = {
     runId: "old",
@@ -32,8 +34,8 @@ async function fixture(status: RunSummary["status"] = "passed") {
       tail: "saved output",
     },
   };
-  await store.set("run:old", record);
-  await store.collection<Claim>("environment-claims").put("env", { runId: "old", until: Date.now() - 1 });
+  if (seed) await seedRun(store, "run:old", record);
+  await seedWork(store, "environment-claims", "env", { runId: "old", until: Date.now() - 1 });
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
   const requests: string[] = [];
   const ctx = makeCommandContext({
@@ -83,7 +85,7 @@ test.each([
   expect(await claimEnvironment(f.store, "env", "replacement")).toBe(true);
   expect(f.requests).toEqual([]);
   expect(f.queued).toEqual([]);
-  expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(f.record.summary);
+  expect((await runSlot(f.store, "old")).run?.summary).toEqual(f.record.summary);
 });
 
 // Immutable pre-upgrade collector 739a3aa saves these only after a finalized
@@ -100,13 +102,13 @@ test.each(loggedLegacyErrors)("recovery releases a kept legacy finalized error w
 }) => {
   const f = await fixture("error");
   const summary = { ...f.record.summary!, error, durationMs, logPath: "runs/old.log", tail: "retained error log" };
-  await f.store.set("run:old", { ...f.record, summary });
+  await seedRun(f.store, "run:old", { ...f.record, summary });
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(await activeRun(f.store, "env")).toBeNull();
   expect(await claimEnvironment(f.store, "env", "replacement")).toBe(true);
   expect(f.requests).toEqual([]);
   expect(f.queued).toEqual([]);
-  expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(summary);
+  expect((await runSlot(f.store, "old")).run?.summary).toEqual(summary);
 });
 
 test.each([
@@ -122,14 +124,14 @@ test.each([
   };
   if (kind === "identity mismatch") record.summary!.environmentId = "another-environment";
   if (kind === "live setup")
-    await f.store.collection<Claim>("environment-claims").put("env", {
+    await seedWork(f.store, "environment-claims", "env", {
       runId: "old",
       until: Date.now() - 1,
       setup: { until: Date.now() + 3600_000, stop: false, environmentId: "env" },
     });
   if (kind === "pending admission") record.submissionPending = true;
   if (kind === "synthetic timeout") record.summary!.status = "timed_out";
-  await f.store.set("run:old", record);
+  await seedRun(f.store, "run:old", record);
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(await activeRun(f.store, "env")).toBe("old");
   expect(await claimEnvironment(f.store, "env", "replacement")).toBe(false);
@@ -144,7 +146,7 @@ test.each([
   const f = await fixture();
   if (kind === "existing stop intent")
     await rememberEnvironmentCleanup(f.store, { environmentId: "env", runId: "old", stop: true });
-  else await f.store.set("run:old", { ...f.record, stopAfterRun: true });
+  else await seedRun(f.store, "run:old", { ...f.record, stopAfterRun: true });
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(await activeRun(f.store, "env")).toBe("old");
   expect(await claimEnvironment(f.store, "env", "replacement")).toBe(false);
@@ -168,7 +170,7 @@ test.each([
   "error",
   "unconfirmed timeout",
 ])("legacy terminal recovery fences work without exact final proof (%s)", async (kind) => {
-  const f = await fixture();
+  const f = await fixture("passed", false);
   const record: RunRecord = { ...f.record, summary: { ...f.record.summary! } };
   const claim: Claim = { runId: "old", until: Date.now() - 1 };
   if (kind === "live") delete record.summary;
@@ -185,8 +187,8 @@ test.each([
     record.summary!.status = "timed_out";
     record.summary!.error = "No final receipt";
   }
-  await f.store.set("run:old", record);
-  await f.store.collection<Claim>("environment-claims").put("env", claim);
+  await seedRun(f.store, "run:old", record);
+  await seedWork(f.store, "environment-claims", "env", claim);
   // Inspect the legacy reconciliation through the public sweep, while keeping
   // existing collector/checkpoint recovery from advancing unrelated work.
   f.ctx.automation.enqueue = async () => {
@@ -204,33 +206,30 @@ test.each([
 ] as const)("legacy terminal release preserves a replaced live setup (%s)", async (status) => {
   const f = await fixture(status);
   if (status === "error")
-    await f.store.set("run:old", {
+    await seedRun(f.store, "run:old", {
       ...f.record,
       summary: { ...f.record.summary!, error: "Runner failed", logPath: "runs/old.log" },
     });
-  const collection = f.store.collection.bind(f.store);
+  const commit = f.store.records.commit;
   let raced = false;
   const replacement: Claim = {
     runId: "old",
     until: Number.MAX_SAFE_INTEGER,
     setup: { until: Date.now() + 3600_000, stop: false, environmentId: "env" },
   };
-  f.store.collection = <T>(name: string) => {
-    const current = collection<T>(name);
-    return {
-      ...current,
-      deleteIfValue: async (id: string, value: T) => {
-        if (!raced && name === "environment-claims") {
-          raced = true;
-          await collection<Claim>(name).put(id, replacement);
-        }
-        return current.deleteIfValue(id, value);
-      },
-    };
+  f.store.records.commit = async (group) => {
+    if (
+      !raced &&
+      group.edits.some((edit) => edit.kind === "environment-claims" && "replace" in edit && edit.replace.released)
+    ) {
+      raced = true;
+      await seedWork(f.store, "environment-claims", "env", replacement);
+    }
+    return commit(group);
   };
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(raced).toBe(true);
-  expect(await f.store.collection<Claim>("environment-claims").get("env")).toEqual(replacement);
+  expect(await workQueue<Claim>(f.store, "environment-claims").lookup("env")).toEqual(replacement);
   expect(await claimEnvironment(f.store, "env", "replacement")).toBe(false);
   expect(f.requests).toEqual([]);
   expect(f.queued).toEqual([]);

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { preference, savePreference } from "./cloud-records";
 import { deployedName, deployedStatus, workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import {
@@ -16,6 +17,7 @@ import { openDeployedPreview } from "./deployed-preview";
 import { deployedSelectionWorker, dismissedDeployedMachineKey } from "./deployed-selection";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import type { ControllerMachine } from "./machines";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 function fixture(state: ControllerMachine["state"], preview: boolean) {
   const machine: ControllerMachine = {
@@ -43,7 +45,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
   };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     projectId: "project",
     params: {},
     overrides: {
@@ -112,7 +114,7 @@ test("opening a machine uses its current state instead of stale table availabili
 test("the machine list leaves out workspaces removed from Cloud Workspaces", async () => {
   const f = fixture("canceled", false);
   expect(await f.row()).toBeDefined();
-  await f.ctx.storage.set(dismissedDeployedMachineKey(f.machine.id), true);
+  await savePreference(f.ctx.storage, dismissedDeployedMachineKey(f.machine.id), true);
   expect(await f.row()).toBeUndefined();
 });
 
@@ -412,7 +414,7 @@ test.each(["storage", "links"])("failed removal preserves the machine when %s is
 test("a removal interrupted before link cleanup stays visible and can resume", async () => {
   const { ctx, machine } = fixture("canceled", false);
   const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
-  await ctx.storage.set(key, randomUUID());
+  await savePreference(ctx.storage, key, randomUUID());
   expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);
   let removed = 0;
   ctx.resources.removed = async () => {
@@ -420,7 +422,7 @@ test("a removal interrupted before link cleanup stays visible and can resume", a
   };
   await deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
   expect(removed).toBe(1);
-  expect(await ctx.storage.get(key)).toBe(true);
+  expect(await preference(ctx.storage, key)).toBe(true);
   expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
 });
 
@@ -428,7 +430,7 @@ test("a superseded worker reports incomplete removal while a claim is pending", 
   const { ctx, machine } = fixture("canceled", false);
   const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
   ctx.resources.removed = async () => {
-    await ctx.storage.set(key, randomUUID());
+    await savePreference(ctx.storage, key, randomUUID());
   };
   await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("superseded");
   expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);

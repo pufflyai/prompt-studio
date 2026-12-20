@@ -12,6 +12,7 @@ import { type JobLimits, jobFile, parseJob } from "./job-templates";
 import { persistResult } from "./result-persistence";
 import { runDeadline, runTimeoutSeconds } from "./run-deadline";
 import { collectLog, timeoutSummary } from "./run-result";
+import { runSlot, startRunRecord } from "./run-store";
 import type { RunCollectionDeps, RunDeps, RunRecord, RunSummary } from "./runs";
 import { activateEnvironment } from "./setup-claims";
 import { withSourceArchive } from "./source";
@@ -147,13 +148,13 @@ export async function startProjectJob(
               template,
               ...(input.sessionId ? { sessionId: input.sessionId } : {}),
             };
-            await deps.store.set(`run:${runId}`, record);
+            await startRunRecord(deps.store, record);
             await activateEnvironment(deps.store, environment.id, runId);
           },
         },
         signal,
       );
-      const record = await deps.store.get<RunRecord>(`run:${runId}`);
+      const record = (await runSlot(deps.store, runId)).run;
       if (!record || record.environmentId !== environment.id) throw new Error("Missing Cloud run record.");
       await notifyRunChange(deps);
       return { record, files: source.files, bytes: source.archive.size };

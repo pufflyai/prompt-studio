@@ -1,13 +1,14 @@
 import { expect, spyOn, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { localMachineFixture } from "./local-machine.test-fixture";
 import { createMachineWatch } from "./machine-watch";
 import type { ControllerMachine } from "./machines";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 test("a timed-out machine watch request retries with its existing transport deadline", async () => {
   const f = await localMachineFixture(() => Response.json({}));
   const deadlines: number[] = [];
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: createRunStorage(), params: {} });
   const timeout = spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
     deadlines.push(milliseconds);
     return new AbortController().signal;
