@@ -183,6 +183,7 @@ export const createOwnerRecords = (input: {
     });
   };
   const api: Records = {
+    projectId: input.owner.projectId,
     readModels: input.readModels,
     ids: {
       create: createStorageId,

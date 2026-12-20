@@ -135,6 +135,8 @@ export type ExtensionResourcesApi = RecordsResourcesApi;
 
 /** One owner's records in the bound project space; all writes are locally durable. */
 export interface Records {
+  /** Bound project used to address imported project keys and collection items. */
+  readonly projectId: string;
   /** Bounded reads over this owner's admitted declarations. */
   readModels: RecordReadModels;
   ids: {

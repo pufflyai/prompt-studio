@@ -98,6 +98,7 @@ test("fixture observations and bytes cannot cross instances, and migrations retr
   const a = createMemoryRecords({ kinds, runId: "run" }),
     b = createMemoryRecords({ kinds, runId: "run" });
   try {
+    expect(a.records.projectId).toBe("proj-1");
     expect(a.records.ids.derive(1)).toBe(b.records.ids.derive(1));
     const differentOwner = createMemoryRecords({ kinds, runId: "run", ownerId: "other.owner" });
     try {
