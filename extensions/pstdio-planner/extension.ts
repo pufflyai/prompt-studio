@@ -31,6 +31,7 @@ import { reviewModel } from "./src/data/review-query-indexes";
 import { laneModel } from "./src/data/ticket-lane-model";
 import { ticketColumnModel, ticketOrderModel } from "./src/data/ticket-order-model";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
+import { suggestionModel } from "./src/data/ticket-suggestions";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
 import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
@@ -55,6 +56,7 @@ export default defineExtension({
   storage: {
     kinds: { ...plannerKinds, view: savedViewsKind },
     readModels: [
+      suggestionModel,
       attemptModel,
       milestoneProgressModel,
       laneModel,

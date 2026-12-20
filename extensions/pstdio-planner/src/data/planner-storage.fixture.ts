@@ -7,11 +7,13 @@ import { plannerKinds } from "./planner-kinds";
 import { reviewModel } from "./review-query-indexes";
 import { laneModel } from "./ticket-lane-model";
 import { ticketColumnModel, ticketOrderModel } from "./ticket-order-model";
+import { suggestionModel } from "./ticket-suggestions";
 
 const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
 export const plannerStorage = (options: Omit<Parameters<typeof createMemoryRecords>[0], "kinds"> = {}) => {
   const fixture = createMemoryRecords({
     readModels: [
+      suggestionModel,
       attemptModel,
       milestoneProgressModel,
       laneModel,

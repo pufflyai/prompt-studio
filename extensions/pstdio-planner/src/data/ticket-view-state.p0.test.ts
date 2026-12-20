@@ -1,20 +1,15 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { ticketViewState } from "./ticket-view-state";
+import { milestoneStates } from "./milestone-progress";
+import { plannerStorage } from "./planner-storage.fixture";
 
 test("a project without milestones does not scan tickets to compute unused milestone progress", async () => {
-  const storage = createMemoryStorage();
-  let aggregates = 0;
-  const aggregate = storage.records.aggregate;
-  storage.records.aggregate = async (query) => {
-    aggregates++;
-    return aggregate(query);
+  const storage = plannerStorage();
+  const prepare = storage.records.readModels.prepare.bind(storage.records.readModels);
+  let preparations = 0;
+  storage.records.readModels.prepare = (input, options) => {
+    preparations++;
+    return prepare(input, options);
   };
-  const state = await ticketViewState(storage, {
-    completedStatusIds: ["done"],
-    blockedStatusIds: [],
-    activeStatusIds: ["ready"],
-  });
-  expect(state.metadata.deadlines).toEqual([]);
-  expect(aggregates).toBe(0);
+  expect(await milestoneStates(storage, {}, { done: true }, "2026-01-01")).toEqual({});
+  expect(preparations).toBe(0);
 });

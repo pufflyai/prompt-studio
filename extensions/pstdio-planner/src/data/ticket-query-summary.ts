@@ -3,18 +3,6 @@ import type { TicketContext } from "./ticket-identity";
 import type { TicketSummary } from "./ticket-summary";
 import type { StoredTicketTags } from "./types";
 
-export const ticketSummaryFields = [
-  "id",
-  "shorthand",
-  "title",
-  "parentId",
-  "archived",
-  "statusId",
-  "tags",
-  "createdAt",
-  "updatedAt",
-  "dependsOn",
-];
 export const ticketQuerySummary = (fields: Record<string, JsonValue>): TicketSummary | undefined => {
   if (typeof fields.id !== "string" || typeof fields.shorthand !== "string") return undefined;
   return {
