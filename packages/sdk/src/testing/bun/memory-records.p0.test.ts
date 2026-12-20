@@ -235,12 +235,16 @@ test("local guards check whole records including unedited dependencies and absen
         edits: [{ id, kind: "note", replace: { status: "active" } }],
       });
     expect((await start("first", "a")).state).toBe("saved-locally");
+    const guard = { recordId: policy.id, revision: policy.at };
+    expect(f.checkSubmission(guard)).toBe(true);
+    expect(f.checkSubmission({ ...guard, recordId: "missing" })).toBe(false);
     expect((await start("second", "b")).state).toBe("saved-locally");
     expect(await start("second", "c")).toMatchObject({
       state: "refused",
       conflicts: [{ id: "second", path: "#exists" }],
     });
     await write("blocked");
+    expect(f.checkSubmission(guard)).toBe(false);
     expect(await start("third", "d")).toMatchObject({
       state: "refused",
       conflicts: [{ id: "policy", path: "#exists" }],
