@@ -301,7 +301,7 @@ test("one pass recovers every interrupted delivery of the worker, past the first
   expect(statuses).toEqual([...ids.slice(0, 50).map(() => "uncertain" as const), "sending"]);
 });
 
-async function alertFixture() {
+async function alertFixture(routine = true) {
   const { storage } = await setup();
   const ctx = makeCommandContext({
     storage,
@@ -322,6 +322,7 @@ async function alertFixture() {
   let profile = "source:current";
   let enabled = true;
   function lookup(id: string) {
+    if (id === "posting-run" && !routine) return { agentId: "project-agent", runId: "manual" };
     if (id === "posting-run")
       return {
         agentId: "project-agent",
@@ -464,6 +465,44 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   await writeBinding(storage, { ...source, generation: 3, enabled: false });
   expect(await commands.postAllowed(ctx, queued)).toBe(false);
 });
+const supervisorReply = {
+  teamId: "T123",
+  channelId: "C123",
+  appId: "A123",
+  senderId: "U123",
+  botUserId: "U222",
+  eventId: "Ev123",
+  threadTs: "1710000000.000001",
+  messageTs: "1710000001.000001",
+  kind: "message" as const,
+  text: "Yes, prioritize it.",
+};
+
+test("unmentioned answers to a manual Supervisor post require its confirmed root and current source", async () => {
+  const { commands, automated, storage } = await alertFixture(false);
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, source);
+  const result = await commands.post.run(automated, { message: "Prioritize this?" });
+  const queued = await deliveryJournal(storage).read(result.id);
+  const followup = supervisorReply;
+  expect(await acceptInbound(storage, followup)).toBe("ignored");
+  await deliveryJournal(storage).save(queued!, {
+    ...queued!,
+    status: "delivered",
+    receipt: followup.threadTs,
+    revision: 2,
+  });
+  expect(await acceptInbound(storage, { ...followup, senderId: "U456" })).toBe("ignored");
+  expect(await acceptInbound(storage, followup)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(followup))).value?.sentRootId).toBe(result.id);
+  await writeBinding(storage, { ...source, generation: 2 });
+  expect(await acceptInbound(storage, { ...followup, eventId: "Ev456", messageTs: "1710000002.000001" })).toBe(
+    "ignored",
+  );
+});
+
 test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
   const { ctx, commands, automated, input, storage } = await alertFixture();
   await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
@@ -479,18 +518,7 @@ test("only a confirmed alert from the same Supervisor source links replies to it
   automated.commands.execute = lookup;
   const result = await commands.post.run(automated, input);
   const queued = await deliveryJournal(storage).read(result.id);
-  const followup = {
-    teamId: "T123",
-    channelId: "C123",
-    appId: "A123",
-    senderId: "U123",
-    botUserId: "U222",
-    eventId: "Ev123",
-    threadTs: "1710000000.000001",
-    messageTs: "1710000001.000001",
-    kind: "message" as const,
-    text: "Yes, prioritize it.",
-  };
+  const followup = supervisorReply;
   expect(await acceptInbound(storage, followup)).toBe("ignored");
   await deliveryJournal(storage).save(queued!, {
     ...queued!,

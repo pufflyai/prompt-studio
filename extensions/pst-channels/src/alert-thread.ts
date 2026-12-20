@@ -74,10 +74,19 @@ async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision
     limit: 2,
   });
   const id = records[0]?.fields.id;
-  if (records.length !== 1 || typeof id !== "string" || !/^send-[a-f0-9]{64}$/.test(id)) return;
+  if (records.length !== 1 || typeof id !== "string" || !/^(send|post)-[a-f0-9]{64}$/.test(id)) return;
   const { value: delivery } = await readDelivery(storage, id);
   if (!delivery || delivery.status !== "delivered" || delivery.receipt !== message.threadTs) return;
-  const { target } = delivery;
+  const { target, post } = delivery;
+  if (
+    id.startsWith("post-") &&
+    (post?.agentId !== binding.agentTarget.agentId ||
+      post.source !== binding.channelId ||
+      post.inboundId ||
+      post.occurrenceId ||
+      delivery.sourceRevision !== revision)
+  )
+    return;
   if (target.threadTs || target.teamId !== binding.teamId || target.channelId !== binding.channelId) return;
   const expected = delivery.sourceRevision ?? delivery.replySourceRevision;
   if (
