@@ -10,12 +10,7 @@ export const switchSession = async (page: Page, title: string) => {
   const search = picker.getByRole("textbox");
   await expect(search).toBeFocused();
   await search.fill(title);
-  await expect(
-    picker
-      .getByRole("option")
-      .filter({ hasText: title })
-      .first(),
-  ).toBeVisible();
+  await expect(picker.getByRole("option").filter({ hasText: title }).first()).toBeVisible();
   await search.press("Enter");
   await expect(picker).toBeHidden();
 };
