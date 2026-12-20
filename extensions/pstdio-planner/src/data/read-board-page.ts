@@ -5,6 +5,7 @@ import type {
   RecordModelReadAt,
   RecordModelSummary,
 } from "@pstdio/sdk/extensions";
+import { boardGroups, groupSummary } from "./board-groups";
 import { boardModel, planningFields } from "./board-model";
 import { reviewLinkProjectionFields } from "./review-link-projections";
 import { readTicketFilterStatistics } from "./ticket-filter-statistics";
@@ -26,7 +27,7 @@ export const readBoardPage = async (
   options: { showLinkedResources: boolean; includeFilterStatistics: boolean },
 ) => {
   const models = ctx.storage.records.readModels;
-  const { page, settings } = input;
+  const { page } = input;
   const at = page?.revision as RecordModelReadAt | undefined;
   const { parameters } = view;
   const prepared = await models.prepare({ bundle: boardModel.id, parameters, at });
@@ -35,19 +36,26 @@ export const readBoardPage = async (
     const before = parameters.rules.length ? "filtered" : "all";
     let base = before;
     if (parameters.search.length) base = before === "all" ? "searched" : "both";
-    const plan = planName(base, input.sorts);
+    const collapsed = parameters.visibility.hideEmpty || Object.keys(parameters.visibility.hidden).length > 0;
+    const plan = planName(collapsed ? `visible-${base}` : base, input.sorts);
     const selected = await models.select({ binding, plan, at });
     const { selection, at: revision } = selected;
+    const population = collapsed ? (await models.select({ binding, plan: base, at: revision })).selection : selection;
     const counts = new Map<string, Promise<RecordModelSummary>>();
     const summarize = (summary: string) => {
       const cached = counts.get(summary);
       if (cached) return cached;
-      const result = models.summarize({ selection, summary });
+      const result = models.summarize({ selection: population, summary });
       counts.set(summary, result);
       return result;
     };
-    const countTag = async (token: string) => {
-      const tagged = await models.select({ binding, plan: `${base}-tag`, args: { tokens: [token] }, at: revision });
+    const countTag = async (token: string, single: boolean) => {
+      const tagged = await models.select({
+        binding,
+        plan: `${base}-${single ? "single" : "tag"}`,
+        args: { tokens: [token] },
+        at: revision,
+      });
       return (await models.summarize({ selection: tagged.selection, summary: "count" })).count;
     };
     const fields = [
@@ -61,19 +69,18 @@ export const readBoardPage = async (
       limit: page?.limit ?? 100,
       ...(page?.cursor ? { after: page.cursor as RecordModelCursor } : { offset: page?.offset ?? 0 }),
     });
-    const column = settings?.columnGrouping ?? "status";
-    const summary = await summarize(column === "none" ? "count" : column);
+    const summary = await summarize(groupSummary(parameters));
     let total = summary.count;
     if (parameters.search.length) {
       const filtered = await models.select({ binding, plan: before, at: revision });
       total = (await models.summarize({ selection: filtered.selection, summary: "count" })).count;
     }
-    const groups = summary.groups.map(({ values, count }) => ({ field: column, value: values[0], count }));
+    const groups = boardGroups(parameters, summary);
     const result: CollectionPage = {
       revision,
       cursor: window.after ?? null,
       total,
-      filteredTotal: summary.count,
+      filteredTotal: collapsed ? (await models.summarize({ selection, summary: "count" })).count : summary.count,
       groups,
     };
     if (options.includeFilterStatistics && summary.count)

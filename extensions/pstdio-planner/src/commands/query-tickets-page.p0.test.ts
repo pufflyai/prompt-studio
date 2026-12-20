@@ -89,6 +89,12 @@ test("Board milestone date controls select active tickets with that date", async
   });
 
   expect(result.rows.map(({ id }) => id)).toEqual(["active"]);
+  for (const condition of ["is-on-or-after", "is-on-or-before"] as const) {
+    const inclusive = await queryTickets(ctx, {
+      filter: { conjunction: "and", rules: [{ attributeId: "milestoneDate", condition, value: "2030-01-02" }] },
+    });
+    expect(inclusive.rows.map((row) => row.id)).toEqual(["active"]);
+  }
 });
 
 test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {

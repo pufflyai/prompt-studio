@@ -1,6 +1,7 @@
 import type {
   RecordModelExpression as Expression,
   JsonObject,
+  KanbanRendererAttributeDescriptor,
   KanbanRendererQueryParams,
   ViewFilterRule,
 } from "@pstdio/sdk/extensions";
@@ -53,7 +54,7 @@ const compare = op(
   op("and", condition("single"), op("eq", { get: value, key: op("first", selected) }, literal(true))),
   op("and", condition("some"), op("gt", count, literal(0))),
   op("and", condition("every"), op("eq", count, entry("count"))),
-  op("and", condition("day"), op("eq", date, value)),
+  op("and", op("or", condition("day"), op("eq", entry("inclusive"), literal(true))), op("eq", date, value)),
   op("and", condition("gt"), op("gt", date, value)),
   op("and", condition("lt"), op("lt", date, value)),
 );
@@ -98,7 +99,7 @@ const optionRule = (values: string[], condition: string, tag?: StoredTag) => {
 };
 const dayComparison = (condition: string) => {
   if (condition === "is") return "day";
-  return condition === "is-before" || condition === "is-on-or-after" ? "lt" : "gt";
+  return condition === "is-before" || condition === "is-on-or-before" ? "lt" : "gt";
 };
 const ruleInput = (
   rule: ViewFilterRule,
@@ -127,7 +128,7 @@ const ruleInput = (
       kind: "date",
       value: dateNumber(value, today),
       op: dayComparison(condition),
-      positive: !condition.startsWith("is-on-"),
+      inclusive: condition.startsWith("is-on-"),
     };
   }
   const substring = condition === "contains" || condition === "does-not-contain";
@@ -143,6 +144,7 @@ export const boardFilterInputs = (
   input: Partial<KanbanRendererQueryParams>,
   definitions: StoredTag[],
   today: string,
+  attributes: KanbanRendererAttributeDescriptor[],
 ) => {
   const tags = new Map(definitions.map((tag) => [ticketTagAttributeId(tag), tag]));
   const filters = input.filter ? [input.filter, ...(input.filter.groups ?? [])] : [];
@@ -153,9 +155,27 @@ export const boardFilterInputs = (
   const page = input.page;
   const search = page?.search.trim();
   const terms = search
-    ? (page?.searchFields ?? page?.fields ?? ["title", "id"]).flatMap(
-        (attributeId) => ruleInput({ attributeId, condition: "contains", value: search }, tags, today, true) ?? [],
-      )
+    ? (page?.searchFields ?? page?.fields ?? ["title", "id"]).flatMap((attributeId) => {
+        const type = attributes.find((attribute) => attribute.id === attributeId)?.type;
+        if (type?.kind === "enum" || type?.kind === "enum-multi") {
+          const labels = page?.presentation?.[attributeId]?.options;
+          const options = labels?.length ? labels : type.options;
+          const matches = options.filter(({ label }) =>
+            (typeof label === "string" ? label : (label.default ?? label.$l10n))
+              .toLowerCase()
+              .includes(search.toLowerCase()),
+          );
+          return (
+            ruleInput(
+              { attributeId, condition: "is-any-of", value: matches.map((option) => option.value) },
+              tags,
+              today,
+              true,
+            ) ?? []
+          );
+        }
+        return ruleInput({ attributeId, condition: "contains", value: search }, tags, today, true) ?? [];
+      })
     : [];
   return { rules, search: search ? [{ any: true, rules: terms }] : [] };
 };

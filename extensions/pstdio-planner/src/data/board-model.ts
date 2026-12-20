@@ -5,9 +5,11 @@ import type {
   RecordReadModelPlan,
 } from "@pstdio/sdk/extensions";
 import { field, literal, matchesGroups, op, parameter } from "./board-filter";
+import { groupValue, visibleGroup } from "./board-groups";
 import { assignment, deadlineId, placements } from "./milestone-progress";
 import { reviewLinkProjectionFields } from "./review-link-projections";
 import { ticketHasPendingReview } from "./review-query-indexes";
+import { singleSelectOptions } from "./ticket-filter-statistics";
 import { ticketOrderModel } from "./ticket-order-model";
 import { commandFields } from "./ticket-scope";
 
@@ -43,6 +45,10 @@ const needsAttention = op(
 );
 const tickets = ticketOrderModel.models.tickets;
 const computed = {
+  singleSelectOptions,
+  primaryGroup: string(groupValue("primary")),
+  secondaryGroup: string(groupValue("secondary")),
+  visible: flag(visibleGroup),
   deadlineId,
   milestone: string(milestone),
   milestoneDate: string(op("if", archived, literal(null), from("dates", "deadlineId"))),
@@ -87,6 +93,8 @@ const groupFields = {
 };
 const summaries = {
   count: {},
+  primary: { groupBy: ["primaryGroup"] },
+  nested: { groupBy: ["primaryGroup", "secondaryGroup"] },
   ...Object.fromEntries(Object.entries(groupFields).map(([name, value]) => [name, { groupBy: [value] }])),
 };
 export const planningFields = ["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"];
@@ -100,34 +108,49 @@ for (const prefix of ["all", "filtered", "searched", "both"]) {
   const all = [];
   if (prefix === "filtered" || prefix === "both") all.push(filter);
   if (prefix === "searched" || prefix === "both") all.push(search);
-  const plan = { ...base, ...(all.length ? { where: { all } } : {}) };
-  plans[prefix] = plan;
-  plans[`${prefix}-tag`] = {
-    ...base,
-    parameters: { tokens: { type: "strings" } },
-    where: { all: [...all, { field: "options", op: "overlaps", value: { parameter: "tokens" } }] },
-    summaries: { count: {} },
-  };
-  for (const sort of ["created", "updated", "milestoneDay", "title"]) {
-    for (const direction of ["asc", "desc"] as const) {
-      plans[`${prefix}-${sort}-${direction}`] = {
-        ...plan,
-        orderBy: [{ field: sort, direction, ...(sort === "title" ? { localeParameter: "locale" } : {}) }, position],
-      };
+  plans[prefix] = { ...base, ...(all.length ? { where: { all } } : {}) };
+  for (const [suffix, field] of [
+    ["tag", "options"],
+    ["single", "singleSelectOptions"],
+  ] as const)
+    plans[`${prefix}-${suffix}`] = {
+      ...base,
+      parameters: { tokens: { type: "strings" } },
+      where: { all: [...all, { field, op: "overlaps", value: { parameter: "tokens" } }] },
+      summaries: { count: {} },
+    };
+  for (const visible of [false, true]) {
+    const name = visible ? `visible-${prefix}` : prefix;
+    const plan = visible
+      ? {
+          ...base,
+          where: { all: [...all, { field: "visible", op: "eq", value: true } as const] },
+          summaries: { count: {} },
+        }
+      : plans[prefix];
+    if (visible) plans[name] = plan;
+    for (const sort of ["created", "updated", "milestoneDay", "title"]) {
+      for (const direction of ["asc", "desc"] as const) {
+        plans[`${name}-${sort}-${direction}`] = {
+          ...plan,
+          orderBy: [{ field: sort, direction, ...(sort === "title" ? { localeParameter: "locale" } : {}) }, position],
+        };
+      }
     }
   }
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 1,
+  version: 2,
   inputs: {
     ...Object.fromEntries(
-      ["viewer", "dates", "states", "done", "blocked", "due"].map((key) => [
+      ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [
         key,
         { type: "object", source: "parameter" } as const,
       ]),
     ),
     locale: { type: "string", source: "parameter" },
+    singleSelect: { type: "array", source: "parameter" },
     rules: { type: "array", source: "parameter" },
     search: { type: "array", source: "parameter" },
   },
