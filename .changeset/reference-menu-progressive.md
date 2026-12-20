@@ -3,4 +3,4 @@
 "@pstdio/ui": patch
 ---
 
-The `#` reference menu shows results as each source answers instead of waiting for the slowest one, and starts from the last results for the same search.
+The `#` reference menu shows single-line results as each source answers and reuses the last results for the same search.

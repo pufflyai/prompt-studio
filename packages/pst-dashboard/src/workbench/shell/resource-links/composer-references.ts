@@ -204,7 +204,7 @@ const createReferences = (
     );
     const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
     const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))];
-    return suggestions.map(({ resource, group, description, indicator }) => {
+    return suggestions.map(({ resource, group, indicator }) => {
       const kind = workbench.resources.getKind(resource.type, resource.extensionId);
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;
@@ -216,7 +216,6 @@ const createReferences = (
         description: resource.type,
         group: group || kind?.label || resource.type,
         icon: resource.icon ?? kind?.icon,
-        detail: description,
         rowIcon: createElement(WorkbenchResourcePaletteIcon, {
           icon: resource.icon ?? kind?.icon ?? "file-text",
           iconColor: resource.iconColor,
