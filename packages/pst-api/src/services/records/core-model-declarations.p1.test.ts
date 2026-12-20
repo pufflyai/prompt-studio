@@ -11,7 +11,7 @@ test("the immutable full Core authority matches the reviewed catalog and checks 
     const port = createCoreModelDeclarations(f.state.manager.records);
     const captured = await port.capture(f.owner());
     expect(coreModelCatalogHash).toBe("0d2ba39c95df7e0e4982ac667e308b8bf2436dc47a2069fd57e4b2f5870e1c0f");
-    expect(coreModelKindSignature).toBe("9110b0eace03f93f45adeb6e5571bb8aa9a17b7e86791a67efbbff6cf6b045b1");
+    expect(coreModelKindSignature).toBe("a2f78b0ec1f6db03e9758190e3f584794b3ccd8b4de64de0ab207de748bf452c");
     expect(captured.bundles).toEqual(coreReadModelCatalog);
     expect(captured.settingsContext).toBeUndefined();
     port.check(f.owner(), captured.revision);
@@ -40,8 +40,11 @@ test("the immutable full Core authority matches the reviewed catalog and checks 
   }
 });
 
-test("normal Core admission survives consumer close for final read validation and extension absence remains unavailable", async () => {
-  const f = await workspaceReadsFixture();
+test.each([
+  true,
+  false,
+])("Core admission survives consumer close with extension catalog absent=%p", async (withoutCatalog) => {
+  const f = await workspaceReadsFixture({ withoutCatalog });
   try {
     await f.snapshot("remote");
     const models = f.state.manager.records.forReadModels(f.owner());
@@ -62,13 +65,15 @@ test("normal Core admission survives consumer close for final read validation an
     await prepared.close();
     await models.validate({ at: selected.at });
     expect(f.runtimeReads).toBe(0);
-    await expect(
-      f.state.manager.records.forReadModels({ ...f.owner(), ownerId: "extension" }).prepare({
-        bundle: historyWorkspaceModel.id,
-        parameters: {},
-      }),
-    ).rejects.toMatchObject({ code: "model_source_changed" });
-    expect(f.runtimeReads).toBeGreaterThan(0);
+    const extension = f.state.manager.records.forReadModels({ ...f.owner(), ownerId: "extension" }).prepare({
+      bundle: historyWorkspaceModel.id,
+      parameters: {},
+    });
+    if (withoutCatalog) await expect(extension).rejects.toMatchObject({ code: "model_source_changed" });
+    else {
+      await expect(extension).rejects.toThrow("History reads cannot depend on the extension catalog");
+      expect(f.runtimeReads).toBeGreaterThan(0);
+    }
     await f.state.close();
     await expect(models.validate({ at: selected.at })).rejects.toThrow();
   } finally {

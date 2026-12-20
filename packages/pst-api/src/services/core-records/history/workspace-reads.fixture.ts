@@ -44,7 +44,7 @@ export const traceWorkspaceQueries = () => {
   };
 };
 
-export const workspaceReadsFixture = async () => {
+export const workspaceReadsFixture = async (options: { withoutCatalog?: boolean } = {}) => {
   const home = await mkdtemp(join(tmpdir(), "history-workspace-reads-"));
   const eventBus = new EventBus();
   const native = new Set<() => void>();
@@ -92,12 +92,13 @@ export const workspaceReadsFixture = async () => {
         onRepaired: () => {},
       },
     });
-    state.extensionBindings.storage.attachCatalog({
-      get recordModelDeclarations(): never {
-        runtimeReads++;
-        throw new Error("History reads cannot depend on the extension catalog");
-      },
-    });
+    if (!options.withoutCatalog)
+      state.extensionBindings.storage.attachCatalog({
+        get recordModelDeclarations(): never {
+          runtimeReads++;
+          throw new Error("History reads cannot depend on the extension catalog");
+        },
+      });
     return state;
   };
   let state = create();
