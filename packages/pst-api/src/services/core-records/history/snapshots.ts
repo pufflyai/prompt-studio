@@ -166,6 +166,23 @@ export const createHistorySnapshots = (input: SnapshotInput) => {
     context.run(undefined, (signal) => collect(signal, projectId, only));
   return {
     close: context.close,
+    async visibleRevision(projectId: string) {
+      const login = await input.identity.read();
+      const identity = input.identity.revision;
+      if (!login || !visible(projectId)) return { identity, rows: undefined };
+      const userId = historyOwnerKey(login);
+      const owner = { projectId, ownerId: "core" };
+      const privateHandle = input.peek({ ...owner, space: { type: "private", userId } });
+      const sharedHandle = input.peek(owner);
+      return {
+        identity,
+        rows: requestHash([
+          userId,
+          privateHandle ? ReadModelEngine.sourceClock(privateHandle.store) : null,
+          sharedHandle ? ReadModelEngine.sourceClock(sharedHandle.store) : null,
+        ]),
+      };
+    },
     fullState: (projectId?: string) => read(projectId),
     sessions: async (projectId: string) => (await read(projectId, "sessions")).sessions,
     workspaces: async (projectId: string) => (await read(projectId, "workspaces")).workspaces,

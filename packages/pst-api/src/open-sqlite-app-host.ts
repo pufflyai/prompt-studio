@@ -12,6 +12,7 @@ import { openSqliteAppDomain } from "./open-sqlite-app-domain";
 import { createAppAccount } from "./services/account/app-account";
 import { nativeAccountFile } from "./services/account/native-account";
 import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
+import { createRecordsHistory } from "./services/core-records/history/records-history";
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createProjectWork } from "./services/project-work";
 import { publishResourceAnchorChanges } from "./services/resource-anchor-events";
@@ -83,22 +84,16 @@ export const openSqliteAppHost = async (input: HostInput) => {
       }),
     );
     await publication.start();
-    const { close: stopSessionReads, ...sessionReads } = state.manager.core.historySessionReads({
+    const history = createRecordsHistory({
+      manager: state.manager,
       identity,
       projectWork,
+      eventBus,
+      storageRoot,
+      onError: (err) => apiLogger.warn({ err, event: "history.refresh_failed" }, "Could not refresh remote history"),
     });
-    stops.push(stopSessionReads);
-    const { close: stopWorkspaceReads, ...workspaceReads } = state.manager.core.historyWorkspaceReads({
-      identity,
-      projectWork,
-    });
-    stops.push(stopWorkspaceReads);
-    const { close: closeSnapshots, ...snapshots } = state.manager.core.historySnapshots({ identity, projectWork });
-    stops.push(closeSnapshots);
-    const { close: closeLists, ...lists } = state.manager.core.historyLists({ identity, projectWork });
-    stops.push(closeLists);
-    personalState ??= snapshots.fullState;
-
+    stops.push(history.close);
+    personalState ??= history.fullState;
     const sessions = createAppSessions({
       sessionsDBService: state.app.sessionsDBService,
       eventBus,
@@ -130,18 +125,13 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
-      history: {
-        ...lists,
-        ...snapshots,
-        ...sessionReads,
-        ...workspaceReads,
-        reference: state.manager.core.history.reference,
-      },
+      history,
       account,
       sessions,
       close,
       domain: {
         ...domain,
+        personalHistoryService: history,
         accountService: account.accountService,
         sessionService: sessions.sessionService,
         sessionQueueLifecycle: sessions.sessionQueueLifecycle,

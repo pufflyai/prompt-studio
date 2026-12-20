@@ -68,6 +68,11 @@ export const startRecordsProjectSync = (input: {
     const failures = results.filter((result) => result.status === "rejected").map((result) => result.reason);
     if (failures.length) throw new AggregateError(failures, "Records project connection cleanup failed");
   };
+  const history = input.deps.personalHistoryService?.attachRecords?.({
+    projectId: input.config.workbenchId,
+    owner: { managerOrigin: input.config.managerOrigin, accountId: input.config.userId ?? input.config.accountId },
+    signal,
+  });
   const connection = createDocumentRelayConnection({
     origin: input.config.relayOrigin,
     projectId: input.config.workbenchId,
@@ -131,8 +136,9 @@ export const startRecordsProjectSync = (input: {
     close: () => controller.abort(),
     done: connection.done.finally(async () => {
       stopChanges();
-      await closeSpaces();
-      await projection;
+      const stopped = await Promise.allSettled([closeSpaces(), projection, history?.close()]);
+      const failures = stopped.filter((result) => result.status === "rejected").map((result) => result.reason);
+      if (failures.length) throw new AggregateError(failures, "Records relay shutdown failed");
     }),
     retry: connection.retry,
     restart: connection.restart,

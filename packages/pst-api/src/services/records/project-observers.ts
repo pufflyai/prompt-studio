@@ -15,12 +15,17 @@ export const kindRegistry = (schema: Schema) =>
 
 export const createProjectObservers = (current: (handle: SpaceHandle) => boolean) => {
   const listeners = new Set<(event: ProjectRecordsChange) => void>();
-  const spaceListeners = new Set<{ projectId: string; listener: (event: SpaceRecordsChange) => void }>();
+  const spaceListeners = new Set<{
+    projectId: string;
+    listener: (event: SpaceRecordsChange, ids: readonly string[]) => void;
+  }>();
   const publishSpace = (projectId: string, space: RecordsSpace, event: ChangeEvent) => {
     for (const entry of spaceListeners) {
       if (entry.projectId !== projectId) continue;
       try {
-        entry.listener({ projectId, space: structuredClone(space), kinds: [...event.kinds], origin: event.origin });
+        entry.listener({ projectId, space: structuredClone(space), kinds: [...event.kinds], origin: event.origin }, [
+          ...event.ids,
+        ]);
       } catch (err) {
         apiLogger.warn({ err, event: "records.space_observer.failed" }, "Records space observer failed");
       }
@@ -33,7 +38,7 @@ export const createProjectObservers = (current: (handle: SpaceHandle) => boolean
         listeners.delete(listener);
       };
     },
-    subscribeSpace(projectId: string, listener: (event: SpaceRecordsChange) => void) {
+    subscribeSpace(projectId: string, listener: (event: SpaceRecordsChange, ids: readonly string[]) => void) {
       const entry = { projectId, listener };
       spaceListeners.add(entry);
       return () => {

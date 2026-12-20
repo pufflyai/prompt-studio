@@ -44,7 +44,10 @@ export interface RecordsService {
   ): Promise<Array<{ ownerId: string; kind: string; indexes: readonly (readonly string[])[] }>>;
   subscribeProjectChanges(listener: (event: ProjectRecordsChange) => void): () => void;
   /** Host-only metadata, including private spaces; never part of the project observer. */
-  subscribeSpaceChanges(projectId: string, listener: (event: SpaceRecordsChange) => void): () => void;
+  subscribeSpaceChanges(
+    projectId: string,
+    listener: (event: SpaceRecordsChange, ids: readonly string[]) => void,
+  ): () => void;
   forOwner(input: RecordsOwner): Records;
   forReadModels(input: RecordsOwner): RecordReadModels;
   prepareDeclaredReadModel: ReturnType<typeof createRecordReadModelManager>["prepareDeclared"];

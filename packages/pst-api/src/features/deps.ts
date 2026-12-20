@@ -82,7 +82,20 @@ export interface RouteDeps {
   ) => ReturnType<typeof createCorePublishedExtensions>;
   invocationAuthority: ReturnType<typeof import("./invocation-authority/authority").createInvocationAuthority>;
   accountService: ReturnType<typeof createNativeAccount>;
-  personalHistoryService: ReturnType<typeof createPersonalHistoryService>;
+  personalHistoryService: ReturnType<typeof createPersonalHistoryService> & {
+    attachRecords?(feed: {
+      projectId: string;
+      owner: { managerOrigin: string; accountId: string };
+      signal: AbortSignal;
+    }): { close(): Promise<void> };
+    watchCheckpoints?(
+      projectId: string,
+      changed: () => void,
+      retire: () => void,
+      id: string,
+      deviceId: string,
+    ): () => void;
+  };
   assetTransferService: Omit<ReturnType<typeof createAssetTransferService>, "collect"> &
     Partial<Pick<ReturnType<typeof createAssetTransferService>, "collect">>;
   environmentService: ReturnType<typeof createEnvironmentDBService>;
