@@ -19,8 +19,16 @@ export interface RecordSkillSource {
 const readAssetText = async (assets: Pick<ExtensionAssetsApi, "read">, asset: AssetReference, signal?: AbortSignal) => {
   signal?.throwIfAborted();
   const reader = (await assets.read(asset)).getReader();
-  const chunks: Uint8Array[] = [],
-    hash = createHash("sha256");
+  const hash = createHash("sha256");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const chunks: string[] = [];
+  const decode = (chunk?: Uint8Array) => {
+    try {
+      chunks.push(decoder.decode(chunk, { stream: chunk !== undefined }));
+    } catch {
+      throw new InvalidRecordSkill("Skill asset must contain UTF-8 text");
+    }
+  };
   let bytes = 0,
     finished = false;
   const abort = () => {
@@ -39,15 +47,12 @@ const readAssetText = async (assets: Pick<ExtensionAssetsApi, "read">, asset: As
       bytes += value.byteLength;
       if (bytes > asset.byteLength) throw new InvalidRecordSkill("Skill asset integrity mismatch");
       hash.update(value);
-      chunks.push(value.slice());
+      decode(value);
     }
     if (bytes !== asset.byteLength || hash.digest("hex") !== asset.sha256)
       throw new InvalidRecordSkill("Skill asset integrity mismatch");
-    try {
-      return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
-    } catch {
-      throw new InvalidRecordSkill("Skill asset must contain UTF-8 text");
-    }
+    decode();
+    return chunks.join("");
   } finally {
     signal?.removeEventListener("abort", abort);
     if (!finished) await reader.cancel().catch(() => {});

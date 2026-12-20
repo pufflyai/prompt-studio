@@ -3,7 +3,7 @@ import { parseRecordSkill } from "./values";
 
 const skill = { name: "review", description: "Review changes", files: { "SKILL.md": "# Review\n" } };
 
-test("skill items accept inline text and typed asset files within the total byte limit", () => {
+test("skill items accept inline text and typed asset files", () => {
   expect(parseRecordSkill(skill)).toEqual(skill);
   expect(
     parseRecordSkill({
@@ -33,19 +33,19 @@ const invalidSkills: unknown[] = [
   { ...skill, files: { ...skill.files, "A.md": "one", "a.md": "two" } },
   { ...skill, files: { ...skill.files, guide: "file", "guide/example.md": "child" } },
   { ...skill, files: { ...skill.files, "SKILL.md/child": "file under entry point" } },
-  { ...skill, files: { "SKILL.md": "x".repeat(1024 * 1024 + 1) } },
-  { ...skill, files: { "SKILL.md": "é".repeat(512 * 1024 + 1) } },
   { ...skill, files: { ...skill.files, asset: { $asset: { sha256: "bad", byteLength: 1, mediaType: "text/plain" } } } },
-  {
-    ...skill,
-    files: {
-      ...skill.files,
-      asset: { $asset: { sha256: "a".repeat(64), byteLength: 1024 * 1024, mediaType: "text/plain" } },
-    },
-  },
 ];
 test.each(
   invalidSkills,
-)("invalid paths, missing entry points and oversized content are never catalog skills", (value) => {
+)("invalid paths, missing entry points and invalid references are never catalog skills", (value) => {
   expect(() => parseRecordSkill(value)).toThrow();
+});
+
+test("the skill parser does not impose a file or aggregate byte cap", () => {
+  const content = "é".repeat(550_000);
+  const asset = { $asset: { sha256: "a".repeat(64), byteLength: 8_000_000, mediaType: "text/plain" } };
+  expect(parseRecordSkill({ ...skill, files: { "SKILL.md": content, "guide.txt": asset } }).files).toEqual({
+    "SKILL.md": content,
+    "guide.txt": asset,
+  });
 });

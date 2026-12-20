@@ -182,3 +182,45 @@ test("corrupt or oversized asset streams fail integrity and release their owned 
     await f.close();
   }
 });
+
+test("the catalog reads a large skill across a split UTF-8 character without storing the file in the record", async () => {
+  const f = fixture();
+  try {
+    const content = "🦊東京".repeat(150_000);
+    const bytes = new TextEncoder().encode(content);
+    const asset = await f.storage.assets.stage({
+      operationId: "large",
+      source: new Blob([bytes], { type: "text/markdown" }),
+    });
+    await f.records.commit({
+      operationId: "save",
+      edits: [
+        {
+          id: "large",
+          kind: "skill",
+          replace: { name: "large", description: "Full text", files: { "SKILL.md": { $asset: asset } } },
+        },
+      ],
+    });
+    const row = (await f.records.get("large"))!;
+    expect(JSON.stringify(row.value).length).toBeLessThan(1024);
+    const read = async () =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of [bytes.subarray(0, 2), bytes.subarray(2, 1048577), bytes.subarray(1048577)])
+            controller.enqueue(chunk);
+          controller.close();
+        },
+      });
+    const skill = await readRecordSkill({
+      source,
+      row,
+      records: f.records,
+      assets: { read },
+      isCurrent: async () => true,
+    });
+    expect(skill.files[0]?.content).toBe(content);
+  } finally {
+    await f.close();
+  }
+});
