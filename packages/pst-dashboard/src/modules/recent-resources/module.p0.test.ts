@@ -385,3 +385,22 @@ test("recent workspaces rank their own rows without promoting file search target
   expect(files?.results.map((row) => row.id)).toEqual(["one", "two"]);
   await w.dispose();
 });
+
+test("recent session picker drops a legacy nickname even when the host echoes the saved reference", async () => {
+  const saved = { ...resource("session", "older"), extensionId: "pstdio", shorthand: "warm-lime", label: "Draft" };
+  const { w } = harness(
+    new Map([["workbench.recentResources:one", { items: [{ resource: saved, target: open("session", "older") }] }]]),
+  );
+  w.commandPaletteResources.registerProvider({
+    id: "sessions",
+    resourceKind: "session",
+    title: "Sessions",
+    query: async () => [
+      { id: "new", label: "New", resource: { ...resource("session", "new"), extensionId: "pstdio" }, activate() {} },
+    ],
+  });
+  const [group] = await w.commandPaletteResources.queryProviders({ query: "", limit: 20 });
+  expect(group?.results.map(({ label }) => label)).toEqual(["Draft", "New"]);
+  expect(group?.results[0]?.resource?.shorthand).toBeUndefined();
+  await w.dispose();
+});

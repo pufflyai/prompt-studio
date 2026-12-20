@@ -58,6 +58,13 @@ const canonicalTarget = (target: RecentResource["target"], projectId: string) =>
   target.kind === "page"
     ? canonicalDashboardPageTarget(target, projectId)
     : { ...target, targets: target.targets.map((target) => canonicalDestination(target, projectId)) };
+// Older visits saved a session nickname. The host can echo it before presentation providers load.
+const pickerResource = (resource: ResourceRef) => {
+  if (resource.extensionId !== "pstdio" || resource.type !== "session" || !resource.shorthand) return resource;
+  const { shorthand: _nickname, ...session } = resource;
+  return session;
+};
+
 const readSaved = (ctx: WorkbenchModuleContext, projectId: string): RecentResource[] => {
   const saved = ctx.preferences.getValue(preference, { scope: "project", scopeId: projectId });
   if (!saved || typeof saved !== "object" || !("items" in saved) || !Array.isArray(saved.items)) return [];
@@ -197,7 +204,7 @@ export const createRecentResourcesModule = (resolveRecent = resolveRecentResourc
         async resolve(refs, signal) {
           const projectId = ctx.pages.store.getState().projectId;
           if (!projectId || refs.some((ref) => ref.projectId !== projectId)) return [];
-          const items = await resolveRecent(projectId, refs, signal);
+          const items = await resolveRecent(projectId, refs.map(pickerResource), signal);
           if (projectId !== ctx.pages.store.getState().projectId) return [];
           return items.flatMap(({ resource, target }) => {
             if (!target || !resource.label) return [];
