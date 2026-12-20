@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { readTicketTags } from "../data/tag-operations";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -7,7 +8,7 @@ import { applyTicketTagDraftCommand, deleteTagOptionCommand, deleteTicketTagComm
 
 for (const mode of ["option", "draft", "tag"] as const) {
   test(`publishes changed board fields after deleting a ${mode}`, async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const { tags } = await readTicketTags(storage);
     const tag = tags[0];
     const option = tag.options[0];

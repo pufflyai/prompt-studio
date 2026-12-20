@@ -3,7 +3,6 @@ import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
 import { plannerNavigationIndexes } from "./navigation-queries";
 import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
-import { ticketSelectionIndexes } from "./ticket-selection";
 import { ticketViewIndex } from "./ticket-view-index";
 
 // An override cannot run a Cloud publication's pending migration. Probe one old item so a
@@ -17,7 +16,6 @@ const probe: StorageRecordIndex = {
 // defineIndexes replaces the owner's declaration. Every entry point must install the same set.
 const indexes = () => [
   ...plannerNavigationIndexes,
-  ...ticketSelectionIndexes,
   // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
   ticketViewIndex,

@@ -4,6 +4,7 @@ import type {
   RecordModelField,
   RecordReadModelBundle,
 } from "@pstdio/sdk/extensions";
+import { reviewLinkProjectionFields, reviewLinkProjections } from "./review-link-projections";
 import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
 import { ticketCommandPlans } from "./ticket-scope";
 
@@ -75,6 +76,13 @@ const positionFields = {
       { field: "nativeOptions" },
       { field: "importedOptions" },
     ],
+  }),
+  reviewLinks: ticketField("reviewLinks", "array"),
+  ...reviewLinkProjections,
+  blockedReason: ticketField("blockedReason", "string"),
+  blockerCandidate: derived("boolean", {
+    op: "textContains",
+    args: [{ field: "blockedReason" }, { literal: "Complete " }],
   }),
   draft: ticketField("draft", "boolean"),
   isDraft: derived("boolean", { op: "eq", args: [{ field: "draft" }, { literal: true }] }),
@@ -163,6 +171,8 @@ export const ticketColumnModel = {
     },
   },
 } as const satisfies RecordReadModelBundle;
+const boundary = { field: "logical", op: "gt", value: { parameter: "after" } } as const;
+const keyPlan = { ...columnPlan, parameters: { after: { type: "string" } }, where: boundary } as const;
 export const ticketOrderModel = {
   id: "ticket-order",
   version: 1,
@@ -177,6 +187,28 @@ export const ticketOrderModel = {
   plans: {
     ...ticketCommandPlans,
     ordered: orderPlan,
+    allKeys: keyPlan,
+    activeKeys: { ...keyPlan, where: { all: [active, boundary] } },
+    blockerKeys: { ...keyPlan, where: { all: [{ field: "blockerCandidate", op: "eq", value: true }, boundary] } },
+    tagKeys: {
+      ...keyPlan,
+      parameters: { ...keyPlan.parameters, keys: { type: "strings" } },
+      where: { all: [{ field: "options", op: "overlaps", value: { parameter: "keys" } }, boundary] },
+    },
+    dependencies: {
+      ...columnPlan,
+      parameters,
+      where: selected,
+      fields: [
+        "logical",
+        "importedId",
+        "statusId",
+        "dependsOn",
+        "updatedAt",
+        "blockedReason",
+        ...reviewLinkProjectionFields,
+      ],
+    },
     attention: { ...orderPlan, where: ticketHasPendingReview, summaries: { total: {} } },
     active: { ...tail, where: active },
     except: { ...tail, parameters: moving, where: { all: [active, other] } },

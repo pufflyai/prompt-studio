@@ -15,14 +15,10 @@ export const reconcileDependencyBlockers = async (
     async () => {
       const collection = ticketsCollection(ctx);
       let cleared = 0;
-      for await (const page of ticketKeyPages(ctx.storage, {
-        field: "blockedReason",
-        op: "contains",
-        value: "Complete ",
-      })) {
+      for await (const page of ticketKeyPages(ctx.storage, { plan: "blockerKeys" })) {
         for (const key of page) {
           let changed = false;
-          await collection.change(String(key.fields.id), async (current) => {
+          await collection.change(String(key.fields.logical), async (current) => {
             changed = false;
             const next = await withDerivedTicketState(ctx, current);
             if (current.blockedReason === next.blockedReason) return current;

@@ -1,4 +1,4 @@
-import type { JsonValue, StorageIndexField } from "@pstdio/sdk/extensions";
+import type { JsonValue, RecordModelField } from "@pstdio/sdk/extensions";
 import type { StoredTicketReviewLink } from "./types";
 
 const keys = ["id", "url", "provider", "kind", "createdAt"] as const;
@@ -7,18 +7,17 @@ export const reviewLinkProjections = Object.fromEntries(
   keys.map((key) => [
     `reviewLink:${key}`,
     {
-      path: ["reviewLinks"],
       type: "array",
       derive: {
         kind: "expression",
         expression: {
-          each: { variable: "value" },
+          each: { field: "reviewLinks" },
           as: "link",
           mode: "map",
           where: { get: { variable: "link" }, key },
         },
       },
-    } satisfies StorageIndexField,
+    } satisfies RecordModelField,
   ]),
 );
 
