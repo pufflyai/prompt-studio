@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 
 // Only retire ranking inputs after every position is durable. Select keys
 // without loading bodies and never replace a concurrent edit to ticket text.

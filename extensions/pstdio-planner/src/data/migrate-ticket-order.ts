@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi, RecordEdit, RecordMigrationIds } from "@pstdio/sdk/extensions";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 
 const save = async (storage: ExtensionStorageApi, observed: string, edits: RecordEdit[]) => {
   if (!edits.length) return;

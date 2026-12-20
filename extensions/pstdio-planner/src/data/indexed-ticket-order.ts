@@ -1,6 +1,6 @@
 import { ticketsCollection } from "./collections";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 
 export const appendTicketPositionFromStorage = async (storage: TicketContext["storage"]) => {
   if ((await ticketOrderPage(storage, "unpositioned", 0, 1)).rows.length)

@@ -1,10 +1,6 @@
-import type {
-  ExtensionStorageApi,
-  RecordModelExpression,
-  RecordModelField,
-  RecordReadModelBundle,
-} from "@pstdio/sdk/extensions";
+import type { RecordModelExpression, RecordModelField, RecordReadModelBundle } from "@pstdio/sdk/extensions";
 import { navigationPlans } from "./navigation-plans";
+
 import { reviewLinkProjectionFields, reviewLinkProjections } from "./review-link-projections";
 import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
 import { selectedOptions, ticketCommandPlans } from "./ticket-scope";
@@ -297,7 +293,6 @@ export const ticketOrderModel = {
       ],
     },
     attention: { ...orderPlan, where: ticketHasPendingReview, summaries: { total: {} } },
-
     except: { ...tail, parameters: moving, where: { all: [active, other] } },
     previous: {
       ...tail,
@@ -317,7 +312,6 @@ export const ticketOrderModel = {
       },
       orderBy: [{ field: "logical", direction: "asc" }],
     },
-
     obsolete: {
       ...orderPlan,
       orderBy: [],
@@ -340,21 +334,3 @@ export const ticketOrderModel = {
     },
   },
 } as const satisfies RecordReadModelBundle;
-
-export const ticketOrderPage = async (
-  storage: ExtensionStorageApi,
-  plan: keyof typeof ticketOrderModel.plans | keyof typeof ticketColumnModel.plans | "selected",
-  offset = 0,
-  limit = 100,
-  args?: Record<string, string | string[]>,
-) => {
-  const models = storage.records.readModels;
-  const source = Object.hasOwn(ticketColumnModel.plans, plan) ? ticketColumnModel : ticketOrderModel;
-  const prepared = await models.prepare({ bundle: plan === "selected" ? navigationModel.id : source.id });
-  try {
-    const { selection } = await models.select({ binding: prepared.binding, plan, args });
-    return await models.project({ selection, offset, limit });
-  } finally {
-    await prepared.close();
-  }
-};

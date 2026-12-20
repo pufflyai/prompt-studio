@@ -3,7 +3,7 @@ import { findStoredTicket } from "./resolve";
 import { readReviewLinkProjections } from "./review-link-projections";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 
 import type { Ticket } from "./types";
 

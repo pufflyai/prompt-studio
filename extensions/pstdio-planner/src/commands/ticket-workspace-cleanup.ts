@@ -1,6 +1,6 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import { linkedWorkspacePages, workspaceTicketLinks } from "../data/linked-workspaces";
-import { ticketOrderPage } from "../data/ticket-order-model";
+import { ticketOrderPage } from "../data/ticket-order-page";
 import { plannerOwnerFor } from "../data/ticket-resource-hierarchy";
 import { inBatches } from "../data/ticket-selection";
 

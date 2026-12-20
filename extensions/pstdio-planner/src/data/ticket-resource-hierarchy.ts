@@ -1,6 +1,6 @@
 import type { JsonObject } from "@pstdio/sdk/extensions";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 import { ticketQuerySummary } from "./ticket-query-summary";
 import { type TicketSummary, ticketSummary } from "./ticket-summary";
 

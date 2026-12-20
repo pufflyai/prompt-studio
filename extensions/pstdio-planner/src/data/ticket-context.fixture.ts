@@ -3,7 +3,7 @@ import { makeCommandContext } from "@pstdio/sdk/testing";
 import { ticketsCollection as collection, putTicket as put } from "./collections";
 import { ticketAnchors } from "./ticket-anchors.fixture";
 import { withTicketIdentities } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 import { ticketRecords } from "./ticket-records";
 import type { Ticket } from "./types";
 

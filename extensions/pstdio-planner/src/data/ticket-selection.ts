@@ -1,6 +1,6 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { migratePlannerStorage } from "./migrate-storage";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 import { readTicketRows } from "./ticket-record-address";
 import { readTicketTags } from "./ticket-tag-storage";
 

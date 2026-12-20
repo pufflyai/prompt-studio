@@ -3,7 +3,7 @@ import { linkedWorkspacePage } from "../data/linked-workspaces";
 import { migratePlannerStorage } from "../data/migrate-storage";
 import { findStoredTicket } from "../data/resolve";
 import { ticketWithCurrentTitle, withTicketIdentity } from "../data/ticket-identity";
-import { ticketOrderPage } from "../data/ticket-order-model";
+import { ticketOrderPage } from "../data/ticket-order-page";
 import { changeTicketRecord } from "../data/ticket-records";
 import { inBatches } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";

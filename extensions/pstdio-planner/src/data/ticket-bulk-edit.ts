@@ -1,6 +1,6 @@
 import { publishTicketChanges } from "./ticket-activity";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-model";
+import { ticketOrderPage } from "./ticket-order-page";
 import { changeTicketRecord } from "./ticket-records";
 import { inBatches } from "./ticket-selection";
 import { queueTicketWrite } from "./ticket-write-queue";

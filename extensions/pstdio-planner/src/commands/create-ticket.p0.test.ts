@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { legacySettings } from "./../data/legacy-attempts.fixture";
 import { plannerStorage } from "../data/planner-storage.fixture";
 
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
@@ -180,4 +181,22 @@ describe("createTicket dependencies", () => {
 
     await expect(ticketsCollection(storage).list()).resolves.toHaveLength(1);
   });
+});
+
+test("a sync update during position selection restarts the read without creating another ticket", async () => {
+  const storage = plannerStorage();
+  const models = storage.records.readModels;
+  const project = models.project.bind(models);
+  let interrupted = false;
+  models.project = async (input) => {
+    if (!interrupted) {
+      interrupted = true;
+      await legacySettings(storage).put("unrelated", { saved: true });
+    }
+    return project(input);
+  };
+  const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { content: "First" } }));
+  expect(interrupted).toBe(true);
+  expect(ticket.shorthand).toBe("T-1");
+  expect(await ticketsCollection(storage).list()).toHaveLength(1);
 });
