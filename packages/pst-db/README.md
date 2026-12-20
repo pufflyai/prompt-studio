@@ -93,8 +93,9 @@ the import. This step never sets the converted marker or starts sync.
 
 ## Local qualification measurements
 
-Five paired runs on macOS arm64 with Bun 1.4.4 compared the packaged CLI at
-`59a7c3caf4` (PGlite) and `6554add71e` (SQLite pilot with the matching extensions).
+Five paired runs on macOS arm64 with Bun 1.4.4 compared both providers in
+one packaged CLI at `987b2e7726`. The PGlite host used the last compatible
+releases of Sessions and Onboarding. The SQLite pilot used the checkout versions.
 The table gives medians. Each pair used fresh homes, alternating launch order.
 Both processes served the same API with Home, Session Browser, Onboarding and
 Skills enabled. The harness checked all four IDs in the project's UI metadata
@@ -102,19 +103,25 @@ before recording success. It stopped each host and reopened the same project.
 
 | Measurement | PGlite | SQLite |
 | --- | ---: | ---: |
-| Launch to first authenticated project list | 249 ms | 93 ms |
-| Create request alone | 854 ms | 877 ms |
-| Launch through first project and extension metadata | 1,114 ms | 969 ms |
-| Process tree RSS two seconds later | 868 MiB | 549 MiB |
-| Relaunch to project list | 197 ms | 92 ms |
-| Relaunch through extension metadata | 239 ms | 133 ms |
-| Process tree RSS two seconds after reopening | 656 MiB | 441 MiB |
+| Launch to first authenticated project list | 255 ms | 88 ms |
+| Create request alone | 831 ms | 864 ms |
+| Launch through first project and extension metadata | 1,094 ms | 966 ms |
+| Process tree RSS two seconds later | 890 MiB | 564 MiB |
+| Relaunch to project list | 195 ms | 96 ms |
+| Relaunch through extension metadata | 234 ms | 129 ms |
+| Process tree RSS two seconds after reopening | 656 MiB | 432 MiB |
 
 The create request overlapped background startup work. Its median rose by
-23 ms. The total time from launch through the first project's metadata fell
-by 145 ms. This sample excludes desktop rendering, Planner and existing-home
+33 ms. The total time from launch through the first project's metadata fell
+by 127 ms. This sample excludes desktop rendering, Planner and existing-home
 conversion. A desktop run and a representative pre-existing home are still
 needed for release qualification.
+
+The temporary rollback log adds a synchronous file flush to local saves on
+converted homes. In three pairs of 200 standalone small record saves after
+20 warm-ups, median save time was 0.11–0.13 ms without the log and
+0.31–0.32 ms with it. Fresh homes skip this work. The probe excluded
+large text edits and network traffic.
 
 A separate synthetic read probe at `2975be7aff` used 100,000 rows of highly
 repetitive structured data. Across 200 indexed windows of 50 rows, the median
