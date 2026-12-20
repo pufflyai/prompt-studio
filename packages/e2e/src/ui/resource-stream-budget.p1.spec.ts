@@ -183,6 +183,7 @@ test("resource discussion sends file-only comments and retains the original atta
   await page.goto(
     `/projects/${fixture.projectId}/extensions/test.stream-fixture/discussion?resource=${encodeURIComponent(uri)}`,
   );
+  await page.getByRole("button", { name: "Open Main right menu", exact: true }).click();
   const activity = page.locator('[aria-label="Resource activity"]');
   const file = { name: "trace.txt", mimeType: "text/plain", buffer: Buffer.from("Original Activity evidence\n") };
   const upload = activity.locator('input[type="file"]');
@@ -281,6 +282,7 @@ test("earlier discussion retries at the top without moving the reader or focus",
     await page.goto(
       `/projects/${fixture.projectId}/extensions/test.stream-fixture/discussion?resource=${encodeURIComponent(uri)}`,
     );
+    await page.getByRole("button", { name: "Open Main right menu", exact: true }).click();
     await earlier.promise;
     const activity = page.locator('[aria-label="Resource activity"]');
     const entries = activity.locator("[data-activity-entry]");

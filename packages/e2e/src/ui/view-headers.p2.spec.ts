@@ -21,6 +21,19 @@ const move = async (page: Page, target: Locator, name: string) => {
   await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
+const expectMenuDragKeepsHeaderDocked = async (page: Page, menu: Locator, menuBounds: Locator, header: Locator) => {
+  const bounds = (await menu.boundingBox())!;
+  // Pointer events from a portaled menu must not dock its owner's header.
+  expect(bounds.height).toBeLessThan(200);
+  expect(bounds.height).toBeLessThanOrEqual((await menuBounds.boundingBox())!.height);
+  await page.mouse.move(bounds.x + 20, bounds.y + bounds.height - 32);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height - 16, { steps: 5 });
+  await expect(page.locator("[data-menu-header-drop]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(header).toHaveAttribute("data-menu-header-position", "right");
+};
+
 headers("keeps a public header view and menus with their live tab across destinations", async ({ page, request }) => {
   // Critical risk: hidden controls, wrong resource commands, or iframe reloads after moving a view.
   const created = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({ name: "View headers" }) });
@@ -343,6 +356,7 @@ headers(
             .evaluateAll((nodes) => Math.max(0, ...nodes.map((node) => node.clientHeight))),
         )
         .toBeLessThanOrEqual(eventsBounds.height);
+      await expectMenuDragKeepsHeaderDocked(page, events, menuBounds, header);
       await page.mouse.move(eventsBounds.x + 20, eventsBounds.y + eventsBounds.height / 2);
       await page.mouse.wheel(0, 1000);
       await expect(events.getByRole("option", { name: "Event 20", exact: true })).toBeInViewport({ ratio: 1 });
