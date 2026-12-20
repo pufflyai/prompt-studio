@@ -18,10 +18,17 @@ test(
     const folder = join(root, "project");
     mkdirSync(folder);
     mkdirSync(home);
-    const env = { PSTDIO_EXPERIMENTAL_SQLITE: "1", PSTDIO_DB_PATH: join(home, "pstdio.db") };
+    const starters = ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"];
+    const pilotBuild = process.env.E2E_SQLITE === "1";
+    const env = {
+      PSTDIO_HOME: home,
+      PSTDIO_EXPERIMENTAL_SQLITE: "1",
+      PSTDIO_DB_PATH: join(home, "pstdio.db"),
+      ...(pilotBuild ? { PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({ defaultExtensions: starters }) } : {}),
+    };
     let child: ChildProcess | undefined;
     try {
-      const first = await startPackagedServe(home, env);
+      const first = await startPackagedServe(root, env);
       child = first.child;
       const name = "SQLite pilot";
       const created = await fetch(`${first.baseUrl}/v1/projects`, {
@@ -34,7 +41,7 @@ test(
       await stopProcess(child);
       child = undefined;
       expect(existsSync(join(home, "app.db"))).toBe(true);
-      const next = await startPackagedServe(home, env);
+      const next = await startPackagedServe(root, env);
       child = next.child;
       const project = await fetch(`${next.baseUrl}/v1/projects/${id}`, {
         headers: runtimeAuthorization(next.descriptor),
@@ -42,6 +49,14 @@ test(
       expect(project.status).toBe(200);
       expect(await project.json()).toMatchObject({ name, id });
       expect(existsSync(env.PSTDIO_DB_PATH)).toBe(false);
+      if (pilotBuild) {
+        const response = await fetch(`${next.baseUrl}/v1/projects/${id}/extensions/ui`, {
+          headers: runtimeAuthorization(next.descriptor),
+        });
+        expect(response.status).toBe(200);
+        const ui = (await response.json()) as { extensions: { id: string }[] };
+        expect(ui.extensions.map((extension) => extension.id).sort()).toEqual(starters.sort());
+      }
     } finally {
       if (child) await stopProcess(child);
       rmSync(root, { recursive: true, force: true });

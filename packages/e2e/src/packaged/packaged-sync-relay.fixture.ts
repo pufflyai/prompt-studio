@@ -6,8 +6,11 @@ import {
   blobManifestBeginSchema,
   blobReadSchema,
   liveProtocolHeader,
-  liveProtocolVersion,
+  recordsSyncProtocolVersion,
+  supportedLiveProtocolVersions,
+  supportedSyncProtocolVersions,
   syncBlobReferencesFeature,
+  syncProtocolHeader,
   syncRoute,
 } from "pst-sync-contracts";
 import { createPeerLive, type PeerLiveData } from "./packaged-live.fixture";
@@ -66,6 +69,19 @@ const createBlobStore = (directory?: string) => {
     blobs.set(id, blob);
     return json({ partSize: 1_048_576, completed: blob.complete, parts: [] });
   };
+  const putLeaf = async (request: Request, id: string) => {
+    const body = new Uint8Array(await request.arrayBuffer());
+    const previous = blobs.get(id);
+    if (
+      request.headers.get(syncProtocolHeader) !== String(recordsSyncProtocolVersion) ||
+      request.headers.get("content-length") !== String(body.length) ||
+      request.headers.get("pstdio-sha256") !== createHash("sha256").update(body).digest("hex") ||
+      (previous && (!previous.complete || previous.children || !bytes(previous).equals(body)))
+    )
+      return Response.json({ error: "invalid-request" }, { status: 400 });
+    if (!previous) blobs.set(id, { parts: new Map([[1, savePart(id, 1, body)]]), complete: true });
+    return json({ ok: true });
+  };
   const request = async (request: Request, path: string, parts: string[], deviceId: string) => {
     const id = parts[5]!;
     let blob = blobs.get(id);
@@ -105,6 +121,7 @@ const createBlobStore = (directory?: string) => {
   };
   return {
     request,
+    putLeaf,
     complete: (id: string) => !!blobs.get(id)?.complete,
     contents: () => [...blobs.values()].map(bytes),
     served: () => [...served],
@@ -164,7 +181,10 @@ export const createPackagedSyncPeer = (
     const spaceOwner = privateSpaceOwner(parts);
     // A private space is readable and writable only by its own account's devices.
     if (spaceOwner !== null && spaceOwner !== access.accountId) return new Response(null, { status: 403 });
-    if (parts[4] === "blobs") return blobs.request(request, path, parts, access.deviceId);
+    if (parts[4] === "blobs") {
+      if (request.method === "PUT" && parts.length === 6) return blobs.putLeaf(request, parts[5]!);
+      return blobs.request(request, path, parts, access.deviceId);
+    }
     return documentRequest(request, path, parts, spaceOwner, access.deviceId, access);
   };
   const upgradeLive = (
@@ -172,8 +192,12 @@ export const createPackagedSyncPeer = (
     server: Bun.Server<PeerLiveData>,
     access: { deviceId: string; projectId: string; accountId: string },
   ) => {
-    expect(request.headers.get(liveProtocolHeader)).toBe(String(liveProtocolVersion));
-    if (server.upgrade(request, { data: { ...access, discovery: new Set() } })) return;
+    const protocolVersion = supportedLiveProtocolVersions.find(
+      (version) => request.headers.get(liveProtocolHeader) === String(version),
+    );
+    expect(protocolVersion).toBeDefined();
+    if (protocolVersion && server.upgrade(request, { data: { ...access, protocolVersion, discovery: new Set() } }))
+      return;
     return new Response(null, { status: 426 });
   };
   // Private project data lives under /spaces/~<owner>; the rest of the path matches project documents.
@@ -187,7 +211,7 @@ export const createPackagedSyncPeer = (
         const managed = await managerRequest(request, path, new URL(request.url).origin);
         if (managed) return managed;
         if (!path.startsWith("/sync/")) return new Response(null, { status: 404 });
-        expect(request.headers.get("pstdio-sync-protocol")).toBe("1");
+        expect(supportedSyncProtocolVersions.map(String)).toContain(request.headers.get(syncProtocolHeader));
         const route = syncRoute(path);
         if (!route) return new Response(null, { status: 404 });
         const access = identity.access(request, route.projectId);
