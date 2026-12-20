@@ -21,7 +21,8 @@ export const storedTicketAtAddress = (record: RecordView | undefined, id: string
   if (!record || (record.kind !== "ticket" && record.kind !== TICKETS_COLLECTION)) return undefined;
   const body = record.kind === TICKETS_COLLECTION ? record.value.value : record.value;
   if (!body || typeof body !== "object" || Array.isArray(body) || body.id !== id) return undefined;
-  return body as unknown as StoredTicketRecord;
+  const { links: _links, ...stored } = body;
+  return stored as unknown as StoredTicketRecord;
 };
 
 export const readTicketRows = async (

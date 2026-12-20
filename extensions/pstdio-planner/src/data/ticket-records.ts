@@ -53,7 +53,12 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     if (next.id !== id) throw new Error("Ticket identity changed");
     const record = previous?.record;
     const value = ticketValue(next, previous?.stored);
-    const replace = record?.kind === TICKETS_COLLECTION ? { ...record.value, value } : value;
+    // Anchor links are owned by the host. A full edit must retain the observed map.
+    const links = record?.value.links;
+    const replace =
+      record?.kind === TICKETS_COLLECTION
+        ? { ...record.value, value }
+        : { ...value, ...(links !== undefined && { links }) };
     // A missing address has no row token. Observe before checking for competing creates.
     const at = record?.at ?? (await records.query({ kind: "ticket", where: { id }, limit: 1 })).at;
     if (!record && ((await read(id)) || (await deletions(storage, id)).some(Boolean))) return false;
@@ -111,11 +116,13 @@ export const ticketRecord = (ticket: StoredTicket) => {
   const {
     shorthand: _shorthand,
     aliases: _aliases,
+    links: _links,
     tagIds: _tagIds,
     ...record
   } = ticket as StoredTicket & {
     shorthand?: string;
     aliases?: string[];
+    links?: unknown;
     tagIds?: string[];
   };
   return record;

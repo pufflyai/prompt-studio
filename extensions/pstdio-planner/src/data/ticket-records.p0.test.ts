@@ -119,3 +119,27 @@ test("an interrupted import resumes in bounded pages without losing the original
     }
   }
 });
+
+test("replacing a ticket keeps host resource links outside public ticket data at both addresses", async () => {
+  const storage = plannerStorage();
+  const { records } = storage;
+  const links = { "context:workspace:w": { fromTarget: true, localTarget: { type: "workspace", id: "w" } } };
+  const imported = projectCollectionItemId(records.projectId, "tickets", "old");
+  await records.commit({
+    operationId: "linked",
+    edits: [
+      { id: "fresh", kind: "ticket", replace: { ...ticket("fresh"), links } },
+      { id: imported, kind: "tickets", replace: { value: ticket("old"), links } },
+    ],
+  });
+  const service = ticketRecords(storage);
+  for (const [id, address] of [
+    ["fresh", "fresh"],
+    ["old", imported],
+  ] as const) {
+    expect(await service.get(id)).not.toHaveProperty("links");
+    await service.put(id, { ...ticket(id), statusId: "done" }, true);
+    expect((await records.get(address))?.value.links).toEqual(links);
+    expect((await service.get(id))?.statusId).toBe("done");
+  }
+});
