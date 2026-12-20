@@ -10,7 +10,7 @@ import {
   subscribePreparationEvents,
 } from "pst-extensions";
 import { createPreparationClient } from "pst-extensions/preparation-client";
-import { runExtensionPreparation } from "./extension-preparation";
+import { configureAppPreparation, runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createTestSkillExtensionSource } from "./test-utils/create-test-extension-source";
@@ -219,7 +219,7 @@ test.each([
   configureExtensionPreparationWorker(makeWorker);
   cleanups.push(async () => {
     await stopExtensionPreparation();
-    configureExtensionPreparationWorker(makeWorker);
+    configureAppPreparation();
   });
 
   const failure = Promise.withResolvers<unknown>();

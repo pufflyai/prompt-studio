@@ -9,7 +9,7 @@ import {
   stopExtensionPreparation,
   subscribePreparationEvents,
 } from "pst-extensions";
-import { runExtensionPreparation } from "./extension-preparation";
+import { configureAppPreparation, runExtensionPreparation } from "./extension-preparation";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createTestSkillExtensionSource } from "./test-utils/create-test-extension-source";
@@ -62,9 +62,7 @@ test.each([
     await watcher?.dispose();
     unsubscribe();
     await stopExtensionPreparation();
-    configureExtensionPreparationWorker(
-      () => new Worker(new URL("./extension-preparation-worker.ts", import.meta.url)),
-    );
+    configureAppPreparation();
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
     await rm(root, { recursive: true, force: true });

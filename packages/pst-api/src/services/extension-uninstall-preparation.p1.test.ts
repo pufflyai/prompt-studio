@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
 import {
   createDb,
   createExtensionInstancesDBService,
@@ -11,6 +10,7 @@ import {
   createProjectsDBService,
 } from "pst-db";
 import { configureExtensionPreparationWorker, stopExtensionPreparation } from "pst-extensions";
+import { configureAppPreparation } from "../features/extensions/extension-preparation";
 import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService } from "./extension-service";
@@ -60,9 +60,7 @@ test("unavailable preparation leaves an installed tool and its enabled registrat
     expect(await instances.get(enabled.instance.id)).toMatchObject({ enabled: true });
   } finally {
     await stopExtensionPreparation();
-    configureExtensionPreparationWorker(
-      () => new Worker(new URL("../features/extensions/extension-preparation-worker.ts", import.meta.url)),
-    );
+    configureAppPreparation();
     await database.close();
     rmSync(root, { recursive: true, force: true });
   }
