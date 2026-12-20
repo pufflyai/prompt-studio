@@ -247,7 +247,7 @@ export const createSharedArtifactMount = (
           fullPath(path) === prefix || (await pointTree(storage, fullPath(path))).live.has(fullPath(path)),
         fullPath(path),
       ),
-    readText: (path) => readUtf8(read(path)),
+    readText: async (path) => readUtf8(read(path)),
     readBytes: async (path) => new Uint8Array(await new Response(await read(path)).arrayBuffer()),
     writeText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), false),
     updateText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), true),
