@@ -46,6 +46,7 @@ export const resolveRecordField = async (
     );
   return {
     ...address,
+    fileProjection: undefined,
     backingRecordId: address.recordId,
     sourceKey: address.documentKey,
     lifetime: current.binding.lifetime,

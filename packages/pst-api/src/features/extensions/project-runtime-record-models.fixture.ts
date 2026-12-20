@@ -141,6 +141,8 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
   return {
     ...services,
     recordProjections: recordsState.recordProjections,
+    extensionFiles: recordsState.extensionFiles,
+    filesDBService: localApp.filesDBService,
     storageRoot: join(home, "storage"),
     catalog,
     source,

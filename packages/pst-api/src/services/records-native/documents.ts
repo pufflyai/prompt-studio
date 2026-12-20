@@ -26,6 +26,7 @@ interface FieldRoom extends Room {
   controller: AbortController;
   stop: () => void;
   key: string;
+  projectFile?: (signal: AbortSignal) => Promise<void>;
 }
 
 const readOnly = () => new NativeDocumentSourceError(403, "source_read_only", "The text source is read only");
@@ -87,6 +88,8 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
   const resolveSource = async (input: Parameters<Documents["resolveSource"]>[0]) => {
     const loaded = await deps.access({ ...input, verifyRecordField: true });
     requireField(loaded);
+    if ("fileProjection" in loaded && loaded.fileProjection)
+      loaded.content = { ...loaded.content, content: loaded.fileProjection.content };
     return loaded;
   };
   const open = async (input: NativeRoomOpenInput, signal: AbortSignal) => {
@@ -127,10 +130,14 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       // Browser history is never imported. The signed lineage and the engine's stored graph prove each dependency.
       const snapshot = input.pendingUpdate ? await editor.submit(input.pendingUpdate) : await editor.snapshot();
       admission.assertCurrent();
+      const projectFile = "fileProjection" in loaded ? loaded.fileProjection?.project : undefined;
+      if (editable && projectFile) await projectFile(controller.signal);
+      admission.assertCurrent();
       const { owner, documentKey, generation } = loaded;
       const roomId = crypto.randomUUID();
       rooms.set(roomId, {
         editor,
+        projectFile,
         controller,
         stop,
         owner,
@@ -169,7 +176,10 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
           signal.throwIfAborted();
           room.controller.signal.throwIfAborted();
         }
-        return action(room);
+        const result = await action(room);
+        if (mode === "write" && room.projectFile)
+          await room.projectFile(AbortSignal.any([room.controller.signal, signal]));
+        return result;
       });
       room.queue = result.catch(() => {});
       return result;

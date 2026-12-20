@@ -46,6 +46,13 @@ SQLite keeps references and structured metadata. The 256 KiB per record and
 collaborative text state counts toward those budgets. See the [pilot setup](../../../packages/pst-db/README.md)
 and [Records tests](../extensions/0005-webview-and-storage-api.md#records-tests-07-unreleased).
 
+For editable UTF-8 attachments, declare `document: { text: ["/text"] }` in
+`storage.kinds`. A text source with `kind: "blob"` must return the entire
+file content, its file ID and a stable identity for that attachment. Keep
+the identity across renames. The host checks ownership and compares the
+file and collaborative text with the last saved copy. If both changed
+independently, it preserves both copies and reports a conflict.
+
 The remaining sections describe the earlier API through 0.6.
 
 ## Availability
