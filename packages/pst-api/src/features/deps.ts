@@ -155,7 +155,10 @@ export interface RouteDeps {
   syncService: ReturnType<typeof createSyncService>;
   activityEventsService:
     | ReturnType<typeof createActivityEventsDBService>
-    | Pick<ReturnType<typeof createSqliteSessionEvents>, "appendSessionEvent" | "lastSessionExit">;
+    | Pick<
+        ReturnType<typeof createSqliteSessionEvents>,
+        "appendSessionEvent" | "lastSessionExit" | "recentSessionActions"
+      >;
   /** Host PTY supervisor api; owned by the app runtime, disposed on app close. */
   terminal?: ExtensionTerminalApi;
   runtime?: RuntimeRouteDeps;

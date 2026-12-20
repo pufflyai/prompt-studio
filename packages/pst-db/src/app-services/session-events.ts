@@ -31,21 +31,51 @@ const projectPrefix = (project: string) => `session-log:${createHash("sha256").u
 const key = (project: string, id: string) => projectPrefix(project) + createHash("sha256").update(id).digest("hex");
 const checkpoint = (db: CoreClient, project: string, id: string) => {
   const stored = createSqliteMetaService(db).get(key(project, id));
-  if (stored === null) return { bytes: 0, exit: undefined };
-  const { bytes, exit } = stored as { bytes: number; exit?: Range };
+  if (stored === null) return { bytes: 0, exit: undefined, actions: [] as Range[] };
+  const { bytes, exit, actions = [] } = stored as { bytes: number; exit?: Range; actions?: Range[] };
+  const valid = (range: Range) =>
+    range &&
+    Number.isSafeInteger(range.start) &&
+    Number.isSafeInteger(range.end) &&
+    range.start >= 0 &&
+    range.end > range.start &&
+    range.end <= bytes &&
+    typeof range.hash === "string";
   if (
     !Number.isSafeInteger(bytes) ||
     bytes < 1 ||
-    (exit !== undefined &&
-      (!Number.isSafeInteger(exit.start) ||
-        !Number.isSafeInteger(exit.end) ||
-        exit.start < 0 ||
-        exit.end <= exit.start ||
-        exit.end > bytes ||
-        typeof exit.hash !== "string"))
+    (exit !== undefined && !valid(exit)) ||
+    !Array.isArray(actions) ||
+    actions.length > 50 ||
+    !actions.every(valid)
   )
     throw new Error("Invalid session log checkpoint");
-  return { bytes, exit };
+  return { bytes, exit, actions };
+};
+
+const readAction = (files: SessionLogStorage, projectId: string, sessionId: string, range: Range) => {
+  const event: Event & { createdAt: string } = JSON.parse(files.read(projectId, sessionId, range));
+  const { kind, requestId, extensionId } = event.payload;
+  if (
+    event.projectId !== projectId ||
+    event.resourceId !== sessionId ||
+    event.resourceType !== "session" ||
+    event.eventType !== "session_action" ||
+    typeof kind !== "string" ||
+    typeof requestId !== "string" ||
+    typeof extensionId !== "string" ||
+    typeof event.summary !== "string" ||
+    typeof event.createdAt !== "string"
+  )
+    throw new Error("Invalid session action");
+  return {
+    id: `${range.start}-${range.hash}`,
+    extensionId,
+    requestId,
+    kind,
+    summary: event.summary,
+    createdAt: event.createdAt,
+  };
 };
 // Project storage removal clears the files before this registry cascade.
 // Single-session removal uses the existing retryable resource cleanup receipt.
@@ -69,6 +99,7 @@ export const createSqliteSessionEvents = (db: SqliteDbClient, files: SessionLogS
     createSqliteMetaService(tx).set(key(projectId, resourceId), {
       bytes: entry.end,
       exit: exit ? entry : previous.exit,
+      actions: event.eventType === "session_action" ? [entry, ...previous.actions.slice(0, 49)] : previous.actions,
     });
   };
   return {
@@ -112,6 +143,11 @@ export const createSqliteSessionEvents = (db: SqliteDbClient, files: SessionLogS
         },
         { behavior: "immediate" },
       );
+    },
+    recentSessionActions(projectId: string, id: string) {
+      const session = db.select({ project: sessions.project_id }).from(sessions).where(eq(sessions.id, id)).get();
+      if (session?.project !== projectId) return [];
+      return checkpoint(db, projectId, id).actions.map((range) => readAction(files, projectId, id, range));
     },
     lastSessionExit(projectId: string, id: string) {
       const { exit } = checkpoint(db, projectId, id);

@@ -21,6 +21,8 @@ beforeAll(async () => {
     `export default {
     async read(ctx) {
       if (ctx.storage.records.projectId !== "project") throw new Error("Missing bound project");
+      await ctx.sessions.actions.record({kind:"test",summary:"Record action"});
+      if((await ctx.sessions.actions.recent("one"))[0]?.requestId!=="request") throw new Error("Missing session action");
       if(await ctx.storage.records.canMigrate()!==false) throw new Error("Missing migration eligibility");
       if(await ctx.storage.records.deletion("removed")!=="deleted") throw new Error("Missing deletion proof");
       const models = ctx.storage.records.readModels;
@@ -107,6 +109,14 @@ const withWorker = async <T>(
   const context = {
     projectId: "project",
     [extensionContextApi]: recordsExtensionApi,
+    sessions: {
+      actions: {
+        record: async (note: { summary: string }) => {
+          if (note.summary !== "Record action") throw new Error("Missing action");
+        },
+        recent: async (id: string) => (id === "one" ? [{ requestId: "request" }] : []),
+      },
+    },
     storage: {
       records: {
         projectId: "project",

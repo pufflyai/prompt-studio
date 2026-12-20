@@ -14,6 +14,7 @@ import { createRecordsResourcesApi } from "./records-resources";
 import { createRecordsStorageApi } from "./records-storage";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { resourceReadSignal } from "./resource-read-signal";
+import { createSessionActions } from "./session-actions";
 import type { CommandEnvironmentInput, EnabledSource } from "./types";
 
 type Base = Omit<
@@ -58,7 +59,16 @@ export const createRecordsCommandEnvironment = (options: {
     });
     const result = {
       ...apis,
-      sessions,
+      sessions: {
+        ...sessions,
+        actions: createSessionActions({
+          events: deps.activityEventsService,
+          projectId: input.projectId,
+          extensionId: input.extensionId,
+          signal: scope?.signal,
+          authority,
+        }),
+      },
       storage,
       resources: createRecordsResourcesApi(deps, { ...input, signal: resourceReadSignal(scope) }, access),
     };

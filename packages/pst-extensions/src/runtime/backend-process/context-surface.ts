@@ -199,7 +199,7 @@ export const extensionContextSurface = (context: ContextData) => {
   if (records && services.sessions?.kind === "object") {
     const members = { ...services.sessions.members };
     delete members.listActivity;
-    services.sessions = object(members);
+    services.sessions = object({ ...members, actions: object(calls("record", "recent")) });
   }
   return object({
     ...values(

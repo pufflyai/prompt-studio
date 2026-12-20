@@ -164,7 +164,11 @@ export const createSqliteAppRecordsState = (input: {
     files: Parameters<typeof createSqliteExtensionFileService>[2],
     beforeWrite: Parameters<typeof createSqliteExtensionFileService>[3],
   ) => createSqliteExtensionFileService(app, input.storageRoot, files, beforeWrite);
-  const sessionEvents = { appendSessionEvent: events.appendSessionEvent, lastSessionExit: events.lastSessionExit };
+  const sessionEvents = {
+    recentSessionActions: events.recentSessionActions,
+    appendSessionEvent: events.appendSessionEvent,
+    lastSessionExit: events.lastSessionExit,
+  };
   return {
     local,
     manager,
