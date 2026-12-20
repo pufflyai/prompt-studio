@@ -4,7 +4,7 @@ import type { CompiledModel, ModelParameter, ModelPlan, ModelPredicate } from ".
 
 export interface ModelRelation {
   model: string;
-  on: readonly { sourceField: string; targetField: string; op?: "eq" }[];
+  on: readonly { sourceField: string; targetField: string; op?: "eq" | "contains" | "containedBy" }[];
 }
 export interface ModelRowIdentity {
   id: string;
@@ -19,6 +19,7 @@ export interface CompiledRelation {
   target: CompiledModel;
   sourceField: string;
   targetField: string;
+  membership?: "contains" | "containedBy";
   canonical?: { prefix: string; kind: string; codec: ItemCodec };
 }
 export type ModelRelatedTest = (

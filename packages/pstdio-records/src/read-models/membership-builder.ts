@@ -29,33 +29,33 @@ export class ModelMembership {
     return this.state.drain(model, this.active);
   }
 
-  hooks(previous: ModelPreparationHooks): ModelPreparationHooks {
+  hooks(previous?: ModelPreparationHooks): ModelPreparationHooks {
     return {
       drain: (model) => this.drain(model),
       remove: (model, item) => {
-        previous.remove(model, item);
+        previous?.remove(model, item);
         if (model.members?.length) this.state.remove(model.id, item);
       },
       prepare: async (model, item, fields, values, signal) => {
-        const earlier = await previous.prepare(model, item, fields, values, signal);
+        const earlier = await previous?.prepare(model, item, fields, values, signal);
         let members: Awaited<ReturnType<ModelMembership["prepare"]>> | undefined;
         try {
           members = await this.prepare(model, item, fields, signal);
           return {
             publish() {
-              earlier.publish();
+              earlier?.publish();
               members!.publish();
             },
             async close() {
               try {
                 await members!.close();
               } finally {
-                await earlier.close();
+                await earlier?.close();
               }
             },
           };
         } catch (error) {
-          await earlier.close();
+          await earlier?.close();
           throw error;
         }
       },

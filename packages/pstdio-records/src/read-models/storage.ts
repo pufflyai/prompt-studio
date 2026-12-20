@@ -54,19 +54,24 @@ export class ModelStorage {
     this.statements = new ModelStatements(store.idx.db);
     initializeModelRelations(this.statements);
     this.values = new ModelValueStore(store, owner, valueRoot);
-    this.fileBuilder = new ModelFileBuilder(store, this.statements, this.values);
     this.installations = new ModelInstallations(store);
     this.profiles = new ModelProfiles(store, this.statements, owner, this.values, (model) =>
       this.retirement.step(model),
     );
+    this.fileBuilder = new ModelFileBuilder(store, this.statements, this.values, this.profiles.membership.hooks());
     this.retirement = new ModelRetirement(store, this.statements, this.installations, this.values, this.profiles);
   }
 
   register(bundle: CompiledBundle) {
-    for (const model of Object.values(bundle.models)) if (modelFileFields(model).length) this.values.initialize();
+    for (const model of Object.values(bundle.models)) {
+      if (modelFileFields(model).length) this.values.initialize();
+      if (model.members?.length) this.profiles.membership.state.initialize();
+    }
     this.store.readModelPlan(() => {
-      for (const model of Object.values(bundle.models))
+      for (const model of Object.values(bundle.models)) {
         registerModelStorage(this.store, this.statements, bundle, model);
+        this.profiles.membership.state.register(model);
+      }
       registerRelationIndexes(this.statements, Object.values(bundle.models), Object.values(bundle.definition.plans));
     });
     for (const model of Object.values(bundle.models)) {

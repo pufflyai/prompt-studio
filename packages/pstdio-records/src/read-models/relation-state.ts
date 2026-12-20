@@ -1,5 +1,6 @@
 import type { JsonObject } from "../core/types";
 import { fenceModelRelations } from "./relation-fence";
+import { linkedRows } from "./relation-members";
 import { modelRelationNodes } from "./relation-project";
 import { modelTable, modelValueSql } from "./sql";
 import type { ModelStatements } from "./statements";
@@ -93,7 +94,15 @@ export const drainModelRelation = (model: CompiledModel, statements: ModelStatem
   } | null;
   if (!work) return false;
   const sql = `SELECT item FROM ${modelTable(work.source)} WHERE ${modelValueSql("h", work.source_field)}=? AND item>? ORDER BY item LIMIT ?`;
-  const rows = statements.indexed(sql, [modelHash(work.key), work.cursor, 500]) as { item: string }[];
+  const edge = model.relations![work.relation];
+  const rows =
+    edge.membership === "contains"
+      ? linkedRows(statements, work.source, work.source_field, modelHash(work.key), work.cursor)
+      : (statements.indexed(sql, [
+          edge.membership === "containedBy" ? work.key : modelHash(work.key),
+          work.cursor,
+          500,
+        ]) as { item: string }[]);
   for (const { item } of rows)
     statements
       .get(`INSERT INTO rm_dirty VALUES(?,?,(SELECT generation FROM rm_clock WHERE id=1))

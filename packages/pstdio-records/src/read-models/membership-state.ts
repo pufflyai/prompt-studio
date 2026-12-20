@@ -1,5 +1,6 @@
 import type { Store } from "../store/store";
 import { modelMemberIndex, modelMemberOrders, modelMemberTable } from "./membership-layout";
+import { invalidateMemberLinks } from "./relation-members";
 import { modelOrderColumns, modelSeekFields, modelValueSql } from "./sql";
 import type { ModelStatements } from "./statements";
 import type { CompiledModel, ModelPlan } from "./types";
@@ -37,7 +38,7 @@ export class MembershipState {
     this.initialized = true;
   }
 
-  register(model: CompiledModel, plan: ModelPlan) {
+  register(model: CompiledModel, plan?: ModelPlan) {
     if (!model.members?.length) return;
     const table = modelMemberTable(model.id);
     this.store.idx.db.exec(`CREATE TABLE IF NOT EXISTS ${table} (
@@ -45,6 +46,7 @@ export class MembershipState {
       tie TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(field,token,item,attempt)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS rm_member_attempt_${model.id} ON ${table}(attempt,field,token,item);`);
+    if (!plan) return;
     const prefix = modelSeekFields(plan.where).map((field) => modelValueSql("h", field));
     for (const order of modelMemberOrders(plan)) {
       const columns = [
@@ -87,6 +89,7 @@ export class MembershipState {
     if (current?.state !== 0) throw new Error("Membership row attempt is no longer prepared");
     this.remove(model, item);
     this.statements.get("INSERT INTO rm_member_heads VALUES(?,?,?)").run(model, item, attempt);
+    invalidateMemberLinks(this.statements, model, item, attempt);
     this.statements.get("UPDATE rm_member_attempts SET state=1 WHERE model=? AND attempt=?").run(model, attempt);
   }
 
@@ -98,10 +101,12 @@ export class MembershipState {
 
   remove(model: string, item: string) {
     if (!this.present()) return;
-    this.statements
-      .get(`UPDATE rm_member_attempts SET state=2 WHERE model=?
-      AND attempt=(SELECT attempt FROM rm_member_heads WHERE model=? AND item=?)`)
-      .run(model, model, item);
+    const head = this.statements
+      .get("SELECT attempt FROM rm_member_heads WHERE model=? AND item=?")
+      .get(model, item) as { attempt: string } | null;
+    if (!head) return;
+    invalidateMemberLinks(this.statements, model, item, head.attempt);
+    this.statements.get("UPDATE rm_member_attempts SET state=2 WHERE model=? AND attempt=?").run(model, head.attempt);
     this.statements.get("DELETE FROM rm_member_heads WHERE model=? AND item=?").run(model, item);
   }
 
