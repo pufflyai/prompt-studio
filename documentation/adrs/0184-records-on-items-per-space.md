@@ -152,6 +152,16 @@ edits and preventing late devices from overwriting in-sync edits. Retain v1 read
 for 30 days after that project's cutover. These are minimum release gates, not
 approval to publish or cut over now. Nothing ships to users before Phase 6 passes.
 
+The offline converter identifies local-only kinds in the private import metadata.
+When a peer has already founded the space, the returning device keeps the peer’s
+version of an existing item. It saves any different local value in a verified
+recovery file on that device. For absent items it queues a conditional creation
+with `legacyCreate` on the unreleased v2 wire. All replicas check that the ID is
+still absent when ordering it, including after a concurrent create or deletion.
+A lost race retains the local copy. The staged reference keeps its document and
+asset bytes reachable until explicit dismissal or space deletion. These local
+copies have no shared operation outcome.
+
 ## Validation and relationship to earlier decisions
 
 Phase 1 ports merge, storage and relevant bug-class cases, including durability

@@ -81,7 +81,9 @@ const verifyPrefix = (store: Store, identity: string, signature: string) => {
     throw new Error("Invalid staged preference checkpoint");
   // Only reset a file that belongs entirely to this offline import unit.
   if (legacy && legacy.signature !== signature) {
-    store.reset({ meta: { legacy: { unit: "preferences", identity, signature, copied: 0 } } });
+    store.reset({
+      meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied: 0 } },
+    });
     return 0;
   }
   return copied;
@@ -110,7 +112,10 @@ const stageGroup = async (
         const ids = new Set(puts.map((item) => item.id));
         if (ids.size !== puts.length || puts.some((item) => store.get(item.id)))
           throw new Error("Legacy preferences collide at the same canonical address");
-        store.commit({ puts, meta: { legacy: { unit: "preferences", identity, signature, copied } } });
+        store.commit({
+          puts,
+          meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied } },
+        });
       }
       for (const record of puts)
         if (!isDeepStrictEqual(store.get(record.id), record)) throw new Error("SQLite preference verification failed");

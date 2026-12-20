@@ -66,7 +66,7 @@ export const fold = (saves: Save[], device: string, nextId: () => string) => {
   };
   let actor: string | undefined;
   for (const save of saves) {
-    if (save.conditional || save.changes.length !== 1) {
+    if (save.legacyCreate || save.conditional || save.changes.length !== 1) {
       flush();
       output.push(save);
       continue;

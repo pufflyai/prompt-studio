@@ -351,3 +351,67 @@ test("returning peers keep their copy on text ancestry, local-only or pending id
   expect(reopened.store.get("retired")?.deleted).toBe(true);
   expect(reopened.store.pending().map((entry) => entry.save.base)).toEqual([0, 0]);
 });
+
+test("returning local-only items join once, recover conflicts outside SQLite and never overwrite a later creation", async () => {
+  const local = make("A");
+  local.orderer = new LocalOrderer();
+  local.online = true;
+  const body = "日".repeat(400_000);
+  local.saveValue("different", "test/item", { body });
+  local.saveValue("absent", "test/item", { title: "added" });
+  local.saveValue("raced", "test/item", { title: "mine", body: "local typing" });
+  local.online = false;
+  local.orderer = null;
+  local.store.commit({ meta: { legacy: { state: "converted", localOnlyKinds: ["test/item"] } } });
+  const peer = make("B");
+  peer.orderer = new LocalOrderer();
+  peer.online = true;
+  peer.saveValue("different", "test/item", { body: "theirs" });
+  const records = pages(peer).map((row) => ({
+    ...row,
+    rev: 0,
+    stamps: { "/body": [0, "legacy"] as [number, string] },
+  }));
+  expect(
+    local.tryAdoptConvertedPeer({
+      buckets,
+      refound: true,
+      upToSeq: 0,
+      upToPos: 0,
+      epoch: 1,
+      manifest: "peer",
+      pages: {},
+      devices: {},
+      records,
+    }),
+  ).toBe(true);
+  await local.store.durable();
+  expect(local.store.get("different")?.val.body).toBe("theirs");
+  expect(local.pendingCount()).toBe(2);
+  const queued = local.store.pending().map(({ save }) => save);
+  const winningText = textEdit(undefined, "remote typing");
+  local.applyBatches([
+    remote(1, [{ id: "raced", kind: "test/item", set: { "/other": "winner" }, text: { "/body": winningText } }]),
+  ]);
+  expect(local.store.get("raced")?.val.body).toBe("remote typing");
+  expect(mergeText([local.textState("raced", "/body")]).text).toBe("remote typing");
+  local.applyBatches([frame(2, "A", 1, queued)]);
+  await local.store.durable();
+  local.store.checkpoint();
+  const dir = local.store.opts.dir!;
+  local.store.close();
+  const reopened = make("A", dir);
+  expect(reopened.pendingCount()).toBe(0);
+  expect(reopened.store.get("raced")?.val).toEqual({ other: "winner", body: "remote typing" });
+  expect(reopened.store.get("absent")?.val).toEqual({ title: "added" });
+  expect(reopened.store.recoveryIds()).toEqual(["different", "raced"]);
+  expect(reopened.store.recoveryIds("different")).toEqual(["raced"]);
+  expect(reopened.store.recoveredItem("different")?.val.body === body).toBe(true);
+  expect(reopened.store.recoveredItem("raced")?.val).toEqual({ title: "mine", body: "local typing" });
+  expect(reopened.store.idx.db.query("SELECT count(*) AS n FROM outcomes").get()).toEqual({ n: 0 });
+  reopened.store.discardRecoveredItem("different");
+  await reopened.store.durable();
+  reopened.store.checkpoint();
+  expect(reopened.store.recoveryIds()).toEqual(["raced"]);
+  expect(reopened.store.recoveredItem("different")).toBeUndefined();
+});

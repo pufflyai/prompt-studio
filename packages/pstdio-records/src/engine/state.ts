@@ -1,3 +1,4 @@
+import { canonicalOf } from "../core/identity";
 import { storageLimits } from "../core/limits";
 import { applyVisible } from "../core/merge";
 import { diff, flatten, valueAt } from "../core/paths";
@@ -5,7 +6,7 @@ import { mergeText, textEdit } from "../core/text";
 import type { Change, Json, JsonObject, RecordState, Save, Schema } from "../core/types";
 import type { PendingEntry } from "../store/types";
 
-export { canonicalOf } from "../core/identity";
+export { canonicalOf };
 
 export type SaveState = "saved-locally" | "waiting" | "synced" | "refused";
 export interface SaveOutcome {
@@ -58,7 +59,9 @@ export const visible = (id: string, kind: string, canon: RecordState | undefined
   let exists = !!canon;
   let deleted = false;
   const texts = { ...(canon?.texts ?? {}) };
-  const changes = pending.flatMap((save) => save.changes.filter((change) => change.id === id && change.kind === kind));
+  const changes = pending.flatMap((save) =>
+    canon && save.legacyCreate ? [] : save.changes.filter((change) => change.id === id && change.kind === kind),
+  );
   for (const change of changes) {
     if (change.del) {
       deleted = true;
@@ -142,11 +145,12 @@ export const valueChange = (
 };
 
 export const pendingTextUpdatesOf = (current: RecordState | undefined, pending: Save[], id: string, path: string) =>
-  pending.flatMap((save) =>
-    save.changes.flatMap((change) =>
+  pending.flatMap((save) => {
+    if (save.legacyCreate && canonicalOf(current)) return [];
+    return save.changes.flatMap((change) =>
       change.id === id && (!current || change.kind === current.kind) && change.text?.[path] ? [change.text[path]] : [],
-    ),
-  );
+    );
+  });
 
 export const textStateOf = (current: RecordState | undefined, pending: Save[], id: string, path: string) => {
   const updates = pendingTextUpdatesOf(current, pending, id, path);

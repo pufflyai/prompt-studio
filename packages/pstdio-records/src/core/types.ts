@@ -28,6 +28,8 @@ export interface Save {
   device: string;
   base: Pos;
   conditional?: boolean;
+  /** A returning device contributes an item only if the ordered stream still lacks its identity. */
+  legacyCreate?: true;
   changes: Change[];
   /** Informational only; never used to resolve edits. */
   at: number;

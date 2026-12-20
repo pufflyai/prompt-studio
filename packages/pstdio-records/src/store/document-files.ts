@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { recoveryOwner } from "./local-recovery";
 
 const digest = (data: Uint8Array) => `${createHash("sha256").update(data).digest("hex")}.${data.byteLength}`;
 const valid = /^[0-9a-f]{64}\.\d+$/;
@@ -50,6 +51,7 @@ export class DocumentFiles {
 
   initialize() {
     this.db.exec(`
+      CREATE INDEX IF NOT EXISTS recovered_document ON staged(json_extract(expected,'$[0]')) WHERE owner='${recoveryOwner}';
       CREATE INDEX IF NOT EXISTS items_document ON items(texts) WHERE typeof(texts)='text';
       CREATE INDEX IF NOT EXISTS pending_document ON pending(json_extract(save,'$.documentFile')) WHERE json_extract(save,'$.documentFile') IS NOT NULL;
       CREATE INDEX IF NOT EXISTS outcomes_document ON outcomes(json_extract(detail,'$.save.documentFile')) WHERE json_extract(detail,'$.save.documentFile') IS NOT NULL;
@@ -110,6 +112,7 @@ export class DocumentFiles {
   private live(key: string) {
     return this.db
       .query(`SELECT 1 FROM items WHERE typeof(texts)='text' AND texts=?1
+      UNION ALL SELECT 1 FROM staged WHERE owner='${recoveryOwner}' AND json_extract(expected,'$[0]')=?1
       UNION ALL SELECT 1 FROM pending WHERE json_extract(save,'$.documentFile')=?1
       UNION ALL SELECT 1 FROM outcomes WHERE json_extract(detail,'$.save.documentFile')=?1 LIMIT 1`)
       .get(key);

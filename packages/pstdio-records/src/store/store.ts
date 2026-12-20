@@ -5,6 +5,7 @@ import type { NativeMetadataType } from "../native/metadata-types";
 import { preserveNativeTerminals } from "../native/terminal";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
 import { assetMetadataPage, retainedAssetDrafts, retainedAssetStages } from "./asset-retention";
+import { recoveredItem, recoveryIds, recoveryOwner } from "./local-recovery";
 import { acquireWriter } from "./lock";
 import { nativeMetadataInventoryPage, nativeMetadataPage } from "./native-metadata";
 import type { ReferenceTargetQuery } from "./ref-query";
@@ -118,6 +119,9 @@ export class Store {
     nativeMetadataInventoryPage(this.idx.db, type, after);
   assetMetadataPage = (type: InternalAssetMetadata["type"], after?: [string, string]) =>
     assetMetadataPage(this.idx.db, type, after);
+  recoveryIds = (after = "") => recoveryIds(this.idx.db, after);
+  recoveredItem = (id: string) => recoveredItem(this.idx.db, this.idx.documents, id);
+  discardRecoveredItem = (id: string) => this.commit({ stagedRemove: [{ owner: recoveryOwner, operation: id }] });
   retainedAssetDrafts = () => retainedAssetDrafts(this.idx.db, this.idx.documents);
   retainedAssetStages = () => retainedAssetStages(this.idx.db);
   kinds = () => structuredClone(this.idx.schema);

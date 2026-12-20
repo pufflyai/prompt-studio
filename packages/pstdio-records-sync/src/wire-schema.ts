@@ -16,6 +16,7 @@ const save = z.object({
   device: z.string().min(1),
   base: counter,
   conditional: z.boolean().optional(),
+  legacyCreate: z.literal(true).optional(),
   changes: z.array(change),
   at: z.number(),
   actor: z.string().optional(),

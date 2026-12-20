@@ -2,10 +2,12 @@ import type { Database } from "bun:sqlite";
 import type { Save } from "../core/types";
 import type { InternalAssetMetadata, StoredAssetIdentity } from "./asset-metadata-types";
 import type { DocumentStorage } from "./document-storage";
+import { localRecoveryDrafts } from "./local-recovery";
 import type { StagedEntry } from "./types";
 
 /** Fixed-purpose asset consumers; this does not expose a generic metadata scan. */
 export function* retainedAssetDrafts(db: Database, documents: DocumentStorage) {
+  yield* localRecoveryDrafts(db, documents);
   const rows = db.query<{ detail: string }, []>(
     "SELECT detail FROM outcomes WHERE json_type(detail, '$.save') = 'object' ORDER BY n",
   );

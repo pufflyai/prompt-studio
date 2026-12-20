@@ -38,6 +38,13 @@ const kindConflicts = (save: Save, canon: Map<string, RecordState | undefined>) 
 };
 
 const refusalFor = (save: Save, canon: Map<string, RecordState | undefined>) => {
+  if (save.legacyCreate) {
+    const [change] = save.changes;
+    if (save.changes.length !== 1 || change.del || change.unset || save.supersedes)
+      throw new Error("Invalid local-only creation");
+    if (canon.get(change.id))
+      return { status: "refused" as const, code: "already_exists", conflicts: [{ id: change.id, path: "#exists" }] };
+  }
   const kinds = kindConflicts(save, canon);
   if (kinds.length) {
     const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
@@ -93,6 +100,7 @@ interface OrderedContext {
   kinds: Set<string>;
   dirty: Set<number>;
   outcomes: Map<string, SaveOutcome>;
+  recoverLocal: Save[];
   durableOutcomes: Map<string, { save: string; status: string; detail: unknown }>;
 }
 
@@ -137,6 +145,31 @@ const applyOrderedSave = (context: OrderedContext, save: Save, position: number)
   return { outcome, effective };
 };
 
+const recordLocalResult = (context: OrderedContext, save: Save, outcome: SaveOutcome) => {
+  const ids = [save.id, ...(save.supersedes ?? [])];
+  for (const id of ids) context.outcomes.set(id, outcome);
+  if (save.legacyCreate) {
+    if (outcome.status !== "synced") context.recoverLocal.push(save);
+    return;
+  }
+  const clean = outcome.status === "synced" && !outcome.dropped?.length;
+  const draft = { ...save, supersedes: undefined };
+  for (const id of ids) {
+    if (clean && !admissionOf(context.store, id)) continue;
+    context.durableOutcomes.delete(id);
+    context.durableOutcomes.set(id, {
+      save: id,
+      status: outcome.status,
+      detail: {
+        ...outcome,
+        ...(!clean && !context.native.get("native-carrier", id, id) && { save: draft }),
+      },
+    });
+    if (context.durableOutcomes.size > 10000)
+      context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
+  }
+};
+
 const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
   for (const [index, save] of batch.saves.entries()) {
     const position = pos(batch.seq, index);
@@ -153,24 +186,7 @@ const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
       },
     });
     if (save.device !== context.device) continue;
-    const ids = [save.id, ...(save.supersedes ?? [])];
-    for (const id of ids) context.outcomes.set(id, outcome);
-    const clean = outcome.status === "synced" && !outcome.dropped?.length;
-    const draft = { ...save, supersedes: undefined };
-    for (const id of ids) {
-      if (clean && !admissionOf(context.store, id)) continue;
-      context.durableOutcomes.delete(id);
-      context.durableOutcomes.set(id, {
-        save: id,
-        status: outcome.status,
-        detail: {
-          ...outcome,
-          ...(!clean && !context.native.get("native-carrier", id, id) && { save: draft }),
-        },
-      });
-      if (context.durableOutcomes.size > 10000)
-        context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
-    }
+    recordLocalResult(context, save, outcome);
   }
 };
 
@@ -203,6 +219,7 @@ export const planBatches = (
   const devices = { ...meta.devices };
   const dirty = new Set(meta.dirty);
   const outcomes = new Map<string, SaveOutcome>();
+  const recoverLocal: Save[] = [];
   const durableOutcomes: OrderedContext["durableOutcomes"] = new Map();
   const native = nativeInput?.overlay ?? new NativeOverlay(store);
   let sequence = meta.appliedSeq;
@@ -223,6 +240,7 @@ export const planBatches = (
         kinds,
         dirty,
         outcomes,
+        recoverLocal,
         durableOutcomes,
         policy,
         native,
@@ -253,6 +271,7 @@ export const planBatches = (
     batch: {
       ...native.patch(),
       puts,
+      recoverLocal,
       pendingRemove: [...outcomes.keys()],
       outcomes: [...durableOutcomes.values()],
       meta: { appliedPos: position, appliedSeq: sequence, devices, dirty: [...dirty], ...extraMeta },

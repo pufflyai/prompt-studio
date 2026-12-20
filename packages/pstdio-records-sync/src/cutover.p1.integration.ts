@@ -241,3 +241,52 @@ test("returning peers keep founding bases after a compacted edit and revert", as
     await cluster.close();
   }
 }, 60000);
+
+test("returning preferences recover peer conflicts and create only missing items after reading the tail", async () => {
+  const { cluster, replica, link, converted, owner } = await setup();
+  try {
+    const peer = await cluster.add(false);
+    const kind = "core/preference";
+    for (const r of [replica, peer.replica]) r.store.registerKinds({ [kind]: {} });
+    peer.replica.orderer = new LocalOrderer();
+    peer.replica.online = true;
+    peer.replica.saveValue("base", "test/ticket", { title: "converted" });
+    peer.replica.saveValue("different", kind, { value: "peer" });
+    peer.replica.online = false;
+    peer.replica.orderer = peer.link;
+    await peer.link.connect();
+    peer.replica.saveValue("raced", kind, { other: "remote" });
+    await peer.link.synchronize();
+    replica.store.commit({
+      puts: ["different", "raced", "added"].map((id) => ({
+        id,
+        kind,
+        val: { value: id },
+        canon: null,
+        stamps: { "/value": [0, "legacy"] },
+        rev: 0,
+        deleted: false,
+        vdeleted: false,
+      })),
+      meta: { legacy: { ...converted, localOnlyKinds: [kind] } },
+    });
+    await replica.store.durable();
+    await link.connect();
+    await cluster.settle();
+    await cluster.restart(0);
+    const third = await cluster.add();
+    for (const device of [owner, peer, third]) {
+      expect(device.replica.store.get("raced")?.val).toEqual({ other: "remote" });
+      expect(device.replica.store.get("different")?.val).toEqual({ value: "peer" });
+      expect(device.replica.store.get("added")?.val).toEqual({ value: "added" });
+      expect(device.replica.store.get("pending")?.val.title).toBe("only here");
+    }
+    expect(owner.replica.store.recoveryIds()).toEqual(["different", "raced"]);
+    expect(owner.replica.store.recoveredItem("different")?.val.value).toBe("different");
+    expect(owner.replica.store.recoveredItem("raced")?.val.value).toBe("raced");
+    expect(peer.replica.store.recoveryIds()).toEqual([]);
+    expect(third.replica.store.recoveryIds()).toEqual([]);
+  } finally {
+    await cluster.close();
+  }
+}, 60000);

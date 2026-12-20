@@ -7,6 +7,7 @@ import { initializeReadModelState, invalidateReadModels, noteReadModelMutation }
 import { decodeStamps, encodeStamps } from "./codec";
 import { countMatching, valueBytes } from "./count";
 import { DocumentStorage, visibleJson } from "./document-storage";
+import { retainLocalItems } from "./local-recovery";
 import { writeOutcomes } from "./outcomes";
 import { applyPending, readNativeRetainedPending, readPending } from "./pending";
 import { windowSql } from "./query";
@@ -175,6 +176,7 @@ export class SqliteIndex {
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
     applyStages(this.db, batch);
+    retainLocalItems(this.db, this.documents, batch.recoverLocal);
     const removed = applyPending(this.db, batch, this.documents);
     // Native path facts are durable in this same mutation before bounded public receipt eviction.
     writeOutcomes(this.db, batch.outcomes ?? [], this.documents);

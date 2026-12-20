@@ -67,6 +67,7 @@ export interface StagedEntry {
 
 export interface CommitBatch {
   clearBuckets?: number[];
+  recoverLocal?: Save[];
   puts?: RecordState[];
   pendingAdd?: Save[];
   pendingRemove?: string[];
