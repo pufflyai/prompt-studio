@@ -11,6 +11,7 @@ import {
 } from "../services/extension-storage/ordered-record-row";
 import { decodeOrderedJson } from "../services/extension-storage/ordered-sql";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
+import type { recoveryFilesFor } from "../services/extension-storage/recovery-files";
 import { createRetainedReader } from "../services/extension-storage/retained-pages";
 import {
   canonicalRetainedRecord,
@@ -102,7 +103,12 @@ const recordFilter = (projectId: string, subset?: Subset) => {
   return { filter: subset === "numbers" ? "AND o.extension_id='pstdio'" : "", args: [projectId] };
 };
 
-export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
+export const legacyRecordSource = (
+  tx: Transaction,
+  inventory: Inventory,
+  files: Files,
+  recovery: ReturnType<typeof recoveryFilesFor>,
+) => ({
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
   seenOwners: inventory.owners.flatMap((owner) => seenIdentity(owner) ?? []),
@@ -121,7 +127,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   privatePages: (ownerId: number) => privatePages(tx, ownerId),
   privateReferences: (ownerId: number) => privateReferences(tx, ownerId),
   historyClaims: () => legacyHistoryClaims(tx, files, inventory.owners),
-  checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
+  checkRelayCoverage: () => checkRelayCoverage(tx, inventory, recovery),
   addresses: (projectId: string) => legacyAddresses(tx, projectId),
   links: (projectId: string) => legacyLinks(tx, projectId),
   async fieldCount(projectId: string) {

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { mkdir, open, opendir, readFile, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -138,6 +139,19 @@ export const createRecoveryFiles = (root?: string) => {
       await rename(temporary, file);
       await flushDirectory(dirname(file));
       return reference;
+    },
+    // A rollback keeps the compressed bytes intact. Hash them without expanding an entire snapshot.
+    async verifyBackup(projectId: string, hours: number, reference: RecoveryReference) {
+      if (!root) throw new Error("Missing recovery backup directory");
+      const file = filePath(projectId, hours, reference.sha256);
+      const digest = createHash("sha256");
+      let bytes = 0;
+      for await (const part of createReadStream(file)) {
+        bytes += part.byteLength;
+        digest.update(part);
+      }
+      if (bytes !== reference.bytes || digest.digest("hex") !== reference.sha256)
+        throw new Error("The saved recovery file is damaged");
     },
     async read(projectId: string, hours: number, reference: RecoveryReference, limit?: number) {
       if (limit !== undefined && reference.bytes > limit) throw new RecoveryScanLimit();

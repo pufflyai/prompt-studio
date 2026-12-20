@@ -216,13 +216,13 @@ export const copyLegacyCore = (
   },
   progress?: (p: Progress) => void,
 ) =>
-  withPlannedClone(input, async (plan, engine, backup, files) => {
+  withPlannedClone(input, async (plan, engine, backup, files, recovery) => {
     const { sqlite, close, stageSpaces, afterVerification } = open();
     try {
       const cursors = checkpoints(sqlite, plan, input.startedAt);
       const verified = await engine.transaction(async (tx) => {
         await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
-        const records = legacyRecordSource(tx, plan.inventory, files);
+        const records = legacyRecordSource(tx, plan.inventory, files, recovery);
         const counts: Partial<Record<Table, number>> = {};
         const fingerprints: Partial<Record<Table, string>> = {};
         for (const table of tables) {

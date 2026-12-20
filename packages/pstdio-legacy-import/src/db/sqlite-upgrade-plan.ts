@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { documentFilesFor } from "../services/extension-storage/document-files";
+import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
 import { createDb } from "./open-database";
 import { flushDirectory } from "./pglite-home-recovery";
 import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
@@ -54,6 +55,7 @@ export const withPlannedClone = <T>(
     db: Awaited<ReturnType<typeof createDb>>["pglite"],
     backup: string,
     files: ReturnType<typeof documentFilesFor>,
+    recovery: ReturnType<typeof recoveryFilesFor>,
   ) => Promise<T>,
 ) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
@@ -71,6 +73,7 @@ export const withPlannedClone = <T>(
         clone.pglite,
         backup,
         documentFilesFor(clone.db),
+        recoveryFilesFor(clone.db),
       );
     } finally {
       await clone.close();

@@ -1,5 +1,6 @@
 import type { Transaction } from "@electric-sql/pglite";
 import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import type { recoveryFilesFor } from "../services/extension-storage/recovery-files";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { sharedHistoryKey } from "./sqlite-upgrade-metadata";
 import { checkPrivateCoverage } from "./sqlite-upgrade-private-cursors";
@@ -36,14 +37,29 @@ const covered = new Set([
   "resource_prefixes",
   "activity_events",
   "automation_runs",
+  // These snapshots are retained in the original database and sidecars for rollback only.
+  "recovery_points",
+  "recovery_point_owners",
 ]);
 export const checkRelayCoverage = async (
   tx: Transaction,
   inventory: Awaited<ReturnType<typeof readSqliteUpgradeInventory>>,
+  recovery: ReturnType<typeof recoveryFilesFor>,
 ) => {
   const unresolved = inventory.tables.filter((t) => t.count > 0 && !covered.has(t.name));
   if (unresolved.length)
     throw new Error(`Incomplete legacy relay conversion: ${unresolved.map((t) => t.name).join(", ")}`);
+  const expected = inventory.tables.find((t) => t.name === "recovery_point_owners")?.count ?? 0;
+  if (expected) {
+    const references = await tx.query<{ project_id: string; hours: number; sha256: string; bytes: string }>(
+      `SELECT r.project_id,r.hours,r.sha256,r.bytes::text FROM recovery_point_owners r
+       JOIN recovery_points p USING(project_id,hours)
+       JOIN owners o ON o.id=r.owner_id AND o.project_id=r.project_id`,
+    );
+    if (references.rows.length !== expected) throw new Error("Invalid recovery point owner");
+    for (const row of references.rows)
+      await recovery.verifyBackup(row.project_id, row.hours, { sha256: row.sha256, bytes: Number(row.bytes) });
+  }
   await checkPrivateCoverage(tx, inventory.owners);
   const invalid = await tx.query(
     `SELECT 1 FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
