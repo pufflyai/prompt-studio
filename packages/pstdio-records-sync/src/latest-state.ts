@@ -153,14 +153,15 @@ const replaceState = async (
 export const publishLatestState = async (
   input: StateInput,
   baseStateId: string | null,
-  reset = false,
+  mode: boolean | "repair" = false,
   beforeReplace?: (stateId: string) => Promise<void>,
 ) => {
   const { replica, space, documentId } = input;
+  const reset = mode === true;
   await replica.store.durable();
   const meta = replica.meta();
   if (meta.quarantined.length) return false;
-  if (!reset && meta.appliedSeq <= meta.manifestUpTo) return false;
+  if (!mode && meta.appliedSeq <= meta.manifestUpTo) return false;
   const dirty = reset || !meta.manifest ? buckets : [...meta.dirty];
   // Capture all page contents before yielding: their positions must match this manifest.
   const snapshot = new Map(dirty.map((bucket) => [bucket, replica.pageRecords(bucket)]));

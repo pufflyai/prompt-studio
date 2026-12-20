@@ -1,7 +1,9 @@
 import type { ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { createTextEditingClient } from "@pstdio/sdk/extensions";
 import { createSyncSpace, openState, openSummary, sealState } from "pst-sync/encryption";
 
@@ -410,19 +412,24 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   resources,
 }) => {
   // Allow for eight serial replacements, the offline catch-up, and a fresh device reset.
-  test.setTimeout(180_000);
+  const pilot = process.env.E2E_SQLITE === "1";
+  // Records deliberately staggers each of the nine compactions over a 30-second window.
+  const compactionDelay = pilot ? 30_000 : 0;
+  test.setTimeout(180_000 + 9 * compactionDelay);
   // This record-stream scenario uses the independent storage provider; application flows above
   // retain Notes, Artifacts and Planner. Keep unrelated tool installs out of its four cold devices.
   const { fixture, first, second, third, devices, projectId } = await setup(resources, []);
   const completion = expect.configure({ timeout: 10_000 });
+  const compacted = expect.configure({ timeout: 10_000 + compactionDelay });
   const space = await createSyncSpace({ projectId, spaceOwner: null, keys: [packagedProjectKey] });
-  const pilot = process.env.E2E_SQLITE === "1";
   const documentId = await space.documentId(
     pilot ? "records-v2" : JSON.stringify([acceptanceOwner, "record-stream-v2"]),
   );
   const entry = (id: string, value: string) =>
     pilot ? { id, kind: "entry", replace: { value } } : { recordId: id, replace: value };
-  const payload = (round: string) => `phase-one-secret-${round}${"x".repeat(200_000)}`;
+  // The v2 transport compresses each group before counting durable tail bytes.
+  const padding = pilot ? randomBytes(150_000).toString("base64") : "x".repeat(200_000);
+  const payload = (round: string) => `phase-one-secret-${round}${padding}`;
   const group = (round: string) => Array.from({ length: 8 }, (_, index) => entry(`large-${index}`, payload(round)));
   // A real initial latest state, shared by all three devices before the third loses connectivity.
   await first.command(projectId, acceptanceOwner, "commit", {
@@ -432,7 +439,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
     },
   });
   for (const device of devices) await synced(device, projectId, completion);
-  await completion
+  await compacted
     .poll(async () => {
       const snapshot = await fixture.peer.captureSnapshot(documentId);
       return snapshot.lastSequence > 0 && snapshot.state.through === snapshot.lastSequence;
@@ -482,7 +489,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
         });
         await fixture.peer.blockDevice(first.environmentId, false);
         await first.client.account.retryProjectSync(projectId);
-        await completion
+        await compacted
           .poll(async () => {
             const snapshot = await fixture.peer.captureSnapshot(documentId);
             return snapshot.state.stateId !== priorState && snapshot.state.through === snapshot.lastSequence;
@@ -527,19 +534,23 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   for (const device of devices)
     await completion
       .poll(() => offlineValue(device))
-      .toMatchObject([{ value: "phase-one-secret-offline" }, { value: `phase-one-secret-7${"x".repeat(200_000)}` }]);
+      .toMatchObject([{ value: "phase-one-secret-offline" }, { value: payload("7") }]);
   // Install an authenticated, incomplete earlier state. Copying old ciphertext under new headers is invalid.
   const current = await fixture.peer.captureSnapshot(documentId);
   const contents = await fixture.peer.inspect();
   const tail = uniqueDocument(contents.documents, documentId)!;
   const through = Math.max(current.state.through, ...tail.updates.map((update) => update.sequence));
+  // The authenticated v2 summary and manifest also carry the sequence. Retain the old
+  // device counters and pages to model omitted saves without introducing a position error.
+  const atHead = (bytes: Uint8Array) =>
+    pilot ? gzipSync(JSON.stringify({ ...JSON.parse(gunzipSync(bytes).toString()), upToSeq: through })) : bytes;
   await fixture.peer.installSnapshot(
     documentId,
     await sealState(space, documentId, {
       baseStateId: current.state.stateId,
       through,
-      state: await openState(space, documentId, old.state, Buffer.from(old.payload, "base64")),
-      summary: await openSummary(space, documentId, old.state),
+      state: atHead(await openState(space, documentId, old.state, Buffer.from(old.payload, "base64"))),
+      summary: atHead(await openSummary(space, documentId, old.state)),
       blobIds: old.blobIds,
     }),
   );
@@ -561,7 +572,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   await synced(reset, projectId, completion);
   await completion
     .poll(() => offlineValue(reset))
-    .toMatchObject([{ value: "phase-one-secret-offline" }, { value: `phase-one-secret-7${"x".repeat(200_000)}` }]);
+    .toMatchObject([{ value: "phase-one-secret-offline" }, { value: payload("7") }]);
   expect(await read(reset, projectId)).toEqual(await read(second, projectId));
   await assertBlind(fixture, [
     "phase-one-secret-project",
