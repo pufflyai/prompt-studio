@@ -91,9 +91,9 @@ test("independent deployment controllers share the same effective monthly budget
   await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
-  // Use 30,000 cents of the shared 50,000 across previously admitted work.
+  // Use 60,000 cents of the shared 80,000 across previously admitted work.
   // This exceeds the former ceiling while leaving 320 cents after fixed costs.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     expect((await request(2, "", { ...launch(), template_name: "large" })).status).toBe(200);
   }
   using clock = spyOn(performance, "now").mockReturnValue(0);
