@@ -66,7 +66,8 @@ export const openSqliteAppHost = async (input: HostInput) => {
   try {
     const account = createAppAccount(config, domain.environmentService, domain.projectService, domain.workspaceService);
     const owners = createAppHistoryLifetime(account.accountService);
-    stops.push(owners.close);
+    const accountLifetime = createSqliteAppLifetime("account", owners.close);
+    stops.push(accountLifetime.close);
     await account.accountService.restoreLocalRemovalBarrier(deviceId, (id) => {
       projectWork.suspend(id);
       projectWork.hide(id);
@@ -93,7 +94,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       storageRoot,
       onError: (err) => apiLogger.warn({ err, event: "history.refresh_failed" }, "Could not refresh remote history"),
     });
-    stops.push(history.close);
+    accountLifetime.stops.push(history.close);
     personalState ??= history.fullState;
     const nativeFields = createNativeFieldSessions({
       manager: state.manager,
@@ -107,7 +108,8 @@ export const openSqliteAppHost = async (input: HostInput) => {
       eventBus,
       deps: getCommandDeps,
     });
-    stops.push(sessions.closeHooks);
+    const hooks = createSqliteAppLifetime("session hooks", sessions.closeHooks);
+    stops.push(hooks.close);
     const sessionQueueEntriesService = createAppSessionQueue(state.app, eventBus, sessions.deliverIdleTurn);
     const settingsService = await createAppSettingsService({
       settingsDb: state.app.settingsDBService,
@@ -127,7 +129,8 @@ export const openSqliteAppHost = async (input: HostInput) => {
       maxRunsPerMinute: config.automation.runsPerMinute,
       projectWork,
     });
-    stops.push(automationService.close);
+    const automation = createSqliteAppLifetime("automation", automationService.close);
+    stops.push(automation.close);
     return {
       state,
       deviceId,
@@ -136,7 +139,8 @@ export const openSqliteAppHost = async (input: HostInput) => {
       nativeFields,
       history,
       account,
-      sessions,
+      closeAccount: accountLifetime.close,
+      sessions: { ...sessions, closeHooks: hooks.close },
       close,
       domain: {
         ...domain,
@@ -147,7 +151,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
         sessionQueueEntriesService,
         settingsService,
         workspaceCapacityService,
-        automationService,
+        automationService: { ...automationService, close: automation.close },
       },
     };
   } catch (error) {

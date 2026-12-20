@@ -153,6 +153,7 @@ test.each(
   const processDisposed = Promise.withResolvers<void>();
   const workerDisposed = Promise.withResolvers<void>();
   const order: string[] = [];
+  let schedulerClosed = false;
   let drainedHooks = 0;
   const drainHook = async () => {
     if (!options.hookNeedsWorker) return;
@@ -181,10 +182,15 @@ test.each(
     unsubscribeExtensionEvents: () => {},
     extensionRuntime: {
       dispose: async () => {
+        expect(schedulerClosed).toBe(true);
         if (runtimeFails) throw runtimeFailure;
       },
     },
-    extensionScheduler: { dispose: done },
+    extensionScheduler: {
+      dispose: async () => {
+        schedulerClosed = true;
+      },
+    },
     extensionProcessOwners: {
       dispose: async () => {
         order.push("processes");

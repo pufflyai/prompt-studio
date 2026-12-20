@@ -13,7 +13,11 @@ import type {
   createSessionsDBService,
   createWebviewPreferencesDBService,
 } from "pst-db";
-import type { createSqliteSessionEvents } from "pst-db/sqlite";
+import type {
+  createSqlitePreferencesAppService,
+  createSessionQueueEntriesDBService as createSqliteQueue,
+  createSqliteSessionEvents,
+} from "pst-db/sqlite";
 import type { createNativeAccount } from "../services/account/native-account";
 import type { createAssetTransferService } from "../services/asset-transfer-service";
 import type { createCoreResourceActivity } from "../services/core-records/activity";
@@ -111,7 +115,7 @@ export interface RouteDeps {
 
   sessionImports: ReturnType<typeof createSessionImportService>;
   sessionQueueEntriesService: ReturnType<
-    typeof createSessionQueueService<ReturnType<typeof createSessionQueueEntriesDBService>>
+    typeof createSessionQueueService<ReturnType<typeof createSessionQueueEntriesDBService | typeof createSqliteQueue>>
   >;
   sessionQueueLifecycle: ReturnType<typeof createSessionQueueLifecycle>;
   settingsService: ReturnType<typeof createSettingsService>;
@@ -136,7 +140,7 @@ export interface RouteDeps {
   /** Owns children started with extension lifetime; stops them when their source generation ends. */
   extensionProcessOwners: ExtensionProcessOwners;
   extensionSettingsDBService: ReturnType<typeof createExtensionSettingsDBService>;
-  preferencesDBService: ReturnType<typeof createPreferencesDBService>;
+  preferencesDBService: ReturnType<typeof createPreferencesDBService | typeof createSqlitePreferencesAppService>;
   webviewPreferencesDBService: ReturnType<typeof createWebviewPreferencesDBService>;
   extensionService: ReturnType<typeof createExtensionService>;
   extensionUpgradeService: ReturnType<typeof createExtensionUpgradeService>;

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries } from "../db/schemas.sqlite";
 import { withHistoryJournal } from "../sqlite-services/history-journal";
@@ -49,6 +49,16 @@ export const createSessionQueueEntriesDBService = (db: DbClient, check?: Submiss
       .all();
     return entries.length > 0;
   };
+  const hasAttachment = (fileId: string) =>
+    Boolean(
+      db
+        .select({ position: session_queue_entries.queue_position })
+        .from(session_queue_entries)
+        .where(sql`EXISTS (SELECT 1 FROM json_each(${session_queue_entries.attachments_json}) AS attachment
+      WHERE json_extract(attachment.value, '$.file_id') = ${fileId})`)
+        .limit(1)
+        .get(),
+    );
   const get = (queuePosition: number) => {
     const [entry] = db
       .select()
@@ -98,30 +108,26 @@ export const createSessionQueueEntriesDBService = (db: DbClient, check?: Submiss
     const timestamp = nowTimestamp();
     return create({ ...input, created_at: input.created_at ?? timestamp, dispatch_started_at: timestamp });
   };
-  const listPending = () => {
-    return db
+  const pending = (sessionId?: string) =>
+    and(
+      isNull(session_queue_entries.dispatch_started_at),
+      isNull(session_queue_entries.steering_delivery_json),
+      sessionId === undefined ? undefined : eq(session_queue_entries.session_id, sessionId),
+    );
+  const listPending = (sessionId?: string) =>
+    db
       .select()
       .from(session_queue_entries)
-      .where(
-        and(isNull(session_queue_entries.dispatch_started_at), isNull(session_queue_entries.steering_delivery_json)),
-      )
+      .where(pending(sessionId))
       .orderBy(session_queue_entries.queue_position)
       .all();
-  };
-  const listPendingBySession = (sessionId: string) => {
-    return db
-      .select()
+  const listPendingPositions = (sessionId?: string) =>
+    db
+      .select({ session_id: session_queue_entries.session_id, queue_position: session_queue_entries.queue_position })
       .from(session_queue_entries)
-      .where(
-        and(
-          eq(session_queue_entries.session_id, sessionId),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
-        ),
-      )
+      .where(pending(sessionId))
       .orderBy(session_queue_entries.queue_position)
       .all();
-  };
   const listUndispatchedBySession = (sessionId: string) =>
     db
       .select()
@@ -187,6 +193,7 @@ export const createSessionQueueEntriesDBService = (db: DbClient, check?: Submiss
       setDispatchSenderBoundary: (position: number, afterTurn: number, runStartedAt: string) =>
         setDispatchSenderBoundary(db, position, afterTurn, runStartedAt),
       hasEntries,
+      hasAttachment,
       get,
       movePending: (input: Parameters<typeof movePending>[1]) => movePending(db, input),
       ...createSteeringDeliveryOperations(db),
@@ -196,7 +203,8 @@ export const createSessionQueueEntriesDBService = (db: DbClient, check?: Submiss
       createSteeringDelivery,
       createDispatchStarted,
       listPending,
-      listPendingBySession,
+      listPendingPositions,
+      listPendingBySession: (id: string) => listPending(id),
       listUndispatchedBySession,
       listUndispatched,
       listDispatchStarted,

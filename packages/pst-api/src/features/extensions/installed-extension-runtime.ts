@@ -15,7 +15,7 @@ import { runExtensionPreparation } from "./extension-preparation";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
 import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extension-runtime";
 import { type CreateExtensionSourceWatcherInput, createExtensionSourceWatcher } from "./extension-source-watcher";
-import { createExtensionWatchProcess } from "./extension-watch-process";
+import { createExtensionWatchProcess, ExtensionWatchStopped } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createHoistedDependencyWatcher } from "./hoisted-dependency-watcher";
 import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
@@ -254,8 +254,13 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
   );
 
   const refreshWatchers = async () => {
-    await (await rootWatcher).refresh();
-    await (await sourceWatcher).refresh();
+    try {
+      await (await rootWatcher).refresh();
+      await (await sourceWatcher).refresh();
+    } catch (error) {
+      // Shutdown cancels native registration, including refreshes started by the last workspace event.
+      if (!(error instanceof ExtensionWatchStopped)) throw error;
+    }
   };
 
   const refresh = async (sourcePath?: string, validatedSource?: LoadedExtensionSnapshot) => {

@@ -196,6 +196,7 @@ export const createAppCloser = (input: {
       // Stop admission together. Project activation, hook deliveries and queued launches
       // can all be waiting for a worker that needs to be stopped to release them.
       const consumersStopped = Promise.allSettled([
+        traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose()),
         traceShutdownPhase("session_hooks", () => input.closeSessionHooks()),
         traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose()),
         traceShutdownPhase("session_queue", () => input.sessionQueueLifecycle.close()),
@@ -251,7 +252,6 @@ export const createAppCloser = (input: {
         input.unsubscribeExtensionEvents();
         await installationsStopped;
         await stopRuntime();
-        await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
         await processesStopped;
         // Workers call back into host storage, so they stop before the database closes.
         await stopBackendWorkers();
@@ -304,7 +304,7 @@ export const closeAppDatabase = async (
 export const startAppLifecycle = async (input: {
   deps: RouteDeps;
   notificationWakeTimer: ReturnType<typeof setInterval>;
-  stopDeadRowCleanup: () => Promise<void>;
+  stopDeadRowCleanup?: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };
   extensionStartup: Promise<void>;
@@ -356,6 +356,7 @@ export const startAppLifecycle = async (input: {
   input.deps.extensionInstallations.start();
   const close = createAppCloser({
     ...input,
+    stopDeadRowCleanup: input.stopDeadRowCleanup ?? (() => Promise.resolve()),
     drainProjectSetups: input.deps.projectService.stopSetups,
     closeBackendWorkers,
     closeAccount: input.closeAccount ?? (() => input.deps.accountService.close()),

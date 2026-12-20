@@ -52,7 +52,7 @@ const apiSecurity = (host: CreateAppInput["host"], runtime: RuntimeRouteDeps | u
   return host.kind === "standalone" && host.token ? { token: host.token } : undefined;
 };
 
-const registerAppRuntime = (
+export const registerAppRuntime = (
   app: OpenAPIHono<AppBindings>,
   deps: RouteDeps,
   input: CreateAppInput,
@@ -66,7 +66,7 @@ const registerAppRuntime = (
   });
 };
 
-const localDevice = (environmentId: string) => ({
+export const localDevice = (environmentId: string) => ({
   deviceId: environmentId,
   get deviceName() {
     return hostname();
@@ -94,6 +94,19 @@ const createCoreWithAccount = async (
   return { core, account };
 };
 
+export const createAppTransport = (input: CreateAppInput) => {
+  const runtimeHost = input.host.kind === "runtime" ? input.host.runtime : undefined;
+  const app = new OpenAPIHono<AppBindings>();
+  const requestQuietPeriod = createRequestQuietPeriod();
+  app.use("*", requestQuietPeriod.observe);
+  app.use("*", runtimeOperationOrigin);
+
+  const storageRoot = input.config.storage.root;
+
+  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize, desktopKey: runtimeHost?.token });
+  return { runtimeHost, app, requestQuietPeriod, storageRoot, eventBus };
+};
+
 type LegacyRouteDeps = RouteDeps &
   Required<Pick<RouteDeps, "boardViewsService" | "extensionStorageService" | "extensionResourceSequencesService">> & {
     activityEventsService: ReturnType<typeof createAppDatabaseServices>["activityEventsDBService"];
@@ -104,16 +117,8 @@ export const buildApp = async (
   database: Awaited<ReturnType<typeof openAppDatabase>>,
 ) => {
   const { db, close: closeDb } = database;
-  const runtimeHost = input.host.kind === "runtime" ? input.host.runtime : undefined;
-  const app = new OpenAPIHono<AppBindings>();
-  const requestQuietPeriod = createRequestQuietPeriod();
-  app.use("*", requestQuietPeriod.observe);
-  app.use("*", runtimeOperationOrigin);
-
-  const storageRoot = input.config.storage.root;
+  const { runtimeHost, app, requestQuietPeriod, storageRoot, eventBus } = createAppTransport(input);
   ensureStorageRoot(storageRoot);
-
-  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize, desktopKey: runtimeHost?.token });
   const work = createProjectWork();
   let historyLifetime: ReturnType<typeof createAppHistoryLifetime> | undefined;
   try {

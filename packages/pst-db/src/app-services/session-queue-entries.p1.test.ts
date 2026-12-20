@@ -64,10 +64,17 @@ describe("session queue entries service", () => {
     const session = await sessionsService.create({ project_id: projectId, title: "Active", agent: "fake" });
     const delivery = { id: "delivery", runStartedAt: session.last_request_started! };
     const entry = await queueService.createSteeringDelivery(
-      { session_id: session.id, prompt: "Correction", request_kind: "follow_up" },
+      {
+        session_id: session.id,
+        prompt: "Correction",
+        request_kind: "follow_up",
+        attachments_json: [{ file_id: "one" }, { file_id: "two" }],
+      },
       delivery,
     );
     expect(entry.steering_delivery_json).toEqual(delivery);
+    expect(await queueService.hasAttachment("two")).toBe(true);
+    expect(await queueService.hasAttachment("other")).toBe(false);
     expect(await queueService.listPending()).toEqual([]);
     expect(await queueService.listPendingBySession(session.id)).toEqual([]);
     expect(await queueService.markDispatchStarted(entry.queue_position)).toBeNull();
@@ -242,6 +249,10 @@ test("queue discovery includes held and pending requests exactly once and exclud
   });
   await queueService.claimSteering(held.queue_position, held.revision, { id: "delivery", runStartedAt: "run" });
   await queueService.markDispatchStarted(dispatched.queue_position);
+  const position = { session_id: session.id, queue_position: pending.queue_position };
+  expect(await queueService.listPendingPositions()).toEqual([position]);
+  expect(await queueService.listPendingPositions(session.id)).toEqual([position]);
+  expect(await queueService.listPendingPositions("other")).toEqual([]);
   expect((await queueService.listUndispatchedBySession(session.id)).map((entry) => entry.queue_position)).toEqual([
     pending.queue_position,
     held.queue_position,
