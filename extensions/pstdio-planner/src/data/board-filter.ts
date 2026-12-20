@@ -17,8 +17,10 @@ export const literal = (literal: string | boolean | number | null): Expression =
 const entry = (key: string): Expression => ({ get: { variable: "rule" }, key });
 const name = entry("field");
 const value = entry("value");
-const textFields = ["title", "parentId", "milestoneDate", "createdAt", "updatedAt"];
-const enumFields = ["statusId", "archiveState", "milestone", "milestoneState", "needsAttention", "reviewRequests"];
+const basicText = ["title", "parentId", "createdAt", "updatedAt"];
+const basicEnums = ["statusId", "archiveState"];
+const textFields = [...basicText, "milestoneDate"];
+const enumFields = [...basicEnums, "milestone", "milestoneState", "needsAttention", "reviewRequests"];
 const dateFields = ["createdDay", "updatedDay", "milestoneDay"];
 const mapped = (names: string[], fallback: Expression) =>
   names.reduce((rest, key) => op("if", op("eq", name, literal(key)), field(key), rest), fallback);
@@ -28,40 +30,44 @@ const selected: Expression = {
   mode: "filter",
   where: op("eq", { get: entry("known"), key: { variable: "candidate" } }, literal(true)),
 };
-const property = op(
-  "if",
-  op("eq", name, literal("tag")),
-  selected,
-  mapped(enumFields, mapped(textFields, literal(null))),
-);
-const condition = (key: string) => op("eq", entry("op"), literal(key));
-const date = mapped(dateFields, literal(null));
-const text = mapped(textFields, literal(null));
-const option = mapped(enumFields, literal(null));
-const selectedMatches: Expression = {
-  each: { get: field("tags"), key: entry("tag") },
-  as: "choice",
-  mode: "filter",
-  where: op("eq", { get: value, key: { variable: "choice" } }, literal(true)),
+const basicFields = new Set([...basicText, ...basicEnums, "tag"]);
+export const simpleBoardRules = (groups: { rules: JsonObject[] }[]) =>
+  groups.every((group) => group.rules.every((rule) => typeof rule.field === "string" && basicFields.has(rule.field)));
+
+// Keep ordinary text, tag and status filters independent from date, review and link profiles.
+const groupComparison = (basic: boolean) => {
+  const texts = basic ? basicText : textFields;
+  const enums = basic ? basicEnums : enumFields;
+  const property = op("if", op("eq", name, literal("tag")), selected, mapped(enums, mapped(texts, literal(null))));
+  const condition = (key: string) => op("eq", entry("op"), literal(key));
+  const date = basic ? literal(null) : mapped(dateFields, literal(null));
+  const text = mapped(texts, literal(null));
+  const option = mapped(enums, literal(null));
+  const selectedMatches: Expression = {
+    each: { get: field("tags"), key: entry("tag") },
+    as: "choice",
+    mode: "filter",
+    where: op("eq", { get: value, key: { variable: "choice" } }, literal(true)),
+  };
+  const count = op("length", selectedMatches);
+  return op(
+    "or",
+    op("and", condition("empty"), op("not", op("gt", op("length", property), literal(0)))),
+    op("and", condition("contains"), op("textContains", text, value)),
+    op("and", condition("is"), op("equalsIgnoreCase", text, value)),
+    op("and", condition("in"), op("eq", { get: value, key: option }, literal(true))),
+    op("and", condition("single"), op("eq", { get: value, key: op("first", selected) }, literal(true))),
+    op("and", condition("some"), op("gt", count, literal(0))),
+    op("and", condition("every"), op("eq", count, entry("count"))),
+    op("and", op("or", condition("day"), op("eq", entry("inclusive"), literal(true))), op("eq", date, value)),
+    op("and", condition("gt"), op("gt", date, value)),
+    op("and", condition("lt"), op("lt", date, value)),
+  );
 };
-const count = op("length", selectedMatches);
-const compare = op(
-  "or",
-  op("and", condition("empty"), op("not", op("gt", op("length", property), literal(0)))),
-  op("and", condition("contains"), op("textContains", text, value)),
-  op("and", condition("is"), op("equalsIgnoreCase", text, value)),
-  op("and", condition("in"), op("eq", { get: value, key: option }, literal(true))),
-  op("and", condition("single"), op("eq", { get: value, key: op("first", selected) }, literal(true))),
-  op("and", condition("some"), op("gt", count, literal(0))),
-  op("and", condition("every"), op("eq", count, entry("count"))),
-  op("and", op("or", condition("day"), op("eq", entry("inclusive"), literal(true))), op("eq", date, value)),
-  op("and", condition("gt"), op("gt", date, value)),
-  op("and", condition("lt"), op("lt", date, value)),
-);
 const group: Expression = { variable: "group" };
 const any: Expression = { get: group, key: "any" };
 // An AND group fails on the first false rule. An OR group succeeds on the first true one.
-export const matchesGroups = (key: string): Expression => ({
+export const matchesGroups = (key: string, basic = false): Expression => ({
   each: parameter(key),
   as: "group",
   mode: "every",
@@ -69,7 +75,7 @@ export const matchesGroups = (key: string): Expression => ({
     each: { get: group, key: "rules" },
     as: "rule",
     mode: "some",
-    where: op("eq", any, op("eq", compare, entry("positive"))),
+    where: op("eq", any, op("eq", groupComparison(basic), entry("positive"))),
   }),
 });
 const fields: Record<string, string> = {
@@ -149,13 +155,13 @@ export const boardFilterInputs = (
   const tags = new Map(definitions.map((tag) => [ticketTagAttributeId(tag), tag]));
   const filters = input.filter ? [input.filter, ...(input.filter.groups ?? [])] : [];
   const rules = filters.flatMap((group) => {
-    const rules = group.rules.flatMap((rule) => ruleInput(rule, tags, today) ?? []);
+    const rules = group.rules.flatMap<JsonObject>((rule) => ruleInput(rule, tags, today) ?? []);
     return rules.length ? [{ rules, any: group.conjunction === "or" }] : [];
   });
   const page = input.page;
   const search = page?.search.trim();
   const terms = search
-    ? (page?.searchFields ?? page?.fields ?? ["title", "id"]).flatMap((attributeId) => {
+    ? (page?.searchFields ?? page?.fields ?? ["title", "id"]).flatMap<JsonObject>((attributeId) => {
         const type = attributes.find((attribute) => attribute.id === attributeId)?.type;
         if (type?.kind === "enum" || type?.kind === "enum-multi") {
           const labels = page?.presentation?.[attributeId]?.options;

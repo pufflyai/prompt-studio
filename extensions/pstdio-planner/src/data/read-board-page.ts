@@ -5,6 +5,7 @@ import type {
   RecordModelReadAt,
   RecordModelSummary,
 } from "@pstdio/sdk/extensions";
+import { simpleBoardRules } from "./board-filter";
 import { boardGroups, groupSummary } from "./board-groups";
 import { boardModel, planningFields } from "./board-model";
 import { reviewLinkProjectionFields } from "./review-link-projections";
@@ -33,9 +34,11 @@ export const readBoardPage = async (
   const prepared = await models.prepare({ bundle: boardModel.id, parameters, at });
   try {
     const { binding } = prepared;
-    const before = parameters.rules.length ? "filtered" : "all";
+    const simple = simpleBoardRules(parameters.rules) && simpleBoardRules(parameters.search);
+    const prefix = simple ? "basic-" : "";
+    const before = parameters.rules.length ? `${prefix}filtered` : "all";
     let base = before;
-    if (parameters.search.length) base = before === "all" ? "searched" : "both";
+    if (parameters.search.length) base = prefix + (before === "all" ? "searched" : "both");
     const collapsed = parameters.visibility.hideEmpty || Object.keys(parameters.visibility.hidden).length > 0;
     const plan = planName(collapsed ? `visible-${base}` : base, input.sorts);
     const selected = await models.select({ binding, plan, at });

@@ -128,6 +128,8 @@ const computed = {
   updated: date("updatedAt", "timestamp"),
   included: flag(matchesGroups("rules")),
   found: flag(matchesGroups("search")),
+  basicFilter: flag(matchesGroups("rules", true)),
+  basicSearch: flag(matchesGroups("search", true)),
 } as const satisfies Record<string, RecordModelField>;
 const groupFields = {
   status: "statusId",
@@ -146,14 +148,14 @@ const summaries = {
 export const planningFields = ["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"];
 const fields = [...commandFields, ...planningFields, ...reviewLinkProjectionFields];
 const position = { field: "position", direction: "asc" } as const;
-const filter = { field: "included", op: "eq", value: true } as const;
-const search = { field: "found", op: "eq", value: true } as const;
+const match = (field: string) => ({ field, op: "eq", value: true }) as const;
 const base = { model: "tickets", fields, orderBy: [position], summaries } as const;
 const plans: Record<string, RecordReadModelPlan> = {};
-for (const prefix of ["all", "filtered", "searched", "both"]) {
+for (const prefix of ["all", "filtered", "searched", "both", "basic-filtered", "basic-searched", "basic-both"]) {
   const all = [];
-  if (prefix === "filtered" || prefix === "both") all.push(filter);
-  if (prefix === "searched" || prefix === "both") all.push(search);
+  const basic = prefix.startsWith("basic-");
+  if (prefix.endsWith("filtered") || prefix.endsWith("both")) all.push(match(basic ? "basicFilter" : "included"));
+  if (prefix.endsWith("searched") || prefix.endsWith("both")) all.push(match(basic ? "basicSearch" : "found"));
   plans[prefix] = { ...base, ...(all.length ? { where: { all } } : {}) };
   for (const [suffix, field] of [
     ["tag", "options"],
@@ -187,7 +189,7 @@ for (const prefix of ["all", "filtered", "searched", "both"]) {
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 3,
+  version: 4,
   inputs: {
     ...Object.fromEntries(
       ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [
