@@ -6,28 +6,21 @@ import { coreModelKindSignature } from "../../records/core-model-declarations";
 import { requestHash } from "../../records/identity";
 import { recordModelError } from "../../records/read-model-inputs";
 import type { SpaceHandle } from "../../records/service";
-import type { LocalRecordServices, RecordsOwner, RecordsService } from "../../records/types";
+import type { RecordsOwner } from "../../records/types";
 import { coreKinds } from "../kinds";
 import { historyOwnerKey } from "./identity";
-import type { HistoryLinkReader } from "./relations-types";
 import { readSessionSource } from "./session-read-source";
+import { watchAnchorSource } from "./shared-anchors";
 import { readTranscript } from "./transcript";
 import {
   createWorkspaceReadContext,
   sameWorkspacePrincipal,
   type WorkspaceReadPrincipal,
 } from "./workspace-read-context";
-import type { HistoryWorkspaceReadOptions } from "./workspace-reads";
+import type { WorkspaceReadInput } from "./workspace-reads";
 
 type Selection = "session" | "queue" | "messages" | { version: string };
-interface SessionReadInput extends HistoryWorkspaceReadOptions {
-  records: RecordsService;
-  local: LocalRecordServices;
-  relations: HistoryLinkReader;
-  open(owner: RecordsOwner): Promise<SpaceHandle>;
-  peek(owner: RecordsOwner): SpaceHandle | undefined;
-}
-
+type SessionReadInput = WorkspaceReadInput;
 /** One borrowed-manager owner for point DTOs and read-only previews, without losing either source witness. */
 export const createHistorySessionReads = (input: SessionReadInput) => {
   const context = createWorkspaceReadContext(input);
@@ -83,6 +76,7 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
           signal,
         };
         const handle = await input.open(owner);
+        const currentLinks = await watchAnchorSource(input, projectId, signal);
         context.assertCurrent(scope, signal);
         const models = input.records.forReadModels(owner);
         const result = await readSessionSource({
@@ -102,6 +96,7 @@ export const createHistorySessionReads = (input: SessionReadInput) => {
         for (const at of result.ats) await models.validate({ at }, { signal });
         // Nothing asynchronous or user-owned runs between this complete fence and logical delivery.
         fence(owner, handle, clock, current, signal);
+        if (!currentLinks()) throw recordModelError("model_read_stale");
         if (result.session) input.identity.remember("sessions", id, projectId);
         return { session: result.session, queue: result.queue, messages, current: true };
       },

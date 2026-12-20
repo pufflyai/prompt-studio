@@ -6,6 +6,7 @@ import type {
   RecordReadModelBundle,
   RecordReadModelPlan,
 } from "pst-api-contracts/extension-kernel";
+import { archivedField, workspaceList } from "./history-list-plans";
 
 const field = (field: string): RecordModelExpression => ({ field });
 const literal = (literal: JsonValue): RecordModelExpression => ({ literal });
@@ -45,7 +46,7 @@ const plan = (lookup: string | undefined, live: string): RecordReadModelPlan => 
 /** Host-only metadata selectors; full snapshots remain private derived file values. */
 export const historyWorkspaceModel: RecordReadModelBundle = {
   id: "core.history-workspace-reads",
-  version: 1,
+  version: 2,
   models: {
     workspaces: {
       kinds: ["history-workspace"],
@@ -75,11 +76,13 @@ export const historyWorkspaceModel: RecordReadModelBundle = {
           ),
         ),
         shorthandLive: boolean(operation("eq", field("deletedAt"), literal(null))),
+        archived: archivedField,
         snapshot: { type: "object", path: [] },
       },
     },
   },
   plans: {
+    workspaceList,
     byId: plan("entityId", "pointLive"),
     byShorthand: plan("shorthand", "shorthandLive"),
     byEmptyShorthand: plan(undefined, "shorthandLive"),

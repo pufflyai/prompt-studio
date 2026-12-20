@@ -11,6 +11,7 @@ import { createHistoryRemoval } from "./relations-removal";
 import { createHistoryRepair } from "./relations-repair";
 import { type HistoryLinkSource, type HistoryRelationInput, localHistorySource } from "./relations-types";
 import { createHistoryLinkWrites } from "./relations-write";
+import { sharedHistoryAnchors } from "./shared-anchors";
 
 export const createHistoryRelations = (input: HistoryRelationInput) => {
   const ownership = createHistoryLinkOwnership(input);
@@ -55,7 +56,12 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
     readHistoryAnchors: (
       source: HistoryLinkSource & { owner: HistorySourceOwner },
       options?: { includeIncoming?: boolean; signal?: AbortSignal },
-    ) => input.admission.run(source.projectId, () => reads.read(source, options, source.owner)),
+    ) =>
+      input.admission.run(source.projectId, async () => {
+        const privateLinks = await reads.read(source, options, source.owner);
+        const shared = await sharedHistoryAnchors(input, source, options);
+        return [...privateLinks, ...shared];
+      }),
     handoff: (kind: LocalKind, projectId: string, id: string) =>
       input.admission.run(projectId, () => handoff.copy({ kind, projectId, entityId: id, deviceId: input.deviceId })),
   };

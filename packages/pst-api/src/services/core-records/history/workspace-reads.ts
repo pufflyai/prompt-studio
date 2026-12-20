@@ -14,6 +14,7 @@ import { historyRecordDto } from "./dto";
 import { historyItemId, historyOwnerKey } from "./identity";
 import { historyWorkspaceSchema } from "./kinds";
 import type { HistoryLinkReader } from "./relations-types";
+import { watchAnchorSource } from "./shared-anchors";
 import { historyWorkspaceModel } from "./workspace-model";
 import {
   createWorkspaceReadContext,
@@ -27,11 +28,12 @@ export interface HistoryWorkspaceReadOptions {
   signal?: AbortSignal;
   deviceName?: (deviceId: string) => string | undefined;
 }
-interface WorkspaceReadInput extends HistoryWorkspaceReadOptions {
+export interface WorkspaceReadInput extends HistoryWorkspaceReadOptions {
   records: RecordsService;
   local: LocalRecordServices;
   relations: HistoryLinkReader;
   open(owner: RecordsOwner): Promise<SpaceHandle>;
+  exists(owner: RecordsOwner): boolean;
   peek(owner: RecordsOwner): SpaceHandle | undefined;
 }
 
@@ -130,6 +132,7 @@ export const createHistoryWorkspaceReads = (
           signal,
         };
         const handle = await input.open(owner);
+        const currentLinks = await watchAnchorSource(input, projectId, signal);
         context.assertCurrent(scope, signal);
         const models = input.records.forReadModels(owner);
         const result = await project(models, scope, projectId, key, shorthand, signal);
@@ -142,7 +145,7 @@ export const createHistoryWorkspaceReads = (
         context.assertCurrent(current, signal);
         if (!available(projectId) || input.peek(owner) !== handle)
           throw recordModelError("model_source_changed", "History project or Store closed");
-        if (clock !== requestHash(ReadModelEngine.sourceClock(handle.store)))
+        if (!currentLinks() || clock !== requestHash(ReadModelEngine.sourceClock(handle.store)))
           throw recordModelError("model_read_stale");
         if (input.records.kindSignature(owner, coreKinds) !== coreModelKindSignature)
           throw recordModelError("model_source_changed", "History Core declaration changed");

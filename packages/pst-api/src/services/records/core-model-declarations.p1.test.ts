@@ -10,7 +10,7 @@ test("the immutable full Core authority matches the reviewed catalog and checks 
     await f.snapshot("remote");
     const port = createCoreModelDeclarations(f.state.manager.records);
     const captured = await port.capture(f.owner());
-    expect(coreModelCatalogHash).toBe("0d2ba39c95df7e0e4982ac667e308b8bf2436dc47a2069fd57e4b2f5870e1c0f");
+    expect(coreModelCatalogHash).toBe("9c72c19024cf6eb7896df999032ef61067bae4473ca268bf248ce1b984b7afbe");
     expect(coreModelKindSignature).toBe("66175295a8377b7d6c4378270de7c731c19360f243c688aced822e8494afadd3");
     expect(captured.bundles).toEqual(coreReadModelCatalog);
     expect(captured.settingsContext).toBeUndefined();

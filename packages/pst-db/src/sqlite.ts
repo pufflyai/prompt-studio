@@ -24,6 +24,7 @@ export { closeSqliteAppOperations } from "./app-services/operation-owner";
 export { createSqlitePreferenceOwnerResolver, createSqlitePreferencesAppService } from "./app-services/preferences";
 export { createSqliteProjectsAppService } from "./app-services/projects";
 export { createSqliteSessionEvents } from "./app-services/session-events";
+export { decodeSessionCursor, encodeSessionCursor } from "./app-services/session-query";
 export { createSessionQueueEntriesDBService } from "./app-services/session-queue-entries";
 export { createSqliteSessionsAppService } from "./app-services/sessions";
 export { createSqliteSessionLocalService } from "./app-services/sessions-local";

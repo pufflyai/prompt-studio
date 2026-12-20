@@ -95,6 +95,8 @@ export const openSqliteAppHost = async (input: HostInput) => {
     stops.push(stopWorkspaceReads);
     const { close: closeSnapshots, ...snapshots } = state.manager.core.historySnapshots({ identity, projectWork });
     stops.push(closeSnapshots);
+    const { close: closeLists, ...lists } = state.manager.core.historyLists({ identity, projectWork });
+    stops.push(closeLists);
     personalState ??= snapshots.fullState;
 
     const sessions = createAppSessions({
@@ -128,7 +130,13 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
-      history: { ...snapshots, ...sessionReads, ...workspaceReads, reference: state.manager.core.history.reference },
+      history: {
+        ...lists,
+        ...snapshots,
+        ...sessionReads,
+        ...workspaceReads,
+        reference: state.manager.core.history.reference,
+      },
       account,
       sessions,
       close,

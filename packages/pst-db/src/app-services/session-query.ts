@@ -11,7 +11,7 @@ const queryOrder = (input: ExtensionSessionQuery) => {
   if (input.orderBy === "lastActivity") return activityTime;
   return input.orderBy === "updated" ? sql<string>`${sessions.updated_at}` : sql<string>`${sessions.created_at}`;
 };
-const decodeCursor = (value: string, projectId: string, order: ExtensionSessionQuery["orderBy"]) => {
+export const decodeSessionCursor = (value: string, projectId: string, order: ExtensionSessionQuery["orderBy"]) => {
   try {
     const cursor = JSON.parse(Buffer.from(value, "base64url").toString());
     const timestamp = { created: cursor.createdAt, lastActivity: cursor.activityAt, updated: cursor.updatedAt }[
@@ -55,7 +55,7 @@ const conditionsFor = (db: SqliteDbClient, projectId: string, input: ExtensionSe
           .where(and(eq(workspaces.id, sessions.workspace_id), eq(workspaces.project_id, sessions.project_id))),
       ),
     );
-  const cursor = input.cursor ? decodeCursor(input.cursor, projectId, input.orderBy) : null;
+  const cursor = input.cursor ? decodeSessionCursor(input.cursor, projectId, input.orderBy) : null;
   if (cursor)
     conditions.push(
       or(
@@ -107,7 +107,11 @@ const retainPage = (retained: Map<string, Row>, page: Row[], input: ExtensionSes
   retained.clear();
   for (const row of keep) retained.set(row.id, row);
 };
-const cursorFor = (projectId: string, input: ExtensionSessionQuery, row: Row) => {
+export const encodeSessionCursor = (
+  projectId: string,
+  input: ExtensionSessionQuery,
+  row: Pick<Row, "id" | "created_at" | "updated_at" | "activity_at">,
+) => {
   const order = input.orderBy ?? "created";
   const timestampKey = { created: "createdAt", lastActivity: "activityAt", updated: "updatedAt" }[order];
   let timestamp = row.created_at;
@@ -170,6 +174,6 @@ export const createLocalSessionQuery =
     const hasMore = maximum !== undefined && result.length > limit;
     const rows = hasMore ? result.slice(0, limit) : result;
     const last = rows.at(-1);
-    const nextCursor = hasMore && last ? cursorFor(projectId, input, last) : null;
+    const nextCursor = hasMore && last ? encodeSessionCursor(projectId, input, last) : null;
     return { rows, nextCursor };
   };

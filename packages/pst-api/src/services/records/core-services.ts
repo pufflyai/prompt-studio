@@ -1,6 +1,7 @@
 import type { SubmissionCheck } from "pst-db/sqlite";
 import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
+import { createHistoryLists } from "../core-records/history/history-list";
 import { createHistoryRelations } from "../core-records/history/relations";
 import { createHistorySessionReads } from "../core-records/history/session-reads";
 import { createHistorySnapshots } from "../core-records/history/snapshots";
@@ -43,6 +44,15 @@ export const createCoreRecordServices = (input: {
     privateOwner: context.privateOwner,
     admission: input.sourceAdmission,
   });
+  const historyInput = (options: HistoryWorkspaceReadOptions) => ({
+    ...options,
+    records,
+    local: context.local,
+    relations: history,
+    open,
+    peek: input.peek,
+    exists: input.exists,
+  });
   const preferences = createCorePreferences({
     records,
     open,
@@ -82,34 +92,10 @@ export const createCoreRecordServices = (input: {
       admission: input.sourceAdmission,
     }),
     history,
-    historySnapshots: (options: HistoryWorkspaceReadOptions) =>
-      createHistorySnapshots({
-        ...options,
-        records,
-        local: context.local,
-        relations: history,
-        open,
-        peek: input.peek,
-        exists: input.exists,
-      }),
-    historySessionReads: (options: HistoryWorkspaceReadOptions) =>
-      createHistorySessionReads({
-        ...options,
-        records,
-        local: context.local,
-        relations: history,
-        open,
-        peek: input.peek,
-      }),
-    historyWorkspaceReads: (options: HistoryWorkspaceReadOptions) =>
-      createHistoryWorkspaceReads({
-        ...options,
-        records,
-        local: context.local,
-        relations: history,
-        open,
-        peek: input.peek,
-      }),
+    historyLists: (options: HistoryWorkspaceReadOptions) => createHistoryLists(historyInput(options)),
+    historySnapshots: (options: HistoryWorkspaceReadOptions) => createHistorySnapshots(historyInput(options)),
+    historySessionReads: (options: HistoryWorkspaceReadOptions) => createHistorySessionReads(historyInput(options)),
+    historyWorkspaceReads: (options: HistoryWorkspaceReadOptions) => createHistoryWorkspaceReads(historyInput(options)),
     preferences,
     settingSource,
     settingModelInputs: (options: SettingModelInputOptions) =>

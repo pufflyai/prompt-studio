@@ -7,6 +7,7 @@ import type { RecordsOwner } from "../../records/types";
 import { historyOwnerKey } from "./identity";
 import { createHistoryQueries } from "./queries";
 import type { createHistorySessionReads } from "./session-reads";
+import { watchAnchorSource } from "./shared-anchors";
 import {
   createWorkspaceReadContext,
   sameWorkspacePrincipal,
@@ -125,10 +126,12 @@ export const createHistorySnapshots = (input: SnapshotInput) => {
       id,
       async (active) => {
         const handle = await input.open({ ...owner, signal: active });
+        const currentLinks = await watchAnchorSource(input, id, active);
         const clock = requestHash(ReadModelEngine.sourceClock(handle.store));
         await appendPages(input, id, scope, active, result, only);
         return () =>
           visible(id) &&
+          currentLinks() &&
           input.peek(owner) === handle &&
           clock === requestHash(ReadModelEngine.sourceClock(handle.store));
       },

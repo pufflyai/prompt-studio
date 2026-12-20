@@ -1,4 +1,5 @@
 import type { RecordModelExpression, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { archivedField, sessionListFields, sessionLists } from "./history-list-plans";
 
 const field = (field: string): RecordModelExpression => ({ field });
 const operation = (
@@ -32,7 +33,7 @@ const available = (body: boolean) =>
 /** Scalar metadata locates published values; full snapshots remain in the existing private file store. */
 export const historySessionModel: RecordReadModelBundle = {
   id: "core.history-session-reads",
-  version: 1,
+  version: 2,
   models: {
     sessions: {
       kinds: ["history-session"],
@@ -40,6 +41,8 @@ export const historySessionModel: RecordReadModelBundle = {
         ...header(),
         hasBody: boolean(operation("isObject", { variable: "value" }), ["row"]),
         snapshotAvailable: available(true),
+        archived: archivedField,
+        ...sessionListFields,
         snapshot: { type: "object", path: [] },
       },
     },
@@ -53,6 +56,7 @@ export const historySessionModel: RecordReadModelBundle = {
     },
   },
   plans: {
+    ...sessionLists,
     sessionById: {
       model: "sessions",
       parameters: {
