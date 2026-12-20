@@ -26,9 +26,10 @@ const setup = async () => {
   const pull = () => pullTicketCommand.run(...args({ id: shorthand }));
   const readTicket = async () => (await ticketsCollection(storage).list())[0];
   // Dashboard uploads and saved images share the ticket's storage scope.
-  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: (await readTicket()).id } }).files;
+  const files = storage.files;
+  const group = { type: "resource", id: (await readTicket()).id };
   const upload = async (name: string, data: Uint8Array) => ({
-    ...(await files.put({ name, data, mimeType: "image/png" })),
+    ...(await files.put({ name, data, mimeType: "image/png" }, group)),
     hash: new Bun.CryptoHasher("sha256").update(data).digest("hex"),
   });
   return {

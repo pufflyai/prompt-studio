@@ -25,7 +25,7 @@ export const createTicketFile = async (input: {
     const now = new Date().toISOString();
     const name = validateTicketFileName(input.name?.trim() || nextUntitledName(ticket.files ?? []));
     const file: StoredTicketFile = {
-      id: input.storage.ids.create(),
+      id: input.storage.records.ids.create(),
       name,
       blobId: await storeTicketFileContent(input.storage, ticket.id, name, ""),
       createdAt: now,
@@ -54,7 +54,7 @@ export const updateTicketFile = async (input: {
     const blobId =
       input.content === undefined && input.name === undefined
         ? previous.blobId
-        : await updateTicketFileContent(input.storage, ticket.id, previous, name, input.content);
+        : await updateTicketFileContent(input.storage, previous, name, input.content);
     const updated = { ...previous, name, blobId, updatedAt: now };
     const files = (ticket.files ?? []).map((file) => (file.id === input.fileId ? updated : file));
     return { ...ticket, files, updatedAt: now };

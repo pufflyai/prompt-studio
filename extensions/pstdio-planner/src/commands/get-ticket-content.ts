@@ -23,7 +23,7 @@ export const getTicketContent = async (
     if (file) {
       return {
         fileName: file.name,
-        content: await readTicketFileContent(ctx.storage, ticket.id, file),
+        content: await readTicketFileContent(ctx.storage, file),
         placeholder: FILE_PLACEHOLDER,
         revision: file.updatedAt,
       };

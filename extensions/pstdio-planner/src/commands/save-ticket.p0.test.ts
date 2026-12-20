@@ -54,7 +54,7 @@ test("save racing a file edit from the editor leaves every file readable", async
 
   const saved = (await ticketsCollection(storage).get(ticket.id))!;
   expect(saved.files).toHaveLength(1);
-  expect(await readTicketFileContent(storage, ticket.id, saved.files![0])).toBe("editor notes");
+  expect(await readTicketFileContent(storage, saved.files![0])).toBe("editor notes");
 });
 
 // A ticket with a saved local image, whose local copy has since changed.
@@ -190,7 +190,7 @@ test("saving local ticket edits notifies views after storing the body and files"
               files: [expect.objectContaining({ name: "notes.md" })],
             });
             const [file] = (await ticketsCollection(storage).get(ticket.id))!.files!;
-            expect(await readTicketFileContent(storage, ticket.id, file!)).toBe("Updated notes");
+            expect(await readTicketFileContent(storage, file!)).toBe("Updated notes");
             events.push({ event, payload });
             return { delivered: 0 };
           },

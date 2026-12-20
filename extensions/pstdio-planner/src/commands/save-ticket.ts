@@ -42,7 +42,7 @@ const readTicketFiles = async (
     const name = validateTicketFileName(fileNameFromPath(ticket.shorthand, path));
     const content = await projectFiles.readText(path);
     const existing = previous.get(name);
-    if (existing && (await readTicketFileContent(storage, ticket.id, existing)) === content) {
+    if (existing && (await readTicketFileContent(storage, existing)) === content) {
       files.push(existing);
       continue;
     }

@@ -1,6 +1,7 @@
 import type { ArtifactMount, ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { imageMimeType } from "../utils/is-image-attachment";
 import { fileNameFromPath, ticketFilesDir } from "./draft-storage";
+import { ticketFileGroup } from "./ticket-file-content";
 import { validateTicketFileName } from "./ticket-file-name";
 import { readTicketImageCheckout, writeTicketImageCheckout } from "./ticket-image-checkout";
 import { ticketImagePaths } from "./ticket-image-paths";
@@ -23,7 +24,7 @@ export const saveTicketImages = async (
   ticket: Ticket,
   paths: string[],
 ) => {
-  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: ticket.id } }).files;
+  const files = storage.files;
   const attachments = [...(ticket.attachments ?? [])];
   const checkout = await readTicketImageCheckout(projectFiles, ticket.shorthand);
 
@@ -41,7 +42,10 @@ export const saveTicketImages = async (
     }
 
     const attachment = {
-      ...(await files.put({ name: previous?.name ?? name, data, mimeType: imageMimeType(name) })),
+      ...(await files.put(
+        { name: previous?.name ?? name, data, mimeType: imageMimeType(name) },
+        ticketFileGroup(ticket.id),
+      )),
       hash,
     };
     if (index === -1) {
@@ -60,7 +64,7 @@ export const saveTicketImages = async (
 };
 
 export const pullTicketImages = async (storage: ExtensionStorageApi, projectFiles: ArtifactMount, ticket: Ticket) => {
-  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: ticket.id } }).files;
+  const files = storage.files;
   const checkout = await readTicketImageCheckout(projectFiles, ticket.shorthand);
   const images = ticketImagePaths(ticket, checkout);
   for (const { name, attachment } of images) {

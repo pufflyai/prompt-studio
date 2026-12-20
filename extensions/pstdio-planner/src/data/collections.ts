@@ -2,7 +2,7 @@ import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { dependencyBlockerRefs, withIndependentBlockers } from "./dependency-blockers";
 import { publishTicketChanges } from "./ticket-activity";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
-import { deleteTicketBlobs, deleteTicketFileContent, deleteTicketScopedBlobs } from "./ticket-file-content";
+import { deleteTicketBlobs, deleteTicketScopedBlobs } from "./ticket-file-content";
 import { queueTicketWrite } from "./ticket-write-queue";
 import type { StoredStatus, StoredTag, StoredTicket, Ticket } from "./types";
 
@@ -111,8 +111,11 @@ export const changeTicketFiles = (ctx: TicketContext, ticketId: string, change: 
     const unused = (ids: string[], kept: string[]) => ids.filter((id) => !kept.includes(id));
     const bodies = (ticket: StoredTicket) => (ticket.files ?? []).map((file) => file.blobId);
     const images = (ticket: StoredTicket) => (ticket.attachments ?? []).map((attachment) => attachment.id);
-    await deleteTicketFileContent(ctx.storage, ticketId, unused(bodies(stored), bodies(next)));
-    await deleteTicketScopedBlobs(ctx.storage, ticketId, unused(images(stored), images(next)));
+    await deleteTicketScopedBlobs(
+      ctx.storage,
+      ticketId,
+      unused([...bodies(stored), ...images(stored)], [...bodies(next), ...images(next)]),
+    );
     return next;
   });
 

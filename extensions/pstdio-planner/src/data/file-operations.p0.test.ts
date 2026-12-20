@@ -50,7 +50,7 @@ describe("ticket file operations", () => {
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name });
 
     expect(file.name).toBe(name);
-    expect(await readTicketFileContent(storage, "ticket-1", file)).toBe("");
+    expect(await readTicketFileContent(storage, file)).toBe("");
     const stored = await ticketsCollection(storage).get("ticket-1");
     expect(stored?.files?.map((entry) => entry.id)).toEqual([file.id]);
   });
@@ -76,8 +76,8 @@ describe("ticket file operations", () => {
 
     const stored = await ticketsCollection(storage).get("ticket-1");
     const files = new Map(stored?.files?.map((entry) => [entry.id, entry]));
-    expect(await readTicketFileContent(storage, "ticket-1", files.get(first.id)!)).toBe("hello");
-    expect(await readTicketFileContent(storage, "ticket-1", files.get(second.id)!)).toBe("");
+    expect(await readTicketFileContent(storage, files.get(first.id)!)).toBe("hello");
+    expect(await readTicketFileContent(storage, files.get(second.id)!)).toBe("");
   });
 
   test("editing and renaming a ticket file retain its source blob identity", async () => {
@@ -98,13 +98,13 @@ describe("ticket file operations", () => {
       name: "renamed.md",
     });
     expect(renamed?.blobId).toBe(file.blobId);
-    expect(await readTicketFileContent(storage, "ticket-1", renamed!)).toBe("Edited");
+    expect(await readTicketFileContent(storage, renamed!)).toBe("Edited");
   });
 
   test("file bodies stay out of the ticket record and only their current bytes remain", async () => {
     const storage = createMemoryStorage();
     await putTicket(storage, ticket());
-    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: "ticket-1" } }).files;
+    const group = { type: "resource", id: "ticket-1" };
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "report.md" });
     const body = "x".repeat(100_000);
 
@@ -116,11 +116,11 @@ describe("ticket file operations", () => {
     });
 
     expect(JSON.stringify(await ticketsCollection(storage).get("ticket-1")).length).toBeLessThan(1_000);
-    expect(await readTicketFileContent(storage, "ticket-1", updated!)).toBe(body);
-    expect(await blobs.list()).toHaveLength(1);
+    expect(await readTicketFileContent(storage, updated!)).toBe(body);
+    expect(await storage.files.list(group)).toHaveLength(1);
     expect(updated?.blobId).toBe(file.blobId);
     await deleteTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", fileId: file.id });
-    expect(await blobs.list()).toEqual([]);
+    expect(await storage.files.list(group)).toEqual([]);
   });
 
   test("deleteTicketFile removes only the targeted file", async () => {
@@ -151,7 +151,7 @@ describe("ticket file operations", () => {
 
     const [stored] = (await ticketsCollection(storage).get("ticket-1"))?.files ?? [];
     expect(stored.name).toBe("b.md");
-    expect(await readTicketFileContent(storage, "ticket-1", stored)).toBe("new body");
+    expect(await readTicketFileContent(storage, stored)).toBe("new body");
   });
 
   test("a ticket write that read the ticket before a file save keeps the saved body", async () => {
@@ -165,6 +165,6 @@ describe("ticket file operations", () => {
 
     const stored = (await ticketsCollection(storage).get("ticket-1"))!;
     expect(stored.title).toBe("Renamed");
-    expect(await readTicketFileContent(storage, "ticket-1", stored.files![0])).toBe("new body");
+    expect(await readTicketFileContent(storage, stored.files![0])).toBe("new body");
   });
 });

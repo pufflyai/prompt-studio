@@ -147,7 +147,7 @@ describe("ticket body file-renderer commands", () => {
 
     const stored = await ticketsCollection(storage).get(ticket.id);
     const saved = stored?.files?.find((candidate) => candidate.id === file.id);
-    expect(await readTicketFileContent(storage, ticket.id, saved!)).toBe("updated file");
+    expect(await readTicketFileContent(storage, saved!)).toBe("updated file");
     expect(stored?.title).toBe("Ticket");
   });
 

@@ -106,7 +106,7 @@ describe("draft workflow", () => {
     expect(saved.content).toContain("Body text.");
     expect(saved.tags).toEqual({ "default-priority": "default-priority-high" });
     expect(saved.files?.[0]?.name).toBe("notes.md");
-    expect(await readTicketFileContent(storage, saved.id, saved.files![0])).toBe("extra notes");
+    expect(await readTicketFileContent(storage, saved.files![0])).toBe("extra notes");
   });
 
   test("save resolves depends_on shorthands to ticket ids", async () => {

@@ -29,7 +29,7 @@ export const ticketText = defineTextSource({
     if (!file) throw new Error(`Document unavailable: ${documentId}`);
     return {
       source: { kind: "blob", id: file.blobId, identity: JSON.stringify([ticket.id, file.id]) },
-      content: await readTicketFileContent(ctx.storage, ticket.id, file),
+      content: await readTicketFileContent(ctx.storage, file),
       editable: true,
     };
   },
