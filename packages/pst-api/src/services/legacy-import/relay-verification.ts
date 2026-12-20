@@ -2,14 +2,14 @@ import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { stageSqliteCore } from "pst-db";
-import { serviceAddress } from "pst-sync/relay";
 import { type Meta, openStore } from "pstdio-records";
-import { historyOwnerKey } from "../core-records/history/identity";
 import { coreKinds } from "../core-records/kinds";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
-import { privateFile, segment } from "../records/space-file";
+import { segment } from "../records/space-file";
 import { localKinds } from "./local-items";
+import type { HistoryPlan } from "./private-history";
+import { privateRelay } from "./private-relay";
 import type { RecordInput, RecordPlan } from "./record-stage";
 
 export const openPreferenceStage = (home: string, projectId: string, file: string) => {
@@ -50,7 +50,7 @@ type StagedSpace = {
   projectId: string;
   file: string;
   expected: Meta["legacy"];
-  relay?: { projectId: string; spaceOwner: string; origin: string; owners: unknown[] };
+  relay?: Awaited<ReturnType<typeof privateRelay>>;
 };
 const verifySpace = (target: Target, { projectId, file, expected, relay }: StagedSpace, mark = false) => {
   const store = openPreferenceStage(target.home, projectId, file);
@@ -72,26 +72,29 @@ const verifySpace = (target: Target, { projectId, file, expected, relay }: Stage
 
 // Retain import checkpoints until every project and the core database have passed.
 // After a crash the same locked clone must verify every page again before retry.
-export const relayVerification = (requested: RecordInput["projects"]) => {
+export const relayVerification = (input: RecordInput) => {
   const spaces: StagedSpace[] = [];
-  const acceptPrivate = (projectId: string, file: string, expected: Meta["legacy"]) => {
+  const requested = input.projects;
+  const acceptPrivate = async (
+    projectId: string,
+    file: string,
+    expected: Meta["legacy"],
+    history?: HistoryPlan,
+    rows?: { items: number; pending: number },
+  ) => {
     if (
       !expected ||
-      expected.rows ||
-      expected.pending ||
+      (expected.rows ?? 0) !== (rows?.items ?? 0) ||
+      (expected.pending ?? 0) !== (rows?.pending ?? 0) ||
       !isDeepStrictEqual(expected.localOnlyKinds, ["core/preference"])
     )
       throw new Error("Unverified legacy private space");
-    const project = requested.find((p) => p.workbenchId === projectId);
-    if (!project) {
+    const relay = await privateRelay(input, projectId, file, history);
+    if (!relay) {
       if (expected.state || expected.owners) throw new Error("Unexpected offline private relay state");
       spaces.push({ projectId, file, expected });
       return;
     }
-    if (file !== privateFile(historyOwnerKey(project))) throw new Error("Unexpected private relay account");
-    // Preferences were local in v1. A frozen private document that is missing
-    // here will prevent automatic founding when the transport checks the heads.
-    const relay = { projectId, spaceOwner: project.accountId, origin: serviceAddress(project.relayOrigin), owners: [] };
     if (expected.state) {
       const { projectId, spaceOwner, origin, owners } = expected;
       if (!isDeepStrictEqual({ projectId, spaceOwner, origin, owners }, relay))
@@ -101,13 +104,15 @@ export const relayVerification = (requested: RecordInput["projects"]) => {
   };
   const joined = new Set<string>();
   return {
-    accept(
+    async accept(
       group: { projectId: string; sync: string },
       file: string,
       plan: RecordPlan | undefined,
       legacy: Meta["legacy"],
+      history?: HistoryPlan,
+      rows?: { items: number; pending: number },
     ) {
-      if (group.sync === "personal") return acceptPrivate(group.projectId, file, legacy);
+      if (group.sync === "personal") return acceptPrivate(group.projectId, file, legacy, history, rows);
       if (file !== "project.db" || group.sync !== "team" || !plan || !legacy || plan.projectId !== group.projectId)
         throw new Error("Unverified legacy relay space");
       if (plan.relay) joined.add(group.projectId);

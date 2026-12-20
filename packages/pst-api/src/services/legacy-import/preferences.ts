@@ -292,7 +292,7 @@ const stageSpaces = async (
   const privateHistory = { items: 0, pending: 0 };
   const records = { live: 0, tombstones: 0, pending: 0 };
   let preferenceWrites = 0;
-  const verification = verifyRelay && recordInput ? relayVerification(recordInput.projects) : undefined;
+  const verification = verifyRelay && recordInput ? relayVerification(recordInput) : undefined;
   const result = await stageSqliteCore(
     input,
     undefined,
@@ -318,6 +318,7 @@ const stageSpaces = async (
                 promoted,
               )
             : undefined;
+        const history = histories.find((h) => h.projectId === group.projectId && h.file === file);
         const staged = await stageGroup(
           target,
           source,
@@ -330,14 +331,14 @@ const stageSpaces = async (
           plan,
           onRecord,
           verifyRelay,
-          histories.find((h) => h.projectId === group.projectId && h.file === file),
+          history,
         );
         if (staged.privateRows) {
           privateHistory.items += staged.privateRows.items;
           privateHistory.pending += staged.privateRows.pending;
         }
         projections += staged.projections;
-        verification?.accept(group, file, plan, staged.legacy);
+        await verification?.accept(group, file, plan, staged.legacy, history, staged.privateRows);
         preferences[group.sync] += staged.offset;
         if (staged.records) {
           records.live += staged.records.live;

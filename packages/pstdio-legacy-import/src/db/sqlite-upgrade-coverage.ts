@@ -2,6 +2,7 @@ import type { Transaction } from "@electric-sql/pglite";
 import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { sharedHistoryKey } from "./sqlite-upgrade-metadata";
+import { checkPrivateCoverage } from "./sqlite-upgrade-private-cursors";
 
 // Staging can be exercised incrementally. An eligible relay candidate must
 // have no unaccounted source rows, even in a table from a different release.
@@ -22,6 +23,10 @@ const covered = new Set([
   "records",
   "operations",
   "documents",
+  "history_rows",
+  "history_sources",
+  "log_streams",
+  "log_entries",
   "file_projections",
   "asset_transfers",
   "board_views",
@@ -39,6 +44,7 @@ export const checkRelayCoverage = async (
   const unresolved = inventory.tables.filter((t) => t.count > 0 && !covered.has(t.name));
   if (unresolved.length)
     throw new Error(`Incomplete legacy relay conversion: ${unresolved.map((t) => t.name).join(", ")}`);
+  await checkPrivateCoverage(tx, inventory.owners);
   const invalid = await tx.query(
     `SELECT 1 FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
     (d.kind='local' AND d.key='records') OR

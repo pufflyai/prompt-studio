@@ -17,7 +17,7 @@ import {
 import { personalIndexPages } from "./personal-index-pages";
 import { ensureStorageOwner, storageOwnerKey, storageOwnerWhere } from "./storage-owner-key";
 
-const parsePositions = (cursor: string | null | undefined) => {
+export const parsePersonalPositions = (cursor: string | null | undefined) => {
   if (!cursor) return new Map<string, number>();
   const value = JSON.parse(cursor);
   if (
@@ -32,7 +32,7 @@ const parsePositions = (cursor: string | null | undefined) => {
 };
 export const readPersonalSourcePosition = async (db: DbClient, owner: StorageOwner, sourceId: string) => {
   const [row] = await db.select({ cursor: owners.history_cursor }).from(owners).where(storageOwnerWhere(owner));
-  return parsePositions(row?.cursor).get(sourceId) ?? 0;
+  return parsePersonalPositions(row?.cursor).get(sourceId) ?? 0;
 };
 export const acceptPersonalSource = async (
   tx: PersonalIndexTransaction,
@@ -91,7 +91,7 @@ export const acceptPersonalSource = async (
   }
   const changed = await applyPersonalIndexRows(tx, owner, changes);
   if (after !== null) {
-    const cursors = parsePositions(position?.cursor);
+    const cursors = parsePersonalPositions(position?.cursor);
     cursors.set(sourceId, Math.max(cursors.get(sourceId) ?? 0, after));
     await tx
       .update(owners)

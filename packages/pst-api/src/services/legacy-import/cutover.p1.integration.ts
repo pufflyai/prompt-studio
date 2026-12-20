@@ -21,9 +21,10 @@ import { createDocumentRelay, createDocumentSync } from "pst-sync/relay";
 import { openStore } from "pstdio-records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
-import { historyOwnerKey } from "../core-records/history/identity";
+import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId } from "../core-records/preferences-layout";
 import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
+import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
@@ -217,6 +218,79 @@ const publishLegacyNote = async (space: Awaited<ReturnType<typeof createSyncSpac
   return documentId;
 };
 
+const seedPrivate = async (input: {
+  home: string;
+  deviceId: string;
+  name: string;
+  space: Awaited<ReturnType<typeof createSyncSpace>>;
+  project: Parameters<typeof createLegacyBridge>[0];
+  token: string;
+  bridge: ReturnType<typeof createLegacyBridge>;
+}) => {
+  const { home, deviceId, name, space, project, token, bridge } = input;
+  const { accountId, workbenchId, managerOrigin } = project;
+  const db = await createDb({ path: join(home, "pstdio.db") });
+  try {
+    const service = createExtensionStorageDBService(db.db);
+    const history = createPersonalHistoryStore({
+      projectId: workbenchId,
+      managerOrigin,
+      accountId,
+      documents: service.documents,
+      index: service.personalHistoryIndex,
+      logs: service.logs,
+    });
+    const device = { id: deviceId, name, ownerId: accountId };
+    const insert = async (id: string) => {
+      const result = await db.pglite.query<{ row: Record<string, unknown> }>(
+        "INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ($1,$1,$2,now(),now()) RETURNING row_to_json(sessions) AS row",
+        [id, workbenchId],
+      );
+      await history.patchRecords("sessions", device, [{ ...result.rows[0]!.row, id, anchors_json: [] }]);
+    };
+    if (name === "second") {
+      await insert("published-session");
+      const sync = () =>
+        history.synchronizeIndex(deviceId, true, space, (documentId) =>
+          createDocumentRelay({
+            origin: project.relayOrigin,
+            space,
+            documentId,
+            token: async () => token,
+            signal: new AbortController().signal,
+            bridge: bridge.document(accountId, documentId),
+          }),
+        );
+      await sync();
+      await bridge.document(accountId, "index").freeze();
+      await sync();
+    }
+    await insert(name);
+    await service.flushStatistics();
+  } finally {
+    await db.close();
+  }
+};
+const openConverted = (home: string) => {
+  const staged = join(home, "upgrade/staged");
+  return openSqliteAppDomain({
+    home: staged,
+    experimental: true,
+    storageRoot: join(home, "storage"),
+    eventBus: new EventBus(),
+    workspaceHooks: {},
+    identity: () => undefined,
+    cleanup: {
+      onCleanupError: (err) => {
+        throw err;
+      },
+      onRepaired: () => {},
+    },
+    beforeFileWrite: async () => {
+      throw new Error("No extension file mutation during cutover");
+    },
+  });
+};
 test("a lagging home waits for a complete device and all three SQLite homes deliver their pending edits", async () => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
@@ -235,6 +309,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       const device = await context.manager.registerDevice({ accountId, deviceId, name, platform: "linux" });
       const access = await context.issue(device.token);
       const bridge = createLegacyBridge(project, join(home, "state"));
+      await seedPrivate({ home, deviceId, name, space: personal, project, token: access.token, bridge });
       const receipt = bridge.document(null, documentId);
       if (after)
         await bridgeDocuments({
@@ -257,31 +332,14 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
             kinds: { view: savedViewsKind, note: { refs: "links", upgrade: { prefix: "" } } },
           },
         ],
-        projects: [{ ...project, space }],
+        projects: [{ ...project, space, personal }],
         privateOwner: { managerOrigin: project.managerOrigin, accountId },
         release: "0.53.0",
         startedAt: 129,
       };
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
-      const staged = join(home, "upgrade/staged");
-      const app = await openSqliteAppDomain({
-        home: staged,
-        experimental: true,
-        storageRoot: join(home, "storage"),
-        eventBus: new EventBus(),
-        workspaceHooks: {},
-        identity: () => undefined,
-        cleanup: {
-          onCleanupError: (err) => {
-            throw err;
-          },
-          onRepaired: () => {},
-        },
-        beforeFileWrite: async () => {
-          throw new Error("No extension file mutation during cutover");
-        },
-      });
+      const app = await openConverted(home);
       closers.push(app.close);
       expect(app.deviceId).toBe(deviceId);
       const records = app.domain.recordsService;
@@ -345,6 +403,8 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         notes,
         connect,
         connectPrivate,
+        deviceId,
+        readSession: (writer: string, id: string) => preferences.get(historyItemId("session", writer, id)),
         personalValue,
         readSkill,
         readViews,
@@ -371,6 +431,9 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await first.synchronize();
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
+    const privateWait = await c.connectPrivate();
+    expect(privateWait.status()).toMatchObject({ needsAttention: true, downloaded: false });
+    await privateWait.disconnect();
     const privateConnections = [];
     for (const device of [b, c, a]) {
       const connection = await device.connectPrivate();
@@ -379,7 +442,15 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       expect(connection.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
     }
     for (const connection of privateConnections) await connection.synchronize();
-    for (const { notes, readSkill, readViews, preference, personalValue, core } of [a, b, c]) {
+    for (const { notes, readSkill, readViews, preference, personalValue, core, readSession } of [a, b, c]) {
+      for (const [writer, id] of [
+        [a.deviceId, "first"],
+        [b.deviceId, "second"],
+        [c.deviceId, "lagging"],
+        [b.deviceId, "published-session"],
+      ] as const) {
+        expect((await readSession(writer, id))?.value.row).toMatchObject({ id, title: id });
+      }
       expect(await personalValue("personal")).toBe("second");
       for (const id of ["first", "second", "lagging"]) expect(await personalValue(`personal-key-${id}`)).toBe(id);
       expect((await core.projectInfo.read(workbenchId)).name).toBe("From the old project");

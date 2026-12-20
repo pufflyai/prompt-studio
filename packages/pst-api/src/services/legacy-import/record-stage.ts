@@ -27,7 +27,7 @@ import { pendingAllocation, verifyPendingFloors } from "./pending-numbers";
 import { verifyPublications } from "./publications";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
-type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
+type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace; personal?: SyncSpace };
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
 export type RecordInput = {
   home: string;
