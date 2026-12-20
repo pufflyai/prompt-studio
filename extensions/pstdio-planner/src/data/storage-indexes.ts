@@ -1,6 +1,5 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { milestoneIndexes } from "../milestones/indexes";
-import { definitionIndexes, legacyCleanupIndexes } from "./definition-query";
 import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
 import { plannerNavigationIndexes } from "./navigation-queries";
@@ -26,8 +25,6 @@ const indexes = () => [
   ...reviewQueryIndexes,
   ...milestoneIndexes,
   ticketViewIndex,
-  ...definitionIndexes,
-  ...legacyCleanupIndexes,
   probe,
 ];
 // Keep declarations identical for all handles for this owner. Native rows retain the

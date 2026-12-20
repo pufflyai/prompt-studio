@@ -1,7 +1,13 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { sortedBySortOrder } from "../utils/sort";
-import { putStatus, putTag } from "./collections";
-import { indexedTags, readStatusDefinitions, readTagDefinitions } from "./definition-query";
+import {
+  definitionEdit,
+  readStatusDefinitions,
+  readTagDefinitions,
+  STATUSES_COLLECTION,
+  TAGS_COLLECTION,
+} from "./definition-query";
 import type { StoredStatus, StoredTag, StoredTagOption } from "./types";
 
 const statusSeedPromises = new WeakMap<ExtensionStorageApi, Promise<StoredStatus[]>>();
@@ -72,32 +78,60 @@ export const DEFAULT_STATUSES: StoredStatus[] = [
   },
 ];
 
-const defaultStatusIds = new Set(DEFAULT_STATUSES.map((status) => status.id));
-const isOnlyDefaultStatuses = (statuses: StoredStatus[]) => statuses.every((status) => defaultStatusIds.has(status.id));
+const markerId = (storage: ExtensionStorageApi, key: string) => projectRecordId(storage.records.projectId, key);
 
-// Idempotent: seeds the default board columns only when the project has none yet.
-export const seedDefaultStatuses = async (storage: ExtensionStorageApi) => {
-  const pending = statusSeedPromises.get(storage);
-  if (pending) return pending;
+const isSeeded = async (storage: ExtensionStorageApi, key: string) =>
+  (await storage.records.get(markerId(storage, key)))?.value.value === true;
 
-  const promise = (async () => {
-    const [existing, seeded] = await Promise.all([readStatusDefinitions(storage), storage.get(STATUS_SEED_MARKER)]);
-    if (seeded || (existing.length > 0 && !isOnlyDefaultStatuses(existing))) {
-      if (!seeded) await storage.set(STATUS_SEED_MARKER, true);
-      return existing;
+const missingDefaults = <T extends StoredStatus | StoredTag>(existing: T[], defaults: T[]) => {
+  const ids = new Set(existing.map((item) => item.id));
+  if (existing.some((item) => !defaults.some((seed) => seed.id === item.id))) return [];
+  return defaults.filter((item) => !ids.has(item.id));
+};
+
+// Save every missing default and the completion marker together. Concurrent
+// workers that observe a stale marker read the winning definitions again.
+const seed = async <T extends StoredStatus | StoredTag>(
+  storage: ExtensionStorageApi,
+  kind: typeof STATUSES_COLLECTION | typeof TAGS_COLLECTION,
+  key: string,
+  defaults: T[],
+  read: (storage: ExtensionStorageApi) => Promise<T[]>,
+  pending: WeakMap<ExtensionStorageApi, Promise<T[]>>,
+) => {
+  const active = pending.get(storage);
+  if (active) return active;
+  const { records } = storage;
+  const id = markerId(storage, key);
+  const run = (async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const marker = await records.query({ kind: "setting", where: { id }, limit: 1 });
+      const existing = await read(storage);
+      if (marker.rows[0]?.value.value === true) return sortedBySortOrder(existing);
+      const missing = missingDefaults(existing, defaults);
+      const result = await records.commit({
+        operationId: records.ids.create(),
+        observed: marker.at,
+        conditional: true,
+        edits: [
+          ...missing.map((item) => definitionEdit(storage, kind, item)),
+          { kind: "setting", id, replace: { value: true } },
+        ],
+      });
+      if (result.state !== "refused") return sortedBySortOrder(await read(storage));
     }
-
-    await Promise.all(DEFAULT_STATUSES.map((seed) => putStatus(storage, seed)));
-    await storage.set(STATUS_SEED_MARKER, true);
-    return sortedBySortOrder(await readStatusDefinitions(storage));
+    throw new Error("Could not initialize Planner properties because the definitions kept changing");
   })();
-  statusSeedPromises.set(storage, promise);
+  pending.set(storage, run);
   try {
-    return await promise;
+    return await run;
   } finally {
-    statusSeedPromises.delete(storage);
+    pending.delete(storage);
   }
 };
+
+export const seedDefaultStatuses = (storage: ExtensionStorageApi) =>
+  seed(storage, STATUSES_COLLECTION, STATUS_SEED_MARKER, DEFAULT_STATUSES, readStatusDefinitions, statusSeedPromises);
 
 const option = (
   id: string,
@@ -153,47 +187,21 @@ export const DEFAULT_TAGS: TagSeed[] = [
   }),
 ];
 
-const defaultTagIds = new Set(DEFAULT_TAGS.map((seed) => seed().id));
-const isOnlyDefaultTags = (tags: StoredTag[]) => tags.every((tag) => defaultTagIds.has(tag.id));
-
-const missingDefaultTags = (existing: StoredTag[]) => {
-  if (!isOnlyDefaultTags(existing)) return [];
-  const existingIds = new Set(existing.map((tag) => tag.id));
-  return DEFAULT_TAGS.map((seed) => seed()).filter((tag) => !existingIds.has(tag.id));
-};
-
+const defaultTags = () => DEFAULT_TAGS.map((create) => create());
 export const previewTicketTags = async (storage: ExtensionStorageApi) => {
-  const [tags, seeded] = await Promise.all([indexedTags(storage), storage.get(TAG_SEED_MARKER)]);
-  return sortedBySortOrder(seeded ? tags : [...tags, ...missingDefaultTags(tags)]);
+  const [tags, seeded] = await Promise.all([readTagDefinitions(storage), isSeeded(storage, TAG_SEED_MARKER)]);
+  return sortedBySortOrder(seeded ? tags : [...tags, ...missingDefaults(tags, defaultTags())]);
 };
 
-export const seedDefaultTags = async (storage: ExtensionStorageApi) => {
-  const pending = tagSeedPromises.get(storage);
-  if (pending) return pending;
-
-  const promise = (async () => {
-    const [existing, seeded] = await Promise.all([readTagDefinitions(storage), storage.get(TAG_SEED_MARKER)]);
-    if (seeded) return sortedBySortOrder(existing);
-
-    const missing = missingDefaultTags(existing);
-    await Promise.all(missing.map((tag) => putTag(storage, tag)));
-    await storage.set(TAG_SEED_MARKER, true);
-    return sortedBySortOrder(missing.length ? await readTagDefinitions(storage) : existing);
-  })();
-  tagSeedPromises.set(storage, promise);
-  try {
-    return await promise;
-  } finally {
-    tagSeedPromises.delete(storage);
-  }
-};
+export const seedDefaultTags = (storage: ExtensionStorageApi) =>
+  seed(storage, TAGS_COLLECTION, TAG_SEED_MARKER, defaultTags(), readTagDefinitions, tagSeedPromises);
 
 /** Finish default writes before a caller pins its query revision. */
 export const ensureDefaultStatuses = async (storage: ExtensionStorageApi) => {
-  if (!(await storage.get(STATUS_SEED_MARKER))) await seedDefaultStatuses(storage);
+  if (!(await isSeeded(storage, STATUS_SEED_MARKER))) await seedDefaultStatuses(storage);
 };
 
 /** Finish default writes before a caller pins its query revision. */
 export const ensureDefaultTags = async (storage: ExtensionStorageApi) => {
-  if (!(await storage.get(TAG_SEED_MARKER))) await seedDefaultTags(storage);
+  if (!(await isSeeded(storage, TAG_SEED_MARKER))) await seedDefaultTags(storage);
 };

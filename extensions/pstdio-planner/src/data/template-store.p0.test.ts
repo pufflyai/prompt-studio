@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
 import { type CommandContextInput, makeCommandContext as createContext } from "@pstdio/sdk/testing";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { plannerStorage } from "./planner-storage.fixture";
 import {
   deleteOwnedTemplate,
   listOwnedTemplates,
@@ -10,23 +10,13 @@ import {
   saveOwnedTemplate,
 } from "./template-store";
 
-const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
-const templateStorage = () => {
-  const fixture = createMemoryRecords({ kinds: { templates: {}, "template-preferences": {}, setting: {} } });
-  fixtures.add(fixture);
-  return fixture.storage;
-};
-afterEach(async () => {
-  for (const fixture of fixtures) await fixture.close();
-  fixtures.clear();
-});
 const makeCommandContext = (input: CommandContextInput<Record<string, never>>) =>
   createContext({
     ...input,
     overrides: { packageFiles: { readText: async () => "Shipped content" }, ...input.overrides },
   });
 const preference = async (
-  storage: ReturnType<typeof templateStorage>,
+  storage: ReturnType<typeof plannerStorage>,
   name: string,
   value: { enabled: boolean; displayName: string | null; metadata?: Record<string, never> },
 ) => {
@@ -42,7 +32,7 @@ const preference = async (
     ],
   });
 };
-const rejectWrite = (storage: ReturnType<typeof templateStorage>, message: string) => ({
+const rejectWrite = (storage: ReturnType<typeof plannerStorage>, message: string) => ({
   ...storage,
   records: {
     ...storage.records,
@@ -54,7 +44,7 @@ const rejectWrite = (storage: ReturnType<typeof templateStorage>, message: strin
 
 describe("planner template storage", () => {
   test("prefers a project override to the shipped package asset", async () => {
-    const storage = templateStorage();
+    const storage = plannerStorage();
     const ctx = makeCommandContext({
       storage,
       params: {},
@@ -80,7 +70,7 @@ describe("planner template storage", () => {
   });
 
   test("keeps the previous override when its replacement record cannot be saved", async () => {
-    const storage = templateStorage();
+    const storage = plannerStorage();
     const base = makeCommandContext({ storage, params: {} });
     await saveOwnedTemplate(base, {
       name: "implement-ticket",
@@ -101,7 +91,7 @@ describe("planner template storage", () => {
   });
 
   test("keeps a template readable when its logical deletion fails", async () => {
-    const storage = templateStorage();
+    const storage = plannerStorage();
     const base = makeCommandContext({ storage, params: {} });
     await saveOwnedTemplate(base, { name: "custom", type: "prompt", content: "Keep me" });
     const failing = makeCommandContext({ storage: rejectWrite(storage, "delete failed"), params: {} });
@@ -110,7 +100,7 @@ describe("planner template storage", () => {
   });
 
   test("applies migrated preferences and orders the configured default first", async () => {
-    const storage = templateStorage();
+    const storage = plannerStorage();
     const ctx = makeCommandContext({ storage, params: {} });
     await preference(storage, "implement-ticket", {
       enabled: true,
@@ -143,7 +133,7 @@ describe("planner template storage", () => {
 });
 
 test("template reads identify package defaults and project overrides", async () => {
-  const ctx = makeCommandContext({ storage: templateStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: plannerStorage(), params: {} });
   expect(await readOwnedTemplate(ctx, "cleanup-board")).toMatchObject({
     source: "package",
     packageVersion: expect.any(String),
@@ -160,7 +150,7 @@ test("template reads identify package defaults and project overrides", async () 
 });
 
 test("reset restores the current package template without changing other overrides", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -188,14 +178,14 @@ test("reset restores the current package template without changing other overrid
 });
 
 test("reset rejects custom templates and preserves their contents", async () => {
-  const ctx = makeCommandContext({ storage: templateStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: plannerStorage(), params: {} });
   await saveOwnedTemplate(ctx, { name: "custom", type: "prompt", content: "My custom template" });
   await expect(resetOwnedTemplate(ctx, "custom")).rejects.toThrow("No package template to restore");
   expect(await readOwnedTemplate(ctx, "custom")).toMatchObject({ content: "My custom template" });
 });
 
 test("failed reset preserves the override and its attachment", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const base = makeCommandContext({ storage, params: {} });
   await saveOwnedTemplate(base, { name: "cleanup-board", type: "prompt", content: "Keep this cleanup" });
   const ctx = makeCommandContext({ storage: rejectWrite(storage, "write failed"), params: {} });
@@ -207,7 +197,7 @@ test("failed reset preserves the override and its attachment", async () => {
 });
 
 test("reset preserves display and disabled preferences", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await saveOwnedTemplate(ctx, { name: "cleanup-board", type: "prompt", content: "Old cleanup" });
   await preference(storage, "cleanup-board", { enabled: false, displayName: "My cleanup" });
@@ -217,7 +207,7 @@ test("reset preserves display and disabled preferences", async () => {
 });
 
 test("failed package read preserves the saved override during reset", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const base = makeCommandContext({ storage, params: {} });
   await saveOwnedTemplate(base, { name: "cleanup-board", type: "prompt", content: "Keep this cleanup" });
   const ctx = makeCommandContext({
@@ -239,7 +229,7 @@ test("failed package read preserves the saved override during reset", async () =
 });
 
 test("an imported override can be replaced, reset and saved again without embedding its body", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const name = "cleanup-board";
   const old = await storage.files.put({ name: "old.md", data: new TextEncoder().encode("From the old project") });
@@ -265,7 +255,7 @@ test("an imported override can be replaced, reset and saved again without embedd
 });
 
 test("a stale save keeps the concurrent replacement and releases the refused attachment", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const base = makeCommandContext({ storage, params: {} });
   const template = { name: "custom", type: "prompt" };
   await saveOwnedTemplate(base, { ...template, content: "Before" });
@@ -288,7 +278,7 @@ test("a stale save keeps the concurrent replacement and releases the refused att
 });
 
 test("a lost response after saving does not remove the durable template's file", async () => {
-  const storage = templateStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({
     storage: {
       ...storage,

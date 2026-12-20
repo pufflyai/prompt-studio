@@ -35,7 +35,7 @@ const ticketVisibility = (input: TicketLaneQueryScope) => {
 };
 
 const laneTag = async (ctx: CommandContext, { tagId, optionId }: TicketLaneQueryScope) => {
-  if (tagId) return (await tagsCollection(ctx.storage).read(tagId))?.value;
+  if (tagId) return tagsCollection(ctx.storage).get(tagId);
   if (!optionId) return;
   const tags = await indexedTags(ctx.storage);
   return tags.find((tag) => tag.options.some((option) => option.id === optionId));
