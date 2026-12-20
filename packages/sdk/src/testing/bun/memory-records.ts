@@ -34,6 +34,8 @@ export interface MemoryRecordsOptions {
 export interface MemoryRecordsFixture {
   records: Records;
   storage: RecordsStorageApi;
+  /** Apply the same owner-local check as the host when testing session admission. */
+  checkSubmission(guard: { recordId: string; revision: string }): boolean;
   close(): Promise<void>;
 }
 
@@ -118,6 +120,13 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
     local,
     kindName,
   });
+  const guardConflicts = (guards: { id: string; at: string | null }[] | undefined) =>
+    observations.guardConflicts(guards, {
+      owner,
+      qualify: qualified,
+      read: (id) => store.liveRevision(id),
+      observe: (token) => observed(token)!,
+    });
   const records: Records = {
     projectId,
     readModels: models.api,
@@ -168,7 +177,7 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
       ready,
       serial,
       operation,
-      qualified,
+      guardConflicts,
       observed,
       outcome,
     }),
@@ -207,6 +216,14 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
   const fixture: MemoryRecordsFixture = {
     records,
     storage: { records, assets, files },
+    checkSubmission({ recordId, revision }) {
+      if (closed || !revision) return false;
+      try {
+        return !guardConflicts([{ id: recordId, at: revision }]).length;
+      } catch {
+        return false;
+      }
+    },
     close() {
       if (closeJob) return closeJob;
       closed = true;

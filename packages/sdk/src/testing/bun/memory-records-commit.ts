@@ -13,7 +13,7 @@ export const createMemoryRecordCommit = (input: {
   replica: Replica;
   device: string;
   owner: string;
-  qualified(id: string): string;
+  guardConflicts(guards: { id: string; at: string | null }[] | undefined): { id: string; path: string }[];
   kinds: RecordKindDeclarations;
   assets: ExtensionAssetsApi;
   observations: LocalObservations;
@@ -43,14 +43,7 @@ export const createMemoryRecordCommit = (input: {
       const changes = compileMemoryRecordEdits(replica, input.owner, input.kinds, owned.edits);
       const mark = input.observed(owned.observed);
       const conflicts = owned.conditional && mark ? input.observations.conflicts(mark.local, changes) : [];
-      conflicts.push(
-        ...input.observations.guardConflicts(owned.localGuards, {
-          owner: input.owner,
-          qualify: input.qualified,
-          read: (id) => store.liveRevision(id),
-          observe: (token) => input.observed(token)!,
-        }),
-      );
+      conflicts.push(...input.guardConflicts(owned.localGuards));
       const admission = { fingerprint, result: { localOnly: !!replica.orderer?.immediate } };
       if (conflicts.length) {
         store.commit({
