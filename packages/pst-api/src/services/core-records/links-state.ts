@@ -16,7 +16,7 @@ export const linkFlags = (value: Json | undefined) => {
     fromTarget: details?.fromTarget === true,
   };
 };
-export const itemLinks = (handle: SpaceHandle, row: RecordState) => {
+export const itemLinks = (handle: SpaceHandle, row: Pick<RecordState, "kind" | "val">) => {
   const field = handle.store.schema[row.kind]?.refs;
   return { field, links: field ? (linkObject(valueAt(row.val, field)) ?? {}) : {} };
 };

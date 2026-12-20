@@ -31,6 +31,15 @@ export const writeHistoryLinks = async (bound: HistoryLinkBinding, links: JsonOb
   bound.row = bound.handle.store.get(historyAddress(bound.source));
 };
 
+const replaceOtherRoles = (links: JsonObject, key: string, address: string) => {
+  let replaced = false;
+  for (const existing of Object.keys(links)) {
+    if (existing === key || existing.slice(existing.indexOf(":") + 1) !== address) continue;
+    delete links[existing];
+    replaced = true;
+  }
+  return replaced;
+};
 export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: HistoryLinkOwnership) => {
   const admit = async (resource: LocalResource, options?: { create?: boolean }) => {
     const source = localHistorySource(input.deviceId, resource);
@@ -39,7 +48,12 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
     if (!bound) throw new Error("History source is unavailable");
     await ownership.ensureDescriptor(bound);
   };
-  const applyAnchor = (resource: LocalResource, links: JsonObject, raw: ResourceRef, operation: "add" | "remove") => {
+  const applyAnchor = (
+    resource: LocalResource,
+    links: JsonObject,
+    raw: ResourceRef,
+    operation: "add" | "remove" | "upsert",
+  ) => {
     const anchor = resourceAnchorSchema.parse(raw);
     const role = anchor.role ?? "context";
     if (!isLocalResource(anchor)) throw new Error("History relations require a session or workspace target");
@@ -53,7 +67,7 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
       historyItemId(target.type, targetDeviceId, target.id),
     );
     const address = reference.target;
-    if (operation === "add") {
+    if (operation !== "remove") {
       const key = `${role}:${address}`;
       const value = {
         ...reference.details,
@@ -61,7 +75,8 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
         targetDeviceId,
         fromItem: true,
       };
-      if (canonicalJson(links[key] ?? null) === canonicalJson(value)) return [];
+      const replaced = operation === "upsert" && replaceOtherRoles(links, key, address);
+      if (!replaced && canonicalJson(links[key] ?? null) === canonicalJson(value)) return [];
       links[key] = value;
       return [{ source: resource, target: { ...target, role } }];
     }
@@ -76,7 +91,7 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
   const mutate = async (
     resource: LocalResource,
     anchors: ResourceAnchor[] | ResourceRef[],
-    operation: "add" | "remove",
+    operation: "add" | "remove" | "upsert",
   ) => {
     const source = localHistorySource(input.deviceId, resource);
     const existing = await ownership.resolve(source);
@@ -91,6 +106,7 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
   };
   return {
     admit,
+    upsert: (resource: LocalResource, anchors: ResourceAnchor[]) => mutate(resource, anchors, "upsert"),
     add: (resource: LocalResource, anchors: ResourceAnchor[]) => mutate(resource, anchors, "add"),
     remove: (resource: LocalResource, anchors: ResourceRef[]) => mutate(resource, anchors, "remove"),
   };

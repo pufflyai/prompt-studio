@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { CountQuery, Schema, WindowQuery } from "../core/types";
+import type { CountQuery, JsonObject, Schema, WindowQuery } from "../core/types";
 import type { NativeMetadataType } from "../native/metadata-types";
 import { preserveNativeTerminals } from "../native/terminal";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
@@ -103,6 +103,14 @@ export class Store {
   storedCount = () => this.idx.db.query<{ n: number }, []>("SELECT count(*) AS n FROM items").get()!.n;
   count = (kind?: string) => this.idx.count(kind);
   countMatching = (query: CountQuery) => this.idx.countMatching(query);
+  // Host link traversal needs only the structured fields. Avoid loading the
+  // document graph for every adjacent item when resolving link presentation.
+  referenceItem(id: string) {
+    const row = this.idx.db
+      .query<{ kind: string; val: string }, [string]>("SELECT kind,val FROM items WHERE id=? AND vdel=0")
+      .get(id);
+    return row ? { id, kind: row.kind, val: JSON.parse(row.val) as JsonObject } : undefined;
+  }
   referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);
   referenceTargetPage = (query: ReferenceTargetQuery) => this.idx.referenceTargetPage(query);
   hasReference = (id: string, dir: "in" | "out" = "in") => this.idx.hasReference(id, dir);

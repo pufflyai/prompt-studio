@@ -20,7 +20,7 @@ const endpoint = (handle: SpaceHandle, projectId: string, id: string) => {
 const planReference = (handle: SpaceHandle, resource: LocalResource, address: string, ref: RefRow) => {
   if (!standardRole(ref.role)) return undefined;
   const row = handle.store.get(ref.src);
-  if (!row || row.vdeleted) return undefined;
+  if (!row || row.vdeleted || row.kind.startsWith("core/")) return undefined;
   const { field, links } = itemLinks(handle, row);
   const key = `${ref.role}:${ref.dst}`;
   const value = links[key];

@@ -1,5 +1,5 @@
 import type { HistorySourceOwner } from "pst-db/sqlite";
-import type { LocalKind, PrivateHistoryLinks } from "../links-types";
+import type { LocalKind, LocalResource, PrivateHistoryLinks } from "../links-types";
 import { createHistoryHandoff } from "./relations-handoff";
 import { createHistoryIncoming } from "./relations-incoming";
 import { createHistoryLinkOwnership } from "./relations-owner";
@@ -36,6 +36,13 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
   };
   return {
     links,
+    upsertDeviceAnchors: writes.upsert,
+    readDeviceAnchors: (ref: LocalResource, incomingOnly: boolean) =>
+      reads.read(localHistorySource(input.deviceId, ref), { incomingOnly }),
+    requireDeviceSource: (ref: LocalResource) => {
+      if (ref.device && ref.device.id !== input.deviceId) throw new Error("Cannot edit another device's history");
+      if (!ownership.sourceRow(localHistorySource(input.deviceId, ref))) throw new Error("History source not found");
+    },
     reconcile: createHistoryReconciliation(input, ownership, handoff, repair),
     repair: (projectId: string, owner?: HistorySourceOwner) =>
       input.records.withProjectAdmission(projectId, "history-reference-repair", () => repair.repair(projectId, owner)),

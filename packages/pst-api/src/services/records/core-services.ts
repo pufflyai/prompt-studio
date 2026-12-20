@@ -11,6 +11,7 @@ import { createCoreProjectInfo } from "../core-records/project-info";
 import type { createProjectLinkAdmission } from "../core-records/project-link-admission";
 import { createCorePublishedExtensions } from "../core-records/published-extension";
 import type { PublishedExtensionInput } from "../core-records/published-extension-types";
+import { createResourceEdges } from "../core-records/resource-edges";
 import { createCoreResourceNumbers } from "../core-records/resource-numbers/service";
 import { createCoreSeen } from "../core-records/seen";
 import { createSettingModelInputs, type SettingModelInputOptions } from "../core-records/setting-model-inputs";
@@ -63,8 +64,22 @@ export const createCoreRecordServices = (input: {
     const record = space.store.get(recordId(ownerId, guard.recordId));
     return !!record && !record.vdeleted && record.kind.startsWith(`${ownerId}/`);
   };
+  const links = createCoreResourceLinks({
+    open: (projectId) => open({ projectId, ownerId: "core" }),
+    serial,
+    admission: input.sourceAdmission,
+    history: history.links,
+    fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
+  });
   return {
     checkSubmission,
+    resourceEdges: createResourceEdges({
+      links,
+      history,
+      deviceId: context.deviceId,
+      open: (projectId) => open({ projectId, ownerId: "core" }),
+      admission: input.sourceAdmission,
+    }),
     history,
     historySessionReads: (options: HistoryWorkspaceReadOptions) =>
       createHistorySessionReads({
@@ -116,13 +131,7 @@ export const createCoreRecordServices = (input: {
         records,
         serial: (key, run) => records.withProjectAdmission(options.projectId, key, run),
       }),
-    links: createCoreResourceLinks({
-      open: (projectId) => open({ projectId, ownerId: "core" }),
-      serial,
-      admission: input.sourceAdmission,
-      history: history.links,
-      fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
-    }),
+    links,
     projectInfo: createCoreProjectInfo(records),
   };
 };

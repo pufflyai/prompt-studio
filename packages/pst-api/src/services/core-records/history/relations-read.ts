@@ -57,13 +57,13 @@ export const createHistoryLinkReads = (
   };
   const read = async (
     source: HistoryLinkSource,
-    options: { includeIncoming?: boolean; signal?: AbortSignal } = {},
+    options: { incomingOnly?: boolean; includeIncoming?: boolean; signal?: AbortSignal } = {},
     owner?: HistorySourceOwner,
   ) => {
     options.signal?.throwIfAborted();
     const anchors = new Map<string, ResourceAnchor>();
     const reader = await incoming.forTarget(source, owner);
-    const direct = await reader.direct();
+    const direct = options.incomingOnly ? undefined : await reader.direct();
     for (const [key, value] of Object.entries(historyLinksIn(direct?.row?.val ?? {}))) {
       const target = historyTarget(source.projectId, key, value);
       if (!target || !direct) continue;
@@ -74,7 +74,7 @@ export const createHistoryLinkReads = (
       const anchor = { ...resource, ...((owner || deviceId !== input.deviceId) && { device }) };
       anchors.set(anchorKey(anchor), anchor);
     }
-    if (options.includeIncoming) await readIncoming(reader, anchors, options.signal, owner);
+    if (options.includeIncoming || options.incomingOnly) await readIncoming(reader, anchors, options.signal, owner);
     options.signal?.throwIfAborted();
     return [...anchors.values()];
   };

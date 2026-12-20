@@ -9,7 +9,6 @@ import type {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
   createPreferencesDBService,
-  createResourceLinksDBService,
   createSessionQueueEntriesDBService,
   createSessionsDBService,
   createWebviewPreferencesDBService,
@@ -20,6 +19,7 @@ import type { createCoreResourceActivity } from "../services/core-records/activi
 import type { createCoreProjectInfo } from "../services/core-records/project-info";
 import type { createCorePublishedExtensions } from "../services/core-records/published-extension";
 import type { PublishedExtensionInput } from "../services/core-records/published-extension-types";
+import type { createResourceEdges } from "../services/core-records/resource-edges";
 import type { createCoreResourceNumbers } from "../services/core-records/resource-numbers/service";
 import type { createCoreSeen } from "../services/core-records/seen";
 import type { createExtensionAutomationPreferencesService } from "../services/extension-automation-preferences-service";
@@ -113,7 +113,7 @@ export interface RouteDeps {
   textEditing: ReturnType<typeof createTextEditingService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   extensionAutomationPreferencesService: ReturnType<typeof createExtensionAutomationPreferencesService>;
-  resourceLinksService: ReturnType<typeof createResourceLinksDBService>;
+  resourceLinksService: ReturnType<typeof createResourceEdges>;
   extensionResourceSequencesService: ReturnType<typeof createExtensionResourceSequencesDBService>;
   projectInfoService: Pick<ReturnType<typeof createCoreProjectInfo>, "read" | "write">;
   extensionFileService: ReturnType<typeof createExtensionFileService | typeof createSqliteExtensionFileService>;
