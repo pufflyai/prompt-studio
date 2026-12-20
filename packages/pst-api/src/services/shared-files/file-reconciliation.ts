@@ -90,7 +90,7 @@ export const createFileReconciler = (input: {
       const live = canonical.live.get(path);
       if (!found) return !live;
       if (live?.node.kind !== found.kind) return false;
-      return found.kind === "directory" || live.record.asset?.sha256 === found.hash;
+      return found.kind === "directory" || (live.record.document?.hash ?? live.record.asset?.sha256) === found.hash;
     };
     const captureNative = async (path: string, found: Awaited<ReturnType<typeof io.source>>) => {
       const entry = canonical.all.get(path);
@@ -130,9 +130,10 @@ export const createFileReconciler = (input: {
     target: FileIdentity,
     asset: AssetReference | null | undefined,
     expected: FileIdentity,
+    content?: Blob,
   ) => {
     if (sameFile(expected, target)) return sameFile((await io.source(path)) ?? absentFile, expected);
-    return io.install(path, target, asset, expected);
+    return io.install(path, target, asset, expected, content);
   };
   const projectFile = async (
     path: string,
@@ -140,9 +141,19 @@ export const createFileReconciler = (input: {
     expected: FileIdentity,
   ) => {
     if (native && entry && nativeTextAssetKey(entry.record)) return native.project(path, entry.record, expected);
-    const hash = entry?.node.kind === "file" ? (entry.record.asset?.sha256 ?? null) : null;
+    const document = entry?.record.document;
+    const hash = entry?.node.kind === "file" ? (document?.hash ?? entry.record.asset?.sha256 ?? null) : null;
     const target = { kind: entry?.node.kind ?? null, hash };
-    return { hash, complete: await materialize(path, target, entry?.record.asset, expected) };
+    return {
+      hash,
+      complete: await materialize(
+        path,
+        target,
+        entry?.record.asset,
+        expected,
+        document ? new Blob([document.text]) : undefined,
+      ),
+    };
   };
   const project = async (storage: Storage, state: FileProjection, captured: Awaited<ReturnType<typeof capture>>) => {
     const treeView = tree.active(await scope.records(storage, captured.address));

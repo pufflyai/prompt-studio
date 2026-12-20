@@ -16,7 +16,13 @@ export const artifactTreeReader = (storage: Storage, prefix: string, roots: stri
       return (await entries())
         .flatMap(({ node, record }) =>
           node.kind === "file" && glob.match(relative(node.path))
-            ? [{ path: relative(node.path), size: record.asset?.byteLength, updatedAt: node.updatedAt }]
+            ? [
+                {
+                  path: relative(node.path),
+                  size: record.document?.byteLength ?? record.asset?.byteLength,
+                  updatedAt: node.updatedAt,
+                },
+              ]
             : [],
         )
         .sort((a, b) => a.path.localeCompare(b.path));

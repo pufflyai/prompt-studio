@@ -8,12 +8,17 @@ import { createProjectWork } from "../project-work";
 import { createRecordAssetTransferService } from "../record-storage/asset-service";
 import { createRecordProjectionStore } from "../record-storage/projections";
 import { recordStorageFixture } from "../record-storage/storage.fixture";
+import { bindArtifactDocument } from "./../records-native/artifact-source";
 import { createSharedArtifactMount } from "./artifact-mount";
-import { artifactRecordKind } from "./artifact-storage";
+import { artifactDocumentKind, artifactRecordKind } from "./artifact-storage";
+import { fileRecordId } from "./file-tree";
 
 const fixture = async () => {
   const f = await recordStorageFixture();
-  await f.records.registerKinds({ ...f.owner, kinds: { [artifactRecordKind]: {} } });
+  await f.records.registerKinds({
+    ...f.owner,
+    kinds: { [artifactRecordKind]: {}, [artifactDocumentKind]: { text: ["/text"] } },
+  });
   const storageRoot = join(f.root, "bytes");
   const projectWork = createProjectWork();
   const recordProjections = createRecordProjectionStore({ metadata: f.local.projections, storageRoot, projectWork });
@@ -138,6 +143,51 @@ test("independent disk and shared changes in the same artifact directory both su
     await other.refresh();
     expect(await first.readText("folder/a")).toBe("external");
     expect(await other.readText("folder/b")).toBe("b");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a mounted editor projects complete text, preserves competing disk bytes and cannot reopen a deleted lifetime", async () => {
+  const f = await fixture();
+  try {
+    const a = f.mount(),
+      b = f.mount("two");
+    const records = f.records.forOwner(f.owner);
+    const file = fileRecordId("docs/note.md");
+    const bind = (text: string) => bindArtifactDocument(records, file, "note", text);
+    await a.writeText("note.md", "original");
+    await expect(bind("orig")).rejects.toThrow("complete");
+    const id = await bind("original");
+    await a.refresh();
+    expect(await b.readText("note.md")).toBe("original");
+    const large = "📝".repeat(340000);
+    const update = async (text: string) => {
+      const doc = await records.get(id);
+      await records.commit({
+        operationId: records.ids.create(),
+        edits: [{ id, kind: artifactDocumentKind, replace: { ...doc!.value, text } }],
+      });
+    };
+    await update(large);
+    await a.refresh();
+    expect(await readFile(join(a.root, "note.md"), "utf8")).toBe(large);
+    expect((await a.list())[0]?.size).toBe(1360000);
+    expect(await b.readText("note.md")).toBe(large);
+    expect(await bind(large)).toBe(id);
+    await writeFile(join(a.root, "note.md"), "external");
+    await a.refresh();
+    expect((await records.get(id))?.value.text).toBe("external");
+    expect(await b.readText("note.md")).toBe("external");
+    await writeFile(join(b.root, "note.md"), "mine");
+    await update("theirs");
+    await expect(b.refresh()).rejects.toThrow("changed");
+    expect(await readFile(join(b.root, "note.md"), "utf8")).toBe("mine");
+    expect(await a.readText("note.md")).toBe("theirs");
+    await a.delete("note.md");
+    expect(await records.get(id)).toBeUndefined();
+    await a.writeText("note.md", "original");
+    expect(await bind("original")).not.toBe(id);
   } finally {
     await f.close();
   }

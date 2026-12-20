@@ -21,7 +21,7 @@ const accessBinding = async (
   verifyRecordField?: boolean,
 ) =>
   (verifyRecordField && isRecordFieldSource(input.source)) ||
-  (input.source.kind === "blob" && deps.extensionApiMode?.storage === "records")
+  ((input.source.kind === "blob" || input.source.kind === "artifact") && deps.extensionApiMode?.storage === "records")
     ? { ...(await resolveNativeLoadedSource(deps, input)), verifiedRecordField: true }
     : resolveNativeSource(deps, input.owner, input.source);
 
