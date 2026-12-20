@@ -2,10 +2,12 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { withBackgroundPreparation } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { enqueueCatalogExtensions } from "./catalog-installation";
 import { writeExtension } from "./default-extensions-test-fixtures";
+import { syncInstalledExtensionsForProjects } from "./installed-extension-sync";
 
 test("catalog selection enables its configured identity while unrelated discovery is blocked", async () => {
   const root = await mkdtemp(join(tmpdir(), "onboarding-selected-tool-"));
@@ -16,6 +18,7 @@ test("catalog selection enables its configured identity while unrelated discover
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   writeExtension(join(root, "home/extensions/harness-codex"), "custom-codex");
+  let background: Promise<unknown> | undefined;
   const entered = Promise.withResolvers<AbortSignal>();
   const release = Promise.withResolvers<void>();
   const gate = Bun.serve({
@@ -43,8 +46,22 @@ test("catalog selection enables its configured identity while unrelated discover
       `await fetch(${JSON.stringify(gate.url.href)}); export default {};`,
     );
     await rename(unrelated, join(root, "home/extensions/unrelated"));
-    // The root watcher owns discovery independently of a catalog job.
-    const discovery = await entered.promise;
+    // Start the same background discovery as the root watcher. The file rename can precede
+    // native watcher attachment, and catalog selection must still proceed while discovery waits.
+    background = withBackgroundPreparation(() =>
+      syncInstalledExtensionsForProjects({
+        extensionApiMode: handle.deps.extensionApiMode,
+        extensionService: handle.deps.extensionService,
+        extensionsRoot: join(root, "home/extensions"),
+        projectService: handle.deps.projectService,
+      }),
+    );
+    const discovery = await Promise.race([
+      entered.promise,
+      background.then(() => {
+        throw new Error("Unrelated discovery finished before reaching its gate");
+      }),
+    ]);
     await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["pstdio.custom-codex"], project.id);
     const job = handle.deps.extensionInstallations.list().find((job) => job.projectId === project.id)!;
     expect(job.extensionId).toBe("pstdio.custom-codex");
@@ -57,13 +74,17 @@ test("catalog selection enables its configured identity while unrelated discover
     ).toBe(true);
   } finally {
     release.resolve();
-    await handle.close();
-    gate.stop(true);
-    if (previous.home === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previous.home;
-    if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
-    await rm(root, { recursive: true, force: true });
+    try {
+      await background;
+    } finally {
+      await handle.close();
+      gate.stop(true);
+      if (previous.home === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = previous.home;
+      if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+      else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+      await rm(root, { recursive: true, force: true });
+    }
   }
 });
 
