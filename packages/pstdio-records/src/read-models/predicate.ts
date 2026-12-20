@@ -100,7 +100,7 @@ class PredicateCompiler {
       (this.model.deferred?.has(node.field) || isModelFileField(this.model.definition.fields[node.field]))
     )
       throw new ReadModelError("model_shape_unsupported", "This related field needs its admitted indexed profile");
-    if (node.op === "overlaps" && negative)
+    if ((node.op === "overlaps" || node.op === "containsAll") && negative)
       throw new ReadModelError("model_shape_unsupported", "This family admits positive array overlap only");
     return this.local(node);
   }
@@ -123,6 +123,13 @@ class PredicateCompiler {
     }
     if (!("value" in node)) throw new ReadModelError("model_input_invalid", "Invalid scalar predicate");
     const value = input(node.value, this.args);
+    if (node.op === "containsAll") {
+      if (!this.options.validate)
+        throw new ReadModelError("model_shape_unsupported", "Array intersections require a driving posting range");
+      if (!Array.isArray(value) || !value.length)
+        throw new ReadModelError("model_input_invalid", "Select at least one member");
+      return this.overlaps(field, value);
+    }
     if (node.op === "overlaps") return this.overlaps(field, value);
     if (node.op === "in" || node.op === "notIn") return this.membership(field, node.op, value);
     return this.compare(field, node.op, scalar(this.model, field, value));

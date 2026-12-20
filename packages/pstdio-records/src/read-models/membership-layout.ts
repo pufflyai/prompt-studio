@@ -9,7 +9,7 @@ export const modelOverlapFields = (where?: ModelPredicate): string[] => {
   if (!where) return [];
   if ("all" in where || "any" in where)
     return [...new Set(("all" in where ? where.all : where.any).flatMap(modelOverlapFields))].sort();
-  return "field" in where && where.op === "overlaps" ? [where.field] : [];
+  return "field" in where && (where.op === "overlaps" || where.op === "containsAll") ? [where.field] : [];
 };
 
 /** An overlap occurrence cannot authorize other, unimplemented operations on the same file field. */
@@ -18,7 +18,11 @@ export const onlyModelMemberUses = (where: ModelPredicate | undefined, field: st
   if ("all" in where || "any" in where)
     return ("all" in where ? where.all : where.any).every((child) => onlyModelMemberUses(child, field, positive));
   if ("not" in where) return onlyModelMemberUses(where.not, field, false);
-  return !("field" in where) || where.field !== field || (positive && where.op === "overlaps");
+  return (
+    !("field" in where) ||
+    where.field !== field ||
+    (positive && (where.op === "overlaps" || where.op === "containsAll"))
+  );
 };
 
 interface RangeUses {
@@ -50,7 +54,7 @@ const memberRangeUses = (where: ModelPredicate): RangeUses => {
   }
   return {
     scalar: "field" in where && where.op === "in",
-    overlap: "field" in where && where.op === "overlaps",
+    overlap: "field" in where && (where.op === "overlaps" || where.op === "containsAll"),
   };
 };
 
