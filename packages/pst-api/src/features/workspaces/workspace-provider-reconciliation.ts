@@ -281,7 +281,7 @@ const reconcileProviderWorkspacePass = async (
   const workspaces = await listReconciliationWorkspaces(deps, projectId, options.workspaceId);
   const pending = workspaces.filter(eligible);
 
-  await Promise.allSettled(
+  const results = await Promise.allSettled(
     pending.map((candidate) =>
       deps.workspaceService.maintenance.runExclusive(candidate.id, async () => {
         if (options.signal?.aborted) return;
@@ -290,9 +290,11 @@ const reconcileProviderWorkspacePass = async (
         const workspace = await getLiveProviderWorkspace(deps, { id: candidate.id, project_id: projectId });
         if (!workspace || !eligible(workspace)) return;
         await reconcileWorkspace(deps, workspace, options);
+        return workspace.id;
       }),
     ),
   );
+  return results.flatMap((result) => (result.status === "fulfilled" && result.value ? [result.value] : []));
 };
 
 // A previously interrupted project folder can recover in background provisioning.
@@ -306,9 +308,9 @@ export const retryLocalWorkspaceResolutions = (deps: WorkspacesRouteDeps, projec
       !isBuiltInProviderId(workspace.provider_id) &&
       workspace.execution_kind === "local" &&
       workspace.provider_ref_json !== null &&
-      workspace.provider_state === "failed" &&
+      (workspace.provider_state === "failed" || workspace.provider_state === "provider_missing") &&
       workspace.provider_error_json?.retryable === true &&
-      workspace.provider_operation_kind === "create",
+      (workspace.provider_operation_kind === null || workspace.provider_operation_kind === "create"),
   );
 
 export const reconcileProviderWorkspaces = async (

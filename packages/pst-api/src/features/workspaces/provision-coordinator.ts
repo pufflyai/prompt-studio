@@ -104,11 +104,11 @@ const reportToolFailure = async <W extends ProvisionWorkspace>(
   return (updated ?? current) as W;
 };
 
-const maintainWorkspace = (
+export const maintainWorkspace = (
   deps: ProvisionCoordinatorDeps,
   projectId: string,
   id: string,
-  hooks: WorkspaceProvisioningHooks,
+  hooks: WorkspaceProvisioningHooks = defaultHooks(),
 ) =>
   deps.workspaceService.maintenance.run(id, async () => {
     const workspace = await deps.workspaceService.get(id);

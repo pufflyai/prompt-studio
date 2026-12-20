@@ -86,6 +86,8 @@ test("startup repairs local provider references when the project folder was left
         provider_id: "fixture.local",
         provider_state: "ready",
       });
+      await workspaceService.setSetupError(workspace.id, "Interrupted setup");
+      await workspaceService.setInitializing(workspace.id, true);
       const providerRef = { version: 1, data: { folder } };
       await workspaceService.updateProviderProjection(workspace.id, {
         execution_kind: "local",
@@ -115,7 +117,12 @@ test("startup repairs local provider references when the project folder was left
       });
       await Promise.all(background);
       expect(await workspaceService.getDefault(project.id)).toMatchObject({ initializing: false, setup_error: null });
-      expect(await workspaceService.get(workspace.id)).toMatchObject({ provider_state: "ready", root_path: folder });
+      expect(await workspaceService.get(workspace.id)).toMatchObject({
+        provider_state: "ready",
+        root_path: folder,
+        initializing: false,
+        setup_error: null,
+      });
     } finally {
       await Promise.allSettled(background);
       await app.close();

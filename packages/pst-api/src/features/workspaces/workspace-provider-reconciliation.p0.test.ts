@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
 import { makeWorkspace } from "./workspace-provider.test-fixture";
-import { reconcileProviderWorkspaces } from "./workspace-provider-reconciliation";
+import { reconcileProviderWorkspaces, retryLocalWorkspaceResolutions } from "./workspace-provider-reconciliation";
 
 import { acceptedRemoteResult, makeDeps, readyRemoteResult } from "./workspace-provider-reconciliation.fixture";
 
@@ -424,5 +424,44 @@ test("disabling a provider during recovery preserves the create reference withou
     provider_ref_json: result.providerRef,
     provider_operation_id: "replay",
     provider_operation_kind: "create",
+  });
+});
+
+describe("local resolution after folder setup", () => {
+  test.each([
+    "failed",
+    "provider_missing",
+  ] as const)("retries an existing local reference in %s without a pending operation", async (state) => {
+    let ready = false;
+    const workspace = makeWorkspace({ execution_kind: "local", root_path: "/repo/agent" });
+    const resolve = async () => ({
+      executionKind: "local",
+      state: ready ? "ready" : state,
+      executionTarget: { kind: "local", rootPath: "/repo/agent" },
+      error: ready ? undefined : { code: "folder_missing", message: "Folder unavailable", retryable: true },
+      capabilities: { files: "write", diff: false, merge: false, rebase: false, delete: true },
+    });
+    const { deps, getWorkspace } = makeDeps({ resolve }, workspace);
+    await reconcileProviderWorkspaces(deps, workspace.project_id);
+    expect(await getWorkspace()).toMatchObject({ provider_state: state, provider_operation_kind: null });
+
+    ready = true;
+    expect(await retryLocalWorkspaceResolutions(deps, workspace.project_id)).toEqual([workspace.id]);
+    expect(await getWorkspace()).toMatchObject({ provider_state: "ready", provider_error_json: null });
+    expect(await retryLocalWorkspaceResolutions(deps, workspace.project_id)).toEqual([]);
+  });
+
+  test("does not replay a pending deletion when the provider becomes available", async () => {
+    const remove = mock(async () => {});
+    const workspace = makeWorkspace({
+      execution_kind: "local",
+      provider_state: "provider_missing",
+      provider_operation_kind: "delete",
+      provider_operation_id: "delete-1",
+      provider_error_json: { retryable: true },
+    });
+    const { deps } = makeDeps({ delete: remove }, workspace);
+    await retryLocalWorkspaceResolutions(deps, workspace.project_id);
+    expect(remove).not.toHaveBeenCalled();
   });
 });

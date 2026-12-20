@@ -14,7 +14,11 @@ import { refreshProjectSkillsInRepos } from "../features/extensions/extension-sk
 import { syncRepoExtensionsForProjectFolder } from "../features/extensions/repo-extensions";
 import { resumeRestoredFolderSetup } from "../features/projects/project-folder";
 import { resolveOrphanedSessions } from "../features/sessions/startup";
-import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../features/workspaces/provision-coordinator";
+import {
+  inProjectWorkspaceQueue,
+  maintainWorkspace,
+  provisionProjectWorkspaces,
+} from "../features/workspaces/provision-coordinator";
 import {
   reconcileProviderWorkspaces,
   retryLocalWorkspaceResolutions,
@@ -87,7 +91,15 @@ const provisionRecoveredWorkspaces = (deps: RouteDeps, projectIds: string[], sig
       const restored = await resumeRestoredFolderSetup(deps, projectId);
       if (signal?.aborted) return;
       await provisionProjectWorkspaces(deps, projectId, undefined, { skipWorkspaceId: restored?.id });
-      if (!signal?.aborted) await retryLocalWorkspaceResolutions(deps, projectId, signal);
+      if (signal?.aborted) return;
+      await inProjectWorkspaceQueue(deps, projectId, async () => {
+        // The ready-only pass skipped these workspaces. Recheck readiness under their file gate.
+        const retried = await retryLocalWorkspaceResolutions(deps, projectId, signal);
+        for (const id of retried) {
+          if (signal?.aborted) return;
+          await maintainWorkspace(deps, projectId, id);
+        }
+      });
     }),
   ).then(() => undefined);
 
