@@ -1,7 +1,7 @@
 import type { ExtensionAssetsApi } from "./assets";
 import type { JsonObject, JsonValue } from "./json";
 import type { ExtensionResourcesApi as LegacyResourcesApi, ResourceIdentity } from "./resources";
-import type { ExtensionBlobsApi } from "./storage";
+import type { ExtensionBlobInput, ExtensionBlobRef, ExtensionBlobsApi } from "./storage";
 import type { RecordReadModels } from "./storage-read-models";
 
 /** Host-issued observation of one project space and epoch; never a wall-clock timestamp. */
@@ -123,11 +123,19 @@ export interface RecordsResourcesApi extends Omit<LegacyResourcesApi, "allocate"
   allocateMany(input: ResourceAllocateManyInput): Promise<ResourceIdentity[]>;
 }
 
+/** File groups are local to the same project and owner as the command. */
+export type RecordFileScope = { type: "project" } | { type: string; id: string };
+
+export interface RecordFilesApi extends ExtensionBlobsApi {
+  put(input: ExtensionBlobInput, scope?: RecordFileScope): Promise<ExtensionBlobRef>;
+  list(scope?: RecordFileScope): Promise<ExtensionBlobRef[]>;
+}
+
 /** Storage surface for the new records API; file and asset bytes retain their owners. */
 export interface RecordsStorageApi {
   records: Records;
   assets: ExtensionAssetsApi;
-  files: ExtensionBlobsApi;
+  files: RecordFilesApi;
 }
 
 export type ExtensionStorageApi = RecordsStorageApi;

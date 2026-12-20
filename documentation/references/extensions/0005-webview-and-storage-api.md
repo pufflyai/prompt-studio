@@ -151,17 +151,18 @@ second upload:
 const contents = await ctx.storage.files.getBytes(params.fileId);
 ```
 
-The command storage API names the same scopes with runtime objects, not the webview
-`{ type, id }` shape:
+Commands use the same group as the webview. Pass it to both uploads and lists.
+Omit it for project files.
 
-| Webview scope | Matching command storage |
-| --- | --- |
-| Omitted or `{ type: "project" }` | `ctx.storage.files` |
-| `{ type: "resource", id: resource.id }` | `ctx.storage.scope({ type: "resource", resource }).files`, where `resource` is the full `{ type, id, ... }` resource reference. |
-| `{ type: "import", id: importId }` | `ctx.storage.scope({ type: "import", id: importId }).files` |
+```ts
+const scope = { type: "resource", id: resource.id };
+const attachment = await ctx.storage.files.put({ name, data }, scope);
+const attachments = await ctx.storage.files.list(scope);
+```
 
-Resource scopes use a full resource reference. Extension-defined command scopes
-require an id. The upload limit is 25 MiB. The
+A group such as `{ type: "import", id: importId }` also works. A file keeps its
+group when updated. Groups organize files within one extension and project.
+Reads, updates and deletes address a file by its ID within that owner. The
 returned `ExtensionBlobRef` contains `id`, `name`, `mimeType`, `size`, `hash`, `url`,
 `createdAt`, and `updatedAt`.
 

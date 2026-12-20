@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
-import { createExtensionBlobsApi } from "./features/extensions/command-environment/blobs";
+import { createRecordFilesApi } from "./features/extensions/command-environment/blobs";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { EventBus } from "./features/sync/event-bus";
 import { openSqliteAppDomain } from "./open-sqlite-app-domain";
@@ -93,20 +93,31 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       const active = state.app.extensionOwners.resolveActive("p", "example.notes")!;
       expect(await state.extensionBindings.extensionUserDataService.hasUserData(active.extensionInstanceId)).toBe(true);
       const files = domain.extensionFileService;
-      const api = createExtensionBlobsApi(
+      const api = createRecordFilesApi(
         { extensionFileService: files },
         {
           projectId: "p",
           extensionInstanceId: active.extensionInstanceId,
           extensionId: active.extensionId,
-          scopeType: "project",
-          scopeId: "p",
         },
       );
       const payload = Buffer.alloc(1_500_001, 45);
       const put = await api.put({ name: "notes.bin", data: payload, mimeType: "application/octet-stream" });
       expect(await api.getBytes(put.id)).toEqual(new Uint8Array(payload));
       expect((await api.list()).map((file) => file.id)).toEqual([put.id]);
+
+      const ticket = { type: "resource", id: "t1" };
+      const attachment = await api.put({ name: "same-name.md", data: new Uint8Array([1, 2]) }, ticket);
+      expect(await api.list(ticket)).toEqual([attachment]);
+      expect(await api.list({ type: "resource", id: "t2" })).toEqual([]);
+      expect(await api.list({ type: "import", id: "t1" })).toEqual([]);
+      expect(await api.list()).toEqual([put]);
+      await api.update(attachment.id, { name: "next.md", data: new Uint8Array([3]) });
+      expect((await api.list(ticket)).map((file) => file.id)).toEqual([attachment.id]);
+      expect(await api.getBytes(attachment.id)).toEqual(new Uint8Array([3]));
+      await expect(api.list({ type: "resource", id: "" })).rejects.toThrow("scope");
+      await api.delete(attachment.id);
+      expect(await api.list(ticket)).toEqual([]);
       const byName = { project_id: "p", extension_instance_id: "example.notes", file_id: put.id };
       const current = await files.getOwnedFile(byName);
       expect(current?.size_bytes).toBe(payload.length);
