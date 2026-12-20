@@ -13,7 +13,8 @@ export interface ModelField {
     | { kind: "string" }
     | { kind: "timestamp" }
     | { kind: "stringList"; trim?: boolean; exclude?: readonly string[] }
-    | { kind: "selections"; selectionPath: readonly string[] }
+    /** Members are JSON strings [property] and [property, option] for indexed lookups. */
+    | { kind: "selections"; selectionPath: readonly string[]; mode?: "members" }
     | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "expression"; expression: StorageExpression }

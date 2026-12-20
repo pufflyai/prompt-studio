@@ -15,17 +15,22 @@ export const modelStringList = (
     .filter((value) => value.length && !recipe.exclude?.includes(value));
 };
 
-export const modelSelections = (current: Json | undefined, changes: Json | undefined) => {
+export const modelSelections = (current: Json | undefined, changes: Json | undefined, mode?: "members") => {
   const object = (value: Json | undefined): JsonObject =>
     value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const legacy = object(current);
   const selected = object(changes);
-  return Object.fromEntries(
+  const resolved = Object.fromEntries(
     [...new Set([...Object.keys(legacy), ...Object.keys(selected)])].map((key) => [
       key,
       resolveSelectedValues(legacy[key], selected[key]),
     ]),
   );
+  if (mode !== "members") return resolved;
+  return Object.entries(resolved).flatMap(([key, options]) => [
+    JSON.stringify([key]),
+    ...options.map((option) => JSON.stringify([key, option])),
+  ]);
 };
 
 export const validateArrayRecipe = (field: ModelField) => {
@@ -41,7 +46,8 @@ export const validateArrayRecipe = (field: ModelField) => {
   }
   if (
     recipe?.kind === "selections" &&
-    (field.type !== "object" ||
+    ((recipe.mode !== undefined && recipe.mode !== "members") ||
+      field.type !== (recipe.mode === "members" ? "array" : "object") ||
       !Array.isArray(recipe.selectionPath) ||
       recipe.selectionPath.some((part) => typeof part !== "string" || !part))
   )
