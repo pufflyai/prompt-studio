@@ -20,7 +20,6 @@ interface QuotaSurfaceProps {
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
   const { providers, current, dashboard, onDashboardChange, unavailable = false, error, onDismissError, now } = props;
   const [collapsed, setCollapsed] = useState<string[]>([]);
-  const [detailedProvider, setDetailedProvider] = useState<string>();
   const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [naturalHeight, setNaturalHeight] = useState<number>();
@@ -95,8 +94,6 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
                 dashboard={dashboard}
                 collapsed={collapsed}
                 onToggleSection={toggleSection}
-                detailedProvider={detailedProvider}
-                onToggleDetails={(id) => setDetailedProvider(detailedProvider === id ? undefined : id)}
                 now={now}
               />
             )}

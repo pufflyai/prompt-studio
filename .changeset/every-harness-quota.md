@@ -3,4 +3,4 @@
 "pstdio": patch
 ---
 
-Show all enabled harness quotas together on open and expand the popover into a dashboard to compare usage and forecasts side by side.
+Show all enabled harness quotas together, mark forecast use with stripes, and expand into a dashboard of usage graphs grouped by harness.

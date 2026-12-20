@@ -90,3 +90,15 @@ export const providerSeverity = (provider: ProviderQuotas, now = Date.now()): Se
   if (severities.includes("warning")) return "warning";
   return "ok";
 };
+
+/** Both lengths are percentages of the original allowance, not of the smaller remaining balance. */
+export const quotaBar = (limit: QuotaLimit, observedAt: number, now: number) => {
+  const projected = forecastLimit(limit, observedAt, now)?.projectedPercent;
+  const used = 100 - limit.remainingPercent;
+  const expected = projected === undefined ? 0 : Math.max(0, projected - used);
+  return {
+    projected,
+    stripedPercent: Math.min(limit.remainingPercent, expected),
+    overflow: projected !== undefined && projected > 100,
+  };
+};

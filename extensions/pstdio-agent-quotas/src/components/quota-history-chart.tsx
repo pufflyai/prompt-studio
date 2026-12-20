@@ -6,6 +6,8 @@ import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 
+import { useT } from "../translations";
+
 interface Point {
   time: number;
   used: number;
@@ -30,10 +32,28 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     end - start < 86400000
       ? new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
       : date(value);
-  const series = ["Usage", "Forecast", "Limit"];
-  const colors = [chartColor("vis.categorical.3"), chartColor("vis.alert.warning"), chartColor("vis.axis")];
+  const t = useT();
+  const usage = t("chart.usage", "Usage");
+  const projection = t("chart.forecast", "Forecast");
+  const ceiling = t("chart.limit", "Limit");
+  const series = [usage, projection, ceiling];
+  const colors = [
+    chartColor("vis.categorical.3"),
+    chartColor(projected > 100 ? "vis.alert.danger" : "vis.alert.warning"),
+    chartColor("vis.axis"),
+  ];
   const muted = chartColor("vis.text.secondary");
+  const projectedLabel = forecast.length
+    ? t("details.projected", "{{percent}}% projected use", { percent: Math.round(projected) })
+    : undefined;
   const labels = [
+    {
+      time: end,
+      label: projectedLabel,
+      anchor: "end",
+      offset: -25,
+      fill: projected > 100 ? chartColor("vis.alert.danger") : muted,
+    },
     { time: start, label, anchor: "start", offset: -25, fill: chartColor("vis.axis") },
     { time: start, label: leftLabel, anchor: "start", offset: -10, fill: muted },
     { time: end, label: resetLabel, anchor: "end", offset: -10, fill: muted },
@@ -54,10 +74,10 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
             fill: (annotation) => annotation.fill,
           }),
         ),
-        lineY(history, { x: "time", y: "used", color: () => "Usage" }),
-        lineY(forecast, { x: "time", y: "used", color: () => "Forecast" }),
-        decorative(ruleY([100], { color: () => "Limit" })),
-        dot(history.slice(-1), { x: "time", y: "used", color: () => "Usage" }),
+        lineY(history, { x: "time", y: "used", color: () => usage }),
+        lineY(forecast, { x: "time", y: "used", color: () => projection }),
+        decorative(ruleY([100], { color: () => ceiling })),
+        dot(history.slice(-1), { x: "time", y: "used", color: () => usage }),
       ],
       scales: {
         x: { scale: scaleLinear().domain([start, end]), axis: { ticks: { format: tick } } },
@@ -75,7 +95,12 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     <Chart
       definition={definition}
       height="3xs"
-      ariaLabel={[`${provider} ${label} quota history, percentage used`, leftLabel, resetLabel]
+      ariaLabel={[
+        t("chart.history", "{{provider}} {{label}} quota history, percentage used", { provider, label }),
+        leftLabel,
+        resetLabel,
+        projectedLabel,
+      ]
         .filter(Boolean)
         .join(", ")}
       renderTooltipBody={({ primaryPoint }) => {
@@ -85,7 +110,8 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
             <Stack gap="xs">
               <Text>{new Date(point.time).toLocaleString()}</Text>
               <Text>
-                {primaryPoint?.groupLabel ?? "Usage"}: {Math.round(point.used)}% used
+                {primaryPoint?.groupLabel ?? usage}:{" "}
+                {t("chart.used", "{{percent}}% used", { percent: Math.round(point.used) })}
               </Text>
             </Stack>
           )

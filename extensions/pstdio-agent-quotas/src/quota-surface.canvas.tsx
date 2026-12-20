@@ -47,16 +47,33 @@ const providers: ProviderQuotas[] = [
       {
         id: "short",
         label: "5-hour window",
-        remainingPercent: 18,
+        remainingPercent: 34,
         windowMinutes: 300,
         resetsAt: "2026-11-10T14:00:00Z",
       },
       {
         id: "weekly",
         label: "Weekly",
-        remainingPercent: 54,
+        remainingPercent: 65,
         windowMinutes: 10080,
         resetsAt: "2026-11-14T00:00:00Z",
+      },
+    ],
+  },
+  {
+    id: "harness-copilot",
+    label: "GitHub Copilot",
+    short: "Copilot",
+    icon: "bot",
+    status: "available",
+    checkedAt,
+    limits: [
+      {
+        id: "premium",
+        label: "Premium requests",
+        remainingPercent: 58,
+        windowMinutes: 43200,
+        resetsAt: "2026-11-25T00:00:00Z",
       },
     ],
   },
@@ -101,7 +118,7 @@ export default { title: "Extensions/Agent quotas", component: Preview } satisfie
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "All harnesses expanded",
   description:
-    "Claude Code leads the list. Use a chevron to collapse a section or expand the popover to compare charts.",
+    "Stripes show expected use before reset. Red signals a shortfall. Click a harness row to collapse its limits.",
   args: { state: "readings" },
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },
@@ -110,6 +127,7 @@ export const Overview: CanvasFrame<PreviewProps> = {
 
 export const Dashboard: CanvasFrame<PreviewProps> = {
   name: "Quota dashboard",
-  description: "Compare harness histories and forecasts side by side. Collapse to return to the compact list.",
+  description:
+    "Compare history and forecast plots grouped by harness, including a single-limit card. Collapse to return to the compact list.",
   args: { state: "readings", dashboard: true },
 };
