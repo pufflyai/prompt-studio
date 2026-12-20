@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries, session_submissions, sessions } from "../db/schemas.sqlite";
 import { sessionColumns } from "./local-columns";
+import type { SessionExitWriter } from "./session-events";
 import { nextSessionRunStart } from "./session-run-start";
 import { settleSubmissions } from "./submissions";
 
@@ -107,7 +108,7 @@ export const requeueAfterTerminal = (db: DbClient, id: string) => {
     .all();
   return updated ?? null;
 };
-export const cancelQueued = (db: DbClient, id: string) => {
+export const cancelQueued = (db: DbClient, id: string, log?: SessionExitWriter) => {
   const timestamp = nowTimestamp();
   return db.transaction((tx) => {
     const [updated] = tx
@@ -118,6 +119,7 @@ export const cancelQueued = (db: DbClient, id: string) => {
       .all();
     if (!updated) return null;
     settleSubmissions(tx, id, "cancelled", "user_stop", { queued: true });
+    log?.(tx, updated, "user_stop");
     tx.delete(session_queue_entries)
       .where(and(eq(session_queue_entries.session_id, id), isNull(session_queue_entries.steering_delivery_json)))
       .run();

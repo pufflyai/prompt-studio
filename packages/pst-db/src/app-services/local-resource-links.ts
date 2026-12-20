@@ -27,6 +27,7 @@ export interface LocalResourceLinks {
 }
 
 export interface LocalResourceCleanupHandlers {
+  removeSessionEvents?(projectId: string, id: string): void;
   onCleanupError(error: unknown, resource: LocalResource): void;
   onRepaired(changes: LocalLinkChange[]): void | Promise<void>;
 }

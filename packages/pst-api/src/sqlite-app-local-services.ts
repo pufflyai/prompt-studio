@@ -36,13 +36,14 @@ export const createSqliteAppLocalServices = (input: {
   history: Pick<ReturnType<typeof createSqliteCoreServices>["history"], "revision">;
   core: { links: LocalResourceLinks; preferences: CorePreferenceAdmission; checkSubmission: SubmissionCheck };
   cleanup: LocalResourceCleanupHandlers;
+  log?: Parameters<typeof createSqliteSessionsAppService>[4];
   projectFiles?: Parameters<typeof createSqliteProjectsAppService>[1];
 }) => {
   const { db, core, cleanup } = input;
   const projectsDBService = createSqliteProjectsAppService(db, input.projectFiles);
   const historyChanges = createSqliteHistoryNotifications(input.history);
   const sessionsDBService = historyChanges.observe(
-    createSqliteSessionsAppService(db, core.links, cleanup, core.checkSubmission),
+    createSqliteSessionsAppService(db, core.links, cleanup, core.checkSubmission, input.log),
   );
   const workspacesDBService = historyChanges.observe(createSqliteWorkspacesAppService(db, core.links, cleanup));
   const extensionConnectionsDBService = createSqliteExtensionConnectionsAppService(db, core.preferences);

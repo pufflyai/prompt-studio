@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IssueAutomationTokenInput } from "pst-api-contracts";
 import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
+import { legacyActivityEvents } from "../activity/activity-events";
 import {
   type AutomationPolicyDeps,
   AutomationRequestError,
@@ -56,7 +57,7 @@ export const createAutomationTokenService = (deps: AutomationPolicyDeps) => ({
       );
       return;
     }
-    await deps.getCommandDeps().activityEventsService.create({
+    await legacyActivityEvents(deps.getCommandDeps()).create({
       projectId: auth.token.project_id,
       resourceType: "automation_principal",
       resourceId: auth.principal.id,

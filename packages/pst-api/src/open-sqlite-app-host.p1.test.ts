@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSqliteDatabase } from "pst-db/sqlite";
 import { resolveAppConfig } from "./app-config";
+import { emitActivityEvent } from "./features/activity/activity-events";
 import { EventBus } from "./features/sync/event-bus";
 import { openSqliteAppHost } from "./open-sqlite-app-host";
+import { readSessionExit } from "./services/session-exit";
 
 const options = (home: string) => ({
   config: resolveAppConfig({
@@ -158,5 +161,123 @@ test("host transfer admission rechecks installation after hashing, drains on rem
     }
   } finally {
     rmSync(home, { force: true, recursive: true });
+  }
+});
+
+test("SQLite retains the exact terminal cause in a session log, truncates a rolled-back tail and cleans up on removal", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-session-log-"));
+  const input = options(home);
+  const id = "one";
+  const projectId = "p";
+  const logPath = join(
+    home,
+    "storage",
+    "files",
+    Buffer.from(projectId).toString("base64url"),
+    "session-events",
+    `${createHash("sha256").update(id).digest("hex")}.jsonl`,
+  );
+  const readLog = () =>
+    readFileSync(logPath, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+  try {
+    const first = await openSqliteAppHost(input);
+    try {
+      await first.domain.projectService.create({ id: projectId, name: "Local" });
+      const sessions = first.state.app.sessionsDBService;
+      await sessions.create({ id, project_id: projectId, title: "test", agent: "example" });
+      await emitActivityEvent(first.domain, {
+        projectId,
+        resourceId: id,
+        resourceType: "session",
+        eventType: "session_created",
+        summary: "Created",
+        payload: {},
+      });
+      const ended = await sessions.updateStatus(id, "cancelled", { exitCause: "user_stop" });
+      expect(ended?.status).toBe("cancelled");
+      await emitActivityEvent(first.domain, {
+        projectId,
+        resourceId: id,
+        resourceType: "session",
+        eventType: "session_status_updated",
+        summary: "Updated",
+        payload: {},
+      });
+      expect(readLog().map((entry) => entry.eventType)).toEqual([
+        "session_created",
+        "session_execution_ended",
+        "session_status_updated",
+      ]);
+    } finally {
+      await first.close();
+    }
+    const raw = openSqliteDatabase({ home, experimental: true });
+    raw.sqlite.exec(
+      "CREATE TRIGGER fail_log BEFORE INSERT ON meta WHEN NEW.key LIKE 'session-log:%' BEGIN SELECT RAISE(ABORT,'log write interrupted'); END",
+    );
+    raw.close();
+    const second = await openSqliteAppHost(input);
+    try {
+      const logs = second.domain.activityEventsService;
+      const sessions = second.state.app.sessionsDBService;
+      const row = (await sessions.get(id))!;
+      expect(await readSessionExit(logs, { ...row, project_id: projectId })).toMatchObject({ cause: "user_stop" });
+      expect(await readSessionExit(logs, { ...row, project_id: "elsewhere" })).toBeNull();
+      await sessions.updateStatus(id, "in_progress");
+      await expect(sessions.updateStatus(id, "completed")).rejects.toThrow("log write interrupted");
+      expect((await sessions.get(id))?.status).toBe("in_progress");
+    } finally {
+      await second.close();
+    }
+    const repair = openSqliteDatabase({ home, experimental: true });
+    repair.sqlite.exec("DROP TRIGGER fail_log");
+    repair.close();
+    const third = await openSqliteAppHost(input);
+    try {
+      const sessions = third.state.app.sessionsDBService;
+      const ended = (await sessions.updateStatus(id, "disconnected"))!;
+      expect(
+        await readSessionExit(third.domain.activityEventsService, { ...ended, project_id: projectId }),
+      ).toMatchObject({ cause: "worker_lost" });
+      expect(readLog().map((entry) => entry.payload.cause ?? null)).toEqual([null, "user_stop", null, "worker_lost"]);
+      expect((await sessions.remove(id, async () => {})).status).toBe("removed");
+      expect(existsSync(logPath)).toBe(false);
+    } finally {
+      await third.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("cancelling queued work saves the stop cause and project removal drops its log checkpoint", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-stop-"));
+  const input = options(home);
+  try {
+    const host = await openSqliteAppHost(input);
+    try {
+      const { app } = host.state;
+      await host.domain.projectService.create({ id: "p", name: "Local" });
+      const session = await app.sessionsDBService.createQueuedWithEntry({
+        project_id: "p",
+        agent: "example",
+        title: "queued",
+        prompt: "start",
+        request_kind: "start",
+      });
+      const stopped = (await app.sessionsDBService.cancelQueued(session.id))!;
+      const logs = host.domain.activityEventsService;
+      expect(await readSessionExit(logs, { ...stopped, project_id: "p" })).toMatchObject({ cause: "user_stop" });
+      await app.projectsDBService.hardDelete("p");
+      expect(logs.lastSessionExit("p", session.id)).toBeNull();
+      expect(existsSync(join(home, "storage", "files", Buffer.from("p").toString("base64url")))).toBe(false);
+    } finally {
+      await host.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });

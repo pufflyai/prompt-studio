@@ -5,6 +5,7 @@ import type { CoreClient } from "../sqlite-services/client";
 import { withHistoryJournal } from "../sqlite-services/history-journal";
 import { asyncService } from "./async-service";
 import { sessionColumns } from "./local-columns";
+import type { SessionExitWriter } from "./session-events";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionRead } from "./session-read-local";
 import { type SessionStatusGuards, updateSessionStatus } from "./session-status";
@@ -50,7 +51,7 @@ const insertQueuedEntry = (tx: CoreClient, input: QueueExistingInput, timestamp:
   return entry;
 };
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const;
-export const createLocalSessionOperations = (db: DbClient, check?: SubmissionCheck) => {
+export const createLocalSessionOperations = (db: DbClient, check?: SubmissionCheck, log?: SessionExitWriter) => {
   const create = (input: CreateInput) => {
     const record = buildRecord(input);
     const created = db.transaction((tx) => {
@@ -187,12 +188,12 @@ export const createLocalSessionOperations = (db: DbClient, check?: SubmissionChe
     recoverQueuedDispatchClaim: (id: string, queuePosition: number, expectedLastRequestStarted: string | null) =>
       recoverQueuedDispatchClaim(db, id, queuePosition, expectedLastRequestStarted),
     requeueAfterTerminal: (id: string) => requeueAfterTerminal(db, id),
-    cancelQueued: (id: string) => cancelQueued(db, id),
+    cancelQueued: (id: string) => cancelQueued(db, id, log),
     get,
     list,
     update,
     updateStatus: (id: string, status: SessionStatus, options?: SessionStatusGuards) =>
-      updateSessionStatus(db, id, status, options),
+      updateSessionStatus(db, id, status, options, log),
     archive,
     listByStatus: (status: SessionStatus) =>
       db.select(sessionColumns).from(sessions).where(eq(sessions.status, status)).all(),

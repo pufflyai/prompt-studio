@@ -1,8 +1,13 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type SqliteDbClient } from "pst-db/sqlite";
-import { createFilesStorageService } from "pst-storage";
+import {
+  createSqliteCoreServices,
+  createSqliteSessionEvents,
+  type LocalResourceCleanupHandlers,
+  type SqliteDbClient,
+} from "pst-db/sqlite";
+import { createFilesStorageService, createSessionLogStorage } from "pst-storage";
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
@@ -77,7 +82,9 @@ export const createSqliteAppRecordsState = (input: {
     },
   });
   const filesStorage = createFilesStorageService(input.storageRoot);
+  const events = createSqliteSessionEvents(input.db, createSessionLogStorage(input.storageRoot));
   const app = createSqliteAppLocalServices({
+    log: events.recordExit,
     projectFiles: {
       checkNew(id) {
         const root = join(input.home, "records");
@@ -95,7 +102,7 @@ export const createSqliteAppRecordsState = (input: {
     db: input.db,
     core: manager.core,
     history: local.history,
-    cleanup: input.cleanup,
+    cleanup: { ...input.cleanup, removeSessionEvents: events.removeSessionEvents },
   });
   let closeJob: Promise<void> | undefined;
   const close = () => {
@@ -140,5 +147,6 @@ export const createSqliteAppRecordsState = (input: {
     files: Parameters<typeof createSqliteExtensionFileService>[2],
     beforeWrite: Parameters<typeof createSqliteExtensionFileService>[3],
   ) => createSqliteExtensionFileService(app, input.storageRoot, files, beforeWrite);
-  return { local, manager, app, privateOwner, extensionBindings, extensionFiles, close };
+  const sessionEvents = { appendSessionEvent: events.appendSessionEvent, lastSessionExit: events.lastSessionExit };
+  return { local, manager, app, sessionEvents, privateOwner, extensionBindings, extensionFiles, close };
 };

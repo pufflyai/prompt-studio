@@ -8,6 +8,7 @@ import { dropProjectResourceRemovals } from "../sqlite-services/resource-removal
 import { projectExtensionRow } from "./instance-row";
 import { createProjectFileOperations, type ProjectFiles } from "./project-files";
 import { type PageQuery, pageBoundary, pageLimit, queryPage } from "./query-page";
+import { dropSessionLogs } from "./session-events";
 
 // Capture the exact public child identities before the FK cascade, for committed UI removals.
 const dropRow = (db: CoreClient, id: string) =>
@@ -18,6 +19,7 @@ const dropRow = (db: CoreClient, id: string) =>
       if (deleted) {
         dropProjectHistoryChanges(tx, id);
         dropProjectResourceRemovals(tx, id);
+        dropSessionLogs(tx, id);
       }
       return deleted ? { extensionInstances: instances.map(projectExtensionRow) } : null;
     },

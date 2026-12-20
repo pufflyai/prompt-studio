@@ -60,7 +60,8 @@ export const createWorkspaceRoutes = (deps: WorkspaceMergeRouteDeps) => {
   routes.openapi(getWorkspaceRoute, getWorkspaceHandler(deps));
   routes.openapi(renameWorkspaceRoute, renameWorkspaceHandler(deps));
   routes.openapi(mergeWorkspaceRoute, mergeWorkspaceHandler(deps));
-  routes.openapi(listWorkspaceActivityRoute, listWorkspaceActivityHandler(deps));
+  if (deps.extensionApiMode?.storage !== "records")
+    routes.openapi(listWorkspaceActivityRoute, listWorkspaceActivityHandler(deps));
   routes.openapi(getWorkspaceDiffRoute, getWorkspaceDiffHandler(deps));
   routes.openapi(getWorkspaceDiffFilesRoute, getWorkspaceDiffFilesHandler(deps));
   routes.openapi(getWorkspaceDiffFileRoute, getWorkspaceDiffFileHandler(deps));

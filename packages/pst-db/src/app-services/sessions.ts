@@ -5,6 +5,7 @@ import type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./local-r
 import { admitLocalSource, createLocalSourceMutations } from "./local-source-admission";
 import { createSqliteResourceCleanup } from "./resource-cleanup";
 import { enrichLocalResource, withLocalResourceViews } from "./resource-views";
+import type { SessionExitWriter } from "./session-events";
 import { withSessionOperation } from "./session-operations";
 import { createLocalSessionQuery } from "./session-query";
 import { createSqliteSessionRemoval, createSqliteSessionRemovalOwner } from "./session-removal";
@@ -16,8 +17,9 @@ export const createSqliteSessionsAppService = (
   links: LocalResourceLinks,
   handlers: LocalResourceCleanupHandlers,
   check?: SubmissionCheck,
+  log?: SessionExitWriter,
 ) => {
-  const raw = createLocalSessionOperations(db, check);
+  const raw = createLocalSessionOperations(db, check, log);
   const cleanup = createSqliteResourceCleanup(db, links, handlers);
   const service = withLocalResourceViews(
     "session",

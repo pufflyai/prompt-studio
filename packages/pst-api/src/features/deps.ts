@@ -13,6 +13,7 @@ import type {
   createSessionsDBService,
   createWebviewPreferencesDBService,
 } from "pst-db";
+import type { createSqliteSessionEvents } from "pst-db/sqlite";
 import type { createNativeAccount } from "../services/account/native-account";
 import type { createAssetTransferService } from "../services/asset-transfer-service";
 import type { createCoreResourceActivity } from "../services/core-records/activity";
@@ -134,7 +135,9 @@ export interface RouteDeps {
   /** Writes made through the artifact mount API, so the mount watcher does not report them. */
   artifactMountWrites: ArtifactMountWriteLedger;
   syncService: ReturnType<typeof createSyncService>;
-  activityEventsService: ReturnType<typeof createActivityEventsDBService>;
+  activityEventsService:
+    | ReturnType<typeof createActivityEventsDBService>
+    | Pick<ReturnType<typeof createSqliteSessionEvents>, "appendSessionEvent" | "lastSessionExit">;
   /** Host PTY supervisor api; owned by the app runtime, disposed on app close. */
   terminal?: ExtensionTerminalApi;
   runtime?: RuntimeRouteDeps;

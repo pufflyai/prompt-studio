@@ -1,5 +1,6 @@
 import type { CommandSource } from "pst-api-contracts/extension-kernel";
 import type { CommandRunnerEnvironment } from "pst-extensions";
+import { legacyActivityEvents } from "../../activity/activity-events";
 import { createResourceActivityApi } from "../../activity/resource-activity-api";
 import type { ExtensionsRouteDeps } from "../deps";
 import type { EnabledSource } from "./types";
@@ -15,7 +16,7 @@ export const createActivityApi = (
   }),
   record: async (activity) => {
     const target = activity.target ?? { type: "extension", id: input.enabledSource.instance.id };
-    const event = await deps.activityEventsService.create({
+    const event = await legacyActivityEvents(deps).create({
       projectId: input.projectId,
       resourceType: target.type,
       resourceId: target.id,

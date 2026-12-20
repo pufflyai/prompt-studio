@@ -2,6 +2,7 @@ import { createHash, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import type { AutomationRunError } from "pst-api-contracts";
 import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
+import { legacyActivityEvents } from "../activity/activity-events";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { fireExtensionEventAsync } from "../extensions/extension-event-runtime";
 import { AutomationRequestError } from "./automation-error";
@@ -149,9 +150,8 @@ export const authorizeAutomationToken = async (
         "Machine token scope denied",
       );
     else
-      await deps
-        .getCommandDeps()
-        .activityEventsService.create({
+      await legacyActivityEvents(deps.getCommandDeps())
+        .create({
           projectId: auth.token.project_id,
           resourceType: "automation_principal",
           resourceId: auth.principal.id,
@@ -183,9 +183,8 @@ export const recordRunActivity = async (deps: AutomationPolicyDeps, run: Automat
       `Automation run ${run.status}`,
     );
   else
-    await deps
-      .getCommandDeps()
-      .activityEventsService.create({
+    await legacyActivityEvents(deps.getCommandDeps())
+      .create({
         projectId: run.project_id,
         resourceType: "automation_run",
         resourceId: run.id,

@@ -80,7 +80,8 @@ export const createSessionRoutes = (
   routes.openapi(resolveSessionIdRoute, resolveSessionIdHandler(deps));
   routes.openapi(getSessionRoute, getSessionHandler(deps));
   routes.openapi(deleteSessionRoute, deleteSessionHandler(deps));
-  routes.openapi(listSessionActivityRoute, listSessionActivityHandler(deps));
+  if (deps.extensionApiMode?.storage !== "records")
+    routes.openapi(listSessionActivityRoute, listSessionActivityHandler(deps));
   routes.openapi(getSessionConversationRoute, getSessionConversationHandler(deps));
   routes.openapi(getConversationSourcesRoute, getConversationSourcesHandler(deps));
   routes.openapi(getQueuedMessagesRoute, getQueuedMessagesHandler(deps));

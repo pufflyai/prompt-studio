@@ -31,6 +31,7 @@ export const createSqliteResourceCleanup = (
     if (alive) throw new Error("A live local resource still owns this cleanup identity");
     const project = db.select({ id: projects.id }).from(projects).where(eq(projects.id, change.projectId)).get();
     const changes = project ? await links.removeResource(resourceFor(change)) : [];
+    if (change.kind === "session") handlers.removeSessionEvents?.(change.projectId, change.id);
     journal.ack(entry.key, change);
     if (notify && changes.length) await handlers.onRepaired(changes);
     return changes;
