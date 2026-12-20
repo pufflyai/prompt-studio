@@ -1,5 +1,5 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
+import { LexicalTypeaheadMenuPlugin } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import {
   $createTextNode,
   $getSelection,
@@ -12,62 +12,27 @@ import {
 } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type ReferenceSearch, ReferenceSearchContext, type ReferenceSuggestion } from "./reference-context";
+import { type ReferenceSearch, ReferenceSearchContext } from "./reference-context";
 import { ReferenceList } from "./reference-list";
 import { $referencePrefix } from "./reference-prefix";
+import { type ReferenceOption, type ReferenceResults, searchReferences } from "./reference-results";
 import { $createResourceReferenceNode } from "./resource-reference-node";
-
-export class ReferenceOption extends MenuOption {
-  readonly suggestion: ReferenceSuggestion;
-  constructor(suggestion: ReferenceSuggestion) {
-    super(suggestion.id);
-    this.suggestion = suggestion;
-  }
-}
-
-const groupOptions = (options: Iterable<ReferenceOption>) => {
-  // Keep navigation and the visual order identical, including when a page adds to an earlier group.
-  const groups = new Map<string, ReferenceOption[]>();
-  for (const option of options) {
-    const name = option.suggestion.group ?? option.suggestion.description;
-    const group = groups.get(name) ?? [];
-    group.push(option);
-    groups.set(name, group);
-  }
-  return [...groups.values()].flat();
-};
 
 type DraftProps = { readDraft?: () => string };
 const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSearch }) => {
   const [query, setQuery] = useState<string | null>(null);
-  const [results, setResults] = useState<{ query: string; options: ReferenceOption[]; more?: () => void }>();
+  const [results, setResults] = useState<ReferenceResults>();
   useEffect(() => {
     if (query === null) return;
     const controller = new AbortController();
-    const options = new Map<string, ReferenceOption>();
-    const seenPages = new Set<string>();
-    let loading = false;
-    const fetchPage = async (cursors?: ReadonlyMap<string, string>) => {
-      if (loading || controller.signal.aborted) return;
-      loading = true;
-      const next = new Map<string, string>();
-      const items = await search(query, controller.signal, { cursors, next }).catch(() => []);
-      loading = false;
-      if (controller.signal.aborted) return;
-      for (const item of items) if (!options.has(item.id)) options.set(item.id, new ReferenceOption(item));
-      const key = JSON.stringify([...next]);
-      const more = next.size && !seenPages.has(key) ? () => void fetchPage(next) : undefined;
-      seenPages.add(key);
-      setResults({ query, options: groupOptions(options.values()), more });
-    };
-    const timer = setTimeout(() => void fetchPage(), 120);
+    const timer = setTimeout(() => void searchReferences(query, search, controller.signal, setResults), 120);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
   }, [query, search]);
   // Keep the last rows mounted, but never let Enter or Tab select a stale result.
-  const pending = results?.query !== query;
+  const pending = results?.query !== query || results.pending;
   const rows = results?.options ?? [];
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
