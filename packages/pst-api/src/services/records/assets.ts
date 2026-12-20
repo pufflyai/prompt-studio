@@ -201,7 +201,17 @@ export const createSpaceAssets = (input: SpaceAssetsInput): ExtensionAssetsApi =
   const transfers = createSpaceAssetTransfers(input);
   return {
     async stage({ operationId, source }) {
-      if (!(source instanceof Blob)) throw new Error("Asset staging requires a Blob");
+      // The worker validates the Blob and exposes offset reads over IPC. The host
+      // hashes that stream and verifies the resumed upload before publishing it.
+      if (
+        !source ||
+        !Number.isSafeInteger(source.size) ||
+        source.size < 0 ||
+        typeof source.type !== "string" ||
+        typeof source.stream !== "function" ||
+        typeof source.slice !== "function"
+      )
+        throw new Error("Asset staging requires a Blob source");
       try {
         return await transfers.stage(operationId, source);
       } catch (error) {
