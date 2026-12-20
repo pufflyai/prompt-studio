@@ -27,7 +27,7 @@ export type RecordOwner = LegacyRecordOwner & {
 };
 const object = (value: Json): value is JsonObject =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-const parseAddress = (id: string) => {
+export const parseAddress = (id: string) => {
   try {
     const parts = JSON.parse(id);
     if (Array.isArray(parts) && parts.every((p) => typeof p === "string")) return parts as string[];
@@ -43,8 +43,12 @@ const address = (owner: RecordOwner, id: string) => {
   let kind = "legacy";
   if (owner.installed) {
     if (scoped && type === "collection" && key && name) kind = name;
-    else if (scoped && type === "kv") kind = owner.mappings.find(({ upgrade }) => upgrade.kv)?.kind ?? "setting";
-    else
+    else if (scoped && type === "kv" && name) {
+      kind =
+        owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && name.startsWith(upgrade.prefix))?.kind ??
+        owner.mappings.find(({ upgrade }) => upgrade.kv)?.kind ??
+        "setting";
+    } else
       kind =
         owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && id.startsWith(upgrade.prefix))?.kind ??
         "legacy";
@@ -52,7 +56,7 @@ const address = (owner: RecordOwner, id: string) => {
   return { id: recordId(ext, id), kind: kindName(ext, kind) };
 };
 
-const stamp = (record: RecordState) => {
+export const stamp = (record: RecordState) => {
   const paths = record.deleted ? ["#del"] : Object.keys(flatten(record.val));
   for (const path of paths.length ? paths : ["#exists"]) record.stamps[path] = [0, "legacy"];
   return record;

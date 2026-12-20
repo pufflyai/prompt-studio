@@ -19,6 +19,7 @@ import type { documents } from "./schemas/documents";
 import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
+import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { legacyTransfers } from "./sqlite-upgrade-transfers";
 
 type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
@@ -72,6 +73,10 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
   owners: inventory.owners.filter((o) => o.extensionId !== "pstdio.automation-runs"),
+  numberDigest: inventory.tables.find((t) => t.name === "resource_numbers"),
+  numberProjects: () => legacyNumberProjects(tx),
+  prefixes: (projectId: string) => legacyPrefixes(tx, projectId),
+  numbers: (projectId: string, rows: LegacyRecordRow[]) => legacyNumbers(tx, projectId, rows),
   boardDigest: inventory.tables.find((t) => t.name === "board_views"),
   boards: () => legacyBoards(tx),
   viewPages: (board: Parameters<typeof legacyViewPages>[1]) => legacyViewPages(tx, board),
@@ -98,12 +103,15 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
     }
     await tx.exec("CLOSE legacy_ops");
   },
-  async *pages(projectId: string) {
+  async *pages(projectId: string, subset?: "numbers" | "extensions") {
+    const filters = { numbers: "AND o.extension_id='pstdio'", extensions: "AND o.extension_id<>'pstdio'" };
+
     await tx.query(
       `DECLARE legacy_rows NO SCROLL CURSOR FOR
       SELECT r.owner_id,r.record_id,r.deleted,r.value,r.asset,r.shared,r.native_sources,r.record_lifetime,r.meta,r.base
       FROM records r JOIN owners o ON r.owner_id=o.id
-      WHERE o.project_id=$1 AND o.extension_id<>'pstdio.automation-runs' ORDER BY r.owner_id,r.record_id`,
+      WHERE o.project_id=$1 AND o.extension_id<>'pstdio.automation-runs'
+        ${subset ? filters[subset] : ""} ORDER BY r.owner_id,r.record_id`,
       [projectId],
     );
     for (;;) {

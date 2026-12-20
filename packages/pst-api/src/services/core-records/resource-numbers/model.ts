@@ -37,6 +37,8 @@ export const numberIdentity = (value: ResourceNumberValue) =>
     aliases: [...value.aliases],
   }) satisfies ResourceIdentity;
 
+export const numberRecordId = (value: ResourceNumberValue) =>
+  typeof value.legacyRecordId === "string" ? value.legacyRecordId : value.resourceId;
 export const initialNumberLinks = (
   value: Pick<ResourceNumberValue, "extensionId" | "recordKind" | "resourceId" | "prefix" | "value" | "aliases">,
 ) => {
@@ -69,6 +71,7 @@ export const parseNumber = (value: JsonObject | undefined) => {
       value.operationKey,
       value.requestFingerprint,
     ].every(text) ||
+    (value.legacyRecordId != null && !text(value.legacyRecordId)) ||
     !integer(value.value) ||
     typeof value.removed !== "boolean" ||
     !Array.isArray(value.aliases) ||

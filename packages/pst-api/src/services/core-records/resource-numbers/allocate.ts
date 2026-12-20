@@ -134,7 +134,11 @@ export const createNumberAllocator = (deps: NumberAllocatorInput) => {
       const prefix = chosenPrefix(handle, input);
       const numbers = createNumbers(input, input.records, prefix, fingerprint);
       for (const value of numbers)
-        if (handle.store.get(recordId(input.extensionId, value.resourceId))) throw new Error("resource_exists");
+        if (
+          handle.store.get(recordId(input.extensionId, value.resourceId)) ||
+          handle.store.get(recordId("core", numberId(input.extensionId, input.kind, value.resourceId)))
+        )
+          throw new Error("resource_exists");
       if (!Number.isSafeInteger(prefix.next + numbers.length)) throw new Error("resource_number_exhausted");
       const changes = prepareEdits(
         handle,

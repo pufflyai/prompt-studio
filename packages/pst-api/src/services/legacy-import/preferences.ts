@@ -96,7 +96,7 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
     !Number.isSafeInteger(rows) ||
     rows < 0 ||
     store.pending().length !== pending ||
-    store.count("core/migration") + store.count("core/project") !== metadata ||
+    store.count("core/migration") + store.count("core/project") + store.count("core/resource-prefix") !== metadata ||
     typeof views !== "number" ||
     !Number.isSafeInteger(views) ||
     views < 0 ||
@@ -220,9 +220,9 @@ const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOw
   return { spaces, privateFile: state.privateFile };
 };
 
-const includeProjects = (groups: Group[], legacy: LegacyRecordSource, boards: Boards) => {
+const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, boards: Boards) => {
   const team = new Set(groups.filter((g) => g.sync === "team").map((g) => g.projectId));
-  for (const { projectId } of [...legacy.owners, ...boards]) {
+  for (const { projectId } of [...legacy.owners, ...boards, ...(await legacy.numberProjects())]) {
     if (!team.has(projectId)) groups.push({ projectId, sync: "team", count: 0 });
     team.add(projectId);
   }
@@ -235,7 +235,7 @@ const stageSpaces = async (input: Input, progress?: Progress, recordInput?: Reco
   const result = await stageSqliteCore(input, undefined, async (target, source, legacy) => {
     const groups = await source.groups();
     const boards = recordInput ? await legacy.boards() : [];
-    if (recordInput) includeProjects(groups, legacy, boards);
+    if (recordInput) await includeProjects(groups, legacy, boards);
     const manifest = rememberGroups(target, groups, input.privateOwner);
     for (const group of manifest.spaces.values()) {
       const file = group.sync === "team" ? "project.db" : manifest.privateFile!;

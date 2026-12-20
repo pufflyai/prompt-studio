@@ -83,7 +83,7 @@ const duplicateAllocation = (plan: NumberPlan, row: ProposedRow, wanted: Resourc
   plan.fresh++;
   return false;
 };
-const storedLinks = (value: ResourceNumberValue) => ({
+export const storedLinks = (value: ResourceNumberValue) => ({
   ...Object.fromEntries(
     Object.entries(value.links).filter(([key]) => !key.startsWith("current:") && !key.startsWith("alias:")),
   ),

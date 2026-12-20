@@ -3,6 +3,7 @@ import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { LegacyRecordSource } from "pstdio-db";
 import { checkLimits, emptyRecord, flatten, type Store } from "pstdio-records";
 import { recordId } from "../records/identity";
+import { prefixRecords } from "./numbers";
 
 const migrationRecords = async (source: LegacyRecordSource, projectId: string) => {
   const owners = new Map(
@@ -21,6 +22,7 @@ const migrationRecords = async (source: LegacyRecordSource, projectId: string) =
 
 export const metadataRecords = async (source: LegacyRecordSource, projectId: string) => {
   const records = await migrationRecords(source, projectId);
+  records.push(...(await prefixRecords(source, projectId)));
   const info = await source.projectInfo(projectId);
   if (info && Object.keys(info).length) {
     const record = emptyRecord(recordId("core", "project"), "core/project");

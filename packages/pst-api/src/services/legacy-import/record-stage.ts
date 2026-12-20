@@ -12,6 +12,7 @@ import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan, stageBoards } from "./boards";
 import { metadataRecords, stageMetadata } from "./metadata";
+import { numberPages, numberTargets } from "./numbers";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
@@ -44,6 +45,26 @@ const cursors = async (input: RecordInput, projectId: string, owners: RecordOwne
   return { projectId, origin: serviceAddress(project.relayOrigin), spaceOwner: null, owners: streams };
 };
 
+const verifyOwners = (owners: RecordOwner[]) => {
+  // Legacy SQL guarantees unique (owner_id, record_id) pairs. Checking that
+  // stable names remain distinct avoids retaining every ID during the copy.
+  if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
+    throw new Error("Colliding legacy record owner");
+  for (const owner of owners) {
+    if (
+      owner.extensionId === "pstdio" &&
+      !owner.pending &&
+      !owner.assetTransfers &&
+      !owner.textFields &&
+      !owner.nativeFields &&
+      !owner.assets
+    )
+      continue;
+    if (["pstdio", "core", "pstdio.personal-history", "pstdio.automation-runs"].includes(owner.extensionId))
+      throw new Error("Legacy owner requires dedicated core conversion");
+  }
+};
+
 export const recordPlan = async (
   target: Target,
   source: LegacyRecordSource,
@@ -74,16 +95,7 @@ export const recordPlan = async (
       const mappings = Object.entries(kinds).flatMap(([kind, { upgrade }]) => (upgrade ? [{ kind, upgrade }] : []));
       return { ...o, installed: installed.has(ext), mappings, schema: recordKindDeclarations(ext, kinds) };
     });
-  // Legacy SQL guarantees unique (owner_id, record_id) pairs. Checking that
-  // stable names remain distinct avoids retaining every ID during the copy.
-  if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
-    throw new Error("Colliding legacy record owner");
-  for (const owner of owners) {
-    if (owner.extensionId === "pstdio" && !owner.live && !owner.tombstones && !owner.pending && !owner.assetTransfers)
-      continue;
-    if (["pstdio", "core", "pstdio.personal-history", "pstdio.automation-runs"].includes(owner.extensionId))
-      throw new Error("Legacy owner requires dedicated core conversion");
-  }
+  verifyOwners(owners);
   const relay = await cursors(input, projectId, owners);
   const metadata = await metadataRecords(source, projectId);
   const storageRoot = input.storageRoot ?? join(input.home, "storage");
@@ -92,7 +104,8 @@ export const recordPlan = async (
     declarations,
   );
   const signature = requestHash([
-    6,
+    7,
+    source.numberDigest ?? null,
     boards,
     boards.length ? (source.boardDigest ?? null) : null,
     storageRoot,
@@ -101,7 +114,21 @@ export const recordPlan = async (
     relay ?? null,
     metadata,
   ]);
-  return { source, projectId, storageRoot, device: input.deviceId, boards, owners, relay, signature, metadata };
+  const targets = owners.some((o) => o.extensionId === "pstdio" && (o.live || o.tombstones))
+    ? numberTargets(target.sqlite)
+    : undefined;
+  return {
+    targets,
+    source,
+    projectId,
+    storageRoot,
+    device: input.deviceId,
+    boards,
+    owners,
+    relay,
+    signature,
+    metadata,
+  };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 
@@ -163,6 +190,28 @@ const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof importRecord>>
   }
 };
 
+async function* convertedPages(
+  plan: RecordPlan,
+  owners: Map<number, RecordOwner>,
+  queue: ReturnType<typeof pendingIndex>,
+) {
+  const reserved = new Set(plan.boards.map((b) => b.fullKind));
+  const verifyAssets = legacyAssetVerifier(plan.storageRoot, plan.projectId);
+  for await (const page of plan.source.pages(plan.projectId, "extensions")) {
+    const puts = [];
+    for (const row of page) {
+      const owner = owners.get(row.ownerId)!;
+      await verifyAssets(owner.extensionId, row);
+      const record = await importRecord(owner, row, queue, !!plan.relay);
+      if (reserved.has(record.kind)) throw new Error("Legacy record uses the saved-view kind");
+      plan.targets?.index(owner, record);
+      puts.push({ record, deleted: record.vdeleted });
+    }
+    yield puts;
+  }
+  if (plan.targets) yield* numberPages(plan.source, plan.projectId, plan.targets);
+}
+
 export const stageRecords = async (store: Store, plan: RecordPlan, progress?: RecordProgress) => {
   const { projectId, relay } = plan;
   const owners = new Map(plan.owners.map((owner) => [owner.id, owner]));
@@ -172,22 +221,15 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const prefix = verifyRelayCursor(store, plan);
   stageMetadata(store, plan.metadata);
   await stageTransfers(store, plan);
-  const reserved = new Set(plan.boards.map((b) => b.fullKind));
-  const verifyAssets = legacyAssetVerifier(plan.storageRoot, projectId);
   let live = 0;
   let tombstones = 0;
-  for await (const page of plan.source.pages(projectId)) {
+  for await (const page of convertedPages(plan, owners, queue)) {
     const copying = live + tombstones >= prefix;
-    const puts = [];
-    for (const row of page) {
-      const owner = owners.get(row.ownerId)!;
-      await verifyAssets(owner.extensionId, row);
-      const record = await importRecord(owner, row, queue, !!relay);
-      if (reserved.has(record.kind)) throw new Error("Legacy record uses the saved-view kind");
-      if (record.vdeleted) tombstones++;
+    const puts = page.map(({ record, deleted }) => {
+      if (deleted) tombstones++;
       else live++;
-      puts.push(record);
-    }
+      return record;
+    });
     const copied = live + tombstones;
     if (!copying && copied > prefix) throw new Error("Incomplete staged records page");
     if (copying) store.commit({ puts, meta: { legacy: { ...store.meta().legacy, ...relay, rows: copied } } });

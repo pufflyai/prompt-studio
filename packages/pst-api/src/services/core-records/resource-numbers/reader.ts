@@ -6,6 +6,7 @@ import {
   allocationKey,
   numberId,
   numberIdentity,
+  numberRecordId,
   parseNumber,
   type ResourceNumberValue,
   shorthandAddress,
@@ -46,7 +47,9 @@ export const createNumberReader = (open: OpenNumberSpace) => {
   };
   const live = (handle: SpaceHandle, value: ResourceNumberValue | undefined) => {
     if (!value || value.removed) return undefined;
-    const item = handle.store.get(recordId(value.extensionId, value.resourceId));
+    // Released allocations could exist independently of a backing record.
+    if (value.legacyRecordId === null) return value;
+    const item = handle.store.get(recordId(value.extensionId, numberRecordId(value)));
     return item && !item.vdeleted && item.kind === `${value.extensionId}/${value.recordKind}` ? value : undefined;
   };
   const identity = async (input: NumberResource) => {
@@ -68,8 +71,8 @@ export const createNumberReader = (open: OpenNumberSpace) => {
       const handle = await ready(input);
       const value = stored(handle, input);
       if (!value) return undefined;
-      if (!live(handle, value)) throw new Error("resource_item_unavailable");
-      return { ownerId: value.extensionId, kind: value.recordKind, id: value.resourceId };
+      if (value.legacyRecordId === null || !live(handle, value)) throw new Error("resource_item_unavailable");
+      return { ownerId: value.extensionId, kind: value.recordKind, id: numberRecordId(value) };
     },
     async findByShorthand(input: Omit<NumberResource, "id"> & { shorthand: string }) {
       if (!/^[A-Z][A-Z0-9]{0,15}-[1-9]\d*$/.test(input.shorthand)) return [];
