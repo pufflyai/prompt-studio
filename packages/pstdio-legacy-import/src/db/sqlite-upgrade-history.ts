@@ -61,6 +61,23 @@ async function* pages<T>(tx: Transaction, query: string) {
   }
   await tx.exec("CLOSE archive_input");
 }
+const verifyScheduleCursor = (id: string, value: Json) => {
+  const key = id.startsWith('["cursor",') ? JSON.parse(id) : null;
+  const through = decodeProjectionValue(value);
+  if (
+    !Array.isArray(key) ||
+    key.length !== 2 ||
+    typeof key[1] !== "string" ||
+    !key[1] ||
+    typeof through !== "string" ||
+    !Number.isFinite(Date.parse(through)) ||
+    new Date(through).toISOString() !== through
+  )
+    throw new Error("Unrecognized legacy schedule record");
+  // The old poll time may be later than the last actual occurrence. Keep
+  // the claim and its status in schedule_cursors, not the last poll time.
+};
+
 async function* runs(tx: Transaction, totals: Totals) {
   const query = "SELECT project_id,status,row_to_json(r)::text AS line FROM public.automation_runs r ORDER BY id";
   for await (const row of pages<{ project_id: string; status: string; line: string }>(tx, query)) {
@@ -70,10 +87,12 @@ async function* runs(tx: Transaction, totals: Totals) {
     yield row.line;
   }
   const schedules = `SELECT o.project_id,r.record_id,r.value FROM public.records r JOIN public.owners o ON o.id=r.owner_id
-   WHERE o.extension_id='pstdio.automation-runs' AND r.record_id LIKE 'run:%' AND NOT r.deleted AND r.revision IS NOT NULL
+   WHERE o.extension_id='pstdio.automation-runs' AND NOT r.deleted
    ORDER BY o.project_id,r.record_id`;
-  for await (const row of pages<{ project_id: string; record_id: string; value: Json }>(tx, schedules))
-    yield occurrence(row, totals);
+  for await (const row of pages<{ project_id: string; record_id: string; value: Json }>(tx, schedules)) {
+    if (row.record_id.startsWith("run:")) yield occurrence(row, totals);
+    else verifyScheduleCursor(row.record_id, row.value);
+  }
 }
 async function* activity(tx: Transaction, totals: Totals) {
   for await (const row of pages<{ line: string }>(
@@ -156,6 +175,12 @@ const updateCursors = (db: Database, totals: Totals) => {
 };
 
 export const stageLegacyHistory = async (tx: Transaction, db: Database, backup: string) => {
+  const unsupported = await tx.query(`SELECT 1 FROM owners o WHERE o.extension_id='pstdio.automation-runs' AND (
+    o.joined OR EXISTS (SELECT 1 FROM operations op WHERE op.owner_id=o.id AND op.envelope IS NOT NULL AND op.settled_epoch IS NULL)
+    OR EXISTS (SELECT 1 FROM asset_transfers a WHERE a.owner_id=o.id)
+    OR EXISTS (SELECT 1 FROM records r WHERE r.owner_id=o.id AND (r.revision IS NULL OR r.asset IS NOT NULL
+      OR r.shared IS NOT NULL OR r.native_sources <> '{}'::jsonb))) LIMIT 1`);
+  if (unsupported.rows.length) throw new Error("Unsupported legacy schedule owner state");
   const totals: Totals = { activity: 0, runs: 0, occurrences: 0, latest: new Map(), interrupted: new Map() };
   const runsSha256 = await archive(backup, "automation-runs.jsonl", runs(tx, totals));
   const activitySha256 = await archive(backup, "activity-events.jsonl", activity(tx, totals));

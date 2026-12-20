@@ -68,7 +68,9 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
 };
 
 export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
-  owners: inventory.owners,
+  // stageLegacyHistory has already verified the device-local schedule claims,
+  // archive and latest cursors in this transaction. Never publish them to peers.
+  owners: inventory.owners.filter((o) => o.extensionId !== "pstdio.automation-runs"),
   transfers: (projectId: string) => legacyTransfers(tx, projectId),
   projectInfo: (projectId: string) => legacyProjectInfo(tx, files, projectId),
   versions: (projectId: string) => legacyVersions(tx, files, projectId),
@@ -97,7 +99,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
       `DECLARE legacy_rows NO SCROLL CURSOR FOR
       SELECT r.owner_id,r.record_id,r.deleted,r.value,r.asset,r.shared,r.native_sources,r.record_lifetime,r.meta,r.base
       FROM records r JOIN owners o ON r.owner_id=o.id
-      WHERE o.project_id=$1 ORDER BY r.owner_id,r.record_id`,
+      WHERE o.project_id=$1 AND o.extension_id<>'pstdio.automation-runs' ORDER BY r.owner_id,r.record_id`,
       [projectId],
     );
     for (;;) {
