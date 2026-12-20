@@ -171,13 +171,14 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     expect(liveReaders.has(slow)).toBe(false);
     expect((await app.deps.projectInfoService.read(project.id)).dataOwners).toContain(disabledId);
     expect((await runtime.status(project.id)).sources?.find(({ id }) => id === disabledId)?.pending).toBe(true);
+    // A subsequent sync can start between two status reads. Assert the snapshot that ended the wait.
     const until = Date.now() + 3000;
-    while (
-      !(await runtime.status(stalled.id)).sources?.find(({ id }) => id === lateOwner)?.downloaded &&
-      Date.now() < until
-    )
+    status = await runtime.status(stalled.id);
+    while (!status.sources?.find(({ id }) => id === lateOwner)?.downloaded && Date.now() < until) {
       await Bun.sleep(10);
-    expect((await runtime.status(stalled.id)).sources?.find(({ id }) => id === lateOwner)?.downloaded).toBe(true);
+      status = await runtime.status(stalled.id);
+    }
+    expect(status.sources?.find(({ id }) => id === lateOwner)?.downloaded).toBe(true);
     expect(lateStarts).toBe(1);
   } finally {
     releaseCatalog.resolve();
