@@ -40,7 +40,7 @@ export type { ModelBundle } from "./read-models/types";
 export type * from "./store/asset-metadata-types";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
 export { readNativeStoreReferences } from "./store/native-inventory";
-export { captureRecoverySnapshot } from "./store/recovery-snapshot";
+export { captureRecoverySnapshot, readRecoverySnapshot } from "./store/recovery-snapshot";
 export { references } from "./store/references";
 export { SqliteIndex } from "./store/sqlite-index";
 export { openStore, Store, type StoreOptions, type StorePlan, type StoreReadView } from "./store/store";

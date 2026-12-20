@@ -29,7 +29,10 @@ export const listRecoveryPointsHandler =
   async (c) => {
     const { id } = c.req.valid("param");
     if (!(await deps.projectService.get(id))) return c.json({ error: "Project not found" }, 404);
-    return c.json(await deps.extensionStorageService.recovery.list(id), 200);
+    const points =
+      deps.extensionApiMode.storage === "records" ? deps.recordsRecovery : deps.extensionStorageService.recovery;
+    if (!points) throw new Error("Missing Records recovery service");
+    return c.json(await points.list(id), 200);
   };
 
 export const restoreProjectRoute = createRoute({

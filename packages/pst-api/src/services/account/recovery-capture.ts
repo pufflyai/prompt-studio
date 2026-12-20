@@ -7,7 +7,7 @@ import { apiLogger } from "../../lib/logger";
  * rotating the points of projects that already have them, even offline.
  */
 export const startRecoveryCapture = (input: {
-  recovery: ExtensionsRouteDeps["extensionStorageService"]["recovery"];
+  recovery: Pick<ExtensionsRouteDeps["extensionStorageService"]["recovery"], "capture" | "projects">;
   /** Cloud projects that finished their first download. */
   projects: () => Promise<string[]>;
 }) => {

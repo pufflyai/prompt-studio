@@ -63,6 +63,7 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
       ...createAppRecordsBindings(state.manager),
       extensionFileService: state.extensionFiles(local.fileService, input.beforeFileWrite),
       scheduleCursors: state.local.schedules,
+      recordsRecovery: state.manager.recovery,
       environmentService: state.app.environmentDBService,
     };
     return { state, deviceId, domain, close };

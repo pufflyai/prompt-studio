@@ -118,8 +118,13 @@ export const createAppAccount = (
             if (event.table === "projects") void accountService.refresh();
           });
           let cloudProjects: string[] = [];
+          const points =
+            app.deps.extensionApiMode.storage === "records"
+              ? app.deps.recordsRecovery
+              : app.deps.extensionStorageService.recovery;
+          if (!points) throw new Error("Missing Records recovery service");
           const recovery = startRecoveryCapture({
-            recovery: app.deps.extensionStorageService.recovery,
+            recovery: points,
             // A first point waits for the first full download, so it never holds a partial project.
             projects: async () => {
               const ready: string[] = [];

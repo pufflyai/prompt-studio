@@ -27,6 +27,7 @@ import { createManagerReadModels } from "./model-manager-input";
 import { createManagerNativeEngines } from "./native-manager";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers } from "./project-observers";
+import { createProjectRecovery } from "./recovery";
 import { connectRecordsSpace, disconnectedOrderer } from "./relay";
 import { privateFile, segment, spaceFile } from "./space-file";
 import { createRecordSpaceRetirement } from "./space-retirement";
@@ -235,9 +236,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   const exists = (owner: RecordsOwner) =>
     spaces.has(ownerKey(owner)) ||
     existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space)));
+  const handles = { context: input, records, open: spaceFor, exists };
   const measure = createPreferenceUsage({ local: input.local, open: spaceFor, exists });
   return {
     records,
+    recovery: createProjectRecovery(handles),
     nativeEngine: createManagerNativeEngines({
       files: nativeFiles,
       open: spaceFor,
@@ -246,11 +249,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       serial,
     }),
     core: createCoreRecordServices({
-      context: input,
-      records,
-      open: spaceFor,
+      ...handles,
       peek: peekFor,
-      exists,
       serial,
       sourceAdmission,
       measure,

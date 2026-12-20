@@ -105,3 +105,20 @@ export const captureRecoverySnapshot = async (store: Store, directory: string, c
     release();
   }
 };
+
+export const liveOwners = (db: Database) =>
+  db
+    .query<{ owner: string }, []>("SELECT DISTINCT owner FROM items WHERE vdel=0")
+    .all()
+    .map((row) => row.owner);
+
+export const readRecoverySnapshot = (path: string) => {
+  const db = new Database(path, { readonly: true });
+  try {
+    const row = db.query<{ v: string }, []>("SELECT v FROM meta WHERE k='recovery.capture'").get();
+    if (!row) throw new Error("Missing recovery capture time");
+    return { capturedAt: row.v, owners: liveOwners(db) };
+  } finally {
+    db.close();
+  }
+};

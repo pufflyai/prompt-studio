@@ -8,6 +8,7 @@ import { assetMetadataPage, retainedAssetDrafts, retainedAssetStages } from "./a
 import { recoveredItem, recoveryIds, recoveryOwner } from "./local-recovery";
 import { acquireWriter } from "./lock";
 import { nativeMetadataInventoryPage, nativeMetadataPage } from "./native-metadata";
+import { liveOwners } from "./recovery-snapshot";
 import type { ReferenceTargetQuery } from "./ref-query";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
@@ -283,6 +284,8 @@ export class Store {
     if (this.failure) return Promise.reject(this.failure);
     return this.group?.promise ?? Promise.resolve();
   }
+
+  liveOwners = () => liveOwners(this.idx.db);
 
   checkpoint() {
     this.assertMutable();

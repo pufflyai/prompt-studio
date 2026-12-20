@@ -32,6 +32,7 @@ import type { createNativeDocumentService } from "../services/native-documents/d
 import type { createNotificationService } from "../services/notification-service";
 import type { createPersonalHistoryService } from "../services/personal-history/service";
 import type { createProjectService } from "../services/project-service";
+import type { createProjectRecovery } from "../services/records/recovery";
 import type { RecordsService } from "../services/records/types";
 import type { createSessionQueueService } from "../services/session-queue-service";
 import type { createSessionService } from "../services/session-service";
@@ -70,6 +71,7 @@ export interface ReadinessChecks {
 export interface RouteDeps {
   extensionApiMode: ExtensionApiMode;
   recordsService?: RecordsService;
+  recordsRecovery?: ReturnType<typeof createProjectRecovery>;
   resourceNumberRecords?: ReturnType<typeof createCoreResourceNumbers>;
   resourceSeenRecords?: ReturnType<typeof createCoreSeen>;
   resourceActivityStore?: (projectId: string) => ReturnType<typeof createCoreResourceActivity>;
