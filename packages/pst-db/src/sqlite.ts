@@ -9,7 +9,7 @@ export type {
   CorePreferences,
 } from "./app-services/core-preferences";
 export { createSqliteCredentialsAppService } from "./app-services/credentials";
-export { createSqliteEnvironmentAppService } from "./app-services/environment";
+export { bindSqliteUpgradeDevice, createSqliteEnvironmentAppService } from "./app-services/environment";
 export { createSqliteExtensionAutomationPreferencesAppService } from "./app-services/extension-automation-preferences";
 export { createSqliteExtensionFilesAppService } from "./app-services/extension-files";
 export { createExtensionInstancesDBService } from "./app-services/extension-instances";

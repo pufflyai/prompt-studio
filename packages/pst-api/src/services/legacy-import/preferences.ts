@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type LegacyPreference, type LegacyPreferenceSource, type LegacyRecordSource, stageSqliteCore } from "pst-db";
-import { createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pst-db/sqlite";
+import { bindSqliteUpgradeDevice, createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pst-db/sqlite";
 import { jsonSchema } from "pst-sync-contracts";
 import { emptyRecord, flatten, recordBytes, type Store, storageLimits } from "pstdio-records";
 import { z } from "zod";
@@ -269,6 +269,13 @@ const spaceTasks = (manifest: ReturnType<typeof rememberGroups>, histories: Hist
   return tasks;
 };
 
+const stageDevice = async (target: Target, legacy: LegacyRecordSource, input?: RecordInput) => {
+  if (!input) return [];
+  const plans = await privatePlans(legacy, input.deviceId, target.db, input.storageRoot ?? join(input.home, "storage"));
+  bindSqliteUpgradeDevice(target.db, input.deviceId);
+  return plans;
+};
+
 const stageSpaces = async (
   input: Input,
   progress?: Progress,
@@ -288,14 +295,7 @@ const stageSpaces = async (
       if (verification) await legacy.checkRelayCoverage();
       const groups = await source.groups();
       const { boards, skillCounts } = await includeProjects(groups, legacy, target, !!recordInput);
-      const histories = recordInput
-        ? await privatePlans(
-            legacy,
-            recordInput.deviceId,
-            target.db,
-            recordInput.storageRoot ?? join(input.home, "storage"),
-          )
-        : [];
+      const histories = await stageDevice(target, legacy, recordInput);
       const manifest = rememberGroups(target, groups, histories, input.privateOwner);
       const tasks = spaceTasks(manifest, histories);
       let projections = 0;
