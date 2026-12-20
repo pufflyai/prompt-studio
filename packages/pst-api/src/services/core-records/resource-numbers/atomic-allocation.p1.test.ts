@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { rename } from "node:fs/promises";
 import { BUCKETS, type OrderedBatch } from "pstdio-records";
 import { numbersFixture } from "./numbers.fixture";
 
@@ -203,6 +204,29 @@ test("an atomic import can allocate and replay a full linked group with a large 
     expect((await f.services.records.forOwner(f.owner).get(ids[0]!.id))?.value.body).toBe(body);
     expect(await service.allocateMany(input)).toEqual(ids);
     expect((await service.allocate(request("next"))).shorthand).toBe("TK-1001");
+  } finally {
+    await f.close();
+  }
+});
+
+test("resolving a board number does not open the backing collaborative document", async () => {
+  const f = await numbersFixture("a");
+  try {
+    const service = f.services.core.resourceNumbers;
+    const item = await service.allocate(request("title"));
+    const documents = `${f.path}.documents`;
+    const offline = `${documents}-offline`;
+    await rename(documents, offline);
+    try {
+      const lookup = { projectId: "p", extensionId: "example.tasks", kind: "ticket" };
+      expect(await service.identityMany({ ...lookup, ids: [item.id] })).toEqual([item]);
+      expect(await service.findByShorthand({ ...lookup, shorthand: item.shorthand })).toEqual([item]);
+      expect(await service.resourceItem({ ...lookup, id: item.id })).toMatchObject({ kind: "task", id: item.id });
+      await expect(f.services.records.forOwner(f.owner).get(item.id)).rejects.toThrow();
+    } finally {
+      await rename(offline, documents);
+    }
+    expect((await f.services.records.forOwner(f.owner).get(item.id))?.value.body).toBe("hello");
   } finally {
     await f.close();
   }
