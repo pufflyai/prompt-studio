@@ -1,8 +1,6 @@
 import { posix } from "node:path";
-import type { LegacyStorage } from "../../features/legacy-storage";
+import type { ArtifactStorage as Storage } from "./artifact-storage";
 import { createFileTree, within } from "./file-tree";
-
-type Storage = Awaited<ReturnType<LegacyStorage["open"]>>;
 
 /** Listings come from shared data even while an older source keeps private disk edits. */
 export const artifactTreeReader = (storage: Storage, prefix: string, roots: string[]) => {

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createAssetTransfersDBService,
   createDb,
@@ -28,6 +29,7 @@ export const artifactFilesFixture = async () => {
     bytes: createAssetBytesStorage(join(root, "bytes")),
   });
   const deps = {
+    extensionApiMode: legacyExtensionApi,
     accountService: createTestLocalAccount(),
     extensionStorageService: createExtensionStorageDBService(connection.db, storageObserver),
     assetTransferService: assets,

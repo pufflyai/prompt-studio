@@ -11,6 +11,8 @@ import { createFilesStorageService, createSessionLogStorage } from "pst-storage"
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
+import { createProjectWork } from "./services/project-work";
+import { createRecordProjectionStore } from "./services/record-storage/projections";
 import { createCoreModelDeclarations } from "./services/records/core-model-declarations";
 import { readPrivateRecordOwner } from "./services/records/private-owner";
 import { type RecordModelInputPort, recordModelError } from "./services/records/read-model-inputs";
@@ -31,8 +33,15 @@ export const createSqliteAppRecordsState = (input: {
   eventBus: EventBus;
   identity(): ReturnType<typeof createPersonalIdentity> | undefined;
   cleanup: LocalResourceCleanupHandlers;
+  projectWork?: ReturnType<typeof createProjectWork>;
 }) => {
   const local = createSqliteCoreServices(input.db);
+  const projectWork = input.projectWork ?? createProjectWork();
+  const recordProjections = createRecordProjectionStore({
+    metadata: local.projections,
+    storageRoot: input.storageRoot,
+    projectWork,
+  });
   const privateOwner = async () => {
     const identity = input.identity();
     return identity ? readPrivateRecordOwner(identity) : undefined;
@@ -95,8 +104,16 @@ export const createSqliteAppRecordsState = (input: {
       },
       projectCreated: manager.records.projectCreated,
       async projectDeleted(id) {
-        await manager.records.projectDeleted(id);
-        await filesStorage.removeProject(id);
+        // Startup can replay a committed deletion before the project service exists.
+        const held = projectWork.blocked(id);
+        if (!held) projectWork.freeze(id);
+        try {
+          await recordProjections.removeProject(id);
+          await manager.records.projectDeleted(id);
+          await filesStorage.removeProject(id);
+        } finally {
+          if (!held) projectWork.release(id);
+        }
       },
     },
     db: input.db,
@@ -111,7 +128,7 @@ export const createSqliteAppRecordsState = (input: {
     closeJob = completion.promise;
     void (async () => {
       const failures: unknown[] = [];
-      for (const stop of [() => app.close(), () => manager.records.close()]) {
+      for (const stop of [() => app.close(), recordProjections.close, () => manager.records.close()]) {
         try {
           await stop();
         } catch (error) {
@@ -148,5 +165,16 @@ export const createSqliteAppRecordsState = (input: {
     beforeWrite: Parameters<typeof createSqliteExtensionFileService>[3],
   ) => createSqliteExtensionFileService(app, input.storageRoot, files, beforeWrite);
   const sessionEvents = { appendSessionEvent: events.appendSessionEvent, lastSessionExit: events.lastSessionExit };
-  return { local, manager, app, sessionEvents, privateOwner, extensionBindings, extensionFiles, close };
+  return {
+    local,
+    manager,
+    projectWork,
+    recordProjections,
+    app,
+    sessionEvents,
+    privateOwner,
+    extensionBindings,
+    extensionFiles,
+    close,
+  };
 };

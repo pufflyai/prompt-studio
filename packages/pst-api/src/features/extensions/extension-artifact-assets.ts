@@ -37,6 +37,8 @@ type ArtifactMountDeps = Pick<
   | "extensionRuntimeCatalog"
   | "workspaceService"
   | "extensionStorageService"
+  | "recordProjections"
+  | "recordsService"
   | "assetTransferService"
   | "extensionService"
   | "accountService"

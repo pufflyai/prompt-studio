@@ -7,6 +7,7 @@ export type ExtensionRuntimeDeps = Pick<
   RouteDeps,
   | "extensionApiMode"
   | "recordsService"
+  | "recordProjections"
   | "resourceNumberRecords"
   | "resourceSeenRecords"
   | "resourceActivityStore"

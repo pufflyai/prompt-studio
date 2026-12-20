@@ -3,6 +3,7 @@ import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-cont
 import { type ExtensionRuntime, toSettingDefinitionRecord } from "pst-extensions";
 import { jsonSchema } from "pst-sync-contracts";
 import { requestHash } from "../../services/records/identity";
+import { artifactRecordKind } from "../../services/shared-files/artifact-storage";
 import type { ExtensionSettingsContext } from "./extension-settings-service";
 import { type EnabledExtensionSource, resolveEnabledSourceForRecord } from "./project-extension-runtime-snapshot";
 
@@ -40,6 +41,9 @@ export const ownRuntimeRecordStorage = (
         code: "model_source_changed",
       });
     const storage = structuredClone(extension.recordStorage);
+    if (Object.hasOwn(storage.kinds, artifactRecordKind))
+      throw new Error("This record kind is reserved for artifact files");
+    const mounted = runtime.artifactMounts.some((mount) => mount.extensionId === extension.id);
     const context = {
       extensionId: extension.id,
       extensionInstanceId: owner.instance.id,
@@ -59,7 +63,7 @@ export const ownRuntimeRecordStorage = (
       sourcePath: owner.installedSource.source_path,
       sourceRevision:
         owner.adoptedSource?.revisionId ?? owner.installedSource.loaded_revision ?? owner.installedSource.source_hash,
-      kinds: storage.kinds,
+      kinds: mounted ? { ...storage.kinds, [artifactRecordKind]: {} } : storage.kinds,
       bundles: storage.readModels ?? [],
       settingsContext: {
         ...context,

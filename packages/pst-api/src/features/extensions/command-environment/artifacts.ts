@@ -16,7 +16,10 @@ export const createArtifactsApi = (
     projectId: string;
     signal?: AbortSignal;
   },
-  deps: Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTransferService">,
+  deps: Pick<
+    ExtensionsRouteDeps,
+    "extensionStorageService" | "assetTransferService" | "recordProjections" | "recordsService" | "extensionApiMode"
+  >,
 ): CommandRunnerEnvironment["artifacts"] => {
   const resolveMount = (key: string) => {
     const mount = (input.artifactMounts ?? []).find(

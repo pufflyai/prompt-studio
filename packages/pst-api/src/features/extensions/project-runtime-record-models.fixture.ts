@@ -140,6 +140,8 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
   recordsState.extensionBindings.storage.attachCatalog(catalog);
   return {
     ...services,
+    recordProjections: recordsState.recordProjections,
+    storageRoot: join(home, "storage"),
     catalog,
     source,
     owner,

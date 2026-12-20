@@ -31,7 +31,16 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     const { storageRoot, eventBus, identity, cleanup, projectWork, workspaceHooks } = input;
     ensureStorageRoot(storageRoot);
     const { environmentId: deviceId } = await createSqliteEnvironmentAppService(db).get();
-    const state = createSqliteAppRecordsState({ db, home, storageRoot, deviceId, eventBus, identity, cleanup });
+    const state = createSqliteAppRecordsState({
+      db,
+      home,
+      storageRoot,
+      deviceId,
+      eventBus,
+      identity,
+      cleanup,
+      projectWork,
+    });
     stops.push(state.close);
     await state.app.recover();
     const { records } = state.manager;
@@ -41,7 +50,7 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
       dbs: state.app,
       storageRoot,
       eventBus,
-      projectWork,
+      projectWork: state.projectWork,
       workspaceHooks,
       syncService: createSqliteSyncService({ local: state.app.syncState, boards, personalState: input.personalState }),
     });
@@ -50,6 +59,7 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     const domain = {
       ...local,
       ...createAppRecordsBindings(state.manager),
+      recordProjections: state.recordProjections,
       assetTransferService: {
         ...createRecordAssetTransferService({ records, storageRoot, projectWork: local.projectService.work }),
         ...state.manager.extensionAssets,

@@ -76,6 +76,7 @@ export interface ReadinessChecks {
 export interface RouteDeps {
   extensionApiMode: ExtensionApiMode;
   recordsService?: RecordsService;
+  recordProjections?: ReturnType<typeof import("../services/record-storage/projections").createRecordProjectionStore>;
   recordsRecovery?: ReturnType<typeof createProjectRecovery>;
   resourceNumberRecords?: ReturnType<typeof createCoreResourceNumbers>;
   resourceSeenRecords?: ReturnType<typeof createCoreSeen>;

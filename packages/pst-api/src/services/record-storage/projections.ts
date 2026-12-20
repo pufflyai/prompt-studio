@@ -20,6 +20,22 @@ export {
 type Metadata = ReturnType<typeof createSqliteCoreServices>["projections"];
 type Row = NonNullable<ReturnType<Metadata["get"]>>;
 
+async function* projectionRows(
+  metadata: Metadata,
+  run: <T>(projectId: string, signal: AbortSignal | undefined, action: () => Promise<T>) => Promise<T>,
+  projectId: string,
+  pendingOnly: boolean,
+  signal?: AbortSignal,
+) {
+  let after: { projectId: string; itemId: string } | undefined;
+  while (true) {
+    const rows = await run(projectId, signal, async () => metadata.page({ projectId, after, limit: 100, pendingOnly }));
+    yield* rows;
+    if (rows.length < 100) return;
+    after = { projectId, itemId: rows.at(-1)!.item_id };
+  }
+}
+
 /** Checkpoint ordering only. The physical-file owner must guard writes by its observed identity/hash. */
 export const createRecordProjectionStore = (input: {
   metadata: Metadata;
@@ -110,6 +126,27 @@ export const createRecordProjectionStore = (input: {
         return row ? readRow(row, address) : undefined;
       });
     },
+    // A reconciled artifact has already been compared and installed by the physical file owner.
+    recordInstalled(inputAddress: RecordProjectionAddress, checkpoint: ProjectionCheckpoint, signal?: AbortSignal) {
+      const address = normalizeProjectionAddress(inputAddress);
+      const encoded = encodeProjectionCheckpoint(address, checkpoint);
+      return run(address.owner.projectId, signal, async (active) => {
+        const current = rowFor(address);
+        if (current) {
+          const saved = await readRow(current, address);
+          if (saved.pending || saved.baseline.generation !== checkpoint.generation)
+            throw new ProjectionRecoveryError("Cannot replace another projection lifetime");
+          if (saved.baseline.sha256 === encoded.sha256) return;
+        }
+        await files.write(address, encoded);
+        active.throwIfAborted();
+        await prune(address, put(address, encoded.sha256, null));
+      });
+    },
+    async *paths(projectId: string, root: string, signal?: AbortSignal) {
+      for await (const row of projectionRows(input.metadata, run, projectId, false, signal))
+        if (row.root === root) yield row.path;
+    },
     initialize(inputAddress: RecordProjectionAddress, initial: ProjectionCheckpoint, signal?: AbortSignal) {
       const address = normalizeProjectionAddress(inputAddress);
       const encoded = encodeProjectionCheckpoint(address, initial);
@@ -172,21 +209,13 @@ export const createRecordProjectionStore = (input: {
       });
     },
     async *pending(projectId: string, signal?: AbortSignal) {
-      let after: { projectId: string; itemId: string } | undefined;
-      while (true) {
-        const page = await run(projectId, signal, async () =>
-          input.metadata.page({ projectId, after, limit: 100, pendingOnly: true }),
-        );
-        for (const row of page) {
-          const checkpoint = await run(projectId, signal, async () => {
-            const current = input.metadata.get(projectId, row.item_id);
-            if (!current?.pending_sha256 || !current.baseline_sha256) return undefined;
-            return readRow(current, await files.address(projectId, row.item_id, current.baseline_sha256));
-          });
-          if (checkpoint) yield checkpoint;
-        }
-        if (page.length < 100) return;
-        after = { projectId, itemId: page.at(-1)!.item_id };
+      for await (const row of projectionRows(input.metadata, run, projectId, true, signal)) {
+        const checkpoint = await run(projectId, signal, async () => {
+          const current = input.metadata.get(projectId, row.item_id);
+          if (!current?.pending_sha256 || !current.baseline_sha256) return undefined;
+          return readRow(current, await files.address(projectId, row.item_id, current.baseline_sha256));
+        });
+        if (checkpoint) yield checkpoint;
       }
     },
     repairProject(projectId: string, signal?: AbortSignal) {

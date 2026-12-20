@@ -55,11 +55,20 @@ test("a project owns its Records file from creation until removal, including reu
     const other = files.writeFile("q", "f", Buffer.from("other"));
     const owner = { projectId: "p", ownerId: "example.notes" };
     await state.manager.records.registerKinds({ ...owner, kinds: { note: {} } });
+    const address = { owner, itemId: "file", root: home, path: "docs/one", textPath: "/node" };
+    await state.recordProjections.recordInstalled(address, {
+      generation: "first",
+      revision: "1",
+      state: null,
+      contentSha256: null,
+    });
+    expect(await state.recordProjections.read(address)).toBeDefined();
     const notes = state.manager.records.forOwner(owner);
     await notes.commit({ operationId: "one", edits: [{ id: "first", kind: "note", replace: { text: "old" } }] });
     expect(await state.projects.hardDelete("p")).toEqual({ extensionInstances: [] });
     expect(existsSync(directory)).toBe(false);
     expect(existsSync(bytes)).toBe(false);
+    expect(await state.recordProjections.read(address)).toBeUndefined();
     expect(await Bun.file(other).text()).toBe("other");
     expect(await state.projects.hardDelete("p")).toBeNull();
     await state.projects.create(input);
