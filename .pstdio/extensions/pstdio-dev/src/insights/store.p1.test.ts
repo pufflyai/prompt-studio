@@ -85,3 +85,18 @@ test("summaries page in descending session order and exclude the reviewer marker
     await close();
   }
 });
+
+test("classifying an invalidated verdict clears its earlier lesson", async () => {
+  const { storage, close } = createMemoryRecords({ kinds: insightKinds });
+  try {
+    const ctx = makeCommandContext({ storage, params: {} });
+    const invalidated = { ...analysis(7), needsReview: true, earlierLesson: "Prior feedback" };
+    await saveAnalyses(ctx, [invalidated]);
+    const verdict = { ...analysis(7), source: "agent" as const, lesson: "Corrected" };
+    await saveAnalyses(ctx, [verdict]);
+    const fresh = await readAnalysisRecords(ctx, ["7"]);
+    expect(fresh.get("7")?.analysis).toEqual(verdict);
+  } finally {
+    await close();
+  }
+});

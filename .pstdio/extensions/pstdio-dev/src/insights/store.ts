@@ -109,8 +109,10 @@ export const readAnalysisRecords = async (ctx: ExtensionContextBase, sessionIds:
     const records = await storage.records.getMany(batch.map((id) => recordKey(ctx, id)));
     records.forEach((record, index) => {
       const value = record?.value;
-      if (record?.kind === "analysis" && value?.kind === "analysis")
-        found.set(batch[index]!, { analysis: value as Analysis, revision: record.at });
+      if (record?.kind !== "analysis" || value?.kind !== "analysis") return;
+      const { hasEarlierLesson, ...analysis } = value;
+      if (hasEarlierLesson === false) delete analysis.earlierLesson;
+      found.set(batch[index]!, { analysis: analysis as Analysis, revision: record.at });
     });
   }
   return found;
@@ -122,6 +124,13 @@ export const readAnalyses = async (ctx: ExtensionContextBase, sessionIds: string
 export const readAnalysis = async (ctx: ExtensionContextBase, sessionId: string) =>
   (await readAnalyses(ctx, [sessionId])).get(sessionId);
 
+// Clearing a collaborative text field preserves its history. An empty earlier
+// lesson can still mean an agent reviewed the session, so retain presence separately.
+const analysisValue = (analysis: Analysis) => ({
+  ...analysis,
+  earlierLesson: analysis.earlierLesson ?? "",
+  hasEarlierLesson: analysis.earlierLesson !== undefined,
+});
 export const saveAnalyses = async (ctx: ExtensionContextBase, analyses: Analysis[]) => {
   const storage = ctx.storage;
   for (let start = 0; start < analyses.length; start += 25) {
@@ -131,7 +140,7 @@ export const saveAnalyses = async (ctx: ExtensionContextBase, analyses: Analysis
       edits: batch.map((analysis) => ({
         kind: "analysis",
         id: recordKey(ctx, analysis.sessionId),
-        replace: analysis,
+        replace: analysisValue(analysis),
       })),
     });
     if (outcome.state === "refused") throw new Error("Could not save session analyses.");
@@ -159,7 +168,7 @@ export const saveScannedAnalyses = async (
       observed: revision,
       conditional: true,
       localGuards: [{ id, at: revision ?? null }],
-      edits: [{ kind: "analysis", id, replace: analysis }],
+      edits: [{ kind: "analysis", id, replace: analysisValue(analysis) }],
     });
     if (outcome.state === "refused") continue;
     saved.push(analysis);
