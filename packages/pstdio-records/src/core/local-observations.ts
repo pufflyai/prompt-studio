@@ -41,6 +41,36 @@ export class LocalObservations {
     return [...hits.values()];
   }
 
+  guardConflicts(
+    guards: { id: string; at: string | null }[] = [],
+    input: {
+      owner: string;
+      qualify(id: string): string;
+      read(id: string): { kind: string; rev: number } | null;
+      observe(token: string): { base: number; local: unknown };
+    },
+  ) {
+    if (!Array.isArray(guards) || guards.length > 1000) throw new Error("Invalid local guards");
+    const conflicts = [];
+    for (const guard of guards) {
+      const id = input.qualify(guard.id);
+      const row = input.read(id);
+      if (guard.at === null) {
+        if (!row) continue;
+      } else {
+        const { base, local } = input.observe(guard.at);
+        if (
+          row?.kind.startsWith(`${input.owner}/`) &&
+          row.rev <= base &&
+          !this.conflicts(local, [{ id, kind: row.kind, del: true }]).length
+        )
+          continue;
+      }
+      conflicts.push({ id, path: "#exists" });
+    }
+    return conflicts;
+  }
+
   record(
     changes: Change[],
     before: Map<string, RecordState | undefined>,

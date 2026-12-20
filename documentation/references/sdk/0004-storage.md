@@ -10,6 +10,14 @@ and `commit({ operationId, edits })`. Each edit supplies its own `kind` and `id`
 For a conditional edit, pass the read's `at` as `observed` with `conditional: true`.
 Check for a refused outcome before publishing a change.
 
+When a local action depends on other records, pass `localGuards` on the commit.
+Each entry supplies the record's `id` and the `at` token from its read. Use `at: null`
+to require absence. Any change to a guarded record can refuse the whole operation.
+Unrelated writes leave the guard valid. Session submission accepts the same read
+token in `precondition.revision`. Read again after restart or observation expiry.
+These checks run on the admitting device. Concurrent remote changes still follow
+the ordinary sync rules.
+
 The offline upgrade preserves complete project addresses. Import these helpers
 from `@pstdio/sdk/data` when looking up existing records by key.
 

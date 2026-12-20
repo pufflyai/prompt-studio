@@ -19,7 +19,8 @@ import { createCoreSeen } from "../core-records/seen";
 import { createSettingModelInputs, type SettingModelInputOptions } from "../core-records/setting-model-inputs";
 import { createSettingSourceFactory } from "../core-records/setting-source";
 import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
-import { ownerKey, position, recordId } from "./identity";
+import { ownerKey } from "./identity";
+import { localGuardConflicts } from "./local-guards";
 import type { SpaceHandle } from "./service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
 
@@ -67,13 +68,15 @@ export const createCoreRecordServices = (input: {
   const checkSubmission: SubmissionCheck = (projectId, ownerId, guard) => {
     const owner = { projectId, ownerId };
     const space = input.peek(owner);
-    if (
-      !space ||
-      guard.revision !== position(`${ownerKey(owner)}:${ownerId}`, space.store.meta(), space.local.snapshot())
-    )
+    if (!space || !guard.revision) return false;
+    try {
+      return !localGuardConflicts(space, ownerId, `${ownerKey(owner)}:${ownerId}`, [
+        { id: guard.recordId, at: guard.revision },
+      ]).length;
+    } catch {
+      // Expired or foreign observations cannot authorize new work.
       return false;
-    const record = space.store.get(recordId(ownerId, guard.recordId));
-    return !!record && !record.vdeleted && record.kind.startsWith(`${ownerId}/`);
+    }
   };
   const links = createCoreResourceLinks({
     open: (projectId) => open({ projectId, ownerId: "core" }),

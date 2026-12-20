@@ -86,6 +86,8 @@ export type RecordOutcome =
 export interface RecordCommit {
   operationId: string;
   edits: RecordEdit[];
+  /** Local admission only. Require unchanged live records at their reads, or absence for null. */
+  localGuards?: { id: string; at: RecordPosition | null }[];
   conditional?: boolean;
   /** A read's at token supplies the base; otherwise the current position is used. */
   observed?: RecordPosition;
