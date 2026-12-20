@@ -36,6 +36,13 @@ export class DocumentFiles {
   private readonly memory?: Map<string, Uint8Array>;
   private sweep?: Dir;
   private writes = 0;
+  private captures = 0;
+  holdCollection() {
+    this.captures++;
+    return () => {
+      this.captures--;
+    };
+  }
   constructor(
     path: string,
     private readonly db: Database,
@@ -121,12 +128,16 @@ export class DocumentFiles {
   /** Reclaim rolled-back, replaced and evicted files only after COMMIT. Checkpoints also finish crash cleanup. */
   collect(all = false) {
     if (this.db.inTransaction) throw new Error("Cannot collect documents during a write");
-    if (!all && this.writes < 32) return;
+    if (this.captures || (!all && this.writes < 32)) return;
     this.writes = 0;
     if (this.memory) {
       for (const key of this.memory.keys()) if (!this.live(key)) this.memory.delete(key);
       return;
     }
+    this.sweepFiles(all);
+  }
+
+  private sweepFiles(all: boolean) {
     if (!existsSync(this.root)) return;
     this.checkRoot();
     if (all) this.close();
