@@ -1,4 +1,5 @@
 import { assetReferenceSchema } from "pstdio-api-contracts";
+import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { AssetReference, AssetTransfer } from "pstdio-api-contracts/extension-kernel";
 import { AssetIntegrityError, createAssetBytesStorage } from "pstdio-storage";
 import { AssetTransferError } from "../asset-transfer-errors";
@@ -15,7 +16,7 @@ export const createAssetState = (
   prepareFinish?: (asset: AssetReference, signal?: AbortSignal) => Promise<() => Promise<void>>,
 ) => {
   const { ownerId } = input.owner;
-  const bytes = createAssetBytesStorage(input.storageRoot);
+  const bytes = createAssetBytesStorage(input.storageRoot, historicalExtensionId);
   const owner = recordAssetByteOwner(input.owner);
   const receiptId = (id: string) => `asset:${ownerId}:${id}`;
   const metadata = async (id: string, cleanup = false) => {

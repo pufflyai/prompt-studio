@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { assetReferenceSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { RecordKindDeclaration } from "pstdio-api-contracts/extension-kernel";
 import type { LegacyRecordOwner, LegacyRecordRow } from "pstdio-db";
@@ -18,6 +19,7 @@ import {
 } from "pstdio-records";
 import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pstdio-sync/records";
 import { kindName, recordId } from "../records/identity";
+import { withAsset } from "./assets";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
@@ -64,9 +66,8 @@ const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
     return stamp(record);
   }
   const body = orderedBody(row.canonical);
-  if (body.asset || body.shared || Object.keys(body.nativeSources).length)
-    throw new Error("Unsupported legacy canonical channel");
-  record.val = object(body.value) ? body.value : { value: body.value };
+  if (body.shared || Object.keys(body.nativeSources).length) throw new Error("Unsupported legacy canonical channel");
+  record.val = withAsset(object(body.value) ? body.value : { value: body.value }, body.asset);
   for (const [key, graph] of Object.entries(row.canonical.texts ?? {})) {
     if (!key.startsWith("/value/") || graph.pending.length) throw new Error("Unresolved legacy text history");
     const path = key.slice("/value".length);
@@ -77,23 +78,36 @@ const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
   return stamp(record);
 };
 
-const applyFields = (change: Change, edit: OrderedOperation["edits"][number]) => {
-  for (const field of edit.changes) {
-    const [channel, ...keys] = field.path;
-    if (channel !== "value") {
-      if ("set" in field && field.set === null && (channel === "asset" || channel === "shared")) continue;
-      throw new Error("Unsupported pending record channel");
-    }
-    if (!keys.length) {
-      if (!("set" in field)) throw new Error("Cannot unset a legacy record root");
-      change.set = flatten(object(field.set) ? field.set : { value: field.set });
-    } else if ("remove" in field) {
-      change.unset ??= [];
-      change.unset.push(joinPath(...keys));
-    } else {
-      change.set ??= {};
-      change.set[joinPath(...keys)] = field.set;
-    }
+const applyAsset = (change: Change, asset: Json) => {
+  if (asset === null) {
+    change.unset ??= [];
+    change.unset.push("/$asset");
+  } else {
+    change.set ??= {};
+    change.set["/$asset"] = assetReferenceSchema.parse(asset);
+  }
+};
+
+const applyField = (change: Change, field: OrderedOperation["edits"][number]["changes"][number]) => {
+  const [channel, ...keys] = field.path;
+  if (channel === "asset" && !keys.length) {
+    applyAsset(change, "remove" in field ? null : field.set);
+    return;
+  }
+  if (keys[0] === "$asset") throw new Error("Legacy edit collides with reserved asset address");
+  if (channel !== "value") {
+    if ("set" in field && field.set === null && channel === "shared") return;
+    throw new Error("Unsupported pending record channel");
+  }
+  if (!keys.length) {
+    if (!("set" in field)) throw new Error("Cannot unset a legacy record root");
+    change.set = { ...change.set, ...flatten(withAsset(object(field.set) ? field.set : { value: field.set }, null)) };
+  } else if ("remove" in field) {
+    change.unset ??= [];
+    change.unset.push(joinPath(...keys));
+  } else {
+    change.set ??= {};
+    change.set[joinPath(...keys)] = field.set;
   }
 };
 // Only the self-contained state enters the new wire format. Keep the original
@@ -102,7 +116,7 @@ const sources = new WeakMap<Change, OrderedTextChange[]>();
 const pendingChange = (owner: RecordOwner, edit: OrderedOperation["edits"][number]) => {
   const change: Change = address(owner, edit.recordId);
   if (edit.deleted) return { ...change, del: true as const };
-  applyFields(change, edit);
+  for (const field of edit.changes) applyField(change, field);
   if (edit.texts?.length) sources.set(change, edit.texts);
   for (const text of edit.texts ?? []) {
     const [channel, ...keys] = text.path;
@@ -165,7 +179,7 @@ export const importRecord = async (
   queue.delete(id);
   if (pending.length) await completeTexts(id, row, base, pending);
   const record = visible(id, kind, base, pending);
-  const expected = object(row.value) ? row.value : { value: row.value };
+  const expected = row.deleted ? {} : withAsset(object(row.value) ? row.value : { value: row.value }, row.asset);
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))
     throw new Error("Legacy visible record verification failed");
   checkLimits([record]);

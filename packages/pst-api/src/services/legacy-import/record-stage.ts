@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId, extensionTransportName } from "pstdio-api-contracts/extension-host";
 import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
@@ -8,6 +9,7 @@ import { serviceAddress } from "pstdio-sync/relay";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
+import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 import { migrationRecords, stageVersions } from "./versions";
 
@@ -15,6 +17,7 @@ type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
 export type RecordInput = {
   home: string;
+  storageRoot?: string;
   deviceId: string;
   projects: Project[];
   declarations?: readonly { projectId: string; extensionId: string; kinds: RecordKindDeclarations }[];
@@ -74,8 +77,9 @@ export const recordPlan = async (target: Target, source: LegacyRecordSource, inp
   }
   const relay = await cursors(input, projectId, owners);
   const versions = await migrationRecords(source, projectId);
-  const signature = requestHash([3, input.deviceId, owners, relay ?? null, versions]);
-  return { source, projectId, device: input.deviceId, owners, relay, signature, versions };
+  const storageRoot = input.storageRoot ?? join(input.home, "storage");
+  const signature = requestHash([4, storageRoot, input.deviceId, owners, relay ?? null, versions]);
+  return { source, projectId, storageRoot, device: input.deviceId, owners, relay, signature, versions };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 
@@ -137,13 +141,17 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const queue = pendingIndex(saves);
   const prefix = verifyRelayCursor(store, plan);
   stageVersions(store, plan.versions);
+  await stageTransfers(store, plan);
+  const verifyAssets = legacyAssetVerifier(plan.storageRoot, projectId);
   let live = 0;
   let tombstones = 0;
   for await (const page of plan.source.pages(projectId)) {
     const copying = live + tombstones >= prefix;
     const puts = [];
     for (const row of page) {
-      const record = await importRecord(owners.get(row.ownerId)!, row, queue, !!relay);
+      const owner = owners.get(row.ownerId)!;
+      await verifyAssets(owner.extensionId, row);
+      const record = await importRecord(owner, row, queue, !!relay);
       if (record.vdeleted) tombstones++;
       else live++;
       puts.push(record);

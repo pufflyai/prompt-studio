@@ -76,7 +76,9 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   const rows = legacy?.rows ?? 0;
   const pending = legacy?.pending ?? 0;
   const versions = legacy?.versions ?? 0;
-  if (!plan && (rows || pending || versions || legacy?.owners))
+  const transfers = store.stagedAssetKeys();
+  if (transfers.length !== (legacy?.transfers ?? 0)) throw new Error("Invalid staged transfer checkpoint");
+  if (!plan && (rows || pending || versions || transfers.length || legacy?.owners))
     throw new Error("Cannot replace staged records with a preference-only import");
   if (legacy?.state) throw new Error("Cannot restage a converted space");
   if (
@@ -100,6 +102,7 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   // Only reset a file that belongs entirely to this offline import unit.
   if (legacy && legacy.signature !== signature) {
     store.reset({
+      stagedRemove: transfers,
       pendingReplace: [],
       meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied: 0 } },
     });

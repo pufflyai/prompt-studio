@@ -17,6 +17,7 @@ import {
 } from "../services/extension-storage/retained-records";
 import type { documents } from "./schemas/documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
+import { legacyTransfers } from "./sqlite-upgrade-transfers";
 import { legacyVersions } from "./sqlite-upgrade-versions";
 
 type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
@@ -28,7 +29,7 @@ interface Envelope {
   envelope: Uint8Array;
 }
 type Files = ReturnType<typeof documentFilesFor>;
-type Row = CanonicalRecordRow & { owner_id: number };
+type Row = CanonicalRecordRow & { owner_id: number; asset: CanonicalRecordRow["value"] };
 const retained = async (tx: Transaction, files: Files, projectId: string, row: Row) => {
   const reader = createRetainedReader<RetainedRecord>("tombstones", async <V>(key: string) => {
     const {
@@ -54,7 +55,7 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
     if (canonical.recordId !== row.record_id) throw new Error("Legacy canonical identity mismatch");
     await verifyOrderedRecord(canonical);
   }
-  if (row.asset || row.shared || Object.keys(row.native_sources as object).length)
+  if (row.shared || Object.keys(row.native_sources as object).length)
     throw new Error("Legacy record requires additional channel conversion");
   return {
     ownerId: row.owner_id,
@@ -62,11 +63,13 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
     canonical,
     deleted: row.deleted,
     value: decodeProjectionValue(row.value),
+    asset: decodeProjectionValue(row.asset),
   };
 };
 
 export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
   owners: inventory.owners,
+  transfers: (projectId: string) => legacyTransfers(tx, projectId),
   versions: (projectId: string) => legacyVersions(tx, files, projectId),
   async *operations(projectId: string) {
     await tx.query(

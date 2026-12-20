@@ -1,4 +1,5 @@
 import { assetReferenceSchema } from "pstdio-api-contracts";
+import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { AssetByteDomain } from "pstdio-records";
 import type { RecordsAssetReferences } from "pstdio-records-sync";
 import { createAssetBytesStorage } from "pstdio-storage";
@@ -23,7 +24,7 @@ export const createRawRecordAssetStore = (
   references: RecordsAssetReferences,
   lifetime?: AbortSignal,
 ) => {
-  const bytes = createAssetBytesStorage(input.storageRoot);
+  const bytes = createAssetBytesStorage(input.storageRoot, historicalExtensionId);
   const combined = (request?: AbortSignal) => {
     const signals = [input.owner.signal, lifetime, request].filter((signal): signal is AbortSignal => !!signal);
     return signals.length ? AbortSignal.any(signals) : undefined;
@@ -136,7 +137,7 @@ type CleanupInput = { storageRoot: string; owner: RecordsOwner; signal?: AbortSi
 /** Manager-only, after provider/operation/stream drain. Never selects an original version. */
 export const removeRecordCipherCache = async (input: CleanupInput & { assets: Asset[] }) => {
   assertOwner(input.owner.ownerId);
-  const bytes = createAssetBytesStorage(input.storageRoot);
+  const bytes = createAssetBytesStorage(input.storageRoot, historicalExtensionId);
   for (const asset of input.assets.map((value) => assetReferenceSchema.parse(value))) {
     input.signal?.throwIfAborted();
     try {
@@ -152,7 +153,7 @@ export const removeRecordRawTransfers = async (
   input: CleanupInput & { transfers: { operationId: string; domain: AssetByteDomain }[] },
 ) => {
   assertOwner(input.owner.ownerId);
-  const bytes = createAssetBytesStorage(input.storageRoot);
+  const bytes = createAssetBytesStorage(input.storageRoot, historicalExtensionId);
   for (const { operationId, domain } of input.transfers) {
     if (!operationId || (domain !== "original" && domain !== "cipher"))
       throw new Error("Invalid raw transfer identity");

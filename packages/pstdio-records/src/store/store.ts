@@ -112,6 +112,12 @@ export class Store {
   nativeRetainedPending = (id: string) => this.idx.nativeRetainedPending(id);
   outcome = (save: string) => this.idx.outcome(save);
   hasPending = (id: string) => this.idx.hasPending(id);
+  stagedAssetKeys = () =>
+    this.idx.db
+      .query<{ owner: string; operation: string }, []>(
+        "SELECT owner,operation FROM staged WHERE json_type(expected,'$.assets')='array' AND json_type(expected,'$.internal') IS NULL ORDER BY owner,operation",
+      )
+      .all();
   staged = (owner: string, operation: string) => this.idx.staged(owner, operation);
   nativeMetadataPage = (type: NativeMetadataType, lookup: string, after?: string) =>
     nativeMetadataPage(this.idx.db, type, lookup, after);
