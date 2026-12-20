@@ -1,6 +1,62 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
 
+const quotaReports = (now: number) => [
+  {
+    id: "harness-codex",
+    label: "Codex",
+    short: "Codex",
+    status: "available",
+    checkedAt: new Date(now).toISOString(),
+    limits: [
+      {
+        id: "five_hour",
+        label: "5-hour window",
+        remainingPercent: 18,
+        windowMinutes: 300,
+        resetsAt: new Date(now + 66 * 60_000).toISOString(),
+      },
+      {
+        id: "code_review",
+        label: "Code review · 1-hour window",
+        remainingPercent: 75,
+        windowMinutes: 60,
+        resetsAt: new Date(now + 30 * 60_000).toISOString(),
+      },
+    ],
+  },
+  {
+    id: "harness-claude-code",
+    label: "Claude Code",
+    short: "Claude",
+    status: "available",
+    checkedAt: new Date(now).toISOString(),
+    limits: [
+      {
+        id: "five_hour",
+        label: "5-hour window",
+        remainingPercent: 26,
+        windowMinutes: 300,
+        resetsAt: new Date(now + 240 * 60_000).toISOString(),
+      },
+      {
+        id: "model_scoped_1",
+        label: "Model one",
+        remainingPercent: 13,
+        windowMinutes: 300,
+        resetsAt: new Date(now + 240 * 60_000).toISOString(),
+      },
+      {
+        id: "model_scoped_2",
+        label: "Model two",
+        remainingPercent: 91,
+        windowMinutes: 300,
+        resetsAt: new Date(now + 270 * 60_000).toISOString(),
+      },
+    ],
+  },
+];
+
 test("all harness readings stay reachable in one scrolling viewport through collapse and refresh", async ({
   page,
   request,
@@ -8,48 +64,7 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Agent quotas" }) });
   expect(response.ok()).toBe(true);
   const project = await response.json();
-  const now = Date.now();
-  const providers = [
-    {
-      id: "harness-codex",
-      label: "Codex",
-      short: "Codex",
-      status: "available",
-      checkedAt: new Date(now).toISOString(),
-      limits: [
-        {
-          id: "five_hour",
-          label: "5-hour window",
-          remainingPercent: 18,
-          windowMinutes: 300,
-          resetsAt: new Date(now + 66 * 60_000).toISOString(),
-        },
-        {
-          id: "code_review",
-          label: "Code review · 1-hour window",
-          remainingPercent: 75,
-          windowMinutes: 60,
-          resetsAt: new Date(now + 30 * 60_000).toISOString(),
-        },
-      ],
-    },
-    {
-      id: "harness-claude-code",
-      label: "Claude Code",
-      short: "Claude",
-      status: "available",
-      checkedAt: new Date(now).toISOString(),
-      limits: [
-        {
-          id: "five_hour",
-          label: "5-hour window",
-          remainingPercent: 26,
-          windowMinutes: 300,
-          resetsAt: new Date(now + 240 * 60_000).toISOString(),
-        },
-      ],
-    },
-  ];
+  const providers = quotaReports(Date.now());
   await page.route("**/extensions/commands/pstdio.agent-quotas.command.quotas/execute", (route) =>
     route.fulfill({ json: { outcome: { ok: true, value: providers.toReversed() } } }),
   );
@@ -70,19 +85,19 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   const codexChart = frame.getByLabel(/Codex 5-hour window quota history/);
   const claudeChart = frame.getByLabel(/Claude Code 5-hour window quota history/);
   await expect(popover).toBeHidden();
-  await expect(frame.getByRole("progressbar", { includeHidden: true })).toHaveCount(3);
+  await expect(frame.getByRole("progressbar", { includeHidden: true })).toHaveCount(5);
   await trigger.click();
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(frame.getByText("At risk", { exact: true })).toHaveCount(0);
   await expect(codex.getByText("On track for 105% usage")).toBeVisible();
   await expect(claude.getByText("On track for 370% usage")).toBeVisible();
-  await expect(frame.getByText(/On track for/)).toHaveCount(2);
+  await expect(frame.getByText(/On track for/)).toHaveCount(3);
   await expect(reading).toHaveAttribute("aria-valuetext", /105% projected use/);
   const reviewLimit = codex.getByRole("progressbar", { name: "Code review · 1-hour window" });
   await expect(reviewLimit).toHaveAttribute("aria-valuetext", /50% projected use/);
   await expect(frame.getByRole("listitem").first()).toHaveAccessibleName("Codex");
-  const otherReading = claude.getByRole("progressbar");
+  const otherReading = claude.getByRole("progressbar", { name: "5-hour window" });
   await expect(otherReading).toHaveAttribute("aria-valuenow", "26");
   const expand = frame.getByRole("button", { name: "Show quota dashboard" });
   const collapse = frame.getByRole("button", { name: "Show compact quotas" });
@@ -115,12 +130,20 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(codexChart.getByText("105% projected use")).toBeVisible();
   await expect(codex.getByText(/^Limit at/)).toBeVisible();
   await expect(frame.getByText("Forecast", { exact: true })).toHaveCount(0);
+  const steep = claude.getByLabel(/Model one quota history/);
+  await expect
+    .poll(async () => {
+      const marker = await steep.locator("circle[stroke]").boundingBox();
+      const remaining = await steep.getByText("13% left").boundingBox();
+      return !!marker && !!remaining && remaining.x + remaining.width <= marker.x;
+    })
+    .toBe(true);
   await page.setViewportSize({ width: 320, height: 640 });
   await expect.poll(separateRows).toBe(true);
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codex.getByText(/^Resets in/).first()).toBeVisible();
   await expect(codex.getByLabel(/quota history/)).toHaveCount(2);
-  await expect(claude.getByLabel(/quota history/)).toHaveCount(1);
+  await expect(claude.getByLabel(/quota history/)).toHaveCount(3);
   const reviewChart = codex.getByLabel(/Code review · 1-hour window quota history/);
   await expect(reviewChart.locator("circle")).toHaveCount(2);
   const title = codex.getByText("Code review · 1-hour window", { exact: true });
@@ -132,6 +155,14 @@ test("all harness readings stay reachable in one scrolling viewport through coll
       const name = await title.boundingBox();
       const forecast = await projection.boundingBox();
       return !!name && !!forecast && (name.y + name.height <= forecast.y || name.x + name.width <= forecast.x);
+    })
+    .toBe(true);
+  const early = claude.getByLabel(/Model two quota history/);
+  await expect
+    .poll(async () => {
+      const earlyLabel = await early.getByText("91% left").boundingBox();
+      const earlyPoint = await early.locator("circle").first().boundingBox();
+      return !!earlyLabel && !!earlyPoint && earlyLabel.x > earlyPoint.x && earlyLabel.y >= earlyPoint.y;
     })
     .toBe(true);
   await claudeChart.scrollIntoViewIfNeeded();

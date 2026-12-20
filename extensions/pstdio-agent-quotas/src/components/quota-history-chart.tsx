@@ -25,6 +25,32 @@ interface QuotaHistoryChartProps {
   end: number;
 }
 
+// Reserve room for the axes before placing the balance relative to the plotted line.
+const balancePosition = (plot: {
+  width: number;
+  height: number;
+  labelWidth: number;
+  elapsed: number;
+  used: number;
+  maxUsed: number;
+  projected?: number;
+  crossingFraction?: number;
+}) => {
+  const { width, height, labelWidth, elapsed, used, maxUsed, projected, crossingFraction } = plot;
+  if (elapsed * width >= labelWidth) return { used, anchor: "end", dx: 0, offset: -15 } as const;
+
+  // Early readings need the space on the right. Near zero, lift the label
+  // above the forecast segment. Otherwise place it below and clear of the ring.
+  const room = (used * height) / maxUsed;
+  if (projected === undefined || room < 10) {
+    const rise = ((projected ?? 0) * labelWidth) / width;
+    return { used: used + rise, anchor: "start", dx: 0, offset: -15 } as const;
+  }
+  const ringX = (crossingFraction ?? Infinity) * width;
+  const nearRing = ringX < labelWidth + 12 && ((100 - used) * height) / maxUsed < 14;
+  return { used, anchor: "start", dx: nearRing ? ringX + 12 : 10, offset: Math.min(16, room - 7) } as const;
+};
+
 export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
   const { provider, label, leftLabel, resetLabel, history, forecast, crossing, start, end } = props;
   const current = history.at(-1)!;
@@ -50,70 +76,86 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     crossing === undefined ? undefined : t("chart.crossing", "Limit at {{time}}", { time: tick(crossing) });
   // Stagger close labels above the line so a steep last observation cannot cross the balance.
   const close = endpoint && projected - current.used < maxUsed * 0.18;
-  // Early in the period there is no room to the left. Keep the balance
-  // below a rising forecast and its crossing ring, clear of the horizontal axis.
-  const early = current.time - start < (end - start) / 3;
-  const beside = early && (crossing !== undefined || current.used >= maxUsed * 0.1);
-  const labels = [
-    {
-      ...current,
-      label: leftLabel,
-      anchor: early ? "start" : "end",
-      dx: beside ? 10 : 0,
-      offset: beside ? 4 : -15,
-      fill: actualColor,
-    },
-    {
-      time: end,
-      used: projected,
-      label: projectedLabel,
-      anchor: "end",
-      dx: 0,
-      offset: close ? -34 : -15,
-      fill: forecastColor,
-    },
-  ] as const;
+  const top = close && projected > maxUsed * 0.85 ? 44 : 26;
   const definition = defineChart(
-    {
-      margin: { top: close && projected > maxUsed * 0.85 ? 44 : 26, right: 12 },
-      clip: false,
-      marks: [
-        decorative(ruleY([100], { stroke: ceilingColor, strokeDasharray: "5 4" })),
-        lineY(history, { x: "time", y: "used", color: () => usage }),
-        lineY(forecast, { x: "time", y: "used", color: () => projection }),
-        dot(crossing === undefined ? [] : [{ time: crossing, used: 100 }], {
-          x: "time",
-          y: "used",
-          color: () => ceiling,
-          r: 6,
-          stroke: ceilingColor,
-          strokeWidth: 2,
-          fill: chartColor("bg"),
-        }),
-        dot([current], { x: "time", y: "used", color: () => usage, r: 4 }),
-        dot(endpoint ? [endpoint] : [], { x: "time", y: "used", color: () => projection, r: 4 }),
-        decorative(
-          text(labels, {
+    ({ width, height }) => {
+      const plotHeight = Math.max(1, height - top - 32);
+      const aboveLine = (used: number, offset: number) => {
+        const distance = ((100 - used) * plotHeight) / maxUsed;
+        return Math.abs(distance + offset) < 11 ? -distance - 11 : offset;
+      };
+      const position = balancePosition({
+        width: Math.max(1, width - 70),
+        height: plotHeight,
+        labelWidth: leftLabel.length * 7,
+        elapsed: (current.time - start) / (end - start),
+        used: current.used,
+        maxUsed,
+        projected: endpoint?.used,
+        crossingFraction: crossing === undefined ? undefined : (crossing - current.time) / (end - start),
+      });
+      const balanceOffset = aboveLine(position.used, position.offset);
+      const separation = ((projected - position.used) * plotHeight) / maxUsed;
+      const projectedOffset = Math.min(-15, balanceOffset + separation - 19);
+      const labels = [
+        {
+          time: current.time,
+          ...position,
+          offset: balanceOffset,
+          label: leftLabel,
+          fill: actualColor,
+        },
+        {
+          time: end,
+          used: projected,
+          label: projectedLabel,
+          anchor: "end",
+          dx: 0,
+          offset: aboveLine(projected, projectedOffset),
+          fill: forecastColor,
+        },
+      ] as const;
+      return {
+        margin: { top, right: 12 },
+        clip: false,
+        marks: [
+          decorative(ruleY([100], { stroke: ceilingColor, strokeDasharray: "5 4" })),
+          lineY(history, { x: "time", y: "used", color: () => usage }),
+          lineY(forecast, { x: "time", y: "used", color: () => projection }),
+          dot(crossing === undefined ? [] : [{ time: crossing, used: 100 }], {
             x: "time",
             y: "used",
-            text: "label",
-            dx: (annotation) => annotation.dx,
-            dy: (annotation) => annotation.offset,
-            anchor: (annotation) => annotation.anchor,
-            fill: (annotation) => annotation.fill,
-            fontWeight: 600,
+            color: () => ceiling,
+            r: 6,
+            stroke: ceilingColor,
+            strokeWidth: 2,
+            fill: chartColor("bg"),
           }),
-        ),
-      ],
-      scales: {
-        x: { scale: scaleLinear().domain([start, end]), axis: { ticks: { format: tick } } },
-        y: {
-          scale: scaleLinear().domain([0, maxUsed]),
-          grid: true,
-          axis: { ticks: { format: (value: number) => `${Math.round(value)}%` } },
+          dot([current], { x: "time", y: "used", color: () => usage, r: 4 }),
+          dot(endpoint ? [endpoint] : [], { x: "time", y: "used", color: () => projection, r: 4 }),
+          decorative(
+            text(labels, {
+              x: "time",
+              y: "used",
+              text: "label",
+              dx: (annotation) => annotation.dx,
+              dy: (annotation) => annotation.offset,
+              anchor: (annotation) => annotation.anchor,
+              fill: (annotation) => annotation.fill,
+              fontWeight: 600,
+            }),
+          ),
+        ],
+        scales: {
+          x: { scale: scaleLinear().domain([start, end]), axis: { ticks: { format: tick } } },
+          y: {
+            scale: scaleLinear().domain([0, maxUsed]),
+            grid: true,
+            axis: { ticks: { format: (value: number) => `${Math.round(value)}%` } },
+          },
         },
-      },
-      color: { domain: [usage, projection, ceiling], range: [actualColor, forecastColor, ceilingColor] },
+        color: { domain: [usage, projection, ceiling], range: [actualColor, forecastColor, ceilingColor] },
+      };
     },
     { keyboard: true, focus: focusGroupX, tooltip: { use: tooltip } },
   );
