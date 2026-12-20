@@ -10,11 +10,18 @@ import type { EventBus } from "../features/sync/event-bus";
 import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 
+type LegacyData = ReturnType<typeof createExtensionUserDataDBService>;
+type Removed = Awaited<ReturnType<LegacyData["deleteForInstance"]>>;
+export type ExtensionUserDataService = {
+  hasUserData: LegacyData["hasUserData"];
+  deleteForInstance(id: string): Promise<Omit<Removed, "files"> & { files: { id: string }[] }>;
+};
+
 type UninstallProjectExtensionDeps = {
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   removeWithCredentials?: (projectId: string, extensionId: string, remove: () => Promise<void>) => Promise<void>;
-  extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+  extensionUserDataService: ExtensionUserDataService;
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;
   eventBus?: EventBus;
   assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;

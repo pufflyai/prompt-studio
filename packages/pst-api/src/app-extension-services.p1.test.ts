@@ -73,8 +73,6 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
         status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),
       },
       dependencies: { ...productionAppDependencies, connectionSecretStore: createMemoryConnectionSecretStore() },
-      extensionUserDataService: { hasUserData: unavailable, deleteForInstance: unavailable },
-      recovery: { exclusive: unavailable },
       provisionWorkspacesUsingSource: async () => {},
       getProjectExtensionDeps: unavailable,
       getTargetDeps: unavailable,
@@ -93,6 +91,7 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       await notes.commit({ operationId: "create", edits: [{ id: "one", kind: "note", replace: { body: "ready" } }] });
       expect((await notes.get("one"))?.value.body).toBe("ready");
       const active = state.app.extensionOwners.resolveActive("p", "example.notes")!;
+      expect(await state.extensionBindings.extensionUserDataService.hasUserData(active.extensionInstanceId)).toBe(true);
       const files = domain.extensionFileService;
       const api = createExtensionBlobsApi(
         { extensionFileService: files },
@@ -126,6 +125,44 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       await api.delete(put.id);
       expect(await api.get(put.id)).toBeUndefined();
       expect(await state.app.filesDBService.get(put.id)).toBeNull();
+      const last = await api.put({ name: "kept.bin", data: Buffer.from("keep"), mimeType: "application/octet-stream" });
+      const assets = state.manager.records.forAssets(owner);
+      const asset = await assets.stage({
+        operationId: "original-asset",
+        source: new Blob(["contents"], { type: "text/plain" }),
+      });
+      await notes.commit({
+        operationId: "asset",
+        edits: [{ id: "attachment", kind: "note", replace: { file: { $asset: asset }, body: "file" } }],
+      });
+      const removal = { instanceId: active.extensionInstanceId, projectId: "p" };
+      expect(await services.extensionService.uninstallProjectExtension(removal)).toMatchObject({ retainedData: true });
+      expect((await state.app.extensionInstancesDBService.get(removal.instanceId))?.enabled).toBe(false);
+      expect((await notes.get("one"))?.value.body).toBe("ready");
+      expect(await state.app.filesDBService.get(last.id)).not.toBeNull();
+      expect(
+        await services.extensionService.uninstallProjectExtension({ ...removal, deleteUserData: true }),
+      ).toMatchObject({ retainedData: false });
+      expect(await state.app.extensionInstancesDBService.get(removal.instanceId)).toBeNull();
+      expect(await state.app.filesDBService.get(last.id)).toBeNull();
+      expect(await notes.get("one")).toBeUndefined();
+      expect(await assets.getTransfer("original-asset")).toBeUndefined();
+      await expect(assets.read(asset)).rejects.toThrow();
+      const replacement = await services.extensionService.enableInstalledSourceForProject({
+        displayName: "Notes",
+        extensionId: "example.notes",
+        installName: "notes",
+        manifest: {},
+        name: "notes",
+        projectId: "p",
+        sourcePath: folder,
+      });
+      expect(replacement).toBeTruthy();
+      await notes.commit({
+        operationId: "create",
+        edits: [{ id: "one", kind: "note", replace: { body: "reinstalled" } }],
+      });
+      expect((await notes.get("one"))?.value.body).toBe("reinstalled");
     } finally {
       services.unsubscribeExtensionEvents();
       await services.extensionRuntime.dispose();

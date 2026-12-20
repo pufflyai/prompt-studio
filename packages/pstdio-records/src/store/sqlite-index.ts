@@ -100,6 +100,7 @@ export class SqliteIndex {
       CREATE TABLE IF NOT EXISTS staged (owner TEXT NOT NULL, operation TEXT NOT NULL, expected TEXT NOT NULL, cancelled INTEGER, at INTEGER NOT NULL, PRIMARY KEY (owner, operation));
       CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, val TEXT NOT NULL, canon TEXT, stamps BLOB NOT NULL, texts BLOB, rev INTEGER NOT NULL, del INTEGER NOT NULL, vdel INTEGER NOT NULL, bkt INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS items_kind ON items (kind, id) WHERE vdel = 0;
+      CREATE INDEX IF NOT EXISTS items_owner ON items (owner) WHERE vdel = 0;
       CREATE INDEX IF NOT EXISTS items_bkt ON items (bkt);
     `);
   }

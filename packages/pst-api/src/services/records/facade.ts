@@ -143,7 +143,7 @@ export const createOwnerRecords = (input: {
       const { changes } = plan;
       if (input.owner.linksReadOnly) assertUnchangedRecordReferences(space.store, changes);
       const base = observedBase(owned.observed, key, space.store.meta());
-      const admission = { fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
+      const admission = { ownerId, fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
       const conflicts =
         owned.conditional && owned.observed ? space.local.conflicts(localObservation(owned.observed), changes) : [];
       if (conflicts.length) {

@@ -109,12 +109,14 @@ test("the SQLite app state routes actual settings through the same attached priv
       key: "workflow",
     };
     const selected = state.app.extensionSettingsDBService.resolvePreferenceKey(key)!;
+    expect(await state.extensionBindings.extensionUserDataService.hasUserData(instance.id)).toBe(false);
     await state.manager.core.preferences.set({
       ...selected,
       sync: "personal",
       value: { value: { completed: ["done"] }, created_at: "2026-12-01T00:00:00.000Z" },
     });
     expect((await state.app.extensionSettingsDBService.getValue(key))?.value_json).toEqual({ completed: ["done"] });
+    expect(await state.extensionBindings.extensionUserDataService.hasUserData(instance.id)).toBe(true);
     f.signIn(null);
     expect(lease.signal.aborted).toBe(true);
     expect(await state.privateOwner()).toBeUndefined();
@@ -263,6 +265,81 @@ test("guarded session admission uses the extension's live Records observation an
     const deleted = await queue.getSubmission(identity);
     expect(deleted?.deleted_at).toBeTruthy();
     expect(deleted?.assistant_message_ids).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("only the last local provider may remove linked items and project preferences", async () => {
+  const f = fixture();
+  const { state } = f;
+  try {
+    f.attachIdentity();
+    const owner = { projectId: "p", ownerId: "example.local" };
+    const register = async (name: string) => {
+      const source = await state.app.installedExtensionSourcesDBService.register({
+        install_name: name,
+        extension_id: owner.ownerId,
+        display_name: name,
+        source_kind: "local_path",
+        source_path: `./${name}`,
+      });
+      return state.app.extensionInstancesDBService.create({
+        installed_extension_id: source.id,
+        scope_type: "project",
+        scope_id: "p",
+        enabled: false,
+      });
+    };
+    const first = await register("first");
+    const second = await register("second");
+    const userData = state.extensionBindings.extensionUserDataService;
+    const remove = () => state.manager.recovery.exclusive("p", () => userData.deleteForInstance(first.id));
+    await state.manager.records.registerKinds({ ...owner, kinds: { note: { refs: "links" } } });
+    const notes = state.manager.records.forOwner(owner);
+    await notes.commit({
+      operationId: "init",
+      edits: [
+        { id: "first", kind: "note", replace: { links: { "next:second": true } } },
+        { id: "second", kind: "note", replace: { title: "keep" } },
+      ],
+    });
+    const preference = {
+      scope: "project",
+      scopeId: "p",
+      extensionId: owner.ownerId,
+      projectId: "p",
+      key: "setting:one",
+    };
+    await state.manager.core.preferences.set({ ...preference, sync: "team", value: "test" });
+    expect((await remove()).clearedOwner).toBeNull();
+    expect((await notes.get("second"))?.value.title).toBe("keep");
+    await state.app.extensionInstancesDBService.remove(second.id);
+    const core = state.manager.records.forOwner({ projectId: "p", ownerId: "core" });
+    await core.commit({
+      operationId: "link",
+      edits: [
+        {
+          id: "activity:example",
+          kind: "activity",
+          replace: {
+            links: {
+              "subject:example.local:second": {
+                coreItemTarget: { ownerId: "example.local", kind: "note", id: "second" },
+              },
+            },
+          },
+        },
+      ],
+    });
+    await expect(remove()).rejects.toThrow("Other records");
+    expect((await notes.get("second"))?.value.title).toBe("keep");
+    expect((await state.manager.core.preferences.get(preference))?.value).toBe("test");
+    await core.commit({ operationId: "unlink", edits: [{ id: "activity:example", kind: "activity", delete: true }] });
+    expect((await remove()).clearedOwner?.extensionId).toBe(owner.ownerId);
+    expect(await userData.hasUserData(first.id)).toBe(false);
+    expect(await notes.get("second")).toBeUndefined();
+    expect(await state.manager.core.preferences.get(preference)).toBeNull();
   } finally {
     await f.close();
   }

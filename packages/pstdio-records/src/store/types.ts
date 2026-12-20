@@ -48,6 +48,7 @@ export interface PendingEntry {
 
 /** Local request admission, retained with pending or bounded terminal outcomes. */
 export interface SaveAdmission {
+  ownerId?: string;
   fingerprint: string;
   result?: unknown;
 }

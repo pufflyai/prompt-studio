@@ -12,6 +12,7 @@ import { type RecordModelInputPort, recordModelError } from "./services/records/
 import { createAppRecordsServices } from "./services/records/service";
 import { segment } from "./services/records/space-file";
 import { createSqliteExtensionFileService } from "./services/sqlite-extension-files";
+import { createSqliteExtensionUserData } from "./services/sqlite-extension-user-data";
 import { createSqliteAppLocalServices } from "./sqlite-app-local-services";
 
 type Catalog = Pick<ReturnType<typeof createProjectExtensionRuntimeCatalog>, "recordModelDeclarations">;
@@ -116,6 +117,9 @@ export const createSqliteAppRecordsState = (input: {
     return closeJob;
   };
   const extensionBindings = {
+    extensionUserDataService: createSqliteExtensionUserData(app, manager),
+    recovery: manager.recovery,
+    assetTransferService: manager.extensionAssets,
     storage: {
       extensionApiMode: recordsExtensionApi,
       recordStorageService: manager.records,

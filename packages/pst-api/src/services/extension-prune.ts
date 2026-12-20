@@ -1,9 +1,6 @@
-import type {
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-} from "pst-db";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
+import type { ExtensionUserDataService } from "./extension-uninstall";
 
 export type PruneProjectExtensionInstancesInput = {
   activeSourcePaths: string[];
@@ -15,7 +12,7 @@ export type PruneProjectExtensionInstancesInput = {
 type PruneProjectExtensionInstancesDeps = {
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
-  extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+  extensionUserDataService: ExtensionUserDataService;
   eventBus?: EventBus;
   notifyInstalledSourcesChanged: (sourcePath?: string) => Promise<void>;
 };

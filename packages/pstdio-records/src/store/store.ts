@@ -10,6 +10,7 @@ import { acquireWriter } from "./lock";
 import { nativeMetadataInventoryPage, nativeMetadataPage } from "./native-metadata";
 import { liveOwners } from "./recovery-snapshot";
 import type { ReferenceTargetQuery } from "./ref-query";
+import { retireLocalOwner } from "./retire-owner";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
 
@@ -287,6 +288,31 @@ export class Store {
 
   // Detect any write between a restore comparison and its final synchronous admission.
   changeCounter = () => this.idx.db.query<{ n: number }, []>("SELECT total_changes() AS n").get()!.n;
+  forgetLocalOwner(owner: string, migrationReceipt?: string) {
+    this.assertMutable();
+    this.endGroup();
+    const meta = this.meta();
+    if (meta.joined || meta.legacy?.state === "converted" || meta.manifest || meta.relayStateId)
+      throw new Error("Cannot forget a synchronized owner");
+    retireLocalOwner(this.idx.db, owner, migrationReceipt);
+    this.idx.documents.collect(true);
+  }
+  hasPendingSaves = () => !!this.idx.db.query("SELECT 1 FROM pending LIMIT 1").get();
+  hasOwnerData = (owner: string) =>
+    !!this.idx.db
+      .query(`SELECT 1 FROM items WHERE owner=?1 AND vdel=0
+      UNION ALL SELECT 1 FROM staged WHERE owner=?1
+      UNION ALL SELECT 1 FROM outcomes WHERE status='asset-complete'
+        AND save>=('asset:'||?1||':') AND save<('asset:'||?1||';') LIMIT 1`)
+      .get(owner);
+  hasForeignReference = (id: string, owner: string) =>
+    !!this.idx.db
+      .query("SELECT 1 FROM refs JOIN items ON refs.src=items.id WHERE refs.dst=? AND items.owner<>? LIMIT 1")
+      .get(id, owner);
+  ownerItems = (owner: string) =>
+    this.idx.db
+      .query<{ id: string; kind: string }, [string]>("SELECT id,kind FROM items WHERE owner=? AND vdel=0 ORDER BY id")
+      .iterate(owner);
   liveOwners = () => liveOwners(this.idx.db);
 
   checkpoint() {

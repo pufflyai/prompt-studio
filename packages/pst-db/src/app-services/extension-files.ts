@@ -59,6 +59,13 @@ export const createSqliteExtensionFilesAppService = (db: SqliteDbClient) => {
     },
   });
   return {
+    ownedIds(projectId: string, extensionId: string, limit?: number) {
+      const query = db
+        .select({ id: files.id })
+        .from(files)
+        .where(and(eq(files.project_id, projectId), eq(files.owner, extensionId)));
+      return limit === undefined ? query.all() : query.limit(limit).all();
+    },
     attach: (input: ExtensionFileScope & { file_id: string }) =>
       withSqliteFile(db, input.file_id, () => writes.attach(input.file_id, input)),
     async list(input: ExtensionFileScope) {

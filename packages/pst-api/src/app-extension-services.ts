@@ -1,10 +1,6 @@
 import { join } from "node:path";
 import type { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
-import type {
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-} from "pst-db";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
 import { createAppExtensionConnections } from "./app-extension-connections";
@@ -35,11 +31,11 @@ import { createHarnessRegistryService } from "./features/harnesses/harness-regis
 import type { EventBus } from "./features/sync/event-bus";
 import type { WorkspacesRouteDeps } from "./features/workspaces/deps";
 import { apiLogger } from "./lib/logger";
-
 import type { createNativeAccount } from "./services/account/native-account";
 import type { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionInstallations } from "./services/extension-installations";
 import { createExtensionService, ProjectNotFoundError } from "./services/extension-service";
+import type { ExtensionUserDataService } from "./services/extension-uninstall";
 import { createExtensionUpgradeService } from "./services/extension-upgrade-service";
 import type { createFileService } from "./services/file-service";
 import type { createProjectService } from "./services/project-service";
@@ -63,7 +59,7 @@ export interface WireExtensionServicesInput {
   preferences: Parameters<typeof upgrade049Tools>[0];
   config: AppConfig["extensions"];
   projectsDBService: { get(id: string): Promise<{ id: string } | null | undefined> };
-  extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+  extensionUserDataService: ExtensionUserDataService;
   recovery: Parameters<typeof createExtensionService>[0]["recovery"];
   dependencies: AppDependencies;
   eventBus: EventBus;

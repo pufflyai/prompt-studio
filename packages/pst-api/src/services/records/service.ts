@@ -15,6 +15,7 @@ import { cleanRecordSpaceAssets } from "./asset-cleanup";
 import { createManagerAssetInput } from "./asset-input";
 import { createSpaceAssets, createSpaceAssetTransfers } from "./assets";
 import { createCoreRecordServices } from "./core-services";
+import { createExtensionAssetRetirement, createExtensionRecordData } from "./extension-data";
 import { createOwnerRecords } from "./facade";
 import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
@@ -237,10 +238,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     spaces.has(ownerKey(owner)) ||
     existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space)));
   const handles = { context: input, records, open: spaceFor, exists };
-  const measure = createPreferenceUsage({ local: input.local, open: spaceFor, exists });
   return {
     records,
     recovery: createProjectRecovery(handles),
+    extensionData: createExtensionRecordData(handles),
+    extensionAssets: createExtensionAssetRetirement(input.storageRoot, assetOperations),
     nativeEngine: createManagerNativeEngines({
       files: nativeFiles,
       open: spaceFor,
@@ -253,7 +255,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       peek: peekFor,
       serial,
       sourceAdmission,
-      measure,
+      measure: createPreferenceUsage({ local: input.local, open: spaceFor, exists }),
       spaces: () => spaces.values(),
     }),
   };

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { project_extensions as instances, installed_extension_sources as sources } from "../db/schemas.sqlite";
@@ -47,6 +47,24 @@ export const createSqliteExtensionOwners = (db: SqliteDbClient) => ({
   resolveInstance(id: string, projectId?: string) {
     const row = extensionInstanceOwnerQuery(db, id, projectId)?.get();
     return row ? { projectId: row.projectId, extensionId: canonicalExtensionId(row.extensionId) } : null;
+  },
+  hasOtherProvider(id: string) {
+    const key = parseProjectExtensionId(id);
+    const owner = extensionInstanceOwnerQuery(db, id)?.get();
+    if (!key || !owner) throw new Error("Unknown extension instance");
+    return !!db
+      .select({ id: instances.extension_ref })
+      .from(instances)
+      .innerJoin(sources, eq(instances.extension_ref, sources.id))
+      .where(
+        and(
+          eq(instances.project_id, key.projectId),
+          eq(sources.extension_id, owner.extensionId),
+          ne(instances.extension_ref, key.extensionRef),
+        ),
+      )
+      .limit(1)
+      .get();
   },
   resolveInstalled(id: string) {
     const row = db.select({ extensionId: sources.extension_id }).from(sources).where(eq(sources.id, id)).get();
