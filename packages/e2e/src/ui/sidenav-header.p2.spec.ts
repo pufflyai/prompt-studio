@@ -311,6 +311,11 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
     // Scrolling during traversal can move the row away from the sampled point.
     const finalY = await targetY();
     await page.mouse.move(from.x + 40, finalY);
+    // A preview from traversal can still be mounted. Let the final pointer move
+    // reach the drag monitor and paint before checking the drop and releasing it.
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
     if (scrollingTarget) {
       expect(
         await scrollingTarget.evaluate(
