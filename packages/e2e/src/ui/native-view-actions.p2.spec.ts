@@ -198,12 +198,15 @@ test("native view actions load dependent options and submit explicit values", as
   await page.getByRole("menuitemradio", { name: "America", exact: true }).click();
   await expect(page.getByText("Local note", { exact: true })).toBeHidden();
   await page.keyboard.press("Escape");
-  await section.getByRole("button", { name: "Run experiment", exact: true }).click();
+  const runExperiment = section.getByRole("button", { name: "Run experiment", exact: true });
+  await expect(runExperiment).toBeVisible();
+  await provider.click();
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
+  await expect(credential).toBeHidden();
+  await runExperiment.click();
   await expect(page.getByRole("button", { name: "Start experiment" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(provider).toBeVisible();
-  await provider.click();
-  await expect(section.getByRole("button", { name: "Run experiment" })).toBeHidden();
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
   await expect(credential).toBeHidden();
 });
 
