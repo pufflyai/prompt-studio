@@ -16,6 +16,7 @@ export interface HistoryPublisherInput {
   deviceId: string;
   owner: HistorySourceOwner;
   signal?: AbortSignal;
+  publishReference?: (change: HistoryChange, owner: HistorySourceOwner, signal: AbortSignal) => Promise<void>;
   onSkipped?: (change: HistoryChange) => void;
 }
 
@@ -54,6 +55,8 @@ export const createHistoryPublisher = (input: HistoryPublisherInput) => {
       const outcome = await records.commit({ operationId, edits: prepared.edits });
       if (outcome.state === "refused") throw new Error("Private history commit was refused");
       committed = true;
+      // Do not acknowledge the local journal until both durable writes succeed.
+      await input.publishReference?.(change, sourceOwner, signal);
       // Records.commit is locally durable. A newer app revision deliberately survives this CAS.
       return input.journal.ack(change.kind, change.id, change.revision, sourceOwner);
     } catch (error) {

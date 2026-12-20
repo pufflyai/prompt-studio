@@ -4,7 +4,7 @@ import { type createProjectWork, ProjectRemovalInProgress } from "../../project-
 import type { RecordsService } from "../../records/types";
 import type { PrivateRecordOwner } from "../preferences-store";
 import { createHistoryPublicationJournal } from "./publication-journal";
-import { createHistoryPublisher } from "./publisher";
+import { createHistoryPublisher, type HistoryPublisherInput } from "./publisher";
 
 interface PublicationResult {
   committed: number;
@@ -17,6 +17,7 @@ interface PublicationInput {
   projectWork: ReturnType<typeof createProjectWork>;
   privateOwner: () => Promise<PrivateRecordOwner | undefined>;
   deviceId: string;
+  publishReference?: HistoryPublisherInput["publishReference"];
   signal?: AbortSignal;
   /** Actual local mutation completion hints; remote announcements must not enter this adapter. */
   subscribeLocalMutations: (wake: () => void) => () => void;
@@ -77,6 +78,7 @@ const publishSource = async (input: PublicationInput, source: HistoryChange, sig
           records: input.records,
           journal: view,
           deviceId: input.deviceId,
+          publishReference: input.publishReference,
           owner,
           signal: admitted,
         });

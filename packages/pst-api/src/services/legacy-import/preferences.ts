@@ -77,7 +77,11 @@ const verifyPrefix = (
     !Number.isSafeInteger(rows) ||
     rows < 0 ||
     store.pending().length !== pending ||
-    store.count("core/migration") + store.count("core/project") + store.count("core/resource-prefix") !== metadata ||
+    store.count("core/migration") +
+      store.count("core/project") +
+      store.count("core/resource-prefix") +
+      store.count("core/history-reference") !==
+      metadata ||
     typeof localItems !== "number" ||
     !Number.isSafeInteger(localItems) ||
     localItems < 0 ||

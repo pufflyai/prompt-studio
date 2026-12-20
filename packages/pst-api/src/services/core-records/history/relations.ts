@@ -1,5 +1,6 @@
 import type { HistorySourceOwner } from "pst-db/sqlite";
 import type { LocalKind, LocalResource, PrivateHistoryLinks } from "../links-types";
+import { historyReferenceReader } from "./references";
 import { createHistoryHandoff } from "./relations-handoff";
 import { createHistoryIncoming } from "./relations-incoming";
 import { createHistoryLinkOwnership } from "./relations-owner";
@@ -37,6 +38,7 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
   return {
     links,
     upsertDeviceAnchors: writes.upsert,
+    reference: historyReferenceReader(input.records),
     readDeviceAnchors: (ref: LocalResource, incomingOnly: boolean) =>
       reads.read(localHistorySource(input.deviceId, ref), { incomingOnly }),
     requireDeviceSource: (ref: LocalResource) => {

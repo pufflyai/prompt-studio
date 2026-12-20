@@ -6,6 +6,7 @@ import { resourceNumberKinds } from "./resource-numbers/kinds";
 /** Host-owned data shares each space's items, query indexes and durable queue. */
 export const coreKinds = {
   ...historyKinds,
+  "history-reference": {},
   project: {},
   automation: {},
   view: savedViewsKind,

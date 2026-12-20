@@ -79,3 +79,49 @@ export const legacyProjectInfo = async (tx: Transaction, files: Files, projectId
     document.destroy();
   }
 };
+
+const sharedHistoryKey = "pstdio.history-references";
+export const legacyHistoryReferences = async (tx: Transaction, files: Files, projectId: string) => {
+  const { rows } = await tx.query<typeof documents.$inferSelect & { extension_id: string }>(
+    `SELECT d.*, o.extension_id FROM documents d JOIN owners o ON o.id=d.owner_id
+    WHERE o.project_id=$1 AND d.key=$2`,
+    [projectId, sharedHistoryKey],
+  );
+  const row = rows[0];
+  if (!row) return;
+  if (
+    rows.length !== 1 ||
+    row.extension_id !== sharedHistoryKey ||
+    row.kind !== "shared" ||
+    row.room_of !== null ||
+    row.target !== null
+  )
+    throw new Error("Invalid history reference document");
+  return {
+    digest: row.state_sha256,
+    async *pages() {
+      const { document } = await loadFileDocument(files, projectId, row);
+      try {
+        if (
+          document.store.pendingStructs ||
+          document.store.pendingDs ||
+          [...document.share.keys()].some((key) => key !== "references")
+        )
+          throw new Error("Incomplete history reference document");
+        const entries = document.getMap<string>("references");
+        let page: Array<{ key: string; value: string }> = [];
+        for (const [key, value] of entries) {
+          if (typeof value !== "string") throw new Error("Invalid history reference encoding");
+          page.push({ key, value });
+          if (page.length === 1000) {
+            yield page;
+            page = [];
+          }
+        }
+        if (page.length) yield page;
+      } finally {
+        document.destroy();
+      }
+    },
+  };
+};

@@ -1,5 +1,7 @@
+import { hostname } from "node:os";
 import { setImmediate } from "node:timers/promises";
 import { createHistoryPublicationCoordinator } from "./services/core-records/history/publication-coordinator";
+import { historyReferenceWriter } from "./services/core-records/history/references";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
 import { type createProjectWork, ProjectRemovalInProgress } from "./services/project-work";
 import type { createSqliteAppRecordsState } from "./sqlite-app-records-state";
@@ -116,6 +118,7 @@ export const createAppHistoryPublication = (input: HistoryPublicationInput) => {
     projectWork: input.projectWork,
     privateOwner: input.state.privateOwner,
     deviceId: input.deviceId,
+    publishReference: historyReferenceWriter(input.state.manager.records, input.deviceId, hostname() || input.deviceId),
     signal,
     subscribeLocalMutations: input.state.app.observeHistoryChanges,
     onError: input.onError,

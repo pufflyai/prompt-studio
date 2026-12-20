@@ -314,3 +314,39 @@ test("a reconcile revision change completes later projects before revisiting ski
     await f.close();
   }
 });
+
+test("the project gets an opaque device pointer only after private commit, and retries before acknowledging", async () => {
+  const f = await appHistoryFixture();
+  try {
+    const history = f.state.manager.core.history;
+    f.state.local.sessions.create({ id: "s", project_id: "p", title: "never shared" });
+    let deny = true;
+    let writes = 0;
+    f.beforeCommit(async (bound, request) => {
+      if (bound.space?.type === "private") return;
+      if (!request.edits.some((edit) => edit.kind === "history-reference")) return;
+      expect(JSON.stringify(request)).not.toContain("never shared");
+      writes++;
+      if (deny) throw new Error("pointer write unavailable");
+    });
+    const owner = await f.scheduler();
+    await expect(owner.start()).rejects.toThrow("pointer write unavailable");
+    expect(f.state.local.history.pending()).toHaveLength(1);
+    expect(await history.reference("p", "session", "s")).toBeNull();
+    deny = false;
+    await owner.drain();
+    expect(f.state.local.history.pending()).toHaveLength(0);
+    const device = { ownerId: "alice", id: "device-a", name: expect.any(String) };
+    expect(await history.reference("p", "session", "s")).toEqual({ id: "s", type: "session", device });
+    expect(writes).toBe(2);
+    f.state.local.sessions.archive("s");
+    await owner.drain();
+    expect(writes).toBe(2);
+    f.state.local.sessions.remove("s");
+    await owner.drain();
+    expect(await history.reference("p", "session", "s")).toBeNull();
+    await expect(f.retire(owner)).rejects.toThrow("pointer write unavailable");
+  } finally {
+    await f.close();
+  }
+});

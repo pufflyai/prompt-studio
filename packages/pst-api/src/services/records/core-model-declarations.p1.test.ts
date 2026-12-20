@@ -11,7 +11,7 @@ test("the immutable full Core authority matches the reviewed catalog and checks 
     const port = createCoreModelDeclarations(f.state.manager.records);
     const captured = await port.capture(f.owner());
     expect(coreModelCatalogHash).toBe("0d2ba39c95df7e0e4982ac667e308b8bf2436dc47a2069fd57e4b2f5870e1c0f");
-    expect(coreModelKindSignature).toBe("8a0d6f3348585b7a382bce13a04067d1fb7f286f96ae95ee09c21659abe044e2");
+    expect(coreModelKindSignature).toBe("66175295a8377b7d6c4378270de7c731c19360f243c688aced822e8494afadd3");
     expect(captured.bundles).toEqual(coreReadModelCatalog);
     expect(captured.settingsContext).toBeUndefined();
     port.check(f.owner(), captured.revision);

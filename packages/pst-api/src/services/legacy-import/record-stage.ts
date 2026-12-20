@@ -116,6 +116,7 @@ export const recordPlan = async (
   verifyOwners(owners);
   const relay = await cursors(input, projectId, owners);
   const metadata = await metadataRecords(source, projectId);
+  const references = await source.historyReferences(projectId);
   const storageRoot = input.storageRoot ?? join(input.home, "storage");
   const boards = boardPlan(
     groups.filter((g) => g.projectId === projectId),
@@ -123,7 +124,8 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    16,
+    17,
+    references?.digest ?? null,
     source.projectionDigest ?? null,
     documents,
     skillCount,
@@ -170,6 +172,7 @@ export const recordPlan = async (
     owners,
     relay,
     signature,
+    references,
     metadata,
   };
 };
@@ -304,7 +307,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const queue = pendingIndex(saves);
   verifyPendingFloors(plan.metadata, queue);
   const prefix = verifyRelayCursor(store, plan);
-  stageMetadata(store, plan.metadata);
+  await stageMetadata(store, plan.metadata, plan.references);
   await stageTransfers(store, plan);
   let live = 0;
   let tombstones = 0;

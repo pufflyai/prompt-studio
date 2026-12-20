@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, flatten, type Store } from "pstdio-records";
+import { historyReferenceId, historyReferenceSchema } from "../core-records/history/references";
 import { recordId } from "../records/identity";
 import { prefixRecords } from "./numbers";
 
@@ -33,15 +34,41 @@ export const metadataRecords = async (source: LegacyRecordSource, projectId: str
   }
   return records;
 };
-export const stageMetadata = (store: Store, records: Awaited<ReturnType<typeof metadataRecords>>) => {
+const referenceRecord = ({ key, value }: { key: string; value: string }) => {
+  let pointer: unknown;
+  try {
+    pointer = JSON.parse(value);
+  } catch {
+    throw new Error("Invalid history reference encoding");
+  }
+  const parsed = historyReferenceSchema.safeParse(pointer);
+  if (!parsed.success || JSON.stringify([parsed.data.type, parsed.data.id]) !== key)
+    throw new Error("Invalid shared history reference");
+  const record = emptyRecord(
+    recordId("core", historyReferenceId(parsed.data.type, parsed.data.id)),
+    "core/history-reference",
+  );
+  record.val = parsed.data;
+  for (const path of Object.keys(flatten(record.val))) record.stamps[path] = [0, "legacy"];
+  checkLimits([record]);
+  return record;
+};
+export const stageMetadata = async (
+  store: Store,
+  records: Awaited<ReturnType<typeof metadataRecords>>,
+  references: Awaited<ReturnType<LegacyRecordSource["historyReferences"]>>,
+) => {
   const prefix = Number(store.meta().legacy?.metadata ?? 0);
-  if (prefix > records.length) throw new Error("Unexpected staged core metadata");
-  for (let offset = 0; offset < records.length; offset += 1000) {
-    const puts = records.slice(offset, offset + 1000);
+  let offset = 0;
+  const stage = (puts: typeof records) => {
     const metadata = offset + puts.length;
     if (offset >= prefix) store.commit({ puts, meta: { legacy: { ...store.meta().legacy, metadata } } });
     else if (metadata > prefix) throw new Error("Incomplete staged core metadata");
     for (const record of puts)
       if (!isDeepStrictEqual(store.get(record.id), record)) throw new Error("Staged core metadata verification failed");
-  }
+    offset = metadata;
+  };
+  for (let index = 0; index < records.length; index += 1000) stage(records.slice(index, index + 1000));
+  if (references) for await (const page of references.pages()) stage(page.map(referenceRecord));
+  if (prefix > offset) throw new Error("Unexpected staged core metadata");
 };

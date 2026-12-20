@@ -121,7 +121,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
-      history: { ...sessionReads, ...workspaceReads },
+      history: { ...sessionReads, ...workspaceReads, reference: state.manager.core.history.reference },
       account,
       sessions,
       close,
