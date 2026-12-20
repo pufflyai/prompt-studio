@@ -1,3 +1,4 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import {
   type ChatDraft,
   defineExtension,
@@ -35,14 +36,17 @@ const chat = defineView({
     query: () => ({ messages: [] }),
     onAction: () => {},
     async loadDraft(ctx, { draftKey }) {
-      const record = await ctx.storage.records.read(ctx.storage.records.id(draftKey));
-      return record.exists ? (record.value as unknown as ChatDraft) : { text: "", attachments: [], values: {} };
+      const record = await ctx.storage.records.get(projectRecordId(ctx.projectId, draftKey));
+      return record ? (record.value as unknown as ChatDraft) : { text: "", attachments: [], values: {} };
     },
     async saveDraft(ctx, { draftKey, draft }) {
-      await ctx.storage.records.commit({
-        operationId: ctx.storage.ids.create(),
-        edits: [{ recordId: ctx.storage.records.id(draftKey), replace: JSON.parse(JSON.stringify(draft)) }],
+      const result = await ctx.storage.records.commit({
+        operationId: ctx.storage.records.ids.create(),
+        edits: [
+          { id: projectRecordId(ctx.projectId, draftKey), kind: "draft", replace: JSON.parse(JSON.stringify(draft)) },
+        ],
       });
+      if (result.state === "refused") throw new Error("Chat draft was not saved");
     },
   },
 });
@@ -55,6 +59,7 @@ const page = definePage({
   slots: [],
 });
 export default defineExtension({
+  storage: { kinds: { draft: { upgrade: { kv: true } } } },
   modes: [mode],
   views: [view, status, chat],
   pages: [page],

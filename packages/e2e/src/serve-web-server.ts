@@ -16,6 +16,9 @@ const homePath = process.env.E2E_HOME ?? mkdtempSync(join(tmpdir(), "pstdio-e2e-
 process.env.E2E_RUN_ID = e2eRunId;
 process.env.E2E_HOME = homePath;
 
+// Installer tarballs and the temporary registry live in the runner directory.
+// SQLite must start with an empty app home and refuses unrelated entries.
+const appHome = process.env.E2E_SQLITE === "1" ? join(homePath, "sqlite-home") : homePath;
 const bunCacheDir = process.env.E2E_BUN_CACHE_DIR ?? join(tmpdir(), "pstdio-e2e-bun-cache", e2eRunId);
 
 // The isolated `pst serve` runtime shared by the dashboard and performance suites.
@@ -31,10 +34,12 @@ export const serveWebServer = {
   timeout: 120_000,
   env: {
     PSTDIO_DISABLE_EMBED_MANIFEST: "1",
-    PSTDIO_DB_PATH: ":memory:",
-    PSTDIO_STORAGE_PATH: join(homePath, "storage"),
+    ...(process.env.E2E_SQLITE === "1"
+      ? { PSTDIO_EXPERIMENTAL_SQLITE: "1", PSTDIO_DB_PATH: join(appHome, "pstdio.db") }
+      : { PSTDIO_DB_PATH: ":memory:" }),
+    PSTDIO_STORAGE_PATH: join(appHome, "storage"),
     PSTDIO_EVENT_BUS_BUFFER_SIZE: "5",
-    PSTDIO_HOME: homePath,
+    PSTDIO_HOME: appHome,
     PSTDIO_LOG_PATH: join(repoRoot, "packages/e2e/test-results/ui-runtime", `${e2eRunId}.jsonl`),
     PSTDIO_DEFAULT_EXTENSIONS: PSTDIO_E2E_DEFAULT_EXTENSIONS,
     PSTDIO_EXTENSION_RELEASE_REF: "psx:https://base.prompt.studio/psx",

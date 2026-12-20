@@ -1,3 +1,4 @@
+import { projectCollectionItemId } from "@pstdio/sdk/data";
 import {
   defineCommand,
   defineNavigationItem,
@@ -11,6 +12,9 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { letterPage, letterResource, mailboxPage } from "./panel-view-contracts";
+
+const letters = "panel-view-letters";
+const letterId = (projectId: string, id: string) => projectCollectionItemId(projectId, letters, id);
 
 export const addLetterViewer = defineCommand({
   id: "add-letter-viewer",
@@ -31,7 +35,12 @@ export const completeLetter = defineCommand({
   async run(ctx, params) {
     if (params.delay) await new Promise((resolve) => setTimeout(resolve, params.delay));
     const resource = letterResource(`saved-${crypto.randomUUID()}`, ctx.projectId);
-    await ctx.storage.collection("panel-view-letters").put(resource.id, resource);
+    const records = ctx.storage.records;
+    const saved = await records.commit({
+      operationId: records.ids.create(),
+      edits: [{ id: letterId(ctx.projectId, resource.id), kind: letters, replace: { value: { ...resource } } }],
+    });
+    if (saved.state === "refused") throw new Error("Letter was not saved");
     ctx.navigation.open({
       kind: "viewer",
       operation: "replace",
@@ -42,12 +51,26 @@ export const completeLetter = defineCommand({
     return resource;
   },
 });
+const readLetter = defineCommand({
+  id: "read-letter",
+  title: "Read saved letter",
+  async run(ctx) {
+    if (!ctx.resource) return null;
+    const record = await ctx.storage.records.get(letterId(ctx.projectId, ctx.resource.id));
+    return record?.value.value ?? null;
+  },
+});
 export const deleteLetter = defineCommand({
   id: "delete-letter",
   title: "Delete letter",
   async run(ctx) {
     if (!ctx.resource) return;
-    await ctx.storage.collection("panel-view-letters").delete(ctx.resource.id);
+    const records = ctx.storage.records;
+    const result = await records.commit({
+      operationId: records.ids.create(),
+      edits: [{ id: letterId(ctx.projectId, ctx.resource.id), kind: letters, delete: true }],
+    });
+    if (result.state === "refused") throw new Error("Letter was not deleted");
     await ctx.resources.removed(ctx.resource);
   },
 });
@@ -174,7 +197,8 @@ export const createPanelViewFixture = (baseUrl: string) => {
   });
   const emptyMenu = defineView({ id: "empty-menu", title: "Empty menu", body: { kind: "tree", body: async () => [] } });
   return {
-    commands: [addLetterViewer, completeLetter, deleteLetter, headerContext],
+    storage: { kinds: { [letters]: {} } },
+    commands: [addLetterViewer, completeLetter, readLetter, deleteLetter, headerContext],
     resourceKinds: [kind],
     views: [reader, browser, toolbar, activity, emptyMenu],
     viewMenus: [
