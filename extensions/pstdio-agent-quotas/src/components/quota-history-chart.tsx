@@ -67,7 +67,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
   const projection = t("chart.forecast", "Forecast");
   const ceiling = t("chart.limit", "Limit");
   const actualColor = chartColor("vis.categorical.3");
-  const forecastColor = chartColor("vis.categorical.1");
+  const forecastColor = chartColor("vis.alert.warning");
   const ceilingColor = chartColor("vis.axis");
   const projectedLabel = endpoint
     ? t("details.projected", "{{percent}}% projected use", { percent: formatProjection(projected) })
@@ -114,7 +114,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
           anchor: "end",
           dx: 0,
           offset: aboveLine(projected, projectedOffset),
-          fill: forecastColor,
+          fill: chartColor("vis.text.primary"),
         },
       ] as const;
       return {

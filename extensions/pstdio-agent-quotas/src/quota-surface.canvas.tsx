@@ -127,6 +127,6 @@ export const Overview: CanvasFrame<PreviewProps> = {
 export const Dashboard: CanvasFrame<PreviewProps> = {
   name: "Quota dashboard",
   description:
-    "One full-width row per harness. Circles mark the current balance, projected use and where the forecast crosses the dashed limit.",
+    "One row per harness. The orange forecast starts at the current balance. A ring marks where it crosses the dashed limit.",
   args: { state: "readings", dashboard: true },
 };
