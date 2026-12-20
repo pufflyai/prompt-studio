@@ -170,3 +170,24 @@ export async function* privatePages(tx: Transaction, ownerId: number) {
   if (projections.size) throw new Error("Unresolved private session projections");
   await tx.exec("CLOSE legacy_private");
 }
+
+// Resolve references against one account and one snapshot at a time. An
+// unpublished local edit must never supply an endpoint for published history.
+export async function* privateReferences(tx: Transaction, ownerId: number) {
+  type Snapshot = { published: boolean; kind: string; device_id: string; record_id: string; anchors: Json };
+  await tx.query(
+    `DECLARE legacy_private_refs NO SCROLL CURSOR FOR
+    SELECT true AS published,kind,device_id,record_id,value->'anchors_json' AS anchors FROM history_sources
+     WHERE owner_id=$1 AND kind IN ('sessions','workspaces') AND value IS NOT NULL AND value <> 'null'::jsonb
+    UNION ALL
+    SELECT false,kind,device_id,record_id,value->'anchors_json' FROM history_rows
+     WHERE owner_id=$1 AND kind IN ('sessions','workspaces') AND value IS NOT NULL AND value <> 'null'::jsonb`,
+    [ownerId],
+  );
+  for (;;) {
+    const { rows } = await tx.query<Snapshot>("FETCH FORWARD 1000 FROM legacy_private_refs");
+    if (rows.length) yield rows;
+    if (rows.length < 1000) break;
+  }
+  await tx.exec("CLOSE legacy_private_refs");
+}

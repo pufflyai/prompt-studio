@@ -25,7 +25,7 @@ import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
-import { privateGroups, privateIdentity, privatePages } from "./sqlite-upgrade-private";
+import { privateGroups, privateIdentity, privatePages, privateReferences } from "./sqlite-upgrade-private";
 import { legacyProjections } from "./sqlite-upgrade-projections";
 import { receivedLog } from "./sqlite-upgrade-session-logs";
 import { legacySkillGroups, legacySkillPages } from "./sqlite-upgrade-skills";
@@ -99,6 +99,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   receivedLog: (address: Parameters<typeof receivedLog>[1], decode: Parameters<typeof receivedLog>[2]) =>
     receivedLog(tx, address, decode),
   privatePages: (ownerId: number) => privatePages(tx, ownerId),
+  privateReferences: (ownerId: number) => privateReferences(tx, ownerId),
   historyClaims: () => legacyHistoryClaims(tx, files, inventory.owners),
   checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
   addresses: (projectId: string) => legacyAddresses(tx, projectId),

@@ -3,7 +3,15 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
-import { checkLimits, emptyRecord, type JsonObject, recordBytes, type Store, storageLimits } from "pstdio-records";
+import {
+  checkLimits,
+  emptyRecord,
+  type JsonObject,
+  recordBytes,
+  references,
+  type Store,
+  storageLimits,
+} from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
 import { historyAddress, historyDescriptor, historyTarget } from "../core-records/history/relations-state";
 import type { HistoryLinkSource } from "../core-records/history/relations-types";
@@ -64,16 +72,16 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
 };
 
 type Table = ReturnType<typeof deviceLinkTable>;
-const verifyLinks = (store: Store, id: string, links: JsonObject) => {
-  const keys = new Set(Object.keys(links));
+export const verifyHistoryLinks = (store: Store, id: string, value: JsonObject) => {
+  const keys = new Set(references(id, value, { refs: "/links" }).map((ref) => `${ref.role}:${ref.dst}`));
   let after: [string, string, string] | undefined;
   do {
     const page = store.referencePage({ id, dir: "out", limit: 200, after });
     for (const ref of page.rows)
-      if (!keys.delete(`${ref.role}:${ref.dst}`)) throw new Error("Unexpected device reference");
+      if (!keys.delete(`${ref.role}:${ref.dst}`)) throw new Error("Unexpected history reference");
     after = page.next ?? undefined;
   } while (after);
-  if (keys.size) throw new Error("Missing staged device reference");
+  if (keys.size) throw new Error("Missing staged history reference");
 };
 
 // The existing reconciliation service hands this device-local source to its
@@ -113,7 +121,7 @@ export const stageDeviceLinks = (home: string, projectId: string, signature: str
       for (const item of puts) {
         if (!isDeepStrictEqual(store.get(item.id), item)) throw new Error("Device link verification failed");
         const links = item.val.links as JsonObject;
-        verifyLinks(store, item.id, links);
+        verifyHistoryLinks(store, item.id, item.val);
         count += Object.keys(links).length;
       }
       copied = total;

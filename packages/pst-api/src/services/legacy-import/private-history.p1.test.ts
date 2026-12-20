@@ -10,7 +10,7 @@ import { prepareSqliteRelayCutover, stageSqliteRecords } from "./preferences";
 import { openPreferenceStage } from "./relay-verification";
 
 const principal = (name: string) => ({ managerOrigin: `https://manager.example/${name}`, accountId: "account" });
-const seed = async (home: string) => {
+const seed = async (home: string, relation?: "valid" | "other" | "missing" | "remove") => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
     await db.pglite.exec(`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','PS',now(),now());
@@ -31,7 +31,27 @@ const seed = async (home: string) => {
         index: service.personalHistoryIndex,
         logs: service.logs,
       });
-      await history.writeRecords("sessions", device, [{ ...session!.row, id: "s", title: name, anchors_json: [] }]);
+      const target = {
+        type: "session",
+        id: "t",
+        projectId: "p",
+        extensionId: "pstdio",
+        role: "result",
+        label: "Target",
+        ...(relation === "other" && { device: { ...device, ownerId: "other" } }),
+      };
+      const incoming = { type: "session", id: "s", extensionId: "pstdio", projectId: "p" };
+      await history.writeRecords("sessions", device, [
+        ...(relation
+          ? [{ ...session!.row, id: "t", title: "target", anchors_json: relation === "remove" ? [] : [incoming] }]
+          : []),
+        {
+          ...session!.row,
+          id: "s",
+          title: name,
+          anchors_json: relation && relation !== "missing" && relation !== "remove" ? [target] : [],
+        },
+      ]);
       await history.writeRecords("queues", device, [
         { id: "s", requests: [{ queuePosition: 1, revision: "1", prompt: name, model: null }] },
       ]);
@@ -40,11 +60,16 @@ const seed = async (home: string) => {
       INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
         SELECT owner_id,device_id,kind,device_id,record_id,jsonb_set(value,'{title}','"published"'), 'first',1,0 FROM history_rows WHERE kind='sessions';
       INSERT INTO history_rows(owner_id,device_id,kind,record_id,value)
-        SELECT owner_id,device_id,kind,'prior',jsonb_set(value,'{id}','"prior"') FROM history_sources;
+        SELECT owner_id,device_id,kind,'prior',jsonb_set(jsonb_set(value,'{id}','"prior"'),'{anchors_json}','[]') FROM history_sources WHERE record_id='s';
       INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
         SELECT owner_id,device_id,kind,device_id,record_id,value,'earlier',2,0 FROM history_rows WHERE record_id='prior';
       INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
         VALUES ('project','p','example.notes','personal','personal','"only one"','p',now());`);
+    if (relation === "remove")
+      await db.pglite.exec(`UPDATE history_sources SET value=jsonb_set(value,'{anchors_json}', CASE WHEN record_id='s' THEN
+      '[{"type":"session","id":"t","projectId":"p","extensionId":"pstdio","role":"result"}]'::jsonb
+      ELSE '[{"type":"session","id":"s","projectId":"p","extensionId":"pstdio"}]'::jsonb END)
+      WHERE kind='sessions' AND record_id IN ('s','t')`);
     const ext = await service.open({ owner: { workbenchId: "p", extensionId: "example.notes" } });
     await ext.records.commit({ operationId: "shared", edits: [{ recordId: "public", replace: { title: "project" } }] });
     await service.flushStatistics();
@@ -107,6 +132,46 @@ test("an unpublished private edit must match its original log entry", async () =
       await db.close();
     }
     await expect(stageSqliteRecords(input)).rejects.toThrow("Pending private history entry mismatch");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test.each([
+  "valid",
+  "remove",
+  "other",
+  "missing",
+] as const)("private reference proof and pending edits with %s", async (relation) => {
+  const home = await mkdtemp(join(tmpdir(), "ps-history-links-"));
+  try {
+    const input = await seed(home, relation);
+    if (relation === "other" || relation === "missing") {
+      await expect(stageSqliteRecords(input)).rejects.toThrow("Unresolved private history reference");
+      return;
+    }
+    await stageSqliteRecords(input);
+    await stageSqliteRecords(input);
+    for (const name of ["one", "two"]) {
+      const store = openPreferenceStage(
+        join(home, "upgrade/staged"),
+        "p",
+        privateFile(historyOwnerKey(principal(name))),
+      );
+      try {
+        const id = (entity: string) => `core:${historyItemId("session", input.deviceId, entity)}`;
+        expect(store.referencePage({ id: id("s"), dir: "out", limit: 10 }).rows).toMatchObject(
+          relation === "remove" ? [] : [{ role: "result", dst: id("t") }],
+        );
+        expect(store.referencePage({ id: id("t"), dir: "out", limit: 10 }).rows).toHaveLength(0);
+        expect(store.referencePage({ id: id("t"), dir: "in", limit: 10 }).rows).toHaveLength(
+          relation === "remove" ? 0 : 1,
+        );
+        if (relation === "remove") expect(store.get(id("s"))?.canon?.links).toBeDefined();
+      } finally {
+        store.close();
+      }
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }

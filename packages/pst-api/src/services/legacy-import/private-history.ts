@@ -19,6 +19,8 @@ import { transcriptChunkBytes } from "../core-records/history/transcript";
 import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import { recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
+import { verifyHistoryLinks } from "./device-links";
+import { type PrivateLinks, privateLinks } from "./private-links";
 import { receivedTranscript, sessionHead } from "./received-transcript";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
@@ -42,7 +44,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v5", group, device, storageRoot]),
+      signature: requestHash(["private-history-v6", group, device, storageRoot]),
     };
   });
 };
@@ -92,7 +94,7 @@ const transcriptFor = async (plan: HistoryPlan, row: HistoryRow, fileId: Json | 
     transcriptChunkBytes,
   );
 };
-const body = async (plan: HistoryPlan, row: HistoryRow, value: Json) => {
+const body = async (plan: HistoryPlan, row: HistoryRow, value: Json, references: PrivateLinks, published: boolean) => {
   const source = {
     projectId: plan.projectId,
     userId: plan.userId,
@@ -117,19 +119,20 @@ const body = async (plan: HistoryPlan, row: HistoryRow, value: Json) => {
     if (!isDeepStrictEqual(queue.requests, value.requests)) throw new Error("Invalid private queue");
     return queue;
   }
-  if (value.anchors_json && !isDeepStrictEqual(value.anchors_json, []))
-    throw new Error("Private history needs link conversion");
+  const links = references(row, value.anchors_json, published);
   const fields = { ...source, row: value, updatedAt: value.updated_at, archived: value.archived };
-  return row.kind === "sessions"
-    ? historySessionSchema.parse({
-        ...fields,
-        workspaceId: value.workspace_id ?? null,
-        transcript: await transcriptFor(plan, row, value.session_file_id),
-      })
-    : historyWorkspaceSchema.parse({
-        ...fields,
-        startupLog: await transcriptFor(plan, row, value.startup_log_file_id),
-      });
+  const snapshot =
+    row.kind === "sessions"
+      ? historySessionSchema.parse({
+          ...fields,
+          workspaceId: value.workspace_id ?? null,
+          transcript: await transcriptFor(plan, row, value.session_file_id),
+        })
+      : historyWorkspaceSchema.parse({
+          ...fields,
+          startupLog: await transcriptFor(plan, row, value.startup_log_file_id),
+        });
+  return { ...snapshot, ...links };
 };
 const asJson = (value: unknown) => jsonSchema.parse(value) as JsonObject;
 
@@ -140,9 +143,12 @@ const pendingChanges = (
   id: string,
   kind: string,
   value: Awaited<ReturnType<typeof body>>,
+  previous: JsonObject | undefined,
 ) => {
   const changes: OrderedSave[] = [];
-  if (row.pendingId && row.sequence !== null)
+  if (row.pendingId && row.sequence !== null) {
+    const set = value ? flatten(asJson(value)) : {};
+    const unset = Object.keys(flatten(previous ?? {})).filter((key) => !Object.hasOwn(set, key));
     changes.push({
       sequence: row.sequence,
       save: {
@@ -150,9 +156,10 @@ const pendingChanges = (
         device: plan.device,
         base: 0,
         at: 0,
-        changes: [value ? { id, kind, set: flatten(asJson(value)) } : { id, kind, del: true }],
+        changes: [value ? { id, kind, set, ...(unset.length ? { unset } : {}) } : { id, kind, del: true }],
       },
     });
+  }
   for (const marker of row.markers) {
     if (!value || !("workspaceId" in value) || (!row.hasSource && (!row.sequence || marker.sequence < row.sequence)))
       throw new Error("Unresolved pending session projection");
@@ -168,13 +175,13 @@ const pendingChanges = (
   changes.sort(bySequence);
   return changes;
 };
-const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[]) => {
+const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[], references: PrivateLinks) => {
   const name = historyKind(row.kind);
   const id = recordId("core", historyItemId(name, row.deviceId, row.id));
   const kind = `core/history-${name}`;
   const base = row.hasSource ? emptyRecord(id, kind) : undefined;
   if (base) {
-    const value = await body(plan, row, row.previous);
+    const value = await body(plan, row, row.previous, references, true);
     if (value) base.val = asJson(value);
     else base.deleted = base.vdeleted = true;
     stamp(base);
@@ -182,10 +189,15 @@ const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[])
   }
   if (!row.pendingId && !row.markers.length) {
     if (!base) throw new Error("Missing private history source");
+    if (row.kind !== "queues" && row.value && typeof row.value === "object" && !Array.isArray(row.value)) {
+      const current = references(row, row.value.anchors_json, false);
+      if (!isDeepStrictEqual(current.links, base.val.links))
+        throw new Error("Private history reference changed without an edit");
+    }
     return base;
   }
-  const value = await body(plan, row, row.value);
-  const changes = pendingChanges(plan, row, id, kind, value);
+  const value = await body(plan, row, row.value, references, false);
+  const changes = pendingChanges(plan, row, id, kind, value, base?.val);
   const item = visible(
     id,
     kind,
@@ -199,22 +211,29 @@ const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[])
   return item;
 };
 
+const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof convert>>[]) => {
+  for (const item of puts) {
+    if (!isDeepStrictEqual(store.get(item.id), item)) throw new Error("Private history verification failed");
+    verifyHistoryLinks(store, item.id, item.vdeleted ? {} : item.val);
+  }
+};
+
 const bySequence = (a: OrderedSave, b: OrderedSave) => Number(a.sequence - b.sequence);
 export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const prefix = Number(store.meta().legacy?.rows ?? 0);
   const ordered: OrderedSave[] = [];
+  const references = await privateLinks(store, plan);
   let offset = 0;
   for await (const page of plan.source.privatePages(plan.owner.id)) {
     const puts = [];
-    for (const row of page) puts.push(await convert(plan, row, ordered));
+    for (const row of page) puts.push(await convert(plan, row, ordered, references));
     const rows = offset + puts.length;
     if (offset >= prefix) {
       if (new Set(puts.map((item) => item.id)).size !== puts.length || puts.some((item) => store.get(item.id)))
         throw new Error("Duplicate private history item");
       store.commit({ puts, meta: { legacy: { ...store.meta().legacy, rows } } });
     } else if (rows > prefix) throw new Error("Incomplete private history page");
-    for (const item of puts)
-      if (!isDeepStrictEqual(store.get(item.id), item)) throw new Error("Private history verification failed");
+    verifyPage(store, puts);
     offset = rows;
   }
   const saves = ordered.sort(bySequence).map((item) => item.save);
