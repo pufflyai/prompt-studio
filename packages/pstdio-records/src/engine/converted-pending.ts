@@ -2,8 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import { ancestors, flatten, valueAt } from "../core/paths";
 import { matchesText } from "../core/text";
 import type { Change, RecordState } from "../core/types";
-import { nativeGraphCovers } from "../native/graph";
 import type { CommitBatch, PendingEntry } from "../store/types";
+import { coversImportedText } from "./converted-text";
 import type { PageRecord } from "./state";
 
 export interface DivergentBase {
@@ -31,7 +31,7 @@ const relatedText = ({ local, peer }: DivergentBase, path: string) => {
     typeof remote === "string" &&
     matchesText(required, original) &&
     matchesText(have, remote) &&
-    nativeGraphCovers(have, required)
+    coversImportedText(have, required)
   );
 };
 
