@@ -3,12 +3,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extensionTransportName } from "pst-api-contracts/extension-host";
-import { createDb, createExtensionStorageDBService, createResourceLinksDBService } from "pst-db";
-import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import {
+  createDb,
+  createEnvironmentDBService,
+  createExtensionStorageDBService,
+  createResourceLinksDBService,
+} from "pst-db";
+
 import { createTransportFixture, startRelay } from "pst-relay/testing";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
-import { createAppRecordsServices } from "../records/service";
+import { EventBus } from "../../features/sync/event-bus";
+import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
 
@@ -17,7 +23,7 @@ beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 const extensionId = "example.notes";
 
-const seed = async (home: string, workbenchId: string, name: string) => {
+const seed = async (home: string, workbenchId: string, name: string, after: number) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
     await db.pglite.query(
@@ -32,19 +38,20 @@ const seed = async (home: string, workbenchId: string, name: string) => {
       operationId: "base",
       edits: [{ recordId: "original", replace: { title: "from old storage" } }],
     });
-    await db.pglite.query('UPDATE owners SET joined=true,"after"=1 WHERE extension_id=$1', [extensionId]);
+    await db.pglite.query('UPDATE owners SET joined=true,"after"=$2 WHERE extension_id=$1', [extensionId, after]);
     await records.commit({ operationId: `pending-${name}`, edits: [{ recordId: name, replace: { title: name } }] });
     const resource = { projectId: workbenchId, extensionId, type: "note" };
     await createResourceLinksDBService(db.db).add({ ...resource, id: name }, [
       { ...resource, id: "original", role: "source" },
     ]);
     await storage.flushStatistics();
+    return (await createEnvironmentDBService(db.db).get()).environmentId;
   } finally {
     await db.close();
   }
 };
 
-test("two verified legacy homes found and adopt the same project and both deliver unpublished edits", async () => {
+test("a lagging home waits for a complete device and all three SQLite homes deliver their pending edits", async () => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
   const root = await mkdtemp(join(tmpdir(), "upgrade-cutover-"));
@@ -66,15 +73,14 @@ test("two verified legacy homes found and adopt the same project and both delive
       signal: new AbortController().signal,
     });
     await old.update({ updateId: crypto.randomUUID(), blobIds: [], payload: "AA==" });
-    const prepare = async (name: string) => {
+    const prepare = async (name: string, after = 1) => {
       const home = join(root, name);
-      const deviceId = crypto.randomUUID();
+      const deviceId = await seed(home, workbenchId, name, after);
       const device = await context.manager.registerDevice({ accountId, deviceId, name, platform: "linux" });
       const access = await context.issue(device.token);
-      await seed(home, workbenchId, name);
       const receipt = createLegacyBridge(project, home).document(null, documentId);
       await receipt.freeze();
-      await receipt.complete(1);
+      await receipt.complete(after);
       const input = {
         home,
         deviceId,
@@ -88,24 +94,30 @@ test("two verified legacy homes found and adopt the same project and both delive
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
       const staged = join(home, "upgrade/staged");
-      const db = openSqliteDatabase({ home: staged, experimental: true });
-      const app = createAppRecordsServices({
+      const app = await openSqliteAppDomain({
         home: staged,
-        deviceId,
+        experimental: true,
         storageRoot: join(home, "storage"),
-        local: createSqliteCoreServices(db.db),
+        eventBus: new EventBus(),
+        workspaceHooks: {},
+        identity: () => undefined,
+        cleanup: {
+          onCleanupError: (err) => {
+            throw err;
+          },
+          onRepaired: () => {},
+        },
+        beforeFileWrite: async () => {
+          throw new Error("No extension file mutation during cutover");
+        },
       });
-      closers.push(async () => {
-        try {
-          await app.records.close();
-        } finally {
-          db.close();
-        }
-      });
-      const notes = app.records.forOwner({ projectId: workbenchId, ownerId: extensionId });
+      closers.push(app.close);
+      expect(app.deviceId).toBe(deviceId);
+      const records = app.domain.recordsService;
+      const notes = records.forOwner({ projectId: workbenchId, ownerId: extensionId });
       expect((await notes.get(name))?.value.title).toBe(name);
       const connect = () =>
-        app.records.connectSpace({
+        records.connectSpace({
           projectId: workbenchId,
           syncSpace: space,
           origin: project.relayOrigin,
@@ -116,6 +128,11 @@ test("two verified legacy homes found and adopt the same project and both delive
     };
     const a = await prepare("first");
     const b = await prepare("second");
+    const c = await prepare("lagging", 0);
+    const waiting = await c.connect();
+    expect(waiting.status()).toMatchObject({ pending: true, needsAttention: true, downloaded: false });
+    expect((await c.notes.get("lagging"))?.value.title).toBe("lagging");
+    await waiting.disconnect();
     const first = await a.connect();
     await first.synchronize();
     expect(first.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
@@ -123,14 +140,19 @@ test("two verified legacy homes found and adopt the same project and both delive
     await second.synchronize();
     await first.synchronize();
     expect(second.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
-    for (const { notes } of [a, b]) {
+    const third = await c.connect();
+    await third.synchronize();
+    await first.synchronize();
+    await second.synchronize();
+    expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
+    for (const { notes } of [a, b, c]) {
       expect((await notes.get("original"))?.value.title).toBe("from old storage");
-      for (const id of ["first", "second"]) {
+      for (const id of ["first", "second", "lagging"]) {
         expect((await notes.get(id))?.value.title).toBe(id);
         expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
       }
     }
-    await Promise.all([first.disconnect(), second.disconnect()]);
+    await Promise.all([first.disconnect(), second.disconnect(), third.disconnect()]);
   } finally {
     await Promise.all(closers.map((close) => close()));
     await server.stop(true);
