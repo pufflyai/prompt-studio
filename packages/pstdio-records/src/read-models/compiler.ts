@@ -79,11 +79,25 @@ export const compileModelBundle = (
 ): CompiledBundle => {
   ownerOf(`${owner}/model`);
   const definition = structuredClone(jsonSchema.parse(input)) as unknown as ModelBundle;
-  validateModelBundleShape(definition);
+  const template = options.validateOnly ? structuredClone(definition) : undefined;
   const captured = structuredClone(jsonSchema.parse(parameters)) as JsonObject;
   if (!definition || typeof definition !== "object" || Array.isArray(definition)) invalid("Invalid model bundle");
   if (!captured || typeof captured !== "object" || Array.isArray(captured))
     invalid("Model parameters must be an object");
+  validateModelBundleShape(definition, (key) => {
+    const inputs = definition.inputs ?? {};
+    if (!Object.hasOwn(inputs, key)) return invalid("Undeclared expression input");
+    if (options.validateOnly) return null;
+    const input = inputs[key]!;
+    if (!Object.hasOwn(captured, key)) {
+      if (input.optional) return null;
+      return invalid("Missing expression input");
+    }
+    const value = captured[key];
+    if (value === null || (Array.isArray(value) ? "array" : typeof value) !== input.type)
+      return invalid("Invalid expression input");
+    return value;
+  });
   name(definition.id);
   if (!Number.isSafeInteger(definition.version) || definition.version < 1) invalid("Invalid model bundle version");
   if (!definition.models || !definition.plans) invalid("Model bundle needs models and named plans");
@@ -100,5 +114,5 @@ export const compileModelBundle = (
   validateModelSelections(definition);
   for (const [planName, plan] of Object.entries(definition.plans))
     validateModelPlan(planName, plan, models, definition.inputs);
-  return { id, owner, fingerprint, definition, models, parameters: captured };
+  return { id, owner, fingerprint, definition: template ?? definition, models, parameters: captured };
 };
