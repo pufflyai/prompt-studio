@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import { createAssetBytesStorage } from "pst-storage";
 import { openStore } from "pstdio-records";
 import type { ProjectsRouteDeps } from "../../features/projects/deps";
 import {
@@ -13,6 +14,7 @@ import {
   restoreProjectHandler,
   restoreProjectRoute,
 } from "../../features/projects/endpoints/recovery";
+import { createSqliteRecordsFixture } from "./../../test-utils/sqlite-records.fixture";
 import type { AppBindings } from "../../types";
 import { privateRecordSpace } from "../core-records/preferences-store";
 import { readSlots, rotateRecovery } from "./recovery-files";
@@ -151,11 +153,26 @@ test("restore replaces the selected point with an undo copy and replays shared e
     await records
       .forOwner(other)
       .commit({ operationId: "different", edits: [{ id: "one", kind: "note", replace: { body: "other" } }] });
+    const bytes = createAssetBytesStorage(join(home, "storage"));
+    const byteOwner = { workbenchId: "p", extensionId: scope.ownerId };
+    await bytes.removeVersion(byteOwner, asset);
+    await expect(bytes.verify(byteOwner, asset)).rejects.toThrow();
     await expect(recovery.restore("p", { ...point, extensionId: "example.unknown" })).rejects.toThrow("no data");
+    const root = join(home, "records", "p", "recovery");
+    const directory = join(root, readSlots(root)[0]!.directory, "project.db.assets");
+    const saved = join(directory, readdirSync(directory)[0]!);
+    const original = readFileSync(saved);
+    expect(original.length).toBe(asset.byteLength);
+    writeFileSync(saved, Buffer.alloc(original.length));
+    await expect(recovery.restore("p", point)).rejects.toThrow("Restore could not be completed");
+    expect((await owner.get("one"))?.value.body).toBe("changed");
+    await expect(bytes.verify(byteOwner, asset)).rejects.toThrow();
+    writeFileSync(saved, original);
     expect(await recovery.restore("p", point)).toEqual({ extensions: [scope.ownerId], records: 3 });
     expect((await owner.get("one"))?.value.body === body).toBe(true);
     const revived = (await owner.query({ kind: "note", limit: 10 })).rows.find((row) => row.value.body === "deleted")!;
     expect(revived.value.file).toEqual({ $asset: asset });
+    await bytes.verify(byteOwner, asset);
     expect((await owner.get("one"))?.value.links).toEqual({ [`depends:${revived.id}`]: true });
     expect(await owner.get("two")).toBeUndefined();
     expect(await owner.get("three")).toBeUndefined();
@@ -239,5 +256,45 @@ test("Records recovery routes refuse a swapped database and check the capture be
     await manager.records.close();
     connection.close();
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("reopening a point repairs missing bytes even for unchanged records and only for the selected owner", async () => {
+  const f = createSqliteRecordsFixture();
+  try {
+    const storage = createAssetBytesStorage(join(f.home, "storage"));
+    const owners = ["example.first", "example.second"];
+    const seed = async (ownerId: string) => {
+      const scope = { projectId: "p", ownerId };
+      await f.records.registerKinds({ ...scope, kinds: { note: {} } });
+      const asset = await f.records
+        .forAssets(scope)
+        .stage({ operationId: "attachment", source: new Blob(["retained"]) });
+      const value = { embedded: [{ $asset: asset }, { $asset: asset }] };
+      await f.records
+        .forOwner(scope)
+        .commit({ operationId: "save", edits: [{ id: "id", kind: "note", replace: value }] });
+      return asset;
+    };
+    const asset = await seed(owners[0]!);
+    await seed(owners[1]!);
+    await f.recovery.capture("p", start);
+    const root = join(f.home, "records", "p", "recovery");
+    const slots = readSlots(root);
+    expect(readdirSync(join(root, slots[0]!.directory, "project.db.assets"))).toHaveLength(2);
+    const [a, b] = owners.map((extensionId) => ({ workbenchId: "p", extensionId }));
+    await storage.removeVersion(a!, asset);
+    await storage.removeVersion(b!, asset);
+    await expect(f.recovery.capture("p", at(12))).rejects.toThrow();
+    expect(readSlots(root)).toEqual(slots);
+    await f.restart();
+    const target = { hours: 1 as const, capturedAt: start.toISOString(), extensionId: owners[0]! };
+    expect(await f.recovery.restore("p", target)).toEqual({ extensions: [], records: 0 });
+    await storage.verify(a!, asset);
+    await expect(storage.verify(b!, asset)).rejects.toThrow();
+    await f.recovery.restore("p", { ...target, extensionId: owners[1]! });
+    await storage.verify(b!, asset);
+  } finally {
+    await f.close();
   }
 });

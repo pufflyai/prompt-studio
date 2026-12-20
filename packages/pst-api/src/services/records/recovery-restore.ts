@@ -6,6 +6,7 @@ import { type Change, readRecoverySnapshot, recoveryDifferences, valueChange } f
 import { assetsIn } from "./asset-references";
 import { authorChanges } from "./author";
 import { recordId } from "./identity";
+import { restoreRecoveryAssets } from "./recovery-assets";
 import { readSlots, replaceForRestore } from "./recovery-files";
 import type { SpaceHandle } from "./service";
 import type { RecordsService } from "./types";
@@ -38,6 +39,7 @@ const restorePlan = (space: SpaceHandle, path: string, extensionId?: string) => 
 export const restoreProjectPoint = async (input: {
   root?: string;
   projectId: string;
+  storageRoot: string;
   target: RestoreProjectInput;
   records: RecordsService;
   space: SpaceHandle;
@@ -58,6 +60,7 @@ export const restoreProjectPoint = async (input: {
     throw new RecoveryPointError("This extension has no data in the current project or the selected point.");
   const version = store.changeCounter();
   const { extensions, changes, assets } = restorePlan(space, path, owner);
+  await restoreRecoveryAssets(path, input.storageRoot, projectId, owner);
   if (changes.length) {
     for (const [ownerId, refs] of assets) await records.forAssetTransfers({ projectId, ownerId }).verifyComplete(refs);
     await replaceForRestore({

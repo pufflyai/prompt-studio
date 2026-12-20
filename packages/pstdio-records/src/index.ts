@@ -42,7 +42,7 @@ export type * from "./store/asset-metadata-types";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
 export { readNativeStoreReferences } from "./store/native-inventory";
 export { recoveryDifferences } from "./store/recovery-edits";
-export { captureRecoverySnapshot, readRecoverySnapshot } from "./store/recovery-snapshot";
+export { captureRecoverySnapshot, readRecoverySnapshot, recoveryAssetValues } from "./store/recovery-snapshot";
 export { references } from "./store/references";
 export { SqliteIndex } from "./store/sqlite-index";
 export { openStore, Store, type StoreOptions, type StorePlan, type StoreReadView } from "./store/store";

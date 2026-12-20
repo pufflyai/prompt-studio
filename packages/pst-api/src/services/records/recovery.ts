@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { RecoveryPointError, type RestoreProjectInput } from "pst-api-contracts";
 import { captureRecoverySnapshot, readRecoverySnapshot } from "pstdio-records";
 import { privateRecordSpace } from "../core-records/preferences-store";
+import { captureRecoveryAssets } from "./recovery-assets";
 import { readSlots, recoveryRoot, rotateRecovery } from "./recovery-files";
 import { restoreProjectPoint } from "./recovery-restore";
 import type { SpaceHandle } from "./service";
@@ -21,7 +22,8 @@ export const createProjectRecovery = (input: {
   const writer = (projectId: string) => async (dir: string, capturedAt: string) => {
     const lease = await context.privateOwner?.();
     const store = (await open(shared(projectId))).store;
-    await captureRecoverySnapshot(store, dir, capturedAt);
+    const path = await captureRecoverySnapshot(store, dir, capturedAt);
+    await captureRecoveryAssets(path, context.storageRoot, shared(projectId));
     if (!lease) return;
     lease.signal.throwIfAborted();
     const userId = privateRecordSpace(lease).namespace;
@@ -31,7 +33,8 @@ export const createProjectRecovery = (input: {
       signal: lease.signal,
     };
     if (!exists(owner)) return;
-    await captureRecoverySnapshot((await open(owner)).store, dir, capturedAt);
+    const personal = await captureRecoverySnapshot((await open(owner)).store, dir, capturedAt);
+    await captureRecoveryAssets(personal, context.storageRoot, owner);
     lease.signal.throwIfAborted();
     return privateFile(userId);
   };
@@ -62,6 +65,7 @@ export const createProjectRecovery = (input: {
             root: recoveryRoot(context.home, projectId),
             projectId,
             target,
+            storageRoot: context.storageRoot,
             records,
             space: await open(shared(projectId)),
             write: writer(projectId),

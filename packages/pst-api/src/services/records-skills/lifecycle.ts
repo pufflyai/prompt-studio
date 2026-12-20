@@ -4,6 +4,8 @@ import { loadSkillContext } from "./sources";
 import type { RecordsSkillsInput, SkillContext } from "./types";
 import { StaleRecordSkill } from "./values";
 
+class SkillRefresh extends StaleRecordSkill {}
+
 export const createSkillLifecycle = (input: RecordsSkillsInput) => {
   const contexts = new Map<string, SkillContext>();
   const active = new Map<AbortController, { projectId: string; work: Promise<unknown> }>();
@@ -35,13 +37,14 @@ export const createSkillLifecycle = (input: RecordsSkillsInput) => {
     for (const listener of listeners.get(projectId) ?? []) notify(projectId, listener);
     if (input.onChanged) notify(projectId, () => input.onChanged!(projectId));
   };
-  const abort = (projectId?: string) => {
+  const abort = (projectId?: string, refresh = false) => {
+    const Interrupted = refresh ? SkillRefresh : StaleRecordSkill;
     for (const [controller, job] of active)
       if (projectId === undefined || job.projectId === projectId)
-        controller.abort(new StaleRecordSkill("Skill contribution generation changed"));
+        controller.abort(new Interrupted("Skill contribution generation changed"));
   };
   const stopInvalidation = input.catalog.subscribeInvalidation((event) => {
-    abort(event.projectId);
+    abort(event.projectId, ["webviews_built", "runtime_refresh", "project_workspace_changed"].includes(event.reason));
     const projects = event.projectId ? [event.projectId] : [...contexts.keys()];
     for (const projectId of projects) {
       contexts.delete(projectId);
@@ -84,6 +87,16 @@ export const createSkillLifecycle = (input: RecordsSkillsInput) => {
   };
   return {
     run,
+    // Provisioning consumes a complete list with no cursor or writes. Discard
+    // partial output on a refresh and resolve all sources against one new snapshot.
+    async list<T>(projectId: string, read: (context: SkillContext, signal: AbortSignal) => Promise<T>) {
+      try {
+        return await run(projectId, read);
+      } catch (error) {
+        if (closed || !(error instanceof SkillRefresh)) throw error;
+        return run(projectId, read);
+      }
+    },
     async watch(projectId: string, listener: () => void) {
       await run(projectId, async () => {});
       const project = listeners.get(projectId) ?? new Set();
