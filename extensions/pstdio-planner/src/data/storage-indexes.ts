@@ -3,7 +3,6 @@ import { milestoneIndexes } from "../milestones/indexes";
 import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
 import { plannerNavigationIndexes } from "./navigation-queries";
-import { reviewQueryIndexes } from "./review-query-indexes";
 import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
 import { ticketSelectionIndexes } from "./ticket-selection";
 import { ticketViewIndex } from "./ticket-view-index";
@@ -22,7 +21,6 @@ const indexes = () => [
   ...ticketSelectionIndexes,
   // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
-  ...reviewQueryIndexes,
   ...milestoneIndexes,
   ticketViewIndex,
   probe,

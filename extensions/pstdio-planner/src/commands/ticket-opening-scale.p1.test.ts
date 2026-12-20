@@ -31,7 +31,7 @@ test("unreadable requests retain attention and other collections never become re
       "planner-attempts": { attempt: { id: "attempt", ticketId: "selected" } },
     },
   });
-  const selected = await readReviewRequestPage(storage, { field: "ticketId", op: "eq", value: "selected" });
+  const selected = await readReviewRequestPage(storage, "selected");
   expect(selected.requests).toEqual([]);
   expect(selected.errors).toHaveLength(1);
 });

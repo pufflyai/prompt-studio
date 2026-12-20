@@ -4,6 +4,8 @@ export const plannerKinds = {
   tickets: { text: ["/value/content"] },
   "workspace-status-definitions": {},
   "workspace-status-values": {},
+  "planner-review-requests": { text: ["/value/instructions"] },
+  "planner-review-request-outcomes": {},
   templates: {},
   "template-preferences": {},
   "ticket-statuses": {},

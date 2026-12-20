@@ -79,7 +79,7 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   for (let attempt = 0; attempt < 5; attempt++) {
     const latest = await requests.read(request.id);
     if (!latest) throw new Error("The request was removed.");
-    const linked = await requests.updateIfUnchanged(request.id, latest.revision, {
+    const linked = await requests.updateIfUnchanged(request.id, latest.observed, {
       ...latest.value,
       context: { ...latest.value.context, sessionId: session.id },
     });

@@ -5,6 +5,8 @@ import type {
   RecordReadModelBundle,
 } from "@pstdio/sdk/extensions";
 
+import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
+
 const choose = (first: string, fallback: RecordModelExpression): RecordModelExpression => ({
   op: "if",
   args: [{ op: "missing", args: [{ field: first }] }, fallback, { field: first }],
@@ -83,9 +85,17 @@ const parameters = { ids: { type: "strings" } } as const;
 export const ticketOrderModel = {
   id: "ticket-order",
   version: 1,
-  models: { tickets: { kinds: ["ticket", "tickets"], fields: positionFields } },
+  models: {
+    ...reviewModel.models,
+    tickets: {
+      kinds: ["ticket", "tickets"],
+      fields: positionFields,
+      relations: { requests: { model: "requests", on: [{ sourceField: "logical", targetField: "ticketId" }] } },
+    },
+  },
   plans: {
     ordered: orderPlan,
+    attention: { ...orderPlan, where: ticketHasPendingReview, summaries: { total: {} } },
     active: { ...tail, where: active },
     except: { ...tail, parameters: moving, where: { all: [active, other] } },
     previous: {

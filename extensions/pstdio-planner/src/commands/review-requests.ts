@@ -1,7 +1,6 @@
 // Expose Planner's review requests to people and agents.
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { findTicket } from "../data/resolve";
-import { pendingReviewRequest } from "../data/review-query-indexes";
 import { type CreateReviewRequestInput, createReviewRequest } from "../data/review-request-create";
 import { answerReviewRequest, cancelReviewRequest, openReviewRequestSession } from "../data/review-request-service";
 import { readReviewRequest, readReviewRequestPage } from "../data/review-request-storage";
@@ -70,11 +69,7 @@ export const listReviewRequestsCommand = defineCommand({
   async run(ctx, { ticket, openOnly, offset }) {
     const found = await findTicket(ctx, ticket);
     if (!found) throw new Error(`Unknown ticket "${ticket}"`);
-    return readReviewRequestPage(
-      ctx.storage,
-      { all: [{ field: "ticketId", op: "eq", value: found.id }, ...(openOnly ? [pendingReviewRequest] : [])] },
-      offset,
-    );
+    return readReviewRequestPage(ctx.storage, found.id, offset, 25, openOnly);
   },
 });
 

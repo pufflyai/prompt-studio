@@ -80,9 +80,10 @@ test("indexed outcomes preserve optional empty answers, exact choices, and malfo
   for (const answers of responses) {
     const value = { kind: "answered", at: "now", by: actor, response: { answers } };
     const header = evaluateStorageExpression(validOutcomeHeaderExpression, undefined, { value });
-    const response = evaluateStorageExpression(validResponseExpression, (_name, up) =>
-      up ? request.request : value.response,
-    );
+    const response = evaluateStorageExpression(validResponseExpression, undefined, {
+      parentValue: { value: request },
+      value: { value },
+    });
     expect(header === true && response === true).toBe(accepted(() => parseStoredOutcome(parsed, value)));
   }
 });

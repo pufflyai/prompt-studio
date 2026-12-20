@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandSource } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { hasPendingInput, REVIEW_OUTCOMES_COLLECTION, reviewRequestsCollection } from "../data/review-request-storage";
 import { listTicketReviewRequests } from "../data/review-request-storage.fixture";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
 import { makeCommandContext } from "./command-context.fixture";
-import { plannerCommands } from "./index";
 import {
   cancelReviewRequestCommand,
   listReviewRequestsCommand,
@@ -38,7 +38,7 @@ const ticket = (id: string, statusId = "in-review") => ({
 });
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, ticket("ps-1"));
   const created: Array<{ id: string; title: string; prompt?: string; anchors?: unknown[] }> = [];
   const opened: unknown[] = [];
@@ -118,6 +118,7 @@ const decision = {
 describe("review requests", () => {
   test("the registered request-review command creates a decision that can be read and answered", async () => {
     const { context, inputPending } = await setup();
+    const { plannerCommands } = await import("./index");
     const command = plannerCommands.find(({ id }) => id === "request-review");
     expect(command).toBeDefined();
 
@@ -352,30 +353,24 @@ describe("review request ownership", () => {
   test("an answer that races ticket deletion leaves no records behind", async () => {
     const { storage, context } = await setup();
     const request = await requestReviewCommand.run(context(), task as never);
-    const outcomes = storage.collection(REVIEW_OUTCOMES_COLLECTION);
-    const insert = outcomes.createIfAbsent.bind(outcomes);
-    const racing = Object.create(storage, {
-      collection: {
-        value: (name: string) => {
-          const collection = storage.collection(name);
-          if (name !== REVIEW_OUTCOMES_COLLECTION) return collection;
-          // Ticket deletion and its cleanup finish just before the outcome insert.
-          return Object.assign(Object.create(collection), {
-            createIfAbsent: async (id: string, value: unknown) => {
-              await ticketsCollection(storage).delete("ps-1");
-              await reviewRequestCleanupHook.run(context("event") as never, { ticketId: "ps-1", deleted: true });
-              return insert(id, value);
-            },
-          });
+    const racing = {
+      ...storage,
+      records: {
+        ...storage.records,
+        commit: async (input: Parameters<typeof storage.records.commit>[0]) => {
+          if (input.edits.some((edit) => edit.kind === REVIEW_OUTCOMES_COLLECTION && "replace" in edit)) {
+            await ticketsCollection(storage).delete("ps-1");
+            await reviewRequestCleanupHook.run(context("event") as never, { ticketId: "ps-1", deleted: true });
+          }
+          return storage.records.commit(input);
         },
       },
-    });
-
+    };
     await expect(
       reviewCommand.run(context("cli", { storage: racing }), { requestId: request.id, response: { confirmed: true } }),
     ).rejects.toThrow("The ticket was removed.");
-    expect(await outcomes.list()).toEqual([]);
-    expect(await reviewRequestsCollection(storage).list()).toEqual([]);
+    expect(await storage.records.count({ kind: REVIEW_OUTCOMES_COLLECTION })).toBe(0);
+    expect(await storage.records.count({ kind: "planner-review-requests" })).toBe(0);
   });
 
   test("deleting a ticket removes its requests", async () => {
@@ -413,21 +408,15 @@ test("handoff deduplication selects one request and history pages only the reque
       context: { ...target.context, reason: "dependency-missing" },
     });
   let bodies = 0;
-  const collection = storage.collection.bind(storage),
-    readMany = storage.records.readMany;
-  storage.collection = <T>(name: string) => {
-    const items = collection<T>(name);
-    return {
-      ...items,
-      get: async (id: string) => {
-        if (name === "planner-review-requests") bodies++;
-        return items.get(id);
-      },
-    };
+  const get = storage.records.get.bind(storage.records),
+    getMany = storage.records.getMany.bind(storage.records);
+  storage.records.get = async (id) => {
+    if (id.includes('"planner-review-requests"')) bodies++;
+    return get(id);
   };
-  storage.records.readMany = async (ids) => {
+  storage.records.getMany = async (ids) => {
     bodies += ids.filter((id) => id.includes('"planner-review-requests"')).length;
-    return readMany(ids);
+    return getMany(ids);
   };
   expect((await requestReviewCommand.run(ctx, input)).id).toBe(target.id);
   expect(bodies).toBeLessThanOrEqual(1);
