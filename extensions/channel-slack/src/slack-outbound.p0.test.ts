@@ -824,6 +824,16 @@ test("shares the answer and screenshot together, rechecking permission before co
       return Response.json({ ok: false, error: mode });
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
+  const info = () => {
+    if (mode === "no_metadata") return Response.json({ ok: false, error: "missing_scope" });
+    const attempts = calls.filter((path) => path === "/api/files.info").length;
+    if (attempts === 1) return Response.json({ ok: false, error: "internal_error" });
+    if (attempts === 2) return Response.json({ ok: true, file: { id: "F123" } });
+    return Response.json({
+      ok: true,
+      file: { id: "F123", shares: { private: { C123: [{ ts: "1710000001.000002" }] } } },
+    });
+  };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -847,8 +857,7 @@ test("shares the answer and screenshot together, rechecking permission before co
         if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
         return new Response("OK");
       }
-      if (path === "/api/files.info")
-        return Response.json({ ok: true, file: { shares: { private: { C123: [{ ts: "1710000001.000002" }] } } } });
+      if (path === "/api/files.info") return info();
       if (path === "/api/files.completeUploadExternal") return complete(req);
       return new Response(null, { status: 400 });
     },
@@ -877,15 +886,18 @@ test("shares the answer and screenshot together, rechecking permission before co
     ]);
     expect(shared?.get("files")).toContain("F123");
     expect(calls).not.toContain("/api/chat.postMessage");
-    expect(
-      await client.post({
+    const rootPost = () =>
+      client.post({
         target: { ...target, threadTs: undefined },
         text: "Root",
         files: [{ name: "shot.png", data: data.toString("base64") }],
         authorize: async () => true,
-      }),
-    ).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
+      });
+    expect(await rootPost()).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
     expect(shared?.get("thread_ts")).toBeNull();
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(2);
+    mode = "no_metadata";
+    expect(await rootPost()).toEqual({ kind: "uncertain" });
     mode = "lost";
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";

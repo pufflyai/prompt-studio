@@ -1665,3 +1665,37 @@ test("session loss after an explicit file answer does not post a stopped note", 
   await drain(3);
   expect(posts).toEqual([opening, "See screenshot"]);
 });
+
+test.each(["repeat", "temporary failure"])("a file-only draft survives a transcript %s", async (mode) => {
+  const { ctx, storage, state, drain, finish, posts, inbound, transport } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const current = await readInbound(storage, inboundId(root));
+  const files = [{ name: "shot.png", data: "YQ==" }];
+  const text = JSON.stringify({ files });
+  await save(
+    storage,
+    current.record,
+    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
+    await stageDeliveryPayload(storage, text),
+  );
+  const answer = mode === "repeat" ? opening : "The build is green again.";
+  const uploads: unknown[] = [];
+  const post = transport.post;
+  transport.post = async (request) => {
+    uploads.push(request.files);
+    return post(request);
+  };
+  const get = ctx.sessions.getConversation;
+  if (mode === "temporary failure")
+    ctx.sessions.getConversation = async () => {
+      ctx.sessions.getConversation = get;
+      throw new Error("temporarily unavailable");
+    };
+  finish("completed", [...planned, { id: "answer", role: "assistant", parts: [{ type: "text", text: answer }] }]);
+  await drain(5);
+  expect(posts).toEqual([opening, answer]);
+  expect(uploads).toEqual([files]);
+  expect((await inbound())?.status).toBe("completed");
+});

@@ -64,7 +64,19 @@ const checkSize = async (ctx: CommandContext, path: string, remaining: number) =
   let size = page?.entries.find((entry) => entry.path === path && entry.type === "file")?.size;
   if (size === undefined && (!page || page.truncated)) {
     // The host bounds this literal lookup to 1 MiB. A mount glob would also walk unrelated directories.
-    size = (await ctx.workspaces.readFile(ctx.workspaceId, path)).size;
+    try {
+      size = (await ctx.workspaces.readFile(ctx.workspaceId, path)).size;
+    } catch (error) {
+      // The host checks the literal path and size before trying to decode a PDF as text.
+      // Only a decoding failure proves the binary file passed that bounded read.
+      if (
+        /\.pdf$/i.test(path) &&
+        error instanceof Error &&
+        error.message === `Workspace file is not supported text: ${path}`
+      )
+        return;
+      throw error;
+    }
   }
   if (!size || size > remaining) throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
 };

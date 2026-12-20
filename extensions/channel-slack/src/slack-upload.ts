@@ -1,7 +1,8 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { WebClient } from "@slack/web-api";
 import type { ReplyFile } from "./contracts";
 import { type PostResult, slackMessageId } from "./delivery";
-import { uploadFailure } from "./slack-errors";
+import { fileFailure, uploadFailure } from "./slack-errors";
 import { slackFileId } from "./slack-ingress";
 
 export const validUploads = (files: unknown): files is ReplyFile[] => {
@@ -75,25 +76,28 @@ export const uploadReply = async (
     });
     // Slack returns file IDs instead of a chat timestamp. Keep the first as the batch receipt.
     if (!files.every(({ id }) => result.files?.some((file) => file.id === id))) return { kind: "uncertain" };
-    const file = files[0]!.id;
-    const messageId = await uploadReceipt(client, channel, file, thread);
-    return { kind: "delivered", messageId };
+    return uploadReceipt(client, channel, files[0]!.id, thread);
   } catch (error) {
     return uploadFailure(error);
   }
 };
 
-// A Supervisor root can start a conversation. Prefer its timestamp, but never retry
-// a confirmed share just because a subsequent metadata lookup failed.
-async function uploadReceipt(client: WebClient, channel: string, file: string, thread?: string) {
-  if (thread) return file;
-  try {
-    const info = await client.files.info({ file });
-    const shares = info.file?.shares;
-    const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
-    if (ts && slackMessageId.test(ts)) return ts;
-  } catch {
-    // The upload receipt still identifies this post.
+// A Supervisor root can start a conversation. Retry only the metadata lookup
+// while Slack indexes the share. Never send the confirmed upload again.
+async function uploadReceipt(client: WebClient, channel: string, file: string, thread?: string): Promise<PostResult> {
+  if (thread) return { kind: "delivered", messageId: file };
+  for (const delay of [0, 250, 1000]) {
+    if (delay) await sleep(delay);
+    try {
+      const info = await client.files.info({ file });
+      if (info.file?.id !== file) continue;
+      const shares = info.file.shares;
+      const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
+      if (ts && slackMessageId.test(ts)) return { kind: "delivered", messageId: ts };
+    } catch (error) {
+      if (fileFailure(error).kind !== "retry") break;
+    }
   }
-  return file;
+  // Manual confirmation supplies the root timestamp if Slack never returned it.
+  return { kind: "uncertain" };
 }

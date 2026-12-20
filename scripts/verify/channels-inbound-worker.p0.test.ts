@@ -1283,6 +1283,7 @@ test.each([
     const bytes = Buffer.from("89504e470d0a1a0a", "hex");
     const dir = mkdtempSync(join(tmpdir(), "slack-reply-"));
     const mount = createWorkspaceFilesMount(dir);
+    const pdf = Buffer.from("%PDF-1.7\n%\xff\x00", "latin1");
     const extra = process.platform === "win32" ? "z[1].png" : "z?.png";
     const closed = join(dir, "shots", "unrelated", "closed");
     mkdirSync(closed, { recursive: true });
@@ -1310,6 +1311,9 @@ test.each([
         },
         readFile: async (id: string, path: string) => {
           const file = await mount.readFile(path, 1024 * 1024);
+          // Match the host reader, which attempts to decode non-images after the size check.
+          if (path.endsWith(".pdf") && file.bytes.includes(0))
+            throw new Error(`Workspace file is not supported text: ${path}`);
           return {
             workspace_id: id,
             path,
@@ -1326,6 +1330,7 @@ test.each([
       try {
         writeFileSync(join(dir, "shots", "screen.png"), bytes);
         writeFileSync(join(dir, "shots", extra), bytes);
+        writeFileSync(join(dir, "shots", "z-report.pdf"), pdf);
         if (!replyMode) {
           writeFileSync(join(dir, "shots", "large.png"), Buffer.alloc(11000000));
           await expect(channelCommands.reply.run(input, { files: ["shots/large.png"] })).rejects.toThrow();
@@ -1334,7 +1339,9 @@ test.each([
           if (process.platform !== "win32") chmodSync(closed, 0);
         }
         await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
-        return await channelCommands.reply.run(input, { files: ["shots/screen.png", `shots/${extra}`] });
+        return await channelCommands.reply.run(input, {
+          files: ["shots/screen.png", `shots/${extra}`, "shots/z-report.pdf"],
+        });
       } finally {
         if (process.platform !== "win32") chmodSync(closed, 0o700);
         rmSync(dir, { recursive: true, force: true });
@@ -1367,9 +1374,13 @@ test.each([
     }
     expect(posts).toHaveLength(replyMode ? 2 : 1);
     expect((await deliveryJournal(storage).read(queued.id))?.receipt).toBe("F123");
-    expect(posts[0]?.files).toEqual(
-      ["screen.png", extra].map((name) => ({ name, data: Buffer.from("89504e470d0a1a0a", "hex").toString("base64") })),
-    );
+    expect(posts[0]?.files).toEqual([
+      ...["screen.png", extra].map((name) => ({
+        name,
+        data: Buffer.from("89504e470d0a1a0a", "hex").toString("base64"),
+      })),
+      { name: "z-report.pdf", data: pdf.toString("base64") },
+    ]);
     expect(posts[1]?.files).toBeUndefined();
     expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));
     expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");

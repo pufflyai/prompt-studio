@@ -20,6 +20,7 @@ import {
   planSkipped,
   planStepIds,
   readOpening,
+  separateStep,
   workedAfterOpening,
 } from "./plan-opening";
 import { waitingForPosts } from "./post";
@@ -229,7 +230,7 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-  if (repeatedAnswer(continuation, full, opening, planText, plan)) {
+  if (repeatedAnswer(event, continuation, full, opening, planText, plan)) {
     await setInboundStatus(ctx, event, "completed");
     return true;
   }
@@ -281,19 +282,6 @@ async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) 
   if (plan?.status !== "delivered" || message !== (await readDeliveryText(ctx.storage, plan))) return;
   await setInboundStatus(ctx, event, "completed");
   return true as const;
-}
-
-function separateStep(parts: ConversationMessages[number]["parts"]) {
-  let text = false;
-  let boundary = false;
-  for (const part of parts) {
-    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
-    if (part.type === "text" && part.text.trim()) {
-      if (boundary) return true;
-      text = true;
-    }
-  }
-  return false;
 }
 
 const isTool = (part: { type: string }) => part.type === "tool";
@@ -365,16 +353,28 @@ async function beforeAnswer(
   return !result || replyState(result) === "waiting";
 }
 
-function repeatedAnswer(continuation: boolean, full: string, opening: string, planText: string, plan?: Delivery) {
+function repeatedAnswer(
+  event: Inbound,
+  continuation: boolean,
+  full: string,
+  opening: string,
+  planText: string,
+  plan?: Delivery,
+) {
   return (
-    !continuation && full && full === opening && limitOpening(opening) === planText && plan?.status === "delivered"
+    !event.replyFiles &&
+    !continuation &&
+    full &&
+    full === opening &&
+    limitOpening(opening) === planText &&
+    plan?.status === "delivered"
   );
 }
 
 async function prepareAnswer(reply: FinalReply, planId: string) {
   const { ctx, event, receipt, running } = reply;
-  const conversation = await ctx.sessions.getConversation(receipt.sessionId).catch((error) => {
-    if (!event.customReplyDigest) throw error;
+  const conversation = await ctx.sessions.getConversation(receipt.sessionId).catch(async (error) => {
+    if (!event.customReplyDigest || (event.replyFiles && !(await draftReply(ctx, event)).message)) throw error;
     return { messages: [] };
   });
   const { messages } = conversation;
