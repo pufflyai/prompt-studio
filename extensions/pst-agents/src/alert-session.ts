@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { unavailable } from "./external-policy";
+import { isMatchingRunReceipt } from "./run-schema";
 import { loadRun, wakeRunId } from "./runs";
 
 // Channels supplies the occurrence from its confirmed Slack receipt, never a caller-selected session.
@@ -12,8 +13,18 @@ export async function alertSession(ctx: CommandContext, agentId: string, occurre
     run.agentId !== agentId ||
     run.deviceId !== deviceId ||
     run.triggerKind !== "routine" ||
-    run.requestStatus !== "completed" ||
-    run.exitCause !== "completed"
+    run.status !== "submitted" ||
+    !run.admissionKey
+  )
+    throw unavailable();
+  if (run.requestStatus === "completed" && run.exitCause === "completed") return run.sessionId;
+  const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
+  if (
+    !isMatchingRunReceipt(run, receipt) ||
+    !(
+      ["running", "awaiting-input"].includes(receipt.status) ||
+      (receipt.status === "completed" && receipt.exitCause === "completed")
+    )
   )
     throw unavailable();
   return run.sessionId;

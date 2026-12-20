@@ -114,7 +114,6 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
         id: "first",
         role: "assistant",
         parts: [
-          { type: "text", text: "Private preamble" },
           { type: "tool", tool: "sample" },
           { type: "reasoning", text: "Private reasoning" },
           { type: "text", text: "Final text" },
@@ -1293,6 +1292,15 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   expect(reactions).toEqual(["add", "remove"]);
   expect((await readInbound(storage, inboundId(root))).record.asset).toBeFalsy();
   await expect(answer()).rejects.toThrow();
+  for (const message of [
+    reply,
+    { ...root, eventId: "EvOther", messageTs: "1710000009.000001", threadTs: "1710000009.000001" },
+  ]) {
+    await acceptInbound(storage, message);
+    await drain();
+    await drain();
+  }
+  expect(submitted.slice(1).map((s) => s.target)).toEqual(Array(2).fill({ kind: "existing", sessionId: "chosen" }));
 });
 test("mentions only ignores replies without another mention", async () => {
   const { storage } = await setup();
@@ -1462,6 +1470,56 @@ test.each([
   expect(calls).toHaveLength(6);
   expect(calls[4]).toMatchObject({ working: true, verify: false, messageTs: reply.messageTs });
   expect(calls.at(-1)).toMatchObject({ working: false, messageTs: reply.messageTs });
+});
+
+test("a fast Slack request sends the plan, queued thread post and final answer once in order", async () => {
+  const { storage, drain, submitted, posts, finish, ctx, transport } = await setup();
+  const { post, postAllowed } = await import("channels/src/post");
+  const { dispatchDelivery } = await import("channels/src/delivery");
+  const { readOutgoingText } = await import("channels/src/store");
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  await acceptInbound(storage, root);
+  for (let i = 0; i < 3; i++) await drain();
+  expect(submitted[0]?.prompt).toContain(planOpening);
+  const conversation = await ctx.sessions.getConversation("session-1");
+  conversation.messages[0]!.parts.unshift({ type: "text", text: "Checking." });
+  conversation.messages.unshift({
+    id: "prompt",
+    role: "user",
+    parts: [{ type: "text", text: root.text }],
+    sender: { type: "user", id: "slack", name: "Slack", requestId: "request-1" },
+  });
+  const subject = {
+    kind: "session-request" as const,
+    sessionId: "session-1",
+    requestId: "request-1",
+    deviceId: running.deviceId,
+  };
+  const task = {
+    ...ctx,
+    invocation: {
+      ...ctx.invocation,
+      authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject },
+    },
+  };
+  const result = await post.run(task, { message: "Skip this one?" });
+  expect(result.target.threadTs).toBe(root.threadTs);
+  const dispatch = () =>
+    dispatchDelivery({
+      id: result.id,
+      journal: deliveryJournal(storage),
+      transport,
+      authorize: (d) => postAllowed(ctx, d),
+      loadText: (d) => readOutgoingText(storage, d),
+    });
+  finish(0);
+  await drain();
+  await dispatch();
+  await drain();
+  await dispatch();
+  await drain();
+  await drain();
+  expect(posts.map((p) => p.text)).toEqual(["Checking.", "Skip this one?", "Final text"]);
 });
 
 test.each([

@@ -2,7 +2,7 @@ import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk
 import type { AgentRun } from "./run-schema";
 
 type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
-type Preview = NonNullable<AgentRun["routineReply"]>;
+export type Preview = NonNullable<AgentRun["routineReply"]> & { opening?: AgentRun["opening"] };
 
 interface CachedReply {
   answer: Preview | null;

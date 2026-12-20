@@ -5,16 +5,17 @@ import { connectionCommands, connectionOpened, connectionSchedule } from "./src/
 import { cancelConnectionEdit, editConnection } from "./src/connection-edit";
 import { inboxIndexes } from "./src/inbound-store";
 import { conversations } from "./src/inspect";
+import { post } from "./src/post";
 import { receive } from "./src/provider-intake";
 import { connectProvider, providerSource } from "./src/provider-sources";
 import { permit } from "./src/provider-worker";
 import { channelsSection, settingsApply, settingsQuery } from "./src/settings";
 import { channelIndexes } from "./src/store";
-import { queueAlert } from "./src/supervisor-alerts";
 
-import { removeSource, saveSource, targetOptions } from "./src/target-options";
+import { postOptions, removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    postOptions,
     settingsQuery,
     settingsApply,
     receive,
@@ -25,7 +26,7 @@ export default defineExtension({
     removeSource,
     targetOptions,
     conversations,
-    queueAlert,
+    post,
     editConnection,
     cancelConnectionEdit,
     ...Object.values(connectionCommands),

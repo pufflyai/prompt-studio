@@ -67,6 +67,7 @@ export const sourceSettings = async (ctx: ExtensionContextBase, connection: Conn
         params: {
           ...base,
           editing: true,
+          postTargets: source.postTargets ?? [],
           allow: senderIds.join(", "),
           respond: source.mentionsOnly ? "mentions" : "threads",
           target: targetFor(source),

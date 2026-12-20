@@ -14,6 +14,7 @@ Install and enable both Channels and Slack for Channels. Reconnect with the same
 - Invite the app to each intended channel. Check Slack subscriptions for `app_mention` and the relevant message events. Click **+** beside **Sources** for each channel link or ID. Expand a channel to edit it inline or use the trash button (**Remove source**) to stop incoming requests.
 - **Allowed users** takes Slack profile links or member IDs. Blank allows everyone in the channel. Keep existing restrictions unless the owner explicitly approves broader access. New sources default to **Mentions and follow-ups**. Keep the saved **Respond to** choice when editing a source unless the owner asks to change it.
 - Each source has one **Target**. Choose **New session** and a model for one session per thread, an existing local session for shared context across threads, or an enabled Supervisor. Save the source to use Supervisor’s instructions and project memory in that channel.
+- To ask a question or share an urgent update during a Slack or Supervisor request, use `pst pstdio.channels post --message '…'`. The default is the originating thread or the matching Supervisor source channel. Only use `--target <alias>` for saved destinations the owner approved in **Edit source → Post targets**. Reuse `--key` on retries.
 - From the active Slack request, normally let the final answer post to the thread. To replace it, use `pst pstdio.channels reply --message '…'` once before completion. Replies go to the original audience and remain subject to access checks.
 - Use **Change Slack destination** and **Resolve uncertain delivery** in the command palette.
 - Supervisor routine alerts go to the default Slack source targeting that Supervisor, or its only matching source. Without a clear destination, alerts stay in Activity.
@@ -22,11 +23,11 @@ Install and enable both Channels and Slack for Channels. Reconnect with the same
 - From a verified project task, send to another saved destination with `pst pstdio.channels send --destination <alias> --message <text>`. Keep the same delivery key when retrying. Never put tokens in command arguments.
 - Members can share files in an accepted Slack thread. The bot needs the `files:read` scope. After adding it to an existing app, reinstall the app. If Slack issues a new bot token, choose **Edit connection** in Slack settings, enter the new token and save. Slack reconnects on save. Supported Slack-hosted files up to 25 MB each, and at most 10 files or 50 MB per message, are attached to the same request. The request names any file left out, and Conversations shows a problem for it. Files stored outside Slack are not downloaded.
 - For an uncertain receipt, inspect Slack before recording the result. Confirm the exact message timestamp when found, or abandon the receipt. An unexpected response can follow a successful post.
-- A Supervisor thread first gets the Supervisor's plan as an early reply. The final answer follows as a new reply. If the run stops after its plan, a reply says so; if Slack refuses that note, the conversation shows a problem saying the plan was not finished, so someone can tell the thread.
+- Every Slack thread first gets the agent's plan as an early reply. The final answer follows as a new reply. If the run stops after its plan, a reply says so; if Slack refuses that note, the conversation shows a problem saying the plan was not finished, so someone can tell the thread.
 
 ## Slack message limits
 
 - Keep each outgoing Slack message within 3,000 characters. Both `pst pstdio.channels send --message` and `pst pstdio.channels reply --message` reject longer text.
-- For a Supervisor routine, set `channel` to 1–3,000 characters or use `null` to stay quiet. Supervisor drops longer channel text.
+- Keep each mid-run post within 3,000 characters. Omit the post when no update is needed.
 - For automatic replies, check the saved reply format. **One final message** allows up to 3,000 characters. **Multiple messages** allows up to 23,200 characters total, split into up to eight segments. **Slack streaming** allows up to 12,000 characters.
 - For longer incoming requests, ask the sender to split the request into messages of up to 12,000 characters each.
