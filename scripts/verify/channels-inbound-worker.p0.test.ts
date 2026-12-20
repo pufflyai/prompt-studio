@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
@@ -36,6 +36,7 @@ import {
   writeConnection,
 } from "channels/src/store";
 import { replyDelivery } from "channels/src/task-reply";
+import { createWorkspaceFilesMount } from "pst-extensions";
 
 const binding: Binding = {
   schema: 1,
@@ -1280,39 +1281,66 @@ test.each([
   if (result === "files" || replyMode) {
     const request = caller("request-1");
     const bytes = Buffer.from("screenshot");
+    const dir = mkdtempSync(join(tmpdir(), "slack-reply-"));
+    const mount = createWorkspaceFilesMount(dir);
+    const extra = process.platform === "win32" ? "z[1].png" : "z?.png";
+    const closed = join(dir, "shots", "unrelated", "closed");
+    mkdirSync(closed, { recursive: true });
     let reads = 0;
     const input = {
       ...request,
       workspaceId: binding.workspaceId,
+      workspaceFiles: {
+        ...mount,
+        readBytes: async (path: string) => {
+          reads++;
+          return mount.readBytes(path);
+        },
+      },
       workspaces: {
         ...request.workspaces,
-        listFiles: async () => ({
-          workspace_id: binding.workspaceId,
-          path: "shots",
-          truncated: true,
-          entries: ["screen.png", "large.png"].map((name) => ({
-            path: `shots/${name}`,
-            name,
-            type: "file" as const,
-            size: name === "large.png" ? 12000000 : bytes.length,
-          })),
-        }),
-      },
-      workspaceFiles: {
-        ...request.workspaceFiles!,
-        list: async (path?: string) => (path === "shots/extra.png" ? [{ path, size: bytes.length }] : []),
-        readBytes: async () => {
-          reads++;
-          return bytes;
+        listFiles: async () => {
+          const entries = await mount.listEntries("shots");
+          return {
+            workspace_id: binding.workspaceId,
+            path: "shots",
+            entries: entries.slice(0, 500),
+            truncated: entries.length > 500,
+          };
+        },
+        readFile: async (id: string, path: string) => {
+          const file = await mount.readFile(path, 1024 * 1024);
+          return {
+            workspace_id: id,
+            path,
+            file_name: extra,
+            encoding: "base64" as const,
+            editable: false,
+            size: file.size,
+            data_url: `data:image/png;base64,${Buffer.from(file.bytes).toString("base64")}`,
+          };
         },
       },
     };
-    if (!replyMode) {
-      await expect(channelCommands.reply.run(input, { files: ["shots/large.png"] })).rejects.toThrow();
-      expect(reads).toBe(0);
-    }
-    await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
-    const queued = await channelCommands.reply.run(input, { files: ["shots/screen.png", "shots/extra.png"] });
+    const stage = async () => {
+      try {
+        writeFileSync(join(dir, "shots", "screen.png"), bytes);
+        writeFileSync(join(dir, "shots", extra), bytes);
+        if (!replyMode) {
+          writeFileSync(join(dir, "shots", "large.png"), Buffer.alloc(11000000));
+          await expect(channelCommands.reply.run(input, { files: ["shots/large.png"] })).rejects.toThrow();
+          expect(reads).toBe(0);
+          for (let i = 0; i < 500; i++) writeFileSync(join(dir, "shots", `t${i}`), "");
+          if (process.platform !== "win32") chmodSync(closed, 0);
+        }
+        await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
+        return await channelCommands.reply.run(input, { files: ["shots/screen.png", `shots/${extra}`] });
+      } finally {
+        if (process.platform !== "win32") chmodSync(closed, 0o700);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const queued = await stage();
     bytes.fill(0);
     const finalText = replyMode ? `[Report](pstdio://extension-resource/report/123) ${"a".repeat(3500)}` : "Final text";
     const conversation = await ctx.sessions.getConversation("chosen");
@@ -1340,7 +1368,7 @@ test.each([
     expect(posts).toHaveLength(replyMode ? 2 : 1);
     expect((await deliveryJournal(storage).read(queued.id))?.receipt).toBe("F123");
     expect(posts[0]?.files).toEqual(
-      ["screen.png", "extra.png"].map((name) => ({ name, data: Buffer.from("screenshot").toString("base64") })),
+      ["screen.png", extra].map((name) => ({ name, data: Buffer.from("screenshot").toString("base64") })),
     );
     expect(posts[1]?.files).toBeUndefined();
     expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));

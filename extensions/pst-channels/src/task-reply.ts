@@ -147,11 +147,12 @@ const replyPayload = async (ctx: CommandContext, event: Inbound, message?: strin
 const checkSize = async (ctx: CommandContext, path: string, remaining: number) => {
   if (!ctx.workspaceId) throw refused();
   const parent = path.split("/").slice(0, -1).join("/");
-  const { entries, truncated } = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent });
-  let size = entries.find((entry) => entry.path === path && entry.type === "file")?.size;
-  if (size === undefined && truncated) {
-    const matches = await ctx.workspaceFiles!.list(path);
-    size = matches.find((entry) => entry.path === path)?.size;
+  // A sibling may prevent directory listing even though the requested file is readable.
+  const page = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent }).catch(() => undefined);
+  let size = page?.entries.find((entry) => entry.path === path && entry.type === "file")?.size;
+  if (size === undefined && (!page || page.truncated)) {
+    // The host bounds this literal lookup to 1 MiB. A mount glob would also walk unrelated directories.
+    size = (await ctx.workspaces.readFile(ctx.workspaceId, path)).size;
   }
   if (!size || size > remaining) throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
 };
