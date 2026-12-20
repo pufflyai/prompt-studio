@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { assetReferenceSchema } from "pst-api-contracts";
+import { assetReferenceSchema, resourceActivityOwnerId } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclaration } from "pst-api-contracts/extension-kernel";
 import type { LegacyRecordOwner, LegacyRecordRow } from "pst-db";
@@ -17,15 +17,18 @@ import {
   type RecordState,
   type Save,
   type Schema,
+  type Store,
   splitPath,
   valueAt,
   visible,
 } from "pstdio-records";
 import { publishedExtensionsId } from "../../features/extensions/publication/types";
 import { kindName, recordId, requestHash } from "../records/identity";
+import { activityAddress, activityMapping } from "./activity";
 import { withAsset } from "./assets";
+import { coreOwnerRecord } from "./core-owner";
 import type { stageLinks } from "./links";
-import { publicationRecord } from "./publications";
+import { publicationMapping } from "./publications";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
@@ -44,6 +47,7 @@ export const parseAddress = (id: string) => {
   return [];
 };
 export const address = (owner: RecordOwner, id: string) => {
+  if (owner.extensionId === resourceActivityOwnerId) return activityAddress(id);
   const ext = canonicalExtensionId(owner.extensionId);
   const [scope, project, type, name, key] = parseAddress(id);
   const scoped = scope === "project" && project === owner.projectId;
@@ -234,6 +238,7 @@ export const importRecord = async (
   joined: boolean,
   saves: Save[],
   device: string,
+  store: Store,
   links?: Awaited<ReturnType<typeof stageLinks>>,
 ) => {
   const { id, kind } = address(owner, row.recordId);
@@ -254,7 +259,9 @@ export const importRecord = async (
   const entries = links?.entries(id);
   if (entries) record = attachLinks(record, base, pending, owner.schema[kind]?.refs, entries);
   if (owner.extensionId === publishedExtensionsId)
-    record = publicationRecord(row.recordId, record, base, pending, stamp);
+    record = coreOwnerRecord(publicationMapping(row.recordId), record, base, pending, stamp);
+  if (owner.extensionId === resourceActivityOwnerId)
+    record = coreOwnerRecord(activityMapping(owner.projectId, row.recordId, store), record, base, pending, stamp);
   checkLimits([record]);
   if (joined || !pending.length) return record;
   const settled = emptyRecord(record.id, record.kind);

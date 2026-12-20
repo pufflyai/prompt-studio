@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { resourceActivityOwnerId } from "pst-api-contracts";
 import { canonicalExtensionId, extensionTransportName } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import type { LegacyRecordSource, stageSqliteCore } from "pst-db";
@@ -10,7 +11,8 @@ import { pendingIndex, type Save, type Store } from "pstdio-records";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
-import { legacyAssetVerifier, stageTransfers } from "./assets";
+import { verifyActivity } from "./activity";
+import { coreAssetOwner, legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan } from "./boards";
 import { stageDeviceLinks } from "./device-links";
 import { documentPlan } from "./documents";
@@ -58,11 +60,8 @@ const verifyOwners = (owners: RecordOwner[]) => {
   if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
     throw new Error("Colliding legacy record owner");
   for (const owner of owners) {
-    if (
-      owner.extensionId === publishedExtensionsId &&
-      (owner.textFields || owner.nativeFields || owner.links || owner.installed)
-    )
-      throw new Error("Unresolved legacy publication owner");
+    if (coreAssetOwner(owner.extensionId) && (owner.textFields || owner.nativeFields || owner.links || owner.installed))
+      throw new Error("Unresolved legacy core record owner");
     if (
       owner.extensionId === "pstdio" &&
       (!owner.pending || owner.joined) &&
@@ -118,7 +117,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    13,
+    14,
     source.projectionDigest ?? null,
     documents,
     skillCount,
@@ -232,6 +231,7 @@ const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof importRecord>>
 };
 
 async function* convertedPages(
+  store: Store,
   plan: RecordPlan,
   owners: Map<number, RecordOwner>,
   queue: ReturnType<typeof pendingIndex>,
@@ -246,7 +246,7 @@ async function* convertedPages(
       const owner = owners.get(row.ownerId)!;
       fields += row.native?.fields.length ?? 0;
       await verifyAssets(owner.extensionId, row);
-      const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, plan.links);
+      const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, store, plan.links);
       if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
       if (!plan.links) plan.targets?.index(owner, record);
       puts.push({ record, deleted: row.deleted });
@@ -256,6 +256,17 @@ async function* convertedPages(
   if (fields !== (await plan.source.fieldCount(plan.projectId)))
     throw new Error("Unresolved legacy native field markers");
   if (plan.targets) yield* numberPages(plan.source, plan.projectId, plan.targets, queue);
+  if (!plan.owners.some((o) => o.extensionId === resourceActivityOwnerId)) return;
+  for await (const page of plan.source.pages(plan.projectId, "activity")) {
+    const puts = [];
+    for (const row of page) {
+      const owner = owners.get(row.ownerId)!;
+      await verifyAssets(owner.extensionId, row);
+      const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, store);
+      puts.push({ record, deleted: row.deleted });
+    }
+    yield puts;
+  }
 }
 
 export const stageRecords = async (store: Store, plan: RecordPlan, progress?: RecordProgress) => {
@@ -270,7 +281,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   await stageTransfers(store, plan);
   let live = 0;
   let tombstones = 0;
-  for await (const page of convertedPages(plan, owners, queue, saves)) {
+  for await (const page of convertedPages(store, plan, owners, queue, saves)) {
     const copying = live + tombstones >= prefix;
     const puts = page.map(({ record, deleted }) => {
       if (deleted) tombstones++;
@@ -292,6 +303,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
   if (plan.owners.some((owner) => owner.extensionId === publishedExtensionsId)) verifyPublications(store);
+  if (plan.owners.some((o) => o.extensionId === resourceActivityOwnerId)) verifyActivity(store);
   plan.links?.verify(store);
   await stageLocalItems(store, plan);
   if (new Set(saves.map((s) => s.id)).size !== saves.length) throw new Error("Conflicting legacy room save");

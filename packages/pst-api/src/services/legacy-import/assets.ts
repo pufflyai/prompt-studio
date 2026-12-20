@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { assetReferenceSchema } from "pst-api-contracts";
+import { assetReferenceSchema, resourceActivityOwnerId } from "pst-api-contracts";
 import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { LegacyRecordRow } from "pst-db";
 import { createAssetBytesStorage, importAssetVersion } from "pst-storage";
@@ -8,6 +8,7 @@ import { publishedExtensionsId } from "pst-sync-contracts";
 import type { Json, JsonObject, Store } from "pstdio-records";
 import type { RecordPlan } from "./record-stage";
 
+export const coreAssetOwner = (owner: string) => owner === publishedExtensionsId || owner === resourceActivityOwnerId;
 export const withAsset = (value: JsonObject, asset: Json) => {
   if (Object.hasOwn(value, "$asset")) throw new Error("Legacy value collides with reserved asset address");
   return asset === null ? value : { ...value, $asset: assetReferenceSchema.parse(asset) };
@@ -32,7 +33,7 @@ export const legacyAssetVerifier = (root: string, projectId: string) => {
       assets.push(assetReferenceSchema.parse(row.asset));
     for (const asset of assets) {
       if (!asset) continue;
-      if (extension === publishedExtensionsId) {
+      if (coreAssetOwner(extension)) {
         await importAssetVersion(root, projectId, extension, "core", assetReferenceSchema.parse(asset));
         continue;
       }
@@ -54,10 +55,10 @@ const transferPage = async (plan: RecordPlan, owners: Map<number, string>, page:
     )
       throw new Error("Invalid legacy transfer");
     const asset = assetReferenceSchema.parse(expected);
-    if (owner === publishedExtensionsId && cancelled === null)
+    if (coreAssetOwner(owner) && cancelled === null)
       await importAssetVersion(plan.storageRoot, plan.projectId, owner, "core", asset);
     stagedAdd.push({
-      owner: owner === publishedExtensionsId ? "core" : owner,
+      owner: coreAssetOwner(owner) ? "core" : owner,
       operation,
       at,
       cancelled,

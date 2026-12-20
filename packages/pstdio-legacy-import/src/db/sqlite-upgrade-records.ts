@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@electric-sql/pglite";
+import { resourceActivityOwnerId } from "pst-api-contracts";
 import { orderedBody, verifyOrderedOperation, verifyOrderedRecord } from "pst-sync/records";
 import { readFileDocumentState } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
@@ -150,8 +151,12 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
     }
     await tx.exec("CLOSE legacy_ops");
   },
-  async *pages(projectId: string, subset?: "numbers" | "extensions") {
-    const filters = { numbers: "AND o.extension_id='pstdio'", extensions: "AND o.extension_id<>'pstdio'" };
+  async *pages(projectId: string, subset?: "numbers" | "extensions" | "activity") {
+    const filters = {
+      numbers: "AND o.extension_id='pstdio'",
+      extensions: "AND o.extension_id<>'pstdio' AND o.extension_id<>$2",
+      activity: "AND o.extension_id=$2",
+    };
 
     await tx.query(
       `DECLARE legacy_rows NO SCROLL CURSOR FOR
@@ -159,7 +164,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
       FROM records r JOIN owners o ON r.owner_id=o.id
       WHERE o.project_id=$1 AND o.extension_id<>'pstdio.automation-runs'
         ${subset ? filters[subset] : ""} ORDER BY r.owner_id,r.record_id`,
-      [projectId],
+      subset === "extensions" || subset === "activity" ? [projectId, resourceActivityOwnerId] : [projectId],
     );
     for (;;) {
       const { rows } = await tx.query<Row>("FETCH FORWARD 1000 FROM legacy_rows");
