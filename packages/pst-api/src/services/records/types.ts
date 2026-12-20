@@ -68,6 +68,7 @@ export interface RecordsConnectInput extends Omit<RelayTransportOptions, "space"
   onChange?: (event: ChangeEvent) => void;
 }
 export interface RecordsSpaceConnection {
+  continueFromThisDevice(id: string): Promise<void>;
   synchronize(): Promise<void>;
   buildLatestState(): Promise<boolean>;
   status(): {
@@ -76,6 +77,7 @@ export interface RecordsSpaceConnection {
     pending: boolean;
     pendingItems: number;
     needsAttention: boolean;
+    continuationId?: string;
     connected: boolean;
     busy: boolean;
   };

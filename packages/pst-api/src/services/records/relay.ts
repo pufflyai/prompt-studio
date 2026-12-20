@@ -90,6 +90,7 @@ export const connectRecordsSpace = async (input: {
   };
   const connection: RecordsSpaceConnection = {
     synchronize: () => transport.synchronize(),
+    continueFromThisDevice: (id) => transport.continueFromThisDevice(id),
     buildLatestState: () => transport.buildLatestState(),
     status: () => transport.status(),
     disconnect,

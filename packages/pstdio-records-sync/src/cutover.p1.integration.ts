@@ -347,3 +347,71 @@ test("returning imported edits recover both legacy and tail conflicts while shar
     await cluster.close();
   }
 }, 60000);
+
+test("only an explicit decision for the current incomplete space can found from this device", async () => {
+  const { cluster, replica, link, converted } = await setup();
+  try {
+    replica.store.commit({ meta: { legacy: { ...converted, owners: [{ ...converted.owners[0]!, after: 0 }] } } });
+    await link.connect();
+    const first = link.status().continuationId!;
+    expect(first).toBeString();
+    await expect(link.continueFromThisDevice("wrong")).rejects.toThrow("expired");
+    await link.synchronize();
+    expect(await cluster.relayHistory()).toEqual({ states: 0, updates: 0 });
+    await link.disconnect();
+    await link.connect();
+    const current = link.status().continuationId!;
+    expect(current).not.toBe(first);
+    await expect(link.continueFromThisDevice(first)).rejects.toThrow("expired");
+    const approved = link.continueFromThisDevice(current);
+    await expect(link.continueFromThisDevice(current)).rejects.toThrow("expired");
+    await approved;
+    expect(link.status()).toMatchObject({ downloaded: true, needsAttention: false, pending: false });
+    expect(link.status().continuationId).toBeUndefined();
+    const peer = await cluster.add();
+    expect(peer.replica.store.get("base")?.val.title).toBe("converted");
+    expect(peer.replica.store.get("pending")?.val.title).toBe("only here");
+    expect(await cluster.relayHistory()).toEqual({ states: 1, updates: 1 });
+  } finally {
+    await cluster.close();
+  }
+}, 60000);
+
+test("a stale continuation cannot publish after the local cursor changes", async () => {
+  const { cluster, replica, link, converted } = await setup();
+  try {
+    replica.store.commit({ meta: { legacy: { ...converted, owners: [] } } });
+    await link.connect();
+    const choice = link.status().continuationId!;
+    expect(choice).toBeString();
+    replica.store.commit({ meta: { legacy: { ...converted, owners: [{ ...converted.owners[0]!, skipped: true }] } } });
+    await expect(link.continueFromThisDevice(choice)).rejects.toThrow("expired");
+    expect(link.status().continuationId).toBeString();
+    expect(link.status().continuationId).not.toBe(choice);
+    expect(replica.pendingCount()).toBe(1);
+    expect(await cluster.relayHistory()).toEqual({ states: 0, updates: 0 });
+  } finally {
+    await cluster.close();
+  }
+}, 60000);
+
+test("a missing or invalid space identity never offers a continuation", async () => {
+  const { cluster, replica, link, converted } = await setup();
+  try {
+    for (const legacy of [
+      { ...converted, spaceOwner: "foreign" },
+      { ...converted, projectId: "foreign" },
+      { ...converted, owners: [...converted.owners, ...converted.owners] },
+      { ...converted, owners: [{ ...converted.owners[0]!, after: 2 }] },
+    ]) {
+      replica.store.commit({ meta: { legacy } });
+      await link.connect();
+      expect(link.status().needsAttention).toBe(true);
+      expect(link.status().continuationId).toBeUndefined();
+      await link.disconnect();
+    }
+    expect(await cluster.relayHistory()).toEqual({ states: 0, updates: 0 });
+  } finally {
+    await cluster.close();
+  }
+}, 60000);

@@ -15,21 +15,33 @@ const convertedSpace = z.object({
 });
 type ConvertedSpace = z.infer<typeof convertedSpace>;
 
-const complete = (legacy: ConvertedSpace, heads: CutoverResult) => {
+const completeness = (legacy: ConvertedSpace, heads: CutoverResult) => {
   const frozen = new Map<string, number>();
   for (const head of heads.documents) {
     if (head.spaceOwner !== legacy.spaceOwner) continue;
-    if (frozen.has(head.documentId)) return false;
+    if (frozen.has(head.documentId)) return "invalid";
     frozen.set(head.documentId, head.lastSequence);
   }
+  const seen = new Set<string>();
+  let complete = true;
   for (const owner of legacy.owners) {
-    if (owner.skipped || frozen.get(owner.documentId) !== owner.after) return false;
-    frozen.delete(owner.documentId);
+    if (seen.has(owner.documentId)) return "invalid";
+    seen.add(owner.documentId);
+    const head = frozen.get(owner.documentId);
+    if (head !== undefined && owner.after > head) return "invalid";
+    if (owner.skipped || head !== owner.after) complete = false;
   }
-  return frozen.size === 0;
+  if (complete && frozen.size === seen.size) return "complete";
+  return JSON.stringify([legacy, Array.from(frozen).sort(([a], [b]) => (a < b ? -1 : 1))]);
 };
 
-export const prepareConvertedSpace = async (input: StateInput, token: () => Promise<string>) => {
+// An explicit decision applies once to this connection, cursor and frozen head set.
+// It cannot authorize publication into a different space or replace a competing founder.
+export const prepareConvertedSpace = async (
+  input: StateInput,
+  token: () => Promise<string>,
+  confirmIncomplete?: (snapshot: string) => boolean,
+) => {
   const { replica, space, origin, signal } = input;
   const meta = replica.meta();
   if (!meta.legacy) return true;
@@ -54,7 +66,9 @@ export const prepareConvertedSpace = async (input: StateInput, token: () => Prom
     // A previous attempt can have won the CAS but lost its reply.
     if (meta.manifest !== remote.state.stateId) await adoptLatestState(input, remote.state, true);
   } else {
-    if (remote.lastSequence !== 0 || !complete(legacy, heads) || meta.epoch !== 0 || meta.joined) return false;
+    if (remote.lastSequence !== 0 || meta.epoch !== 0 || meta.joined) return false;
+    const state = completeness(legacy, heads);
+    if (state === "invalid" || (state !== "complete" && !confirmIncomplete?.(state))) return false;
     // The reset publishes canonical pages only. Keep the pending queue for the ordinary
     // send loop and persist the attempt identity before the relay can accept it.
     const won = await publishLatestState(input, null, true, async (foundingStateId) => {

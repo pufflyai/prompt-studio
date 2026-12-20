@@ -43,6 +43,7 @@ export class RelayTransport implements Orderer {
   private tailBytes = 0;
   private connecting?: Promise<void>;
   private firstDownloaded = false;
+  private waiting?: { id: string; snapshot: string };
 
   constructor(
     readonly replica: Replica,
@@ -75,6 +76,7 @@ export class RelayTransport implements Orderer {
       onError: this.options.onError,
       onStatusChange: this.options.onStatusChange,
       onDisconnect: () => {
+        this.waiting = undefined;
         this.replica.online = false;
       },
       acceptsChange: (event) =>
@@ -189,6 +191,7 @@ export class RelayTransport implements Orderer {
       pending: this.replica.pendingCount() > 0,
       pendingItems: this.replica.pendingCount(),
       needsAttention: incomplete,
+      ...(this.waiting && { continuationId: this.waiting.id }),
       connected: state?.connected ?? false,
       busy: state?.busy ?? false,
     };
@@ -221,14 +224,36 @@ export class RelayTransport implements Orderer {
     }
   }
 
-  private async cycle() {
+  async continueFromThisDevice(id: string) {
+    const choice = this.waiting;
+    const signal = this.currentSignal;
+    if (!choice || choice.id !== id || this.currentSignal.aborted) throw new Error("Cutover decision expired");
+    this.waiting = undefined;
+    await this.enqueue(async () => {
+      if (signal.aborted || this.currentSignal !== signal) throw new Error("Cutover decision expired");
+      await this.cycle(choice.snapshot);
+      if (this.replica.meta().legacy) throw new Error("Cutover decision expired");
+    });
+  }
+
+  private async cycle(approved?: string) {
     await this.replica.store.durable();
     this.replica.online = false;
-    if (
-      this.replica.meta().legacy &&
-      !(await prepareConvertedSpace(this.stateInput(), async () => (await this.options.access()).token))
-    )
-      return;
+    if (this.replica.meta().legacy) {
+      let next: typeof this.waiting;
+      const ready = await prepareConvertedSpace(
+        this.stateInput(),
+        async () => (await this.options.access()).token,
+        (snapshot) => {
+          if (approved === snapshot) return true;
+          next = this.waiting?.snapshot === snapshot ? this.waiting : { id: crypto.randomUUID(), snapshot };
+          return false;
+        },
+      );
+      this.currentSignal.throwIfAborted();
+      this.waiting = next;
+      if (!ready) return;
+    }
     await this.pull();
     this.replica.online = true;
     this.replica.flush();
@@ -280,6 +305,7 @@ export class RelayTransport implements Orderer {
     clearTimeout(this.compaction);
     this.compaction = undefined;
     this.replica.online = false;
+    this.waiting = undefined;
     this.controller.abort();
     await this.connection?.done;
     await this.queued;
