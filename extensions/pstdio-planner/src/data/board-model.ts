@@ -31,20 +31,66 @@ const has = (name: string, key: string) => op("eq", from(name, key), literal(tru
 const active = op("not", field("isArchived"));
 const archived = field("isArchived");
 const milestone = op("if", op("and", active, op("isString", field("deadlineId"))), field("deadlineId"), literal(""));
+const unfinished = op("and", active, op("not", has("done", "statusId")));
 const needsAttention = op(
   "and",
-  active,
-  op("not", has("done", "statusId")),
+  unfinished,
   op(
     "or",
     op("eq", field("reviewRequests"), literal("requested")),
+    field("hasUnfinishedLink"),
     has("blocked", "statusId"),
     op("nonblank", field("blockedReason")),
     has("due", "deadlineId"),
   ),
 );
 const tickets = ticketOrderModel.models.tickets;
+const {
+  nativeId,
+  importedId,
+  logical,
+  nativeStatus,
+  importedStatus,
+  statusId,
+  nativeArchived,
+  importedArchived,
+  archived: archivedField,
+  isArchived,
+  nativeDependencies,
+  importedDependencies,
+  dependsOn,
+} = tickets.fields;
+const links = {
+  kinds: tickets.kinds,
+  fields: {
+    nativeId,
+    importedId,
+    logical,
+    nativeStatus,
+    importedStatus,
+    statusId,
+    nativeArchived,
+    importedArchived,
+    archived: archivedField,
+    isArchived,
+    nativeDependencies,
+    importedDependencies,
+    dependsOn,
+    unfinished: flag(unfinished),
+  },
+};
 const computed = {
+  hasUnfinishedLink: {
+    type: "boolean",
+    derive: {
+      kind: "condition",
+      cases: ["prerequisite", "dependent"].map((relation) => ({
+        when: { relation, where: { field: "unfinished", op: "eq" as const, value: true } },
+        value: true,
+      })),
+      otherwise: false,
+    },
+  },
   singleSelectOptions,
   primaryGroup: string(groupValue("primary")),
   secondaryGroup: string(groupValue("secondary")),
@@ -141,7 +187,7 @@ for (const prefix of ["all", "filtered", "searched", "both"]) {
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 2,
+  version: 3,
   inputs: {
     ...Object.fromEntries(
       ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [
@@ -157,12 +203,15 @@ export const boardModel = {
   models: {
     ...ticketOrderModel.models,
     placements,
+    links,
     tickets: {
       ...tickets,
       fields: { ...tickets.fields, ...computed },
       relations: {
         ...tickets.relations,
         assignment,
+        prerequisite: { model: "links", on: [{ sourceField: "dependsOn", targetField: "logical", op: "contains" }] },
+        dependent: { model: "links", on: [{ sourceField: "logical", targetField: "dependsOn", op: "containedBy" }] },
       },
     },
   },

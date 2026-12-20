@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { plannerStorage } from "./planner-storage.fixture";
-
 import { runTicketsQuery } from "./query.fixture";
 import { seedDefaultStatuses } from "./seed";
 import { putTicket, ticketContext } from "./ticket-context.fixture";
 import type { Ticket } from "./types";
+import { defaultWorkflowStatuses } from "./workflow-statuses";
 
 const makeTicket = (overrides: Partial<Ticket>): Ticket => ({
   id: crypto.randomUUID(),
@@ -20,6 +20,35 @@ const makeTicket = (overrides: Partial<Ticket>): Ticket => ({
 });
 
 describe("runTicketsQuery", () => {
+  test("needs attention follows active links in both directions and clears on completion, archive or unlink", async () => {
+    const storage = plannerStorage();
+    await seedDefaultStatuses(storage);
+    const parent = makeTicket({ shorthand: "T-1", statusId: "backlog" });
+    const child = makeTicket({ shorthand: "T-2", statusId: "backlog", dependsOn: [parent.id] });
+    await putTicket(storage, parent);
+    await putTicket(storage, child);
+    const flagged = async () => {
+      const result = await runTicketsQuery({
+        ...ticketContext(storage),
+        projectId: "proj-1",
+        workflow: defaultWorkflowStatuses(),
+      });
+      return result.rows
+        .filter((row) => row.attributes.needsAttention === "yes")
+        .map((row) => row.id)
+        .sort();
+    };
+    expect(await flagged()).toEqual([parent.id, child.id].sort());
+    await putTicket(storage, { ...parent, statusId: "done" });
+    expect(await flagged()).toEqual([]);
+    await putTicket(storage, { ...parent, archived: true });
+    expect(await flagged()).toEqual([]);
+    await putTicket(storage, parent);
+    expect(await flagged()).toHaveLength(2);
+    await putTicket(storage, { ...child, dependsOn: [] });
+    expect(await flagged()).toEqual([]);
+  });
+
   test("returns ticket rows with status enum options", async () => {
     const storage = plannerStorage();
     const statuses = await seedDefaultStatuses(storage);
