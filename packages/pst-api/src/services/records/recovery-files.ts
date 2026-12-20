@@ -83,7 +83,7 @@ const prune = (root: string, slots: RecoverySlot[]) => {
 };
 // All periods due at once refer to one generation. A single rename publishes
 // both spaces before any superseded files become eligible for deletion.
-const publish = (root: string, slots: RecoverySlot[]) => {
+const publish = (root: string, slots: RecoverySlot[], cleanup = true) => {
   const tmp = join(root, "points.tmp");
   rmSync(tmp, { force: true });
   const fd = openSync(tmp, "wx", 0o600);
@@ -95,7 +95,7 @@ const publish = (root: string, slots: RecoverySlot[]) => {
   }
   renameSync(tmp, join(root, "points.json"));
   syncDirectory(root);
-  prune(root, slots);
+  if (cleanup) prune(root, slots);
 };
 const full = (error: unknown) =>
   error instanceof Error && "code" in error && ["ENOSPC", "SQLITE_FULL"].includes(String(error.code));
@@ -145,4 +145,33 @@ export const rotateRecovery = async (
     if (due.includes(12) && !current.some((s) => s.hours === 12 && s.capturedAt === now.toISOString()))
       await capture([12]);
   }
+};
+
+// Keep the selected generation while writing the undo point. A failed
+// preflight or rejected save leaves the user's selected point available.
+export const replaceForRestore = async (input: {
+  root: string;
+  selected: RecoverySlot;
+  write: (directory: string, capturedAt: string) => Promise<string | undefined>;
+  commit: () => Promise<void>;
+}) => {
+  const { root, selected, write, commit } = input;
+  const previous = readSlots(root);
+  const directory = `point-${crypto.randomUUID()}`;
+  const dir = join(root, directory);
+  const capturedAt = new Date(Math.max(Date.now(), Date.parse(selected.capturedAt) + 1)).toISOString();
+  mkdirSync(dir, { mode: 0o700 });
+  const personal = await write(dir, capturedAt);
+  const next = previous.map((slot) =>
+    slot.hours === selected.hours ? { hours: slot.hours, capturedAt, directory, personal } : slot,
+  );
+  syncDirectory(root);
+  publish(root, next, false);
+  try {
+    await commit();
+  } catch (error) {
+    publish(root, previous);
+    throw error;
+  }
+  prune(root, next);
 };

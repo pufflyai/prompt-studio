@@ -58,9 +58,14 @@ export const restoreProjectHandler =
     const { id } = c.req.valid("param");
     if (!(await deps.projectService.get(id))) return c.json({ error: "Project not found" }, 404);
     try {
-      const result = await deps.extensionStorageService.recovery.restore(id, c.req.valid("json"), (owner) =>
-        createRecordAssets(deps.assetTransferService, owner),
-      );
+      const points = deps.recordsRecovery;
+      if (deps.extensionApiMode.storage === "records" && !points) throw new Error("Missing Records recovery service");
+      const result =
+        deps.extensionApiMode.storage === "records"
+          ? await points!.restore(id, c.req.valid("json"))
+          : await deps.extensionStorageService.recovery.restore(id, c.req.valid("json"), (owner) =>
+              createRecordAssets(deps.assetTransferService, owner),
+            );
       // Open extension views reload their data, as after any storage change.
       deps.eventBus.emit("extension_events", "set", {
         id: crypto.randomUUID(),

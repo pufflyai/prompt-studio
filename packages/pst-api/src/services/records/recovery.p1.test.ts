@@ -1,9 +1,19 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { OpenAPIHono } from "@hono/zod-openapi";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { openStore } from "pstdio-records";
+import type { ProjectsRouteDeps } from "../../features/projects/deps";
+import {
+  listRecoveryPointsHandler,
+  listRecoveryPointsRoute,
+  restoreProjectHandler,
+  restoreProjectRoute,
+} from "../../features/projects/endpoints/recovery";
+import type { AppBindings } from "../../types";
 import { privateRecordSpace } from "../core-records/preferences-store";
 import { readSlots, rotateRecovery } from "./recovery-files";
 import { createAppRecordsServices } from "./service";
@@ -101,5 +111,133 @@ test("disk exhaustion drops the shorter and longer slots without sacrificing the
     expect(readSlots(root)).toEqual([expect.objectContaining({ hours: 12, capturedAt: at(12).toISOString() })]);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("restore replaces the selected point with an undo copy and replays shared edits without resurrecting tombstones", async () => {
+  const home = mkdtempSync(join(tmpdir(), "restore-"));
+  const connection = openSqliteDatabase({ home, experimental: true });
+  const local = createSqliteCoreServices(connection.db);
+  local.projects.create({ id: "p", name: "Project" });
+  const manager = createAppRecordsServices({ home, deviceId: "device", storageRoot: join(home, "storage"), local });
+  const { records, recovery } = manager;
+  try {
+    const scope = { projectId: "p", ownerId: "example.notes" };
+    const other = { ...scope, ownerId: "example.other" };
+    const kinds = { note: { text: ["/body"], refs: "links" } };
+    for (const target of [scope, other]) await records.registerKinds({ ...target, kinds });
+    const owner = records.forOwner(scope);
+    const body = "あ".repeat(500000);
+    const asset = await records
+      .forAssets(scope)
+      .stage({ operationId: "original-attachment", source: new Blob(["x".repeat(1500000)], { type: "text/plain" }) });
+    await owner.commit({
+      operationId: "original",
+      edits: [
+        { id: "one", kind: "note", replace: { body, links: { "depends:two": true } } },
+        { id: "two", kind: "note", replace: { body: "deleted", file: { $asset: asset } } },
+      ],
+    });
+    await recovery.capture("p", start);
+    const point = { hours: 1 as const, capturedAt: start.toISOString(), extensionId: scope.ownerId };
+    await owner.commit({
+      operationId: "change",
+      edits: [
+        { id: "one", kind: "note", replace: { body: "changed" } },
+        { id: "two", kind: "note", delete: true },
+        { id: "three", kind: "note", replace: { body: "new" } },
+      ],
+    });
+    await records
+      .forOwner(other)
+      .commit({ operationId: "different", edits: [{ id: "one", kind: "note", replace: { body: "other" } }] });
+    await expect(recovery.restore("p", { ...point, extensionId: "example.unknown" })).rejects.toThrow("no data");
+    expect(await recovery.restore("p", point)).toEqual({ extensions: [scope.ownerId], records: 3 });
+    expect((await owner.get("one"))?.value.body === body).toBe(true);
+    const revived = (await owner.query({ kind: "note", limit: 10 })).rows.find((row) => row.value.body === "deleted")!;
+    expect(revived.value.file).toEqual({ $asset: asset });
+    expect((await owner.get("one"))?.value.links).toEqual({ [`depends:${revived.id}`]: true });
+    expect(await owner.get("two")).toBeUndefined();
+    expect(await owner.get("three")).toBeUndefined();
+    expect((await owner.query({ kind: "note", limit: 10 })).rows.some((row) => row.value.body === "deleted")).toBe(
+      true,
+    );
+    expect((await records.forOwner(other).get("one"))?.value.body).toBe("other");
+    await expect(recovery.restore("p", point)).rejects.toThrow("changed");
+    const undo = (await recovery.list("p"))[0]!;
+    expect(undo.capturedAt).not.toBe(point.capturedAt);
+    expect(await recovery.restore("p", { hours: undo.hours, capturedAt: undo.capturedAt })).toEqual({
+      extensions: [scope.ownerId],
+      records: 3,
+    });
+    expect((await owner.get("one"))?.value.body).toBe("changed");
+    expect((await owner.query({ kind: "note", limit: 10 })).rows.map((row) => row.value.body).sort()).toEqual([
+      "changed",
+      "new",
+    ]);
+  } finally {
+    await records.close();
+    connection.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("Records recovery routes refuse a swapped database and check the capture before replacing live items", async () => {
+  const home = mkdtempSync(join(tmpdir(), "restore-api-"));
+  const connection = openSqliteDatabase({ home, experimental: true });
+  const local = createSqliteCoreServices(connection.db);
+  const manager = createAppRecordsServices({ home, deviceId: "device", storageRoot: join(home, "storage"), local });
+  try {
+    for (const id of ["a", "b"]) {
+      local.projects.create({ id, name: id });
+      const scope = { projectId: id, ownerId: "example.notes" };
+      await manager.records.registerKinds({ ...scope, kinds: { note: {} } });
+      await manager.records
+        .forOwner(scope)
+        .commit({ operationId: "seed", edits: [{ id: "one", kind: "note", replace: { title: id } }] });
+      await manager.recovery.capture(id, start);
+    }
+    const owner = manager.records.forOwner({ projectId: "a", ownerId: "example.notes" });
+    await owner.commit({ operationId: "change", edits: [{ id: "one", kind: "note", replace: { title: "live" } }] });
+    const events: string[] = [];
+    const deps = {
+      extensionApiMode: recordsExtensionApi,
+      recordsRecovery: manager.recovery,
+      projectService: { get: (id: string) => local.projects.get(id) },
+      eventBus: { emit: (table: string) => events.push(table) },
+    } as unknown as ProjectsRouteDeps;
+    const app = new OpenAPIHono<AppBindings>();
+    app.openapi(listRecoveryPointsRoute, listRecoveryPointsHandler(deps));
+    app.openapi(restoreProjectRoute, restoreProjectHandler(deps));
+    const list = await app.request("/projects/a/recovery-points");
+    expect(list.status).toBe(200);
+    const [{ hours, capturedAt }] = (await list.json()) as { hours: number; capturedAt: string }[];
+    const restore = () =>
+      app.request("/projects/a/restore", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hours, capturedAt }),
+      });
+    const file = (id: string) => {
+      const root = join(home, "records", id, "recovery");
+      return join(root, readSlots(root)[0]!.directory, "project.db");
+    };
+    const a = file("a"),
+      b = file("b");
+    renameSync(a, `${a}.saved`);
+    renameSync(b, a);
+    expect((await restore()).status).toBe(409);
+    expect((await owner.get("one"))?.value.title).toBe("live");
+    expect(events).toHaveLength(0);
+    renameSync(a, b);
+    renameSync(`${a}.saved`, a);
+    expect((await restore()).status).toBe(200);
+    expect((await owner.get("one"))?.value.title).toBe("a");
+    expect((await restore()).status).toBe(409);
+    expect(events).toEqual(["extension_events"]);
+  } finally {
+    await manager.records.close();
+    connection.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });

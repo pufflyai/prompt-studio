@@ -285,6 +285,8 @@ export class Store {
     return this.group?.promise ?? Promise.resolve();
   }
 
+  // Detect any write between a restore comparison and its final synchronous admission.
+  changeCounter = () => this.idx.db.query<{ n: number }, []>("SELECT total_changes() AS n").get()!.n;
   liveOwners = () => liveOwners(this.idx.db);
 
   checkpoint() {

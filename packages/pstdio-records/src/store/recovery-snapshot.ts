@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { copyFile, open } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { recoveryOwner } from "./local-recovery";
 import type { Store } from "./store";
@@ -90,7 +90,10 @@ export const captureRecoverySnapshot = async (store: Store, directory: string, c
       const check = db.query<{ quick_check: string }, []>("PRAGMA quick_check").get();
       if (check?.quick_check !== "ok") throw new Error("Recovery database failed verification");
       await copyDocuments(db, `${store.path}.documents`, documents);
-      db.query("INSERT INTO meta(k,v) VALUES ('recovery.capture',?)").run(capturedAt);
+      db.query("INSERT INTO meta(k,v) VALUES ('recovery.capture',?),('recovery.source',?)").run(
+        capturedAt,
+        JSON.stringify([basename(dirname(store.path)), basename(store.path)]),
+      );
     } finally {
       db.close();
     }
@@ -112,11 +115,14 @@ export const liveOwners = (db: Database) =>
     .all()
     .map((row) => row.owner);
 
-export const readRecoverySnapshot = (path: string) => {
+export const readRecoverySnapshot = (path: string, projectId: string) => {
   const db = new Database(path, { readonly: true });
   try {
     const row = db.query<{ v: string }, []>("SELECT v FROM meta WHERE k='recovery.capture'").get();
     if (!row) throw new Error("Missing recovery capture time");
+    const source = db.query<{ v: string }, []>("SELECT v FROM meta WHERE k='recovery.source'").get();
+    if (source?.v !== JSON.stringify([projectId, basename(path)]))
+      throw new Error("Recovery snapshot belongs to another space");
     return { capturedAt: row.v, owners: liveOwners(db) };
   } finally {
     db.close();
