@@ -26,35 +26,29 @@ export const onlyModelMemberUses = (where: ModelPredicate | undefined, field: st
 };
 
 interface RangeUses {
-  scalar: boolean;
-  overlap: boolean;
+  fanouts: number;
+  postings: number;
 }
+const combineUses = (union: boolean, left: number, right: number) => (union ? Math.max(left, right) : left + right);
 const memberRangeUses = (where: ModelPredicate): RangeUses => {
-  if ("any" in where)
-    return where.any.map(memberRangeUses).reduce(
-      (uses, child) => ({
-        scalar: uses.scalar || child.scalar,
-        overlap: uses.overlap || child.overlap,
-      }),
-      { scalar: false, overlap: false },
-    );
-  if ("all" in where) {
-    const uses = { scalar: false, overlap: false };
-    for (const child of where.all) {
-      const current = memberRangeUses(child);
-      if ((uses.overlap && (current.scalar || current.overlap)) || (uses.scalar && current.overlap))
-        throw new ReadModelError(
-          "model_shape_unsupported",
-          "This membership conjunction has no admitted posting layout",
-        );
-      uses.scalar ||= current.scalar;
-      uses.overlap ||= current.overlap;
+  if ("any" in where || "all" in where) {
+    const union = "any" in where;
+    const uses = { fanouts: 0, postings: 0 };
+    for (const child of union ? where.any : where.all) {
+      const next = memberRangeUses(child);
+      uses.fanouts = combineUses(union, uses.fanouts, next.fanouts);
+      uses.postings = combineUses(union, uses.postings, next.postings);
     }
+    if (!union && (uses.postings > 1 || (uses.postings && uses.fanouts > 1)))
+      throw new ReadModelError("model_shape_unsupported", "This membership conjunction has no admitted posting layout");
     return uses;
   }
+  // An intersection occupies one posting stream. One scalar membership may
+  // still partition that stream into disjoint equality seeks.
+  const op = "field" in where ? where.op : undefined;
   return {
-    scalar: "field" in where && where.op === "in",
-    overlap: "field" in where && (where.op === "overlaps" || where.op === "containsAll"),
+    fanouts: Number(op === "in" || op === "overlaps"),
+    postings: Number(op === "overlaps" || op === "containsAll"),
   };
 };
 

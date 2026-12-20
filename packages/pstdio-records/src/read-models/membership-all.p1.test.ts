@@ -55,3 +55,43 @@ test("all selected options must be present in one current posting generation", a
     await f.close();
   }
 });
+
+test("parent IDs sharing an old number drive separate ordered tag intersections", async () => {
+  const plan = required.plans.dependencies;
+  const definition = {
+    ...required,
+    plans: {
+      dependencies: {
+        ...plan,
+        where: { all: [plan.where, { field: "shorthand", op: "in", value: ["left", "right", "right"] }] },
+      },
+    },
+  };
+  const f = await membershipFixture(
+    ["right", "other", "left", "left"].map((parent, i) => ({
+      item: `planner:${i}`,
+      value: { id: String(i), position: String(i), shorthand: parent, aliases: i === 3 ? ["one"] : ["one", "two"] },
+    })),
+    definition,
+  );
+  const plans = observeRelationPlans(f.engine.storage.statements);
+  try {
+    const selected = await f.select(["one", "two"]);
+    const first = await f.engine.project({ selection: selected.selection, limit: 1 });
+    expect(first.rows.map((row) => row.id)).toEqual(["planner:0"]);
+    expect(first.after).toBeDefined();
+    const rest = await f.engine.project({ selection: selected.selection, after: first.after });
+    expect(rest.rows.map((row) => row.id)).toEqual(["planner:2"]);
+    expect((await f.engine.summarize({ selection: selected.selection, summary: "count" })).count).toBe(2);
+    const reads = plans.found.filter(({ sql }) => sql.includes("JOIN rm_member_heads"));
+    expect(reads.length).toBeGreaterThan(0);
+    for (const { details } of reads) {
+      expect(details.join("\n")).toContain("field=? AND token=? AND <expr>=?");
+      expect(details.join("\n")).not.toMatch(/USE TEMP B-TREE|\bSCAN\b/);
+    }
+    await selected.close();
+  } finally {
+    plans.close();
+    await f.close();
+  }
+});
