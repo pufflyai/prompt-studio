@@ -1280,22 +1280,67 @@ test.each([
   if (result === "files" || replyMode) {
     const request = caller("request-1");
     const bytes = Buffer.from("screenshot");
-    const input = { ...request, workspaceFiles: { ...request.workspaceFiles!, readBytes: async () => bytes } };
+    let reads = 0;
+    const input = {
+      ...request,
+      workspaceId: binding.workspaceId,
+      workspaces: {
+        ...request.workspaces,
+        listFiles: async () => ({
+          workspace_id: binding.workspaceId,
+          path: "shots",
+          truncated: false,
+          entries: ["screen.png", "extra.png", "large.png"].map((name) => ({
+            path: `shots/${name}`,
+            name,
+            type: "file" as const,
+            size: name === "large.png" ? 12000000 : bytes.length,
+          })),
+        }),
+      },
+      workspaceFiles: {
+        ...request.workspaceFiles!,
+        readBytes: async () => {
+          reads++;
+          return bytes;
+        },
+      },
+    };
+    if (!replyMode) {
+      await expect(channelCommands.reply.run(input, { files: ["shots/large.png"] })).rejects.toThrow();
+      expect(reads).toBe(0);
+    }
     await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
-    await channelCommands.reply.run(input, { files: ["shots/screen.png"] });
+    const queued = await channelCommands.reply.run(input, { files: ["shots/screen.png", "shots/extra.png"] });
     bytes.fill(0);
     const finalText = replyMode ? `[Report](pstdio://extension-resource/report/123) ${"a".repeat(3500)}` : "Final text";
     const conversation = await ctx.sessions.getConversation("chosen");
     conversation.messages[0]!.parts = [{ type: "text", text: finalText }];
+    let limited = true;
     transport.post = async ({ target, text, files }) => {
+      if (limited) {
+        limited = false;
+        return { kind: "rateLimited", retryAfterMs: 1 };
+      }
       posts.push({ target, text, files });
       return { kind: "delivered", messageId: files ? "F123" : "1710000010.123456" };
     };
     finish(0);
     await drain();
     await drain();
+    expect((await deliveryJournal(storage).read(queued.id))?.error).toBe("rate_limited");
+    setSystemTime(new Date(Date.now() + 5000));
+    try {
+      await drain();
+      await drain();
+    } finally {
+      setSystemTime();
+    }
     expect(posts).toHaveLength(replyMode ? 2 : 1);
-    expect(posts[0]?.files).toEqual([{ name: "screen.png", data: Buffer.from("screenshot").toString("base64") }]);
+    expect((await deliveryJournal(storage).read(queued.id))?.receipt).toBe("F123");
+    expect(posts[0]?.files).toEqual(
+      ["screen.png", "extra.png"].map((name) => ({ name, data: Buffer.from("screenshot").toString("base64") })),
+    );
     expect(posts[1]?.files).toBeUndefined();
     expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));
     expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
@@ -1855,6 +1900,24 @@ test("the Slack provider and router check both workers and revoke an in-flight r
     expect(await receive.run(sender, payload)).toEqual({ disposition: "persisted", receiptId: inboundId(root) });
     const api = await describeConnection(router, connection, "status");
     const adapter = providerTransport(router, connection, api);
+    const files = [
+      { name: "one.png", data: "YQ==" },
+      { name: "two.txt", data: "Yg==" },
+    ];
+    const gatewayPost = transport.post;
+    transport.post = async ({ files: uploads, authorize }) => {
+      expect(uploads).toEqual(files);
+      expect(await authorize?.()).toBe(true);
+      expect(await authorize?.()).toBe(true);
+      expect(await authorize?.()).toBe(false);
+      return { kind: "delivered", messageId: "F123" };
+    };
+    const target = { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs };
+    expect(await adapter.transport.post({ target, text: "screens", files, authorize: async () => true })).toEqual({
+      kind: "delivered",
+      messageId: "F123",
+    });
+    transport.post = gatewayPost;
     const result = await adapter.transport.post({
       target: { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs },
       text: "answer",

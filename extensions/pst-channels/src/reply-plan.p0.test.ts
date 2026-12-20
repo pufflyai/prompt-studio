@@ -740,12 +740,12 @@ test("receipt IDs recover the opening without user request metadata", async () =
 });
 
 // Fails the next save that marks a delivery delivered, after Slack accepted its post.
-const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>) => {
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>, status = "delivered") => {
   const commit = storage.records.commitIfCurrent.bind(storage.records);
   let armed = true;
   storage.records.commitIfCurrent = async (input) => {
     const delivered = input.edits.some(
-      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === status,
     );
     if (armed && delivered) {
       armed = false;
@@ -1642,4 +1642,26 @@ test.each(["app_mention", "message"] as const)("a direct thread mention cannot f
     status: "failed",
     diagnostic: "missing_reply",
   });
+});
+
+test("session loss after an explicit file answer does not post a stopped note", async () => {
+  const { storage, state, drain, finish, posts, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const current = await readInbound(storage, inboundId(root));
+  const text = JSON.stringify({ message: "See screenshot", files: [{ name: "shot.png", data: "YQ==" }] });
+  await save(
+    storage,
+    current.record,
+    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
+    await stageDeliveryPayload(storage, text),
+  );
+  failNextDeliveredSave(storage, "completed");
+  finish("completed");
+  await drain(2);
+  expect((await inbound())?.status).toBe("replying");
+  state.refusal = "expired_submission_key";
+  await drain(3);
+  expect(posts).toEqual([opening, "See screenshot"]);
 });

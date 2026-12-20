@@ -43,6 +43,7 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   const stored = (await readDelivery(ctx.storage, first)).value as { streamAction?: string } | undefined;
   const legacy = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${first}`));
   if (stored?.streamAction || legacy.exists) return delivered(digestOf([event.conversationId, requestId, "stop"]));
+  if (answer === undefined && event.replyFiles) answer = (await draftReply(ctx, event)).message;
   if (answer === undefined) return false;
   const plan = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));
   if (!plan) return false;

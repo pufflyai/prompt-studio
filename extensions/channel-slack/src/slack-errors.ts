@@ -2,6 +2,16 @@ import { ErrorCode } from "@slack/web-api";
 import type { PostResult, SlackFileResult } from "./delivery";
 
 const definitiveRejection = new Set([
+  "access_denied",
+  "blocked_file_type",
+  "file_not_found",
+  "file_type_not_allowed",
+  "file_upload_quota_exceeded",
+  "file_uploads_disabled",
+  "file_uploads_except_images_disabled",
+  "invalid_arguments",
+  "invalid_blocks",
+  "invalid_channel",
   "channel_not_found",
   "channel_type_not_supported",
   "cannot_reply_to_message",

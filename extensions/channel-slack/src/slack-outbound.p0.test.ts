@@ -814,6 +814,11 @@ test("shares the answer and screenshot together, rechecking permission before co
   const calls: string[] = [];
   let mode = "ok";
   let shared: FormData | undefined;
+  const complete = async (req: Request) => {
+    shared = await req.formData();
+    if (["blocked_file_type", "invalid_blocks"].includes(mode)) return Response.json({ ok: false, error: mode });
+    return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
+  };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -824,7 +829,8 @@ test("shares the answer and screenshot together, rechecking permission before co
       if (path === "/api/conversations.info")
         return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
       if (path === "/api/files.getUploadURLExternal") {
-        if (mode === "scope") return Response.json({ ok: false, error: "missing_scope" });
+        if (["missing_scope", "file_uploads_disabled", "internal_error"].includes(mode))
+          return Response.json({ ok: false, error: mode });
         const fields = await req.formData();
         expect(fields.get("filename")).toBe("shot.png");
         expect(fields.get("length")).toBe(String(data.length));
@@ -836,10 +842,7 @@ test("shares the answer and screenshot together, rechecking permission before co
         if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
         return new Response("OK");
       }
-      if (path === "/api/files.completeUploadExternal") {
-        shared = await req.formData();
-        return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
-      }
+      if (path === "/api/files.completeUploadExternal") return complete(req);
       return new Response(null, { status: 400 });
     },
   });
@@ -871,8 +874,10 @@ test("shares the answer and screenshot together, rechecking permission before co
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";
     expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 3000 });
-    mode = "scope";
-    expect(await post()).toEqual({ kind: "rejected" });
+    for (mode of ["missing_scope", "file_uploads_disabled", "blocked_file_type", "invalid_blocks"])
+      expect(await post()).toEqual({ kind: "rejected" });
+    mode = "internal_error";
+    expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 0 });
     mode = "deny";
     calls.length = 0;
     expect(await post()).toEqual({ kind: "accessDenied" });

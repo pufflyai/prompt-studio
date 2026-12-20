@@ -3,6 +3,7 @@ import { channelError, requireTaskAuthority } from "./authorization";
 import type { ReplyFile } from "./contracts";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
+import { replySegmentId } from "./reply-segments";
 import { ownerOf } from "./request-owner";
 import { currentDelivery, readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
 
@@ -108,7 +109,8 @@ export const reply = defineCommand({
       )
         throw refused();
     }
-    return { id: replyId(event), status: "pending" };
+    const id = binding.replyMode ? replySegmentId(event.conversationId, subject.requestId, 0) : replyId(event);
+    return { id, status: "pending" };
   },
 });
 
@@ -126,6 +128,7 @@ const snapshotFiles = async (ctx: CommandContext, event: Inbound, paths: string[
       throw new Error("Use workspace-relative file paths.");
     const name = path.split("/").at(-1)!;
     if (name.length > 120 || !name.trim()) throw new Error("Use file names up to 120 characters.");
+    await checkSize(ctx, path, remaining);
     const bytes = await ctx.workspaceFiles.readBytes(path);
     remaining -= bytes.byteLength;
     if (!bytes.byteLength || remaining < 0) throw new Error("Choose nonempty files up to 10 MiB combined.");
@@ -138,4 +141,14 @@ const replyPayload = async (ctx: CommandContext, event: Inbound, message?: strin
   if ((!files || message !== undefined) && (!message?.trim() || message.length > 3000))
     throw new Error("Enter a Slack message with at most 3,000 characters.");
   return files === undefined ? message! : JSON.stringify({ message, files: await snapshotFiles(ctx, event, files) });
+};
+
+// Check metadata before allocating and the actual bytes after reading in case the file changed.
+const checkSize = async (ctx: CommandContext, path: string, remaining: number) => {
+  if (!ctx.workspaceId) throw refused();
+  const parent = path.split("/").slice(0, -1).join("/");
+  const { entries } = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent });
+  const file = entries.find((entry) => entry.path === path && entry.type === "file");
+  if (!file?.size || file.size > remaining)
+    throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
 };
