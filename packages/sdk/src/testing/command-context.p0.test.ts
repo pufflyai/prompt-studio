@@ -78,3 +78,20 @@ test("the default testing entry bundles for browsers without the Bun SQLite fixt
   expect(result.success, result.logs.map(String).join("\n")).toBeTrue();
   expect(result.outputs.length).toBeGreaterThan(0);
 });
+
+test("a command without a resource service can read an empty project but cannot invent an allocation", async () => {
+  const fixture = createMemoryRecords({ kinds: {} });
+  try {
+    const ctx = makeCommandContext({ storage: fixture.storage, params: {} });
+    expect(await ctx.resources.identityMany({ kind: "issue", ids: ["a", "b"] })).toEqual([null, null]);
+    expect(
+      await ctx.resources.queryAnchors({ resource: { type: "session", id: "s" }, direction: "both", limit: 1 }),
+    ).toEqual({ items: [], nextCursor: null });
+    await expect(
+      ctx.resources.allocate({ kind: "issue", operationId: "one", record: { kind: "issue", value: {} } }),
+    ).rejects.toThrow("resource service");
+    await expect(ctx.sessions.addAnchors("s", [])).rejects.toThrow("resource service");
+  } finally {
+    await fixture.close();
+  }
+});

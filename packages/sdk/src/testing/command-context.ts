@@ -34,16 +34,38 @@ export type CommandContextOverrides = Partial<Omit<CommandContext, ContextNamesp
 };
 export interface CommandContextInput<TParams extends Record<string, unknown>> {
   storage: RecordsStorageApi;
-  resources: RecordsResourcesApi;
+  /** Defaults to an empty project. Resource writes require an explicit service. */
+  resources?: RecordsResourcesApi;
   params: TParams;
   projectId?: string;
   overrides?: CommandContextOverrides;
 }
+const requireResources = async (): Promise<never> => {
+  throw new Error("Provide a resource service for resource writes.");
+};
+
+const emptyResources: RecordsResourcesApi = {
+  identity: async () => null,
+  identityMany: async ({ ids }) => ids.map(() => null),
+  findByShorthand: async () => [],
+  resolveMany: async () => [],
+  resolveOpenings: async () => [],
+  queryRelated: async () => ({ items: [], nextCursor: null }),
+  queryAnchors: async () => ({ items: [], nextCursor: null }),
+  queryAnchorsMany: async () => ({ items: [], nextCursor: null }),
+  listAnchors: async () => ({ items: [] }),
+  addAnchors: requireResources,
+  removeAnchors: requireResources,
+  allocate: requireResources,
+  allocateMany: requireResources,
+  removed: requireResources,
+};
+
 const paramsByContext = new WeakMap<object, Record<string, unknown>>();
 
 export const makeCommandContext = <TParams extends Record<string, unknown>>(input: CommandContextInput<TParams>) => {
   const { storage, resources, params, projectId = "proj-1", overrides } = input;
-  const base = createCommandContextDefaults({ projectId, storage, resources });
+  const base = createCommandContextDefaults({ projectId, storage, resources: resources ?? emptyResources });
   const context: CommandContext = {
     ...base,
     ...overrides,

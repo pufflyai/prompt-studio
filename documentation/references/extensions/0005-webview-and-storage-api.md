@@ -464,8 +464,9 @@ try {
 Each fixture owns an independent in-memory SQLite database and a `Replica` using
 `LocalOrderer`. Conditional writes, tombstones, text, indexed windows, retries and
 outcomes use the real engine. `fixture.storage` supplies the records, asset and file
-capabilities for `makeCommandContext` from `@pstdio/sdk/testing`; pass the resource
-service being tested as its required `resources` input. Host permissions, readable
+capabilities for `makeCommandContext` from `@pstdio/sdk/testing`. Without a
+`resources` input, resource queries see an empty project and writes fail. Supply
+the resource service when testing resource changes. Host permissions, readable
 number allocation and relay behavior belong in their owning integration tests.
 
 The default `@pstdio/sdk/testing` entry accepts supplied capabilities and builds for
