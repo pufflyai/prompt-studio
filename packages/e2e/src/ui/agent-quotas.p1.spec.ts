@@ -114,6 +114,11 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codexChart.getByText(/^Resets in/)).toBeVisible();
 
+  await expand.click();
+  await expect(claudeChart).toBeVisible();
+  await collapse.click();
+  await expect(codexChart).toBeVisible();
+  await expect(otherReading).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 420 });
   await claude.getByRole("button", { name: "Quota charts for Claude Code" }).scrollIntoViewIfNeeded();
   const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');

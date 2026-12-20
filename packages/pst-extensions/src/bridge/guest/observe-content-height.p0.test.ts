@@ -42,6 +42,16 @@ test("clipped status popovers can report newly mounted content before resize del
     expect(reports).toEqual([154]);
     stopPopover();
     expect(onMutation).toBeUndefined();
+    // A replacement compact guest must clear the width retained by the host.
+    const replacement = observeContentHeight(
+      mount,
+      () => {},
+      "bounded-height",
+      (width) => widths.push(width),
+    );
+    onMutation?.();
+    expect(widths).toEqual([800, 0, 0]);
+    replacement();
   } finally {
     globalThis.ResizeObserver = originalResize;
     globalThis.MutationObserver = originalMutation;

@@ -52,7 +52,6 @@ const ScopedQuotaView = ({ client, propsStore, mount }: QuotaViewProps) => {
       dashboard={dashboard}
       onDashboardChange={setDashboard}
       current={status.status?.selected}
-      pending={warming}
       now={Date.now()}
       providers={query.data}
       error={showError ? t("details.readError", "Could not read quotas. Retrying automatically.") : undefined}

@@ -13,13 +13,17 @@ const providers: ProviderQuotas[] = ["Claude Code", "Codex", "Pi"].map((label, i
   limits: [{ id: "weekly", label: "Weekly", remainingPercent: 50 + index }],
 }));
 
-const renderPopover = (current?: ProviderQuotas, dashboard = false) =>
+const renderPopover = (
+  current?: ProviderQuotas,
+  dashboard = false,
+  report: { providers?: ProviderQuotas[]; error?: string } = { providers },
+) =>
   renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <QuotaSurface
         dashboard={dashboard}
         onDashboardChange={() => {}}
-        providers={providers}
+        {...report}
         current={current}
         now={Date.now()}
         onDismissError={() => {}}
@@ -50,4 +54,11 @@ test("the dashboard shows a history for every harness together", () => {
   const markup = renderPopover(providers[1], true);
   expect(markup.match(/quota history, percentage used/g)).toHaveLength(3);
   expect(markup).toContain('aria-pressed="true"');
+});
+
+test("dismissing a failed read waits for a successful overview before reporting an empty catalog", () => {
+  expect(renderPopover(undefined, false, { error: "Offline" })).toContain('role="alert"');
+  expect(renderPopover(undefined, false, {})).toContain('role="status"');
+  expect(renderPopover(undefined, false, { providers: [] })).not.toContain('role="status"');
+  expect(renderPopover()).toContain('role="progressbar"');
 });

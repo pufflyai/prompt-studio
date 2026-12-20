@@ -7,11 +7,11 @@ export const observeContentHeight = (
 ) => {
   mount.style.height = "auto";
   let previous = -1;
-  let previousWidth = 0;
+  let previousWidth = -1;
   const measure = () => {
     // A popover can request a wider host. Never feed its viewport width back into layout.
     if (sizing === "bounded-height" && reportWidth) {
-      const minWidth = mount.style.minWidth
+      const minWidth = /^\d+(?:\.\d+)?(?:px|rem)$/.test(mount.style.minWidth)
         ? mount.ownerDocument.defaultView?.getComputedStyle(mount).minWidth
         : undefined;
       const width = minWidth?.endsWith("px") ? Math.ceil(Number.parseFloat(minWidth)) : 0;

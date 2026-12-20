@@ -4,7 +4,7 @@ Click **Agent quotas** in the status bar to see remaining allowances and reset t
 
 Use the chevron beside a harness to hide or show its readings. Choose **Detailed view** to replace the progress bars with usage history and forecast plots.
 
-Choose **Expand dashboard** to compare usage and forecasts for all harnesses side by side. The cards stack in one column on narrow screens. **Collapse dashboard** returns to the list with your sections and detailed view preserved.
+Choose **Expand dashboard** to compare usage and forecasts for all harnesses side by side. The cards stack in one column on narrow screens and on older versions of Prompt Studio that use fixed-width popovers. **Collapse dashboard** returns to the list with your sections and detailed view preserved.
 
 The status bar shows the icon of the harness it follows: the harness for the active saved session. Away from a session, it follows the saved project preference or the first enabled harness. Agent Quotas supports Claude Code, Codex, GitHub Copilot, OpenCode, and Pi when they report usage.
 
