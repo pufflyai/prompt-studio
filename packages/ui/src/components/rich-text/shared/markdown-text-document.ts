@@ -4,9 +4,13 @@ import * as Y from "yjs";
 type ChangeOrigin = "remote" | "history" | "composition" | "edit";
 /** A rendering replica keeps composition edits based on the source the person still sees. */
 export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => void, sharedOrigin?: object) => {
-  const replica = new Y.Doc({ gc: false });
-  Y.applyUpdate(replica, Y.encodeStateAsUpdate(shared));
-  const text = replica.getText("content");
+  // Records admits one specific Yjs writer. The session drains buffered input before
+  // receiving peers and owns all tentative branches, so live edits can use that writer.
+  const records = shared.share.has("t") && !shared.share.has("content");
+  const root = records ? "t" : "content";
+  const replica = records ? shared : new Y.Doc({ gc: false });
+  if (!records) Y.applyUpdate(replica, Y.encodeStateAsUpdate(shared));
+  const text = replica.getText(root);
   const localOrigin = Symbol("markdown-editor");
   const remoteOrigin = Symbol("markdown-remote");
   const history = new Y.UndoManager(text, { trackedOrigins: new Set([localOrigin]) });
@@ -28,10 +32,10 @@ export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => v
     deliver(source, origin);
   };
   const applyRemote = () => {
-    Y.applyUpdate(replica, Y.encodeStateAsUpdate(shared, Y.encodeStateVector(replica)), remoteOrigin);
+    if (!records) Y.applyUpdate(replica, Y.encodeStateAsUpdate(shared, Y.encodeStateVector(replica)), remoteOrigin);
   };
   const receive = (_update?: Uint8Array, origin?: unknown) => {
-    if (composition || origin === localOrigin) return;
+    if (composition || origin === localOrigin || (records && origin === history)) return;
     // Pending editor changes still belong to the rendered replica's causal history.
     beforeRemote?.();
     applyRemote();
@@ -41,18 +45,18 @@ export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => v
     if (origin !== localOrigin && origin !== history) return;
     // The public session origin also belongs to other local callers. Own forwarding is already rendered.
     rendered = text.toString();
-    Y.applyUpdate(shared, update, sharedOrigin ?? localOrigin);
+    if (!records) Y.applyUpdate(shared, update, sharedOrigin ?? localOrigin);
     if (origin === history) publish("history");
   };
   shared.on("update", receive);
   replica.on("update", send);
   return {
     get text() {
-      return (composition ?? replica).getText("content");
+      return (composition ?? replica).getText(root);
     },
     write(source: string, group?: object) {
       const document = composition ?? replica;
-      const target = document.getText("content");
+      const target = document.getText(root);
       const changes = diffChars(target.toString(), source);
       const changed = changes.some((change) => change.added || change.removed);
       const captureTimeout = history.captureTimeout;
@@ -79,9 +83,17 @@ export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => v
       rendered = target.toString();
       return !composition;
     },
+    acceptDraft(captured: Y.UndoManager) {
+      // The admitted child and the live document share exact Yjs IDs. Keep only the
+      // child's undo ranges, excluding peer changes that arrived during admission.
+      if (!records || !captured.undoStack.length) return;
+      stopCapturing();
+      history.clear(false, true);
+      history.undoStack.push(...captured.undoStack);
+    },
     applyLocalUpdate(update: Uint8Array) {
       const document = composition ?? replica;
-      const before = document.getText("content").toString();
+      const before = document.getText(root).toString();
       stopCapturing();
       Y.applyUpdate(document, update, localOrigin);
       stopCapturing();
@@ -97,7 +109,7 @@ export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => v
       }
       const committed = composition!;
       composition = undefined;
-      if (committed.getText("content").toString() === text.toString()) {
+      if (committed.getText(root).toString() === text.toString()) {
         committed.destroy();
         applyRemote();
         deliver(text.toString(), "remote");
@@ -137,7 +149,7 @@ export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => v
       listeners.clear();
       history.destroy();
       composition?.destroy();
-      replica.destroy();
+      if (!records) replica.destroy();
     },
   };
 };
