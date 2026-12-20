@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { copyLegacyCore, type LegacyPreferenceSource, type LegacyRecordSource } from "pstdio-legacy-import";
 import { openSqliteDatabase } from "./connection.sqlite";
+import { stageOwnership } from "./stage-ownership";
 
 // Never open the real home as a SQLite database during conversion. Only a later
 // verified cutover can promote this independent staging directory.
@@ -34,9 +35,10 @@ export const stageSqliteCore = (
       return {
         ...target,
         afterVerification: () => afterVerification?.(target),
-        stageSpaces:
-          stageSpaces &&
-          ((source: LegacyPreferenceSource, records: LegacyRecordSource) => stageSpaces(target, source, records)),
+        async stageSpaces(source: LegacyPreferenceSource, records: LegacyRecordSource) {
+          await stageOwnership(target, records);
+          await stageSpaces?.(target, source, records);
+        },
       };
     },
     progress,

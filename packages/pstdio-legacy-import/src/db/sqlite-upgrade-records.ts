@@ -18,6 +18,7 @@ import {
 } from "../services/extension-storage/retained-records";
 import type { documents } from "./schemas/documents";
 import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
+import { claimOwner, legacyHistoryClaims } from "./sqlite-upgrade-claims";
 import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
 import { legacyDocumentGroups, legacyDocumentPages, legacyFields } from "./sqlite-upgrade-documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
@@ -85,10 +86,12 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
   owners: inventory.owners.filter((o) => {
+    if (o.extensionId === claimOwner) return false;
     if (o.extensionId !== "pstdio.automation-runs") return true;
     if (o.links) throw new Error("Unsupported automation history links");
     return false;
   }),
+  historyClaims: () => legacyHistoryClaims(tx, files, inventory.owners),
   checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
   addresses: (projectId: string) => legacyAddresses(tx, projectId),
   links: (projectId: string) => legacyLinks(tx, projectId),

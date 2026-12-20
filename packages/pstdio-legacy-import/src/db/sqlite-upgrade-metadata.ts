@@ -4,6 +4,7 @@ import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pstdio-sync
 import { loadFileDocument } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import type { documents } from "./schemas/documents";
+import { claimOwner } from "./sqlite-upgrade-claims";
 
 type Files = ReturnType<typeof documentFilesFor>;
 const readVersion = async (files: Files, projectId: string, row: typeof documents.$inferSelect) => {
@@ -36,8 +37,8 @@ export const legacyVersions = async (tx: Transaction, files: Files, projectId: s
   const { rows } = await tx.query<typeof documents.$inferSelect>(
     `
     SELECT d.* FROM documents d JOIN owners o ON o.id=d.owner_id
-    WHERE o.project_id=$1 AND d.key='records' ORDER BY d.owner_id`,
-    [projectId],
+    WHERE o.project_id=$1 AND d.key='records' AND o.extension_id<>$2 ORDER BY d.owner_id`,
+    [projectId, claimOwner],
   );
   const versions = [];
   for (const row of rows) {

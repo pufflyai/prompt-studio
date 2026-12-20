@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, eq, gte, lt, sql } from "drizzle-orm";
 import { meta } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
 import type { HistoryChange } from "./history-changes";
@@ -73,6 +73,13 @@ export const claimHistorySource = (
   const saved = sourceClaim(db, change.kind, change.id);
   return saved?.identity === claimed && saved.projectId === change.projectId;
 };
+
+export const historySourceCount = (db: CoreClient) =>
+  db
+    .select({ n: count() })
+    .from(meta)
+    .where(and(gte(meta.key, claimPrefix), lt(meta.key, "history:owner;")))
+    .get()!.n;
 
 export const dropProjectHistoryOwners = (db: CoreClient, projectId: string) =>
   db
