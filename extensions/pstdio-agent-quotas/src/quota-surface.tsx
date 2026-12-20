@@ -11,14 +11,14 @@ interface QuotaSurfaceProps {
   dashboard: boolean;
   onDashboardChange(expanded: boolean): void;
   current?: ProviderQuotas;
-  pending?: boolean;
+  unavailable?: boolean;
   error?: string;
   onDismissError(): void;
   now: number;
 }
 
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
-  const { providers, current, dashboard, onDashboardChange, pending = false, error, onDismissError, now } = props;
+  const { providers, current, dashboard, onDashboardChange, unavailable = false, error, onDismissError, now } = props;
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [detailedProvider, setDetailedProvider] = useState<string>();
   const header = useRef<HTMLDivElement>(null);
@@ -43,7 +43,7 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
     providers && currentReport
       ? [currentReport, ...providers.filter((provider) => provider.id !== currentReport.id)]
       : providers;
-  const reading = providers === undefined && pending;
+  const reading = providers === undefined && !unavailable && !error;
   const toggleSection = (id: string) => {
     setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
   };

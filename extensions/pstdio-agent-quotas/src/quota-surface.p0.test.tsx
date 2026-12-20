@@ -16,7 +16,7 @@ const providers: ProviderQuotas[] = ["Claude Code", "Codex", "Pi"].map((label, i
 const renderPopover = (
   current?: ProviderQuotas,
   dashboard = false,
-  report: { providers?: ProviderQuotas[]; error?: string; pending?: boolean } = { providers },
+  report: { providers?: ProviderQuotas[]; error?: string; unavailable?: boolean } = { providers },
 ) =>
   renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
@@ -56,10 +56,14 @@ test("the dashboard shows a history for every harness together", () => {
   expect(markup).toContain('aria-pressed="true"');
 });
 
+test("the first pending overview shows loading before the host sends its first snapshot", () => {
+  expect(renderPopover(undefined, false, {})).toContain('aria-busy="true"');
+});
+
 test("dismissing a failed read waits for a successful overview before reporting an empty catalog", () => {
   expect(renderPopover(undefined, false, { error: "Offline" })).toContain('role="alert"');
-  expect(renderPopover(undefined, false, {})).toContain('aria-busy="false"');
-  expect(renderPopover(undefined, false, { pending: true })).toContain('aria-busy="true"');
+  expect(renderPopover(undefined, false, { unavailable: true })).toContain('aria-busy="false"');
+
   expect(renderPopover(undefined, false, { providers: [] })).not.toContain('role="status"');
   expect(renderPopover()).toContain('role="progressbar"');
 });

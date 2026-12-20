@@ -88,7 +88,6 @@ const Preview = (props: PreviewProps) => {
           onDashboardChange={setDashboard}
           now={now}
           current={state === "readings" ? providers[1] : undefined}
-          pending={state === "loading"}
           providers={{ loading: undefined, empty: [], readings: providers }[state]}
           onDismissError={() => {}}
         />
