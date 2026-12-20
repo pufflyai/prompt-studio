@@ -42,7 +42,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v3", group, device, storageRoot]),
+      signature: requestHash(["private-history-v4", group, device, storageRoot]),
     };
   });
 };
@@ -133,7 +133,42 @@ const body = async (plan: HistoryPlan, row: HistoryRow, value: Json) => {
 };
 const asJson = (value: unknown) => jsonSchema.parse(value) as JsonObject;
 
-const convert = async (plan: HistoryPlan, row: HistoryRow, saves: Save[]) => {
+type OrderedSave = { save: Save; sequence: bigint };
+const pendingChanges = (
+  plan: HistoryPlan,
+  row: HistoryRow,
+  id: string,
+  kind: string,
+  value: Awaited<ReturnType<typeof body>>,
+) => {
+  const changes: OrderedSave[] = [];
+  if (row.pendingId && row.sequence !== null)
+    changes.push({
+      sequence: row.sequence,
+      save: {
+        id: row.pendingId,
+        device: plan.device,
+        base: 0,
+        at: 0,
+        changes: [value ? { id, kind, set: flatten(asJson(value)) } : { id, kind, del: true }],
+      },
+    });
+  for (const marker of row.markers) {
+    if (!value || !("workspaceId" in value) || (!row.hasSource && (!row.sequence || marker.sequence < row.sequence)))
+      throw new Error("Unresolved pending session projection");
+    const set: JsonObject =
+      marker.kind === "workspace_sessions"
+        ? { "/workspaceId": value.workspaceId, "/row/workspace_id": value.workspaceId }
+        : { "/transcript": asJson(value).transcript! };
+    changes.push({
+      sequence: marker.sequence,
+      save: { id: marker.pendingId, device: plan.device, base: 0, at: 0, changes: [{ id, kind, set }] },
+    });
+  }
+  changes.sort(bySequence);
+  return changes;
+};
+const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[]) => {
   const name = historyKind(row.kind);
   const id = recordId("core", historyItemId(name, row.deviceId, row.id));
   const kind = `core/history-${name}`;
@@ -145,33 +180,33 @@ const convert = async (plan: HistoryPlan, row: HistoryRow, saves: Save[]) => {
     stamp(base);
     checkLimits([base]);
   }
-  if (!row.pendingId) {
+  if (!row.pendingId && !row.markers.length) {
     if (!base) throw new Error("Missing private history source");
     return base;
   }
   const value = await body(plan, row, row.value);
-  const save: Save = {
-    id: row.pendingId,
-    device: plan.device,
-    base: 0,
-    at: 0,
-    changes: [value ? { id, kind, set: flatten(asJson(value)) } : { id, kind, del: true }],
-  };
-  const item = visible(id, kind, base, [save]);
+  const changes = pendingChanges(plan, row, id, kind, value);
+  const item = visible(
+    id,
+    kind,
+    base,
+    changes.map((change) => change.save),
+  );
   if (!item || item.vdeleted !== (value === null) || (value && !isDeepStrictEqual(item.val, asJson(value))))
     throw new Error("Pending private history verification failed");
   checkLimits([item]);
-  saves.push(save);
+  saves.push(...changes);
   return item;
 };
 
+const bySequence = (a: OrderedSave, b: OrderedSave) => Number(a.sequence - b.sequence);
 export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const prefix = Number(store.meta().legacy?.rows ?? 0);
-  const saves: Save[] = [];
+  const ordered: OrderedSave[] = [];
   let offset = 0;
   for await (const page of plan.source.privatePages(plan.owner.id)) {
     const puts = [];
-    for (const row of page) puts.push(await convert(plan, row, saves));
+    for (const row of page) puts.push(await convert(plan, row, ordered));
     const rows = offset + puts.length;
     if (offset >= prefix) {
       if (new Set(puts.map((item) => item.id)).size !== puts.length || puts.some((item) => store.get(item.id)))
@@ -182,6 +217,7 @@ export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
       if (!isDeepStrictEqual(store.get(item.id), item)) throw new Error("Private history verification failed");
     offset = rows;
   }
+  const saves = ordered.sort(bySequence).map((item) => item.save);
   if (offset !== plan.count || offset < prefix || new Set(saves.map((save) => save.id)).size !== saves.length)
     throw new Error("Private history count mismatch");
   stagePending(store, saves);

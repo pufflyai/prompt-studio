@@ -47,7 +47,7 @@ export const privateGroups = async (tx: Transaction, owners: LegacyRecordOwner[]
     }
     const result = await tx.query<{ migrated: boolean; count: number }>(
       `
-     SELECT history_migrated AS migrated,(SELECT count(*)::int FROM history_rows WHERE owner_id=$1 AND kind NOT IN ('heads','publications')) AS count FROM owners WHERE id=$1`,
+     SELECT history_migrated AS migrated,(SELECT count(*)::int FROM history_rows WHERE owner_id=$1 AND kind NOT IN ('heads','publications','workspace_sessions')) AS count FROM owners WHERE id=$1`,
       [owner.id],
     );
     const current = result.rows[0]!;
@@ -98,6 +98,37 @@ const verifyPending = async (row: Row) => {
     throw new Error("Pending private history entry mismatch");
 };
 
+type Projections = Map<string, { kind: string; pendingId: string; sequence: bigint }[]>;
+const privateRow = async (row: Row, projections: Projections) => {
+  if (Number(row.sources) > 1 || (!row.pending_id && (!row.hasSource || !isDeepStrictEqual(row.previous, row.value))))
+    throw new Error("Ambiguous private history sources");
+  await verifyPending(row);
+  const key = JSON.stringify([row.device_id, row.record_id]);
+  if (["heads", "publications", "workspace_sessions"].includes(row.kind)) {
+    if (row.pending_id) {
+      const markers = projections.get(key) ?? [];
+      markers.push({ kind: row.kind, pendingId: row.pending_id, sequence: BigInt(row.seq!) });
+      projections.set(key, markers);
+    }
+    return;
+  }
+  const markers = row.kind === "sessions" ? (projections.get(key) ?? []) : [];
+  if (markers.length) projections.delete(key);
+  return {
+    markers,
+    sequence: row.seq ? BigInt(row.seq) : null,
+    kind: row.kind,
+    head: row.head,
+    publication: row.publication,
+    streamHead: row.streamHead,
+    deviceId: row.device_id,
+    id: row.record_id,
+    value: row.value,
+    hasSource: row.hasSource,
+    previous: row.previous,
+    pendingId: row.pending_id,
+  };
+};
 export async function* privatePages(tx: Transaction, ownerId: number) {
   await checkSessionMarkers(tx, ownerId);
   const orphan = await tx.query(
@@ -121,34 +152,21 @@ export async function* privatePages(tx: Transaction, ownerId: number) {
     LEFT JOIN history_rows h ON r.kind='sessions' AND (h.owner_id,h.kind,h.device_id,h.record_id)=(r.owner_id,'heads',r.device_id,r.record_id)
     LEFT JOIN history_rows p ON r.kind='sessions' AND (p.owner_id,p.kind,p.device_id,p.record_id)=(r.owner_id,'publications',r.device_id,r.record_id)
     LEFT JOIN log_streams logs ON r.kind='sessions' AND (logs.owner_id,logs.log_name,logs.stream,logs.scope)=(r.owner_id,'session',r.device_id,r.record_id)
-    WHERE r.owner_id=$1 AND r.kind NOT IN ('heads','publications') ORDER BY e.local_sequence NULLS FIRST,r.kind,r.device_id,r.record_id`,
+    WHERE r.owner_id=$1 ORDER BY (r.kind IN ('heads','publications','workspace_sessions')) DESC,
+    e.local_sequence NULLS FIRST,r.kind,r.device_id,r.record_id`,
     [ownerId],
   );
+  const projections = new Map<string, { kind: string; pendingId: string; sequence: bigint }[]>();
   for (;;) {
     const { rows } = await tx.query<Row>("FETCH FORWARD 1000 FROM legacy_private");
     const page = [];
     for (const row of rows) {
-      if (
-        Number(row.sources) > 1 ||
-        (!row.pending_id && (!row.hasSource || !isDeepStrictEqual(row.previous, row.value)))
-      )
-        throw new Error("Ambiguous private history sources");
-      await verifyPending(row);
-      page.push({
-        kind: row.kind,
-        head: row.head,
-        publication: row.publication,
-        streamHead: row.streamHead,
-        deviceId: row.device_id,
-        id: row.record_id,
-        value: row.value,
-        hasSource: row.hasSource,
-        previous: row.previous,
-        pendingId: row.pending_id,
-      });
+      const entry = await privateRow(row, projections);
+      if (entry) page.push(entry);
     }
     if (page.length) yield page;
     if (rows.length < 1000) break;
   }
+  if (projections.size) throw new Error("Unresolved private session projections");
   await tx.exec("CLOSE legacy_private");
 }

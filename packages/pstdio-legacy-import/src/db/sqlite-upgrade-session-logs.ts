@@ -2,19 +2,26 @@ import type { Transaction } from "@electric-sql/pglite";
 import { fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
 import { validateEntry } from "../services/extension-storage/ordered-log-writes";
 
-// Confirmed transport metadata is folded into its session. Never discard an
-// unpublished marker or attach a marker to a different device with the same ID.
+// These are projections of a session in the new store. Verify their source
+// device and membership before folding them into that session.
 export const checkSessionMarkers = async (tx: Transaction, ownerId: number) => {
-  const result = await tx.query(
-    `SELECT 1 FROM history_rows m
+  const result = await tx.query<{ kind: string }>(
+    `SELECT m.kind FROM history_rows m
  LEFT JOIN history_rows r ON (r.owner_id,r.kind,r.device_id,r.record_id)=(m.owner_id,'sessions',m.device_id,m.record_id)
- WHERE m.owner_id=$1 AND m.kind IN ('heads','publications') AND (
- r.value IS NULL OR m.pending_id IS NOT NULL OR m.value->>'id' IS DISTINCT FROM m.record_id OR
- (SELECT count(*)<>1 OR bool_or(s.value IS DISTINCT FROM m.value)
- FROM history_sources s WHERE (s.owner_id,s.kind,s.device_id,s.record_id)=(m.owner_id,m.kind,m.device_id,m.record_id))
- ) LIMIT 1`,
+ WHERE m.owner_id=$1 AND m.kind IN ('heads','publications','workspace_sessions') AND (
+ r.value IS NULL OR CASE WHEN m.kind='workspace_sessions' THEN
+  m.value->>'workspace_id' IS DISTINCT FROM r.value->>'workspace_id'
+  OR (m.value IS NOT NULL AND (
+   m.value->>'id' IS DISTINCT FROM m.record_id OR m.value->>'session_id' IS DISTINCT FROM m.record_id
+   OR m.value->'device'->>'id' IS DISTINCT FROM m.device_id
+   OR m.value->'device'->>'ownerId' IS DISTINCT FROM r.value->'device'->>'ownerId'
+   OR m.value->>'created_at' IS DISTINCT FROM r.value->>'created_at'
+   OR NOT EXISTS (SELECT 1 FROM history_rows w WHERE (w.owner_id,w.kind,w.device_id,w.record_id)=
+   (m.owner_id,'workspaces',m.device_id,m.value->>'workspace_id') AND w.value IS NOT NULL)))
+ ELSE m.value->>'id' IS DISTINCT FROM m.record_id END) LIMIT 1`,
     [ownerId],
   );
+  if (result.rows[0]?.kind === "workspace_sessions") throw new Error("Private workspace membership mismatch");
   if (result.rows.length) throw new Error("Unresolved private session log marker");
   const orphan = await tx.query(
     `SELECT 1 FROM log_streams l WHERE l.owner_id=$1 AND l.log_name='session'
