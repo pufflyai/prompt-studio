@@ -49,6 +49,20 @@ export const legacyVersions = async (tx: Transaction, files: Files, projectId: s
   return versions;
 };
 
+const validateProjectInfo = (document: Parameters<typeof readProjectInfo>[0]) => {
+  const allowed = new Set(["name", "gitRemote", "composition", "data-owner-inventory"]);
+  for (const key of document.share.keys()) {
+    if (key !== "project" && key !== "data-owners") throw new Error("Unconverted project information channel");
+  }
+  for (const [key, value] of document.getMap("project")) {
+    if (!allowed.has(key) || typeof value !== "string" || (key === "data-owner-inventory" && value !== "1"))
+      throw new Error("Unconverted project information field");
+  }
+  for (const [id, present] of document.getMap("data-owners")) {
+    if (!id || present !== true) throw new Error("Invalid project information owner");
+  }
+};
+
 export const legacyProjectInfo = async (tx: Transaction, files: Files, projectId: string) => {
   const {
     rows: [row],
@@ -59,11 +73,13 @@ export const legacyProjectInfo = async (tx: Transaction, files: Files, projectId
     [projectId, coreOwnerId, projectInfoDocumentId],
   );
   if (!row) return;
-  if (row.kind !== "shared") throw new Error("Unexpected project information document");
+  if (row.kind !== "shared" || row.target !== null || row.room_of !== null)
+    throw new Error("Unexpected project information document");
   const { document } = await loadFileDocument(files, projectId, row);
   try {
     if (document.store.pendingStructs || document.store.pendingDs)
       throw new Error("Incomplete project information history");
+    validateProjectInfo(document);
     const info = readProjectInfo(document);
     const value: JsonObject = {};
     for (const key of ["name", "gitRemote", "composition"] as const) {
@@ -80,7 +96,7 @@ export const legacyProjectInfo = async (tx: Transaction, files: Files, projectId
   }
 };
 
-const sharedHistoryKey = "pstdio.history-references";
+export const sharedHistoryKey = "pstdio.history-references";
 export const legacyHistoryReferences = async (tx: Transaction, files: Files, projectId: string) => {
   const { rows } = await tx.query<typeof documents.$inferSelect & { extension_id: string }>(
     `SELECT d.*, o.extension_id FROM documents d JOIN owners o ON o.id=d.owner_id

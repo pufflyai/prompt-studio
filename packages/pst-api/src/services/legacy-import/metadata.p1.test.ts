@@ -70,3 +70,26 @@ test("the first load after a restart skips completed extension migrations and ha
     await rm(home, { recursive: true, force: true });
   }
 }, 60000);
+
+test("an unrecognized shared project field cannot be silently discarded by a verified import", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-unrecognized-project-"));
+  try {
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Project','P',now(),now())",
+      );
+      const info = createProjectInfoDBService(db.db);
+      await info.write("p", { name: "Known" });
+      await info.documentStore.transaction({ workbenchId: "p", extensionId: "pstdio" }, async ({ document }) => {
+        document.getMap("project").set("future-field", "preserve me");
+      });
+    } finally {
+      await db.close();
+    }
+    const input = { home, deviceId: "device", release: "0.53.0", startedAt: 129, projects: [] };
+    await expect(stageSqliteRecords(input)).rejects.toThrow("project information");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

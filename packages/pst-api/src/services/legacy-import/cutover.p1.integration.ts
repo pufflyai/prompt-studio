@@ -9,17 +9,20 @@ import {
   createDb,
   createEnvironmentDBService,
   createExtensionStorageDBService,
+  createProjectInfoDBService,
   createResourceLinksDBService,
 } from "pst-db";
 
 import { createTransportFixture, startRelay } from "pst-relay/testing";
 import { createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
-import { createDocumentRelay } from "pst-sync/relay";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import { createDocumentRelay, createDocumentSync } from "pst-sync/relay";
 import { openStore } from "pstdio-records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
 import { preferenceId } from "../core-records/preferences-layout";
+import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
@@ -30,6 +33,11 @@ afterAll(() => fixture.close());
 const extensionId = "example.notes";
 
 const skillBody = (name: string) => `# ${name}\n${"東京 ".repeat(160_000)}`;
+const pointer = {
+  type: "workspace" as const,
+  id: "remote",
+  device: { ownerId: "remote-owner", id: "remote-device", name: "Laptop" },
+};
 const seed = async (home: string, workbenchId: string, name: string, after: number) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
@@ -86,6 +94,69 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
   }
 };
 
+const bridgeDocuments = async (input: {
+  home: string;
+  publish: boolean;
+  space: Awaited<ReturnType<typeof createSyncSpace>>;
+  origin: string;
+  token: string;
+  bridge: ReturnType<typeof createLegacyBridge>;
+}) => {
+  const { home, publish, space, origin, token, bridge } = input;
+  const workbenchId = space.projectId;
+  const db = await createDb({ path: join(home, "pstdio.db") });
+  try {
+    const info = createProjectInfoDBService(db.db);
+    const documents = createExtensionStorageDBService(db.db).documents.open(historyReferenceName);
+    const refs = createHistoryReferences(documents, workbenchId);
+    if (publish) {
+      await info.write(workbenchId, { name: "From the old project" });
+      await refs.set(pointer);
+    }
+    const readers = [];
+    try {
+      for (const [owner, store, key] of [
+        [
+          { workbenchId, extensionId: coreOwnerId },
+          info.documentStore,
+          JSON.stringify([coreOwnerId, projectInfoDocumentId]),
+        ],
+        [refs.owner, documents, historyReferenceName],
+      ] as const) {
+        const id = await space.documentId(key);
+        const relay = createDocumentRelay({
+          origin,
+          space,
+          documentId: id,
+          token: async () => token,
+          signal: new AbortController().signal,
+          bridge: bridge.document(null, id),
+        });
+        const sync = createDocumentSync({
+          space,
+          owner,
+          store,
+          relay,
+          documentId: id,
+          quarantine: async () => {
+            throw new Error("Unreadable legacy document");
+          },
+        });
+        readers.push(sync);
+        if (publish) await sync.synchronize();
+      }
+      await bridge.document(null, await space.documentId(historyReferenceName)).freeze();
+      for (const reader of readers) await reader.synchronize();
+      expect((await info.read(workbenchId)).name).toBe("From the old project");
+      expect(await refs.get(pointer.type, pointer.id)).toEqual(pointer);
+    } finally {
+      for (const reader of readers) reader.close();
+    }
+  } finally {
+    await db.close();
+  }
+};
+
 test("a lagging home waits for a complete device and all three SQLite homes deliver their pending edits", async () => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
@@ -113,8 +184,18 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       const deviceId = await seed(home, workbenchId, name, after);
       const device = await context.manager.registerDevice({ accountId, deviceId, name, platform: "linux" });
       const access = await context.issue(device.token);
-      const receipt = createLegacyBridge(project, home).document(null, documentId);
-      await receipt.freeze();
+      const bridge = createLegacyBridge(project, join(home, "state"));
+      const receipt = bridge.document(null, documentId);
+      if (after)
+        await bridgeDocuments({
+          home,
+          publish: name === "first",
+          space,
+          origin: project.relayOrigin,
+          token: access.token,
+          bridge,
+        });
+      else await receipt.freeze();
       await receipt.complete(after);
       const input = {
         home,
@@ -193,7 +274,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         app.state.manager.core.preferences.get({ scope: "project", scopeId: workbenchId, extensionId, key });
       expect((await readViews()).defaultViewId).toBe(`view-${name}`);
       expect((await preference("shared"))?.value).toBe(name);
-      return { notes, connect, readSkill, readViews, preference };
+      return { notes, connect, readSkill, readViews, preference, core: app.state.manager.core };
     };
     const a = await prepare("first");
     const b = await prepare("second");
@@ -214,7 +295,9 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await first.synchronize();
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
-    for (const { notes, readSkill, readViews, preference } of [a, b, c]) {
+    for (const { notes, readSkill, readViews, preference, core } of [a, b, c]) {
+      expect((await core.projectInfo.read(workbenchId)).name).toBe("From the old project");
+      expect(await core.history.reference(workbenchId, pointer.type, pointer.id)).toEqual(pointer);
       const board = await readViews();
       expect(board.defaultViewId).toBe("view-first");
       expect(board.views.map((v) => v.title).sort()).toEqual(["first", "lagging", "second"]);

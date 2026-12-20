@@ -102,7 +102,7 @@ for (const joined of [true, false])
         projects: joined ? [{ ...project, space }] : [],
       };
       if (joined) {
-        const receipt = createLegacyBridge(project, home).document(null, documentId);
+        const receipt = createLegacyBridge(project, join(home, "state")).document(null, documentId);
         await receipt.freeze();
         await receipt.complete(5);
       }
@@ -161,7 +161,7 @@ test("the verified cursor cannot advance from a newer bridge receipt or another 
     });
     const documentId = await space.documentId(JSON.stringify([owner, "record-stream-v2"]));
     const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
-    const receipt = createLegacyBridge(project, home).document(null, documentId);
+    const receipt = createLegacyBridge(project, join(home, "state")).document(null, documentId);
     await receipt.freeze();
     await receipt.complete(6);
     await expect(stageSqliteRecords(input)).rejects.toThrow("receipt");

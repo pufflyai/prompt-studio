@@ -1,8 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { LegacyRecordSource } from "pst-db";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
 import { checkLimits, emptyRecord, flatten, type Store } from "pstdio-records";
 import { historyReferenceId, historyReferenceSchema } from "../core-records/history/references";
+import { historyReferenceName } from "../personal-history/references";
 import { recordId } from "../records/identity";
 import { prefixRecords } from "./numbers";
 
@@ -32,7 +34,11 @@ export const metadataRecords = async (source: LegacyRecordSource, projectId: str
     checkLimits([record]);
     records.push(record);
   }
-  return records;
+  const references = await source.historyReferences(projectId);
+  const sharedDocuments = [];
+  if (info) sharedDocuments.push(JSON.stringify([coreOwnerId, projectInfoDocumentId]));
+  if (references) sharedDocuments.push(historyReferenceName);
+  return { metadata: records, references, sharedDocuments };
 };
 const referenceRecord = ({ key, value }: { key: string; value: string }) => {
   let pointer: unknown;
@@ -55,7 +61,7 @@ const referenceRecord = ({ key, value }: { key: string; value: string }) => {
 };
 export const stageMetadata = async (
   store: Store,
-  records: Awaited<ReturnType<typeof metadataRecords>>,
+  records: Awaited<ReturnType<typeof metadataRecords>>["metadata"],
   references: Awaited<ReturnType<LegacyRecordSource["historyReferences"]>>,
 ) => {
   const prefix = Number(store.meta().legacy?.metadata ?? 0);
