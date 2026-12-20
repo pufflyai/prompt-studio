@@ -10,12 +10,11 @@ import { resumeAgentSession, spawnAgentSession } from "./spawn-agent";
 export const dispatchQueuedEntry = async (
   deps: SessionsRouteDeps,
   session: ExistingSession,
-  entry: PendingQueueEntry,
+  { queue_position }: Pick<PendingQueueEntry, "queue_position">,
 ) => {
   // Drain discovery may precede an edit or combine; read the saved request under the scheduling lock.
-  const fresh = await deps.sessionQueueEntriesService.get(entry.queue_position);
-  if (!fresh || fresh.session_id !== session.id || fresh.dispatch_started_at || fresh.steering_delivery_json) return;
-  entry = fresh;
+  const entry = await deps.sessionQueueEntriesService.get(queue_position);
+  if (!entry || entry.session_id !== session.id || entry.dispatch_started_at || entry.steering_delivery_json) return;
   const agentId = session.agent!;
   const model = entry.model ?? undefined;
   const cwd = session.cwd ?? undefined;

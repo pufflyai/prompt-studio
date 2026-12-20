@@ -99,29 +99,25 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     return create({ ...input, created_at: input.created_at ?? timestamp, dispatch_started_at: timestamp });
   };
 
-  const listPending = async () => {
-    return db
-      .select()
-      .from(session_queue_entries)
-      .where(
-        and(isNull(session_queue_entries.dispatch_started_at), isNull(session_queue_entries.steering_delivery_json)),
-      )
-      .orderBy(session_queue_entries.queue_position);
-  };
+  const pending = and(
+    isNull(session_queue_entries.dispatch_started_at),
+    isNull(session_queue_entries.steering_delivery_json),
+  );
+  const forSession = (id?: string) => (id === undefined ? undefined : eq(session_queue_entries.session_id, id));
 
-  const listPendingBySession = async (sessionId: string) => {
-    return db
+  const listPending = async (sessionId?: string) =>
+    db
       .select()
       .from(session_queue_entries)
-      .where(
-        and(
-          eq(session_queue_entries.session_id, sessionId),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
-        ),
-      )
+      .where(and(pending, forSession(sessionId)))
       .orderBy(session_queue_entries.queue_position);
-  };
+
+  const listPendingPositions = async (sessionId?: string) =>
+    db
+      .select({ session_id: session_queue_entries.session_id, queue_position: session_queue_entries.queue_position })
+      .from(session_queue_entries)
+      .where(and(pending, forSession(sessionId)))
+      .orderBy(session_queue_entries.queue_position);
 
   const listUndispatchedBySession = async (sessionId: string) =>
     db
@@ -138,22 +134,18 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
       .where(isNull(session_queue_entries.dispatch_started_at))
       .orderBy(session_queue_entries.queue_position);
 
-  const listDispatchStarted = async () => {
-    return db.select().from(session_queue_entries).where(isNotNull(session_queue_entries.dispatch_started_at));
-  };
+  const listDispatchStarted = async (sessionId?: string) =>
+    db
+      .select()
+      .from(session_queue_entries)
+      .where(and(isNotNull(session_queue_entries.dispatch_started_at), forSession(sessionId)));
 
   const markDispatchStarted = async (queuePosition: number) => {
     const timestamp = nowTimestamp();
     const [updated] = await db
       .update(session_queue_entries)
       .set({ dispatch_started_at: timestamp, updated_at: timestamp })
-      .where(
-        and(
-          eq(session_queue_entries.queue_position, queuePosition),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
-        ),
-      )
+      .where(and(eq(session_queue_entries.queue_position, queuePosition), pending))
       .returning();
     return updated ?? null;
   };
@@ -165,8 +157,7 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
       .where(
         and(
           eq(session_queue_entries.queue_position, queuePosition),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
+          pending,
           expectedRevision ? eq(session_queue_entries.revision, expectedRevision) : undefined,
         ),
       )
@@ -186,26 +177,14 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
         const [firstUpdated] = await tx
           .update(session_queue_entries)
           .set({ ...firstInput, revision: crypto.randomUUID(), updated_at: timestamp })
-          .where(
-            and(
-              eq(session_queue_entries.queue_position, firstQueuePosition),
-              isNull(session_queue_entries.dispatch_started_at),
-              isNull(session_queue_entries.steering_delivery_json),
-            ),
-          )
+          .where(and(eq(session_queue_entries.queue_position, firstQueuePosition), pending))
           .returning();
         if (!firstUpdated) return false;
 
         const [secondUpdated] = await tx
           .update(session_queue_entries)
           .set({ ...secondInput, revision: crypto.randomUUID(), updated_at: timestamp })
-          .where(
-            and(
-              eq(session_queue_entries.queue_position, secondQueuePosition),
-              isNull(session_queue_entries.dispatch_started_at),
-              isNull(session_queue_entries.steering_delivery_json),
-            ),
-          )
+          .where(and(eq(session_queue_entries.queue_position, secondQueuePosition), pending))
           .returning();
         if (!secondUpdated) throw new PendingSwapFailed();
 
@@ -240,7 +219,8 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     createSteeringDelivery,
     createDispatchStarted,
     listPending,
-    listPendingBySession,
+    listPendingBySession: (sessionId: string) => listPending(sessionId),
+    listPendingPositions,
     listUndispatchedBySession,
     listUndispatched,
     listDispatchStarted,
