@@ -85,6 +85,19 @@ export const stamp = (record: RecordState) => {
   return record;
 };
 
+const sharedMap = (shared: Json) => {
+  if (!object(shared) || shared.kind !== "map" || !object(shared.value) || Object.keys(shared).length !== 2)
+    throw new Error("Unsupported legacy shared record channel");
+  return shared.value;
+};
+// Keep the map separate from an ordinary value at the same address. Its owner
+// decides which keys to promote, including when a later device brings old edits.
+const importedValue = (value: Json, asset: Json, shared: Json) => {
+  const wrapped: JsonObject = shared !== null && value === null ? {} : { value };
+  const fields = withAsset(object(value) ? value : wrapped, asset);
+  if (Object.hasOwn(fields, "$legacyMap")) throw new Error("Legacy value collides with reserved map address");
+  return shared === null ? fields : { ...fields, $legacyMap: sharedMap(shared) };
+};
 const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
   if (!row.canonical) return;
   const record = emptyRecord(id, kind);
@@ -93,9 +106,9 @@ const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
     return stamp(record);
   }
   const body = orderedBody(row.canonical);
-  if (body.shared || (!row.deleted && Object.keys(body.nativeSources).length && !row.native))
+  if (!row.deleted && Object.keys(body.nativeSources).length && !row.native)
     throw new Error("Unsupported legacy canonical channel");
-  record.val = withAsset(object(body.value) ? body.value : { value: body.value }, body.asset);
+  record.val = importedValue(body.value, body.asset, body.shared);
   for (const [key, graph] of Object.entries(row.canonical.texts ?? {})) {
     if (!key.startsWith("/value/") || graph.pending.length) throw new Error("Unresolved legacy text history");
     const path = key.slice("/value".length);
@@ -116,20 +129,42 @@ const applyAsset = (change: Change, asset: Json) => {
   }
 };
 
-const applyField = (change: Change, field: OrderedOperation["edits"][number]["changes"][number]) => {
+type LegacyField = OrderedOperation["edits"][number]["changes"][number];
+const applyMapField = (change: Change, keys: string[], field: LegacyField) => {
+  if (!keys.length) {
+    if ("set" in field && field.set !== null) {
+      change.set = { ...change.set, ...flatten({ $legacyMap: sharedMap(field.set) }) };
+    } else {
+      change.unset ??= [];
+      change.unset.push("/$legacyMap");
+    }
+    return;
+  }
+  if (keys[0] !== "value") throw new Error("Unsupported pending shared record channel");
+  const path = joinPath("$legacyMap", ...keys.slice(1));
+  if ("remove" in field) {
+    change.unset ??= [];
+    change.unset.push(path);
+  } else {
+    change.set ??= {};
+    change.set[path] = field.set;
+  }
+};
+const applyField = (change: Change, field: LegacyField) => {
   const [channel, ...keys] = field.path;
   if (channel === "asset" && !keys.length) {
     applyAsset(change, "remove" in field ? null : field.set);
     return;
   }
+  if (channel === "shared") return applyMapField(change, keys, field);
+  if (keys[0] === "$legacyMap") throw new Error("Legacy edit collides with reserved map address");
   if (keys[0] === "$asset") throw new Error("Legacy edit collides with reserved asset address");
   if (channel !== "value") {
-    if ("set" in field && field.set === null && channel === "shared") return;
     throw new Error("Unsupported pending record channel");
   }
   if (!keys.length) {
     if (!("set" in field)) throw new Error("Cannot unset a legacy record root");
-    change.set = { ...change.set, ...flatten(withAsset(object(field.set) ? field.set : { value: field.set }, null)) };
+    change.set = { ...change.set, ...flatten(importedValue(field.set, null, null)) };
   } else if ("remove" in field) {
     change.unset ??= [];
     change.unset.push(joinPath(...keys));
@@ -269,7 +304,7 @@ export const importRecord = async (
   queue.delete(id);
   if (pending.length) await completeTexts(id, row, base, pending);
   let record = visible(id, kind, base, pending);
-  const expected = row.deleted ? {} : withAsset(object(row.value) ? row.value : { value: row.value }, row.asset);
+  const expected = row.deleted ? {} : importedValue(row.value, row.asset, row.shared);
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))
     throw new Error("Legacy visible record verification failed");
   const room = roomSave(record, row, owner.schema, device);

@@ -71,7 +71,8 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
   }
   const sources = decodeProjectionValue(row.native_sources as Row["value"]);
   const bound = canonical && !canonical.deleted ? orderedBody(canonical).nativeSources : {};
-  if (row.shared || (!row.deleted && !isDeepStrictEqual(sources, bound)))
+  const shared = decodeProjectionValue(row.shared as Row["value"]);
+  if (!row.deleted && !isDeepStrictEqual(sources, bound))
     throw new Error("Legacy record requires additional channel conversion");
   const native =
     canonical && !row.deleted && Object.keys(bound).length
@@ -83,6 +84,7 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
     recordId: row.record_id,
     canonical,
     deleted: row.deleted,
+    shared,
     value: decodeProjectionValue(row.value),
     asset: decodeProjectionValue(row.asset),
   };

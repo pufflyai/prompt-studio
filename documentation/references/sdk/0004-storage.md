@@ -35,7 +35,10 @@ building item IDs. Each source collection can have only one target kind.
 
 An unmoved collection keeps the item under `record.value.value` alongside its
 `sortOrder`. A project key with an object payload exposes it as `record.value`.
-For a scalar or array, read `record.value.value`.
+For a scalar or array, read `record.value.value`. Previous shared maps arrive as
+ordinary fields under `record.value.$legacyMap`. If a record held both a map and
+an ordinary value, use the saved migration version to decide which fields to keep.
+The importer stops on a conflicting `$legacyMap` field.
 
 The SQLite pilot stores verified collaborative text and attachment bytes in files.
 SQLite keeps references and structured metadata. The 256 KiB per record and

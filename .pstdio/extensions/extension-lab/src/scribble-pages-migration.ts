@@ -23,7 +23,13 @@ export const migrateScribblePageRecords = async (storage: ExtensionStorageApi) =
     ]),
   );
   if (old)
-    Object.assign(entries, old.value as unknown as Record<string, { document: ScribbleDocument; position: string }>);
+    Object.assign(
+      entries,
+      (old.value.$legacyMap ?? old.value) as unknown as Record<
+        string,
+        { document: ScribbleDocument; position: string }
+      >,
+    );
   await seedRecords(
     storage,
     Object.values(entries).map(({ document, position }) => ({
