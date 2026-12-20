@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
-import { plannerNavigationIndexes } from "./navigation-queries";
+
 import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
 import { ticketViewIndex } from "./ticket-view-index";
 
@@ -15,7 +15,6 @@ const probe: StorageRecordIndex = {
 };
 // defineIndexes replaces the owner's declaration. Every entry point must install the same set.
 const indexes = () => [
-  ...plannerNavigationIndexes,
   // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
   ticketViewIndex,

@@ -4,6 +4,7 @@ import type {
   RecordModelField,
   RecordReadModelBundle,
 } from "@pstdio/sdk/extensions";
+import { navigationPlans } from "./navigation-plans";
 import { reviewLinkProjectionFields, reviewLinkProjections } from "./review-link-projections";
 import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
 import { ticketCommandPlans } from "./ticket-scope";
@@ -48,7 +49,24 @@ const positionFields = {
   parentId: { ...ticketField("parentId", "string"), role: "key" },
   createdAt: ticketField("createdAt", "string"),
   updatedAt: ticketField("updatedAt", "string"),
-  dependsOn: ticketField("dependsOn", "array"),
+  nativeDependencies: {
+    type: "array",
+    path: ["dependsOn"],
+    derive: { kind: "stringList", trim: true, exclude: ["[]"] },
+  },
+  importedDependencies: {
+    type: "array",
+    path: ["value", "dependsOn"],
+    derive: { kind: "stringList", trim: true, exclude: ["[]"] },
+  },
+  dependsOn: derived("array", {
+    op: "if",
+    args: [
+      { op: "missing", args: [{ field: "importedId" }] },
+      { field: "nativeDependencies" },
+      { field: "importedDependencies" },
+    ],
+  }),
   nativeTags: { type: "object", path: ["tags"], derive: { kind: "selections", selectionPath: ["tagSelections"] } },
   importedTags: {
     type: "object",
@@ -186,6 +204,7 @@ export const ticketOrderModel = {
   },
   plans: {
     ...ticketCommandPlans,
+    ...navigationPlans,
     ordered: orderPlan,
     allKeys: keyPlan,
     activeKeys: { ...keyPlan, where: { all: [active, boundary] } },

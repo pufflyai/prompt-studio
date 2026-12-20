@@ -4,7 +4,7 @@ import { ensureTicketStorage } from "./read-migrated-tickets";
 import { requireTickets, resolveStatusId, resolveTagOptionIds } from "./resolve";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
 import { ticketOrderModel } from "./ticket-order-model";
-import { ticketQuerySummary } from "./ticket-query-summary";
+import { numberedSummaries } from "./ticket-query-summary";
 import { commandFields, commandPlanName } from "./ticket-scope";
 
 export const ticketCommandPage = async (
@@ -53,18 +53,7 @@ export const ticketCommandPage = async (
       },
       options,
     );
-    const tickets = [];
-    for (let offset = 0; offset < page.rows.length; offset += 100) {
-      const rows = page.rows.slice(offset, offset + 100);
-      const ids = rows.map(({ fields }) => String(fields.logical));
-      const identities = await ctx.resources.identityMany({ kind: "ticket", ids });
-      for (const [index, { fields }] of rows.entries()) {
-        const identity = identities[index];
-        if (!identity) continue;
-        const ticket = ticketQuerySummary({ ...fields, id: identity.id, shorthand: identity.shorthand });
-        if (ticket) tickets.push(ticket);
-      }
-    }
+    const tickets = await numberedSummaries(ctx, page.rows);
     return { tickets, total: total.count, cursor: page.after ?? null, revision: at };
   } finally {
     await prepared.close();
