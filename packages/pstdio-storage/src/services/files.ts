@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { open, rm } from "node:fs/promises";
 import path from "node:path";
@@ -18,7 +18,20 @@ export const createFilesStorageService = (storageRoot: string) => {
   };
   const writeFileAtPath = (storagePath: string, data: Buffer) => {
     fs.mkdirSync(path.dirname(storagePath), { recursive: true });
-    fs.writeFileSync(storagePath, data);
+    // A migrated transcript may still expose this inode as immutable asset ranges.
+    // Replace the directory entry so later edits cannot change published bytes.
+    if ((fs.lstatSync(storagePath, { throwIfNoEntry: false })?.nlink ?? 0) <= 1) {
+      fs.writeFileSync(storagePath, data);
+      return;
+    }
+    const temporary = path.join(path.dirname(storagePath), randomUUID());
+    try {
+      fs.writeFileSync(temporary, data, { flag: "wx", mode: 0o600, flush: true });
+      fs.rmSync(readableFileDirectory(storagePath), { recursive: true, force: true });
+      fs.renameSync(temporary, storagePath);
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
   };
   const writeFile = (projectId: string, fileId: string, data: Buffer) => {
     ensureProjectStorageRoot(storageRoot, projectId);

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { LegacyRecordSource } from "pstdio-db";
+import { createSqliteCoreServices } from "pstdio-db/sqlite";
 import {
   checkLimits,
   emptyRecord,
@@ -10,26 +11,37 @@ import {
   type Store,
   visible,
 } from "pstdio-records";
+import { importFileRanges } from "pstdio-storage";
 import { jsonSchema } from "pstdio-sync-contracts";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { historyQueueSchema, historySessionSchema, historyWorkspaceSchema } from "../core-records/history/kinds";
+import { transcriptChunkBytes } from "../core-records/history/transcript";
+import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import { recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
 
-export const privatePlans = async (source: LegacyRecordSource, device: string) => {
+export const privatePlans = async (
+  source: LegacyRecordSource,
+  device: string,
+  db: Parameters<typeof createSqliteCoreServices>[0],
+  storageRoot: string,
+) => {
   const groups = await source.privateGroups(device);
+  const local = createSqliteCoreServices(db);
   return groups.map((group) => {
     const userId = historyOwnerKey(group);
     return {
       ...group,
       source,
       device,
+      local,
+      storageRoot,
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v1", group, device]),
+      signature: requestHash(["private-history-v2", group, device, storageRoot]),
     };
   });
 };
@@ -41,7 +53,42 @@ const historyKind = (kind: string) => {
   if (kind === "queues") return "queue";
   throw new Error("Unconverted private history kind");
 };
-const body = (plan: HistoryPlan, row: Row, value: Json) => {
+const transcriptFor = async (plan: HistoryPlan, row: Row, fileId: Json | undefined) => {
+  if (fileId === null || fileId === undefined) return null;
+  if (row.deviceId !== plan.device || typeof fileId !== "string" || !fileId)
+    throw new Error("Unresolved remote history transcript");
+  const { local, userId, projectId } = plan;
+  const session = row.kind === "sessions";
+  const source = session ? local.sessions.get(row.id) : local.workspaces.get(row.id);
+  const claim = local.history.owner(session ? "session" : "workspace", row.id);
+  const file = local.files.get(fileId);
+  if (
+    !claim ||
+    claim.projectId !== projectId ||
+    historyOwnerKey(claim.owner) !== userId ||
+    !source ||
+    source.project_id !== projectId ||
+    ("session_file_id" in source ? source.session_file_id : source.startup_log_file_id) !== fileId ||
+    !file ||
+    file.project_id !== projectId ||
+    !file.hash
+  )
+    throw new Error("Private history file ownership mismatch");
+  const owner = recordAssetByteOwner({ projectId, ownerId: "core", space: { type: "private", userId } });
+  return importFileRanges(
+    plan.storageRoot,
+    owner,
+    {
+      id: fileId,
+      storagePath: file.storage_path,
+      byteLength: file.size_bytes,
+      sha256: file.hash,
+      mediaType: file.mime_type ?? "application/octet-stream",
+    },
+    transcriptChunkBytes,
+  );
+};
+const body = async (plan: HistoryPlan, row: Row, value: Json) => {
   const source = {
     projectId: plan.projectId,
     userId: plan.userId,
@@ -66,26 +113,29 @@ const body = (plan: HistoryPlan, row: Row, value: Json) => {
     if (!isDeepStrictEqual(queue.requests, value.requests)) throw new Error("Invalid private queue");
     return queue;
   }
-  if (
-    (value.anchors_json && !isDeepStrictEqual(value.anchors_json, [])) ||
-    value.session_file_id ||
-    value.startup_log_file_id
-  )
-    throw new Error("Private history needs link or transcript conversion");
+  if (value.anchors_json && !isDeepStrictEqual(value.anchors_json, []))
+    throw new Error("Private history needs link conversion");
   const fields = { ...source, row: value, updatedAt: value.updated_at, archived: value.archived };
   return row.kind === "sessions"
-    ? historySessionSchema.parse({ ...fields, workspaceId: value.workspace_id ?? null, transcript: null })
-    : historyWorkspaceSchema.parse({ ...fields, startupLog: null });
+    ? historySessionSchema.parse({
+        ...fields,
+        workspaceId: value.workspace_id ?? null,
+        transcript: await transcriptFor(plan, row, value.session_file_id),
+      })
+    : historyWorkspaceSchema.parse({
+        ...fields,
+        startupLog: await transcriptFor(plan, row, value.startup_log_file_id),
+      });
 };
 const asJson = (value: unknown) => jsonSchema.parse(value) as JsonObject;
 
-const convert = (plan: HistoryPlan, row: Row, saves: Save[]) => {
+const convert = async (plan: HistoryPlan, row: Row, saves: Save[]) => {
   const name = historyKind(row.kind);
   const id = recordId("core", historyItemId(name, row.deviceId, row.id));
   const kind = `core/history-${name}`;
   const base = row.hasSource ? emptyRecord(id, kind) : undefined;
   if (base) {
-    const value = body(plan, row, row.previous);
+    const value = await body(plan, row, row.previous);
     if (value) base.val = asJson(value);
     else base.deleted = base.vdeleted = true;
     stamp(base);
@@ -95,7 +145,7 @@ const convert = (plan: HistoryPlan, row: Row, saves: Save[]) => {
     if (!base) throw new Error("Missing private history source");
     return base;
   }
-  const value = body(plan, row, row.value);
+  const value = await body(plan, row, row.value);
   const save: Save = {
     id: row.pendingId,
     device: plan.device,
@@ -116,7 +166,8 @@ export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const saves: Save[] = [];
   let offset = 0;
   for await (const page of plan.source.privatePages(plan.owner.id)) {
-    const puts = page.map((row) => convert(plan, row, saves));
+    const puts = [];
+    for (const row of page) puts.push(await convert(plan, row, saves));
     const rows = offset + puts.length;
     if (offset >= prefix) {
       if (new Set(puts.map((item) => item.id)).size !== puts.length || puts.some((item) => store.get(item.id)))

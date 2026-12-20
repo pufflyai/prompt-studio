@@ -1,24 +1,13 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rm } from "node:fs/promises";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { lstat, open, rm } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { type AssetBytesOwner, assetBytePaths } from "../storage/asset-byte-paths";
 import { resolveFileStoragePath } from "../storage/paths";
 import { AssetIntegrityError, createAssetBytesStorage } from "./asset-bytes";
+import { ownedDirectory } from "./asset-directories";
 
 type FileInput = { id: string; storagePath: string; hash: string | null; byteLength: number; mediaType: string };
-
-const ownedDirectory = async (root: string, folder: string, create = false) => {
-  let cursor = root;
-  for (const part of relative(root, folder).split(sep)) {
-    cursor = join(cursor, part);
-    if (create)
-      await mkdir(cursor, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "EEXIST") throw error;
-      });
-    if (!(await lstat(cursor)).isDirectory()) throw new Error("Invalid import storage directory");
-  }
-};
 
 const copyText = async (source: string, temporary: string, expected: FileInput) => {
   const input = await open(source, constants.O_RDONLY | constants.O_NOFOLLOW);

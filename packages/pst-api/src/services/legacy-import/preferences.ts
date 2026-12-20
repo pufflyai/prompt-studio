@@ -285,7 +285,14 @@ const stageSpaces = async (
       if (verification) await legacy.checkRelayCoverage();
       const groups = await source.groups();
       const { boards, skillCounts } = await includeProjects(groups, legacy, !!recordInput);
-      const histories = recordInput ? await privatePlans(legacy, recordInput.deviceId) : [];
+      const histories = recordInput
+        ? await privatePlans(
+            legacy,
+            recordInput.deviceId,
+            target.db,
+            recordInput.storageRoot ?? join(input.home, "storage"),
+          )
+        : [];
       const manifest = rememberGroups(target, groups, histories, input.privateOwner);
       const tasks = spaceTasks(manifest, histories);
       for (const { group, file } of tasks) {
