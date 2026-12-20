@@ -4,6 +4,7 @@ import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { RecordKindDeclaration } from "pstdio-api-contracts/extension-kernel";
 import type { LegacyRecordOwner, LegacyRecordRow } from "pstdio-db";
 import {
+  applyVisible,
   type Change,
   checkLimits,
   emptyRecord,
@@ -14,15 +15,19 @@ import {
   mergeText,
   type RecordState,
   type Save,
+  type Schema,
+  splitPath,
   valueAt,
   visible,
 } from "pstdio-records";
 import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pstdio-sync/records";
 import { kindName, recordId } from "../records/identity";
 import { withAsset } from "./assets";
+import type { stageLinks } from "./links";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
+  schema: Schema;
   mappings: { kind: string; upgrade: NonNullable<RecordKindDeclaration["upgrade"]> }[];
 };
 const object = (value: Json): value is JsonObject =>
@@ -36,7 +41,7 @@ export const parseAddress = (id: string) => {
   }
   return [];
 };
-const address = (owner: RecordOwner, id: string) => {
+export const address = (owner: RecordOwner, id: string) => {
   const ext = canonicalExtensionId(owner.extensionId);
   const [scope, project, type, name, key] = parseAddress(id);
   const scoped = scope === "project" && project === owner.projectId;
@@ -171,21 +176,57 @@ const completeTexts = async (id: string, row: LegacyRecordRow, canonical: Record
   }
 };
 
+const attachLinks = (
+  record: RecordState,
+  base: RecordState | undefined,
+  pending: Save[],
+  field: string | undefined,
+  entries: JsonObject,
+) => {
+  if (!field || record.vdeleted) throw new Error("Legacy link requires a declared reference field");
+  const parts = field.startsWith("/") ? splitPath(field) : field.split(".");
+  const path = joinPath(...parts);
+  const changes = pending.flatMap((s) => s.changes.filter((c) => c.id === record.id));
+  const overlaps = (key: string) => key === path || key.startsWith(`${path}/`) || path.startsWith(`${key}/`);
+  for (const change of changes) {
+    if ([...Object.keys(change.set ?? {}), ...Object.keys(change.text ?? {}), ...(change.unset ?? [])].some(overlaps))
+      throw new Error("Legacy pending edit overlaps references");
+  }
+  for (const key of Object.keys(flatten(record.val))) {
+    if (overlaps(key)) throw new Error("Legacy link collides with existing data");
+  }
+  const set = flatten(entries, path);
+  if (base) {
+    base.val = applyVisible(base.val, { id: base.id, kind: base.kind, set }, {});
+    base.stamps = {};
+    stamp(base);
+    checkLimits([base]);
+  } else {
+    const first = changes[0];
+    if (!first || first.del) throw new Error("Missing legacy link creation");
+    first.set = { ...first.set, ...set };
+  }
+  return visible(record.id, record.kind, base, pending)!;
+};
+
 export const importRecord = async (
   owner: RecordOwner,
   row: LegacyRecordRow,
   queue: Map<string, Save[]>,
   joined: boolean,
+  links?: Awaited<ReturnType<typeof stageLinks>>,
 ) => {
   const { id, kind } = address(owner, row.recordId);
   const base = confirmed(row, id, kind);
   const pending = queue.get(id) ?? [];
   queue.delete(id);
   if (pending.length) await completeTexts(id, row, base, pending);
-  const record = visible(id, kind, base, pending);
+  let record = visible(id, kind, base, pending);
   const expected = row.deleted ? {} : withAsset(object(row.value) ? row.value : { value: row.value }, row.asset);
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))
     throw new Error("Legacy visible record verification failed");
+  const entries = links?.entries(id);
+  if (entries) record = attachLinks(record, base, pending, owner.schema[kind]?.refs, entries);
   checkLimits([record]);
   if (joined || !pending.length) return record;
   const settled = emptyRecord(id, kind);

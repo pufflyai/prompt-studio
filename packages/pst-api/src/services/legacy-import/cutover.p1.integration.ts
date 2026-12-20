@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extensionTransportName } from "pstdio-api-contracts/extension-host";
-import { createDb, createExtensionStorageDBService } from "pstdio-db";
+import { createDb, createExtensionStorageDBService, createResourceLinksDBService } from "pstdio-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
 import { createTransportFixture, startRelay } from "pstdio-relay/testing";
 import { createSyncSpace } from "pstdio-sync/encryption";
@@ -24,6 +24,8 @@ const seed = async (home: string, workbenchId: string, name: string) => {
       "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ($1,'Project','P',now(),now())",
       [workbenchId],
     );
+    await db.pglite.exec(`INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
+       VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now())`);
     const storage = createExtensionStorageDBService(db.db);
     const { records } = await storage.open({ owner: { workbenchId, extensionId } });
     await records.commit({
@@ -32,6 +34,10 @@ const seed = async (home: string, workbenchId: string, name: string) => {
     });
     await db.pglite.query('UPDATE owners SET joined=true,"after"=1 WHERE extension_id=$1', [extensionId]);
     await records.commit({ operationId: `pending-${name}`, edits: [{ recordId: name, replace: { title: name } }] });
+    const resource = { projectId: workbenchId, extensionId, type: "note" };
+    await createResourceLinksDBService(db.db).add({ ...resource, id: name }, [
+      { ...resource, id: "original", role: "source" },
+    ]);
     await storage.flushStatistics();
   } finally {
     await db.close();
@@ -69,7 +75,16 @@ test("two verified legacy homes found and adopt the same project and both delive
       const receipt = createLegacyBridge(project, home).document(null, documentId);
       await receipt.freeze();
       await receipt.complete(1);
-      const input = { home, deviceId, projects: [{ ...project, space }], release: "0.53.0", startedAt: 129 };
+      const input = {
+        home,
+        deviceId,
+        declarations: [
+          { projectId: workbenchId, extensionId, kinds: { note: { refs: "links", upgrade: { prefix: "" } } } },
+        ],
+        projects: [{ ...project, space }],
+        release: "0.53.0",
+        startedAt: 129,
+      };
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
       expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
       const staged = join(home, "upgrade/staged");
@@ -110,7 +125,10 @@ test("two verified legacy homes found and adopt the same project and both delive
     expect(second.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
     for (const { notes } of [a, b]) {
       expect((await notes.get("original"))?.value.title).toBe("from old storage");
-      for (const id of ["first", "second"]) expect((await notes.get(id))?.value.title).toBe(id);
+      for (const id of ["first", "second"]) {
+        expect((await notes.get(id))?.value.title).toBe(id);
+        expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
+      }
     }
     await Promise.all([first.disconnect(), second.disconnect()]);
   } finally {

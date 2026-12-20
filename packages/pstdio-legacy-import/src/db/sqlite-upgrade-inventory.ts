@@ -15,6 +15,7 @@ type Owner = Digest &
     pending: number;
     documents: number;
     assetTransfers: number;
+    links: number;
   };
 type Inventory = { tables: (Digest & { name: string })[]; owners: Owner[] };
 type Source = { name: string; order: string | null; owned: boolean };
@@ -94,6 +95,7 @@ const account = (owners: Map<number, Owner>, name: string, row: Row) => {
     owner.assets += row.assets;
     if (row.pending) owner.pending++;
     if (name === "documents") owner.documents++;
+    if (name === "resource_links" && id === row.first) owner.links++;
     if (name === "asset_transfers") owner.assetTransfers++;
   }
 };
@@ -123,6 +125,7 @@ export const readSqliteUpgradeInventory = (engine: PGlite): Promise<Inventory> =
         pending: 0,
         documents: 0,
         assetTransfers: 0,
+        links: 0,
         textFields: 0,
         nativeFields: 0,
         assets: 0,

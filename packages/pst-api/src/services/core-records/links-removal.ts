@@ -1,16 +1,16 @@
 import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { Change, RefRow } from "pstdio-records";
 import { authorChanges } from "../records/author";
-import { localId, recordId } from "../records/identity";
+import { localId } from "../records/identity";
 import { localReferenceTarget } from "../records/references";
 import type { SpaceHandle } from "../records/service";
-import { itemAnchor, itemLinks, linkFlags, linkObject, linkPointer } from "./links-state";
+import { itemAnchor, itemLinks, linkedAddress, linkFlags, linkObject, linkPointer } from "./links-state";
 import { isLocalResource, type LocalLinkChange, type LocalResource } from "./links-types";
 
 const nativeAddress = (ref: ResourceRef) =>
   isLocalResource(ref) || (ref.type === "file" && ref.extensionId === "pstdio");
-const addressOf = (ref: LocalResource) =>
-  nativeAddress(ref) ? `${ref.type}:${ref.id}` : recordId(ref.extensionId, ref.id);
+const addressOf = (handle: SpaceHandle, ref: LocalResource) =>
+  nativeAddress(ref) ? `${ref.type}:${ref.id}` : linkedAddress(handle.store, ref);
 const standardRole = (role: string) => ["primary", "context", "source", "result"].includes(role);
 const endpoint = (handle: SpaceHandle, projectId: string, id: string) => {
   const row = handle.store.get(id);
@@ -44,7 +44,7 @@ const planReference = (handle: SpaceHandle, resource: LocalResource, address: st
 
 /** A missing local copy does nothing. Only an explicit deletion invokes this cleanup. */
 export const removeSharedResource = async (handle: SpaceHandle, resource: LocalResource) => {
-  const address = addressOf(resource);
+  const address = addressOf(handle, resource);
   const events: LocalLinkChange[] = [];
   for (const dir of ["in", "out"] as const) {
     let after: [string, string, string] | undefined;

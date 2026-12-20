@@ -40,7 +40,11 @@ type NumberRow = Awaited<ReturnType<LegacyRecordSource["numbers"]>>[number];
 type Target = { id: string; kind: string; deleted: number };
 const resourceKey = (owner: RecordOwner, id: string) => {
   const [scope, project, type, name, key] = parseAddress(id);
-  if (scope !== "project" || project !== owner.projectId) return id;
+  if (scope !== "project" || project !== owner.projectId) {
+    const prefix = owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && id.startsWith(upgrade.prefix))
+      ?.upgrade.prefix;
+    return prefix === undefined ? id : id.slice(prefix.length);
+  }
   if (type === "collection") return key;
   if (type !== "kv" || !name) return;
   const prefix = owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && name.startsWith(upgrade.prefix))
@@ -60,13 +64,13 @@ export const numberTargets = (db: Database) => {
     "SELECT id,kind,deleted FROM temp.number_targets WHERE owner=? AND resource=? ORDER BY deleted LIMIT 2",
   );
   return {
-    index(owner: RecordOwner, row: RecordState) {
+    index(owner: RecordOwner, row: Pick<RecordState, "id" | "kind" | "vdeleted">) {
       const extension = canonicalExtensionId(owner.extensionId);
       const id = localId(extension, row.id);
       const key = resourceKey(owner, id);
       if (key) insert.run(extension, key, id, row.kind.slice(extension.length + 1), Number(row.vdeleted));
     },
-    resolve(number: NumberRow) {
+    resolve(number: Pick<NumberRow, "extensionId" | "id">) {
       const [one, two] = lookup.all(number.extensionId, number.id);
       if (one && two && one.deleted === two.deleted) throw new Error("Ambiguous legacy resource address");
       return one;

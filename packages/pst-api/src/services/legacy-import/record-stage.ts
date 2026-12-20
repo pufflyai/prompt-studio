@@ -11,6 +11,7 @@ import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan } from "./boards";
+import { stageLinks } from "./links";
 import { localKinds, stageLocalItems } from "./local-items";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { numberPages, numberTargets } from "./numbers";
@@ -107,7 +108,7 @@ export const recordPlan = async (
     declarations,
   );
   const signature = requestHash([
-    8,
+    9,
     skillCount,
     skillCount ? source.skillDigest : null,
     source.numberDigest ?? null,
@@ -122,10 +123,17 @@ export const recordPlan = async (
       .map((project) => [project.managerOrigin, project.accountId]),
     metadata,
   ]);
-  const targets = owners.some((o) => o.extensionId === "pstdio" && (o.live || o.tombstones))
-    ? numberTargets(target.sqlite)
-    : undefined;
+  const hasLinks = owners.some((o) => o.links);
+  const targets =
+    hasLinks || owners.some((o) => o.extensionId === "pstdio" && (o.live || o.tombstones))
+      ? numberTargets(target.sqlite)
+      : undefined;
+  const links =
+    hasLinks && targets
+      ? await stageLinks(target.sqlite, source, projectId, new Map(owners.map((o) => [o.id, o])), targets)
+      : undefined;
   return {
+    links,
     targets,
     skillCount,
     source,
@@ -214,9 +222,9 @@ async function* convertedPages(
     for (const row of page) {
       const owner = owners.get(row.ownerId)!;
       await verifyAssets(owner.extensionId, row);
-      const record = await importRecord(owner, row, queue, !!plan.relay);
+      const record = await importRecord(owner, row, queue, !!plan.relay, plan.links);
       if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
-      plan.targets?.index(owner, record);
+      if (!plan.links) plan.targets?.index(owner, record);
       puts.push({ record, deleted: record.vdeleted });
     }
     yield puts;
@@ -251,6 +259,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   }
   if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
+  plan.links?.verify(store);
   await stageLocalItems(store, plan);
   stagePending(store, relay ? saves : []);
   return { live, tombstones, pending: relay ? saves.length : 0 };

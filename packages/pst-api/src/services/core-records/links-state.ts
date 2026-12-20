@@ -4,6 +4,7 @@ import type { Json, JsonObject, RecordState } from "pstdio-records";
 import { joinPath, splitPath, valueAt } from "pstdio-records";
 import { localId, recordId } from "../records/identity";
 import type { SpaceHandle } from "../records/service";
+import { numberId, numberRecordId, parseNumber } from "./resource-numbers/model";
 
 export const linkObject = (value: Json | undefined) =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : undefined;
@@ -21,10 +22,22 @@ export const itemLinks = (handle: SpaceHandle, row: RecordState) => {
 };
 export const linkPointer = (field: string, key: string) =>
   joinPath(...(field.startsWith("/") ? splitPath(field) : field.split(".")), key);
+export const linkedAddress = (store: SpaceHandle["store"], anchor: ResourceRef) => {
+  const owner = anchor.extensionId;
+  if (!owner) throw new Error("Item anchors require their canonical extension owner");
+  const direct = recordId(owner, anchor.id);
+  const number = store.get(recordId("core", numberId(owner, anchor.type, anchor.id)));
+  if (!number || number.vdeleted) return direct;
+  const claim = parseNumber(number.val);
+  if (claim.extensionId !== owner || claim.resourceId !== anchor.id || claim.resourceKind !== anchor.type)
+    throw new Error("Invalid link resource number");
+  const mapped = recordId(owner, numberRecordId(claim));
+  if (mapped !== direct && store.get(direct)) throw new Error("Ambiguous linked item");
+  return mapped;
+};
 export const linkedItem = (handle: SpaceHandle, projectId: string, anchor: ResourceRef, required = false) => {
   if (anchor.projectId && anchor.projectId !== projectId) throw new Error("Resource belongs to another project");
-  if (!anchor.extensionId) throw new Error("Item anchors require their canonical extension owner");
-  const row = handle.store.get(recordId(anchor.extensionId, anchor.id));
+  const row = handle.store.get(linkedAddress(handle.store, anchor));
   if (!row || row.vdeleted) {
     if (required) throw new Error("Linked item not found");
     return undefined;

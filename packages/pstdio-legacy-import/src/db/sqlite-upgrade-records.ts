@@ -19,6 +19,7 @@ import type { documents } from "./schemas/documents";
 import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
 import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
+import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { legacySkillGroups, legacySkillPages } from "./sqlite-upgrade-skills";
@@ -74,8 +75,14 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
 export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
-  owners: inventory.owners.filter((o) => o.extensionId !== "pstdio.automation-runs"),
+  owners: inventory.owners.filter((o) => {
+    if (o.extensionId !== "pstdio.automation-runs") return true;
+    if (o.links) throw new Error("Unsupported automation history links");
+    return false;
+  }),
   checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
+  addresses: (projectId: string) => legacyAddresses(tx, projectId),
+  links: (projectId: string) => legacyLinks(tx, projectId),
   numberDigest: inventory.tables.find((t) => t.name === "resource_numbers"),
   numberProjects: () => legacyNumberProjects(tx),
   prefixes: (projectId: string) => legacyPrefixes(tx, projectId),
