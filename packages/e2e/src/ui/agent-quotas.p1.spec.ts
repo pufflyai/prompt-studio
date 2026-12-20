@@ -53,6 +53,13 @@ const quotaReports = (now: number) => [
         windowMinutes: 300,
         resetsAt: new Date(now + 270 * 60_000).toISOString(),
       },
+      {
+        id: "model_scoped_3",
+        label: "Model three",
+        remainingPercent: 8,
+        windowMinutes: 300,
+        resetsAt: new Date(now + 270 * 60_000).toISOString(),
+      },
     ],
   },
 ];
@@ -85,14 +92,14 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   const codexChart = frame.getByLabel(/Codex 5-hour window quota history/);
   const claudeChart = frame.getByLabel(/Claude Code 5-hour window quota history/);
   await expect(popover).toBeHidden();
-  await expect(frame.getByRole("progressbar", { includeHidden: true })).toHaveCount(5);
+  await expect(frame.getByRole("progressbar", { includeHidden: true })).toHaveCount(6);
   await trigger.click();
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(frame.getByText("At risk", { exact: true })).toHaveCount(0);
   await expect(codex.getByText("On track for 105% usage")).toBeVisible();
   await expect(claude.getByText("On track for 370% usage")).toBeVisible();
-  await expect(frame.getByText(/On track for/)).toHaveCount(3);
+  await expect(frame.getByText(/On track for/)).toHaveCount(4);
   await expect(reading).toHaveAttribute("aria-valuetext", /105% projected use/);
   const reviewLimit = codex.getByRole("progressbar", { name: "Code review · 1-hour window" });
   await expect(reviewLimit).toHaveAttribute("aria-valuetext", /50% projected use/);
@@ -143,7 +150,7 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codex.getByText(/^Resets in/).first()).toBeVisible();
   await expect(codex.getByLabel(/quota history/)).toHaveCount(2);
-  await expect(claude.getByLabel(/quota history/)).toHaveCount(3);
+  await expect(claude.getByLabel(/quota history/)).toHaveCount(4);
   const reviewChart = codex.getByLabel(/Code review · 1-hour window quota history/);
   await expect(reviewChart.locator("circle")).toHaveCount(2);
   const title = codex.getByText("Code review · 1-hour window", { exact: true });
@@ -157,14 +164,18 @@ test("all harness readings stay reachable in one scrolling viewport through coll
       return !!name && !!forecast && (name.y + name.height <= forecast.y || name.x + name.width <= forecast.x);
     })
     .toBe(true);
-  const early = claude.getByLabel(/Model two quota history/);
-  await expect
-    .poll(async () => {
-      const earlyLabel = await early.getByText("91% left").boundingBox();
-      const earlyPoint = await early.locator("circle").first().boundingBox();
-      return !!earlyLabel && !!earlyPoint && earlyLabel.x > earlyPoint.x && earlyLabel.y >= earlyPoint.y;
-    })
-    .toBe(true);
+  for (const [chart, balance] of [
+    [claude.getByLabel(/Model two quota history/), "91% left"],
+    [claude.getByLabel(/Model three quota history/), "8% left"],
+  ] as const) {
+    await expect
+      .poll(async () => {
+        const label = await chart.getByText(balance, { exact: true }).boundingBox();
+        const point = await chart.locator("circle:not([stroke])").first().boundingBox();
+        return !!label && !!point && label.x > point.x && label.y >= point.y;
+      })
+      .toBe(true);
+  }
   await claudeChart.scrollIntoViewIfNeeded();
   const balance = claudeChart.getByText("26% left");
   const crossing = claudeChart.locator("circle[stroke]");

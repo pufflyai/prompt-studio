@@ -81,6 +81,8 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     ({ width, height }) => {
       const plotHeight = Math.max(1, height - top - 32);
       const aboveLine = (used: number, offset: number) => {
+        // A balance placed below a steep forecast must stay on that side of the line.
+        if (offset >= 0) return offset;
         const distance = ((100 - used) * plotHeight) / maxUsed;
         return Math.abs(distance + offset) < 11 ? -distance - 11 : offset;
       };
