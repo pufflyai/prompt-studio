@@ -4,7 +4,7 @@ import {
   packageSha256,
   readExtensionPackage,
   registryVersionSchema,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { requirePublisher } from "./publishers";
 import { getRelease, iconObjectKey, objectKey } from "./releases";
 import { extensionReleases } from "./schema";

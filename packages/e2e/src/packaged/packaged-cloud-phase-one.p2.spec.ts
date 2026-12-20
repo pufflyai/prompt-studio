@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTextEditingClient, type StorageRecord } from "@pstdio/sdk/extensions";
-import { createSyncSpace, openState, openSummary, sealState } from "pstdio-sync/encryption";
+import { createSyncSpace, openState, openSummary, sealState } from "pst-sync/encryption";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { test as base, expect } from "../scripts/playwright-test";

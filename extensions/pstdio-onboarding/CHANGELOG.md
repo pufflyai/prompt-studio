@@ -1,5 +1,13 @@
 # pstdio-onboarding
 
+## 0.4.4
+
+_2026-12-19_
+
+### Patch Changes
+
+- d48a804: Resume setup from the command palette, keep each project's last submitted step and explain how to run an agent when no command-line tool is detected.
+
 ## 0.4.3
 
 _2026-12-16_

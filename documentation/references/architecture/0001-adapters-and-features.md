@@ -17,7 +17,7 @@ A feature is a self-contained unit of business logic. It knows nothing about how
 Features contain:
 
 - **Pure logic** — transformations, validations, domain rules
-- **API clients** — typed functions that call the pstdio API (`features/<domain>/api/`)
+- **API clients** — typed functions that call the pst API (`features/<domain>/api/`)
 - **File operations** — reading/writing project configuration and workspace files
 - **Types** — domain types shared within the feature
 

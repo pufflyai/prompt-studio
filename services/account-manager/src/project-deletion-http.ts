@@ -1,4 +1,4 @@
-import { projectDeletionAcknowledgementSchema, projectDeletionServicePath } from "pstdio-sync-contracts";
+import { projectDeletionAcknowledgementSchema, projectDeletionServicePath } from "pst-sync-contracts";
 import { readBearer } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";
 

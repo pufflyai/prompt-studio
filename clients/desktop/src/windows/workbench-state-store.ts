@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { desktopLabelStorage } from "pstdio-api-contracts";
+import { desktopLabelStorage } from "pst-api-contracts";
 import type { DesktopStartupAppearance, DesktopWorkbenchState } from "../desktop-api";
 
 // The renderer sends a burst of keys for each layout save; one disk write covers the burst.

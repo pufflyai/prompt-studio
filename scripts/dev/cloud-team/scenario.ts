@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { appendFile } from "node:fs/promises";
-import type { AccountStatus, ManagedExtension, ProjectSyncStatus, TeamExtensionPolicy } from "pstdio-api-contracts";
+import type { AccountStatus, ManagedExtension, ProjectSyncStatus, TeamExtensionPolicy } from "pst-api-contracts";
 import { api, control, exec, request } from "./infra";
 import { pause, until } from "./process";
 import type { Actor, Extension, Pair } from "./types";

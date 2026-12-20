@@ -150,7 +150,6 @@ const links = defineView({
   body: {
     kind: "tree",
     body: listSessionLinks,
-    defaultExpandedSectionIds: ["tickets", "sessions", "workspaces", "related"],
     refreshEvents: [
       viewDataEvents.resourceAnchorsChanged,
       viewDataEvents.resourcesChanged,

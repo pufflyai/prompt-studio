@@ -1,5 +1,5 @@
 import { app } from "electron";
-import type { createLogger } from "pstdio-logging";
+import type { createLogger } from "pst-logging";
 
 export const observeDesktopFailures = (logger: ReturnType<typeof createLogger>) => {
   // Monitor fatal exceptions without replacing Electron's existing shutdown behavior.

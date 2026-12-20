@@ -1,5 +1,5 @@
 import { Box, Image, Spinner } from "@chakra-ui/react";
-import { canPreviewChatImage } from "pstdio-api-contracts/session-attachment-types";
+import { canPreviewChatImage } from "pst-api-contracts/session-attachment-types";
 import type { ReactNode } from "react";
 import { ImageViewer } from "@/components/image-viewer/image-viewer";
 import { AlertMessage } from "@/components/primitives/alert";

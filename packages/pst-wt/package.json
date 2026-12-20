@@ -1,0 +1,23 @@
+{
+  "name": "pst-wt",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "format": "biome check --write .",
+    "test": "bun ../../scripts/test.ts --scope pst-wt",
+    "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --timeout 30000 --coverage"
+  },
+  "dependencies": {
+    "pst-file-types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

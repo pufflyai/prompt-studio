@@ -61,7 +61,7 @@ Without the feature, `GET /v1/workbenches` returns an empty list, adding a cloud
 
 `provision`, `disable` and `reconcile` carry a stable `requestId` and `accountId`. The mutation and its safe result commit together. The same request ID cannot name another action or changed input within that account. Device and cloud project changes need no request ID because repeating them has the same result. A lost login response leaves no usable secret; the client logs in again, which replaces the credential.
 
-The manager uses current product authority for renewal. Ordinary relay requests instead use finite signed access through the database-free `pstdio-account-manager/access` export. They validate signature, issuer/audience, product type, expiry and exact scope. The token's `environmentId` claim is the device ID. Removal denies renewal; issued access remains usable until its expiry. Subscriptions must close or validly renew by then. No manager-per-request/hint call or idle revocation polling is required.
+The manager uses current product authority for renewal. Ordinary relay requests instead use finite signed access through the database-free `pst-account-manager/access` export. They validate signature, issuer/audience, product type, expiry and exact scope. The token's `environmentId` claim is the device ID. Removal denies renewal; issued access remains usable until its expiry. Subscriptions must close or validly renew by then. No manager-per-request/hint call or idle revocation polling is required.
 
 ## Better Auth and HTTP
 

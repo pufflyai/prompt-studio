@@ -11,7 +11,7 @@ import {
   ringMotion,
 } from "./physics";
 
-// Geometry from packages/pstdio-dashboard/public/logo.svg (26 × 26 units): a rounded square
+// Geometry from packages/pst-dashboard/public/logo.svg (26 × 26 units): a rounded square
 // with a ring cut out of it. The ring is the moving part; physics.ts simulates it.
 const SQUARE = "M8 0H18A8 8 0 0 1 26 8V18A8 8 0 0 1 18 26H8A8 8 0 0 1 0 18V8A8 8 0 0 1 8 0Z";
 

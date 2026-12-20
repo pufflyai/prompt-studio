@@ -2,7 +2,7 @@ import type { Arguments, Argv } from "yargs";
 import { resolveSessionId as defaultResolveSessionId } from "@/features/sessions/api/resolve-session-id";
 
 export const command = "resolve-session-id";
-export const describe = "Resolve a pstdio session ID from an external agent session ID";
+export const describe = "Resolve a pst session ID from an external agent session ID";
 
 export const builder = (yargs: Argv) =>
   yargs

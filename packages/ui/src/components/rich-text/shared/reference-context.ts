@@ -15,7 +15,12 @@ export interface ReferenceSuggestion {
 export type ReferenceSearch = (
   query: string,
   signal: AbortSignal,
-  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
+  page?: {
+    cursors?: ReadonlyMap<string, string>;
+    next: Map<string, string>;
+    /** Shows suggestions while slower sources are still searching. */
+    progress?(suggestions: ReferenceSuggestion[]): void;
+  },
 ) => Promise<ReferenceSuggestion[]>;
 export interface ReferencePick {
   offset: number;

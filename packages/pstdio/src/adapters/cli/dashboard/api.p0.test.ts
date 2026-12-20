@@ -68,7 +68,7 @@ const withApiRuntimeEnv = (env: NodeJS.ProcessEnv) => ({
   ...env,
 });
 
-test("resolveApiRoot finds the pstdio runtime workspace above start directory", () => {
+test("resolveApiRoot finds the pst runtime workspace above start directory", () => {
   const base = mkdtempSync(join(tmpdir(), "pstdio-api-root-"));
   const apiRoot = writeApiPackage(base);
   const nested = join(base, "packages", "pstdio", "src");
@@ -77,7 +77,7 @@ test("resolveApiRoot finds the pstdio runtime workspace above start directory", 
   expect(resolveApiRoot(nested)).toBe(apiRoot);
 });
 
-test("runApi spawns the combined runtime in the pstdio workspace", () => {
+test("runApi spawns the combined runtime in the pst workspace", () => {
   const base = mkdtempSync(join(tmpdir(), "pstdio-api-run-"));
   const apiRoot = writeApiPackage(base);
   const nested = join(base, "packages", "pstdio", "src");

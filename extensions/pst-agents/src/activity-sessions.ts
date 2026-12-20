@@ -2,7 +2,6 @@ import {
   type CommandContext,
   defineCommand,
   params,
-  sessionBrowser,
   type splitHistoryTurns,
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
@@ -11,6 +10,7 @@ import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt }
 import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
+import { activitySessionTarget } from "./navigation";
 import { agentRef } from "./profiles";
 import { withFreshCursor } from "./query-cursor";
 import { activityExcerpt, openingOf } from "./routine-reply";
@@ -79,7 +79,7 @@ function messageContent(prompt: string) {
   const slack = plain !== prompt;
   if (!slack) return { actor: { name: "You" }, markdown: prompt };
   const markdown = plain.replace(
-    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|This Slack thread is about your earlier alert\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
+    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
     "",
   );
   return { actor: { name: "Slack" }, markdown };
@@ -208,18 +208,7 @@ export const activitySessions = defineCommand({
           sessionId: session.id,
           turns: turns ?? [],
           unavailable: !turns,
-          target: {
-            kind: "page" as const,
-            page: sessionBrowser.pages.session,
-            resource: {
-              type: "session",
-              id: session.id,
-              extensionId: "pstdio",
-              projectId: ctx.projectId,
-              label: session.title,
-              device: session.device,
-            },
-          },
+          target: activitySessionTarget(ctx, session),
         };
       }),
     );

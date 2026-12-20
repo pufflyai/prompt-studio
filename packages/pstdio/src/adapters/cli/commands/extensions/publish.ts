@@ -6,8 +6,8 @@ import {
   packExtension,
   readContributionPreview,
   readExtensionPackage,
-} from "pstdio-extensions/distribution";
-import { isPackagedRuntime } from "pstdio-paths";
+} from "pst-extensions/distribution";
+import { isPackagedRuntime } from "pst-paths";
 import type { Arguments, Argv } from "yargs";
 import { defaultRegistry, publisherCredential, registryMutation } from "@/features/extensions/registry-publishing";
 export const command = "publish <source>";

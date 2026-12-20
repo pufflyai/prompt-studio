@@ -7,6 +7,7 @@
   "page.workspace": "Espace de travail",
   "page.workspaces": "Espaces de travail",
   "relatedResources.title": "Ressources associées",
+  "relatedResources.type": "Type de ressource",
   "relatedResources.owner": "Propriétaire",
   "action.create": "Créer un espace de travail",
   "device.current": "Cet appareil",

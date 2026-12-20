@@ -26,7 +26,7 @@ export const suites: BenchmarkSuite[] = scenarios.map((scenario) => ({
     if (scenario.id === "B7") return [];
     if (scenario.id === "B9")
       return [
-        { command: ["bun", "run", "build", "--", "--scope", "pstdio-dashboard", "--include-dependencies"] },
+        { command: ["bun", "run", "build", "--", "--scope", "pst-dashboard", "--include-dependencies"] },
         { command: ["bun", "run", "--cwd", "scripts", "build:host"] },
         { command: ["bunx", "playwright", "install", "chromium", "--no-shell"], cwd: "packages/e2e" },
       ];

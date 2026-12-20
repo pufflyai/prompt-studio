@@ -5,6 +5,12 @@ import { onboardingPacks, packMembers, updateOnboardingSchema } from "./types";
 
 const state = createSetupState();
 export const commands = {
+  status: defineCommand({
+    id: "project-setup-status",
+    title: l10n("commands.status", "Read project setup status"),
+    readOnly: true,
+    run: (ctx) => state.status(ctx),
+  }),
   preferences: defineCommand({
     id: "preferences",
     title: l10n("commands.preferences", "Read onboarding preferences"),
@@ -20,13 +26,14 @@ export const commands = {
       const home = await ctx.workspaces.getDefault();
       const detectionPending = home?.initializing === true;
       const [saved, detectedHarnesses, inventory] = await Promise.all([
-        state.read(ctx),
+        state.load(ctx),
         detectionPending ? [] : detectHarnesses(ctx.process),
         ctx.extensions.list({ registryOrigins: true }),
       ]);
       return {
         info: {
-          state: saved,
+          state: saved.current,
+          resumeWork: saved.resumeWork,
           detectedHarnesses,
           installedExtensions: [...new Set(inventory.extensions.map((entry) => entry.extensionId))],
           platform: process.platform,

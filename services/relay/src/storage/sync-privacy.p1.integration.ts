@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pstdio-sync/encryption";
+import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
 import { body, createSyncFixture, randomId, sha256 } from "./sync-fixture";
 
 const fixture = createSyncFixture();

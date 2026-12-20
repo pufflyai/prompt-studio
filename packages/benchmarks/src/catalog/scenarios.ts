@@ -169,7 +169,7 @@ export const scenarios = [
     workloadVersion: 2,
     label: "Record store during maintenance",
     platforms: primary,
-    file: "packages/pstdio-db/src/services/extension-storage/critical-store.p3.bench.ts",
+    file: "packages/pst-db/src/services/extension-storage/critical-store.p3.bench.ts",
     cache: "deterministic disk fixture; fresh process for cold indexed read",
     throttle: 1,
     fixture: { kind: "small", records: 10_000, historyEdits: 3, pageSize: 100, maintenanceRecords: 100 },

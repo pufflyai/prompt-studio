@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import { installLocalPstdio, removeLocalPstdio, resolveLocalPstdioInstallDir } from "./local-pstdio-install";
 
 const usage = `Usage:
-  bun run pstdio:local:add [--install-dir /path] [--dev-server] [--api-url http://localhost:19841]
-  bun run pstdio:local:remove [--install-dir /path]`;
+  bun run pst:local:add [--install-dir /path] [--dev-server] [--api-url http://localhost:19841]
+  bun run pst:local:remove [--install-dir /path]`;
 
 const parseFlagValue = (args: string[], flag: string) => {
   for (let index = 0; index < args.length; index++) {
@@ -41,19 +41,19 @@ try {
     });
 
     if (!result.previousRepoRoot) {
-      process.stdout.write(`Installed local pstdio wrapper at ${result.destination}\n`);
+      process.stdout.write(`Installed local pst wrapper at ${result.destination}\n`);
     } else if (result.previousRepoRoot === repoRoot) {
-      process.stdout.write(`Updated local pstdio wrapper at ${result.destination}\n`);
+      process.stdout.write(`Updated local pst wrapper at ${result.destination}\n`);
     } else {
-      process.stdout.write(`Switched pstdio from ${result.previousRepoRoot} to ${repoRoot}\n`);
+      process.stdout.write(`Switched pst from ${result.previousRepoRoot} to ${repoRoot}\n`);
     }
 
     if (result.needsPathUpdate) {
-      process.stdout.write(`Add ${installDir} to your PATH to use pstdio globally.\n`);
+      process.stdout.write(`Add ${installDir} to your PATH to use pst globally.\n`);
     }
 
     if (isDevServerMode) {
-      process.stdout.write(`pstdio will target the dev server at ${apiUrl}.\n`);
+      process.stdout.write(`pst will target the dev server at ${apiUrl}.\n`);
     }
 
     process.exit(0);
@@ -64,21 +64,19 @@ try {
 
     if (result.removed) {
       if ("restoredBackup" in result && result.restoredBackup) {
-        process.stdout.write(`Restored original pstdio at ${result.destination}\n`);
+        process.stdout.write(`Restored original command at ${result.destination}\n`);
       } else {
-        process.stdout.write(`Removed local pstdio wrapper from ${result.destination}\n`);
+        process.stdout.write(`Removed local pst wrapper from ${result.destination}\n`);
       }
       process.exit(0);
     }
 
     if (result.reason === "missing") {
-      process.stdout.write(`No local pstdio wrapper found at ${result.destination}\n`);
+      process.stdout.write(`No local pst wrapper found at ${result.destination}\n`);
       process.exit(0);
     }
 
-    process.stdout.write(
-      `pstdio at ${result.destination} points to ${result.installedRepoRoot}, leaving it in place.\n`,
-    );
+    process.stdout.write(`CLI at ${result.destination} points to ${result.installedRepoRoot}, leaving it in place.\n`);
     process.exit(0);
   }
 

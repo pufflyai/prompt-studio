@@ -85,6 +85,23 @@ function TicketResourceInteraction(props: { list?: boolean }) {
   const customSlots = [
     <CollectionBadge key="workspace" label="Working copy" icon="folder" onClick={() => setOpened("Workspace")} />,
     <CollectionBadge key="artifact" label="Prototype" icon="file-code" onClick={() => setOpened("Artifact")} />,
+    <CollectionBadge
+      key="pr"
+      label="#42 · Queued · acme/tools"
+      icon="list-ordered"
+      iconColor="fg.info"
+      external
+      onClick={() => setOpened("Pull request")}
+    />,
+    <CollectionBadge
+      key="ci"
+      label="CI 104"
+      icon="circle-check"
+      iconColor="fg.success"
+      iconLabel="Succeeded"
+      external
+      onClick={() => setOpened("CI run")}
+    />,
     <CollectionBadge key="missing" label="Saved resource" icon="circle-alert" tooltip="Unavailable" />,
   ];
   const item = {

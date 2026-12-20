@@ -1,5 +1,5 @@
 import { extname } from "node:path";
-import { relativeEmbeddedFileName } from "pstdio-paths";
+import { relativeEmbeddedFileName } from "pst-paths";
 
 type EmbeddedFile = Blob & { name: string };
 
@@ -37,7 +37,7 @@ export const loadEmbeddedAssets = () => {
   const assets = new Map<string, Blob>();
 
   for (const file of getEmbeddedFiles()) {
-    const name = relativeEmbeddedFileName(file.name, "pstdio-dashboard/dist");
+    const name = relativeEmbeddedFileName(file.name, "pst-dashboard/dist");
     if (name !== undefined) assets.set(name, file);
   }
 

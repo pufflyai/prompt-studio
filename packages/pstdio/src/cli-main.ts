@@ -85,7 +85,7 @@ const tryDispatchExtensionCommand = async (
   } catch (error) {
     // When extension metadata is unavailable, let yargs keep the normal root
     // help for unknown commands.
-    if (error instanceof Error && error.message.startsWith("Could not start the pstdio API.")) return false;
+    if (error instanceof Error && error.message.startsWith("Could not start the pst API.")) return false;
 
     commandTracker.logFailure(error);
     const message = error instanceof Error ? error.message : String(error);

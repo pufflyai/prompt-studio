@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
-import { createSyncSpace, openState, openUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay, createRecordStreamSync, decodeRecordFrame } from "pstdio-sync/relay";
-import type { Asset } from "pstdio-sync-contracts";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
+import type { StorageOwner } from "pst-sync";
+import { createSyncSpace, openState, openUpdate } from "pst-sync/encryption";
+import { createDocumentRelay, createRecordStreamSync, decodeRecordFrame } from "pst-sync/relay";
+import type { Asset } from "pst-sync-contracts";
 import type { deploy } from "./deployment";
 import { createFiles } from "./files";
 import type { observeTraffic } from "./traffic";

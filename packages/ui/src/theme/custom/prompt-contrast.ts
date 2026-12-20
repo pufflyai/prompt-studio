@@ -1,4 +1,4 @@
-import { createMonacoTheme, createThemeTokens } from "pstdio-theme";
+import { createMonacoTheme, createThemeTokens } from "pst-theme";
 
 // Compare these palettes in the Prompt Contrast gallery and chat Canvas variants.
 const palettes = {

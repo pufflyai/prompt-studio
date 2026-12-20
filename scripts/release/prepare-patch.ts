@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import {
-  planStableRelease,
   publishedPackages,
   readPatchBaseTag,
   readReleaseState,
   readTagCommit,
+  validatePublication,
   writeOutputs,
 } from "./plan-release";
 import { patchVersion, validatePatchSource, versionPatch } from "./version-patch";
@@ -62,15 +62,7 @@ const versionFixCheckout = async (baseTag: string, source: string, summary: stri
     run(["bun", "run", "--cwd", "scripts", script]);
   run(["bun", "install"]);
   for (const script of ["release:lockfile:sync", "verify:lockfile"]) run(["bun", "run", "--cwd", "scripts", script]);
-  const publication = planStableRelease({
-    releaseState: "missing",
-    packages: await publishedPackages(),
-    tagCommit: null,
-    patchBaseTag: null,
-    headCommit: source,
-    mainCommit: source,
-  });
-  if (publication.release && publication.problems.length) throw new Error(publication.problems.join("\n"));
+  validatePublication(await publishedPackages());
 };
 
 const preparePatch = async () => {

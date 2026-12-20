@@ -70,17 +70,31 @@ export async function destinationSource(
   storage: ExtensionStorageApi,
   connection: Connection,
   destination: Destination,
+  subject: GrantSubject,
 ) {
-  if (destination.fromSource === false) return;
   const { value, record } = await readBinding(storage, destination.channelId);
+  // Reserve the Slack audience across all aliases, including during a Supervisor handover.
+  // Routine alerts and replies use their own verified paths.
+  const retiring = value?.pendingRetirement;
+  if (
+    subject.kind !== "human" &&
+    ((value?.teamId === destination.teamId &&
+      value.agentTarget &&
+      (value.enabled || retiring?.enableAfterRetirement)) ||
+      (retiring?.previous.teamId === destination.teamId && retiring.previous.agentTarget))
+  )
+    return {
+      error: "This Slack channel is reserved for Supervisor. Use the routine report or reply in the active thread.",
+    };
+  if (destination.fromSource === false) return { revision: undefined, replySourceRevision: record.revision };
   if (
     !value?.enabled ||
     value.appId !== connection.inboundAppId ||
     value.teamId !== connection.teamId ||
     value.workspaceId !== connection.workspaceId
   )
-    return false;
-  return record.revision;
+    return { error: "Save the Slack source or use Change Slack destination to confirm this channel." };
+  return { revision: record.revision };
 }
 
 export const admitAuthorizedDelivery = async (
@@ -91,8 +105,8 @@ export const admitAuthorizedDelivery = async (
   if (!aliasPattern.test(input.destination) || !receiptKey.test(input.key))
     throw channelError("invalid_delivery", "Use a saved destination alias and a delivery key of up to 128 characters.");
   const { projectId, deviceId, subject } = authority;
-  const { value: connection } = await readConnection(storage);
   const { record, value: destination } = await readDestination(storage, input.destination);
+  const { value: connection } = await readConnection(storage, destination?.teamId);
   if (
     !connection?.desired ||
     !connection.runId ||
@@ -105,15 +119,18 @@ export const admitAuthorizedDelivery = async (
   )
     throw denied();
 
-  const sourceRevision = await destinationSource(storage, connection, destination);
-  if (sourceRevision === false)
-    throw channelError(
-      "access_denied",
-      "Save the Slack source or use Change Slack destination to confirm this channel.",
-    );
+  const checkSource = async () => {
+    const source = await destinationSource(storage, connection, destination, subject);
+    if (source.error) throw channelError("access_denied", source.error);
+    return source;
+  };
+  const initial = await checkSource();
   const text = typeof input.text === "string" ? input.text : await input.text();
   if (!text.trim() || text.length > maxSlackMessageLength)
     throw channelError("invalid_delivery", "Enter a Slack message with at most 3,000 characters.");
+  const source = typeof input.text === "string" ? initial : await checkSource();
+  if (source.revision !== initial.revision) throw denied();
+  const { revision: sourceRevision, replySourceRevision } = source;
   const scope = deliveryScope(projectId, deviceId, subject);
   const id = `send-${digest([scope, input.destination, input.key])}`;
   return stageDelivery(
@@ -129,7 +146,7 @@ export const admitAuthorizedDelivery = async (
       },
       grantId: scope,
       grantRevision: record.revision,
-      ...(sourceRevision ? { sourceRevision } : {}),
+      ...(sourceRevision ? { sourceRevision } : { replySourceRevision }),
       grantSubject: subject,
       status: "queued",
       attempts: 0,
@@ -155,11 +172,12 @@ export const deliveryAllowed = async (
   )
     return false;
   const { record, value } = await readDestination(storage, delivery.destination);
-  const { value: connection } = await readConnection(storage);
+  const { value: connection } = await readConnection(storage, delivery.target.teamId);
+  if (!connection || !value) return false;
+  const source = await destinationSource(storage, connection, value, delivery.grantSubject);
   return (
-    !!connection &&
-    !!value &&
-    (await destinationSource(storage, connection, value)) === delivery.sourceRevision &&
+    !source.error &&
+    source.revision === delivery.sourceRevision &&
     record.revision === delivery.grantRevision &&
     value.teamId === delivery.target.teamId &&
     value.channelId === delivery.target.channelId

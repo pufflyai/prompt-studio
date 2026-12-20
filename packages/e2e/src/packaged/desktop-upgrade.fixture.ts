@@ -3,7 +3,7 @@ import { rename } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createTextLogOwnerFixture } from "pstdio-db/test-fixtures";
+import { createTextLogOwnerFixture } from "pst-db/test-fixtures";
 
 const [action, home] = process.argv.slice(2);
 assert(home, "Supply an isolated test home");

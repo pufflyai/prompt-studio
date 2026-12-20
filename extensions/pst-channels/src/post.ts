@@ -68,7 +68,13 @@ async function routeFor(ctx: CommandContext, connection: Connection, sessionId: 
   return { ...route, run: result.value, event: undefined };
 }
 
-async function destination(ctx: CommandContext, connection: Connection, source: Binding, alias?: string) {
+async function destination(
+  ctx: CommandContext,
+  connection: Connection,
+  source: Binding,
+  subject: NonNullable<Delivery["grantSubject"]>,
+  alias?: string,
+) {
   if (alias === undefined)
     return {
       channelId: source.channelId,
@@ -86,8 +92,8 @@ async function destination(ctx: CommandContext, connection: Connection, source: 
     (!source.postTargets?.includes(alias) && value.channelId !== source.channelId)
   )
     throw refused();
-  const revision = await destinationSource(ctx.storage, connection, value);
-  if (revision === false) throw refused();
+  const { revision, error } = await destinationSource(ctx.storage, connection, value, subject);
+  if (error) throw refused();
   return {
     channelId: value.channelId,
     channelName: value.channelName,
@@ -99,7 +105,7 @@ async function destination(ctx: CommandContext, connection: Connection, source: 
 export async function postAllowed(ctx: CommandContext, delivery: Delivery) {
   const { post, grantSubject: subject, target } = delivery;
   if (!post || subject?.kind !== "session-request") return false;
-  const { value: connection } = await readConnection(ctx.storage);
+  const { value: connection } = await readConnection(ctx.storage, target.teamId);
   if (
     !connection?.desired ||
     !connection.runId ||
@@ -117,7 +123,7 @@ export async function postAllowed(ctx: CommandContext, delivery: Delivery) {
     binding.revision !== delivery.sourceRevision
   )
     return false;
-  const current = await destination(ctx, connection, binding.source, post.alias).catch(() => null);
+  const current = await destination(ctx, connection, binding.source, subject, post.alias).catch(() => null);
   return (
     !!current &&
     current.channelId === target.channelId &&
@@ -141,7 +147,7 @@ export const post = defineCommand({
     const { sessionId, requestId } = subject;
     const route = await routeFor(ctx, connection, sessionId, requestId);
     const { source, event } = route;
-    const selected = await destination(ctx, connection, source, target);
+    const selected = await destination(ctx, connection, source, subject, target);
     const text = messageFile ? await ctx.files.readText(messageFile) : message;
     if (!text?.trim() || text.length > 3000) throw invalid();
     const id = `post-${digest([sessionId, requestId, key ?? digest([target, text])])}`;

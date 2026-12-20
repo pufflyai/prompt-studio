@@ -2,13 +2,13 @@ import type {
   TextEditingConnectionInfo,
   TextEditingConnectionInput,
   TextEditingInitialMember,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type {
   TextEditingError,
   TextEditingEvent,
   TextEditingRequest,
   TextEditingResult,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { textEditingFailure } from "../extensions/text-editing-codec";
 import type { RequestFn } from "./request";
 import type { createSessionStreamTransport } from "./session-stream";

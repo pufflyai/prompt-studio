@@ -650,3 +650,36 @@ test("a fresh Slack source resolves without a separate approval and only Channel
   expect(f.inputs).toHaveLength(0);
   expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
 });
+
+test("opaque provider conversations still require the Channels worker and the saved account", async () => {
+  const f = await fixture();
+  const installation = {
+    ...f.installation,
+    address: { version: 2, provider: "example.mail", account: "accounts:1", conversation: "inbox:1" },
+    appId: "bot@example.org",
+    teamId: "@example.mail/accounts:1",
+    channelId: "@example.mail/inbox:1",
+  };
+  const { revision } = await externalPolicy.run(f.context(null), installation);
+  await expect(externalPolicy.run(f.context(null), { ...installation, address: undefined })).rejects.toThrow();
+  const input = {
+    ...f.start(),
+    ...installation,
+    address: { ...installation.address, thread: "<message@example.org>" },
+    revision,
+    threadId: "<message@example.org>",
+    prompt: "Check release",
+  };
+  await expect(
+    startExternal.run(f.context({ ...gateway, commandRef: "example.mail.command.gateway" }), input),
+  ).rejects.toThrow();
+  await expect(
+    startExternal.run(f.context(gateway), { ...input, teamId: "@example.mail/accounts:2" }),
+  ).rejects.toThrow();
+  const receipt = await startExternal.run(f.context(gateway), input);
+  expect(receipt.contractVersion).toBe(2);
+  expect(receipt.target?.sessionId).toBe("s1");
+  expect((await continueExternal.run(f.context(gateway), { ...input, eventId: "event2" })).target?.sessionId).toBe(
+    "s1",
+  );
+});

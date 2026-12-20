@@ -56,6 +56,10 @@ const bypassOnboarding = async (page: import("@playwright/test").Page, projectId
 const openSessionsView = async (page: import("@playwright/test").Page) => {
   await page.goto("/");
   await expect(page.locator('[data-workbench-region="main"]')).toBeVisible();
+  // The shell can accept shortcuts before the project has registered the Sessions page.
+  await expect(
+    page.locator('[data-workbench-region="sidenav"]').getByRole("option", { name: "Sessions", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("ControlOrMeta+KeyP");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();

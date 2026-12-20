@@ -24,7 +24,7 @@ export type {
   TeamExtensionPolicy,
   TeamInviteCode,
   TextEditingConnectionInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 export {
   type AccountClient,
   type AccountDevice,

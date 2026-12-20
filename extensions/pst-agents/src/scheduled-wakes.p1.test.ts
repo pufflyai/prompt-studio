@@ -476,6 +476,9 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  await expect(
+    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "blocked", prompt: "Check progress." }),
+  ).rejects.toThrow("could not confirm this wake");
   f.jobs.get("job-1")!.status = "failed";
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
     { wakeId, status: "unconfirmed", error: expect.stringContaining("could not confirm") },
@@ -586,10 +589,13 @@ test("an exact running receipt keeps Supervisor busy while session output finish
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await dispatch(f.ctx, wakeId);
   f.ctx.sessions.get = async () => ({ status: "completed" }) as never;
-  await expect(
-    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
-  ).rejects.toThrow("active request");
+  const next = await scheduleWake.run(f.ctx, { ...f.task, key: "other-work", prompt: "Check progress." });
+  await expect(dispatch(f.ctx, next.wakeId, "job-2")).rejects.toThrow("active request");
   expect(f.inputs).toHaveLength(1);
+  // A person's message starts beside the scheduled wake.
+  const manual = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "ask", prompt: "Check progress." });
+  expect(manual.requestId).toBeDefined();
+  expect(f.inputs).toHaveLength(2);
 });
 
 for (const status of ["completed", "disconnected"] as const) {

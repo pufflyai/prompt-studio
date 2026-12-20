@@ -6,6 +6,7 @@ interface ExpectedCase {
   file: string;
   name: string;
   failureMessageIncludes?: string[];
+  failureTimeoutMs?: number;
 }
 interface ReportedCase {
   file: string;
@@ -33,11 +34,25 @@ const distinctCases = (expected: ExpectedCase[]) => [
   ...new Map(expected.map((entry) => [`${entry.file}:${entry.name}`, entry])).values(),
 ];
 
-const matchesSignature = (messages: string[], signature?: string[]) =>
-  !signature ||
-  (signature.length > 0 &&
-    messages.length > 0 &&
-    messages.every((message) => signature.every((text) => message.includes(text))));
+const matchesSignature = (messages: string[], entry: ExpectedCase) => {
+  const { failureMessageIncludes: signature, failureTimeoutMs } = entry;
+  if (failureTimeoutMs !== undefined) {
+    // At the case deadline Playwright closes the page and reports the pending click separately.
+    // Require both errors in order. A bare timeout or any additional error still blocks.
+    if (!signature?.length) return false;
+    return (
+      messages.length === 2 &&
+      messages[0] === `Test timeout of ${failureTimeoutMs}ms exceeded.` &&
+      signature.every((text) => messages[1]!.includes(text))
+    );
+  }
+  return (
+    !signature ||
+    (signature.length > 0 &&
+      messages.length > 0 &&
+      messages.every((message) => signature.every((text) => message.includes(text))))
+  );
+};
 
 export const verifyBunQuarantineCases = (reported: ReportedCase[], expected: ExpectedCase[]) => {
   let failures = 0;
@@ -49,9 +64,7 @@ export const verifyBunQuarantineCases = (reported: ReportedCase[], expected: Exp
     const actual = found[0]!;
     if (actual.outcome === "failure") {
       const messages = detailedFailureMessages(actual.errorMessages);
-      const signatures = expected
-        .filter((candidate) => candidate.file === entry.file && candidate.name === entry.name)
-        .map((candidate) => candidate.failureMessageIncludes);
+      const signatures = expected.filter((candidate) => candidate.file === entry.file && candidate.name === entry.name);
       if (!signatures.some((signature) => matchesSignature(messages, signature)))
         throw new Error(`Unexpected quarantine failure: ${entry.file}: ${entry.name}`);
       failures++;

@@ -79,13 +79,13 @@ const requireConnectionRevision = (actual: string, expected?: string) => {
   if (expected && expected !== actual) throw new Error("Slack changed. Choose a target again.");
 };
 
-export const ownerConnection = async (ctx: CommandContext, missingConnection = "Connect Slack first.") => {
+export const ownerConnection = async (ctx: CommandContext, missingConnection = "Connect Slack first.", scope = "") => {
   const identity = requireTaskAuthority(ctx);
   ownerPrincipal(identity);
   if (!ctx.sessions.submissions) {
     throw channelError("capability_unavailable", "This host does not provide durable session receipts.");
   }
-  const { record, value } = await readConnection(ctx.storage);
+  const { record, value } = await readConnection(ctx.storage, scope);
   if (!value) throw new Error(missingConnection);
   if (value.deviceId !== identity.deviceId)
     throw channelError("access_denied", "Open this project on the device where you connected Slack.");
@@ -117,9 +117,9 @@ const bindingRetirement = (prior: Binding | undefined, enableAfterRetirement: bo
   return { previous: { agentTarget, enabled, appId, channelId, teamId, generation }, enableAfterRetirement };
 };
 
-const sourceConnectionGuard = async (ctx: CommandContext, revision: string, previous?: Binding) => {
+const sourceConnectionGuard = async (ctx: CommandContext, revision: string, scope: string, previous?: Binding) => {
   // Target validation can outlive the connection.
-  const { record, value } = await readConnection(ctx.storage);
+  const { record, value } = await readConnection(ctx.storage, scope);
   requireConnectionRevision(record.revision, revision);
   if (!value?.inboundAppId) throw new Error(connectBeforeAdding);
   if (currentSource(value, previous)) return;
@@ -150,7 +150,7 @@ const saveBindingChange = async (
     saveDestination && (await prepareSourceAudience(ctx.storage, next.teamId, next.channelId, next.channelName));
   const guard =
     next.enabled || next.pendingRetirement?.enableAfterRetirement
-      ? await sourceConnectionGuard(ctx, connectionRevision, observed.value)
+      ? await sourceConnectionGuard(ctx, connectionRevision, next.teamId, observed.value)
       : undefined;
   if (guard || audience) {
     const result = await ctx.storage.records.commit({
@@ -214,6 +214,17 @@ type SourceConfig = {
   replyMode?: string;
 };
 
+const providerMembers = (ids: string, everyone = false) => {
+  const members = ids.split(",").filter(Boolean);
+  if (
+    (everyone && members.length) ||
+    (!everyone && !members.length) ||
+    members.length > 32 ||
+    members.some((id) => !id.trim() || id.length > 160)
+  )
+    throw new Error("Specify exact channel members.");
+  return members;
+};
 const validateMembers = (channelId: string, senderIds: string, allowEveryone = false) => {
   const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
   if (
@@ -247,10 +258,12 @@ export const configureSource = async (ctx: CommandContext, input: SourceConfig, 
     generation,
     replyMode,
   } = input;
-  const { record: connectionRecord, value: connection } = await ownerConnection(ctx);
+  const { record: connectionRecord, value: connection } = await ownerConnection(ctx, undefined, channelId);
   requireConnectionRevision(connectionRecord.revision, connectionRevision);
   if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
-  const allowed = validateMembers(channelId, senderIds, source?.allowEveryone);
+  const allowed = channelId.startsWith("@")
+    ? providerMembers(senderIds, source?.allowEveryone)
+    : validateMembers(channelId, senderIds, source?.allowEveryone);
   const observed = await readBinding(ctx.storage, channelId);
   const adding = !currentSource(connection, observed.value);
   if (adding && !(await isSlackConnected(ctx, connection))) throw new Error(connectBeforeAdding);
@@ -296,7 +309,7 @@ const disableBinding = defineCommand({
   cli: { path: ["bindings", "disable"] },
   params: { channelId: channelIdParam, generation: expectedGeneration, connectionRevision: params.text() },
   async run(ctx, { channelId, generation, connectionRevision }) {
-    const { record: connectionRecord } = await ownerConnection(ctx);
+    const { record: connectionRecord } = await ownerConnection(ctx, undefined, channelId);
     requireConnectionRevision(connectionRecord.revision, connectionRevision);
     const observed = await readBinding(ctx.storage, channelId);
     const { value } = observed;

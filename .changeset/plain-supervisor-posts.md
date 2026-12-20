@@ -1,5 +1,6 @@
 ---
 "agents": minor
+"channel-slack": patch
 "channels": minor
 ---
 

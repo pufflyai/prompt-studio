@@ -11,6 +11,7 @@ import {
 } from "./activity-details";
 import { readPosts } from "./activity-post";
 import { activitySessions } from "./activity-sessions";
+import { ensureSupervisor } from "./agent-directory";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { deleteRoutine } from "./delete-routine";
@@ -18,13 +19,15 @@ import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
+import { activitySessionTarget } from "./navigation";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadStoredRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
-import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
+import { getRunSession } from "./run-workspace";
+import { loadRun, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
@@ -242,7 +245,7 @@ export const activityOpen = defineCommand({
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
     const isScheduled = saved.run.triggerKind === "scheduled";
     const { run, receiptUnavailable } = await refreshActivityRun(ctx, saved.run);
-    if (run.sessionId) return openRunSession(ctx, run);
+    if (run.sessionId) return ctx.navigation.open(activitySessionTarget(ctx, await getRunSession(ctx, run)));
     if (run.admissionKey && !isScheduled) {
       if (run.status === "refused")
         throw new Error(run.reason ?? "The task was refused. Repair the reported problem, then send it again.");
@@ -264,6 +267,7 @@ export const activityOpen = defineCommand({
 });
 
 export const uiCommands = [
+  ensureSupervisor,
   activityAttach,
   activityImage,
   activityCancel,
@@ -276,6 +280,7 @@ export const uiCommands = [
   activityOpen,
 ];
 export const uiCommandMap = {
+  "ui.activity.ensure": ensureSupervisor,
   "ui.activity.attach": activityAttach,
   "ui.activity.image": activityImage,
   "ui.activity.cancel": activityCancel,

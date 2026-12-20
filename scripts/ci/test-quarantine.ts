@@ -11,6 +11,7 @@ export interface QuarantinedTest {
   arch?: string;
   cliVersion?: string;
   failureMessageIncludes?: string[];
+  failureTimeoutMs?: number;
 }
 
 export const quarantineRegistry = JSON.parse(

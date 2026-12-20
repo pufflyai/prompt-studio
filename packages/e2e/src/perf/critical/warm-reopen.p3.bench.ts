@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { runScenario } from "pst-benchmarks/writer";
 import { desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions } from "./desktop-project";
 

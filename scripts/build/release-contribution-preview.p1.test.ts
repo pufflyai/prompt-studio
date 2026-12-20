@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { packExtension, readContributionPreview } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { packExtension, readContributionPreview } from "pst-extensions/distribution";
 import { buildRegistryReleaseArtifacts } from "./release-runtime-artifact";
 
 test("the release build exports deterministic public contribution rows from the packaged declaration", async () => {

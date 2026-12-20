@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 
 export const accounts = pgTable("manager_accounts", {
   id: text().primaryKey(),

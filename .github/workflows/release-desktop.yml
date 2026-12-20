@@ -26,6 +26,10 @@ on:
         description: Commit to build
         required: true
         type: string
+      stable_tag:
+        description: Published host used for the extension release notes
+        type: string
+        required: true
       original_source_sha:
         description: Source commit before generated version changes
         required: false
@@ -382,7 +386,7 @@ jobs:
             bun --cwd clients/desktop -e '
               import { appendFileSync, mkdirSync } from "node:fs";
               import { createInterface } from "node:readline";
-              import { redactSensitiveText } from "pstdio-logging";
+              import { redactSensitiveText } from "pst-logging";
               const secrets = Object.entries(process.env)
                 .filter(([name, value]) => /TOKEN|SECRET|PASSWORD|KEY|ISSUER|IDENTITY/.test(name) && value)
                 .map(([, value]) => value);
@@ -584,6 +588,8 @@ jobs:
           sudo rm /usr/bin/pst
 
       - name: Extract desktop release notes
+        env:
+          PSTDIO_STABLE_TAG: ${{ inputs.stable_tag }}
         shell: bash
         run: bun run --cwd scripts release:notes "${{ inputs.version }}" > "${{ runner.temp }}/desktop-release-notes.md"
 

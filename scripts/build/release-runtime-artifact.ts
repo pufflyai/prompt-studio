@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extensionReleaseBundleSchema, type PackageIdentity } from "pstdio-extensions/distribution";
+import { extensionReleaseBundleSchema, type PackageIdentity } from "pst-extensions/distribution";
 
 type ReleaseSource = PackageIdentity & { bytes: Uint8Array };
 
@@ -17,13 +17,13 @@ export const buildRegistryReleaseArtifacts = async (
     const child = Bun.spawn(
       [
         process.execPath,
-        join(root, "packages/pstdio-api/scripts/prepare-release-bundle.ts"),
+        join(root, "packages/pst-api/scripts/prepare-release-bundle.ts"),
         archive,
         work,
         ...Object.entries(artifacts).filter(([, enabled]) => enabled).map(([name]) => name),
       ],
       {
-        cwd: join(root, "packages/pstdio-api"),
+        cwd: join(root, "packages/pst-api"),
         env: {
           ...process.env,
           PSTDIO_HOME: join(work, "home"),

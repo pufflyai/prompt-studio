@@ -15,7 +15,7 @@ const startup = [
   "git add -A",
   "git -c user.name=CloudTest -c user.email=cloud-test@example.invalid -c commit.gpgsign=false commit -qm snapshot",
   "bun install --frozen-lockfile",
-  "bun run build -- --scope pstdio-dashboard --include-dependencies",
+  "bun run build -- --scope pst-dashboard --include-dependencies",
   "bun scripts/dev/cloud-team/workspace.ts",
 ].join(" && ");
 const child = spawn("sh", ["-c", `${startup}; code=$?; echo "$code" > /workspace/cloud-team/exited; exit "$code"`], {

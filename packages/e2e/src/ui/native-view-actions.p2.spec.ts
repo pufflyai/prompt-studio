@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin } from "../ui-server";
 
@@ -79,7 +79,7 @@ test.beforeEach(async ({ page, request }) => {
   }, projectId);
 });
 
-test("native view actions load dependent options and submit explicit values", async ({ page }, testInfo) => {
+test("native view actions load dependent options and submit explicit values", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const projectId = cleanup!.projectId!;
   for (const view of ["table", "board"]) {
@@ -172,7 +172,6 @@ test("native view actions load dependent options and submit explicit values", as
       locale: "en",
     });
     await expect(dialog).toHaveCount(0);
-    await testInfo.attach(`${view}-action`, { body: await page.screenshot(), contentType: "image/png" });
   }
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   const submenu = page.getByRole("region", { name: "Settings navigation" }).getByText("Experiments", { exact: true });
@@ -199,12 +198,15 @@ test("native view actions load dependent options and submit explicit values", as
   await page.getByRole("menuitemradio", { name: "America", exact: true }).click();
   await expect(page.getByText("Local note", { exact: true })).toBeHidden();
   await page.keyboard.press("Escape");
-  await section.getByRole("button", { name: "Run experiment", exact: true }).click();
+  const runExperiment = section.getByRole("button", { name: "Run experiment", exact: true });
+  await expect(runExperiment).toBeVisible();
+  await provider.click();
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
+  await expect(credential).toBeHidden();
+  await runExperiment.click();
   await expect(page.getByRole("button", { name: "Start experiment" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(provider).toBeVisible();
-  await provider.click();
-  await expect(section.getByRole("button", { name: "Run experiment" })).toBeHidden();
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
   await expect(credential).toBeHidden();
 });
 

@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import { canonicalJson, identitySchema } from "pstdio-sync-contracts";
+import { canonicalJson, identitySchema } from "pst-sync-contracts";
 import type { z } from "zod";
 import { setAccountFeatureInTransaction } from "./account-features";
 import {

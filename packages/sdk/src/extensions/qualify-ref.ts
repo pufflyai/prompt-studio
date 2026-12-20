@@ -1,4 +1,4 @@
-import type { ContributionKind, ContributionRef, PageSlotRef } from "pstdio-api-contracts/extension-kernel";
+import type { ContributionKind, ContributionRef, PageSlotRef } from "pst-api-contracts/extension-kernel";
 
 type QualifiableRef = ContributionRef<ContributionKind> | PageSlotRef;
 export type QualifiedRef<Ref extends QualifiableRef> = Ref extends PageSlotRef

@@ -36,12 +36,7 @@ export const SendButton = (props: SendButtonProps) => {
   if (title) {
     const tooltipContent = shortcut ? (
       <>
-        {title} <Kbd fontSize="xs">{shortcut}</Kbd>
-        {directShortcut && (
-          <div>
-            Send directly <PaletteShortcut binding="Mod+Enter" />
-          </div>
-        )}
+        {title} {directShortcut ? <PaletteShortcut binding="Mod+Enter" /> : <Kbd fontSize="xs">{shortcut}</Kbd>}
       </>
     ) : (
       title

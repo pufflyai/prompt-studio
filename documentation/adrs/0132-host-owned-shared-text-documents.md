@@ -38,9 +38,9 @@ keeps its load/save transformation and byte-exact front matter.
 
 ## Module ownership
 
-The format-independent text engine and browser replica live in `pstdio-sync/text`.
-The structured record engine lives in `pstdio-sync/records`. Connection-owned live
-values live in `pstdio-sync/presence`; the native host adapter retains its wire
+The format-independent text engine and browser replica live in `pst-sync/text`.
+The structured record engine lives in `pst-sync/records`. Connection-owned live
+values live in `pst-sync/presence`; the native host adapter retains its wire
 validation, authorization and timers. Relay and encryption remain separate modules.
 The [sync module reference](../references/architecture/0026-synchronization-contracts.md#sync-modules)
 defines the enforced dependency graph. Markdown rendering remains in UI bindings;

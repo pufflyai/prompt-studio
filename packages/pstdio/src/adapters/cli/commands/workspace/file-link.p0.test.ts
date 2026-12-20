@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parsePageUrl } from "pstdio-api-contracts";
+import { parsePageUrl } from "pst-api-contracts";
 import { makeWorkspace } from "@/features/workspaces/workspace.test-fixture";
 import { createHandler } from "./file-link";
 

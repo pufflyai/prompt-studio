@@ -18,11 +18,12 @@ import {
 } from "./store";
 import { legacyAlertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
+const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
   ctx.storage.records.query({
     index: "deliveries",
     where: {
       all: [
+        { field: "teamId", op: "eq", value: teamId },
         { field: "status", op: "eq", value: status },
         { field: "grantRevision", op: "notEmpty" },
         ...(status === "failed"
@@ -55,24 +56,27 @@ export const outboundWorker = async (
   running: Connection,
   transport: DeliveryTransport,
   signal: AbortSignal,
+  providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
-  const localGateway = async () => !signal.aborted && ownsGateway((await readConnection(ctx.storage)).value, running);
+  const localGateway = async (idle = false) =>
+    !signal.aborted &&
+    ownsGateway((await readConnection(ctx.storage, running.teamId)).value, running) &&
+    (await providerActive(idle));
 
   const authorize = async (delivery: Delivery) => {
     if (
-      signal.aborted ||
       delivery.target.teamId !== running.teamId ||
-      delivery.target.generation !== connectionDeliveryGeneration(running) ||
-      !(await localGateway())
+      delivery.target.generation !== connectionDeliveryGeneration(running)
     )
       return false;
+    if (!(await localGateway())) return "pending" as const;
     if (delivery.id.startsWith("alert-")) return legacyAlertAllowed(ctx, delivery);
     const allowed = delivery.id.startsWith("post-")
       ? await postAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
-    return !signal.aborted && allowed;
+    return signal.aborted ? ("pending" as const) : allowed;
   };
 
   // Poll every half second while there is work. With nothing pending, back off to five seconds so
@@ -80,7 +84,7 @@ export const outboundWorker = async (
   let pause = busyPause;
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
-  while (await localGateway()) {
+  while (await localGateway(true)) {
     const version = queueVersion();
     if (Date.now() >= nextMirror) {
       mirrorCursor = await recoverMirrors(ctx, mirrorCursor).catch(() => undefined);
@@ -93,7 +97,10 @@ export const outboundWorker = async (
     const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
     if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
-    const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
+    const [queued, retryable] = await Promise.all([
+      lookupPending(ctx, "queued", running.teamId),
+      lookupPending(ctx, "failed", running.teamId),
+    ]);
     const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     for (const { fields } of [...queued.records, ...retryable.records]) {

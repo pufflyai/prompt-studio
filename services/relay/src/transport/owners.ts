@@ -1,4 +1,4 @@
-import type { createEnvironmentAccessVerifier } from "pstdio-account-manager/access";
+import type { createEnvironmentAccessVerifier } from "pst-account-manager/access";
 import type { createRelayAssets } from "../assets/assets";
 import type { ObjectConfig } from "../assets/objects";
 import type { RelayLimits } from "../limits";

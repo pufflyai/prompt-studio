@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-relay-monitoring",
+  "name": "pst-relay-monitoring",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,10 +9,10 @@
     "lint": "bun run typecheck && biome check ."
   },
   "dependencies": {
-    "pstdio-relay": "workspace:*",
-    "pstdio-service-telemetry": "workspace:*",
-    "pstdio-sync": "workspace:*",
-    "pstdio-sync-contracts": "workspace:*",
+    "pst-relay": "workspace:*",
+    "pst-service-telemetry": "workspace:*",
+    "pst-sync": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "zod": "^4.3.6"
   },
   "devDependencies": {

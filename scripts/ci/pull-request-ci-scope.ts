@@ -6,6 +6,7 @@ import { affectedPackages } from "./ci-packages";
 import { createCiTestPlan } from "./ci-test-plan";
 import { selectIntegrationFiles } from "./coverage-ownership";
 import { integrationSourceOwners } from "./integration-source-owners";
+import { nativeSourceGroups } from "./native-source-coverage";
 import { partitionPackageChecks } from "./package-check-matrix";
 import {
   harnessCliLanes,
@@ -154,7 +155,7 @@ export const resolveBaseScope = (input: CiScopeInput) => {
   let affectedOwners = affectedPackages(packages, code);
   if (shared || production) affectedOwners = packages.map((pkg) => pkg.name).sort();
   if (stage === "main") affectedOwners = [];
-  const publicApi = code.some((file) => /^packages\/(sdk|ui|pstdio-api-contracts)\//.test(file));
+  const publicApi = code.some((file) => /^packages\/(sdk|ui|pst-api-contracts)\//.test(file));
   const extensions = code.some((file) => file.startsWith("extensions/"));
   const publishedExtensions = runsFileCheck(stage, shared || publicApi || extensions);
   // One Linux build per run feeds every host job that builds packages; each job still builds what it misses.
@@ -283,6 +284,7 @@ if (import.meta.main) {
   await Bun.write("test-results/ci/plan.json", JSON.stringify(plan, null, 2));
   const outputs = Object.entries({
     ...scope,
+    nativeSourceGroups,
     requiredJobs: requiredCiJobs(scope),
     gatePlan: plannedCiJobs(scope),
     coverageArtifacts: sourceCoverageArtifacts(scope, Number(process.env.GITHUB_RUN_ATTEMPT ?? 1)),

@@ -1,6 +1,6 @@
 # Service diagnostics
 
-Manager and relay diagnostics use the existing selected EU PostHog project. The private `pstdio-service-telemetry` workspace owns the shared adapter under `services/telemetry/`. It is separate from browser analytics and is not included in the local host or CLI.
+Manager and relay diagnostics use the existing selected EU PostHog project. The private `pst-service-telemetry` workspace owns the shared adapter under `services/telemetry/`. It is separate from browser analytics and is not included in the local host or CLI.
 
 ## Configuration
 
@@ -56,7 +56,7 @@ Use synthetic fixtures only:
 ```sh
 bun run --cwd services/telemetry test
 bun run --cwd services/account-manager test:integration src/renewal-failures.p1.integration.ts src/manager-http.p1.integration.ts
-cd packages/pstdio-sync-contracts
+cd packages/pst-sync-contracts
 bun scripts/isolated.ts ../../services/relay/src/transport/telemetry.p1.integration.ts
 ```
 

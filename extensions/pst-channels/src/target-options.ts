@@ -78,7 +78,7 @@ export const postTargets = params.multiSelect({
 });
 export const sourceInput = {
   allow: params.text({
-    label: l10n("sources.allow", "Allowed users (optional)"),
+    label: l10n("sources.allow", "Allowed users"),
     description: l10n(
       "sources.allowHelp",
       "Paste Slack profile links or member IDs. Leave blank to allow everyone in this channel.",
@@ -87,7 +87,7 @@ export const sourceInput = {
   respond: params.select({
     label: l10n("settings.respond", "Respond to"),
     required: true,
-    defaultValue: "mentions",
+    defaultValue: "threads",
     options: [
       { value: "mentions", label: "Mentions only", localizedLabel: l10n("settings.mentions", "Mentions only") },
       {

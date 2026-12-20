@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { identitySchema } from "pstdio-sync-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { setAccountFeature } from "../src/account-features";
 import { connectManager } from "../src/database";

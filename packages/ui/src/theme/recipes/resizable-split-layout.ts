@@ -127,6 +127,13 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
         ...stackedPanels,
         root: { ...stackedPanels.root, flexDirection: "column-reverse" },
       },
+      panel: {
+        root: { height: "full", overflow: "hidden" },
+        resizablePanel: { display: "flex", flex: "1", height: "full", overflow: "hidden" },
+        panelContent: { width: "full", height: "full" },
+        contentPanel: { display: "none" },
+        separator: { display: "none" },
+      },
       content: {
         root: { height: "full", overflow: "hidden" },
         resizablePanel: { display: "none" },

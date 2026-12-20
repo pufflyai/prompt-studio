@@ -50,7 +50,7 @@ describe("projects list", () => {
 
     await handler();
 
-    expect(log).toHaveBeenCalledWith("No projects found. Run `pstdio projects create [name]` to create one.");
+    expect(log).toHaveBeenCalledWith("No projects found. Run `pst projects create [name]` to create one.");
   });
 });
 

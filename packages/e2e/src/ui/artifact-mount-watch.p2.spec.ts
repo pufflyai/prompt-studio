@@ -5,11 +5,7 @@ import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeWatchedMountExtension } from "../helpers/watched-mount-extension";
 
-test("an open webview refreshes when a watched mount file changes on disk", async ({
-  page,
-  request,
-  baseURL,
-}, testInfo) => {
+test("an open webview refreshes when a watched mount file changes on disk", async ({ page, request, baseURL }) => {
   const parent = process.env.E2E_FIXTURE_ROOT ?? tmpdir();
   mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(join(parent, "artifact-mount-watch-"));
@@ -51,9 +47,6 @@ test("an open webview refreshes when a watched mount file changes on disk", asyn
       writeFileSync(join(boards, "sales.json"), JSON.stringify({ savedAt: Date.now() }));
       await expect(output).toContainText("sales.json", { timeout: 1_500 });
     }).toPass({ timeout: 10_000 });
-    const screenshot = testInfo.outputPath("watched-mount-refresh.png");
-    await page.screenshot({ path: screenshot });
-    await testInfo.attach("watched-mount-refresh", { path: screenshot, contentType: "image/png" });
 
     // A write through the mount API is not a file change. The command would emit its own event.
     await page.waitForTimeout(1_500);

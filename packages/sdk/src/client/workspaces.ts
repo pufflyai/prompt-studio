@@ -19,8 +19,8 @@ import type {
   WorkspaceQuery,
   WorkspaceResolvedEntry,
   WriteWorkspaceFileInput,
-} from "pstdio-api-contracts";
-import type { ExtensionWorkspace, ExtensionWorkspaceCreateInput } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { ExtensionWorkspace, ExtensionWorkspaceCreateInput } from "pst-api-contracts/extension-kernel";
 import type { Workspace, WorkspaceListItem } from "../resources";
 import { pageQuery } from "./page-query";
 import type { RequestFn } from "./request";

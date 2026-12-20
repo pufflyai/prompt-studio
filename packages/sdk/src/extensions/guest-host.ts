@@ -3,7 +3,7 @@ import type {
   WebviewHostCapabilityParams,
   WebviewHostCapabilityResult,
   WebviewHostProps,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { PropsStore } from "./webview-props-store";
 
 export interface GuestHost {

@@ -7,7 +7,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
-import { wakeAgent } from "./runs";
+import { AgentBusy, wakeAgent } from "./runs";
 import { planOpening } from "./supervisor-defaults";
 
 async function fixture() {
@@ -326,6 +326,42 @@ test("a routine with Skip does not replay a missed wake after a manual task ends
   expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"].map((text) => planOpening + text));
 });
 
+test("a person can start another thread and reply to the first while Supervisor works", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  const first = await wakeAgent(f.ctx, { agentId, key: "first", prompt: "Start the ticket" });
+  const second = await wakeAgent(f.ctx, { agentId, key: "second", prompt: "What is the state of S-71?" });
+  expect(second).toMatchObject({ status: "submitted", previousRunId: first.id });
+  expect(second.sessionId).not.toBe(first.sessionId);
+  const reply = await wakeAgent(f.ctx, { agentId, key: "reply", prompt: "Also open a PR", threadId: first.id });
+  expect(reply).toMatchObject({ status: "submitted", sessionId: first.sessionId, previousRunId: second.id });
+  expect(f.inputs.map(({ prompt, target }) => [prompt, target.kind === "existing" ? target.sessionId : "new"])).toEqual(
+    [
+      [`${planOpening}Start the ticket`, "new"],
+      [`${planOpening}What is the state of S-71?`, "new"],
+      [`${planOpening}Also open a PR`, first.sessionId!],
+    ],
+  );
+});
+
+test("a routine with Skip waits for a thread that finished after another thread started", async () => {
+  const f = await fixture();
+  const routine = await createRoutine(f.ctx, {
+    agentId: f.agent.id,
+    name: "Skip a busy Supervisor",
+    time: "09:00",
+    timezone: "UTC",
+    overlap: "skip",
+    prompt: "Scheduled test",
+  });
+  await wakeAgent(f.ctx, { agentId: f.agent.id, key: "first", prompt: "Long task" });
+  const second = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "second", prompt: "Quick question" });
+  f.receipts.get(second.admissionKey!)!.status = "completed";
+  const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
+  expect(f.inputs.map((input) => input.prompt)).toEqual([`${planOpening}Long task`, `${planOpening}Quick question`]);
+});
+
 test("each routine continues its own session for eight admitted checks and preserves admission guards", async () => {
   const f = await fixture();
   for (let n = 0; n < 10; n++) {
@@ -376,4 +412,38 @@ test("routine conversations stay separate and rotate when approved instructions 
   expect(switched).not.toBe(changed);
   f.ctx.sessions.get = async (id) => ({ ...(await get(id))!, archived: true });
   expect(await check(f.routine.id, 5)).not.toBe(switched);
+});
+
+test("overlapping manual starts cannot invalidate an earlier workspace admission", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  const create = f.ctx.workspaces.create;
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  f.ctx.workspaces.create = async (input) => {
+    entered.resolve();
+    await resume.promise;
+    return create(input);
+  };
+  const first = wakeAgent(f.ctx, { agentId, key: "a", prompt: "A" });
+  await entered.promise;
+  const second = wakeAgent(f.ctx, { agentId, key: "b", prompt: "B" });
+  await Bun.sleep(20);
+  resume.resolve();
+  expect((await Promise.all([first, second])).map((run) => run.status)).toEqual(["submitted", "submitted"]);
+  expect(f.inputs.map((input) => input.prompt).sort()).toEqual([`${planOpening}A`, `${planOpening}B`]);
+});
+
+test("finishing a reply on B keeps a routine waiting for earlier work on A", async () => {
+  const f = await fixture();
+  const agentId = f.agent.id;
+  await wakeAgent(f.ctx, { agentId, key: "a", prompt: "A" });
+  const b = await wakeAgent(f.ctx, { agentId, key: "b", prompt: "B" });
+  const reply = await wakeAgent(f.ctx, { agentId, key: "reply", prompt: "More", threadId: b.id });
+  f.receipts.get(b.admissionKey!)!.status = "completed";
+  f.receipts.get(reply.admissionKey!)!.status = "completed";
+  await expect(
+    dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true }),
+  ).rejects.toBeInstanceOf(AgentBusy);
+  expect(f.inputs).toHaveLength(3);
 });

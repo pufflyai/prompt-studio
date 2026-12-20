@@ -1,4 +1,4 @@
-// Keep the non-alert session parts aligned with pstdio-api-contracts/src/session-messages.ts.
+// Keep the non-alert session parts aligned with pst-api-contracts/src/session-messages.ts.
 // @pstdio/ui cannot import that private package, so the public UI contract owns this copy.
 export type SessionMessageRole = "user" | "assistant" | "tool" | "system" | "developer";
 export type SessionMessageSender = { type: "session" | "user"; id: string; name: string; requestId?: string };

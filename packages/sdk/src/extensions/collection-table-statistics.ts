@@ -4,7 +4,7 @@ import type {
   DataTableRendererSettings,
   ExtensionStorageApi,
   StorageAggregateQuery,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { type CollectionViewSelection, collectionViewSelection } from "../data/collection-view";
 
 export const readCollectionTableStatistics = async (

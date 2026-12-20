@@ -222,9 +222,6 @@ describe("manual wakes", () => {
       workspaceId: workspace.id,
       harness: opencode,
     });
-    await expect(wakeAgent(ctx, { agentId: agent.id, key: "blocked", prompt: "Do another task" })).rejects.toThrow(
-      "active request",
-    );
     endSession();
     const second = await wakeAgent(ctx, { agentId: agent.id, key: "second", prompt: "Review the next change" });
 

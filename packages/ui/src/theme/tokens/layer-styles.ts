@@ -112,9 +112,20 @@ export const layerStyles = defineLayerStyles({
   bubbleButton: { value: { aspectRatio: "square" } },
   dropTarget: {
     value: {
-      bg: "bg.drop/20",
-      _hover: { bg: "bg.drop/20" },
-      _focusVisible: { bg: "bg.drop/20" },
+      _before: {
+        bg: "bg.drop/10",
+        content: '""',
+        position: "absolute",
+        insetInline: "0",
+        top: "var(--drop-top, 0px)",
+        bottom: "var(--drop-bottom, 0px)",
+        borderColor: "bg.drop",
+        borderInlineWidth: "2px",
+        borderRadius: "inherit",
+        pointerEvents: "none",
+      },
+      "&:not([data-drop-group])::before, &[data-drop-first]::before": { borderTopWidth: "2px" },
+      "&:not([data-drop-group])::before, &[data-drop-last]::before": { borderBottomWidth: "2px" },
       // List rows and section headers must let their active drop surface show through.
       "& .group": {
         bg: "transparent",
@@ -127,19 +138,11 @@ export const layerStyles = defineLayerStyles({
   panelSnapIndicator: {
     value: {
       width: "12",
-      height: "1.5",
-      borderRadius: "pill",
-      bg: "bg.drop.muted/40",
-      boxShadow: "sm",
-      "&[data-drop-active]:not([data-drop-surface=bubble])": { bg: "bg.drop" },
-      "&[data-drop-surface=bubble]": {
-        ...dropDot,
-        position: "relative",
-        height: "12",
-        borderRadius: "full",
-        bg: "transparent",
-        boxShadow: "none",
-      },
+      ...dropDot,
+      position: "relative",
+      height: "12",
+      borderRadius: "full",
+      bg: "transparent",
     },
   },
   floatingPanelResizeHandle: {

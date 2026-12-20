@@ -1,4 +1,4 @@
-import type { UpdateChannel } from "pstdio-paths";
+import type { UpdateChannel } from "pst-paths";
 import { gt } from "semver";
 import type { DesktopUpdatePhase } from "../desktop-api";
 import {

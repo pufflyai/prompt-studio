@@ -124,7 +124,6 @@ test("remote primary controls keep commands, queues, questions and approvals on 
   await expect(
     main.getByTestId("send-message-button").and(main.getByRole("button", { name: "Interrupt response", exact: true })),
   ).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("online-owner.png") });
 });
 
 test("an online owner's queue recovers by itself after its automatic refresh also fails", async ({ page, request }) => {
@@ -250,7 +249,6 @@ test.describe(() => {
         .getByTestId("send-message-button")
         .and(main.getByRole("button", { name: "Interrupt response", exact: true })),
     ).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath("offline-readable.png") });
     // Preserve the reconnect/presence race at the actual server-side owner boundary.
     await request.post(`${fixture.origin}/fixture/action`, { data: { action: "hold-presence" } });
     try {

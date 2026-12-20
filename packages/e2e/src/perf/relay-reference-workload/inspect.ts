@@ -1,6 +1,6 @@
 import { S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
 import { Client } from "pg";
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import type { StorageRows } from "./measurements";
 import { listObjects, listUnfinishedUploads } from "./object-inventory";
 

@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
+import { playwrightQuarantineSelection } from "pst-scripts/testing";
 
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
 const reportName = quarantine ? "packaged-browser-quarantine" : "packaged-browser";

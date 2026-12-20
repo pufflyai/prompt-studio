@@ -1,14 +1,11 @@
 name: Release Packages
 # Verify runs name their candidate so the scheduled dry run and the repair loop can find them.
-# Other runs keep GitHub's default title, because a blank run-name falls back to it.
-run-name: ${{ inputs.channel == 'verify' && format('Release Packages · verify {0}', inputs.source_sha) || '' }}
+# Name stable attempts after the explicit cut, even when main advances.
+run-name: ${{ inputs.channel == 'verify' && format('Release Packages · verify {0}', inputs.source_sha) || inputs.channel == 'stable' && format('Release Packages · stable {0}', inputs.source_sha) || '' }}
 
 # Host releases build and verify every artifact before publishing. The manual packages
 # channel publishes only SDK/UI previews. See ADRs 0072 and 0107.
 on:
-  push:
-    branches:
-      - main
   # Nightlies and SDK/UI previews reuse this workflow's existing npm publisher trust.
   schedule:
     - cron: "0 3 * * *"
@@ -28,7 +25,10 @@ on:
         description: "Patch only: current stable tag, such as pstdio@0.43.1"
         type: string
       source_sha:
-        description: "Patch: reviewed fix SHA. Verify: full SHA of the Changesets version candidate."
+        description: "Stable: original versioned main SHA. Patch: fix SHA. Verify: Changesets SHA. Use full commit IDs."
+        type: string
+      fix_shas:
+        description: "Stable only: ordered, comma-separated fix SHAs merged to main. Keep previous fixes and append new ones."
         type: string
       summary:
         description: "Patch only: one-line release note"
@@ -137,7 +137,8 @@ jobs:
       version: ${{ steps.verify.outputs.version || needs.prepare_patch.outputs.version || steps.stable.outputs.version || steps.nightly.outputs.version }}
       tag: ${{ steps.verify.outputs.tag || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag || steps.nightly.outputs.tag }}
       commit: ${{ steps.verify.outputs.commit || needs.prepare_patch.outputs.commit || steps.stable.outputs.commit || steps.nightly.outputs.commit }}
-      previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag }}
+      reservation: ${{ steps.stable.outputs.reservation }}
+      previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag || steps.nightly.outputs.previous_tag }}
       windows_previous_tag: ${{ steps.verify.outputs.windows_previous_tag }}
       harness_smoke: ${{ steps.harness_smoke.outputs.required }}
       harness_smoke_baseline: ${{ steps.harness_smoke.outputs.baseline }}
@@ -171,6 +172,9 @@ jobs:
       - name: Plan the stable release
         id: stable
         if: steps.channel.outputs.channel == 'stable' && inputs.channel != 'patch' && inputs.channel != 'verify'
+        env:
+          STABLE_SOURCE_SHA: ${{ inputs.source_sha }}
+          STABLE_FIX_SHAS: ${{ inputs.fix_shas }}
         run: bun scripts/release/plan-release.ts
 
       - name: Select the exact version candidate for verification without placing a release tag
@@ -197,14 +201,6 @@ jobs:
             echo "previous_tag=$PREVIOUS_TAG"
             echo "windows_previous_tag=$WINDOWS_PREVIOUS_TAG"
           } >> "$GITHUB_OUTPUT"
-
-      # Only an unpublished release reaches this step, so moving its tag affects nothing users see.
-      - name: Place the release tag
-        if: steps.stable.outputs.place_tag == 'true'
-        env:
-          COMMIT: ${{ steps.stable.outputs.commit }}
-          TAG: ${{ steps.stable.outputs.tag }}
-        run: git push --force origin "$COMMIT:refs/tags/$TAG"
 
       # Main changes many times a day, and signing and notarizing costs runner minutes,
       # so a nightly runs only when main moved since the newest published nightly.
@@ -248,6 +244,7 @@ jobs:
             echo "release=true"
             echo "version=$VERSION"
             echo "tag=pstdio@$VERSION"
+            echo "previous_tag=$PSTDIO_STABLE_TAG"
             echo "commit=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
@@ -274,9 +271,9 @@ jobs:
             fi
             changed=$(git diff --name-only "$previous" "$candidate" -- \
               ':(glob)extensions/harness-*/**' \
-              packages/pstdio-api/src/features/extensions \
-              packages/pstdio-extensions/src/distribution \
-              packages/pstdio-extensions/src/runtime \
+              packages/pst-api/src/features/extensions \
+              packages/pst-extensions/src/distribution \
+              packages/pst-extensions/src/runtime \
               scripts/build \
               packages/e2e/src/packaged/packaged-harness-smoke.ts \
               .github/workflows/release-desktop.yml .github/workflows/release-packages.yml)
@@ -441,6 +438,7 @@ jobs:
       release_channel: ${{ needs.plan.outputs.channel }}
       harness_smoke: ${{ needs.plan.outputs.harness_smoke == 'true' }}
       harness_smoke_baseline: ${{ needs.plan.outputs.harness_smoke_baseline }}
+      stable_tag: ${{ needs.plan.outputs.previous_tag }}
     secrets:
       MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -516,6 +514,18 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - name: Confirm the stable candidate and upgrade baseline still own this attempt
+        if: inputs.channel == 'stable'
+        env:
+          RESERVATION: ${{ needs.plan.outputs.reservation }}
+          PREVIOUS: ${{ needs.plan.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          branch="refs/heads/release/${TAG#pstdio@}"
+          test -n "$RESERVATION"
+          test "$(git ls-remote --exit-code origin "$branch" | cut -f1)" = "$COMMIT"
+          test "$(git ls-remote --exit-code --refs origin "refs/tags/$TAG" | cut -f1)" = "$RESERVATION"
+          test "$(gh release view --json tagName --jq .tagName)" = "$PREVIOUS"
       - *release_artifact_actions
       - &publication_action
         name: Stage the candidate's publication action
@@ -691,65 +701,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run --cwd scripts release:nightlies:prune "${{ needs.plan.outputs.tag }}"
 
-  # Refresh after publication or patch verification so main skips reserved patch versions.
-  # This job only prepares a version PR; it never publishes.
+  # A patch can reserve a version without a main push.
   version_pr:
-    needs: [prepare_patch, publish]
-    if: >-
-      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
-      github.event_name != 'schedule' && inputs.channel != 'nightly' && inputs.channel != 'packages' && inputs.channel != 'verify' &&
-      needs.prepare_patch.result != 'failure' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    needs: prepare_patch
+    if: ${{ !cancelled() && needs.prepare_patch.result == 'success' }}
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "26.7.0"
-
-      - name: Install dependencies
-        run: bun scripts/ci/install-native-dependencies.ts
-
-      - name: Read the current stable version baseline
-        id: baseline
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
-
-      # Changesets action counts ignored changesets, even when versioning has no work.
-      - name: Plan the next version PR
-        id: version_plan
-        env:
-          PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
-        run: |
-          set -euo pipefail
-          bun scripts/release/scoped-changesets.ts status "$RUNNER_TEMP/changeset-status.json"
-          RELEASE_COUNT=$(jq -er '.releases | arrays | length' "$RUNNER_TEMP/changeset-status.json")
-          if [ "$RELEASE_COUNT" -gt 0 ] || ! git diff --quiet; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-          # The action owns versioning; restore the baseline probe before it runs.
-          git reset --hard HEAD
-
-      - name: Create or update the version PR
-        if: steps.version_plan.outputs.changed == 'true'
-        uses: changesets/action@v1
-        with:
-          version: bun run --cwd scripts release:version
-        env:
-          PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: ./.github/workflows/version-packages.yml

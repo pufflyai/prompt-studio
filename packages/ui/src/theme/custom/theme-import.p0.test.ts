@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { contrast } from "pstdio-theme";
+import { contrast } from "pst-theme";
 import { createThemePreferenceFromVsCodeTheme as convert } from "./vscode-theme";
 
 const preference = (theme: Parameters<typeof convert>[0]["theme"]) => convert({ id: "test", mode: "dark", theme });

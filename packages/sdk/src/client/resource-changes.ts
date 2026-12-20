@@ -1,4 +1,4 @@
-import type { ChangeIndicator, ObservedResource } from "pstdio-api-contracts";
+import type { ChangeIndicator, ObservedResource } from "pst-api-contracts";
 import type { ResourceRef } from "../extensions";
 import type { RequestFn } from "./request";
 
