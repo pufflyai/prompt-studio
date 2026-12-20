@@ -13,14 +13,6 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
       ...input,
       overrides: {
         extensionId: "planner",
-        resources: {
-          ...ticketContext(input.storage, input.overrides?.project?.shorthand ?? "T").resources,
-          resolveOpenings: async (refs) =>
-            refs.map((resource) => ({
-              resource,
-              target: { kind: "page", page: { kind: "page", extensionId: "example.reader", id: "inspect" }, resource },
-            })),
-        },
         process: {
           run: async () => ({ exitCode: 0, stdout: "main-sha\n", stderr: "" }),
           runOrThrow: async () => ({ exitCode: 0, stdout: "main-sha\n", stderr: "" }),
@@ -32,6 +24,15 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
         views: { list: async () => ({ views: [], defaultViewId: "default" }) },
         logger: { info: () => {}, warn: () => {}, error: () => {} },
         ...input.overrides,
+        resources: {
+          ...ticketContext(input.storage, input.overrides?.project?.shorthand ?? "T").resources,
+          resolveOpenings: async (refs) =>
+            refs.map((resource) => ({
+              resource,
+              target: { kind: "page", page: { kind: "page", extensionId: "example.reader", id: "inspect" }, resource },
+            })),
+          ...input.overrides?.resources,
+        },
         settings: {
           get: async () => true,
           all: async () => ({

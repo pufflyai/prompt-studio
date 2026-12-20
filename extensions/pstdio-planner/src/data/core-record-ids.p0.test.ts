@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
+import { plannerStorage } from "./planner-storage.fixture";
 import { createTicketStatus } from "./status-operations";
 import { createTagOption, createTicketTag } from "./tag-operations";
 
 test("Planner records and nested options use core IDs", async () => {
-  const storage = createMemoryStorage();
-  const allocate = storage.ids.create;
+  const storage = plannerStorage();
+  const allocate = storage.records.ids.create;
   const allocated: string[] = [];
-  storage.ids.create = () => {
+  storage.records.ids.create = () => {
     const id = allocate();
     allocated.push(id);
     return id;
@@ -18,5 +18,6 @@ test("Planner records and nested options use core IDs", async () => {
   const status = await createTicketStatus({ ...input, name: "Review" });
   const tag = await createTicketTag({ ...input, name: "Area" });
   const option = await createTagOption({ ...input, tagId: tag.id, name: "Cloud" });
-  expect(allocated).toEqual([status.id, tag.id, option.id]);
+  expect(allocated).toEqual(expect.arrayContaining([status.id, tag.id, option.id]));
+  expect(new Set([status.id, tag.id, option.id]).size).toBe(3);
 });

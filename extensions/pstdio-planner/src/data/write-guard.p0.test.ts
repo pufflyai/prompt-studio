@@ -1,28 +1,38 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { projectCollectionItemId } from "@pstdio/sdk/data";
+import { plannerStorage } from "./planner-storage.fixture";
+
 import { withWriteGuard } from "./write-guard";
 
-const context = () => ({ storage: createMemoryStorage(), projectId: crypto.randomUUID(), extensionId: "planner" });
+const context = () => ({ storage: plannerStorage(), projectId: crypto.randomUUID(), extensionId: "planner" });
 
 test("an abandoned stored claim cannot block a new write after restarting", async () => {
   const ctx = context();
-  await ctx.storage.collection("timeline.write-claims").put("plan", {
-    key: "plan",
-    token: "crashed-writer",
-    startedAt: new Date().toISOString(),
+  const { records } = ctx.storage;
+  await records.commit({
+    operationId: records.ids.create(),
+    edits: [
+      {
+        id: projectCollectionItemId(records.projectId, "timeline.write-claims", "plan"),
+        kind: "timeline.write-claims",
+        replace: {
+          value: {
+            key: "plan",
+            token: "crashed-writer",
+            startedAt: new Date().toISOString(),
+          },
+        },
+      },
+    ],
   });
   expect(await withWriteGuard(ctx, "plan", async () => "saved")).toBe("saved");
 });
 
 test("a successful write does not depend on storage being available for lock cleanup", async () => {
   const ctx = context();
-  const collection = ctx.storage.collection.bind(ctx.storage);
-  ctx.storage.collection = ((name: string) => ({
-    ...collection(name),
-    deleteIfValue: async () => {
-      throw new Error("Storage unavailable during cleanup");
-    },
-  })) as typeof ctx.storage.collection;
+  ctx.storage.records.commit = async () => {
+    throw new Error("Storage unavailable during cleanup");
+  };
   expect(await withWriteGuard(ctx, "plan", async () => "saved")).toBe("saved");
   expect(await withWriteGuard(ctx, "plan", async () => "saved again")).toBe("saved again");
 });

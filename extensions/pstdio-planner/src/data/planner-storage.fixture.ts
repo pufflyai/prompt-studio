@@ -1,30 +1,12 @@
 import { afterEach } from "bun:test";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
-import { attemptModel } from "./attempt-model";
-import { boardModel } from "./board-model";
-import { milestoneProgressModel } from "./milestone-progress";
-import { plannerKinds } from "./planner-kinds";
-import { reviewModel } from "./review-query-indexes";
-import { laneModel } from "./ticket-lane-model";
-import { ticketColumnModel, ticketOrderModel } from "./ticket-order-model";
-import { suggestionModel } from "./ticket-suggestions";
+import { plannerRecords } from "./planner-records.fixture";
+import { seedTicketIdentity } from "./ticket-context.fixture";
+import { ticketValue } from "./ticket-records";
+import type { Ticket } from "./types";
 
-const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
-export const plannerStorage = (options: Omit<Parameters<typeof createMemoryRecords>[0], "kinds"> = {}) => {
-  const fixture = createMemoryRecords({
-    readModels: [
-      suggestionModel,
-      attemptModel,
-      milestoneProgressModel,
-      laneModel,
-      boardModel,
-      ticketOrderModel,
-      ticketColumnModel,
-      reviewModel,
-    ],
-    ...options,
-    kinds: plannerKinds,
-  });
+const fixtures = new Set<ReturnType<typeof plannerRecords>>();
+export const plannerStorage = (options: Parameters<typeof plannerRecords>[0] = {}) => {
+  const fixture = plannerRecords(options);
   fixtures.add(fixture);
   return fixture.storage;
 };
@@ -32,3 +14,19 @@ afterEach(async () => {
   for (const fixture of fixtures) await fixture.close();
   fixtures.clear();
 });
+
+// Bulk fixtures enter at the current storage version and keep core numbers separate.
+export const createTicketRecordStorage = async (tickets: Ticket[]) => {
+  const storage = plannerStorage();
+  const { records } = storage;
+  await records.migrate(5, async () => {});
+  for (let offset = 0; offset < tickets.length; offset += 100) {
+    const edits = tickets.slice(offset, offset + 100).map((ticket) => {
+      seedTicketIdentity(storage, ticket);
+      return { kind: "ticket", id: ticket.id, replace: ticketValue(ticket) };
+    });
+    const result = await records.commit({ operationId: records.ids.create(), edits });
+    if (result.state === "refused") throw new Error("Could not seed ticket records");
+  }
+  return storage;
+};

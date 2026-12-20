@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../../extension";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { refinementPolicyCommand } from "./refinement-policy";
 
 describe("ticket refinement policy", () => {
@@ -12,7 +13,7 @@ describe("ticket refinement policy", () => {
       ]),
     );
     const ctx = makeCommandContext({
-      storage: createMemoryStorage(),
+      storage: plannerStorage(),
       params: {},
       overrides: { settings: { all: async () => settings } },
     });
@@ -21,7 +22,7 @@ describe("ticket refinement policy", () => {
 
   test("lets a project turn off canvas designs", async () => {
     const ctx = makeCommandContext({
-      storage: createMemoryStorage(),
+      storage: plannerStorage(),
       params: {},
       overrides: { settings: { all: async () => ({ "refinement.updateCanvasDesign": false }) } },
     });

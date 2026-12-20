@@ -29,7 +29,7 @@ import { plannerKinds } from "./src/data/planner-kinds";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
 import { reviewModel } from "./src/data/review-query-indexes";
 import { laneModel } from "./src/data/ticket-lane-model";
-import { ticketColumnModel, ticketOrderModel } from "./src/data/ticket-order-model";
+import { navigationModel, ticketColumnModel, ticketOrderModel } from "./src/data/ticket-order-model";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
 import { suggestionModel } from "./src/data/ticket-suggestions";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
@@ -63,6 +63,7 @@ export default defineExtension({
       boardModel,
       ticketOrderModel,
       ticketColumnModel,
+      navigationModel,
       reviewModel,
     ],
   },

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { ticketMarkdownPath } from "../data/draft-storage";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -9,7 +10,7 @@ import { saveTicketCommand } from "./save-ticket";
 import { updateTicketCommand } from "./update-ticket";
 
 const setup = (mode: "update" | "save") => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const projectFiles = createMemoryRepoFiles();
   const create = (title: string, dependsOn: string[] = []) =>
     createTicketCommand.run(...makeCommandArgs({ storage, params: { title, dependsOn } }));

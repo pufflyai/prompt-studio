@@ -2,7 +2,7 @@ import type { JsonObject, RecordModelCursor } from "@pstdio/sdk/extensions";
 import { migratePlannerStorage } from "./migrate-storage";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderModel } from "./ticket-order-model";
+import { navigationModel } from "./ticket-order-model";
 import { numberedSummaries } from "./ticket-query-summary";
 import type { Ticket } from "./types";
 
@@ -39,11 +39,22 @@ export const queryTicketNavigationPage = async (
     args.ids = ids;
   }
   const models = ctx.storage.records.readModels;
-  const prepared = await models.prepare({ bundle: ticketOrderModel.id });
+  const prepared = await models.prepare({ bundle: navigationModel.id });
   try {
-    const { selection } = await models.select({ binding: prepared.binding, plan: section, args });
-    const page = await models.project({ selection, limit: 100, after: cursor as RecordModelCursor | undefined });
-    return { tickets: await numberedSummaries(ctx, page.rows), nextCursor: page.after ?? undefined };
+    const { selection, at } = await models.select({ binding: prepared.binding, plan: section, args });
+    const tickets = [];
+    let nextCursor = cursor;
+    do {
+      const page = await models.project({
+        selection,
+        limit: 100 - tickets.length,
+        after: nextCursor as RecordModelCursor | undefined,
+      });
+      tickets.push(...(await numberedSummaries(ctx, page.rows)));
+      nextCursor = page.after;
+    } while (nextCursor && tickets.length < 100);
+    await models.validate({ at });
+    return { tickets, nextCursor };
   } finally {
     await prepared.close();
   }

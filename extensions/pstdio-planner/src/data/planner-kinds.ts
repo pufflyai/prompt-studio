@@ -11,6 +11,7 @@ export const plannerKinds = {
   "workspace-status-values": {},
   "planner-review-requests": { text: ["/value/instructions"] },
   "planner-review-request-outcomes": {},
+  "timeline.write-claims": {},
   "timeline.placements": { indexes: [{ equality: ["/value/deadlineId"] }] },
   "ticket-cleanup": { indexes: [{ equality: ["/reference"] }] },
   templates: {},

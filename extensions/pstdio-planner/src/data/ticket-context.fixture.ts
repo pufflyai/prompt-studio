@@ -1,11 +1,10 @@
 import type { ExtensionStorageApi, ResourceIdentity } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { ticketsCollection as collection, putTicket as put } from "./collections";
-import { plannerStorage } from "./planner-storage.fixture";
 import { ticketAnchors } from "./ticket-anchors.fixture";
 import { withTicketIdentities } from "./ticket-identity";
 import { ticketOrderPage } from "./ticket-order-model";
-import { ticketRecords, ticketValue } from "./ticket-records";
+import { ticketRecords } from "./ticket-records";
 import type { Ticket } from "./types";
 
 const seeded = new WeakMap<ExtensionStorageApi, Map<string, ResourceIdentity>>();
@@ -124,20 +123,4 @@ export const ticketsCollection = (storage: ExtensionStorageApi) => {
       return true;
     },
   };
-};
-
-// Bulk fixtures enter at the current storage version and keep core numbers separate.
-export const createTicketRecordStorage = async (tickets: Ticket[]) => {
-  const storage = plannerStorage();
-  const { records } = storage;
-  await records.migrate(5, async () => {});
-  for (let offset = 0; offset < tickets.length; offset += 100) {
-    const edits = tickets.slice(offset, offset + 100).map((ticket) => {
-      seedTicketIdentity(storage, ticket);
-      return { kind: "ticket", id: ticket.id, replace: ticketValue(ticket) };
-    });
-    const result = await records.commit({ operationId: records.ids.create(), edits });
-    if (result.state === "refused") throw new Error("Could not seed ticket records");
-  }
-  return storage;
 };

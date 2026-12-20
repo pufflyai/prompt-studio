@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { observeStorageReads } from "../data/storage-reads.fixture";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -8,7 +9,7 @@ import { resolveTicketResourcesCommand } from "./resolve-ticket-resources";
 import { createTicketFileCommand, renameTicketFileCommand } from "./ticket-files";
 
 test("resolves a saved document identity to its current name, body parent, and ticket ancestry", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
   const ticket = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }),
@@ -55,7 +56,7 @@ test("resolves a saved document identity to its current name, body parent, and t
 });
 
 test("does not resolve a missing document as the ticket body", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
   expect(
     await resolveTicketResourcesCommand.run(
@@ -73,7 +74,7 @@ test("does not resolve a missing document as the ticket body", async () => {
 });
 
 test("batch resolution reads a shared ancestor once and stops at cycles", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
   const child = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }),
@@ -100,7 +101,7 @@ test("batch resolution reads a shared ancestor once and stops at cycles", async 
 });
 
 test("batch resolution reads a missing ancestor once across different branch depths", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   for (const [id, parentId] of [
     ["a", "missing"],
     ["b", "c"],

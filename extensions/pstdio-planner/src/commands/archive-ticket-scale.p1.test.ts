@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createTicketRecordStorage, seedTicketIdentity } from "../data/ticket-context.fixture";
+import { createTicketRecordStorage } from "../data/planner-storage.fixture";
+import { seedTicketIdentity } from "../data/ticket-context.fixture";
 import { ticketRecords } from "../data/ticket-records";
 import type { Ticket } from "../data/types";
 import { queuedRun } from "./archive-context.fixture";

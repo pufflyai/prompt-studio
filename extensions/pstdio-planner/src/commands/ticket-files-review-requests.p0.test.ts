@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { reviewOutcomesCollection, reviewRequestsCollection } from "../data/review-request-storage";
 import type { ReviewRequest } from "../data/review-request-types";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -18,7 +19,7 @@ const request = (id: string, ticketId: string): ReviewRequest => ({
 });
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
   const tree = async (documentId?: string) => {
     const resource = { type: "ticket", id: ticket.id, ...(documentId ? { metadata: { documentId } } : {}) };

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { putTicket } from "../data/ticket-context.fixture";
 import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./adversarial-review";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -13,7 +14,7 @@ const setup = async (
   status = "in_progress",
   content = "Return 0 when a < 1 & b > 2. Keep {{braces}}.",
 ) => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, {
     id: "ticket-1",
     shorthand: "PS-1",
@@ -126,7 +127,7 @@ test("rejects a workspace outside the ticket", async () => {
 const read = (status: string, type = "ticket", purpose: string | null = "adversarial-review", withFollowup = false) =>
   readAdversarialReviewCommand.run(
     ...makeCommandArgs({
-      storage: createMemoryStorage(),
+      storage: plannerStorage(),
       params: { sessionId: "review-session" },
       overrides: {
         sessions: {

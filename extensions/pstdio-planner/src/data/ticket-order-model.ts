@@ -203,6 +203,55 @@ export const ticketColumnModel = {
     },
   },
 } as const satisfies RecordReadModelBundle;
+
+// Navigation needs the number and order indexes across the project. Read the
+// title and other display fields only for the rows the user is opening.
+const projection = (field: RecordModelField) => ({ ...field, role: "projection" as const });
+export const navigationModel = {
+  id: "ticket-navigation",
+  version: 1,
+  models: {
+    tickets: {
+      kinds: ["ticket", "tickets"],
+      fields: {
+        ...ticketColumnModel.models.tickets.fields,
+        parentId: positionFields.parentId,
+        isArchived: positionFields.isArchived,
+        nativeTitle: projection(positionFields.nativeTitle),
+        importedTitle: projection(positionFields.importedTitle),
+        title: projection(positionFields.title),
+        nativeDependencies: projection(positionFields.nativeDependencies),
+        importedDependencies: projection(positionFields.importedDependencies),
+        dependsOn: projection(positionFields.dependsOn),
+        createdAt: projection(positionFields.createdAt),
+        updatedAt: projection(positionFields.updatedAt),
+        nativeTags: projection(positionFields.nativeTags),
+        importedTags: projection(positionFields.importedTags),
+        tags: projection(positionFields.tags),
+      },
+    },
+  },
+  plans: {
+    ...navigationPlans,
+    selected: {
+      ...orderPlan,
+      parameters,
+      where: selected,
+      fields: [
+        "logical",
+        "title",
+        "parentId",
+        "archived",
+        "statusId",
+        "createdAt",
+        "updatedAt",
+        "tags",
+        "dependsOn",
+        "importedId",
+      ],
+    },
+  },
+} as const satisfies RecordReadModelBundle;
 const boundary = { field: "logical", op: "gt", value: { parameter: "after" } } as const;
 const keyPlan = { ...columnPlan, parameters: { after: { type: "string" } }, where: boundary } as const;
 export const ticketOrderModel = {
@@ -218,7 +267,6 @@ export const ticketOrderModel = {
   },
   plans: {
     ...ticketCommandPlans,
-    ...navigationPlans,
 
     allKeys: keyPlan,
     activeKeys: { ...keyPlan, where: { all: [active, boundary] } },
@@ -249,23 +297,6 @@ export const ticketOrderModel = {
       ...tail,
       parameters: { ...moving, before: { type: "string" } },
       where: { all: [active, other, { field: "position", op: "lt", value: { parameter: "before" } }] },
-    },
-    selected: {
-      ...orderPlan,
-      parameters,
-      where: selected,
-      fields: [
-        "logical",
-        "title",
-        "parentId",
-        "archived",
-        "statusId",
-        "createdAt",
-        "updatedAt",
-        "tags",
-        "dependsOn",
-        "importedId",
-      ],
     },
     activeIds: { ...orderPlan, parameters, where: { all: [selected, { field: "archived", op: "ne", value: true }] } },
     archivedIds: { ...orderPlan, parameters, where: { all: [selected, { field: "archived", op: "eq", value: true }] } },
@@ -306,15 +337,14 @@ export const ticketOrderModel = {
 
 export const ticketOrderPage = async (
   storage: ExtensionStorageApi,
-  plan: keyof typeof ticketOrderModel.plans | keyof typeof ticketColumnModel.plans,
+  plan: keyof typeof ticketOrderModel.plans | keyof typeof ticketColumnModel.plans | "selected",
   offset = 0,
   limit = 100,
   args?: Record<string, string | string[]>,
 ) => {
   const models = storage.records.readModels;
-  const prepared = await models.prepare({
-    bundle: Object.hasOwn(ticketColumnModel.plans, plan) ? ticketColumnModel.id : ticketOrderModel.id,
-  });
+  const source = Object.hasOwn(ticketColumnModel.plans, plan) ? ticketColumnModel : ticketOrderModel;
+  const prepared = await models.prepare({ bundle: plan === "selected" ? navigationModel.id : source.id });
   try {
     const { selection } = await models.select({ binding: prepared.binding, plan, args });
     return await models.project({ selection, offset, limit });

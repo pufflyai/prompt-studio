@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "./planner-storage.fixture";
+
 import { findTicket, resolveStatusId, resolveTagId, resolveTagOptionIds, resolveTicketId } from "./resolve";
 import { reviewRequestsCollection } from "./review-request-storage";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
@@ -8,7 +9,7 @@ import { ticketContext, ticketsCollection } from "./ticket-context.fixture";
 
 describe("resolveStatusId", () => {
   test("resolves by id and by case-insensitive name", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
 
     expect(await resolveStatusId(storage, "ready")).toBe("ready");
@@ -16,7 +17,7 @@ describe("resolveStatusId", () => {
   });
 
   test("throws a clear error for an unknown status", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
 
     await expect(resolveStatusId(storage, "nope")).rejects.toThrow(/Unknown status "nope"/);
@@ -25,7 +26,7 @@ describe("resolveStatusId", () => {
 
 describe("resolveTagId", () => {
   test("resolves a tag definition by name", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultTags(storage);
 
     expect(await resolveTagId(storage, "Priority")).toBe("default-priority");
@@ -34,14 +35,14 @@ describe("resolveTagId", () => {
 
 describe("resolveTagOptionIds", () => {
   test("maps option names to ids across tags", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultTags(storage);
 
     expect(await resolveTagOptionIds(storage, ["High", "Bug"])).toEqual(["default-priority-high", "default-type-bug"]);
   });
 
   test("throws for an unknown option", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultTags(storage);
 
     await expect(resolveTagOptionIds(storage, ["ghost"])).rejects.toThrow(/Unknown tag option "ghost"/);
@@ -50,7 +51,7 @@ describe("resolveTagOptionIds", () => {
 
 describe("resolveTicketId", () => {
   test("resolves by shorthand and id", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await ticketsCollection(storage).put("t1", {
       id: "t1",
       shorthand: "T-1",
@@ -70,7 +71,7 @@ describe("resolveTicketId", () => {
 
 describe("findTicket", () => {
   test("reads a ticket ID directly without scanning other tickets", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await ticketsCollection(storage).put("ticket-1", {
       id: "ticket-1",
       shorthand: "PS-1",
@@ -102,7 +103,7 @@ describe("findTicket", () => {
   });
 
   test("resolves a shorthand that was stored with surrounding whitespace", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const tickets = ticketsCollection(storage);
     await tickets.createIfAbsent("ticket-1", {
       id: "ticket-1",
