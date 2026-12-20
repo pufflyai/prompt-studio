@@ -1,3 +1,4 @@
+import { deriveTextWriterId } from "pst-sync-contracts";
 import { canonicalOf } from "../engine/state";
 import type { Store } from "../store/store";
 import { type NativeFieldBinding, nativeAuthorityId, nativeEvidenceScope, nativeHash } from "./binding";
@@ -33,8 +34,7 @@ export interface NativeOpenInput {
   signal?: AbortSignal;
 }
 export const nativeWriterId = (family: { body: string; mac: string }, draftUUID: string) =>
-  2 ** 32 +
-  Number(BigInt(`0x${nativeHash(JSON.stringify([family, draftUUID])).slice(0, 14)}`) % BigInt(2 ** 53 - 2 ** 32));
+  deriveTextWriterId(family, draftUUID, nativeHash);
 
 export const assertNativeSigner = (binding: NativeFieldBinding, device: string, signer: NativeSigner) => {
   signer.assertActive();

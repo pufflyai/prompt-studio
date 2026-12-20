@@ -28,5 +28,6 @@ export type {
   StorageLogRead,
 } from "./storage-logs";
 export * from "./team-membership";
+export * from "./text-writer";
 export { formatViewDate, type ViewDateFormat, validateViewDateFormat } from "./view-date";
 export * from "./wire";

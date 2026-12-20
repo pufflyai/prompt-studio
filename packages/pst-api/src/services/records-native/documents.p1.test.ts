@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { defineTextSource } from "@pstdio/sdk/extensions";
+import { createTextEditingClient, defineTextSource, type GuestHost } from "@pstdio/sdk/extensions";
 import { nativeDocumentJoinedSchema, nativeDocumentSnapshotSchema } from "pst-api-contracts";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import { createSqliteProjectsAppService } from "pst-db/sqlite";
 import { createTextReplica } from "pst-sync/text";
+import { nativeWriterId } from "pstdio-records";
 import { createAppRecordsBindings } from "../../app-records-bindings";
 import { recordRuntimeFixture } from "../../features/extensions/project-runtime-record-models.fixture";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
@@ -13,6 +15,7 @@ import { resolveNativeTextAccess } from "../native-documents/source-access";
 import { createProjectWork } from "../project-work";
 import { createTextEditingService } from "../text-editing/service";
 import { createRecordsNativeDocuments } from "./documents";
+import { nativeFrame } from "./engine.fixture";
 import { createNativeFieldSessions } from "./field-sessions";
 import { issuerFixture } from "./issuer.fixture";
 
@@ -128,13 +131,53 @@ test("the native HTTP room saves to a declared SQLite field and rechecks access 
     });
     expect(recovered.snapshot.recordEditor).toEqual(saved.recordEditor);
     expect((await records.get("one"))?.value.body).toBe("peer abc!");
+    const parent = snapshot.recordEditor!;
+    expect(parent.exposure).toBeDefined();
+    const draftId = crypto.randomUUID();
+    const draftWriter = nativeWriterId(parent.family, draftId);
+    const draft = {
+      operation: "open" as const,
+      input: { grant },
+      memberId: draftId,
+      generation: snapshot.generation,
+      sourceIdentity: opened.sourceIdentity,
+      recordResume: parent.resume,
+      sourceState: saved.state,
+      recordDraft: { exposure: parent.exposure, pendingBatches: 1 },
+      pendingUpdate: nativeFrame(saved.state, draftWriter, (value) => value.insert(5, "draft ")),
+    };
+    await text.request(connection, { operation: "register", memberId: draftId });
+    await expect(
+      text.request(connection, {
+        ...draft,
+        recordDraft: { ...draft.recordDraft, exposure: { ...parent.exposure, body: "replaced" } },
+      }),
+    ).rejects.toMatchObject({ code: "missing_history" });
+    await expect(text.request(connection, { ...draft, sourceState: snapshot.state })).rejects.toThrow();
+    const child = await text.request(connection, draft);
+    expect(child.snapshot.recordEditor?.writerId).toBe(draftWriter);
+    expect((await records.get("one"))?.value.body).toBe("peer draft abc!");
+    await text.request(connection, { operation: "close", handle: child.handle });
+    const client = createTextEditingClient({
+      onEvent: () => () => {},
+      call: (_name: string, request: TextEditingRequest) => text.request(connection, request),
+    } as GuestHost);
+    const session = await client.open({ grant });
+    session.transact((value) => value.insert(0, "A"));
+    const tentative = session.createDraft();
+    tentative.text.insert(0, "B");
+    session.transact((value) => value.insert(value.length, "C"));
+    await tentative.commit();
+    await session.flush();
+    expect(session.getSnapshot().text.toString()).toBe("BApeer draft abc!C");
+    await session.close();
     await text.disconnect(connection);
     peer.dispose();
     editable = false;
     replica.text.insert(4, "?");
     const pending = replica.capture();
     expect((await save(pending.update!)).status).toBe(403);
-    expect((await records.get("one"))?.value.body).toBe("peer abc!");
+    expect((await records.get("one"))?.value.body).toBe("BApeer draft abc!C");
     projectWork.freeze("p");
     await expect(documents.snapshot(address)).rejects.toThrow();
     await documents.withdrawProject("p");

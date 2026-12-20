@@ -13,6 +13,7 @@ import type { RecordsOwner } from "../records/types";
 import type { NativeIssuerBackendInput } from "./backend";
 import { editorProof, readEditorProof } from "./editor-proof";
 import { NativeIssuerSecrets } from "./issuer-secrets";
+import { type FieldDraft, registerFieldDraft } from "./register-draft";
 import type { NativeSignerLease } from "./types";
 
 type Manager = Pick<ReturnType<typeof createAppRecordsServices>, "nativeEngine" | "records">;
@@ -23,6 +24,7 @@ interface Request {
   admission: NativeSourceAdmission;
   context?: NativeContext;
   resume?: string;
+  draft?: FieldDraft;
 }
 
 const start = async (
@@ -65,6 +67,7 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
     admission: NativeSourceAdmission,
     context?: NativeContext,
     resume?: string,
+    draft?: FieldDraft,
   ) => {
     if (context && nativeBindingKey(context.binding) !== nativeBindingKey(field))
       throw new Error("Cannot resume a different native field");
@@ -80,11 +83,12 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
       : await issuers.prepareAbsent(scope, admission.signal);
     try {
       const proof = resume === undefined ? undefined : readEditorProof(signer, field, resume);
-      const initial = await start(engine, field, signer, admission, proof?.context ?? context);
+      const child = draft && proof && (await registerFieldDraft(engine, signer, admission, proof, draft));
+      const initial = await start(engine, field, signer, admission, child ?? proof?.context ?? context);
       if (!issuer) await issuers.markPublished(signer);
       admission.signal.throwIfAborted();
       admission.assertCurrent();
-      return { initial, engine, signer, next: proof?.next ?? 1 };
+      return { initial, engine, signer, next: child ? 1 : (proof?.next ?? 1) };
     } catch (error) {
       signer.release();
       throw error;
@@ -93,6 +97,8 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
   return {
     async open(request: Request) {
       const { id, path, resume } = request;
+      const draft = request.draft && structuredClone(request.draft);
+      if (draft && !resume) throw new Error("Cannot register a draft without its parent");
       const context = request.context && structuredClone(request.context);
       const grant = request.admission;
       const upstream = request.owner.signal ? AbortSignal.any([request.owner.signal, grant.signal]) : grant.signal;
@@ -118,7 +124,7 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
         const { initial, engine, signer, next } = await manager.records.withProjectAdmission(
           projectId,
           `native-field:${field.lifetime}`,
-          () => prepare(owner, field, admission, context, resume),
+          () => prepare(owner, field, admission, context, resume, draft),
         );
         operation.ready(signer.release);
         const lineageId = initial.context.lineageId;

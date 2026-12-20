@@ -20,7 +20,12 @@ export const openRecordEditor = async (fields: Fields, request: Omit<Parameters<
       sourceSeedId: seedId,
       generation: seedId,
       revision: sequence - 1,
-      recordEditor: { writerId: context.writer.clientID, resume: session.proof(sequence) },
+      recordEditor: {
+        writerId: context.writer.clientID,
+        resume: session.proof(sequence),
+        family: context.family,
+        exposure: value.exposureBasis,
+      },
     };
   };
   return {

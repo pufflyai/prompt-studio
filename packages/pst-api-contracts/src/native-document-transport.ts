@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { nativeDocumentTargetSchema, nativeFileContentSchema, textSourceTargetSchema } from "./native-document-schemas";
 
+export const editorSignatureSchema = z.strictObject({
+  body: z.string().min(1),
+  mac: z.string().regex(/^[0-9a-f]{64}$/),
+});
 const recovery = {
   recordResume: z.string().min(1).optional(),
   generation: z.string().min(1).optional(),
@@ -14,7 +18,14 @@ export const nativeDocumentOpenSchema = z
   });
 export const nativeDocumentFrameSchema = z.strictObject({ roomId: z.uuid(), update: z.base64() });
 export const nativeDocumentSnapshotSchema = z.object({
-  recordEditor: z.strictObject({ writerId: z.int().min(2 ** 32), resume: z.string().min(1) }).optional(),
+  recordEditor: z
+    .strictObject({
+      writerId: z.int().min(2 ** 32),
+      resume: z.string().min(1),
+      family: editorSignatureSchema,
+      exposure: editorSignatureSchema,
+    })
+    .optional(),
   revision: z.number().int().nonnegative().optional(),
   state: z.base64(),
   seedId: z.string(),

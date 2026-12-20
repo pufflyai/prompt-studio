@@ -1,7 +1,8 @@
+import type { RecordEditor } from "pst-sync-contracts";
 import * as Y from "yjs";
 
 export interface TextReplicaSnapshot {
-  recordEditor?: { writerId: number; resume: string };
+  recordEditor?: RecordEditor;
   state: Uint8Array;
   seedId: string;
   sourceSeedId: string;
@@ -12,15 +13,32 @@ export interface TextReplicaSnapshot {
 export const createTextReplica = (initial: TextReplicaSnapshot) => {
   const writer = initial.recordEditor?.writerId;
   let resume = initial.recordEditor?.resume;
-  let batch: { count: number; update: Uint8Array } | undefined;
-  if (initial.recordEditor && (!writer || !Number.isSafeInteger(writer) || writer < 2 ** 32 || !resume))
+  const family = initial.recordEditor?.family;
+  let exposure = initial.recordEditor?.exposure;
+  const batches: { count: number; update: Uint8Array }[] = [];
+  let sealed = 0;
+  if (
+    initial.recordEditor &&
+    (!writer || !Number.isSafeInteger(writer) || writer < 2 ** 32 || !resume || !family || !exposure)
+  )
     throw new Error("Invalid Records text writer");
   const document = new Y.Doc({ gc: false });
   const received = new Y.Doc({ gc: false });
   const hostOrigin = Symbol("native-document-host");
   const frames: Uint8Array[] = [];
   const listeners = new Set<() => void>();
+  const seal = () => {
+    if (sealed === frames.length) return;
+    batches.push({ count: frames.length - sealed, update: Y.mergeUpdates(frames.slice(sealed)) });
+    sealed = frames.length;
+  };
+  let advanced = false;
+  if (family)
+    received.on("update", () => {
+      advanced = true;
+    });
   const receiveState = (state: Uint8Array) => {
+    advanced = false;
     Y.applyUpdate(received, state);
     if (writer !== undefined && [...received.share.keys()].some((key) => key !== "t"))
       throw new Error("Unexpected Records text root");
@@ -40,6 +58,9 @@ export const createTextReplica = (initial: TextReplicaSnapshot) => {
       snapshot.recordEditor?.writerId !== writer ||
       (writer !== undefined &&
         (!snapshot.recordEditor?.resume ||
+          !snapshot.recordEditor.exposure ||
+          snapshot.recordEditor.family.body !== family?.body ||
+          snapshot.recordEditor.family.mac !== family?.mac ||
           snapshot.seedId !== initial.seedId ||
           snapshot.sourceSeedId !== initial.seedId))
     )
@@ -48,6 +69,7 @@ export const createTextReplica = (initial: TextReplicaSnapshot) => {
     const source = sameHistory ? snapshot.state : snapshot.sourceState;
     if (source && (sameHistory || snapshot.sourceSeedId === initial.seedId)) {
       receiveState(source);
+      if (advanced && snapshot.recordEditor) exposure = snapshot.recordEditor.exposure;
     }
     return sameHistory;
   };
@@ -59,21 +81,30 @@ export const createTextReplica = (initial: TextReplicaSnapshot) => {
     receive,
     receivedState: () => Y.encodeStateAsUpdate(received),
     pending: () => frames.length > 0,
+    draftBasis() {
+      if (!family || !resume || !exposure) return;
+      // Preserve the exact parent sequence even if more text arrives before submission.
+      seal();
+      return { family, resume, recordDraft: { exposure, pendingBatches: batches.length } };
+    },
     capture() {
       // A retry must identify exactly the same bytes even if typing continued after a lost reply.
-      if (batch) return batch;
+
       if (!frames.length) return { count: 0, update: undefined };
-      const captured = { count: frames.length, update: Y.mergeUpdates(frames) };
-      if (writer !== undefined) batch = captured;
-      return captured;
+      if (writer === undefined) return { count: frames.length, update: Y.mergeUpdates(frames) };
+      if (!batches.length) seal();
+      return batches[0]!;
     },
     acknowledge(count: number, snapshot: TextReplicaSnapshot) {
-      if (writer !== undefined && count && (count !== batch?.count || resume === snapshot.recordEditor?.resume))
+      if (writer !== undefined && count && (count !== batches[0]?.count || resume === snapshot.recordEditor?.resume))
         throw new Error("Missing Records text acknowledgement");
       const sameHistory = receive(snapshot);
       if (count) {
         frames.splice(0, count);
-        batch = undefined;
+        if (writer !== undefined) {
+          batches.shift();
+          sealed -= count;
+        }
         resume = snapshot.recordEditor?.resume;
       }
       return sameHistory;

@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import * as Y from "yjs";
 import { createTextReplica } from "./text-replica";
 
+const family = { body: "family", mac: "sig" };
+const exposure = { body: "view", mac: "sig" };
 const snapshot = (document: Y.Doc, seedId = "first") => ({
   state: Y.encodeStateAsUpdate(document),
   seedId,
@@ -97,7 +99,7 @@ test("an old-root acknowledgement advances the source baseline needed by a later
 test("Records keeps the admitted writer and exact in-flight frame until the matching acknowledgement", () => {
   const host = new Y.Doc({ gc: false });
   host.getText("t").insert(0, "body");
-  const recordEditor = { writerId: 2 ** 46 + 17, resume: "first" };
+  const recordEditor = { family, exposure, writerId: 2 ** 46 + 17, resume: "first" };
   const joined = { ...snapshot(host), recordEditor };
   const replica = createTextReplica(joined);
   try {
@@ -127,11 +129,49 @@ test("Records keeps the admitted writer and exact in-flight frame until the matc
 
 test("Records refuses a legacy graph or a writer outside its reserved range", () => {
   const host = new Y.Doc();
-  const recordEditor = { writerId: 23, resume: "first" };
+  const recordEditor = { family, exposure, writerId: 23, resume: "first" };
   expect(() => createTextReplica({ ...snapshot(host), recordEditor })).toThrow();
   host.getText("content").insert(0, "legacy");
   expect(() =>
     createTextReplica({ ...snapshot(host), recordEditor: { ...recordEditor, writerId: 2 ** 44 } }),
   ).toThrow();
   host.destroy();
+});
+
+test("Records freezes draft parents separately from later typing and ignores older peer views", () => {
+  const host = new Y.Doc({ gc: false });
+  const recordEditor = { family, exposure, writerId: 2 ** 44, resume: "original" };
+  const initial = { ...snapshot(host), recordEditor };
+  const replica = createTextReplica(initial);
+  try {
+    expect(replica.draftBasis()?.recordDraft).toEqual({ exposure, pendingBatches: 0 });
+    replica.text.insert(0, "A");
+    const a = replica.capture();
+    replica.text.insert(1, "B");
+    const basis = replica.draftBasis();
+    replica.text.insert(2, "C");
+    Y.applyUpdate(host, a.update!);
+    host.getText("t").insert(0, "peer");
+    const latest = { ...exposure, body: "peer" };
+    replica.acknowledge(a.count, {
+      ...snapshot(host),
+      recordEditor: { ...recordEditor, resume: "next", exposure: latest },
+    });
+    replica.receive(initial);
+    expect(basis).toEqual({ family, resume: "original", recordDraft: { exposure, pendingBatches: 2 } });
+    expect(replica.capture().count).toBe(1);
+    Y.applyUpdate(host, replica.capture().update!);
+    expect(host.getText("t").toString()).toBe("peerAB");
+    expect(replica.draftBasis()).toEqual({
+      family,
+      resume: "next",
+      recordDraft: { exposure: latest, pendingBatches: 2 },
+    });
+    expect(() =>
+      replica.receive({ ...initial, recordEditor: { ...recordEditor, family: { ...family, body: "other" } } }),
+    ).toThrow();
+  } finally {
+    replica.dispose();
+    host.destroy();
+  }
 });

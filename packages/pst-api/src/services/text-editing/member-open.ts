@@ -106,6 +106,7 @@ const reopen = async (
     },
     generation: request.generation,
     recordResume: request.recordResume,
+    recordDraft: request.recordDraft && { ...request.recordDraft, draftUUID: request.memberId },
     sourceState: request.sourceState ? Buffer.from(request.sourceState, "base64") : undefined,
     pendingUpdate: request.pendingUpdate ? Buffer.from(request.pendingUpdate, "base64") : undefined,
   });
@@ -137,6 +138,11 @@ export const openTextMember = (
     requireCurrentMember(connection, member);
     await validateTextPresentation(deps, connection);
     requireCurrentMember(connection, member);
+    if (
+      request.recordDraft &&
+      (!deps.documents.recordFields || !request.recordResume || !request.sourceState || !request.pendingUpdate)
+    )
+      throw textFailure("missing_history", "A Records draft needs its original editor and text");
     const grant = await memberGrant(deps, connection, member, request);
     if (request.sourceIdentity && request.sourceIdentity !== textSourceIdentity(connection, grant))
       throw textFailure("source_retired", "This source lifetime has changed since the session opened");
@@ -163,6 +169,7 @@ export const openTextMember = (
           grant.token,
           request.generation,
           request.recordResume,
+          request.recordDraft,
           request.sourceState,
           request.pendingUpdate,
         ]),

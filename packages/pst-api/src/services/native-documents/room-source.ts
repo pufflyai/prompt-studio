@@ -1,6 +1,7 @@
 import type { NativeTextTarget } from "pst-api-contracts";
 import { NativeDocumentRoomError } from "pst-api-contracts";
 import { NativeSourceRecoveryError, type StorageOwner } from "pst-sync";
+import type { RecordDraft } from "pst-sync-contracts";
 import type { LegacyStorage } from "../../features/legacy-storage";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError } from "./file-source";
 import { validateReplaySource } from "./replay-source";
@@ -15,6 +16,7 @@ export type NativeRoomOpenInput = NativeTextTarget & {
   signal?: AbortSignal;
   sourceState?: Uint8Array;
   recordResume?: string;
+  recordDraft?: RecordDraft & { draftUUID: string };
   generation?: string;
   pendingUpdate?: Uint8Array;
   expectedSource?: { owner: StorageOwner; documentKey: string; generation?: string };

@@ -53,6 +53,17 @@ const requireField = (loaded: Awaited<ReturnType<typeof resolveNativeTextAccess>
   };
 };
 
+const validateRecovery = (input: NativeRoomOpenInput, editable: boolean, generation?: string) => {
+  if (!editable && (input.pendingUpdate || input.sourceState)) throw readOnly();
+  if (
+    (input.recordDraft && !input.pendingUpdate) ||
+    (input.pendingUpdate && !input.sourceState) ||
+    (input.sourceState && !input.recordResume) ||
+    ((input.recordResume !== undefined || input.generation !== undefined) && input.generation !== generation)
+  )
+    throw new NativeDocumentRoomError("missing_history", "The original editor proof and lifetime are required");
+};
+
 export const createRecordsNativeDocuments = (deps: Dependencies) => {
   const { projectWork, fields } = deps;
   const rooms = new Map<string, FieldRoom>();
@@ -102,15 +113,17 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       if (input.expectedSource) validateNativeSourceAuthority(loaded, input.expectedSource);
       input.validateLoaded?.(loaded);
       const editable = loaded.content.editable !== false && input.access !== "read";
-      if (!editable && (input.pendingUpdate || input.sourceState)) throw readOnly();
-      if (
-        (input.pendingUpdate && !input.sourceState) ||
-        (input.sourceState && !input.recordResume) ||
-        ((input.recordResume !== undefined || input.generation !== undefined) && input.generation !== loaded.generation)
-      )
-        throw new NativeDocumentRoomError("missing_history", "The original editor proof and lifetime are required");
+      validateRecovery(input, editable, loaded.generation);
       const field = requireField(loaded);
-      editor = await openRecordEditor(fields, { ...field, admission, resume: input.recordResume });
+      editor = await openRecordEditor(fields, {
+        ...field,
+        admission,
+        resume: input.recordResume,
+        draft:
+          input.recordDraft && input.sourceState
+            ? { ...input.recordDraft, originalState: Buffer.from(input.sourceState).toString("base64") }
+            : undefined,
+      });
       // Browser history is never imported. The signed lineage and the engine's stored graph prove each dependency.
       const snapshot = input.pendingUpdate ? await editor.submit(input.pendingUpdate) : await editor.snapshot();
       admission.assertCurrent();

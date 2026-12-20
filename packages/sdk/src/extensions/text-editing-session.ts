@@ -181,6 +181,8 @@ export const openTextEditingSession = async (
     sourceIdentity: opened.sourceIdentity,
     generation,
     fences,
+    handle: () => handle,
+    draftBasis: () => replica.draftBasis(),
     sourceState: () => Y.encodeStateAsUpdate(replica.document),
     flush: flushPrefix,
     receive,
