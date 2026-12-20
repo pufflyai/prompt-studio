@@ -23,10 +23,10 @@ export interface ArtifactStorage {
 
 export const artifactRecordKind = "pstdio.artifact-file";
 const kind = artifactRecordKind;
-const fileValue = z.strictObject({
+export const fileValue = z.strictObject({
   node: artifactFileNodeSchema.nullable(),
   bytes: z.strictObject({ $asset: assetReferenceSchema }).nullable(),
-  change: z.uuid(),
+  change: z.union([z.uuid(), z.string().regex(/^legacy:[0-9a-f]{64}$/)]),
 });
 // A sibling write must claim its parent without changing the directory's identity.
 // A replacement directory carries a new ID, even at the same path.

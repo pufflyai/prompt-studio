@@ -1,4 +1,5 @@
 import type { Transaction } from "@electric-sql/pglite";
+import { artifactFileProjectionSchema } from "pst-api-contracts";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import { nativeDocumentId } from "../services/extension-storage/document-kind";
 import { type OrderedFieldMarker, orderedFieldMarkerId } from "../services/extension-storage/ordered-native-metadata";
@@ -15,6 +16,25 @@ const copy = async (files: Files, projectId: string, id: number, sha256: string 
   return files.read(projectId, id, "copy", { sha256, bytes });
 };
 const projection = async (tx: Transaction, files: Files, projectId: string, row: Projection) => {
+  if (row.document_id === null) {
+    const root = JSON.parse(row.root);
+    if (
+      !Array.isArray(root) ||
+      root.length !== 2 ||
+      root[0] !== "artifact" ||
+      typeof root[1] !== "string" ||
+      !/^[0-9a-f]{64}$/.test(root[1]) ||
+      Number(row.completed_revision) !== 0 ||
+      row.baseline_sha256 !== null ||
+      row.baseline_bytes !== null ||
+      row.pending_sha256 !== null ||
+      row.pending_bytes !== null ||
+      (row.path === "") !== (row.state === null)
+    )
+      throw new Error("Unresolved legacy artifact projection");
+    const state = row.state && artifactFileProjectionSchema.parse({ [row.path]: row.state })[row.path];
+    return { type: "artifact" as const, ownerId: row.owner_id, root: root[1], path: row.path, state };
+  }
   const id = Number(row.document_id);
   const revision = Number(row.completed_revision);
   if (
@@ -44,6 +64,7 @@ const projection = async (tx: Transaction, files: Files, projectId: string, row:
     orderedFieldMarkerId(row.path),
   );
   return {
+    type: "text" as const,
     ownerId: row.owner_id,
     copy: root[1],
     revision,

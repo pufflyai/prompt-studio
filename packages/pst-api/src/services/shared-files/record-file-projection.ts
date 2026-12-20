@@ -4,7 +4,7 @@ import type { RecordsOwner } from "../records/types";
 import type { FileProjection } from "./file-state";
 import { fileRecordId, within } from "./file-tree";
 
-const generation = "artifact-node-v1";
+export const artifactProjectionGeneration = "artifact-node-v1";
 export const recordFileProjection = (
   store: ReturnType<typeof createRecordProjectionStore>,
   owner: RecordsOwner,
@@ -15,7 +15,8 @@ export const recordFileProjection = (
   const readNode = async (path: string) => {
     const row = await store.read(address(path), signal);
     if (!row) return;
-    if (row.pending || row.baseline.generation !== generation) throw new Error("Artifact baseline needs recovery");
+    if (row.pending || row.baseline.generation !== artifactProjectionGeneration)
+      throw new Error("Artifact baseline needs recovery");
     const { revision, state: bytes, contentSha256: hash } = row.baseline;
     const node = bytes ? artifactFileNodeSchema.parse(JSON.parse(new TextDecoder().decode(bytes))) : null;
     if ((node && node.path !== path) || (node?.kind === "file") !== Boolean(hash))
@@ -42,7 +43,7 @@ export const recordFileProjection = (
         await store.recordInstalled(
           address(path),
           {
-            generation,
+            generation: artifactProjectionGeneration,
             revision,
             contentSha256: hash,
             state: node ? new TextEncoder().encode(JSON.stringify(node)) : null,

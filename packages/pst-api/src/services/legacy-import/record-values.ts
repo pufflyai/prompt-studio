@@ -25,7 +25,9 @@ import {
 import { publishedExtensionsId } from "../../features/extensions/publication/types";
 import { assignmentId, deviceAutomationsOwnerId, parseAssignment } from "../core-records/automations";
 import { kindName, recordId, requestHash } from "../records/identity";
+import { artifactRecordKind } from "../shared-files/artifact-storage";
 import { activityAddress, activityMapping } from "./activity";
+import { artifactMapping } from "./artifacts";
 import { withAsset } from "./assets";
 import { coreOwnerRecord } from "./core-owner";
 import type { stageLinks } from "./links";
@@ -58,6 +60,7 @@ export const address = (owner: RecordOwner, id: string) => {
   if (owner.extensionId === resourceActivityOwnerId) return activityAddress(id);
   const ext = canonicalExtensionId(owner.extensionId);
   const [scope, project, type, name, key] = parseAddress(id);
+  if (scope === "artifact-file") return { id: recordId(ext, id), kind: kindName(ext, artifactRecordKind) };
   const scoped = scope === "project" && project === owner.projectId;
   let kind = "legacy";
   if (owner.installed) {
@@ -245,6 +248,10 @@ const verifyAssignment = (id: string, record: RecordState, base?: RecordState) =
   if (base) parseAssignment(assignmentId(id), base.val);
 };
 
+const registerArtifact = (store: Store, kind: string) => {
+  if (!store.schema[kind]) store.registerKinds({ [kind]: { indexes: [["id"]] } });
+};
+
 export const importRecord = async (
   owner: RecordOwner,
   row: LegacyRecordRow,
@@ -277,6 +284,10 @@ export const importRecord = async (
   if (owner.extensionId === resourceActivityOwnerId)
     record = coreOwnerRecord(activityMapping(owner.projectId, row.recordId, store), record, base, pending, stamp);
   if (owner.extensionId === deviceAutomationsOwnerId) verifyAssignment(row.recordId, record, base);
+  if (kind.endsWith(`/${artifactRecordKind}`)) {
+    registerArtifact(store, kind);
+    record = coreOwnerRecord(artifactMapping(id, kind, row.recordId), record, base, pending, stamp);
+  }
   const principal = owner.privateReader;
   if (principal)
     record = coreOwnerRecord(

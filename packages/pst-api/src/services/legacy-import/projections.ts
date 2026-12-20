@@ -15,10 +15,12 @@ import {
 } from "../record-storage/projection-checkpoint";
 import { createProjectionFiles } from "../record-storage/projection-files";
 import { recordId, requestHash } from "../records/identity";
+import { createArtifactProjectionImport } from "./artifacts";
 import type { RecordPlan } from "./record-stage";
 
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
-type Row = ReturnType<LegacyRecordSource["projections"]> extends AsyncGenerator<infer R> ? R : never;
+type Row =
+  ReturnType<LegacyRecordSource["projections"]> extends AsyncGenerator<infer R> ? Extract<R, { type: "text" }> : never;
 const physical = z.tuple([z.enum(["workspace-file", "artifact-file"]), z.string().min(1), z.string().min(1)]);
 const binding = (plan: RecordPlan, row: Row, store: Store) => {
   const [, root, path] = physical.parse(JSON.parse(row.copy));
@@ -118,9 +120,18 @@ export const stageProjections = async (target: Target, plan: RecordPlan, store: 
     })();
   const prefix = cursor?.signature === signature ? cursor.copied : 0;
   if (count() !== prefix) throw new Error("Invalid projection checkpoint count");
+  const artifacts = createArtifactProjectionImport(target, plan, store);
+  let markers = 0;
   let copied = 0;
   for await (const row of plan.source.projections(projectId)) {
-    const next = await prepare(plan, row, store, copied >= prefix);
+    const next =
+      row.type === "artifact"
+        ? await artifacts(row, copied >= prefix)
+        : await prepare(plan, row, store, copied >= prefix);
+    if (!next) {
+      markers++;
+      continue;
+    }
     if (copied >= prefix)
       sqlite.transaction(() => {
         if (metadata.get(projectId, next.item_id)) throw new Error("Legacy projection address collision");
@@ -132,7 +143,7 @@ export const stageProjections = async (target: Target, plan: RecordPlan, store: 
     copied++;
   }
   if (copied < prefix || copied !== count()) throw new Error("Legacy projection count mismatch");
-  return copied;
+  return copied + markers;
 };
 
 export const verifyProjectionCount = (legacy: LegacyRecordSource, count: number) => {
