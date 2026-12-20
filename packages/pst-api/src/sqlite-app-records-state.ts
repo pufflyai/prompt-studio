@@ -17,6 +17,7 @@ import { createRecordProjectionStore } from "./services/record-storage/projectio
 import { createCoreModelDeclarations } from "./services/records/core-model-declarations";
 import { readPrivateRecordOwner } from "./services/records/private-owner";
 import { type RecordModelInputPort, recordModelError } from "./services/records/read-model-inputs";
+import { openRollbackJournal } from "./services/records/rollback-journal";
 import { createAppRecordsServices } from "./services/records/service";
 import { segment } from "./services/records/space-file";
 import { createSqliteExtensionFileService } from "./services/sqlite-extension-files";
@@ -66,7 +67,9 @@ export const createSqliteAppRecordsState = (input: {
   const coreDeclarations = createCoreModelDeclarations({
     kindSignature: (owner, expected) => manager.records.kindSignature(owner, expected),
   });
+  const rollback = openRollbackJournal(input.home, input.db, local, input.eventBus);
   const manager = createAppRecordsServices({
+    upgradeJournal: rollback?.journal,
     home: input.home,
     storageRoot: input.storageRoot,
     deviceId: input.deviceId,
@@ -130,7 +133,12 @@ export const createSqliteAppRecordsState = (input: {
     closeJob = completion.promise;
     void (async () => {
       const failures: unknown[] = [];
-      for (const stop of [() => app.close(), recordProjections.close, () => manager.records.close()]) {
+      for (const stop of [
+        () => app.close(),
+        recordProjections.close,
+        () => manager.records.close(),
+        () => rollback?.close(),
+      ]) {
         try {
           await stop();
         } catch (error) {

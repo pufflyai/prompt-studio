@@ -57,7 +57,14 @@ export const planAuthoredSave = (
         seq: ordered.batch.meta.appliedSeq,
       },
     };
-    return { batch: withAdmission(ordered.batch, admitted, ordered.outcomes.get(save.id)), value: state };
+    const outcome = ordered.outcomes.get(save.id);
+    return {
+      batch: {
+        ...withAdmission(ordered.batch, admitted, outcome),
+        localSave: outcome?.status === "synced" ? save : undefined,
+      },
+      value: state,
+    };
   }
   const state: AuthoredState = {
     save,
@@ -75,6 +82,7 @@ export const planAuthoredSave = (
   return {
     batch: {
       ...native.patch(),
+      localSave: save,
       puts: authored.puts,
       ...(replaced ? { pendingReplace: authored.next } : { pendingAdd: [save] }),
       meta: { saveN: meta.saveN + 1 },

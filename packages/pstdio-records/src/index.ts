@@ -48,3 +48,4 @@ export { SqliteIndex } from "./store/sqlite-index";
 export { openStore, Store, type StoreOptions, type StorePlan, type StoreReadView } from "./store/store";
 export { storedReferenceExists } from "./store/stored-reference";
 export * from "./store/types";
+export { createUpgradeJournal } from "./store/upgrade-journal";

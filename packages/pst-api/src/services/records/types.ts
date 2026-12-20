@@ -5,7 +5,7 @@ import type {
   Records,
 } from "pst-api-contracts/extension-kernel";
 import type { createSqliteCoreServices, LocalResourceLinks } from "pst-db/sqlite";
-import type { ChangeEvent, NativeFieldBinding } from "pstdio-records";
+import type { ChangeEvent, NativeFieldBinding, StoreOptions } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
@@ -120,6 +120,7 @@ export type LocalRecordServices = Pick<
 >;
 
 export interface AppRecordsInput {
+  upgradeJournal?: StoreOptions["upgradeJournal"];
   readModels?: Pick<RecordReadModelManagerInput, "declarations" | "inputs">;
   home: string;
   storageRoot: string;
