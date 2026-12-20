@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { type Inbound, maxPending, readInbound } from "./inbound-store";
+import { type Inbound, maxPending, pendingInbound, readInbound } from "./inbound-store";
 
 /**
  * The earlier message in the thread that started the request this message joined. A message sent
@@ -47,3 +47,15 @@ export const ownerOf = async (
   // Two owners would mean two messages started the same request; trust neither.
   return owners.length === 1 ? owners[0]! : { record: null, value: undefined };
 };
+
+/** Let the host compare the request under its steering lock, including when a local turn took over. */
+export async function steering(storage: ExtensionStorageApi, event: Inbound) {
+  const page = await pendingInbound(storage, maxPending, event.conversationId);
+  for (const { fields } of page.records) {
+    if (typeof fields.id !== "string" || fields.id === event.id) continue;
+    const { value } = await readInbound(storage, fields.id);
+    if (value?.status === "submitted" && value.generation === event.generation && value.requestId && !value.joinedId)
+      return { steerIfRequestId: value.requestId };
+  }
+  return {};
+}

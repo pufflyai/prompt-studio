@@ -18,10 +18,10 @@ import {
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
 import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
-import { requestOwner } from "./request-owner";
+import { requestOwner, steering } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, save } from "./store";
+import { type Connection, currentDelivery, save } from "./store";
 import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
@@ -99,13 +99,15 @@ const getAdmission = async (
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   // Supervisor is asked to open with its plan so Channels can post it while the run continues.
   const { text, attachments } = await slackRequest(ctx, event, files, binding.agentTarget ? planOpening : "");
+  const join = await steering(ctx.storage, event);
   if (!(await allow())) return null;
   // Receipt recovery, Slack audience verification and the live binding
   // guard all passed. Dispatch before submission without awaiting any reaction I/O.
   if (!event.files?.length) ctx.startWorking?.(event);
   if (binding.agentTarget)
-    return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
-  const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+    return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments, join);
+  const service = event.teamId.startsWith("@") ? event.teamId.slice(1, event.teamId.indexOf("/")) : "Slack";
+  const prompt = `Message from ${service} user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (binding.sessionId) {
     if (existing && existing.sessionId !== binding.sessionId)
       throw Object.assign(new Error("Session changed."), { code: "target_unavailable" });
@@ -114,7 +116,7 @@ const getAdmission = async (
       .submit({
         key,
         precondition,
-        target: { kind: "existing", sessionId: binding.sessionId, steer: true },
+        target: { kind: "existing", sessionId: binding.sessionId, ...join },
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })
@@ -127,10 +129,10 @@ const getAdmission = async (
       key,
       precondition,
       target: existing
-        ? { kind: "existing", sessionId: existing.sessionId, steer: true }
+        ? { kind: "existing", sessionId: existing.sessionId, ...join }
         : {
             kind: "new",
-            title: `Slack ${event.channelId} · ${event.threadTs}`,
+            title: `${service} ${event.channelId} · ${event.threadTs}`,
             workspaceId: binding.workspaceId,
             harness: binding.harness,
           },
@@ -175,7 +177,7 @@ const advanceInbound = async (
       if (!(await allow())) return null;
       ctx.startWorking?.(event);
     }
-    return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
+    return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport), allow);
   });
   if (!receipt) return;
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
@@ -318,7 +320,7 @@ export const drainInbound = async (
 ) => {
   if (!running.inboundAppId || !ctx.sessions.submissions) return false;
   await removeQueuedFiles(ctx).catch(() => undefined);
-  const items = await pendingInbound(ctx.storage, 100);
+  const items = await pendingInbound(ctx.storage, 100, undefined, undefined, running.teamId);
   await restoreWorking(ctx, items, running, localGateway).catch(() =>
     ctx.logger.warn("Could not restore Slack working status."),
   );
@@ -337,7 +339,12 @@ export const drainInbound = async (
     try {
       const matched = await matchingBinding(ctx, value);
       binding = matched?.binding;
-      if (!matched || running.teamId !== value.teamId || running.inboundAppId !== value.appId) {
+      if (
+        !matched ||
+        !currentDelivery(running, value.connectionGeneration) ||
+        running.teamId !== value.teamId ||
+        running.inboundAppId !== value.appId
+      ) {
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
         continue;
       }

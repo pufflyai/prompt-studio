@@ -311,6 +311,13 @@ async function alertFixture() {
       account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
     },
   });
+  const provider = "pstdio.channel-slack";
+  ctx.extensions = {
+    list: async () =>
+      ({ extensions: [{ extensionId: provider, enabled: true, status: "loaded", instanceUpdatedAt: "now" }] }) as never,
+    install: async () => {},
+  };
+  ctx.commands.discover = async () => [{ extensionId: provider, command: { extensionId: provider } }] as never;
   let revision = "approved";
   let profile = "source:current";
   let enabled = true;
@@ -392,6 +399,16 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, revision: "legacy" } });
   expect(await send()).toMatchObject({ queued: false });
   await writeBinding(storage, source);
+  await writeConnection(storage, (await readConnection(storage)).record, {
+    ...connection.value!,
+    inboundAppId: "A123",
+    threads: false,
+  });
+  expect(await send()).toMatchObject({ queued: false });
+  await writeConnection(storage, (await readConnection(storage)).record, {
+    ...connection.value!,
+    inboundAppId: "A123",
+  });
   await writeBinding(storage, { ...source, channelId: "C456" });
   expect(await send()).toMatchObject({ queued: false });
   await writeDestination(storage, (await readDestination(storage, "default")).record, {
@@ -517,6 +534,12 @@ test("only a confirmed alert from the same Supervisor source links replies to it
     commands: {
       ...ctx.commands,
       execute: (async (command, args) => {
+        if (command.id === "external-policy")
+          return {
+            ok: true,
+            status: "success",
+            value: { ...source.agentTarget, contractVersion: 1, conditionalSteering: true },
+          };
         if (command.id === "external-start") calls.push(args.params);
         return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } };
       }) as typeof ctx.commands.execute,
@@ -843,4 +866,40 @@ test("a Supervisor reservation during a message file read prevents queueing the 
     message: expect.stringContaining("Supervisor"),
   });
   expect((await listDeliveries(storage)).records).toHaveLength(0);
+});
+
+test("losing the gateway before authorization leaves an explicit send queued", async () => {
+  const { storage, admit } = await setup();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const pending = await admit();
+  const connection = (await readConnection(storage)).value!;
+  const controller = new AbortController();
+  const ctx = makeCommandContext({ storage, params: {} });
+  let checks = 0;
+  await outboundWorker(
+    ctx,
+    connection,
+    {
+      post: async () => {
+        throw Error("unexpected write");
+      },
+    },
+    controller.signal,
+    async () => ++checks === 1,
+  );
+  expect(await deliveryJournal(storage).read(pending.id)).toMatchObject({ status: "queued", attempts: 0 });
+});
+
+test("a disabled second provider cannot take the only matching routine alert", async () => {
+  const { storage, commands, automated, input } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const active = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, active);
+  await writeBinding(storage, source);
+  const teamId = "@example.mail/account";
+  await writeConnection(storage, (await readConnection(storage, teamId)).record, { ...active, teamId, threads: true });
+  await writeBinding(storage, { ...source, teamId, channelId: "@example.mail/room" });
+  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: true });
+  expect((await deliveryJournal(storage).read(`alert-${input.occurrenceId}`))?.target.teamId).toBe("T123");
 });

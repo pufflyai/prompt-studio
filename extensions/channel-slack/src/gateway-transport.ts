@@ -125,7 +125,7 @@ export const gatewayRequests = (
       correlationId,
       channelId: target.channelId,
       threadTs: target.threadTs,
-      checkAudience: !target.threadTs && authorize ? true : undefined,
+      checkAudience: (operation.kind === "file" || !target.threadTs) && authorize ? true : undefined,
       botUserId: target.botUserId,
     });
     return new Promise<GatewayResult & { data?: Uint8Array }>((resolve) => {
@@ -205,23 +205,16 @@ export const gatewayRequests = (
     async stream({ target, action, authorize }) {
       return postResult(await send(target, { kind: "stream", action }, authorize));
     },
-    async slackFile({ target, fileId, maxBytes }): Promise<SlackFileResult> {
+    async slackFile({ target, fileId, maxBytes, authorize }): Promise<SlackFileResult> {
       // A busy or closed transport has not asked Slack yet. The worker retries on its next pass.
       if (closed || pending) return { kind: "retry" };
       if (!slackFileId.test(fileId) || (maxBytes !== undefined && !validSize(maxBytes, maxSlackFileBytes)))
         return unavailable;
-      const result = await send(target, { kind: "file", fileId, ...(maxBytes === undefined ? {} : { maxBytes }) });
-      switch (result.kind) {
-        case "file":
-        case "unavailable":
-        case "retry":
-        case "rateLimited":
-          return result;
-        case "authorizationPending":
-          return { kind: "retry" };
-        default:
-          return unavailable;
-      }
+      const result = await send(target, { kind: "file", fileId, maxBytes }, authorize);
+      if (result.kind === "authorizationPending" || result.kind === "retry") return { kind: "retry" };
+      return result.kind === "file" || result.kind === "unavailable" || result.kind === "rateLimited"
+        ? result
+        : unavailable;
     },
   };
 };
@@ -293,7 +286,7 @@ const fileRequest = (value: Record<string, unknown>) => {
 const serveFile = async (
   transport: DeliveryTransport,
   target: SlackTarget,
-  file: ReturnType<typeof fileRequest>,
+  file: ReturnType<typeof fileRequest> & { authorize?: () => Promise<DeliveryAuthorization> },
   emit: (chunk: string) => void,
 ): Promise<GatewayResult> => {
   const result = (await transport.slackFile?.({ target, ...file })) ?? unavailable;
@@ -352,7 +345,7 @@ export const serveGatewayPost = async (
     if (!action) throw new Error("Invalid Slack stream action.");
     request = transport.stream?.({ target, action, ...authorization }) ?? Promise.resolve({ kind: "rejected" });
   } else {
-    request = serveFile(transport, target, fileRequest(value), (data) =>
+    request = serveFile(transport, target, { ...fileRequest(value), ...authorization }, (data) =>
       emit({ version: 1, ...address, kind: "fileChunk", correlationId, data }),
     ).catch(() => unavailable);
   }

@@ -1,35 +1,8 @@
-import {
-  type ControlsQueryResult,
-  type ExtensionContextBase,
-  l10n,
-  type ViewToolbarAction,
-} from "@pstdio/sdk/extensions";
+import { type ControlsQueryResult, type ExtensionContextBase, l10n } from "@pstdio/sdk/extensions";
 import { currentSource } from "./bindings";
-import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
-import { channelInput, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
-
-export const settingsActions = [
-  { id: "edit-connection", icon: "Pencil", label: editConnection.title, command: editConnection.ref },
-  { id: "cancel-connection-edit", label: cancelConnectionEdit.title, command: cancelConnectionEdit.ref },
-  {
-    id: "add-source",
-    icon: "Plus",
-    label: l10n("sources.add", "Add source"),
-    command: saveSource.ref,
-    input: { channel: channelInput, ...sourceInput },
-    submitLabel: "Add source",
-  },
-  {
-    id: "edit-source",
-    label: l10n("sources.edit", "Edit source"),
-    command: saveSource.ref,
-    input: sourceInput,
-    submitLabel: "Save changes",
-  },
-  { id: "remove-source", icon: "Trash2", label: removeSource.title, command: removeSource.ref },
-] satisfies ViewToolbarAction[];
+import { sourceSnapshot } from "./target-options";
 
 type ActionBinding = { id: string; groupId?: string; params: Record<string, unknown> };
 type Translate = (label: ReturnType<typeof l10n>) => string;

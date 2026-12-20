@@ -8,7 +8,7 @@ import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
 import { maxSlackReplyLength, planReplySegments } from "./reply-segments";
-import { readSlackMessage, type SlackMessage } from "./slack-ingress";
+import type { SlackMessage } from "./slack-ingress";
 import {
   type Connection,
   channelIndexes,
@@ -1488,26 +1488,13 @@ test("a broadcast reply continues Supervisor once and respects mentions only", a
   await drain(2);
   finish("completed");
   await drain(4);
-  const event = readSlackMessage(
-    {
-      type: "event_callback",
-      team_id: root.teamId,
-      api_app_id: root.appId,
-      event_id: "Ev456",
-      authorizations: [{ team_id: root.teamId, user_id: root.botUserId, is_bot: true }],
-      event: {
-        type: "message",
-        subtype: "thread_broadcast",
-        channel: root.channelId,
-        user: root.senderId,
-        ts: "1710000004.000001",
-        thread_ts: root.threadTs,
-        text: "What changed?",
-        root: { text: "old update" },
-      },
-    },
-    root,
-  )!;
+  const event: SlackMessage = {
+    ...root,
+    kind: "message",
+    eventId: "Ev456",
+    messageTs: "1710000004.000001",
+    text: "What changed?",
+  };
   await writeBinding(storage, { ...binding, mentionsOnly: true });
   expect(await acceptInbound(storage, event)).toBe("ignored");
   await writeBinding(storage, binding);

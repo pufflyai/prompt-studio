@@ -1,8 +1,9 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { conversationProblem } from "./conversation-problems";
-import type { DeliveryTransport, SlackFileResult } from "./delivery";
+import { readSlackMessage, type SlackMessage } from "channel-slack/src/slack-ingress";
+import { conversationProblem } from "channels/src/conversation-problems";
+import type { DeliveryTransport, SlackFileResult } from "channels/src/delivery";
 import {
   acceptInbound,
   type Binding,
@@ -11,12 +12,11 @@ import {
   readInbound,
   writeBinding,
   writeInbound,
-} from "./inbound-store";
-import { drainInbound } from "./inbound-worker";
-import { slackFilesPrompt } from "./slack-files";
-import { readSlackMessage, type SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes } from "./store";
-import { maxRequestPromptLength } from "./thread-reply";
+} from "channels/src/inbound-store";
+import { drainInbound } from "channels/src/inbound-worker";
+import { slackFilesPrompt } from "channels/src/slack-files";
+import { type Connection, channelIndexes } from "channels/src/store";
+import { maxRequestPromptLength } from "channels/src/thread-reply";
 
 const MB = 1024 * 1024;
 let clock = Date.now();
@@ -285,7 +285,7 @@ test("a thread image reaches the existing session once after a temporary downloa
   expect(f.uploads).toHaveLength(1);
   expect(f.submitted.map(({ target, attachments }) => [target, attachments])).toEqual([
     [expect.objectContaining({ kind: "new" }), undefined],
-    [{ kind: "existing", sessionId: "session-1", steer: true }, [{ file_id: "attachment-1" }]],
+    [{ kind: "existing", sessionId: "session-1" }, [{ file_id: "attachment-1" }]],
   ]);
   expect(f.submitted[1]?.prompt).toContain(
     'see attached\n\nFiles shared with this Slack message:\n- "image-1.png": attached',
@@ -616,4 +616,32 @@ test("a full message with many long file names stays within the Supervisor promp
   expect(request.length).toBeLessThanOrEqual(maxRequestPromptLength);
   expect(request.length).toBeGreaterThan(maxRequestPromptLength - 300);
   expect(prompt).toMatch(/- \d+ more files: not attached, over the limit/);
+});
+
+test("replacing the source during file metadata lookup prevents the download", async () => {
+  const { storage, transport, drain, submitted } = await setup({});
+  const calls: string[] = [];
+  transport.slackFile = async ({ eventId, fileId, maxBytes }) => {
+    calls.push([eventId, fileId, maxBytes].join("/"));
+    await writeBinding(storage, { ...binding, generation: 2 });
+    return { kind: "file", name: "file.txt", size: 1, mimeType: "text/plain" };
+  };
+  await acceptInbound(storage, { ...root, files: [{ id: "F001" }] });
+  for (let i = 0; i < 4; i++) await drain();
+  expect(calls).toEqual([`${root.eventId}/F001/`]);
+  expect(submitted).toHaveLength(0);
+});
+
+test("the same file ID in two messages uses each originating event", async () => {
+  const { storage, transport, drainUntil } = await setup({});
+  const calls: string[] = [];
+  transport.slackFile = async ({ eventId, fileId }) => {
+    calls.push([eventId, fileId].join("/"));
+    return { kind: "unavailable" };
+  };
+  for (const event of [root, { ...root, eventId: "Ev456", messageTs: "1710000002.000001" }]) {
+    await acceptInbound(storage, { ...event, files: [{ id: "F001" }] });
+    await drainUntil("completed", inboundId(event));
+  }
+  expect(calls).toEqual(["Ev123/F001", "Ev456/F001"]);
 });

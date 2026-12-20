@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { createSlackAdapter } from "@chat-adapter/slack";
-import { ErrorCode, type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
+import { type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
 import { Chat, ConsoleLogger } from "chat";
 import {
   type DeliveryAuthorization,
@@ -13,8 +13,8 @@ import {
 } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
 import type { Reaction } from "./gateway-reactions";
-import { reactionMarkers } from "./reaction-markers";
-import { errorCode, fileFailure, postFailure } from "./slack-errors";
+import { migrateMarkers, reactionMarkers } from "./reaction-markers";
+import { credentialRejected, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
@@ -109,6 +109,7 @@ const slackFileReader =
     target,
     fileId,
     maxBytes,
+    authorize,
   }: Parameters<NonNullable<DeliveryTransport["slackFile"]>>[0]): Promise<SlackFileResult> => {
     if (target.teamId !== teamId || !slackFileId.test(fileId)) return { kind: "unavailable" };
     try {
@@ -119,6 +120,8 @@ const slackFileReader =
       const { url, ...metadata } = found;
       if (maxBytes === undefined) return metadata;
       if (metadata.size > Math.min(maxBytes, maxSlackFileBytes)) return { kind: "unavailable" };
+      // files.info runs again for the private URL. Recheck the accepted source after that lookup.
+      if (authorize && (await authorize()) !== true) return { kind: "retry" };
       const data = await downloadFile(url, metadata.size, token, files).catch(() => ({ kind: "retry" as const }));
       if (!data) return { kind: "unavailable" };
       return "kind" in data ? data : { ...metadata, data };
@@ -156,8 +159,7 @@ export const openSlackOutbound = async ({
   }
   const client = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
   const auth = await client.auth.test().catch((error: unknown) => {
-    const code = errorCode(error);
-    throw code === ErrorCode.PlatformError
+    throw credentialRejected(error)
       ? new SlackConnectionError("credential_unavailable", "Slack did not accept the bot token.")
       : new SlackConnectionError("offline", "Could not reach Slack.");
   });
@@ -179,6 +181,7 @@ export const openSlackOutbound = async ({
     logger: new ConsoleLogger("silent"),
     webClientOptions,
   });
+  await migrateMarkers(stateRoot, teamId, auth.user_id);
   const state = new SlackState(stateRoot);
   const chat = new Chat({ adapters: { slack: adapter }, state, userName: "Prompt Studio", logger: "silent" });
   try {
