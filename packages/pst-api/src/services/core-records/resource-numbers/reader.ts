@@ -21,16 +21,16 @@ export interface NumberResource {
 }
 export type OpenNumberSpace = (projectId: string) => Promise<SpaceHandle>;
 
-export const allocationRows = (handle: SpaceHandle, extensionId: string, operationId: string) =>
-  handle.store
-    .query({
-      kind: "core/resource-number",
-      where: { extensionId, operationKey: allocationKey(extensionId, operationId) },
-      orderBy: "resourceId",
-      limit: 101,
-    })
-    .rows.map((row) => parseNumber(row.val))
-    .sort((a, b) => a.ordinal - b.ordinal);
+export const allocationRows = (handle: SpaceHandle, extensionId: string, operationId: string) => {
+  const page = handle.store.query({
+    kind: "core/resource-number",
+    where: { extensionId, operationKey: allocationKey(extensionId, operationId) },
+    orderBy: "resourceId",
+    limit: 1000,
+  });
+  if (page.next) throw new Error("operation_outcome_unknown");
+  return page.rows.map((row) => parseNumber(row.val)).sort((a, b) => a.ordinal - b.ordinal);
+};
 
 export const createNumberReader = (open: OpenNumberSpace) => {
   const ready = async (input: { projectId: string; signal?: AbortSignal }) => {
