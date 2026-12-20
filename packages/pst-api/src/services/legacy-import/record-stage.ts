@@ -5,6 +5,7 @@ import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel"
 import type { LegacyRecordSource, stageSqliteCore } from "pst-db";
 import type { SyncSpace } from "pst-sync/encryption";
 import { serviceAddress } from "pst-sync/relay";
+import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
@@ -18,6 +19,7 @@ import { localKinds, stageLocalItems } from "./local-items";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { numberPages, numberTargets } from "./numbers";
 import { pendingAllocation, verifyPendingFloors } from "./pending-numbers";
+import { verifyPublications } from "./publications";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
@@ -56,6 +58,11 @@ const verifyOwners = (owners: RecordOwner[]) => {
   if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
     throw new Error("Colliding legacy record owner");
   for (const owner of owners) {
+    if (
+      owner.extensionId === publishedExtensionsId &&
+      (owner.textFields || owner.nativeFields || owner.links || owner.installed)
+    )
+      throw new Error("Unresolved legacy publication owner");
     if (
       owner.extensionId === "pstdio" &&
       (!owner.pending || owner.joined) &&
@@ -111,7 +118,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    12,
+    13,
     source.projectionDigest ?? null,
     documents,
     skillCount,
@@ -242,7 +249,7 @@ async function* convertedPages(
       const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, plan.links);
       if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
       if (!plan.links) plan.targets?.index(owner, record);
-      puts.push({ record, deleted: record.vdeleted });
+      puts.push({ record, deleted: row.deleted });
     }
     yield puts;
   }
@@ -272,12 +279,19 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
     });
     const copied = live + tombstones;
     if (!copying && copied > prefix) throw new Error("Incomplete staged records page");
+    if (
+      copying &&
+      (new Set(puts.map((item) => item.id)).size !== puts.length ||
+        puts.some((item) => item.kind === "core/published-extension" && store.get(item.id)))
+    )
+      throw new Error("Conflicting staged record identities");
     if (copying) store.commit({ puts, meta: { legacy: { ...store.meta().legacy, ...relay, rows: copied } } });
     verifyPage(store, puts);
     if (copying) progress?.({ projectId, copied });
   }
   if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
+  if (plan.owners.some((owner) => owner.extensionId === publishedExtensionsId)) verifyPublications(store);
   plan.links?.verify(store);
   await stageLocalItems(store, plan);
   if (new Set(saves.map((s) => s.id)).size !== saves.length) throw new Error("Conflicting legacy room save");

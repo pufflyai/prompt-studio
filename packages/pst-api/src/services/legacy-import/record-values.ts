@@ -21,9 +21,11 @@ import {
   valueAt,
   visible,
 } from "pstdio-records";
+import { publishedExtensionsId } from "../../features/extensions/publication/types";
 import { kindName, recordId, requestHash } from "../records/identity";
 import { withAsset } from "./assets";
 import type { stageLinks } from "./links";
+import { publicationRecord } from "./publications";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
@@ -251,9 +253,11 @@ export const importRecord = async (
   }
   const entries = links?.entries(id);
   if (entries) record = attachLinks(record, base, pending, owner.schema[kind]?.refs, entries);
+  if (owner.extensionId === publishedExtensionsId)
+    record = publicationRecord(row.recordId, record, base, pending, stamp);
   checkLimits([record]);
   if (joined || !pending.length) return record;
-  const settled = emptyRecord(id, kind);
+  const settled = emptyRecord(record.id, record.kind);
   settled.deleted = settled.vdeleted = record.vdeleted;
   if (!record.vdeleted) {
     settled.val = record.val;

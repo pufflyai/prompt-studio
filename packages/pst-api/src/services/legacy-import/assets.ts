@@ -2,8 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { assetReferenceSchema } from "pst-api-contracts";
 import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { LegacyRecordRow } from "pst-db";
-import { createAssetBytesStorage } from "pst-storage";
+import { createAssetBytesStorage, importAssetVersion } from "pst-storage";
 import { orderedBody } from "pst-sync/records";
+import { publishedExtensionsId } from "pst-sync-contracts";
 import type { Json, JsonObject, Store } from "pstdio-records";
 import type { RecordPlan } from "./record-stage";
 
@@ -14,6 +15,15 @@ export const withAsset = (value: JsonObject, asset: Json) => {
 
 export const legacyAssetVerifier = (root: string, projectId: string) => {
   const bytes = createAssetBytesStorage(root, historicalExtensionId);
+  const verify = async (owner: Parameters<typeof bytes.verify>[0], asset: Parameters<typeof bytes.verify>[1]) => {
+    try {
+      await bytes.verify(owner, asset);
+    } catch (error) {
+      // The released reader uses this same byte owner. A previously missing file
+      // stays missing and may be fetched later. A present, damaged file blocks import.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  };
   return async (extension: string, row: LegacyRecordRow) => {
     const original = row.canonical && !row.canonical.deleted ? orderedBody(row.canonical).asset : null;
     const owner = { workbenchId: projectId, extensionId: canonicalExtensionId(extension) };
@@ -22,15 +32,40 @@ export const legacyAssetVerifier = (root: string, projectId: string) => {
       assets.push(assetReferenceSchema.parse(row.asset));
     for (const asset of assets) {
       if (!asset) continue;
-      try {
-        await bytes.verify(owner, assetReferenceSchema.parse(asset));
-      } catch (error) {
-        // The released reader uses this same byte owner. A previously missing file
-        // stays missing and may be fetched later. A present, damaged file blocks import.
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (extension === publishedExtensionsId) {
+        await importAssetVersion(root, projectId, extension, "core", assetReferenceSchema.parse(asset));
+        continue;
       }
+      await verify(owner, assetReferenceSchema.parse(asset));
     }
   };
+};
+
+type TransferPage = ReturnType<RecordPlan["source"]["transfers"]> extends AsyncGenerator<infer Page> ? Page : never;
+const transferPage = async (plan: RecordPlan, owners: Map<number, string>, page: TransferPage) => {
+  const stagedAdd = [];
+  for (const { ownerId, operation, expected, at, cancelled } of page) {
+    const owner = owners.get(ownerId);
+    if (
+      !owner ||
+      !operation ||
+      !Number.isSafeInteger(at) ||
+      (cancelled !== null && (!Number.isSafeInteger(cancelled) || !cancelled))
+    )
+      throw new Error("Invalid legacy transfer");
+    const asset = assetReferenceSchema.parse(expected);
+    if (owner === publishedExtensionsId && cancelled === null)
+      await importAssetVersion(plan.storageRoot, plan.projectId, owner, "core", asset);
+    stagedAdd.push({
+      owner: owner === publishedExtensionsId ? "core" : owner,
+      operation,
+      at,
+      cancelled,
+      expected: [asset.sha256],
+      assets: [asset],
+    });
+  }
+  return stagedAdd;
 };
 
 export const stageTransfers = async (store: Store, plan: RecordPlan) => {
@@ -38,18 +73,7 @@ export const stageTransfers = async (store: Store, plan: RecordPlan) => {
   const prefix = Number(store.meta().legacy?.transfers ?? 0);
   let copied = 0;
   for await (const page of plan.source.transfers(plan.projectId)) {
-    const stagedAdd = page.map(({ ownerId, operation, expected, at, cancelled }) => {
-      const owner = owners.get(ownerId);
-      if (
-        !owner ||
-        !operation ||
-        !Number.isSafeInteger(at) ||
-        (cancelled !== null && (!Number.isSafeInteger(cancelled) || !cancelled))
-      )
-        throw new Error("Invalid legacy transfer");
-      const asset = assetReferenceSchema.parse(expected);
-      return { owner, operation, at, cancelled, expected: [asset.sha256], assets: [asset] };
-    });
+    const stagedAdd = await transferPage(plan, owners, page);
     const transfers = copied + page.length;
     if (copied >= prefix) store.commit({ stagedAdd, meta: { legacy: { ...store.meta().legacy, transfers } } });
     else if (transfers > prefix) throw new Error("Incomplete staged transfer page");
