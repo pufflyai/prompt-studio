@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { inspectExtensionReleaseBundle, MAX_EXTENSION_PACKAGE_BYTES } from "pstdio-extensions/distribution";
+import { inspectExtensionReleaseBundle, MAX_EXTENSION_PACKAGE_BYTES } from "pst-extensions/distribution";
 import type { PsxDatabase } from "./database";
 import { extensionReleaseBundles, type extensionReleases } from "./schema";
 import type { PsxOptions } from "./service";

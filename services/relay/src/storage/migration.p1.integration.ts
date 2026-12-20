@@ -3,7 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "pg";
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import { createAssetObjects } from "../assets/objects";
 import { multipartSize } from "../assets/streams";
 import { blobAsset, blobOwner } from "./blobs";

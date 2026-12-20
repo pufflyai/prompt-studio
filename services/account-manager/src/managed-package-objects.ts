@@ -10,7 +10,7 @@ import {
   type S3ClientConfig,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
-import { managedPackageMaxBytes } from "pstdio-sync-contracts";
+import { managedPackageMaxBytes } from "pst-sync-contracts";
 
 export interface ManagedPackageObjects {
   reserve(id: string): Promise<string>;

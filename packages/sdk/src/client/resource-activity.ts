@@ -1,4 +1,4 @@
-import { type ActivityTyping, type ActivityTypingEvent, activityTypingEventSchema } from "pstdio-api-contracts";
+import { type ActivityTyping, type ActivityTypingEvent, activityTypingEventSchema } from "pst-api-contracts";
 import type { PublishResourceActivity, ResourceActivityApi, ResourceActivityEntry, ResourceRef } from "../extensions";
 import type { RequestFn } from "./request";
 import type { createSessionStreamTransport } from "./session-stream";

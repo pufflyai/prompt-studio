@@ -18,9 +18,9 @@ const resourceConventions = async (client: PstdioClient) => {
 void resourceConventions;
 
 const preserveSessionResponse = (
-  legacy: import("pstdio-api-contracts").Session & import("pstdio-api-contracts").ExtensionSession,
+  legacy: import("pst-api-contracts").Session & import("pst-api-contracts").ExtensionSession,
 ) => {
-  const created: import("pstdio-api-contracts").CreateSessionResponse = legacy;
+  const created: import("pst-api-contracts").CreateSessionResponse = legacy;
   return created;
 };
 void preserveSessionResponse;

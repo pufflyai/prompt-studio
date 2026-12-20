@@ -1,6 +1,6 @@
-import type { QueryChangeEnvelope, QueryDependency } from "pstdio-api-contracts/extension-kernel";
+import type { QueryChangeEnvelope, QueryDependency } from "pst-api-contracts/extension-kernel";
 
-export type { QueryChangeEnvelope, QueryDependency } from "pstdio-api-contracts/extension-kernel";
+export type { QueryChangeEnvelope, QueryDependency } from "pst-api-contracts/extension-kernel";
 
 const matchesRecords = (event: QueryChangeEnvelope, dependency: QueryDependency) => {
   if (!event.recordIds) return true;

@@ -1,8 +1,4 @@
-import type {
-  StorageComputedField,
-  StorageExpression,
-  StorageRecordQuery,
-} from "pstdio-api-contracts/extension-kernel";
+import type { StorageComputedField, StorageExpression, StorageRecordQuery } from "pst-api-contracts/extension-kernel";
 import type { CollectionViewSelection } from "./collection-view";
 import { collectionViewer } from "./collection-view-date";
 import type { CollectionQueryField } from "./collection-view-filter";

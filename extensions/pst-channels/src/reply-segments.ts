@@ -108,9 +108,9 @@ export const planReplySegments = (
   conversationId: string,
   requestId: string,
   reply: string,
-  { continuous = false } = {},
+  { continuous = false, previousLinks = false } = {},
 ): ReplySegment[] => {
-  const text = slackLinks(reply);
+  const text = slackLinks(reply, previousLinks);
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
   for (const mode of ["pretty", "tight", "plain"] as const) {
     // Keep later delivery IDs stable when a blank segment is omitted.
@@ -151,7 +151,7 @@ const payloadDigest = (text: string) => Bun.CryptoHasher.hash("sha256", text, "h
  * follow their position, so a reply started before an upgrade must keep the earlier split; otherwise a
  * delivered segment could stand for different text and the rest would be lost. The earlier split holds
  * the reply's text as written, so its segments are staged with `linksRewritten` false and their links are
- * rewritten when sent. Undefined when staged segments match neither split.
+ * rewritten when sent. Undefined when staged segments match no known split.
  */
 export const resumeReplySegments = async (
   conversationId: string,
@@ -161,6 +161,7 @@ export const resumeReplySegments = async (
 ) => {
   const plans = [
     { split: () => planReplySegments(conversationId, requestId, reply), linksRewritten: true },
+    { split: () => planReplySegments(conversationId, requestId, reply, { previousLinks: true }), linksRewritten: true },
     { split: () => planEarlierReplySegments(conversationId, requestId, reply), linksRewritten: false },
   ];
   for (const { split, linksRewritten } of plans) {

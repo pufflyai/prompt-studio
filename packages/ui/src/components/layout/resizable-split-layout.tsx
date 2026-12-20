@@ -16,6 +16,8 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   resizablePanel: ReactNode;
   contentPanel: ReactNode;
   resizableSide?: ResizableSplitSide;
+  /** Use visual order only until a placement gesture commits. */
+  previewingPlacement?: boolean;
   defaultSizePx?: number;
   minSizePx?: number;
   maxSizePx?: number;
@@ -27,7 +29,7 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   resizable?: boolean;
   resizeLabel?: string;
   separator?: ResizableSplitSeparator;
-  layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content">;
+  layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content" | "panel">;
   onSizeChange?: (size: number) => void;
   onReopenPreview?: () => (() => void) | undefined;
   onCollapsedChange?: (collapsed: boolean) => void;
@@ -43,6 +45,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     resizablePanel,
     contentPanel,
     resizableSide = "left",
+    previewingPlacement = false,
     defaultSizePx = 240,
     minSizePx = 200,
     maxSizePx,
@@ -194,6 +197,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         resizable={resizable}
         styles={styles}
         axis={axis}
+        previewingPlacement={previewingPlacement}
         bounds={bounds}
         collapsed={collapsed}
         collapsible={collapsible}

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createSyncSpace, openState, openSummary, sealState } from "pstdio-sync/encryption";
-import { createDocumentRelay, createDocumentSync, type SyncFailure } from "pstdio-sync/relay";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createSyncSpace, openState, openSummary, sealState } from "pst-sync/encryption";
+import { createDocumentRelay, createDocumentSync, type SyncFailure } from "pst-sync/relay";
 import * as Y from "yjs";
 import { createPackagedSyncPeer, packagedProjectKey } from "./packaged-sync-relay.fixture";
 

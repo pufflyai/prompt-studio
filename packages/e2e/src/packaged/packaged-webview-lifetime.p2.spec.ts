@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 import { expect, test } from "../scripts/playwright-test";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 
@@ -14,7 +14,7 @@ test("built settings frames own independent captures through replacement and dis
     const build = spawnSync(
       "bun",
       [
-        join(import.meta.dirname, "../../../pstdio-dashboard/scripts/build-workbench-browser-fixtures.ts"),
+        join(import.meta.dirname, "../../../pst-dashboard/scripts/build-workbench-browser-fixtures.ts"),
         "settings",
         root,
       ],
@@ -22,7 +22,7 @@ test("built settings frames own independent captures through replacement and dis
     );
     expect(build.status, build.stderr).toBe(0);
     const runtime = readFileSync(
-      join(import.meta.dirname, "../../../pstdio-extensions/src/bridge/webview-runtime/runtime.bundle.js"),
+      join(import.meta.dirname, "../../../pst-extensions/src/bridge/webview-runtime/runtime.bundle.js"),
       "utf8",
     );
     await page.route("http://lifetime-fixture.test/**", (route) => {

@@ -5,14 +5,14 @@ import type {
   WebviewCommandQueryDefinition,
   WebviewHostCapability,
   WebviewHostProps,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import {
   createExtensionWebviewHostCapabilities,
   createWebviewCommandQueryAdapter,
   createWebviewServiceQueryAdapter,
   type ExtensionWebviewHostAdapters,
-} from "pstdio-dashboard/testing";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+} from "pst-dashboard/testing";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 
 /** Exercise consumers through the real host owner, with independent disposable guest frames. */
 export const createRetainedExtensionQueryFixture = (input: {

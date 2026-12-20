@@ -15,13 +15,30 @@ const startQueuedDrag = async (page: Page, source: Locator) => {
 const dropPosition = { before: 0.125, combine: 0.5, after: 0.875 } as const;
 type DropTarget = keyof typeof dropPosition;
 
+export const expectQueuedInsertion = async (
+  page: Page,
+  destination: Locator,
+  originalY: number,
+  target: "before" | "after",
+) => {
+  await expect(page.locator("[data-ui-scope] [data-drag-image]")).toBeVisible();
+  const direction = target === "before" ? 1 : -1;
+  await expect
+    .poll(async () => {
+      const moved = await destination.boundingBox();
+      return moved ? direction * (moved.y - originalY) : 0;
+    })
+    .toBeGreaterThan(0);
+  await expect(destination).toHaveAttribute("data-combine-target", "false");
+};
+
 const dropQueuedRow = async (page: Page, destination: Locator, target: DropTarget) => {
   const box = (await destination.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * dropPosition[target], {
     steps: 5,
   });
   if (target === "combine") await expect(destination).toHaveAttribute("data-combine-target", "true");
-  else await expect(destination.locator(':scope > [aria-hidden="true"]')).toBeVisible();
+  else await expectQueuedInsertion(page, destination, box.y, target);
   await page.mouse.up();
 };
 

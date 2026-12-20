@@ -1,6 +1,6 @@
 import { type Dirent, readdirSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import { createExtensionIgnoreMatcher, extensionDependencyInputNames } from "pstdio-extensions/authoring";
+import { createExtensionIgnoreMatcher, extensionDependencyInputNames } from "pst-extensions/authoring";
 
 const uploadEntry = (root: string, path: string, entry: Dirent) => {
   if (!entry.isSymbolicLink()) return entry;

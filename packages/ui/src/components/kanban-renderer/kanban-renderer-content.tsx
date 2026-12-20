@@ -17,6 +17,7 @@ interface KanbanRendererEmptyStateProps {
 }
 
 interface KanbanRendererContentProps {
+  manualOrder?: boolean;
   renderLane?: RenderBoardLane;
   swimlanes?: Swimlane[];
   swimlaneKey?: string;
@@ -111,6 +112,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
         <Box flex="1" minH="0">
           {boardColumns.length > 0 ? (
             <KanbanRendererBoard
+              manualOrder={props.manualOrder}
               key={props.swimlanes ? props.swimlaneKey : undefined}
               swimlanes={props.swimlanes}
               renderLane={props.renderLane}
@@ -144,6 +146,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
       <>
         {filterMessage}
         <KanbanRendererList
+          manualOrder={props.manualOrder}
           onLoadMore={props.onLoadMore}
           loadingMore={props.loadingMore}
           pageCursor={props.pageCursor}

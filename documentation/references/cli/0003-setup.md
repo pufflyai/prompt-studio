@@ -18,7 +18,7 @@ The runtime is one background process that serves the API and the dashboard on t
 
 Most commands need the runtime. Before they run, the CLI looks for a running runtime and starts one when none is found. `pst close`, `pst logs`, `pst diagnostics export`, `pst serve`, `pst extensions install-browser`, and `pst extensions test` skip this step. `extensions add` first looks for a linked project: a folder with `.pstdio/config.json`, in the current folder or a parent folder. Without one, it fails before it starts or contacts the API. From the release after 0.43.x, that error prints the command to run from your project folder, with the source as an absolute path. Installed-scope `extensions check` does the same. `extensions check <path>` stays local and checks the source with the extension API version built into this CLI.
 
-The CLI finds the runtime through `$PSTDIO_HOME/runtime.json`. This file records the runtime's process ID, address, and access token. The CLI checks that the process is alive and answers authenticated requests before it uses that address. Set `PSTDIO_API_URL` or pass `--api-port` to use a specific address instead. The CLI starts a runtime for a specific address only when it is on this machine (`127.0.0.1`, `localhost`, or `[::1]`). When an address on another machine does not answer, the command fails with "Cannot reach the Prompt Studio API" and starts nothing.
+The CLI finds the runtime through `$PST_HOME/runtime.json`. This file records the runtime's process ID, address, and access token. The CLI checks that the process is alive and answers authenticated requests before it uses that address. Set `PST_API_URL` or pass `--api-port` to use a specific address instead. The CLI starts a runtime for a specific address only when it is on this machine (`127.0.0.1`, `localhost`, or `[::1]`). When an address on another machine does not answer, the command fails with "Cannot reach the Prompt Studio API" and starts nothing.
 
 A started runtime runs on its own and does not keep the terminal that started it. The CLI waits until the runtime answers. It replaces a recorded runtime only when its process is gone and it does not answer. The database also allows only one owner, so two commands that start at the same time cannot both run a runtime.
 
@@ -26,39 +26,43 @@ If the new runtime exits before it is ready, the CLI reports its exit code or si
 
 ## Environment variables
 
+In builds with short setting names, the CLI accepts the `PST_` settings below. Earlier versions use the same suffix with `PSTDIO_`. If both are set, the original name wins, even when empty. Keep the original spelling when sharing settings with older versions. Credentials such as `PSTDIO_API_TOKEN` and `PSTDIO_AUTOMATION_TOKEN` keep their existing names.
+
+Use the original endpoint settings with an existing API, automation or invocation token. An explicit `--api-port`, an existing `PSTDIO_API_URL` or `PSTDIO_API_PORT`, or any of these credentials takes precedence over short endpoint settings. The names `PST_API_TOKEN`, `PST_AUTOMATION_TOKEN` and `PST_INVOCATION_TOKEN` are reserved. They cannot supply credentials. A conflicting value stops startup.
+
 ### Runtime state
 
 | Variable | Default | Purpose |
 | -------- | ------- | ------- |
-| `PSTDIO_HOME` | `~/.pstdio` | Root folder for Prompt Studio state. The database, storage, workspaces, extensions, caches, and logs live here unless overridden. |
-| `PSTDIO_DB_PATH` | `$PSTDIO_HOME/pstdio.db` | Move only the database. To keep a fully separate set of state, set `PSTDIO_HOME` instead. |
-| `PSTDIO_STORAGE_PATH` | `$PSTDIO_HOME/storage` | Move only file storage. |
+| `PST_HOME` | `~/.pstdio` | Root folder for Prompt Studio state. The database, storage, workspaces, extensions, caches, and logs live here unless overridden. |
+| `PST_DB_PATH` | `$PST_HOME/pstdio.db` | Move only the database. To keep a fully separate set of state, set `PST_HOME` instead. |
+| `PST_STORAGE_PATH` | `$PST_HOME/storage` | Move only file storage. |
 
-Workspaces always live in `$PSTDIO_HOME/workspaces`.
+Workspaces always live in `$PST_HOME/workspaces`.
 
-`PSTDIO_HOME` must be private to the operating-system account running Prompt Studio. It contains runtime access tokens and saved harness server credentials. On POSIX systems, that account must own its state directory and files so their permissions can be tightened. On Windows, keep the default home under your user profile, or restrict a custom home's ACL to that account before starting the runtime. [POSIX file modes do not restrict Windows ACLs](https://nodejs.org/api/fs.html#file-modes); do not use a shared or publicly readable directory for `PSTDIO_HOME`.
+`PST_HOME` must be private to the operating-system account running Prompt Studio. It contains runtime access tokens and saved harness server credentials. On POSIX systems, that account must own its state directory and files so their permissions can be tightened. On Windows, keep the default home under your user profile, or restrict a custom home's ACL to that account before starting the runtime. [POSIX file modes do not restrict Windows ACLs](https://nodejs.org/api/fs.html#file-modes); do not use a shared or publicly readable directory for `PST_HOME`.
 
 ### Runtime startup
 
 | Variable | Default | Purpose |
 | -------- | ------- | ------- |
-| `PSTDIO_API_URL` | address of the running runtime | Use this API address instead of the one in `runtime.json`. |
-| `PSTDIO_API_PORT` | unset | Port for an automatically started runtime. When unset, the operating system picks a free port. |
-| `PSTDIO_DISABLE_API_AUTO_START` | unset | Set to `1` when another process manager already runs the API. Commands then fail instead of starting a runtime. |
+| `PST_API_URL` | address of the running runtime | Use this API address instead of the one in `runtime.json`. |
+| `PST_API_PORT` | unset | Port for an automatically started runtime. When unset, the operating system picks a free port. |
+| `PST_DISABLE_API_AUTO_START` | unset | Set to `1` when another process manager already runs the API. Commands then fail instead of starting a runtime. |
 
 ### Runtime behavior
 
 | Variable | Default | Purpose |
 | -------- | ------- | ------- |
 | `PSTDIO_API_TOKEN` | token from `runtime.json` | Bearer token for authenticated requests to the runtime. |
-| `PSTDIO_ACCOUNT_MANAGER_ORIGIN` | `https://base.prompt.studio/accounts` | HTTPS account service address used by `pst login`. Set it before starting the host. `--manager` overrides it for one login. |
-| `PSTDIO_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. [Migrate old catalog settings](../extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog) before restarting. |
-| `PSTDIO_DEFAULT_EXTENSIONS` | Home, Sessions, Onboarding and Prompt Studio Skills | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
-| `PSTDIO_AUTOMATION_RUNS_PER_MINUTE` | `60` | New automation runs accepted per minute, for each caller and project. |
-| `PSTDIO_EVENT_BUS_BUFFER_SIZE` | service default | Optional positive integer. How many recent sync events the runtime keeps for replay. |
-| `PSTDIO_LOG_LEVEL` | `error` | Runtime log level. |
-| `PSTDIO_LOG_PATH` | derived from `PSTDIO_HOME` | Log file path. |
-| `PSTDIO_LOG_TARGETS` | log file | Comma-separated log targets, for example `file,stdout`. |
+| `PST_ACCOUNT_MANAGER_ORIGIN` | `https://base.prompt.studio/accounts` | HTTPS account service address used by `pst login`. Set it before starting the host. `--manager` overrides it for one login. |
+| `PST_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. [Migrate old catalog settings](../extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog) before restarting. |
+| `PST_DEFAULT_EXTENSIONS` | Home, Sessions, Onboarding and Prompt Studio Skills | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
+| `PST_AUTOMATION_RUNS_PER_MINUTE` | `60` | New automation runs accepted per minute, for each caller and project. |
+| `PST_EVENT_BUS_BUFFER_SIZE` | service default | Optional positive integer. How many recent sync events the runtime keeps for replay. |
+| `PST_LOG_LEVEL` | `error` | Runtime log level. |
+| `PST_LOG_PATH` | derived from `PST_HOME` | Log file path. |
+| `PST_LOG_TARGETS` | log file | Comma-separated log targets, for example `file,stdout`. |
 
 ## `pst`
 

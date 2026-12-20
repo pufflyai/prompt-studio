@@ -10,7 +10,7 @@ A webview host should be able to cancel a connection from the moment it starts. 
 
 ## Temporary workaround
 
-The [Bun dependency patch](../../patches/rimless@0.8.3.patch) adds a cancellation signal to the pinned Rimless host API. The [frame lifetime](../../packages/pstdio-extensions/src/bridge/host/frame-connection-lifetime.ts) aborts the pending handshake when the browsing context is removed. Cancellation releases handshake listeners and any listeners registered during partial setup. The patch is confined to the pinned host implementation, and connected frames use their existing close handle. The extension runtime maintainers must carry the patch until Rimless publishes a cancellation API.
+The [Bun dependency patch](../../patches/rimless@0.8.3.patch) adds a cancellation signal to the pinned Rimless host API. The [frame lifetime](../../packages/pst-extensions/src/bridge/host/frame-connection-lifetime.ts) aborts the pending handshake when the browsing context is removed. Cancellation releases handshake listeners and any listeners registered during partial setup. The patch is confined to the pinned host implementation, and connected frames use their existing close handle. The extension runtime maintainers must carry the patch until Rimless publishes a cancellation API.
 
 ## Removal
 

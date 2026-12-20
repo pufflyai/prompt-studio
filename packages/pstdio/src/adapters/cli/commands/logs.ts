@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
-import { readLogTail, resolveDefaultLogPath } from "pstdio-logging";
+import { readLogTail, resolveDefaultLogPath } from "pst-logging";
 import type { Arguments, Argv } from "yargs";
 
 export const command = "logs";
-export const describe = "Show pstdio runtime logs";
+export const describe = "Show pst runtime logs";
 
 export const builder = (yargs: Argv) =>
   yargs
@@ -47,7 +47,7 @@ export const createHandler =
     }
 
     if (!resolvedDeps.exists(logPath)) {
-      throw new Error(`No pstdio logs found at ${logPath}`);
+      throw new Error(`No pst logs found at ${logPath}`);
     }
 
     resolvedDeps.log(readLogTail(logPath, argv.lines ?? 100));

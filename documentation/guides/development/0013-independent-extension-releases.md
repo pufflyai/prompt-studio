@@ -180,7 +180,7 @@ a broken release.
 ## Validate delivery
 
 ~~~bash
-bun run build -- --scope pstdio-dashboard --scope pstdio-api --include-dependencies
+bun run build -- --scope pst-dashboard --scope pst-api --include-dependencies
 bun run --cwd scripts build:host
 bun run --cwd services/psx test:integration
 E2E_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:cli src/packaged/packaged-independent-extensions-smoke.p2.test.ts src/packaged/packaged-prebuilt-extension-upgrade.p1.test.ts
@@ -220,4 +220,4 @@ If preparation fails, no publication has taken place: repair the failure, merge
 the repair to main, then dispatch Release Extensions again. A healthy service or
 a passing isolated fixture does not qualify an empty deployed catalog.
 
-GitHub (`extensions/github`) is an internal extension. It stays out of public discovery, default installs, bundled sources, and registry publication until it is ready for public use.
+GitHub (`pstdio.github`) is an optional PSX extension. Publish it through Release Extensions and verify that it appears in the public catalog. It stays out of default installs and bundled sources.

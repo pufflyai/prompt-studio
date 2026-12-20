@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
+import { playwrightQuarantineSelection } from "pst-scripts/testing";
 
 const previewUrl = `http://127.0.0.1:${process.env.CANVAS_PREVIEW_PORT ?? 43187}`;
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
@@ -18,7 +18,8 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: !!process.env.CI,
-  outputDir: "test-results",
+  // A second Playwright launch must preserve stable traces until the worker uploads them.
+  outputDir: quarantine ? "test-results/component-quarantine/artifacts" : "test-results",
   webServer: {
     command: "bun ../../extensions/canvas/scripts/serve-verification.ts",
     url: previewUrl,
@@ -26,7 +27,10 @@ export default defineConfig({
   },
   reporter: [
     ...(process.env.CI_PLAN_REPORTER ? [[process.env.CI_PLAN_REPORTER] as [string]] : []),
-    ["html", { open: "never", outputFolder: "playwright-report" }],
+    [
+      "html",
+      { open: "never", outputFolder: quarantine ? "test-results/component-quarantine/html" : "playwright-report" },
+    ],
     ["list"],
     ...(quarantine ? [["json", { outputFile: "test-results/component-quarantine/results.json" }] as const] : []),
   ],

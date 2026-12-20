@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
+import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pst-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";
@@ -328,4 +328,11 @@ test("independent publishers retain their packaged SVG icons in public discovery
   expect(await icon.text()).toBe(svg);
   expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
   expect(await (await request(row.icon.slice(1))).text()).toBe(svg);
+});
+
+test("the optional GitHub extension appears in the public catalog after publication", async () => {
+  const packed = await pack("export default {};", "0.2.0", "pstdio", "github");
+  expect((await publish(packed.bytes)).status).toBe(201);
+  const page = await (await request("/api/catalog?apiVersion=0.2.0")).json();
+  expect(page.items).toContainEqual(expect.objectContaining({ id: "pstdio.github", version: "0.2.0" }));
 });

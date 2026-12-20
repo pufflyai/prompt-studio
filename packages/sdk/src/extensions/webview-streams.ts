@@ -6,7 +6,7 @@ import type {
   ParamsOf,
   WebviewCommandStreamEvent,
   WebviewCommandsExecuteParams,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { createCommandStreamController } from "../internal/command-stream";
 import { streamError } from "../internal/stream-buffer";
 import type { CommandStream, CommandStreamOptions } from "./command-stream";

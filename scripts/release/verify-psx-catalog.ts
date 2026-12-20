@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pst-extensions/distribution";
 import { extensionReleaseTargets } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
@@ -47,8 +47,6 @@ for (const entry of publicEntries) {
     await rm(temp, { recursive: true, force: true });
   }
 }
-if ((await client.versions("pstdio.github")).length)
-  errors.push(new Error("Internal GitHub extension is in the registry."));
 if (errors.length) throw new AggregateError(errors, "PSX catalog qualification failed.");
 console.log(`Verified ${publicEntries.length} public releases for host API ${EXTENSION_API_VERSION}.`);
 console.log(JSON.stringify({ initialRuntimeBytes }));

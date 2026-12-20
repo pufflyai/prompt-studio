@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
 import { createPackagedSyncPeer } from "./packaged-sync-relay.fixture";
 
 const peers = new Set<ReturnType<typeof createPackagedSyncPeer>>();

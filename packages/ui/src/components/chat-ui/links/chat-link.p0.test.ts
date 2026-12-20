@@ -33,6 +33,8 @@ test("recognizes inline file intent without linking code lookalikes", () => {
 test("reads Prompt Studio resource links without treating them as external URLs", () => {
   const source = "pst://extension-resource/ticket/a%2Fb?extensionId=pstdio.planner&projectId=p";
   expect(parseChatLink({ source, origin: "markdown" })).toEqual({ kind: "resource", uri: source });
+  const legacy = source.replace(/^pst:/, "pstdio:");
+  expect(parseChatLink({ source: legacy, origin: "markdown" })).toEqual({ kind: "resource", uri: legacy });
   const uri = "pst://extension-resource/session/s";
   expect(parseChatLink({ source: uri, origin: "inline-code" })).toEqual({ kind: "resource", uri });
 });

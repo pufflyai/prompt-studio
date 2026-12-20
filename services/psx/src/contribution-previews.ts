@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { MAX_CONTRIBUTION_PREVIEW_BYTES, packageSha256, readContributionPreview } from "pstdio-extensions/distribution";
+import { MAX_CONTRIBUTION_PREVIEW_BYTES, packageSha256, readContributionPreview } from "pst-extensions/distribution";
 import { getRelease } from "./releases";
 import { extensionReleases } from "./schema";
 import type { PsxOptions } from "./service";

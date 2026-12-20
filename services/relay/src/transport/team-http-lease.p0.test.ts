@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { syncPath, syncProtocolHeader, syncProtocolVersion } from "pstdio-sync-contracts";
+import { syncPath, syncProtocolHeader, syncProtocolVersion } from "pst-sync-contracts";
 import { defaultRelayLimits } from "../limits";
 import type { RelayOwners } from "./owners";
 import { handleSyncRequest } from "./sync-http";

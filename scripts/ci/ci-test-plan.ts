@@ -52,7 +52,7 @@ export const createCiTestPlan = (
     add(
       `package-${row.shard}`,
       select(
-        row.packages.filter((owner) => !["pstdio-api", "pstdio-db"].includes(owner)),
+        row.packages.filter((owner) => !["pst-api", "pst-db"].includes(owner)),
         "P0",
         "bun",
       ),
@@ -75,6 +75,8 @@ export const createCiTestPlan = (
     add(
       `component-${row.package}-${row.priority}`,
       (JSON.parse(row.files) as string[]).map((file) => `packages/canvas-tests/${file}`),
+      // Run both lanes on the Linux worker that already built this component preview.
+      { lane: undefined },
     );
   for (const row of scope.appMatrix) {
     const job = `app-${row.priority}-${row.shard}`;
@@ -144,7 +146,7 @@ const windowsRequests = (scope: Scope, tests: string[], packages: TestPackage[])
           files: run.files,
           extra: {
             target: { platform: "win32", arch: "x64" },
-            windowsAllowance: !["pstdio-wt", "pstdio-api"].includes(run.owner),
+            windowsAllowance: !["pst-wt", "pst-api"].includes(run.owner),
           },
         });
   return requests;

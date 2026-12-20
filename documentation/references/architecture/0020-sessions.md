@@ -42,7 +42,7 @@ Synced records include `device: { ownerId, id, name }`. They stay separate from 
 
 A project-key document holds shared workspace/session pointers. Each pointer contains only the resource type, opaque ID, owner ID, device ID, and device name. Shared resource anchors receive that device information without private labels, paths, or conversation content. Other project members cannot open the personal record or decrypt its transcript.
 
-Implementation: [personal history](../../../packages/pstdio-api/src/services/personal-history/service.ts), [publication](../../../packages/pstdio-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pstdio-api/src/services/personal-history/log-receiver.ts).
+Implementation: [personal history](../../../packages/pst-api/src/services/personal-history/service.ts), [publication](../../../packages/pst-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pst-api/src/services/personal-history/log-receiver.ts).
 
 ## Core concepts
 
@@ -68,7 +68,7 @@ Session lists share a sorted snapshot per runtime collection owner, project, and
 
 Tree previews preserve an unchanged data snapshot during selection changes, so selecting a session does not clone every saved row. A failed subscription response triggers removal of the possibly accepted claim before tab interest retries.
 
-The fixed 10,000-session bookkeeping workloads can be measured with `bun run --cwd packages/pstdio-api-runtime-host bench:session-resources`. They report restoration, warm inventory checks, bulk interest changes, and expiry separately. These workloads measure metadata and ownership; they do not start 10,000 native runtimes or mount 10,000 transcripts.
+The fixed 10,000-session bookkeeping workloads can be measured with `bun run --cwd packages/pst-api-runtime-host bench:session-resources`. They report restoration, warm inventory checks, bulk interest changes, and expiry separately. These workloads measure metadata and ownership; they do not start 10,000 native runtimes or mount 10,000 transcripts.
 
 Harnesses can implement the optional `releaseSession(ctx, { sessionId })` method. The host calls it only after the grace period and waits for in-flight cleanup before dispatching another operation for that owner. Returning `false` means native work or delivery is not yet safe to release; the host keeps ownership and checks again after another grace period. A cleanup error is logged and also keeps ownership. Providers without the method retain their existing lifecycle.
 
@@ -143,7 +143,7 @@ Archive and delete close only the affected session's saved views and selection. 
 
 A queued prompt is durable accepted work. Queue claims and status transitions must preserve run identity across retries. Queue position distinguishes identical prompts; session ID is not the queue's primary key.
 
-The [session response schema](../../../packages/pstdio-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pstdio-db/src/db/schemas/session-queue-entries.ts).
+The [session response schema](../../../packages/pst-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pst-db/src/db/schemas/session-queue-entries.ts).
 
 ## Session lifecycle
 

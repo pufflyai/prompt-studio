@@ -1482,3 +1482,56 @@ test("abandoning an uncertain plan while running does not restore working status
   expect(restored).toBeFalse();
   expect((await inbound())?.status).toBe("submitted");
 });
+
+test("a broadcast reply continues Supervisor once and respects mentions only", async () => {
+  const { storage, state, drain, finish, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  const event: SlackMessage = {
+    ...root,
+    kind: "message",
+    eventId: "Ev456",
+    messageTs: "1710000004.000001",
+    text: "What changed?",
+  };
+  await writeBinding(storage, { ...binding, mentionsOnly: true });
+  expect(await acceptInbound(storage, event)).toBe("ignored");
+  await writeBinding(storage, binding);
+  expect(await acceptInbound(storage, event)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...event, eventId: "Ev457" })).toBe("persisted");
+  await drain(3);
+  expect(state.receipt?.requestId).toBe("native-session:2");
+  expect(state.prompts[1]).toEndWith("What changed?");
+  state.messages = [
+    ...answered,
+    prompt("native-session:2"),
+    { id: "updated", role: "assistant", parts: [{ type: "text", text: "Updated the test." }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["updated"] };
+  await drain(5);
+  expect(state.prompts).toHaveLength(2);
+  expect(posts.filter((text) => text === "Updated the test.")).toHaveLength(1);
+});
+
+test.each(["app_mention", "message"] as const)("a direct thread mention cannot finish quietly (%s)", async (kind) => {
+  const { storage, state, drain, finish, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  const event = { ...root, kind, eventId: "Ev456", messageTs: "1710000004.000001", text: "<@U999> what changed?" };
+  await acceptInbound(storage, event);
+  await drain(3);
+  state.messages = [
+    ...answered,
+    prompt("native-session:2"),
+    { id: "quiet", role: "assistant", parts: [{ type: "text", text: "NO_SLACK_REPLY" }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["quiet"] };
+  await drain(4);
+  expect(posts).not.toContain("NO_SLACK_REPLY");
+  expect((await readInbound(storage, inboundId(event))).value).toMatchObject({
+    status: "failed",
+    diagnostic: "missing_reply",
+  });
+});

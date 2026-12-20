@@ -84,3 +84,32 @@ test.each([
   expect(outcome).toBe("delivered");
   expect(attempts).toEqual([start, { kind: "append", messageId, text: "b".repeat(51) }, { kind: "stop", messageId }]);
 });
+
+test.each([0, 1])("a legacy page link in staged stream segment %i keeps the earlier text", async (index) => {
+  const prefix = "x".repeat(3000 * index);
+  const tail = "a".repeat(3100);
+  const legacy = path.replace("pst%3A", "pstdio%3A");
+  const stagedText = `${prefix}PS-7 ${tail}`;
+  const steps = planEarlierReplySegments(input.conversationId, input.requestId, stagedText);
+  const staged = new Map(
+    steps
+      .slice(0, index + 1)
+      .map(({ id, text }, i) => [
+        id,
+        digest(i ? { kind: "append", messageId, text } : { kind: "start", recipientId: input.recipientId, text }),
+      ]),
+  );
+  const attempts: SlackStreamAction[] = [];
+  const outcome = await reconcileSlackStream({
+    ...input,
+    text: `${prefix}[PS-7](${legacy}) ${tail}`,
+    stagedDigest: async (id) => staged.get(id),
+    async dispatch({ action }) {
+      attempts.push(action);
+      return delivered;
+    },
+  });
+  expect(outcome).toBe("delivered");
+  expect(attempts.map((action) => ("text" in action ? action.text : "")).join("")).toBe(stagedText);
+  expect(attempts.at(-1)).toEqual({ kind: "stop", messageId });
+});

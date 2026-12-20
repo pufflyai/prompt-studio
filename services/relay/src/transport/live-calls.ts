@@ -1,4 +1,4 @@
-import type { LiveClientMessage, LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
 
 export interface CallConnection {
   deviceId: string;

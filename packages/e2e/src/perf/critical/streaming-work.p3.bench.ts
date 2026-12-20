@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { runScenario } from "pst-benchmarks/writer";
 import { afterPaint, desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, seedProject, wait } from "./desktop-project";
 import { installStreamingClock } from "./streaming-clock";

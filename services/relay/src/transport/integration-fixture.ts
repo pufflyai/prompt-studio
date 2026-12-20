@@ -16,7 +16,7 @@ import {
   createManagerAuthentication,
   createManagerHandler,
   migrateAccountManager,
-} from "pstdio-account-manager";
+} from "pst-account-manager";
 import { createRelayAssets } from "../assets/assets";
 import { defaultRelayLimits, type RelayLimits } from "../limits";
 import { migrateRelayStorage } from "../storage/database";
@@ -56,7 +56,7 @@ const initializeTransportFixture = async ({
   phase("manager migration starting");
   await migrateAccountManager(
     managerDatabase.url,
-    new URL("../drizzle/", import.meta.resolve("pstdio-account-manager")).pathname,
+    new URL("../drizzle/", import.meta.resolve("pst-account-manager")).pathname,
   );
   phase("relay migration starting");
   await migrateRelayStorage(relayDatabase.url, new URL("../../drizzle/", import.meta.url).pathname);

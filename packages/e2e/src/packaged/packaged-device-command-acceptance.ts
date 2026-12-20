@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import type { createClient } from "@pstdio/sdk/client";
-import type { ApprovalRequest, JsonPatch } from "pstdio-api-contracts";
+import type { ApprovalRequest, JsonPatch } from "pst-api-contracts";
 import type { createDeviceCommandPolling } from "./packaged-device-command-polling";
 
 type Client = ReturnType<typeof createClient>;

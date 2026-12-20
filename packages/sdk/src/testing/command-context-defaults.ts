@@ -1,4 +1,4 @@
-import type { CommandContext, ExtensionResourcesApi, ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { CommandContext, ExtensionResourcesApi, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
 import { createMemoryActivity } from "./memory-activity";
 import { createMemoryRepoFiles } from "./memory-repo-files";
 

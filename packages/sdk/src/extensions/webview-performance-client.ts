@@ -2,7 +2,7 @@ import type {
   PerformanceMonitoringState,
   PerformanceRecordingExport,
   PerformanceSnapshot,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 import type { GuestHost } from "./guest-host";
 import { getWebviewServiceQueries, type WebviewServiceQuery } from "./webview-service-query";
 

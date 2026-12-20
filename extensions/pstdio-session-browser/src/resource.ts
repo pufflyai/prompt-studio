@@ -1,20 +1,15 @@
 import type { ExtensionSession, ResourceAnchor, ResourceRef } from "@pstdio/sdk/extensions";
+import { sessionStatusPresentation } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "../refs";
-import { sessionDisplayStatus, sessionIndicator } from "./session-indicator";
-import { sessionNickname } from "./session-nickname";
 
 export const sessionResource = (session: ExtensionSession, projectId: string) => {
-  const indicator = sessionIndicator(sessionDisplayStatus(session));
   return {
     type: "session",
     id: session.id,
     extensionId: "pstdio",
     projectId,
     label: session.title,
-    shorthand: sessionNickname(session.id),
-    icon: indicator.icon,
-    iconColor: indicator.color,
-    iconLabel: indicator.label,
+    ...sessionStatusPresentation(session),
     device: session.device,
     metadata: { status: session.status, ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}) },
   };

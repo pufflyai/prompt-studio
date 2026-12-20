@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import type { createAssetObjects } from "./objects";
 import { assetParts, assetUploads, verifiedAssets } from "./schema";
 

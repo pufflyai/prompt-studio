@@ -13,7 +13,7 @@
   "onboarding.skip": "설정 건너뛰기",
   "onboarding.chooseHarnesses": "하네스 선택",
   "onboarding.chooseWork": "어떤 작업을 하시겠어요?",
-  "onboarding.noHarness": "Prompt Studio를 계속 사용할 수 있지만 앱에서 하네스를 실행할 수는 없습니다.",
+  "onboarding.noHarness": "에이전트를 실행할 하네스를 선택하거나 선택하지 않고 계속하세요.",
   "onboarding.continue": "계속",
   "onboarding.finish": "완료",
   "onboarding.back": "뒤로",
@@ -21,7 +21,9 @@
   "onboarding.title": "초기 설정",
   "onboarding.dontShow": "초기 설정 표시 안 함",
   "retry": "Retry",
+  "commands.status": "프로젝트 설정 상태 읽기",
   "commands.preferences": "설정 환경설정 읽기",
   "commands.read": "설정 선택 항목 읽기",
-  "commands.update": "설정 선택 항목 저장"
+  "commands.update": "설정 선택 항목 저장",
+  "onboarding.missingCli": "에이전트를 실행하기 전에 선택한 명령줄 도구를 설치하고 로그인하세요. 지금 계속할 수 있습니다."
 }

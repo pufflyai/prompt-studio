@@ -45,4 +45,4 @@ export type {
   WorkbenchExtensionMetadata,
   WorkbenchExtensionViewBody,
   WorkbenchExtensionViewRecord,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";

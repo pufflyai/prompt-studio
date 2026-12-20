@@ -4,15 +4,24 @@ import { publishedExtensionDirs } from "../verify/verify-published-extensions";
 
 export const independentExtensionNotes = async (root: string, hostVersion: string) => {
   const git = (args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  const tags = git(["tag", "--merged", "HEAD", "--list", "pstdio@*"]);
+  // Published release branches can diverge from main after a cherry-pick.
+  const baseline = process.env.PSTDIO_STABLE_TAG;
+  if (
+    baseline &&
+    (!/^pstdio@\d+\.\d+\.\d+$/.test(baseline) ||
+      git(["rev-parse", "--verify", `refs/tags/${baseline}^{commit}`]).status !== 0)
+  )
+    throw new Error(`Missing stable notes baseline: ${baseline}`);
+  const tags = baseline ? undefined : git(["tag", "--merged", "HEAD", "--list", "pstdio@*"]);
   const previous =
-    tags.status === 0
+    baseline ||
+    (tags?.status === 0
       ? tags.stdout
           .trim()
           .split("\n")
           .filter((tag) => /^pstdio@\d+\.\d+\.\d+$/.test(tag) && Bun.semver.order(tag.slice(7), hostVersion) < 0)
           .sort((a, b) => Bun.semver.order(b.slice(7), a.slice(7)))[0]
-      : undefined;
+      : undefined);
   const sections: string[] = [];
   for (const dir of await publishedExtensionDirs(root)) {
     const manifest = await Bun.file(join(root, dir, "package.json")).json();

@@ -1,4 +1,4 @@
-import { syncRoute } from "pstdio-sync-contracts";
+import { syncRoute } from "pst-sync-contracts";
 
 interface RequestSample {
   actor: string;

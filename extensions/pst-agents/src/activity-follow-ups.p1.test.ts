@@ -100,6 +100,12 @@ test("Activity shows channel messages without Slack instructions and keeps unans
     ],
   });
   const { items } = await activitySessions.run(ctx, { agentId: agent.id });
+  expect(items[0].target).toMatchObject({
+    kind: "page",
+    region: "side",
+    open: "preview",
+    resource: { type: "session", id: session.id, projectId: ctx.projectId },
+  });
   const turns = mergeActivity([], items);
   expect(turns.map((turn) => [turn.markdown, turn.answer?.text])).toEqual([
     ["Release status?", "Ready"],
@@ -138,6 +144,11 @@ test("an alert reply stays in the routine thread and never exposes the automated
         `${plan}This Slack thread is about your earlier alert. Answer decisions and requests in plain text for this thread.\nOriginal alert:\nAn alert\n\nExternal Slack reply from U123:\n\nPlease fix it`,
       ),
       answer("fixed", "Fixed"),
+      user(
+        "update-reply",
+        `${plan}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
+      ),
+      answer("updated", "CI passed"),
     ],
   });
   const page = await activitySessions.run(ctx, { agentId, threadId: root.id });
@@ -145,6 +156,7 @@ test("an alert reply stays in the routine thread and never exposes the automated
   expect(mergeActivity(items, page.items).map((row) => [row.threadId, row.markdown, row.answer?.text])).toEqual([
     [root.id, "", "I checked"],
     [root.id, "Please fix it", "Fixed"],
+    [root.id, "What changed?", "CI passed"],
   ]);
 });
 

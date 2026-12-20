@@ -27,5 +27,5 @@ export type {
   SessionSteeringInput,
   SteerQueuedFollowUpInput,
   UpdateQueuedFollowUpInput,
-} from "pstdio-api-contracts";
-export { sessionAttachmentMimeTypesByExtension } from "pstdio-api-contracts";
+} from "pst-api-contracts";
+export { sessionAttachmentMimeTypesByExtension } from "pst-api-contracts";

@@ -6,9 +6,9 @@ import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 setupPackagedSmokeTests();
 test(
-  "GitHub PR resources can be imported, resolved and linked through the shared service",
+  "GitHub PRs and runs link to sessions and tickets and open on the web",
   async () => {
-    await withPackagedPlanner(expectGithubResources, ["github"]);
+    await withPackagedPlanner(expectGithubResources, ["github", "workbench-fixture"]);
   },
   PACKAGED_TEST_TIMEOUT,
 );

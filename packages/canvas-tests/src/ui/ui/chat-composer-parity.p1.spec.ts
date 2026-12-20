@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
 // Critical extraction parity: model and parameter menus stay compact and usable without replacing an unsent draft.
-test("chat model and harness parameters retain the compact toolbar", async ({ page }, info) => {
+test("chat model and harness parameters retain the compact toolbar", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/ui/examples/gallery/recipes/chat-composer.canvas.tsx#ComposerControls",
@@ -24,14 +24,13 @@ test("chat model and harness parameters retain the compact toolbar", async ({ pa
   await expect(preview.getByRole("menu")).toBeHidden();
   await expect(effort).toBeVisible();
   await expect(preview.locator('[contenteditable="true"]')).toHaveText("Keep this draft");
-  await preview.locator("body").screenshot({ path: info.outputPath("compact-composer.png") });
 });
 
 // Critical parity: existing workspace selection stays in its frame without replacing the unsent input.
-test("existing workspace selection and extension harness icon retain composer parity", async ({ page }, info) => {
+test("existing workspace selection and extension harness icon retain composer parity", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/shared/command-params/workspace-param-field.canvas.tsx#ComposerWorkspace",
+    "packages/pst-dashboard/src/shared/command-params/workspace-param-field.canvas.tsx#ComposerWorkspace",
   );
   await expect(preview.getByRole("button", { name: "Select device", exact: true })).toHaveCount(0);
   const workspace = preview.getByRole("button", { name: "Select workspace", exact: true });
@@ -46,5 +45,4 @@ test("existing workspace selection and extension harness icon retain composer pa
   await preview.getByRole("button", { name: "View saved session", exact: true }).click();
   await expect(preview.getByRole("button", { name: "Open workspace", exact: true })).toContainText("Documentation");
   await expect(preview.locator('[contenteditable="true"]')).toHaveText("Keep this draft");
-  await preview.locator("body").screenshot({ path: info.outputPath("workspace-composer.png") });
 });

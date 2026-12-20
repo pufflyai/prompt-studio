@@ -1,4 +1,5 @@
 {
+  "relatedResources.type": "资源类型",
   "page.create": "创建工作区",
   "page.workspaces": "工作区",
   "action.create": "创建工作区",

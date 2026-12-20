@@ -3,6 +3,7 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "../../theme";
 import { createResourceContextActions } from "../list-row/list-row-chrome";
+import { flattenKanbanRendererListItems, listDropGroup } from "./kanban-renderer-list";
 import { KanbanRendererListRow } from "./kanban-renderer-list-row";
 
 test("group creation is an independent button rather than a button nested in the group trigger", () => {
@@ -88,4 +89,26 @@ test("Kanban list Copy actions keep selection-time execution through the row men
   expect(open?.onSelect).toBeUndefined();
   open?.onClick?.();
   expect(calls).toEqual(["copy", "open"]);
+});
+
+test("dragging over a grouped row highlights its whole nearest group and stops at the next group", () => {
+  const rows = flattenKanbanRendererListItems(
+    [
+      {
+        id: "a",
+        title: "A",
+        isGroup: true,
+        children: [
+          { id: "one", title: "One" },
+          { id: "two", title: "Two" },
+        ],
+      },
+      { id: "b", title: "B", isGroup: true },
+    ],
+    {},
+  );
+  expect(listDropGroup(rows, "two")).toEqual({ start: 0, end: 2 });
+  expect(listDropGroup(rows, "a")).toEqual({ start: 0, end: 2 });
+  expect(listDropGroup(rows, "b")).toEqual({ start: 3, end: 3 });
+  expect(listDropGroup(rows, null)).toBeUndefined();
 });

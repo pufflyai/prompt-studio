@@ -195,7 +195,7 @@ export const installLocalPstdio = ({
 
     const backupPath = getBackupPath(commandPath);
     if (existsSync(backupPath)) {
-      throw new Error(`Refusing to overwrite unmanaged pstdio install at ${commandPath}`);
+      throw new Error(`Refusing to overwrite unmanaged CLI install at ${commandPath}`);
     }
   }
 
@@ -235,7 +235,7 @@ export const removeLocalPstdio = ({ installDir, platform = process.platform, rep
     const installedRepoRoot = readManagedRepoRoot(target);
 
     if (!installedRepoRoot) {
-      throw new Error(`Refusing to remove unmanaged pstdio install at ${target}`);
+      throw new Error(`Refusing to remove unmanaged CLI install at ${target}`);
     }
 
     if (installedRepoRoot !== repoRoot) {

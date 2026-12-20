@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { basename } from "node:path";
-import type { RegistryRelease } from "pstdio-extensions/distribution";
+import type { RegistryRelease } from "pst-extensions/distribution";
 import { registryNotesEngines } from "./registry-notes.fixture";
 
 // The portable smoke checks the host's HTTP contract. The service-container job runs
@@ -80,7 +80,7 @@ export const startRegistryWireFixture = async () => {
       await closed;
     },
     publishBundle: async (version: string, bytes: Uint8Array) => {
-      const { inspectExtensionReleaseBundle } = await import("pstdio-extensions/distribution");
+      const { inspectExtensionReleaseBundle } = await import("pst-extensions/distribution");
       const { descriptor, manifest } = await inspectExtensionReleaseBundle(bytes);
       const release = releases.get(manifest.extensionId)?.find((item) => item.version === version);
       if (!release || descriptor.sourceSha256 !== release.sha256 || manifest.version !== version)
@@ -102,7 +102,7 @@ export const startRegistryWireFixture = async () => {
     },
     publishPackage: async (path: string) => {
       // Only the Bun benchmark uses the generic archive reader. Playwright runs on Node.
-      const { readExtensionPackage } = await import("pstdio-extensions/distribution");
+      const { readExtensionPackage } = await import("pst-extensions/distribution");
       const bytes = await readFile(path);
       const { manifest } = await readExtensionPackage(bytes);
       register(manifest, bytes);

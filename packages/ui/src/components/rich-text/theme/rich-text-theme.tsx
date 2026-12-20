@@ -60,6 +60,8 @@ const theme: EditorThemeClasses = {
   paragraph: "rich-text__p",
   text: {
     underline: "rich-text__textUnderline",
+    strikethrough: "rich-text__textStrikethrough",
+    underlineStrikethrough: "rich-text__textUnderlineStrikethrough",
     italic: "rich-text__textItalic",
     code: "rich-text__textCode",
   },

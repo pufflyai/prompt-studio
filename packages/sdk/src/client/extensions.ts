@@ -19,8 +19,8 @@ import type {
   ListProjectExtensionsResponse,
   StartExtensionOAuthResponse,
   UpgradeProjectExtensionResponse,
-} from "pstdio-api-contracts";
-import type { ExtensionOAuthStatus } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { ExtensionOAuthStatus } from "pst-api-contracts/extension-kernel";
 import type { CommandStream } from "../extensions/command-stream";
 import { type AccountReadIdentity, expectedIdentityQuery } from "./account";
 import { createExtensionControlsClient } from "./extension-controls";

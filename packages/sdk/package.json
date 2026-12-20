@@ -7,7 +7,7 @@
       }
     }
   },
-  "version": "0.52.0",
+  "version": "0.53.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/pufflyai/prompt-studio"
@@ -99,9 +99,9 @@
     "@types/mustache": "^4.2.6",
     "@types/react": "^19.2.0",
     "@types/react-test-renderer": "^19.1.0",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-sync": "workspace:*",
-    "pstdio-sync-contracts": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-sync": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "react": "19.2.4",
     "react-test-renderer": "19.2.4",
     "rolldown": "^1.2.11",

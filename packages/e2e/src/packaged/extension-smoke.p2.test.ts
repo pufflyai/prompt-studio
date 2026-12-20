@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { runTestCommand } from "../scripts/run-test-command";
 import { earlySmokeExit, runSmokeCommand } from "./extension-smoke-command";
@@ -11,6 +11,7 @@ import { writeSmokeExtension } from "./extension-smoke-fixtures";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 const browserHome = mkdtempSync(join(tmpdir(), "extension-smoke-browser-home-"));
 const smokeEnv = { ...process.env, PSTDIO_HOME: browserHome };
@@ -35,7 +36,7 @@ for (const [behavior, code] of [
   ["panels", 0],
   ["empty-panels", 0],
 ] as const) {
-  test(`packaged extension smoke reports ${behavior} outside the checkout`, async () => {
+  const runSmoke = async () => {
     const root = mkdtempSync(join(tmpdir(), "extension-smoke-consumer-"));
     let retained: string | undefined;
     try {
@@ -96,7 +97,11 @@ for (const [behavior, code] of [
       if (retained) rmSync(retained, { recursive: true, force: true });
       rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  };
+  // Browser setup alone exceeded 27 s on Apple Silicon. Leave time for the denial check and host cleanup.
+  const timeout =
+    behavior === "denied" && process.platform === "darwin" && process.arch === "arm64" ? PACKAGED_TEST_TIMEOUT : 30_000;
+  test(`packaged extension smoke reports ${behavior} outside the checkout`, runSmoke, timeout);
 }
 
 test("missing Chromium produces a setup result without changing source", async () => {

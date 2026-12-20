@@ -4,7 +4,9 @@ import type { ResourceContextAction } from "@/components/overlays/resource-conte
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
 import { TreeListBackground } from "./tree-list-background";
 import { buildVirtualRows } from "./tree-list-model";
+import { useTreeMovePreview } from "./tree-list-move-preview";
 import { TreeListMoveSurface } from "./tree-list-move-surface";
+import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import type { TreeListMovePolicy } from "./tree-list-reorder";
@@ -162,12 +164,16 @@ const StackTreeList = (props: TreeListProps) => {
                 onToggleNode={onToggleNode}
                 onMoveNode={onMoveNode}
               />
-              {section.nodes.length === 0 ? section.emptyState : null}
+              {section.nodes.length === 0 && section.emptyState != null ? (
+                <MoveContent id={`empty:${section.id}`}>{section.emptyState}</MoveContent>
+              ) : null}
               {section.pagination &&
               (section.collapsible === false ||
                 section.label === undefined ||
                 expandedSectionIds.includes(section.id)) ? (
-                <TreeListPageBoundary pagination={section.pagination} />
+                <MoveContent id={`page:section:${section.id}`}>
+                  <TreeListPageBoundary pagination={section.pagination} />
+                </MoveContent>
               ) : null}
             </TreeListReveal>
           </Stack>
@@ -178,13 +184,15 @@ const StackTreeList = (props: TreeListProps) => {
 };
 
 export const TreeList = (props: TreeListProps) => {
+  const preview = useTreeMovePreview(props);
+  const expandedNodeIds = preview?.expandedNodeIds ?? props.expandedNodeIds;
   const content = props.draggable ? (
     <TreeListSortable
       virtualize={props.virtualize}
       scrollRef={props.scrollRef}
       sections={props.sections}
       expandedSectionIds={props.expandedSectionIds}
-      expandedNodeIds={props.expandedNodeIds}
+      expandedNodeIds={expandedNodeIds}
       activeNodeId={props.activeNodeId}
       rowVariant={props.rowVariant}
       sectionGap={props.sectionGap}
@@ -200,11 +208,11 @@ export const TreeList = (props: TreeListProps) => {
       canMove={props.canMove}
     />
   ) : (
-    <StackTreeList {...props} />
+    <StackTreeList {...props} expandedNodeIds={expandedNodeIds} />
   );
   const paddedContent = (
     <TreeListSelectionProvider tree={props}>
-      <TreeListMoveSurface onMoveNode={props.onMoveNode}>
+      <TreeListMoveSurface tree={props} preview={preview}>
         {props.leadingContent}
         {content}
       </TreeListMoveSurface>

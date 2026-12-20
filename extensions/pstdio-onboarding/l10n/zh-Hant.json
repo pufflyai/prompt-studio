@@ -13,7 +13,7 @@
   "onboarding.skip": "略過設定",
   "onboarding.chooseHarnesses": "選擇 harnesses",
   "onboarding.chooseWork": "你想做什麼？",
-  "onboarding.noHarness": "你仍可使用 Prompt Studio，但無法從應用程式中執行 harnesses。",
+  "onboarding.noHarness": "選擇執行工具來執行代理程式，也可以不選直接繼續。",
   "onboarding.continue": "繼續",
   "onboarding.finish": "完成",
   "onboarding.back": "返回",
@@ -21,7 +21,9 @@
   "onboarding.title": "初始設定",
   "onboarding.dontShow": "不顯示初始設定",
   "retry": "Retry",
+  "commands.status": "讀取專案設定狀態",
   "commands.preferences": "讀取引導偏好設定",
   "commands.read": "讀取引導選項",
-  "commands.update": "儲存引導選項"
+  "commands.update": "儲存引導選項",
+  "onboarding.missingCli": "執行代理程式之前，請安裝所選的命令列工具並登入。你現在可以繼續。"
 }

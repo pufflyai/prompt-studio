@@ -40,13 +40,13 @@ const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   } satisfies Ticket);
-describe("pstdio planner extension contributions", () => {
+describe("pst planner extension contributions", () => {
   test("registers each command once", () => {
     const ids = (extension.commands ?? []).map(({ id }) => id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 });
-describe("pstdio planner workspace contributions", () => {
+describe("pst planner workspace contributions", () => {
   test("copies the linked ticket file when a ticket worktree is created", async () => {
     const storage = createMemoryStorage();
     const ticket = await seedBacklogTicket(storage);

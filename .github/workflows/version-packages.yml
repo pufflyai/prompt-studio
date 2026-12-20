@@ -1,0 +1,71 @@
+name: Version Packages
+# Keep Changesets independent of the stable publication queue. A patch also
+# refreshes the version floor when it reserves a version ahead of main.
+on:
+  push:
+    branches: [main]
+  workflow_call:
+
+concurrency:
+  group: changesets-version-pr
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  version_pr:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "26.7.0"
+
+      - name: Install dependencies
+        run: bun scripts/ci/install-native-dependencies.ts
+
+      - name: Read the current stable version baseline
+        id: baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+
+      # Changesets action counts ignored changesets, even when versioning has no work.
+      - name: Plan the next version PR
+        id: version_plan
+        env:
+          PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
+        run: |
+          set -euo pipefail
+          bun scripts/release/scoped-changesets.ts status "$RUNNER_TEMP/changeset-status.json"
+          RELEASE_COUNT=$(jq -er '.releases | arrays | length' "$RUNNER_TEMP/changeset-status.json")
+          if [ "$RELEASE_COUNT" -gt 0 ] || ! git diff --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          # The action owns versioning; restore the baseline probe before it runs.
+          git reset --hard HEAD
+
+      - name: Create or update the version PR
+        if: steps.version_plan.outputs.changed == 'true'
+        uses: changesets/action@v1
+        with:
+          version: bun run --cwd scripts release:version
+        env:
+          PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

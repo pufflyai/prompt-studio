@@ -41,7 +41,7 @@ const readProjectExtensions = async (projectId: string) => {
   };
 };
 
-describe("pstdio projects create", () => {
+describe("pst projects create", () => {
   test(
     "creates project, writes config, and sets up default extensions",
     async () => {

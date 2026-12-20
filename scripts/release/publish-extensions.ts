@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import {
   createRegistryClient,
   inspectExtensionReleaseBundle,
@@ -9,7 +9,7 @@ import {
   packExtension,
   readExtensionPackage,
   releaseBundleHost,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact";
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { verifyPublishedExtension } from "../verify/verify-published-extensions";

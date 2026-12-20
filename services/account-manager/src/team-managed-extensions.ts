@@ -4,7 +4,7 @@ import type {
   ManagedPackageDescriptor,
   ManagedPackageUpload,
   TeamExtensionPolicy,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { requireRelay } from "./account-features";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
 import type { createDeviceAccess } from "./device-access";

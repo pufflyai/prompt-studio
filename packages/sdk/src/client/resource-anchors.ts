@@ -1,4 +1,4 @@
-import type { Page } from "pstdio-api-contracts";
+import type { Page } from "pst-api-contracts";
 import type {
   RelatedResourceQuery,
   ResourceAnchor,

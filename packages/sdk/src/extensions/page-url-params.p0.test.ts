@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PageParams } from "pstdio-api-contracts/extension-kernel";
+import type { PageParams } from "pst-api-contracts/extension-kernel";
 import { parsePageUrl, serializePageUrl } from "./page-url";
 
 const page = {

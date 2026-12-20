@@ -55,7 +55,7 @@ const runClose = async (homePath: string, timeoutMs?: number) => {
     const timeout = timeoutMs
       ? setTimeout(() => {
           cli.kill();
-          reject(new Error(`pstdio close did not finish within ${timeoutMs}ms\n${stdout}\n${stderr}`));
+          reject(new Error(`pst close did not finish within ${timeoutMs}ms\n${stdout}\n${stderr}`));
         }, timeoutMs)
       : undefined;
 
@@ -68,7 +68,7 @@ const runClose = async (homePath: string, timeoutMs?: number) => {
   return stdout;
 };
 
-describe("pstdio close", () => {
+describe("pst close", () => {
   let browserToCleanup: Browser | null = null;
   let runtimeToCleanup: ChildProcess | null = null;
 

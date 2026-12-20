@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { execSync } from "node:child_process";
-import { mergeWorktree, rebaseOntoTarget } from "pstdio-wt";
+import { mergeWorktree, rebaseOntoTarget } from "pst-wt";
 import { cleanupDirs } from "./helpers";
 import {
   createBranchWithCommit,

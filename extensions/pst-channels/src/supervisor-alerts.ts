@@ -12,10 +12,12 @@ import { alertSource } from "./alert-thread";
 import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { type Binding, readBinding } from "./inbound-store";
+import { discoverProvider, installed, providerOf } from "./providers";
 import {
   type Connection,
   channelsChanged,
   connectionDeliveryGeneration,
+  connections,
   readConnection,
   readDestination,
   stageDelivery,
@@ -69,6 +71,7 @@ async function selectedSource(storage: ExtensionStorageApi, connection: Connecti
 }
 
 export async function alertRoute(ctx: ExtensionContextBase, connection: Connection, agentId?: string) {
+  if (connection.threads === false || connection.health === "provider_unavailable") return;
   const route = await selectedSource(ctx.storage, connection, agentId);
   if (!route || route === "ambiguous") return route;
   const { enabled, appId, teamId, channelId, agentTarget } = route.source;
@@ -81,8 +84,6 @@ export async function alertRoute(ctx: ExtensionContextBase, connection: Connecti
 }
 
 async function currentRoute(ctx: CommandContext, routineId: string, revision: string) {
-  const { value: connection } = await readConnection(ctx.storage);
-  if (!connection?.desired || !connection.runId || !connection.inboundAppId) return;
   const result = await ctx.commands.execute(showRoutine, { params: { routineId } }).catch(() => null);
   if (!result?.ok) return "pending" as const;
   const routine = result.value;
@@ -91,11 +92,39 @@ async function currentRoute(ctx: CommandContext, routineId: string, revision: st
     !routine.agentEnabled ||
     routine.id !== routineId ||
     !routine.agentId ||
-    routine.revision !== revision ||
-    routine.deviceId !== connection.deviceId
+    routine.revision !== revision
   )
     return;
-  const route = await alertRoute(ctx, connection, routine.agentId).catch(() => "pending" as const);
+  const routes = [];
+  const preferred = await readDestination(ctx.storage, "default");
+  for (const scope of await connections(ctx)) {
+    const { value: connection } = await readConnection(ctx.storage, scope);
+    if (
+      !connection?.desired ||
+      !connection.runId ||
+      !connection.inboundAppId ||
+      connection.deviceId !== routine.deviceId
+    )
+      continue;
+    const provider = providerOf(connection.teamId);
+    if (!(await installed(ctx, provider, connection.installation))) continue;
+    if (!(await discoverProvider(ctx, provider).catch(() => null))) continue;
+    const route = await alertRoute(ctx, connection, routine.agentId).catch(() => "pending" as const);
+    if (!route) continue;
+    const candidate = { connection, route };
+    if (
+      typeof route !== "string" &&
+      preferred.value?.teamId === route.source.teamId &&
+      preferred.value.channelId === route.source.channelId
+    ) {
+      routes.splice(0, routes.length, candidate);
+      break;
+    }
+    routes.push(candidate);
+  }
+  if (routes.length !== 1) return;
+  const { connection, route } = routes[0]!;
+
   if (route === "pending") return route;
   if (!route || typeof route === "string") return;
   return { ...route, deviceId: connection.deviceId, generation: connectionDeliveryGeneration(connection) };

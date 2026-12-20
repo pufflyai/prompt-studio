@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { ProjectDeletionJob } from "pstdio-sync-contracts";
+import type { ProjectDeletionJob } from "pst-sync-contracts";
 import type { createRelayAssets } from "../assets/assets";
 import { lockAccount, projectKey } from "./accounts";
 import { blobOwner } from "./blobs";

@@ -1,8 +1,8 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import type { InstalledExtensionSource } from "@pstdio/sdk/api";
-import { formatExtensionsCheck } from "pstdio-extensions/authoring";
-import { expandHomePath } from "pstdio-paths";
+import { formatExtensionsCheck } from "pst-extensions/authoring";
+import { expandHomePath } from "pst-paths";
 
 export type ExtensionsAddArgs = {
   branch?: string;

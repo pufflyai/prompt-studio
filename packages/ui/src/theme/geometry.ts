@@ -1,4 +1,4 @@
-import { uiCoreFontStack, uiCoreGeometryFromTokens } from "pstdio-theme";
+import { uiCoreFontStack, uiCoreGeometryFromTokens } from "pst-theme";
 import { spacing } from "./primitives/sizes";
 
 /**

@@ -35,7 +35,7 @@ async function defaultReplyStatus(ctx: ExtensionContextBase, connection: Connect
   return "bound";
 }
 
-export const alertStatus = (ctx: ExtensionContextBase, connection: Connection) =>
+const alertStatus = (ctx: ExtensionContextBase, connection: Connection) =>
   alertRoute(ctx, connection)
     .then((route) => {
       if (!route) return "off" as const;

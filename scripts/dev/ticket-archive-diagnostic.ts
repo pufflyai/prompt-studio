@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { StorageRecordIndex } from "pstdio-api-contracts/extension-kernel";
+import type { StorageRecordIndex } from "pst-api-contracts/extension-kernel";
 
 const workspace = process.argv[4];
 const source = process.argv[2];
@@ -21,14 +21,12 @@ if (process.env.PSTDIO_TICKET_ARCHIVE_BENCH_CHILD !== "1") {
   process.exit(code);
 }
 const { createExtensionStorageFixture } = await import(
-  join(workspace, "packages/pstdio-db/src/services/extension-storage/extension-storage.fixture.ts")
+  join(workspace, "packages/pst-db/src/services/extension-storage/extension-storage.fixture.ts")
 );
-const { storageRecordId } = await import(join(workspace, "packages/pstdio-sync/src/records/namespaces.ts"));
+const { storageRecordId } = await import(join(workspace, "packages/pst-sync/src/records/namespaces.ts"));
 const { createMemoryStorage, makeCommandContext } = await import(join(workspace, "packages/sdk/dist/testing/index.js"));
-const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pstdio-db")));
-const { resolveCollectionIndexes } = await import(
-  join(workspace, "packages/pstdio-api-contracts/src/storage-indexes.ts")
-);
+const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pst-db")));
+const { resolveCollectionIndexes } = await import(join(workspace, "packages/pst-api-contracts/src/storage-indexes.ts"));
 const { archiveTicketColumnAction } = await import(
   join(source, "extensions/pstdio-planner/src/commands/archive-ticket.ts")
 );

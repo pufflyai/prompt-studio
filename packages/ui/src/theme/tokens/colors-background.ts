@@ -156,9 +156,9 @@ export const bg = {
     },
   },
 
-  // Shared drag feedback follows the floating-panel indicator palette in every theme.
+  // Use the Kanban group highlight for drag feedback in every theme.
   drop: {
-    DEFAULT: { value: "{colors.bg.accent-primary.default}" },
+    DEFAULT: { value: "{colors.border.accent}" },
     muted: { value: "{colors.fg.muted}" },
   },
 

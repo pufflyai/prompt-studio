@@ -1,0 +1,24 @@
+{
+  "name": "pst-api-runtime-host",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "format": "biome check --write .",
+    "test": "bun ../../scripts/test.ts --scope pst-api-runtime-host",
+    "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --coverage"
+  },
+  "dependencies": {
+    "pst-api-contracts": "workspace:*",
+    "pst-extensions": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

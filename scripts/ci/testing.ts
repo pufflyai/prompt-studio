@@ -2,6 +2,7 @@ export { bakedExtensionReleaseRef } from "../build/baked-extension-release";
 export { createStackApi, inParallel, type StackApi } from "../dev/large-project-api";
 export { writeLargeProjectFiles } from "../dev/large-project-files";
 export { importedSessionId, writeSessionExport } from "../dev/large-project-sessions";
+export { candidateExtensionApiFile } from "../verify/extension-api-source";
 export * from "./browser-smoke-selection";
 export { describeProductionPayload } from "./production-payload";
 export * from "./test-file-shards";

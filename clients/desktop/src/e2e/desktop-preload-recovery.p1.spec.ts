@@ -37,7 +37,7 @@ test("the real desktop offers native recovery and logs when its preload cannot i
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] =>
-          entry[1] !== undefined && !/^(PSTDIO_|E2E_|CI_|GITHUB_|NX_)/.test(entry[0]),
+          entry[1] !== undefined && !/^(PST(?:DIO)?_|E2E_|CI_|GITHUB_|NX_)/i.test(entry[0]),
       ),
     );
     delete env.ELECTRON_RUN_AS_NODE;

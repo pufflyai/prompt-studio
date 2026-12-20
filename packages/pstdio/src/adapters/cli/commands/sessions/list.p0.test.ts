@@ -91,7 +91,7 @@ describe("sessions list", () => {
     const deps = makeDeps({ findProjectRoot: () => null, readConfig: () => null });
     const handler = createHandler(deps);
 
-    expect(handler(argv())).rejects.toThrow("Not inside a pstdio project");
+    expect(handler(argv())).rejects.toThrow("Not inside a pst project");
   });
 
   test("uses --project-id flag", async () => {

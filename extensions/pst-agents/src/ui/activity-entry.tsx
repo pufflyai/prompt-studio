@@ -1,7 +1,9 @@
+// Chat UI loads language grammars that expect Prism on the webview global.
+import "prismjs";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReplyLoader, createTaskSender, mergeActivity } from "./model";
-import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
+import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
+import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
@@ -115,7 +117,7 @@ export function AgentActivity(props: ScreenProps) {
             answers.set(rows[index], answer);
           },
           (cause) => {
-            error = String(cause);
+            error = errorMessage(cause);
           },
         )
         .then(publish);
@@ -154,7 +156,7 @@ export function AgentActivity(props: ScreenProps) {
     try {
       await operation();
     } catch (cause) {
-      setError({ message: String(cause), threadId });
+      setError({ message: errorMessage(cause), threadId });
     } finally {
       setBusy(false);
     }
@@ -243,4 +245,52 @@ export function AgentActivity(props: ScreenProps) {
     />
   );
 }
-export default entry(AgentActivity);
+function ProjectActivity(props: ScreenProps) {
+  const { client, readProjectHarness, t } = props;
+  const [id, setId] = useState(props.agentId);
+  const [error, setError] = useState<string>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (id) return;
+    void attempt;
+    let active = true;
+    async function open() {
+      const ensure = client.commands["ui.activity.ensure"];
+      const existing = await ensure({});
+      if (existing || !active) return existing;
+      const harness = await readProjectHarness?.();
+      if (!active) return;
+      if (!harness)
+        throw new Error(
+          t("agents.missingHarness", "Choose an installed default agent in project settings, then retry."),
+        );
+      return ensure({ harness });
+    }
+    void open().then(
+      (saved) => {
+        if (active && saved) setId(saved);
+      },
+      (reason) => {
+        if (active) setError(errorMessage(reason));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, id, readProjectHarness, t, attempt]);
+  if (id) return <AgentActivity {...props} agentId={id} />;
+  if (error)
+    return (
+      <ErrorMessage
+        persistent
+        error={error}
+        t={t}
+        onRetry={() => {
+          setError(undefined);
+          retry((n) => n + 1);
+        }}
+      />
+    );
+  return <LoadingIndicator t={t} />;
+}
+export default entry(ProjectActivity);

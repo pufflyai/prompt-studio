@@ -39,6 +39,7 @@ export interface PromptEditorProps {
    */
   focusRequested?: boolean;
   onFocusRequestComplete?: () => void;
+  ariaDescription?: string;
   placeholder?: ReactElement | ((isEditable: boolean) => ReactElement | null);
   onChange?: (text: string, state: object) => void;
   onError?: (error: Error) => void;
@@ -88,7 +89,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         <HistoryPlugin />
         <SkillCommandsContext.Provider value={commands}>
           <RichTextPlugin
-            contentEditable={<ContentEditable fullWidth />}
+            contentEditable={<ContentEditable fullWidth ariaDescription={props.ariaDescription} />}
             placeholder={placeholderNode}
             ErrorBoundary={LexicalErrorBoundary}
           />

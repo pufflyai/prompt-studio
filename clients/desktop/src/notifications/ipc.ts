@@ -6,7 +6,7 @@ import {
   initialNotificationSettings,
   type NotificationSettings,
   notificationSettingsSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { DESKTOP_CHANNELS as channels, type DesktopProjectTabsState } from "../desktop-api";
 import { focusPrimaryWindow } from "../security/apply-window-security";
 import type { DesktopWindowController } from "../windows/window-controller";

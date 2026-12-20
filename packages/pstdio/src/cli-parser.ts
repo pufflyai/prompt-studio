@@ -15,7 +15,7 @@ class UsageError extends Error {
 
 export const createCliParser = (rawArgs: string[]) =>
   yargs(rawArgs)
-    .scriptName("pstdio")
+    .scriptName("pst")
     .version(CLI_VERSION)
     .strict()
     .fail((msg, err, yargs) => {

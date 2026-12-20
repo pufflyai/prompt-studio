@@ -1,4 +1,4 @@
-import { teamInviteRecipientSchema } from "pstdio-sync-contracts";
+import { teamInviteRecipientSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 // A service address may include a path, such as https://base.prompt.studio/accounts.
