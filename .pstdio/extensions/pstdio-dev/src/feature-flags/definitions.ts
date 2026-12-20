@@ -1,6 +1,7 @@
 import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
 
-export type Flags = NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
+type HostFlags = NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
+export type Flags = Pick<HostFlags, "teams_enabled" | "managed_extensions_enabled">;
 
 export const flagDefinitions: readonly {
   key: keyof Flags;
