@@ -7,7 +7,7 @@ import type {
 import { navigationPlans } from "./navigation-plans";
 import { reviewLinkProjectionFields, reviewLinkProjections } from "./review-link-projections";
 import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
-import { ticketCommandPlans } from "./ticket-scope";
+import { selectedOptions, ticketCommandPlans } from "./ticket-scope";
 
 const choose = (first: string, fallback: RecordModelExpression): RecordModelExpression => ({
   op: "if",
@@ -209,7 +209,8 @@ export const ticketColumnModel = {
 const projection = (field: RecordModelField) => ({ ...field, role: "projection" as const });
 export const navigationModel = {
   id: "ticket-navigation",
-  version: 1,
+  version: 2,
+  inputs: { tagOptions: { type: "object", source: "parameter", optional: true } },
   models: {
     tickets: {
       kinds: ["ticket", "tickets"],
@@ -228,11 +229,18 @@ export const navigationModel = {
         nativeTags: projection(positionFields.nativeTags),
         importedTags: projection(positionFields.importedTags),
         tags: projection(positionFields.tags),
+        draft: positionFields.draft,
+        isDraft: positionFields.isDraft,
+        nativeOptions: projection(positionFields.nativeOptions),
+        importedOptions: projection(positionFields.importedOptions),
+        members: projection(positionFields.options),
+        options: selectedOptions,
       },
     },
   },
   plans: {
     ...navigationPlans,
+    ...ticketCommandPlans,
     selected: {
       ...orderPlan,
       parameters,
@@ -256,7 +264,7 @@ const boundary = { field: "logical", op: "gt", value: { parameter: "after" } } a
 const keyPlan = { ...columnPlan, parameters: { after: { type: "string" } }, where: boundary } as const;
 export const ticketOrderModel = {
   id: "ticket-order",
-  version: 1,
+  version: 2,
   models: {
     ...reviewModel.models,
     tickets: {
@@ -266,8 +274,6 @@ export const ticketOrderModel = {
     },
   },
   plans: {
-    ...ticketCommandPlans,
-
     allKeys: keyPlan,
     activeKeys: { ...keyPlan, where: { all: [active, boundary] } },
     blockerKeys: { ...keyPlan, where: { all: [{ field: "blockerCandidate", op: "eq", value: true }, boundary] } },

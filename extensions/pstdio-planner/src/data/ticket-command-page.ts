@@ -3,7 +3,7 @@ import { readTagDefinitions } from "./definition-query";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { requireTickets, resolveStatusId, resolveTagOptionIds } from "./resolve";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
-import { ticketOrderModel } from "./ticket-order-model";
+import { navigationModel } from "./ticket-order-model";
 import { numberedSummaries } from "./ticket-query-summary";
 import { commandFields, commandPlanName } from "./ticket-scope";
 
@@ -26,18 +26,21 @@ export const ticketCommandPage = async (
   if (!input.includeDraft) args.draft = !!input.draft;
   if (input.status) args.status = await resolveStatusId(ctx.storage, input.status);
   if (input.parent) args.parents = (await requireTickets(ctx, input.parent)).map(({ id }) => id);
+  const parameters: JsonObject = {};
   if (input.tags?.length) {
     const ids = await resolveTagOptionIds(ctx.storage, input.tags);
+    args.options = ids;
     const definitions = await readTagDefinitions(ctx.storage);
-    args.options = ids.map((id) => {
-      const owners = definitions.filter((tag) => tag.options.some((option) => option.id === id));
-      if (owners.length !== 1) throw new Error(`Expected one property for option "${id}"`);
-      return JSON.stringify([owners[0].id, id]);
-    });
+    const requested = new Set(ids);
+    parameters.tagOptions = Object.fromEntries(
+      definitions.flatMap((tag) =>
+        tag.options.filter((option) => requested.has(option.id)).map(({ id }) => [JSON.stringify([tag.id, id]), id]),
+      ),
+    );
   }
   const models = ctx.storage.records.readModels;
   const options = { signal: ctx.signal };
-  const prepared = await models.prepare({ bundle: ticketOrderModel.id }, options);
+  const prepared = await models.prepare({ bundle: navigationModel.id, parameters }, options);
   try {
     const { selection, at } = await models.select(
       { binding: prepared.binding, plan: commandPlanName(args), args },

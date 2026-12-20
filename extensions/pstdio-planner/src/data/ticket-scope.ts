@@ -1,4 +1,4 @@
-import type { RecordModelPredicate, RecordReadModelBundle } from "@pstdio/sdk/extensions";
+import type { RecordModelField, RecordModelPredicate, RecordReadModelBundle } from "@pstdio/sdk/extensions";
 
 export const commandFields = [
   "logical",
@@ -11,6 +11,22 @@ export const commandFields = [
   "updatedAt",
   "dependsOn",
 ];
+// Option IDs may belong to more than one tag. Only a current owner can
+// contribute a match, and the membership index counts each ticket once.
+const optionId = { get: { parameter: "tagOptions" }, key: { variable: "token" } } as const;
+export const selectedOptions: RecordModelField = {
+  type: "array",
+  role: "projection",
+  derive: {
+    kind: "expression",
+    expression: {
+      each: { each: { field: "members" }, as: "token", mode: "filter", where: { op: "isString", args: [optionId] } },
+      as: "token",
+      mode: "map",
+      where: optionId,
+    },
+  },
+};
 const filters = {
   archived: { field: "isArchived", op: "eq", type: "boolean" },
   draft: { field: "isDraft", op: "eq", type: "boolean" },

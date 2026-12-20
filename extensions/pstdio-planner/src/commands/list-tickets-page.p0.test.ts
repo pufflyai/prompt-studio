@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { putTag } from "./../data/collections";
 import { plannerStorage } from "../data/planner-storage.fixture";
 
 import { putTicket } from "../data/ticket-context.fixture";
@@ -72,4 +73,46 @@ test("CLI listing restarts a changed first page but refuses a stale continuation
   expect(first.cursor).toBeString();
   await save("later");
   await expect(listTicketsCommand.run(ctx, { limit: 1, cursor: first.cursor } as never)).rejects.toThrow("stale");
+});
+
+test("CLI matches a shared option ID under either current property without counting a ticket twice", async () => {
+  const storage = plannerStorage();
+  for (const id of ["team", "track", "removed"]) {
+    await putTag(storage, {
+      id,
+      name: id,
+      sortOrder: 1,
+      type: "multi_select",
+      options: (id === "removed" ? ["other"] : ["blue"]).map((id) => ({
+        id,
+        name: id,
+        color: "blue",
+        sortOrder: 0,
+        icon: null,
+        description: null,
+      })),
+    });
+  }
+  for (const [id, keys] of [
+    ["first", ["team"]],
+    ["second", ["track"]],
+    ["both", ["team", "track"]],
+    ["old", ["removed"]],
+  ] as const) {
+    await putTicket(storage, {
+      id,
+      shorthand: `T-${id}`,
+      title: id,
+      content: `# ${id}`,
+      statusId: "ready",
+      tags: Object.fromEntries(keys.map((key) => [key, ["blue"]])),
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+      archived: false,
+    });
+  }
+  const ctx = makeCommandContext({ storage, params: {} });
+  const result = await listTicketsCommand.run(ctx, { tags: ["blue"] } as never);
+  expect(result.total).toBe(3);
+  expect(result.tickets.map((ticket) => ticket.title).sort()).toEqual(["both", "first", "second"]);
 });
