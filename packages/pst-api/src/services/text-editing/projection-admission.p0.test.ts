@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { StorageRevisionChangedError } from "pstdio-sync";
+import { StorageRevisionChangedError } from "pst-sync";
 import * as Y from "yjs";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { resolveNativeTextAccess } from "../native-documents/source-access";

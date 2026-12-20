@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { collectRevisionDependencies, hashRevisionDependencies } from "pstdio-extensions/revision-dependencies";
+import { collectRevisionDependencies, hashRevisionDependencies } from "pst-extensions/revision-dependencies";
 import { inspectManagedWebviewBuildInputs, prepareManagedWebviewBuildSource } from "./extension-webview-build-source";
 
 describe("prepareManagedWebviewBuildSource", () => {

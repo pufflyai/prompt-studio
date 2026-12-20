@@ -1,4 +1,4 @@
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 import type { ScopedDeviceLogin } from "./native-store";
 import type { createProjectCopyStore, ProjectCopy } from "./project-copy-store";
 

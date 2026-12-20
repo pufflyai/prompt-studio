@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { queryField } from "pstdio-sync/records";
-import type { StoragePredicate, StorageRecordIndex, StorageRelatedSelection } from "pstdio-sync-contracts";
+import { queryField } from "pst-sync/records";
+import type { StoragePredicate, StorageRecordIndex, StorageRelatedSelection } from "pst-sync-contracts";
 import { type QuerySqlOwner, recordFieldSql, recordScopeSql } from "./record-query-sql";
 
 const semanticField = (index: StorageRecordIndex, field: string) =>

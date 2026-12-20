@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { projectExtensionInstanceSchema, setProjectExtensionEnabledRequestSchema } from "pstdio-api-contracts";
+import { projectExtensionInstanceSchema, setProjectExtensionEnabledRequestSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { ProjectExtensionLifecycleRouteDeps } from "../project-extension-lifecycle";

@@ -1,5 +1,5 @@
-import type { OrderedAdmission, OrderedDecision, OrderedOperation } from "pstdio-sync/records";
-import type { createOrderedReceiptIndex, OrderedIndexReference, OrderedReceipt } from "pstdio-sync/relay";
+import type { OrderedAdmission, OrderedDecision, OrderedOperation } from "pst-sync/records";
+import type { createOrderedReceiptIndex, OrderedIndexReference, OrderedReceipt } from "pst-sync/relay";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
 import { operationDependencies } from "./ordered-rebase";

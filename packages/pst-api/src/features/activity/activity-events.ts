@@ -1,4 +1,4 @@
-import type { ActivityEvent } from "pstdio-api-contracts";
+import type { ActivityEvent } from "pst-api-contracts";
 import type { RouteDeps } from "../deps";
 
 type EmitActivityEventInput = {

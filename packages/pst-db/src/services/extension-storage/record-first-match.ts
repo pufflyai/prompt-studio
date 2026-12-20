@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { expressionArray } from "./query-expression-values";
 

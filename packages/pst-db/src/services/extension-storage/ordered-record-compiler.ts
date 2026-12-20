@@ -1,1 +1,1 @@
-export { compileOrderedGroup } from "pstdio-sync/records";
+export { compileOrderedGroup } from "pst-sync/records";

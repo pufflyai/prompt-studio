@@ -1,4 +1,4 @@
-import { fingerprint, type Json, type StateInfo, type StoredUpdate } from "pstdio-sync-contracts";
+import { fingerprint, type Json, type StateInfo, type StoredUpdate } from "pst-sync-contracts";
 import { openUpdate, sealUpdate } from "../encryption";
 import { createEncryptedManifestNodes, type OrderedIndexBlobs } from "../relay";
 import { encodeBytes } from "../shared";

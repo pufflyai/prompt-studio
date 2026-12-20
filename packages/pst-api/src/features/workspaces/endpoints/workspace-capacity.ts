@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { updateWorkspaceCapacityInputSchema, workspaceCapacitySchema } from "pstdio-api-contracts";
+import { updateWorkspaceCapacityInputSchema, workspaceCapacitySchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 

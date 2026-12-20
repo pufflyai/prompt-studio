@@ -6,7 +6,7 @@ import {
   issueAutomationTokenResponseSchema,
   listAutomationRunEventsResponseSchema,
   listAutomationTokensResponseSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppBindings, AppRouteHandler } from "../../types";
 import { AutomationRequestError, bearerTokenFrom } from "./automation-policy";
 import type { AutomationRouteDeps } from "./deps";

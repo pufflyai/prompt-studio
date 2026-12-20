@@ -1,5 +1,5 @@
-import { serviceAddress, serviceUrl } from "pstdio-sync/relay";
-import { managedExtensionHostHeader, managedExtensionHostVersion } from "pstdio-sync-contracts";
+import { serviceAddress, serviceUrl } from "pst-sync/relay";
+import { managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
 import { z } from "zod";
 
 // The manager may run under a path, such as https://base.prompt.studio/accounts.

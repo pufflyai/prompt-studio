@@ -7,7 +7,7 @@ import {
   resourceAnchorPageSchema,
   resourceAnchorQueryPageSchema,
   resourceAnchorQuerySchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppBindings } from "../../types";
 import { createResourceLinksApi } from "../extensions/command-environment/resource-links";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

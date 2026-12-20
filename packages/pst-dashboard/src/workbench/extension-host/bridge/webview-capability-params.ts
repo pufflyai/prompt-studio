@@ -6,13 +6,9 @@ import {
   teamMembershipReadSchema,
   teamMembershipWriteSchema,
   textEditingRequestSchema,
-} from "pstdio-api-contracts";
-import type { WebviewHostCapability, WebviewHostCapabilityParams } from "pstdio-api-contracts/extension-kernel";
-import {
-  deviceFileInputSchema,
-  isNavigationTarget,
-  type NavigationTarget,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { WebviewHostCapability, WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
+import { deviceFileInputSchema, isNavigationTarget, type NavigationTarget } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { webviewEditingSessionParamsSchema } from "./webview-editing-params";
 import { webviewNotificationActionParamsSchema } from "./webview-notification-params";

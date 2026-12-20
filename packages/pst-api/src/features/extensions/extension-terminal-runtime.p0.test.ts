@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import type { ExtensionLoggerApi, TerminalEvent } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionLoggerApi, TerminalEvent } from "pst-api-contracts/extension-kernel";
 import { createEventQueue, createTerminalSupervisor } from "./extension-terminal-runtime";
 
 interface LogRecord {

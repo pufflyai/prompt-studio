@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { matchesResourceWhen } from "@pstdio/sdk/extensions";
-import { declaredCreateCommandIds, text } from "pstdio-extensions/workbench";
+import { declaredCreateCommandIds, text } from "pst-extensions/workbench";
 import type { Disposable, WorkbenchCommandExecutionContext } from "../../model";
 import { workbenchCommandPaletteMenuPath } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";

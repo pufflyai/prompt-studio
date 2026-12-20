@@ -1,12 +1,16 @@
 import { basename } from "node:path";
-import type { CreateProjectInput, ExtensionSetupWarning } from "pstdio-api-contracts";
+import type { CreateProjectInput, ExtensionSetupWarning } from "pst-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { inProjectWorkspaceQueue, runWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
 import { PROVIDER_READY_TIMEOUT_MS } from "../workspaces/workspace-provider-creation";
-import { hasPendingRestoredFolderSetup, restoredFolderSetupPending } from "../workspaces/workspace-provider-identity";
+import {
+  hasPendingFolderSetup,
+  hasPendingRestoredFolderSetup,
+  restoredFolderSetupPending,
+} from "../workspaces/workspace-provider-identity";
 import { reconcileProviderWorkspaces } from "../workspaces/workspace-provider-reconciliation";
 import {
   canonicalFolder,
@@ -18,20 +22,15 @@ import {
 import type { ProjectsRouteDeps } from "./deps";
 import { restoreProjectArtifacts } from "./project-artifacts";
 import { retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
+import {
+  finishInitialRestore,
+  folderProviderParams,
+  restoreBeforeProvisioning,
+  trackFolderSetup,
+} from "./project-folder-setup";
 import { setupRepoExtensions } from "./setup-repo-extensions";
 
-const creations = new Map<string, Promise<unknown>>();
-export const withFolderCreation = async <T>(path: string | null, create: () => Promise<T>) => {
-  if (!path) return create();
-  const previous = creations.get(path) ?? Promise.resolve();
-  const pending = previous.catch(() => undefined).then(create);
-  creations.set(path, pending);
-  try {
-    return await pending;
-  } finally {
-    if (creations.get(path) === pending) creations.delete(path);
-  }
-};
+export { withFolderCreation } from "./project-folder-setup";
 
 export const resolveInitialWorkspace = async (input: CreateProjectInput) => {
   const local = input.initial_workspace.provider_id === rootProviderId;
@@ -67,7 +66,7 @@ export const projectWorkspaceNeedsSetup = (
   workspace.initializing ||
   Boolean(workspace.setup_error) ||
   workspace.provider_state !== "ready" ||
-  hasPendingRestoredFolderSetup(workspace);
+  hasPendingFolderSetup(workspace);
 
 const isPreparedProjectWorkspace = (workspace: ProjectWorkspace) =>
   Boolean(workspace.root_path || workspace.provider_ref_json) && !projectWorkspaceNeedsSetup(workspace);
@@ -117,10 +116,18 @@ const configureProjectTools = async (
   }
   deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
   options.onSetupAvailable?.();
-  await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
+  const restoreFiles = () =>
+    traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
+  const restoreFirst = options.restored || restoreBeforeProvisioning(workspace);
+  if (restoreFirst) {
+    await restoreFiles();
+    if (workspace.provider_params_json.initialFileRestorePending)
+      await finishInitialRestore(deps.workspaceService, workspace.id);
+  }
   const provisioned = await traceSetupPhase("project.provision", context, () =>
     runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath, background: options.backgroundTools }),
   );
+  if (!restoreFirst) await restoreFiles();
   await deps.extensionRuntimeCatalog.activate(projectId);
   return provisioned;
 };
@@ -215,7 +222,11 @@ const initializeLocalProjectWorkspace = async (
       ensureWorkspaceConfig(rootPath, rootPath, workspace.id, projectId, deps, { restored: options.restored }),
     );
     if (!options.backgroundTools)
-      return await configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options);
+      return await trackFolderSetup(
+        deps.workspaceService,
+        workspace.id,
+        configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options),
+      );
 
     const ready = (await deps.workspaceService.setSetupError(workspace.id, null)) ?? workspace;
     startProjectTools(deps, projectId, ready, setupExtensions, options);
@@ -280,7 +291,6 @@ const initializeWorkspace = async (
   }
   const restored =
     initial.provider_id === rootProviderId && (options.restored || hasPendingRestoredFolderSetup(existing));
-  const { [restoredFolderSetupPending]: _pending, ...providerParams } = initial.params;
   const remoteSetupError = initial.provider_id !== rootProviderId ? await extensionSetupError(setupExtensions) : null;
   const hasProviderOperation = providerOperation(existing);
   if (existing && hasProviderOperation && !remoteSetupError) {
@@ -298,7 +308,7 @@ const initializeWorkspace = async (
           createProviderBackedWorkspace(deps, {
             projectId,
             providerId: initial.provider_id,
-            params: restored ? providerParams : initial.params,
+            params: folderProviderParams(initial, needsFolderRetry || restored),
             isDefault: true,
             restoredFolderSetup: restored,
             backgroundTools: options.backgroundTools,
@@ -336,7 +346,7 @@ export const initializeProjectWorkspace = (
 export const resumeRestoredFolderSetup = (deps: ProjectsRouteDeps, projectId: string) =>
   inProjectWorkspaceQueue(deps, projectId, async () => {
     const home = await deps.workspaceService.getDefault(projectId);
-    if (!home || !(hasPendingRestoredFolderSetup(home) || pendingCloudSetup(home))) return;
+    if (!home || !(hasPendingFolderSetup(home) || pendingCloudSetup(home))) return;
     const path = home.provider_params_json.path;
     if (typeof path !== "string") return;
     return initializeWorkspace(deps, projectId, { provider_id: rootProviderId, params: { path } });

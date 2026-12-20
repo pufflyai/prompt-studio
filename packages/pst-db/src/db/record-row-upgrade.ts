@@ -1,8 +1,8 @@
 import { isDeepStrictEqual as equal } from "node:util";
 import { sql } from "drizzle-orm";
 import type { PgInsertValue } from "drizzle-orm/pg-core";
-import type { OrderedRecord } from "pstdio-sync/records";
-import type { Json } from "pstdio-sync-contracts";
+import type { OrderedRecord } from "pst-sync/records";
+import type { Json } from "pst-sync-contracts";
 import { jsonBatches } from "../services/extension-storage/json-batches";
 import {
   canonicalRecordFromRow,

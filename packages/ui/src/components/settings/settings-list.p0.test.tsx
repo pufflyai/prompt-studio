@@ -212,3 +212,28 @@ test("wide rows stack under their label in a narrow group", () => {
     /@container settings \(max-width: 28rem\)\{[^}]*\[data-wide\]\{grid-template-columns:minmax\(0, 1fr\)/,
   );
 });
+
+test("group actions sit in the group heading, before its rows", () => {
+  const html = render(
+    <ParamEditor
+      variant="settings"
+      groups={[
+        {
+          id: "connection",
+          title: "Acme",
+          description: "Connected",
+          params: [{ id: "token", type: "readOnly", name: "Bot token", value: "••••" }],
+        },
+      ]}
+      renderGroupActions={(group) => <button type="button">Edit {group.title}</button>}
+    />,
+  );
+  const all = elements(html);
+  const heading = all.findIndex((element) => element.text === "Acme");
+  const action = all.findIndex((element) => element.tag === "button" && element.text === "Edit Acme");
+  const row = all.findIndex((element) => element.text === "Bot token");
+  expect(heading).toBeGreaterThanOrEqual(0);
+  expect(action).toBeGreaterThan(heading);
+  expect(action).toBeLessThan(row);
+  expect(render(<SettingsGroup title="Acme">rows</SettingsGroup>)).not.toContain("<button");
+});

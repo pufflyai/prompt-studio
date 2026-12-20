@@ -1,11 +1,11 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
-import type { DbClient } from "pstdio-db";
+import type { DbClient } from "pst-db";
 import {
   createDb,
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { getFullState, SYNCED_TABLES } from "./get-full-state";
 
 let db: DbClient;

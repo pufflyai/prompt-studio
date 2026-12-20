@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WSContext, WSEvents } from "hono/ws";
-import type { HarnessAuthenticationServerMessage } from "pstdio-api-contracts";
+import type { HarnessAuthenticationServerMessage } from "pst-api-contracts";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createHarnessAuthenticationWebSocketEvents } from "./authentication-socket";
 

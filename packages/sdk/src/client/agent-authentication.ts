@@ -5,7 +5,7 @@ import {
   harnessAuthenticationServerMessageSchema,
   RUNTIME_WEBSOCKET_PROTOCOL,
   WEBSOCKET_CREDENTIAL_PROTOCOL_PREFIX,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { type ClientOptions, createRequestHeaders, resolveBaseUrl } from "./request";
 
 export interface AgentAuthenticationOptions {
@@ -17,7 +17,7 @@ export interface AgentAuthenticationOptions {
 
 const replyToAuthenticationPrompt = async (
   socket: WebSocket,
-  message: Extract<import("pstdio-api-contracts").HarnessAuthenticationServerMessage, { type: "prompt" }>,
+  message: Extract<import("pst-api-contracts").HarnessAuthenticationServerMessage, { type: "prompt" }>,
   handlers: AgentAuthenticationOptions,
   isDone: () => boolean,
 ) => {

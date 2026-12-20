@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
+import { readPerformanceEndpointDescriptor, resolvePstPerformanceEndpoint } from "pst-paths";
 import { readPerformanceEndpoint } from "pstdio/performance";
-import { readPerformanceEndpointDescriptor, resolvePstdioPerformanceEndpoint } from "pstdio-paths";
 import { test } from "../testing/packaged-fixture";
 import {
   createPackagedHome,
@@ -83,7 +83,7 @@ test("shares the performance snapshot with people and agents until monitoring st
     ({ app } = await launchProject("Shared snapshot", { monitoring: true, homeReadyTimeoutMs: 15_000 }));
 
     // Wait for the first live workbench sample without polling the browser bridge during startup.
-    const endpoint = resolvePstdioPerformanceEndpoint({ env: { PSTDIO_HOME: app.home } });
+    const endpoint = resolvePstPerformanceEndpoint({ env: { PSTDIO_HOME: app.home } });
     await expect
       .poll(
         async () => {

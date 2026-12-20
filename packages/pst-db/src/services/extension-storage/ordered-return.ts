@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   coreOwnerId,
   type OrderedBase,
@@ -10,8 +10,8 @@ import {
   prepareOrderedOperation,
   projectBoundedOrderedOperation,
   readOrderedPath,
-} from "pstdio-sync/records";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import { documents } from "../../db/schemas/documents";
 import { storage_ordered_operations as operations, owners } from "../../db/schemas.pg";
 import type { OrderedJournal } from "./ordered-journal";

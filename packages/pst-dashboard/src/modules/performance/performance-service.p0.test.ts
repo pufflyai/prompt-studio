@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createExtensionWebviewHostCapabilities } from "@/workbench/public/extensions";
 import type { PerformanceHost } from "./performance-host";
 import { createPerformanceMonitoringController } from "./performance-monitoring-controller";

@@ -1,4 +1,4 @@
-import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import type { WorkspacesRouteDeps } from "./deps";
 import { getAcceptedProviderOperation, getLiveProviderWorkspace } from "./workspace-provider-accepted-operation";
 import { finalizeWorkspaceDelete } from "./workspace-provider-lifecycle";
@@ -276,23 +276,42 @@ const reconcileProviderWorkspacePass = async (
   deps: WorkspacesRouteDeps,
   projectId: string,
   options: ReconciliationOptions,
+  eligible = needsProviderReconciliation,
 ) => {
   const workspaces = await listReconciliationWorkspaces(deps, projectId, options.workspaceId);
-  const pending = workspaces.filter(needsProviderReconciliation);
+  const pending = workspaces.filter(eligible);
 
-  await Promise.allSettled(
+  const results = await Promise.allSettled(
     pending.map((candidate) =>
       deps.workspaceService.maintenance.runExclusive(candidate.id, async () => {
         if (options.signal?.aborted) return;
         // Deletion and file provisioning own this same gate. Re-read after waiting so a
         // previously discovered ready target cannot allocate files after its deletion.
         const workspace = await getLiveProviderWorkspace(deps, { id: candidate.id, project_id: projectId });
-        if (!workspace || !needsProviderReconciliation(workspace)) return;
+        if (!workspace || !eligible(workspace)) return;
         await reconcileWorkspace(deps, workspace, options);
+        return workspace.id;
       }),
     ),
   );
+  return results.flatMap((result) => (result.status === "fulfilled" && result.value ? [result.value] : []));
 };
+
+// A previously interrupted project folder can recover in background provisioning.
+// Retry only resolution of existing local targets, never creation or removal.
+export const retryLocalWorkspaceResolutions = (deps: WorkspacesRouteDeps, projectId: string, signal?: AbortSignal) =>
+  reconcileProviderWorkspacePass(
+    deps,
+    projectId,
+    { signal },
+    (workspace) =>
+      !isBuiltInProviderId(workspace.provider_id) &&
+      workspace.execution_kind === "local" &&
+      workspace.provider_ref_json !== null &&
+      (workspace.provider_state === "failed" || workspace.provider_state === "provider_missing") &&
+      workspace.provider_error_json?.retryable === true &&
+      (workspace.provider_operation_kind === null || workspace.provider_operation_kind === "create"),
+  );
 
 export const reconcileProviderWorkspaces = async (
   deps: WorkspacesRouteDeps,

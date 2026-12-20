@@ -1,5 +1,5 @@
-import { extensionResourceRefSchema, jsonObjectSchema } from "pstdio-api-contracts";
-import { isNavigationTarget, type NavigationTarget } from "pstdio-api-contracts/extension-kernel";
+import { extensionResourceRefSchema, jsonObjectSchema } from "pst-api-contracts";
+import { isNavigationTarget, type NavigationTarget } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 
 const action = z.discriminatedUnion("kind", [

@@ -1,4 +1,4 @@
-import { isProcessAlive } from "pstdio-paths";
+import { isProcessAlive } from "pst-paths";
 import { isWorkerAlive, type Ownership, observeWorker, running, type WorkerProcess } from "./stop-worker-tree";
 import { type ProcessEntry, readDirectChildren, readProcesses } from "./worker-tree-rows";
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
+import { createMemoryDocumentStore } from "pst-sync";
 import type { createPersonalContext } from "./personal-context";
 import { createPersonalDocuments } from "./personal-documents";
 

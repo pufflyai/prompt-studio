@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { fileDiffSchema, workspaceDiffFilesResponseSchema, workspaceDiffResponseSchema } from "pstdio-api-contracts";
-import { getWorktreeDiff, getWorktreeDiffFile, getWorktreeDiffSummaryFiles } from "pstdio-wt";
+import { fileDiffSchema, workspaceDiffFilesResponseSchema, workspaceDiffResponseSchema } from "pst-api-contracts";
+import { getWorktreeDiff, getWorktreeDiffFile, getWorktreeDiffSummaryFiles } from "pst-wt";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";

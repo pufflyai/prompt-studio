@@ -16,7 +16,7 @@ const connectionPath = join(repo, "__test-tmp__/dev-isolated/pstdio-playwright/c
 assert(!existsSync(connectionPath), "Stop the previous demo with bun run dev:playwright:down first");
 execFileSync(
   "bun",
-  ["run", "build", "--", "--scope", "pstdio-dashboard", "--scope", "pstdio-api", "--include-dependencies"],
+  ["run", "build", "--", "--scope", "pst-dashboard", "--scope", "pst-api", "--include-dependencies"],
   {
     cwd: repo,
     stdio: "inherit",

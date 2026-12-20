@@ -1,4 +1,4 @@
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 // Writes in a burst, such as one sync round or one command, commit a few milliseconds apart and

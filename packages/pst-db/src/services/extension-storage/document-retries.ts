@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";
 import { ensureFileDocument, fileDocumentWhere, readFileDocumentHead } from "./document-file-persistence";

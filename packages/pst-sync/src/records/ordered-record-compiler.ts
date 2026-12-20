@@ -1,4 +1,4 @@
-import { canonicalJson, type Json, type StorageTextDeclaration } from "pstdio-sync-contracts";
+import { canonicalJson, type Json, type StorageTextDeclaration } from "pst-sync-contracts";
 import { applyJsonChanges, observeJson, parseJsonPointer, replacementChanges } from "./ordered-json";
 import { type OrderedRecord, prepareOrderedOperation } from "./ordered-operation";
 import { readOrderedObservation } from "./ordered-operation-wire";

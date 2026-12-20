@@ -1,10 +1,10 @@
-import { isLoopbackExtensionConnectionHost, readExtensionConnectionOrigin } from "pstdio-api-contracts/extension-host";
+import { isLoopbackExtensionConnectionHost, readExtensionConnectionOrigin } from "pst-api-contracts/extension-host";
 import type {
   DeclaredExtensionConnection,
   ExtensionConnectionRequest,
   HttpExtensionConnection,
   JsonValue,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;

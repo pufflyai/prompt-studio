@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isProcessAlive } from "pstdio-paths";
+import { isProcessAlive } from "pst-paths";
 import { preparationHostIdentity } from "../prepared-revision";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { closeBackendWorkers, loadBackendDefinition, restartBackendWorker } from "./backend-workers";

@@ -1,9 +1,5 @@
-import {
-  type AutomationRun,
-  type CreateAutomationRunInput,
-  createAutomationRunInputSchema,
-} from "pstdio-api-contracts";
-import type { AutomationRunFilter } from "pstdio-api-contracts/extension-kernel";
+import { type AutomationRun, type CreateAutomationRunInput, createAutomationRunInputSchema } from "pst-api-contracts";
+import type { AutomationRunFilter } from "pst-api-contracts/extension-kernel";
 import { admitAutomationRun } from "./automation-admission";
 import {
   type AutomationPolicyDeps,

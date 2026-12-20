@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { seedTextDocument } from "pstdio-sync/text";
+import { seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import { validateReplaySource } from "./replay-source";
 import { validateNativeSourceAuthority } from "./validate-writable-source";

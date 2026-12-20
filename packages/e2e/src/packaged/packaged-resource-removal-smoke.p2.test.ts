@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect as browserExpect, chromium } from "@playwright/test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";

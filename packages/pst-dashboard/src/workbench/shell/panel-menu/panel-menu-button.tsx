@@ -82,6 +82,7 @@ export const WorkbenchPanelMenuButton = (props: {
       floatingMenu.setOpen(entry.placement.widgetId, true, peers);
     },
   }));
+  if (view.singlePane && view.placementId === entry.placement.widgetId) return null;
   const button = (
     <Tooltip content={entry.title}>
       <IconButton

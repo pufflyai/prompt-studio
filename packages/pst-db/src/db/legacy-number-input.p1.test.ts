@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pstdio-sync/records";
+import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
 import * as Y from "yjs";
 import { createExtensionResourceSequencesDBService } from "../services/extension-resource-sequences";
 import { captureDocumentFiles } from "../services/extension-storage/document-history.fixture";

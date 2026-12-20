@@ -1,5 +1,5 @@
-import type { currentRuntimeOperationOrigin } from "pstdio-diagnostics";
-import type { StorageOwner } from "pstdio-sync";
+import type { currentRuntimeOperationOrigin } from "pst-diagnostics";
+import type { StorageOwner } from "pst-sync";
 import type { ArtifactProjectionRefusals } from "../artifact-projection-admission";
 import type { DbOpenPhase } from "../connection.pglite";
 

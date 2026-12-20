@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type DispatchExtensionEventInput, dispatchExtensionEventBodySchema } from "pstdio-api-contracts";
+import { type DispatchExtensionEventInput, dispatchExtensionEventBodySchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { fireExtensionEvent } from "../extension-event-runtime";

@@ -10,7 +10,7 @@ import {
   syncPath,
   syncProtocolHeader,
   syncProtocolVersion,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { reservationPrefix } from "../assets/object-reservations";
 import { multipartSize } from "../assets/streams";
 import { createProjectDeletionWorker } from "../project-deletion-worker";

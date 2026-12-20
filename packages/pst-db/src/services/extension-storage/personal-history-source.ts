@@ -1,6 +1,6 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import {
   storage_log_entries as logEntries,

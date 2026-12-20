@@ -6,7 +6,7 @@ import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
-import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pstdio-sync-contracts";
+import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pst-sync-contracts";
 import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader } from "./account-profile";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";

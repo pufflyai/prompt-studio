@@ -1,1 +1,1 @@
-export type { FileRecord } from "pstdio-api-contracts";
+export type { FileRecord } from "pst-api-contracts";

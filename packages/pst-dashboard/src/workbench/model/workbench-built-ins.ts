@@ -20,7 +20,7 @@ const commandPaletteWhen = `!${workbenchSingleTabContextKey}`;
 
 // Defaults use `Mod` so a single chord works on macOS (Cmd), Windows, and
 // Linux (Ctrl). The command palette intentionally claims the browser print
-// chord. Other built-ins must avoid the reserved table in `pstdio-extensions`.
+// chord. Other built-ins must avoid the reserved table in `pst-extensions`.
 const builtinCommands: BuiltinCommand[] = [
   {
     id: "workbench.toggleCommandPalette",

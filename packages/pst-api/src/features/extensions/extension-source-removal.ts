@@ -1,9 +1,9 @@
 import { rmSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { resolvePstdioHome } from "./install-extension-source";
+import { resolvePstHome } from "./install-extension-source";
 
 const isManagedInstalledSourcePath = (sourcePath: string) => {
-  const extensionsRoot = resolve(join(resolvePstdioHome({ env: process.env }), "extensions"));
+  const extensionsRoot = resolve(join(resolvePstHome({ env: process.env }), "extensions"));
   const relativePath = relative(extensionsRoot, resolve(sourcePath));
   return relativePath.length > 0 && !relativePath.startsWith("..") && !isAbsolute(relativePath);
 };

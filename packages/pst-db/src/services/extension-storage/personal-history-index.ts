@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { Json } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { owners } from "../../db/schemas.pg";
 import { createPersonalIndexCache } from "./personal-history-index-cache";

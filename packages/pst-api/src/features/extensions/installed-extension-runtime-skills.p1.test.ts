@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
@@ -115,7 +115,7 @@ describe("installed extension runtime skills", () => {
           await watcherInput.onSourceChanged(path);
           await watcherInput.afterSourceChanged?.(path);
         };
-        return { dispose: () => {}, refresh: async () => {} };
+        return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
       },
       projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
       provisionWorkspacesUsingSource: async (changedPath) => {
@@ -176,7 +176,7 @@ describe("installed extension runtime skills", () => {
             await input.onSourceChanged(path);
             await input.afterSourceChanged?.(path);
           };
-          return { dispose: () => {}, refresh: async () => {} };
+          return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
         },
         projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
         provisionWorkspacesUsingSource: async (path) => {
@@ -222,7 +222,7 @@ describe("installed extension runtime skills", () => {
           await input.onSourceChanged(path);
           await input.afterSourceChanged?.(path);
         };
-        return { dispose: () => {}, refresh: async () => {} };
+        return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
       },
       projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
       provisionWorkspacesUsingSource: async (path) => {
@@ -288,7 +288,7 @@ test("offline runtime edits are inspected without replacing the accepted tool", 
         await input.onSourceChanged(path);
         await input.afterSourceChanged?.(path);
       };
-      return { dispose: () => {}, refresh: async () => {} };
+      return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
     },
     projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
     provisionWorkspacesUsingSource: async () => {

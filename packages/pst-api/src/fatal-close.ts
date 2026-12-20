@@ -1,5 +1,5 @@
-import { waitForDatabaseWorkersIdle } from "pstdio-db";
-import { drainLogWrites } from "pstdio-logging";
+import { waitForDatabaseWorkersIdle } from "pst-db";
+import { drainLogWrites } from "pst-logging";
 import { apiLogger } from "./lib/logger";
 
 const FATAL_CLOSE_TIMEOUT_MS = 5_000;

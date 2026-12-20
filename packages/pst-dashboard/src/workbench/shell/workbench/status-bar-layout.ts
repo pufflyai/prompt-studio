@@ -98,7 +98,5 @@ export const useStatusBarLayout = (items: WorkbenchStatusBarItem[], activeId?: s
   const layout = calculateStatusBarLayout(items, geometry);
   const projected = activeId && drop ? projectStatusBarDrop(items, activeId, drop) : undefined;
   const preview = projected ? calculateStatusBarLayout(projected, geometry) : undefined;
-  const placeholder =
-    preview && activeId ? { left: preview.offsets[activeId], width: geometry.widths[activeId] ?? 0 } : undefined;
-  return { root, viewport, ...layout, preview, placeholder };
+  return { root, viewport, ...layout, preview };
 };

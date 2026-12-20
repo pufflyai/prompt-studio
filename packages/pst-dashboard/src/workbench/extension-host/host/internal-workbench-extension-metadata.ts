@@ -10,7 +10,7 @@ import type {
   WorkbenchExtensionFileRendererRecord,
   WorkbenchExtensionKanbanRendererRecord,
   WorkbenchExtensionTreeRendererRecord,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type {
   WorkbenchOwnedPlacementItem,
   WorkbenchPageContribution,

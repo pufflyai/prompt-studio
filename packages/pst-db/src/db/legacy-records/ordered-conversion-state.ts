@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { saveLocalFileDocumentStates } from "../../services/extension-storage/document-file-persistence";
 import {
   readOrderedMarker,

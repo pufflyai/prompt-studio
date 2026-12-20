@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { registryListProjectExtensionsResponseSchema } from "pstdio-api-contracts";
+import { registryListProjectExtensionsResponseSchema } from "pst-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";

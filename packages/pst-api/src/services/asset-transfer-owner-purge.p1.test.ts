@@ -10,8 +10,8 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { createAssetBytesStorage } from "pstdio-storage";
+} from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
 import { createAssetTransferService } from "./asset-transfer-service";
 import { uninstallProjectExtension } from "./extension-uninstall";
 

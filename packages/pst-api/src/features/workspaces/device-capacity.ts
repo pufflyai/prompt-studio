@@ -1,4 +1,4 @@
-import { deviceCommandResultSchema, workspaceCapacitySchema } from "pstdio-api-contracts";
+import { deviceCommandResultSchema, workspaceCapacitySchema } from "pst-api-contracts";
 import { z } from "zod";
 import type { WorkspacesRouteDeps } from "./deps";
 

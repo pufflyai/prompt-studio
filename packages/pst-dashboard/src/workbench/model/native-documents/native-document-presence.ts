@@ -4,7 +4,7 @@ import {
   type NativeParticipant,
   type NativePresenceSnapshot,
   nativePresenceLimits,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 type Room = Pick<NativeDocumentJoined, "roomId" | "documentKey" | "sourceSeedId">;
 interface Connection {

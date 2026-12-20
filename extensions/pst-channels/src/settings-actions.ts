@@ -1,59 +1,11 @@
-import {
-  type ControlsQueryResult,
-  type ExtensionContextBase,
-  l10n,
-  type ViewToolbarAction,
-} from "@pstdio/sdk/extensions";
+import { type ControlsQueryResult, type ExtensionContextBase, l10n } from "@pstdio/sdk/extensions";
 import { currentSource } from "./bindings";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
-import { channelInput, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
-
-export const settingsActions = [
-  {
-    id: "add-source",
-    label: l10n("sources.add", "Add source"),
-    command: saveSource.ref,
-    input: { channel: channelInput, ...sourceInput },
-    submitLabel: "Add source",
-  },
-  {
-    id: "edit-source",
-    label: l10n("sources.edit", "Edit source"),
-    command: saveSource.ref,
-    input: sourceInput,
-    submitLabel: "Save changes",
-  },
-  { id: "remove-source", label: removeSource.title, command: removeSource.ref },
-] satisfies ViewToolbarAction[];
+import { sourceSnapshot } from "./target-options";
 
 type ActionBinding = { id: string; groupId?: string; params: Record<string, unknown> };
 type Translate = (label: ReturnType<typeof l10n>) => string;
-const targetFor = (source: Binding, t: Translate) => {
-  if (source.agentTarget)
-    return {
-      target: `supervisor/${source.agentTarget.agentId}`,
-      label:
-        source.agentTarget.agentId === "project-agent" ? "Supervisor" : `Supervisor · ${source.agentTarget.agentId}`,
-    };
-  if (source.sessionId)
-    return {
-      target: `session/${source.sessionId}`,
-      label: `${t(l10n("settings.existing", "Existing session"))} · ${source.sessionId.slice(0, 8)}`,
-    };
-  return {
-    target: "new",
-    label: [t(l10n("sources.new", "New session")), source.harness?.harnessId.split(".").at(-1), source.harness?.model]
-      .filter(Boolean)
-      .join(" · "),
-  };
-};
-
-const responseLabel = (source: Binding, t: Translate) =>
-  source.mentionsOnly
-    ? t(l10n("settings.mentions", "Mentions only"))
-    : t(l10n("settings.threads", "Mentions and follow-ups"));
-
 const sourceList = async (ctx: ExtensionContextBase, connection: Connection) => {
   const sources: Binding[] = [];
   let cursor: string | undefined;
@@ -81,39 +33,31 @@ const sourceList = async (ctx: ExtensionContextBase, connection: Connection) => 
   } while (cursor);
   return sources;
 };
+const targetFor = (source: Binding) => {
+  if (source.agentTarget) return `supervisor/${source.agentTarget.agentId}`;
+  if (source.sessionId) return `session/${source.sessionId}`;
+  return "new";
+};
+
 export const sourceSettings = async (ctx: ExtensionContextBase, connection: Connection | undefined, t: Translate) => {
   const actionBindings: ActionBinding[] = [];
   const groups: NonNullable<ControlsQueryResult["groups"]> = [];
   if (!connection?.inboundAppId) return { groups, actionBindings };
+  groups.push({ id: "sources", title: t(l10n("sources.title", "Sources")), params: [] });
   if (connection.health === "verified")
-    actionBindings.push({ id: "add-source", params: { snapshot: sourceSnapshot(connection) } });
+    actionBindings.push({ id: "add-source", groupId: "sources", params: { snapshot: sourceSnapshot(connection) } });
   const defaults = (await readDestination(ctx.storage, "default")).value;
   for (const source of await sourceList(ctx, connection)) {
     const { channelId, senderIds } = source;
     const name =
       source.channelName ??
       (defaults?.teamId === connection.teamId && defaults.channelId === channelId ? defaults.channelName : undefined);
-    const title = name ? `#${name}` : channelId;
-    const { target, label } = targetFor(source, t);
-    const allowed = source.allowEveryone
-      ? t(l10n("sources.everyone", "Everyone in the channel"))
-      : senderIds.join(", ");
-    const field = (key: string, name: string, value: string) => ({
-      id: `${channelId}-${key}`,
-      type: "readOnly" as const,
-      name,
-      value,
-    });
     groups.push({
       id: channelId,
-      title,
-      description: label,
-      collapsible: true,
-      defaultCollapsed: false,
-      params: [
-        field("allow", t(l10n("sources.users", "Allowed users")), allowed),
-        field("respond", t(l10n("settings.respond", "Respond to")), responseLabel(source, t)),
-      ],
+      title: `${t(l10n("sources.row", "Channel"))} ${name ? `#${name}` : channelId}`,
+      collapsible: !source.pendingRetirement,
+      defaultCollapsed: true,
+      params: [],
     });
     const base = { snapshot: sourceSnapshot(connection, source), channel: channelId };
     if (!source.pendingRetirement)
@@ -125,7 +69,7 @@ export const sourceSettings = async (ctx: ExtensionContextBase, connection: Conn
           editing: true,
           allow: senderIds.join(", "),
           respond: source.mentionsOnly ? "mentions" : "threads",
-          target,
+          target: targetFor(source),
           ...(source.harness ? { harness: source.harness } : {}),
         },
       });

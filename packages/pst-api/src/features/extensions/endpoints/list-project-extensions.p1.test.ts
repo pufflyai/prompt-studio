@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import type { AppBindings } from "../../../types";
@@ -18,16 +18,16 @@ let originalDefaultExtensions: string | undefined;
 let originalPstdioHome: string | undefined;
 let registry: ReturnType<typeof Bun.serve>;
 const headers = { "x-pstdio-catalog-origins": "registry" };
-let pstdioHome: string;
+let pstHome: string;
 let tempRoot: string;
 
 beforeAll(async () => {
   originalDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   originalPstdioHome = process.env.PSTDIO_HOME;
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-list-project-extensions-test-"));
-  pstdioHome = join(tempRoot, "pstdio-home");
+  pstHome = join(tempRoot, "pstdio-home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_HOME = pstdioHome;
+  process.env.PSTDIO_HOME = pstHome;
   registry = Bun.serve({
     port: 0,
     fetch: () =>
@@ -414,7 +414,7 @@ describe("GET /v1/projects/:projectId/extensions read boundary", () => {
   test("does not discover globally installed extensions during a list request", async () => {
     const project = await createProject("Late Discovery Extension Project");
     createTestExtensionSource({
-      root: pstdioHome,
+      root: pstHome,
       name: "late-discovered-extension",
       displayName: "Late Discovered Extension",
       installName: "late-discovered-extension-source",

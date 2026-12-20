@@ -283,6 +283,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
       )}
 
       <KanbanRendererContent
+        manualOrder={sorts.length === 0 && Boolean(onMove || onReorder)}
         renderLane={bindLaneColumns(props.renderLane, settings.columnGrouping, attributes)}
         contentPlaceholder={contentPlaceholder}
         sourceCount={pageTotal(props.page?.result?.total, rows)}

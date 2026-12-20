@@ -1,4 +1,4 @@
-import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
 
 export const createBlobOwnerResolver =
   (deps: {

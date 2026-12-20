@@ -87,7 +87,7 @@ test("reconnecting a text watcher replays its still-active close barrier", async
   };
   const memberId = crypto.randomUUID();
   await fixture.text.request(address, { operation: "register", memberId });
-  const events: import("pstdio-api-contracts/extension-kernel").TextEditingEvent[] = [];
+  const events: import("pst-api-contracts/extension-kernel").TextEditingEvent[] = [];
   const firstStop = fixture.text.listen(address, (event) => events.push(event));
   const closing = fixture.text.prepareClose(address);
   const barrier = events.find((event) => event.type === "prepareClose")!;

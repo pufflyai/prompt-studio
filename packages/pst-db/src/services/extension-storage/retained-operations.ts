@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { documents, type operations, owners } from "../../db/schemas.pg";
 import { operationIndexedAt, operationReceipt } from "./ordered-receipt-values";
 import type { OrderedTransaction } from "./ordered-sql";

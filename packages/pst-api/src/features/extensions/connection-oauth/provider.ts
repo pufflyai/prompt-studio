@@ -1,5 +1,5 @@
 import { extractWWWAuthenticateParams } from "@modelcontextprotocol/sdk/client/auth.js";
-import type { DeclaredExtensionConnection } from "pstdio-api-contracts/extension-kernel";
+import type { DeclaredExtensionConnection } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { ConnectionInputError, validateBaseUrl } from "../extension-connection-transport";
 import { providerJson } from "./provider-json";

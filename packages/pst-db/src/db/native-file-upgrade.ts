@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, sql } from "drizzle-orm";
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import type { NativeTextTarget } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import {
   type FileDocumentInput,

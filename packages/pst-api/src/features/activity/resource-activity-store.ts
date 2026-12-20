@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { AssetReference } from "pstdio-api-contracts";
+import type { AssetReference } from "pst-api-contracts";
 import {
   type ActivityAuthor,
   historicalResourceActivitySchema,
@@ -8,12 +8,12 @@ import {
   type ResourceActivityEntry,
   resourceActivityEntrySchema,
   resourceActivityOwnerId,
-} from "pstdio-api-contracts";
-import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
-import type { createExtensionStorageDBService } from "pstdio-db";
-import type { AssetStore } from "pstdio-sync";
-import { initialRecordRevision } from "pstdio-sync/records";
-import { canonicalJson, type Json, type StorageRecordIndex } from "pstdio-sync-contracts";
+} from "pst-api-contracts";
+import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import type { createExtensionStorageDBService } from "pst-db";
+import type { AssetStore } from "pst-sync";
+import { initialRecordRevision } from "pst-sync/records";
+import { canonicalJson, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import { activityEntryLinks } from "./resource-activity-links";
 
 export { resourceActivityOwnerId };
@@ -202,7 +202,7 @@ export const createResourceActivityStore = (
   const query = async (resource: ResourceRef, input: { cursor?: string; limit?: number }) => {
     const store = await records();
     const scope = identity(resource);
-    const conditions: import("pstdio-sync-contracts").StoragePredicate[] = [{ field: "scope", op: "eq", value: scope }];
+    const conditions: import("pst-sync-contracts").StoragePredicate[] = [{ field: "scope", op: "eq", value: scope }];
     if (input.cursor) {
       let after: { scope: string; createdAt: string; id: string };
       try {

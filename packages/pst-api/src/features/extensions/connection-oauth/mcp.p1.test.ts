@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { McpExtensionConnection } from "pstdio-api-contracts/extension-kernel";
-import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pstdio-db";
+import type { McpExtensionConnection } from "pst-api-contracts/extension-kernel";
+import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pst-db";
 import { z } from "zod";
 import { createMemoryConnectionSecretStore } from "../connection-secret-store";
 import { createExtensionConnectionService, createExtensionConnectionsApi } from "../extension-connection-service";

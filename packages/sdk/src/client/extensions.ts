@@ -20,7 +20,7 @@ import type {
   ListProjectExtensionsResponse,
   StartExtensionOAuthResponse,
   UpgradeProjectExtensionResponse,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { CommandStream } from "../extensions/command-stream";
 import { type AccountReadIdentity, expectedIdentityQuery } from "./account";
 import { createExtensionControlsClient } from "./extension-controls";

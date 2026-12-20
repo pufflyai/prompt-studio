@@ -1,5 +1,5 @@
 import type { CommandExecuteRequest, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type { Disposable, PreferencePropertySchema, PreferenceScope, PreferenceValue } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
 import {

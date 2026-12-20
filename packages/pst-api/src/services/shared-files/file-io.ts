@@ -1,14 +1,14 @@
 import { lstat, mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
+import type { AssetOwner, AssetReference } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   type ArtifactMountWriteObserver,
   type ArtifactParentWrite,
   createSafeFileRoot,
   filesystemIdentity,
   observeArtifactParentWrite,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createAssetTransferService } from "../asset-transfer-service";
 import { blobHash } from "./file-state";

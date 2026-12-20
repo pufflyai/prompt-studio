@@ -2,10 +2,10 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
 import { useEditorTab } from "../shared/use-placement-tab";
-import { useTabDrag } from "./tab-drag-context";
 import { useTabContextMenu } from "./use-tab-context-menu";
 
 export interface WorkbenchRegionTabProps {
+  shift?: number;
   shortcut?: string;
   keyboardSelected?: boolean;
   workbench: WorkbenchCore;
@@ -30,7 +30,6 @@ export const useRegionTab = (props: WorkbenchRegionTabProps, triggerId: string) 
     disabled: !region,
     data: { region, widgetId: placement.widgetId },
   });
-  const context = useTabDrag();
   const clearHold = () => clearTimeout(hold.current);
   useEffect(() => () => clearTimeout(hold.current), []);
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -73,7 +72,6 @@ export const useRegionTab = (props: WorkbenchRegionTabProps, triggerId: string) 
     menu,
     drag,
     target,
-    drop: context.drop?.widgetId === placement.widgetId ? context.drop : undefined,
     onContextMenu,
     onKeyDown,
     onPointerDown,

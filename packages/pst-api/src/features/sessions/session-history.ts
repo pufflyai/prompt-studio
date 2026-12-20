@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { SessionConversationSources, SessionMessage } from "pstdio-api-contracts";
-import { normalizeMessageResults, projectToolResultRecovery, sessionMessageSchema } from "pstdio-api-contracts";
+import type { SessionConversationSources, SessionMessage } from "pst-api-contracts";
+import { normalizeMessageResults, projectToolResultRecovery, sessionMessageSchema } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
 import { latestReply } from "./session-messages";
-import { resolveSessionWorkspaceContext } from "./session-workspace-context";
+import { harnessCwd, resolveSessionWorkspaceContext } from "./session-workspace-context";
 
 type HistoryDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService" | "harnessRegistry"> &
   Partial<Pick<SessionsRouteDeps, "workspaceSessionService" | "personalHistoryService">>;
@@ -95,13 +95,14 @@ export const readSessionHistorySources = async (sessionId: string, deps: History
         const workspace = deps.workspaceSessionService
           ? await resolveSessionWorkspaceContext(deps.workspaceSessionService, sessionId, harness.cwdRequirement)
           : undefined;
+        const cwd = harnessCwd(workspace, session.cwd);
         sources.native = (
           await harness.getMessages(
-            { agentSessionId: session.agent_session_id, cwd: session.cwd ?? undefined, workspace },
+            { agentSessionId: session.agent_session_id, cwd, workspace },
             { projectId: session.project_id ?? undefined },
           )
         ).map(normalizeMessageResults);
-        return { harness, workspace };
+        return { harness, workspace, cwd };
       } catch {
         sources.nativeError = "native_unavailable";
       }
@@ -143,9 +144,9 @@ export const loadSessionHistory = async (
   const known = retained ? retained.map(normalizeMessageResults) : sources.checkpoint;
   if (!known) return sources.native ?? [];
   if (!sources.native || !nativeContext) return known;
-  const { harness, workspace } = nativeContext;
+  const { harness, workspace, cwd } = nativeContext;
   const result = await harness.recoverMessages(
-    { ...projectToolResultRecovery(known, sources.native), cwd: session.cwd ?? undefined, workspace },
+    { ...projectToolResultRecovery(known, sources.native), cwd, workspace },
     { projectId: session.project_id ?? undefined },
   );
   return result.kind === "recovered" ? result.messages.map(normalizeMessageResults) : known;

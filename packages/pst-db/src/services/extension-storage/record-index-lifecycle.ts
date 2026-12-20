@@ -1,7 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
-import { resourceActivityOwnerId } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
-import { fingerprint, type Json, type StorageRecordIndex } from "pstdio-sync-contracts";
+import { resourceActivityOwnerId } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
+import { fingerprint, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { dropCountIndex, installCountIndex } from "./record-count-index";
 import { formatDatabasePrefix } from "./record-format-key";

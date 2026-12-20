@@ -1,4 +1,4 @@
-import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
 import { AlwaysEnabledExtensionError } from "../features/extensions/always-on-extensions";
 
 export type ExtensionChoicePolicy = {

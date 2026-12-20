@@ -14,10 +14,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import { stopExtensionPreparation } from "pstdio-extensions";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
-import { maintainPreparedCache, preparedCacheRoot } from "pstdio-extensions/prepared-cache";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { stopExtensionPreparation } from "pst-extensions";
+import { createPreparationClient } from "pst-extensions/preparation-client";
+import { maintainPreparedCache, preparedCacheRoot } from "pst-extensions/prepared-cache";
+import { acquireFileMutationLock } from "pst-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
 
 const roots: string[] = [];

@@ -1,4 +1,4 @@
-import type { ReadResult, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { ReadResult, StateInfo, StoredUpdate } from "pst-sync-contracts";
 import type { DocumentRelay } from "./document-sync-types";
 import type { RecordFrame } from "./record-frames";
 import type { createRecordStreamReader } from "./record-stream-reader";

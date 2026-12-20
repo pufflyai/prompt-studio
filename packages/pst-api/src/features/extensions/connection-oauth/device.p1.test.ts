@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { startExtensionOAuthResponseSchema } from "pstdio-api-contracts";
-import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pstdio-db";
+import { startExtensionOAuthResponseSchema } from "pst-api-contracts";
+import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pst-db";
 import { createMemoryConnectionSecretStore } from "../connection-secret-store";
 import { createExtensionConnectionService, createExtensionConnectionsApi } from "../extension-connection-service";
 

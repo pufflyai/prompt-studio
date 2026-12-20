@@ -1,6 +1,6 @@
-import { openBlob, openUpdate, type SyncSpace, sealBlob, sealUpdate } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { StoredUpdate } from "pstdio-sync-contracts";
+import { openBlob, openUpdate, type SyncSpace, sealBlob, sealUpdate } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { StoredUpdate } from "pst-sync-contracts";
 import { z } from "zod";
 
 const frameSchema = z.union([z.object({ lines: z.array(z.string()) }), z.object({ blobId: z.string() })]);

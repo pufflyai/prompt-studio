@@ -1,5 +1,5 @@
-import type { QueryChangeEnvelope } from "pstdio-api-contracts/extension-kernel";
-import { contributionAliases, type ExtensionRuntime } from "pstdio-extensions";
+import type { QueryChangeEnvelope } from "pst-api-contracts/extension-kernel";
+import { contributionAliases, type ExtensionRuntime } from "pst-extensions";
 import type { EventBus } from "../sync/event-bus";
 
 /** Guest notification compatibility never dispatches an event or invokes a hook again. */

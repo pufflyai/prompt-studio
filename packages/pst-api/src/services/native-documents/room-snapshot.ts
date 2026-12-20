@@ -1,6 +1,6 @@
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
-import { readTextDocumentSeed } from "pstdio-sync/text";
+import type { NativeTextTarget } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
+import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createNativeProjectionQueue } from "./projection-queue";

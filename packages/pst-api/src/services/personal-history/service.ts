@@ -1,4 +1,4 @@
-import { normalizeMessageResults, type SessionMessage } from "pstdio-api-contracts";
+import { normalizeMessageResults, type SessionMessage } from "pst-api-contracts";
 import { z } from "zod";
 import type { RouteDeps } from "../../features/deps";
 import { createPersonalIdentity } from "./identity";

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { NativeRecordSources } from "pstdio-sync/records";
-import { fingerprint, type StorageRecord } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { NativeRecordSources } from "pst-sync/records";
+import { fingerprint, type StorageRecord } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { records as current } from "../../db/schemas.pg";
 import { withDocumentFileTransaction } from "./document-files";

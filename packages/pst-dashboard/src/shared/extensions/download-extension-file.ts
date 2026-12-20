@@ -1,4 +1,4 @@
-import type { WebviewFilesDownloadParams } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewFilesDownloadParams } from "pst-api-contracts/extension-kernel";
 
 /** Run in the host document so the extension's sandbox never gains download permission. */
 export const downloadExtensionFile = (input: WebviewFilesDownloadParams) => {

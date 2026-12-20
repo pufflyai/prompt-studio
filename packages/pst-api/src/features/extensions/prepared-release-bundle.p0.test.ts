@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import {
   acceptPreparedRevision,
   loadExtensionPackage,
@@ -10,9 +10,9 @@ import {
   prepareExtensionRevision,
   readAcceptedRevision,
   stopExtensionPreparation,
-} from "pstdio-extensions";
-import { maintainPreparedCache, preparedCacheRoot } from "pstdio-extensions/prepared-cache";
-import { acquireFileMutationLock } from "pstdio-paths";
+} from "pst-extensions";
+import { maintainPreparedCache, preparedCacheRoot } from "pst-extensions/prepared-cache";
+import { acquireFileMutationLock } from "pst-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { checkCandidateSource } from "./extension-candidate";
 import { prepareInstallCandidate } from "./extension-install-candidate";

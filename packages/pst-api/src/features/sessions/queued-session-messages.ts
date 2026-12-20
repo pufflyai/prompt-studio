@@ -1,4 +1,4 @@
-import type { QueuedFollowUpRequest, SessionMessage } from "pstdio-api-contracts";
+import type { QueuedFollowUpRequest, SessionMessage } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { queuedRequest } from "./queued-request";
 import { resolveSessionAttachments, sessionAttachmentFileParts } from "./session-attachments";

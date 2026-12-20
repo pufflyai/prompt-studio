@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type SQL, sql } from "drizzle-orm";
-import type { RecordEdit, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { RecordEdit, StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { createFirstRecordLookups } from "./record-first-match";

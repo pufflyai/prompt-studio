@@ -8,7 +8,7 @@ import {
 } from "../../harnesses/test-harness-registry";
 
 test("an active control retains its reply when its original turn finishes", async () => {
-  const turnDone = Promise.withResolvers<import("pstdio-api-contracts").HarnessExit>();
+  const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const app = await createTestApp({

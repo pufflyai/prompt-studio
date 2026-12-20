@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { defineExtension, defineView } from "@pstdio/sdk/extensions";
-import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
+import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";

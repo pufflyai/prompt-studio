@@ -1,6 +1,6 @@
 import { and, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedOperation, type OrderedRecord, orderedBody, orderedProjection } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedOperation, type OrderedRecord, orderedBody, orderedProjection } from "pst-sync/records";
 import { records as current, owners as projections } from "../../db/schemas.pg";
 import { jsonBatches } from "./json-batches";
 import { orderedCommitVersionColumns } from "./ordered-commit-cache";

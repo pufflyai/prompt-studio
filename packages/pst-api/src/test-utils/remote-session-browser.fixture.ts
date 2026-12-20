@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { HarnessExit, HarnessStartInput, SessionMessage, ToolPart } from "pstdio-api-contracts";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { HarnessExit, HarnessStartInput, SessionMessage, ToolPart } from "pst-api-contracts";
+import { jsonSchema } from "pst-sync-contracts";
 import {
   type InstalledExtensionSource,
   installExtensionSource,

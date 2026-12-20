@@ -1,5 +1,5 @@
 import type { App } from "electron";
-import { parseResourceLink, type ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import { parseResourceLink, type ResourceRef } from "pst-api-contracts/extension-kernel";
 import { focusPrimaryWindow } from "../security/apply-window-security";
 import type { DesktopWindowController } from "./window-controller";
 

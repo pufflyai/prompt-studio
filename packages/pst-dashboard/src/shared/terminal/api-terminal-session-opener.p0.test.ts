@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { openDashboardTerminalSession } from "./api-terminal-session-opener";
 
 const nativeWebSocket = globalThis.WebSocket;

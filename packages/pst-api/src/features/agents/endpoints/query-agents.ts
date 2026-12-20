@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { agentDetailsSchema, agentModelSchema, pageQuerySchema } from "pstdio-api-contracts";
+import { agentDetailsSchema, agentModelSchema, pageQuerySchema } from "pst-api-contracts";
 import { catalogPage } from "../../../services/catalog-page";
 import type { AppRouteHandler } from "../../../types";
 import { agentExtensionIcons, toAgentInfo } from "../agent-info";

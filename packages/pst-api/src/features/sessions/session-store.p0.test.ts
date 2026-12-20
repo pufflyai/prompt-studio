@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { HarnessSession, SessionMessage } from "pstdio-api-contracts";
+import type { HarnessSession, SessionMessage } from "pst-api-contracts";
 import { createSessionStore } from "./session-store";
 import { inertSessionChannelHooks } from "./session-store.test-utils";
 

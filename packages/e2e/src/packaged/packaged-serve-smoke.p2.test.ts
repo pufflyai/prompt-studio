@@ -3,7 +3,7 @@ import { type ChildProcess, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeExtensionInstallEnvironmentProbe, writeExtensionWithDependency } from "./extension-fixtures";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
@@ -345,7 +345,7 @@ test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   const help = spawnSync(PACKAGED_BINARY_PATH, ["projects", "--help"], { encoding: "utf8" });
   expect(help.status).toBe(0);
   for (const command of ["delete-local", "download", "delete-cloud", "deletion-status", "list"]) {
-    expect(help.stdout).toContain(`pstdio projects ${command}`);
+    expect(help.stdout).toContain(`pst projects ${command}`);
   }
 });
 
@@ -353,8 +353,8 @@ test("packaged CLI includes automation and machine authentication", () => {
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("pstdio automation [command]");
-  expect(result.stdout).toContain("pstdio auth [command]");
+  expect(result.stdout).toContain("pst automation [command]");
+  expect(result.stdout).toContain("pst auth [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

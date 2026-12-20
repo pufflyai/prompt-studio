@@ -1,4 +1,4 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 
 // Installed and published packs can predate a change in membership.
 // Removing a tool from one pack doesn't retire it from the catalog.

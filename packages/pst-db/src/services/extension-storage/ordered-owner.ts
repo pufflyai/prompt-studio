@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { ensureStorageOwner } from "./storage-owner-key";

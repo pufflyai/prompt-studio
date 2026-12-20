@@ -1,4 +1,4 @@
-import { type LiveClientMessage, liveClientMessageSchema, liveProtocolVersion } from "pstdio-sync-contracts";
+import { type LiveClientMessage, liveClientMessageSchema, liveProtocolVersion } from "pst-sync-contracts";
 
 export interface PeerLiveData {
   discovery: Set<string | null>;

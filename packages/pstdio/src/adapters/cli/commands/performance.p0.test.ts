@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPerformanceRecording } from "pstdio-diagnostics";
+import { createPerformanceRecording } from "pst-diagnostics";
 import { createHandler } from "./performance";
 
 const cleanups: Array<() => void> = [];

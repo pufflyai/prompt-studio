@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
-import { isStorageLimitError, type StorageGroup, storageLimits, storageRecordBytes } from "pstdio-sync-contracts";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
+import { isStorageLimitError, type StorageGroup, storageLimits, storageRecordBytes } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

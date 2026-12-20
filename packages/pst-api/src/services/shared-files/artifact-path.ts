@@ -1,6 +1,6 @@
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
-import { type createSafeFileRoot, normalizeMountRelativePath } from "pstdio-extensions";
+import { type createSafeFileRoot, normalizeMountRelativePath } from "pst-extensions";
 
 const missing = (error: NodeJS.ErrnoException) => {
   if (error.code !== "ENOENT") throw error;

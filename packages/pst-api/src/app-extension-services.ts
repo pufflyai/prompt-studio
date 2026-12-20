@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { createPreferencesDBService } from "pstdio-db";
+import type { createPreferencesDBService } from "pst-db";
 import {
   type createExtensionConnectionsDBService,
   type createExtensionInstancesDBService,
@@ -8,7 +8,7 @@ import {
   type createInstalledExtensionSourcesDBService,
   createProjectsDBService,
   type DbClient,
-} from "pstdio-db";
+} from "pst-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
 import { createCatalogInstaller, createSingleCatalogInstaller } from "./features/extensions/catalog-installation";

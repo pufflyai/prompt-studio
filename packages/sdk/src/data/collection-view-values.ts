@@ -1,4 +1,4 @@
-import type { ViewFieldKind } from "pstdio-api-contracts/extension-kernel";
+import type { ViewFieldKind } from "pst-api-contracts/extension-kernel";
 
 /** Native group keys and older saved exact-value filters use JavaScript String(value). */
 export const scalarViewValues = (kind: ViewFieldKind, keys: string[]) =>

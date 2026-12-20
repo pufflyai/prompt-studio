@@ -1,5 +1,5 @@
 import { realpath, stat } from "node:fs/promises";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import type { WorkspacesRouteDeps } from "./deps";
 import { provisionProviderWorkspace } from "./workspace-provider-creation";
 import {
@@ -75,6 +75,8 @@ export const createProviderBackedWorkspace = async (
     providerId === rootProviderId
       ? {
           ...params,
+          // A bound path survives a host restart even if its first file restore never finished.
+          ...(input.isDefault && { initialFileRestorePending: true }),
           ...(input.restoredFolderSetup && { [restoredFolderSetupPending]: true }),
           ...(input.backgroundTools && pendingBackgroundTools(home?.provider_params_json ?? {})),
         }

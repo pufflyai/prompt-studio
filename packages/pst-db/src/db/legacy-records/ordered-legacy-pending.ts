@@ -1,5 +1,5 @@
 import { and, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   applyJsonChanges,
   jsonPointer,
@@ -9,8 +9,8 @@ import {
   pathsOverlap,
   prepareOrderedOperation,
   readOrderedPath,
-} from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
 import { rememberOrderedTextGeneration } from "../../services/extension-storage/ordered-native-recovery";
 import {

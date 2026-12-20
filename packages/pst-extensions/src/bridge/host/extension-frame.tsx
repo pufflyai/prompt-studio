@@ -2,7 +2,7 @@ import type {
   WebviewHostProps,
   WebviewKeyboardShortcut,
   WebviewKeyboardShortcutRequest,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { host } from "rimless";
 import type {
@@ -40,7 +40,7 @@ export interface ExtensionFrameProps {
   themeRoot?: () => HTMLElement | null;
   capabilities?: HostCapabilityRegistry;
   /** Private guest shortcut forwarding, outside extension capability grants. */
-  onKeyboardEvent?: (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => void;
+  onKeyboardEvent?: (event: import("pst-api-contracts").WebviewKeyboardEventParams) => void;
   /** Publisher whose emitted events are forwarded into the guest once connected. */
   hostEvents?: HostEventPublisher;
   /** Reports that a replaced browsing context needs a new connection. */
@@ -216,7 +216,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         );
       },
       ...frameSizeCallbacks(sizingRef, setContentHeight, setContentWidth, visibleRef),
-      dispatchKeyboardEvent: async (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => {
+      dispatchKeyboardEvent: async (event: import("pst-api-contracts").WebviewKeyboardEventParams) => {
         if (onKeyboardEventRef.current) return onKeyboardEventRef.current(event);
         document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
       },

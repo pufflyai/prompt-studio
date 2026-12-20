@@ -1,4 +1,4 @@
-import type { StoragePredicate, ViewFilterGroup, ViewSort } from "pstdio-api-contracts/extension-kernel";
+import type { StoragePredicate, ViewFilterGroup, ViewSort } from "pst-api-contracts/extension-kernel";
 import { type CollectionPageSelection, readCollectionPage } from "./collection-page";
 import { collectionDateFields } from "./collection-view-date";
 import {

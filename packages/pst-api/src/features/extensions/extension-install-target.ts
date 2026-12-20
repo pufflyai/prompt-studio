@@ -9,16 +9,16 @@ import {
   type InstallTarget,
   inspectInstallTargetSchema,
   type UploadExtensionRequest,
-} from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   extensionStorageDirectory,
   isPreparationHost,
   readPackageManifest,
   readPackageManifestMetadata,
-} from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+} from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
@@ -89,7 +89,7 @@ const check = async (deps: LifecycleDeps, projectId: string, request: InspectIns
   if (!workspace) throw new ProjectNotFoundError(projectId);
   const local = workspace.execution_kind === "local" ? workspace.root_path : null;
   if (scope === "repo" && !local) throw new RepoScopedExtensionNeedsProjectFolderError(id);
-  const root = scope === "repo" ? join(local!, ".pstdio", "extensions") : join(resolvePstdioHome(), "extensions");
+  const root = scope === "repo" ? join(local!, ".pstdio", "extensions") : join(resolvePstHome(), "extensions");
   const path = installedIdentityPath(root, installName === id ? extensionStorageDirectory(id) : installName, id);
   await deps.extensionService.assertProjectChoice(projectId, canonicalExtensionId(id));
   const view: InstallTarget = {
@@ -126,7 +126,7 @@ const editState = async (
 ) => {
   if (!fingerprint) return "unknown";
   if (previous && (await hashExtensionSourceAsync(path)) !== previous) return "present";
-  const original = ref && readBaseline(resolvePstdioHome(), ref);
+  const original = ref && readBaseline(resolvePstHome(), ref);
   if (!original) return "unknown";
   return original === fingerprint ? "none" : "present";
 };

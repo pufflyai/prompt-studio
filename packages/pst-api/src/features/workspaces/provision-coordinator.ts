@@ -1,5 +1,5 @@
-import type { ExtensionWorkspace, WorkspaceProvisionPayload } from "pstdio-api-contracts/extension-kernel";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionWorkspace, WorkspaceProvisionPayload } from "pst-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import {
   type ExtensionEventDeps,
@@ -7,7 +7,7 @@ import {
   fireExtensionEventAsync,
 } from "../extensions/extension-event-runtime";
 import { ensureWorkspaceConfig } from "./workspace-config";
-import { hasPendingRestoredFolderSetup } from "./workspace-provider-identity";
+import { hasPendingFolderSetup } from "./workspace-provider-identity";
 
 export type ProvisionCoordinatorDeps = ExtensionEventDeps;
 export type WorkspaceProvisioningHooks = {
@@ -104,18 +104,18 @@ const reportToolFailure = async <W extends ProvisionWorkspace>(
   return (updated ?? current) as W;
 };
 
-const maintainWorkspace = (
+export const maintainWorkspace = (
   deps: ProvisionCoordinatorDeps,
   projectId: string,
   id: string,
-  hooks: WorkspaceProvisioningHooks,
+  hooks: WorkspaceProvisioningHooks = defaultHooks(),
 ) =>
   deps.workspaceService.maintenance.run(id, async () => {
     const workspace = await deps.workspaceService.get(id);
     if (
       !workspace ||
       workspace.project_id !== projectId ||
-      hasPendingRestoredFolderSetup(workspace) ||
+      hasPendingFolderSetup(workspace) ||
       !isReadyLocalWorkspace(workspace)
     )
       return;

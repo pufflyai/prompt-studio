@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { retainPreparedWebviews } from "pstdio-extensions/prepared-cache";
-import { resolvePstdioHome, withFileMutationLock } from "pstdio-paths";
+import { retainPreparedWebviews } from "pst-extensions/prepared-cache";
+import { resolvePstHome, withFileMutationLock } from "pst-paths";
 import {
   inspectManagedWebviewBuildInputsAsync,
   type ManagedWebviewBuildInputs,
@@ -73,7 +73,7 @@ export const prepareWebviewArtifact = async (
 
 type WebviewArtifactInput = Parameters<typeof prepareWebviewArtifact>[0];
 const artifactPaths = (id: string) => {
-  const root = join(resolvePstdioHome(), "cache", "prepared-webviews", id);
+  const root = join(resolvePstHome(), "cache", "prepared-webviews", id);
   return { id, root, distDir: join(root, "dist"), complete: join(root, "complete.json") };
 };
 const isCompleteArtifact = (artifact: ReturnType<typeof artifactPaths>) => {
@@ -107,7 +107,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
   const packagePath = inputs[0]!.packagePath;
   if (inputs.some((input) => input.packagePath !== packagePath))
     throw new Error("Webview batch must belong to one package.");
-  const batch = join(resolvePstdioHome(), "cache", "prepared-webviews", `batch-${crypto.randomUUID()}`);
+  const batch = join(resolvePstHome(), "cache", "prepared-webviews", `batch-${crypto.randomUUID()}`);
   const stage = trackPreparationStage([batch]);
   mkdirSync(batch, { recursive: true });
   try {

@@ -1,6 +1,6 @@
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
-import type { WebviewPreferenceQuery, WebviewPreferenceQueryValue } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewPreferenceQuery, WebviewPreferenceQueryValue } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { PreferenceScopeRef, PreferenceValue, WorkbenchCore } from "../../model";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { isWorkbenchRetiring } from "../../model/workbench-required-work";

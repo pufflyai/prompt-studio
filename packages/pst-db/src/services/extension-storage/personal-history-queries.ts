@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
-import type { WorkspaceQuery } from "pstdio-api-contracts";
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
-import type { StorageOwner } from "pstdio-sync";
+import type { WorkspaceQuery } from "pst-api-contracts";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_personal_history as history } from "../../db/schemas.pg";
 import { pageBoundary, pageLimit, queryPage } from "../query-page";

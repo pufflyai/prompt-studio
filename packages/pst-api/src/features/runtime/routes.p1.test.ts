@@ -105,7 +105,7 @@ describe("runtime control routes", () => {
         preconnect: fetch.preconnect,
       }),
     });
-    const identity: import("pstdio-api-contracts").RuntimeReadyResponse = await client.runtime.ready();
+    const identity: import("pst-api-contracts").RuntimeReadyResponse = await client.runtime.ready();
     expect(identity).toEqual({ instanceId: "runtime-one", ok: true, ownerType: "desktop", protocolVersion: 1 });
     const response = await request("/runtime/ready");
 

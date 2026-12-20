@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 
 const holds = new WeakMap<DbClient, Map<string, symbol>>();

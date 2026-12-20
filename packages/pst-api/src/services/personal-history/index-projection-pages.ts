@@ -1,10 +1,10 @@
-import type { PersonalIndexAccepted } from "pstdio-db";
+import type { PersonalIndexAccepted } from "pst-db";
 import {
   type createEncryptedManifestNodes,
   type OrderedIndexReference,
   readOrderedIndexReference,
-} from "pstdio-sync/relay";
-import type { Json } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import type { Json } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { readPersonalIndexDelta } from "./index-entry";
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace, openState, sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay, createLiveConnection } from "pstdio-sync/relay";
+import { createSyncSpace, openState, sealUpdate } from "pst-sync/encryption";
+import { createDocumentRelay, createLiveConnection } from "pst-sync/relay";
 import * as Y from "yjs";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { retireFolderCopies } from "./folder-copy-retirement";

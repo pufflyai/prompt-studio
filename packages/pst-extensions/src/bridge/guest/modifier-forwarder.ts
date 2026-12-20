@@ -1,4 +1,4 @@
-import type { WebviewKeyboardEventParams } from "pstdio-api-contracts";
+import type { WebviewKeyboardEventParams } from "pst-api-contracts";
 import { hasLocalKeyboardOwner, isEditableKeyboardTarget } from "./keyboard-owner";
 
 /** Compatibility for unclaimed direct chords; local handlers finish before forwarding. */

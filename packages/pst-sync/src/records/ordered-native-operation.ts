@@ -1,4 +1,4 @@
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import { jsonPointer, stampJsonChanges } from "./ordered-json";
 import type { OrderedDecision, OrderedOperation, OrderedRecord } from "./ordered-operation";
 import { applyBoundedOrderedOperation, projectBoundedOrderedOperation } from "./ordered-policy";

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import type { NativeTextTarget } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";
 import { ensureFileDocument, insertFileDocument } from "./document-file-persistence";

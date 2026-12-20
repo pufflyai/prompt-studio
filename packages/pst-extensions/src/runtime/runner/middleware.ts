@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
-import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
+import type { CommandFailureDetails } from "pst-api-contracts/extension-kernel";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";

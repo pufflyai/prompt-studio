@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { isPreparationHost } from "pstdio-extensions";
-import { createRegistryClient, ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { isPreparationHost } from "pst-extensions";
+import { createRegistryClient, ExtensionRegistryError } from "pst-extensions/distribution";
 import { bundledStarter, initialRegistryRelease } from "./extension-bootstrap";
 import { requireExtensionRegistry } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";

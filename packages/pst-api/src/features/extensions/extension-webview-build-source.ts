@@ -12,8 +12,8 @@ import {
   symlinkSync,
 } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
-import { isPreparationHost } from "pstdio-extensions";
-import { workspaceExtensions } from "pstdio-extensions/distribution";
+import { isPreparationHost } from "pst-extensions";
+import { workspaceExtensions } from "pst-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import { collectLocalCssInputs } from "./extension-webview-css-inputs";
 import { hashWebviewDependencyInputs } from "./webview-dependency-inputs";

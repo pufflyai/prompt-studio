@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SkillAgentInstallation } from "pstdio-api-contracts";
+import type { SkillAgentInstallation } from "pst-api-contracts";
 import { listSkillAgents } from "../harnesses/skill-agents";
 import type { SkillsRouteDeps } from "./deps";
 

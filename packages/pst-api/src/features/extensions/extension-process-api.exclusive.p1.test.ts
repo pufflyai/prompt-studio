@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { createInvocationScope } from "pstdio-extensions";
+import { createInvocationScope } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createProcessApi, PROCESS_OUTPUT_LIMIT_BYTES } from "./extension-process-api";

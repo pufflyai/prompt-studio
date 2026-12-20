@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cmdShim from "cmd-shim";
-import { createInvocationScope } from "pstdio-extensions";
+import { createInvocationScope } from "pst-extensions";
 import { createProcessApi } from "./extension-process-api";
 import { resolveProcessCommand } from "./process-command";
 

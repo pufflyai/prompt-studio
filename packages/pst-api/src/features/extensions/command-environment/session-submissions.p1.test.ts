@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessReattachInput, HarnessResumeInput, HarnessSession, HarnessStartInput } from "pstdio-api-contracts";
+import type { HarnessReattachInput, HarnessResumeInput, HarnessSession, HarnessStartInput } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import {

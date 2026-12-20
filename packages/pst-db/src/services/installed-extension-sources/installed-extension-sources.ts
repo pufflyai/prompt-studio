@@ -5,7 +5,7 @@ import {
   canonicalInstallName,
   historicalExtensionId,
   matchesExtensionInstallName,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import type { DbClient } from "../../db/connection.pglite";
 import { installed_extension_sources } from "../../db/schemas.pg";
 import { migrateExtensionIdentities } from "../extension-identity-migration";

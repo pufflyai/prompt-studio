@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import type { ExtensionSessionControlsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionControlsApi } from "pst-api-contracts/extension-kernel";
 import { uploadSessionAttachment } from "../../sessions/session-attachment-upload";
-import { getProjectSessionAttachment, isSessionAttachmentSubmitted } from "../../sessions/session-attachments";
+import { getProjectSessionAttachment, removeUnsubmittedAttachment } from "../../sessions/session-attachments";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createSessionAccess, type SessionApiScope } from "./session-access";
 
@@ -27,9 +27,8 @@ export const createSessionAttachments = (deps: ExtensionsRouteDeps, input: Sessi
       }),
     deleteAttachment: async (fileId) => {
       await requireAttachment(fileId);
-      if (await read(() => isSessionAttachmentSubmitted(deps, input.projectId, fileId)))
+      if (!(await removeUnsubmittedAttachment(deps, input.projectId, fileId, read)))
         throw new Error("Session attachment is already submitted.");
-      await deps.fileService.remove(fileId);
     },
   } satisfies Attachments;
 };

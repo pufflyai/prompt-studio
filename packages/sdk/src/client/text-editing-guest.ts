@@ -1,4 +1,4 @@
-import type { TextEditingEvent, TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingEvent, TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "../extensions/guest-host";
 import { textEditingError, textEditingFailure } from "../extensions/text-editing-codec";
 import type { TextEditingConnection } from "./text-editing";

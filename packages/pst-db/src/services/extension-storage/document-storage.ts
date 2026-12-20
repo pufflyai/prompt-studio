@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
-import { canonicalOwner } from "pstdio-api-contracts/extension-host";
-import { type AssetStore, hasDocumentUserData, type StorageObserver, type StorageOwner } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
-import { createTextDocumentStorage } from "pstdio-sync/text";
-import type { StorageTextDeclaration } from "pstdio-sync-contracts";
+import { canonicalOwner } from "pst-api-contracts/extension-host";
+import { type AssetStore, hasDocumentUserData, type StorageObserver, type StorageOwner } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
+import { createTextDocumentStorage } from "pst-sync/text";
+import type { StorageTextDeclaration } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { deleteStorageDocuments } from "../../db/delete-storage-documents";
 import { documents as storage_documents } from "../../db/schemas/documents";

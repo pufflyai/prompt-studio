@@ -1,6 +1,6 @@
-import type { DeviceCommand } from "pstdio-api-contracts";
-import { sessionCreateResponseSchema } from "pstdio-api-contracts";
-import type { ExtensionSessionsApi } from "pstdio-api-contracts/extension-kernel";
+import type { DeviceCommand } from "pst-api-contracts";
+import { sessionCreateResponseSchema } from "pst-api-contracts";
+import type { ExtensionSessionsApi } from "pst-api-contracts/extension-kernel";
 import type { z } from "zod";
 import { readDeviceCommandResult, remoteCreationDevice } from "../../account/device-command-response";
 import { toExtensionSession } from "../../sessions/extension-session";

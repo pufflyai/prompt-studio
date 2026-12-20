@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
-import type { PageQuery } from "pstdio-api-contracts";
+import type { PageQuery } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { board_views } from "../../db/schemas.pg";
 import { pageLimit } from "../query-page";

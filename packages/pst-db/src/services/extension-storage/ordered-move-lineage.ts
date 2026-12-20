@@ -1,10 +1,10 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   collectionMovePairs,
   type OrderedOperation,
   type StrandedOrigin,
   traceMoveDescendants,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import type { OrderedJournal } from "./ordered-journal";
 import { readOrderedMarker, removeOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";
 import type { OrderedTransaction } from "./ordered-sql";

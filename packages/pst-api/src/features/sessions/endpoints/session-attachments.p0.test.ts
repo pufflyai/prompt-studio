@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessResumeInput, HarnessStartInput, SessionMessage } from "pstdio-api-contracts";
+import type { HarnessResumeInput, HarnessStartInput, SessionMessage } from "pst-api-contracts";
 import {
   cleanupSessionAttachmentTestRoots,
   createIsolatedApp,

@@ -1,5 +1,5 @@
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentStorage } from "pst-sync/records";
 import type { RouteDeps } from "../../features/deps";
 import { numberRelayFixture } from "../relay/resource-number-sync.fixture";
 import { createPersonalHistoryStore, type PersonalHistoryInput } from "./store";

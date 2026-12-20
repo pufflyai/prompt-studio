@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
-import { enableInstalledExtensionRequestSchema, enableInstalledExtensionResponseSchema } from "pstdio-api-contracts";
+import { enableInstalledExtensionRequestSchema, enableInstalledExtensionResponseSchema } from "pst-api-contracts";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
-import { resolvePstdioHome } from "../install-extension-source";
+import { resolvePstHome } from "../install-extension-source";
 import { nameFromSource } from "../project-extension-instance";
 import { installProjectExtensionPack } from "../project-extension-lifecycle";
 
@@ -52,7 +52,7 @@ const resolveOwnedSourcePath = (
   installName: string,
   requestedPath: string,
 ): { ok: true; sourcePath: string } | { ok: false; error: string } => {
-  const home = resolve(resolvePstdioHome({ env: process.env }));
+  const home = resolve(resolvePstHome({ env: process.env }));
   const ownCopy = join(home, "extensions", installName);
   if (existsSync(join(ownCopy, "package.json"))) return { ok: true, sourcePath: ownCopy };
 

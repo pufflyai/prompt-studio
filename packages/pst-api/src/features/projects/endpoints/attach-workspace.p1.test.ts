@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { WorkspaceProviderResult, WorkspaceTypeProvider } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProviderResult, WorkspaceTypeProvider } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import type { AppBindings } from "../../../types";
 import { resolveSessionWorkspaceContext } from "../../sessions/session-workspace-context";

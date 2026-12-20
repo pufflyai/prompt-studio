@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { environmentIdentitySchema, environmentTargetSchema, workspaceSchema } from "pstdio-api-contracts";
+import { environmentIdentitySchema, environmentTargetSchema, workspaceSchema } from "pst-api-contracts";
 import type { AppBindings } from "../../types";
 import type { RouteDeps } from "../deps";
 

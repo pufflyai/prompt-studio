@@ -9,8 +9,8 @@ import {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { createAssetBytesStorage } from "pstdio-storage";
+} from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
 import { createAssetTransferService } from "./asset-transfer-service";
 

@@ -1,7 +1,6 @@
 import type { ExtensionSession, ResourceAnchor, ResourceRef } from "@pstdio/sdk/extensions";
 import { sessionStatusPresentation } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "../refs";
-import { sessionNickname } from "./session-nickname";
 
 export const sessionResource = (session: ExtensionSession, projectId: string) => {
   return {
@@ -10,7 +9,6 @@ export const sessionResource = (session: ExtensionSession, projectId: string) =>
     extensionId: "pstdio",
     projectId,
     label: session.title,
-    shorthand: sessionNickname(session.id),
     ...sessionStatusPresentation(session),
     device: session.device,
     metadata: { status: session.status, ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}) },

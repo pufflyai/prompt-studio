@@ -1,9 +1,9 @@
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import type { CommandStreamClientEvent } from "@pstdio/sdk/client";
 import type { CommandOutcome, WebviewCommandsExecuteParams, WebviewCommandsStreamParams } from "@pstdio/sdk/extensions";
-import { commandExecutionResultSchema } from "pstdio-api-contracts";
-import { serializeCommandError } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { commandExecutionResultSchema } from "pst-api-contracts";
+import { serializeCommandError } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 
 const errorOutcome = (code: string, reason = code): CommandOutcome => ({ ok: false, status: "error", code, reason });
 const failureOutcome = (error: unknown) => {

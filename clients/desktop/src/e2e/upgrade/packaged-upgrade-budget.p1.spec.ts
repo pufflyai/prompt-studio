@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect } from "@playwright/test";
-import { local049UpgradeLimitMs } from "pstdio-scripts/testing";
+import { local049UpgradeLimitMs } from "pst-scripts/testing";
 import { test as packaged } from "../../testing/packaged-fixture";
 import {
   createPackagedHome,

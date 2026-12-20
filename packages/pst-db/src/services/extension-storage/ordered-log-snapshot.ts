@@ -1,5 +1,5 @@
 import { and, gte, sql } from "drizzle-orm";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_log_entries as entries } from "../../db/schemas.pg";
 import { decodeLogPayload, logCutoff, logWhere, type OrderedLogAddress } from "./ordered-log-sql";

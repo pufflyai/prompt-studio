@@ -1,5 +1,5 @@
-import { createEnvironmentAccessVerifier } from "pstdio-account-manager/access";
-import type { ReportFailure, ServiceMonitoring } from "pstdio-service-telemetry";
+import { createEnvironmentAccessVerifier } from "pst-account-manager/access";
+import type { ReportFailure, ServiceMonitoring } from "pst-service-telemetry";
 import { createRelayAssets } from "./assets/assets";
 import { readRelayLimits } from "./limits";
 import { createProjectDeletionWorker } from "./project-deletion-worker";

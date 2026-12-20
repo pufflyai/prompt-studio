@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace } from "pst-sync/encryption";
 import * as mountWatcher from "../../features/extensions/artifact-mount-watch/mount-watcher";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import { loadExtensionSource } from "../../features/extensions/extension-runtime";
@@ -34,10 +34,15 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     },
   });
   let runtime: Awaited<ReturnType<typeof startRelayRuntime>> | undefined;
-  const synced = async () => {
-    const end = Date.now() + 3000;
+  // Activation runs in the background. The previous connection can still report synced.
+  const synced = async ({ afterReads, timeoutMs = 3000 }: { afterReads?: number; timeoutMs?: number } = {}) => {
+    const end = Date.now() + timeoutMs;
     do {
-      if ((await runtime!.status(owner.workbenchId)).state === "synced") return;
+      if (
+        (afterReads === undefined || reads.length > afterReads) &&
+        (await runtime!.status(owner.workbenchId)).state === "synced"
+      )
+        return;
       await Bun.sleep(10);
     } while (Date.now() < end);
     expect((await runtime!.status(owner.workbenchId)).state).toBe("synced");
@@ -94,7 +99,8 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     await store.records.commit({ operationId: "initial", edits: [{ recordId: "note", replace: "before" }] });
     runtime = await startRelayRuntime({ deps: app.deps });
     await runtime.update([config]);
-    await synced();
+    // The first download starts cold, as in the artifact setup cases below.
+    await synced({ timeoutMs: 10_000 });
     const initialReads = reads.length;
     expect(initialReads).toBeGreaterThan(0);
     const initial = await app.deps.extensionRuntimeCatalog.get(owner.workbenchId);
@@ -114,7 +120,7 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     await writeFile(packagePath, JSON.stringify({ ...manifest, version: "1.0.1" }));
     await app.deps.extensionService.reloadInstalledSourceBySourcePath(path);
     await runtime.update([config]);
-    await synced();
+    await synced({ afterReads: beforeSourceChange });
     expect(reads.length).toBeGreaterThan(beforeSourceChange);
     expect((await store.records.read("note")).value).toBe("after");
     const beforeWorkspaceChange = reads.length;
@@ -123,7 +129,7 @@ test("finishing views keeps downloaded Cloud documents subscribed without downlo
     await mkdir(nextFolder);
     await app.deps.workspaceService.updateProviderProjection(workspace!.id, { root_path: nextFolder });
     await runtime.update([config]);
-    await synced();
+    await synced({ afterReads: beforeWorkspaceChange });
     expect(reads.length).toBeGreaterThan(beforeWorkspaceChange);
   } finally {
     await runtime?.close();

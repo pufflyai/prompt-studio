@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { bundledSchemaVersion } from "pstdio-api/app";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { readLogTail, redactSensitiveText, resolveDefaultLogPath } from "pstdio-logging";
-import { resolvePstdioHome, resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { bundledSchemaVersion } from "pst-api/app";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { readLogTail, redactSensitiveText, resolveDefaultLogPath } from "pst-logging";
+import { resolvePstHome, resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { CLI_VERSION } from "./cli-version";
 import { discoverRuntime } from "./runtime/runtime-descriptor";
 
@@ -86,7 +86,7 @@ type Inventory = { id: string; version?: string; source: string }[];
 export const readRuntimeInventory = async (): Promise<Inventory | undefined> => {
   try {
     const signal = AbortSignal.timeout(2000);
-    const runtime = await discoverRuntime(resolvePstdioRuntimeDescriptorPath(), { signal });
+    const runtime = await discoverRuntime(resolvePstRuntimeDescriptorPath(), { signal });
     if (runtime.state !== "healthy") return;
     const { origin, token } = runtime.descriptor;
     const response = await fetch(`${origin}/runtime/diagnostics/extensions`, {
@@ -109,7 +109,7 @@ export const readRuntimeInventory = async (): Promise<Inventory | undefined> => 
 
 export const exportDiagnostics = (
   out: string,
-  home = resolvePstdioHome(),
+  home = resolvePstHome(),
   path = resolveDefaultLogPath(),
   inventory?: Inventory,
 ) => {

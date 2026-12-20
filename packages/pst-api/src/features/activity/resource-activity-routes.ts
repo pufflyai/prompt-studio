@@ -1,9 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-  publishResourceActivitySchema,
-  resourceActivityQuerySchema,
-  resourceLinkRefSchema,
-} from "pstdio-api-contracts";
+import { publishResourceActivitySchema, resourceActivityQuerySchema, resourceLinkRefSchema } from "pst-api-contracts";
 import { z } from "zod";
 import type { AppBindings } from "../../types";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

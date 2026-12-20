@@ -40,7 +40,7 @@ describe("logs command", () => {
       mkdirSync(root, { recursive: true });
       const handler = createHandler({ log, resolveLogPath: () => logPath });
 
-      await expect(handler({ lines: 100, _: [], $0: "" })).rejects.toThrow(`No pstdio logs found at ${logPath}`);
+      await expect(handler({ lines: 100, _: [], $0: "" })).rejects.toThrow(`No pst logs found at ${logPath}`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

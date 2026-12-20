@@ -1,4 +1,4 @@
-import type { SessionMetadataChange } from "pstdio-api-contracts/extension-kernel";
+import type { SessionMetadataChange } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../../lib/logger";
 import { observeSessionCommandsChanged } from "../../sessions/session-command-events";
 import type { ExtensionsRouteDeps } from "../deps";

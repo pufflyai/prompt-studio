@@ -137,6 +137,13 @@ test("reports a broken live source behind an accepted revision before navigation
     expect(await snapshot()).toBe(broken);
     await install(hoisted);
     await waitForIssues(1);
+    // A catalog read can see a missing package during a brief replacement.
+    // Restoring it before the next observation must clear that diagnostic.
+    await rm(hoisted, { recursive: true });
+    catalog.invalidate({ projectId: id, reason: "runtime_refresh" });
+    expect((await snapshot()).diagnostics).toHaveLength(2);
+    await install(hoisted);
+    await waitForIssues(1);
     const modules = join(workspace, "node_modules");
     await fs.rename(modules, join(workspace, "old-modules"));
     await waitForIssues(2);

@@ -1,5 +1,5 @@
 import type { ChatDraft } from "@pstdio/sdk/extensions";
-import { chatDraftSchema } from "pstdio-api-contracts";
+import { chatDraftSchema } from "pst-api-contracts";
 import type { WorkbenchStorageLike } from "../../persistence/local-storage-persistence-helpers";
 import { restoreReferenceSelections, savedReferenceSelections } from "../../shell/resource-links/composer-references";
 

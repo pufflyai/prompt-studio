@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { deviceCommandInputLimit } from "pstdio-sync-contracts";
+import { deviceCommandInputLimit } from "pst-sync-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 
 test("remote device commands reject missing and non-JSON bodies before dispatch", async () => {

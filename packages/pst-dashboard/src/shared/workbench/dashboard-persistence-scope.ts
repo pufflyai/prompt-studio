@@ -1,4 +1,4 @@
-import { pageResourceStorageKey } from "pstdio-api-contracts";
+import { pageResourceStorageKey } from "pst-api-contracts";
 import type { WorkbenchPagePersistenceScopeInput } from "@/workbench/public/index";
 
 const modeOwnedRegions = [

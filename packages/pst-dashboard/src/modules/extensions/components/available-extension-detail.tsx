@@ -1,7 +1,7 @@
 import { Flex, HStack, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { MarketplaceExtension } from "@pstdio/sdk/api";
 import { Blocks, Download } from "lucide-react";
-import type { MarketplaceExtensionMetadata } from "pstdio-api-contracts";
+import type { MarketplaceExtensionMetadata } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import { ExtensionActionButton } from "./extension-action-button";

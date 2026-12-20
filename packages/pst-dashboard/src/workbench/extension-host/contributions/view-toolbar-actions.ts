@@ -1,5 +1,5 @@
-import type { WorkbenchExtensionDataTableRendererRecord } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import type { WorkbenchExtensionDataTableRendererRecord } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { localizeParamSchema } from "./param-schema-localization";
 
 export const mapViewToolbarActions = (

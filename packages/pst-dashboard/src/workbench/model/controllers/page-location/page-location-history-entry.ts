@@ -1,5 +1,5 @@
 import type { PageLocation } from "@pstdio/sdk/extensions";
-import { serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { serializeWorkbenchPageUrl } from "pst-api-contracts";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { createWorkbenchStore } from "../../shared/store/workbench-store";
 import { workbenchPageLocationRouteKey } from "./page-location-normalization";

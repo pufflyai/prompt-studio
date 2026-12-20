@@ -1,6 +1,6 @@
 import { and, eq, like, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";
 import { owners } from "../../db/schemas.pg";

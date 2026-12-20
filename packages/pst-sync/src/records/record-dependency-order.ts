@@ -1,4 +1,4 @@
-import type { StorageRecordIndex, StorageRecordQuery } from "pstdio-sync-contracts";
+import type { StorageRecordIndex, StorageRecordQuery } from "pst-sync-contracts";
 import { queryField } from "./record-query-field";
 
 export const validateDependencyOrder = (index: StorageRecordIndex, query: StorageRecordQuery) => {

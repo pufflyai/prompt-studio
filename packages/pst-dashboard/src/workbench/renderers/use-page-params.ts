@@ -1,5 +1,5 @@
 import type { PageParams } from "@pstdio/sdk/extensions";
-import { resolvePageParams } from "pstdio-api-contracts";
+import { resolvePageParams } from "pst-api-contracts";
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../model";

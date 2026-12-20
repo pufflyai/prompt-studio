@@ -1,8 +1,4 @@
-import type {
-  JsonObject,
-  WebviewEditingChange,
-  WebviewEditingCommandResult,
-} from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, WebviewEditingChange, WebviewEditingCommandResult } from "pst-api-contracts/extension-kernel";
 import type { CommandEditingMember, EditingExecutor } from "./command-editing-types";
 
 export interface CommandEditingJob {

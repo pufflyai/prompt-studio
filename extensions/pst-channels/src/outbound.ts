@@ -16,11 +16,12 @@ import {
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
+const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
   ctx.storage.records.query({
     index: "deliveries",
     where: {
       all: [
+        { field: "teamId", op: "eq", value: teamId },
         { field: "status", op: "eq", value: status },
         { field: "grantRevision", op: "notEmpty" },
         ...(status === "failed"
@@ -53,29 +54,32 @@ export const outboundWorker = async (
   running: Connection,
   transport: DeliveryTransport,
   signal: AbortSignal,
+  providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
-  const localGateway = async () => !signal.aborted && ownsGateway((await readConnection(ctx.storage)).value, running);
+  const localGateway = async (idle = false) =>
+    !signal.aborted &&
+    ownsGateway((await readConnection(ctx.storage, running.teamId)).value, running) &&
+    (await providerActive(idle));
 
   const authorize = async (delivery: Delivery) => {
     if (
-      signal.aborted ||
       delivery.target.teamId !== running.teamId ||
-      delivery.target.generation !== connectionDeliveryGeneration(running) ||
-      !(await localGateway())
+      delivery.target.generation !== connectionDeliveryGeneration(running)
     )
       return false;
+    if (!(await localGateway())) return "pending" as const;
     const allowed = delivery.id.startsWith("alert-")
       ? await alertAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
-    return !signal.aborted && allowed;
+    return signal.aborted ? ("pending" as const) : allowed;
   };
 
   // Poll every half second while there is work. With nothing pending, back off to five seconds so
   // an idle connection does not keep the backend busy; work queued in this process wakes it early.
   let pause = busyPause;
-  while (await localGateway()) {
+  while (await localGateway(true)) {
     const version = queueVersion();
     // A delivery this worker left sending, such as one whose result failed to save after Slack
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
@@ -84,7 +88,10 @@ export const outboundWorker = async (
     const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
     if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
-    const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
+    const [queued, retryable] = await Promise.all([
+      lookupPending(ctx, "queued", running.teamId),
+      lookupPending(ctx, "failed", running.teamId),
+    ]);
     const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     for (const { fields } of [...queued.records, ...retryable.records]) {

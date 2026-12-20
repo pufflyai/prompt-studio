@@ -41,9 +41,9 @@ const createInitializedRepo = (name: string) => {
   return repo;
 };
 
-describe("pstdio pstdio.planner create-ticket", () => {
+describe("pst pstdio.planner create-ticket", () => {
   test(
-    "fails outside a pstdio project",
+    "fails outside a pst project",
     () => {
       const repo = createGitRepo();
       dirs.push(repo);
@@ -55,7 +55,7 @@ describe("pstdio pstdio.planner create-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner list-tickets", () => {
+describe("pst pstdio.planner list-tickets", () => {
   test(
     "creates published tickets and paginates them by cursor",
     () => {
@@ -103,7 +103,7 @@ describe("pstdio pstdio.planner list-tickets", () => {
   );
 });
 
-describe("pstdio pstdio.planner write-ticket", () => {
+describe("pst pstdio.planner write-ticket", () => {
   test(
     "creates draft ticket and writes local file",
     () => {
@@ -136,7 +136,7 @@ describe("pstdio pstdio.planner write-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner save-ticket", () => {
+describe("pst pstdio.planner save-ticket", () => {
   test(
     "persists parent_id from ticket frontmatter",
     () => {
@@ -178,7 +178,7 @@ describe("pstdio pstdio.planner save-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner list-ticket-files", () => {
+describe("pst pstdio.planner list-ticket-files", () => {
   test(
     "shows local and db status for ticket files",
     () => {
@@ -209,7 +209,7 @@ describe("pstdio pstdio.planner list-ticket-files", () => {
   );
 });
 
-describe("pstdio pstdio.planner pull-ticket", () => {
+describe("pst pstdio.planner pull-ticket", () => {
   test(
     "pulls ticket markdown and attachments from db when local files are missing",
     () => {
@@ -261,7 +261,7 @@ describe("pstdio pstdio.planner pull-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner update-ticket", () => {
+describe("pst pstdio.planner update-ticket", () => {
   test(
     "fails for nonexistent ticket",
     () => {
@@ -275,7 +275,7 @@ describe("pstdio pstdio.planner update-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner full flow", () => {
+describe("pst pstdio.planner full flow", () => {
   test(
     "write → save → list → update lifecycle",
     () => {

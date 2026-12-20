@@ -1,7 +1,7 @@
 import { Button, Code, HStack, Input, Stack } from "@chakra-ui/react";
 import { CopyButton, EmptyState, LogoLoader } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
-import type { HarnessAuthenticationPrompt, HarnessAuthenticationQuestion } from "pstdio-api-contracts";
+import type { HarnessAuthenticationPrompt, HarnessAuthenticationQuestion } from "pst-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 

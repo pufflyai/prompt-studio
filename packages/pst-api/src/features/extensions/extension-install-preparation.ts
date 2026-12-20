@@ -2,15 +2,15 @@ import { existsSync, mkdirSync, mkdtempSync, unlinkSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   extensionStorageDirectory,
   readPackageManifest,
   readPackageManifestMetadata,
   remapPackageAssets,
-} from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome as resolveRuntimePstdioHome } from "pstdio-paths";
+} from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome as resolveRuntimePstdioHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { prepareInstallCandidate, validatePreparedInstall } from "./extension-install-candidate";
 import { assertCanCopy, failIfInvalidSource, isSameDirectory, validateInstallName } from "./extension-install-paths";
@@ -36,7 +36,7 @@ import { ExtensionAlreadyInstalledError, promotePreparedSource } from "./promote
 import { resolveInstallSource } from "./resolve-install-source";
 import { verifiedInstallOrigin } from "./verified-install-origin";
 
-export { dashboardExtensionHostCapabilities } from "pstdio-extensions";
+export { dashboardExtensionHostCapabilities } from "pst-extensions";
 export { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 export type {
   ExtensionEnableInput,
@@ -72,7 +72,7 @@ export const toExtensionEnableInput = (installed: InstalledExtensionSource): Ext
   ...(installed.installation ? { installation: installed.installation } : {}),
 });
 
-export const resolvePstdioHome = (input: {
+export const resolvePstHome = (input: {
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
   homedir?: () => string;
 }) => resolveRuntimePstdioHome(input);
@@ -107,7 +107,7 @@ const sourceScope = (sourcePath: string, allowUnsupportedApiVersion: boolean) =>
 
 const resolveExtensionsRoot = (
   input: InstallExtensionSourceInput,
-  pstdioHome: string,
+  pstHome: string,
   source: ReturnType<typeof sourceScope>,
 ) => {
   const { manifest, scope } = source;
@@ -116,7 +116,7 @@ const resolveExtensionsRoot = (
     return join(input.repoPath, ".pstdio", "extensions");
   }
 
-  return join(pstdioHome, "extensions");
+  return join(pstHome, "extensions");
 };
 
 const resolveInstallName = (
@@ -206,7 +206,11 @@ const stageInstallSource = async (
   if (!review) return stageExtensionSource(source, installPath, home);
   if (source.kind !== "named" && !separateSource)
     throw new Error("A reviewed local snapshot requires a separate provider.");
-  await cp(source.path, installPath, { recursive: true, verbatimSymlinks: true });
+  await cp(source.path, installPath, {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (path) => path !== join(source.path, "node_modules"),
+  });
   if (fingerprintUpgradeWorkingTree(installPath) !== review.stagedFingerprint)
     throw new Error("The staged extension changed. Open a fresh upgrade review.");
   if (source.kind === "named") rememberExtensionUpgradeBaseline(home, source.ref, review.originalReleasePath);
@@ -232,7 +236,7 @@ const assertSourceUnchanged = (review: InstallExtensionSourceInput["reviewedTarg
   if (review?.expectedSource) assertExtensionUpgradeWorkingTree(path, review.expectedSource, { ignoreGit: true });
 };
 export const prepareAndInstallExtensionSource = async (input: InstallExtensionSourceInput) => {
-  const pstdioHome = resolvePstdioHome(input);
+  const pstHome = resolvePstHome(input);
   const tempDir = mkdtempSync(join(tmpdir(), "pstdio-extension-source-"));
   using stages = new DisposableStack();
   stages.defer(trackPreparationStage([tempDir]).release);
@@ -241,7 +245,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
 
   try {
     input.signal?.throwIfAborted();
-    const upgradeBaseline = await prepareExpectedWorkingTree(input, pstdioHome, tempDir);
+    const upgradeBaseline = await prepareExpectedWorkingTree(input, pstHome, tempDir);
     const resolvedSource = await resolveInstallSource(input, tempDir);
     input.signal?.throwIfAborted();
     failIfInvalidSource(resolvedSource.path);
@@ -253,7 +257,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
         throw new Error("Extension identity changed after reserving its installation destination");
     };
     assertReservedIdentity(source.manifest.id);
-    const extensionsRoot = resolveExtensionsRoot(input, pstdioHome, source);
+    const extensionsRoot = resolveExtensionsRoot(input, pstHome, source);
 
     const installName = resolveInstallName(input, resolvedSource, source.manifest);
     validateInstallName(installName);
@@ -283,7 +287,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
         stageInstallSource(
           resolvedSource,
           installPath,
-          pstdioHome,
+          pstHome,
           input.reviewedUpgrade,
           input.allocateSeparateSource === true,
         ),
@@ -304,7 +308,8 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
     await Bun.sleep(0);
     input.signal?.throwIfAborted();
     const origin =
-      !input.reviewedUpgrade && !reuseExisting && verifiedInstallOrigin(resolvedSource, loaded.metadata.id, targetPath);
+      !reuseExisting &&
+      verifiedInstallOrigin(resolvedSource, loaded.metadata.id, targetPath, installPath, input.reviewedUpgrade);
     const trusted =
       origin && loaded.preparedRevision
         ? { ...loaded, preparedRevision: { ...loaded.preparedRevision, verifiedInstall: origin } }

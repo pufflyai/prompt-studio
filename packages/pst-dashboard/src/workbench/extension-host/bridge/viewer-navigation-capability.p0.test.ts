@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
 import { resourceContextMenuPath } from "../../model";
 import { createMemoryWorkbenchPageLocationBrowser } from "../../model/controllers/page-location/page-location-memory";
 import {

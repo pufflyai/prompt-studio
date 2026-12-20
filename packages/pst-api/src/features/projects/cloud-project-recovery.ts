@@ -1,6 +1,7 @@
 import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
+import { inProjectWorkspaceQueue } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
 import { recordNewProjectExtensionDefaults } from "./project-extension-setup";
 
@@ -38,13 +39,25 @@ export const recoverCloudProject = async (
   }
   signal.throwIfAborted();
   await deps.accountService.recordCloudDiscovery(connection, info.name);
-  signal.throwIfAborted();
-  await deps.projectService.create({ id: connection.workbenchId, name: info.name }, async (project) => {
-    await recordNewProjectExtensionDefaults(deps, project.id);
-    // Keep the downloaded history, so a rename here before the first full sync builds on it.
-    await deps.projectInfoService.merge(project.id, state);
-    await ensureRecoveredWorkspace(deps, project.id);
-    signal.throwIfAborted();
-  });
+  await createRecoveredProject(deps, { id: connection.workbenchId, name: info.name }, state, signal);
   created?.();
 };
+
+// Project queries can see the row before its default workspace exists. Queue the local
+// creation with first folder attachment so that it always sees the pending tool setup.
+export const createRecoveredProject = (
+  deps: ProjectsRouteDeps,
+  input: { id: string; name: string },
+  state: Uint8Array,
+  signal: AbortSignal,
+) =>
+  inProjectWorkspaceQueue(deps, input.id, async () => {
+    signal.throwIfAborted();
+    await deps.projectService.create(input, async (project) => {
+      await recordNewProjectExtensionDefaults(deps, project.id);
+      // Keep the downloaded history, so a rename here before the first full sync builds on it.
+      await deps.projectInfoService.merge(project.id, state);
+      await ensureRecoveredWorkspace(deps, project.id);
+      signal.throwIfAborted();
+    });
+  });

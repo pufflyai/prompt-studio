@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace } from "pst-sync/encryption";
 import { createDb } from "../../db/connection.pglite";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createDocumentStorageDBService } from "./document-storage";

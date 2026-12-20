@@ -6,7 +6,7 @@ import {
   projectSchema,
   projectUpdateRequestSchema,
   updateProjectInputSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export const projectResponseSchema = projectSchema.extend(projectDetailsSchema.shape);
 export const createProjectBodySchema = z.union([

@@ -1,4 +1,4 @@
-import type { ProjectExtensionInstance } from "pstdio-api-contracts";
+import type { ProjectExtensionInstance } from "pst-api-contracts";
 import { AccountRequestError } from "../../services/account/account-errors";
 import { ManagerRequestDenied } from "../../services/account/manager-client";
 import type { ExtensionsRouteDeps } from "./deps";

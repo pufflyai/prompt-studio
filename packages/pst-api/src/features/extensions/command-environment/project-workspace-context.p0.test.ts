@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultLocalWorkspaceCapabilities } from "pstdio-db";
+import { defaultLocalWorkspaceCapabilities } from "pst-db";
 import { createTestCommandEnvironment } from "../../../test-utils/create-test-command-environment";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { makeWorkspace } from "../../workspaces/workspace-provider.test-fixture";

@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { type ArtifactParentWrite, readArtifactFileState } from "pstdio-extensions";
+import { type ArtifactParentWrite, readArtifactFileState } from "pst-extensions";
 import { createPathSubtrees } from "./path-subtrees";
 
 export type FileState = ReturnType<typeof readArtifactFileState>;

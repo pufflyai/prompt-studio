@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 
 const readRequirements = async (path: string) => {
@@ -10,9 +10,10 @@ const readRequirements = async (path: string) => {
     (name) => !Object.hasOwn(manifest.optionalDependencies ?? {}, name) && /^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name),
   );
 };
+export type DependencySample = { names: string[]; missing: string };
 const requirements = new Map<
   string,
-  { metadata: string; fingerprint: string; names: Promise<string[]>; resolved?: string[] }
+  { metadata: string; fingerprint: string; names: Promise<string[]>; resolved?: DependencySample }
 >();
 
 // node_modules is outside the source fingerprint. Check presence independently,
@@ -27,8 +28,12 @@ const installed = (path: string, name: string) => {
   for (const manifest of dependencyManifests(path, name)) if (existsSync(manifest)) return true;
   return false;
 };
-const observers = new Set<(path: string, names: string[]) => void>();
-export const observeRequirements = (listener: (path: string, names: string[]) => void) => {
+export const missingDependencies = (path: string, names: string[]) =>
+  names.filter((name) => !installed(path, name)).join(", ");
+
+type Observer = (path: string, sample: DependencySample) => void;
+const observers = new Set<Observer>();
+export const observeRequirements = (listener: Observer) => {
   observers.add(listener);
   return () => observers.delete(listener);
 };
@@ -58,15 +63,15 @@ export const liveSourceHealth = async (path: string) => {
       }
     }
     const names = await cached.names;
-    if (requirements.get(path) === cached && !cached.resolved) {
-      cached.resolved = names;
-      for (const observe of observers) observe(path, names);
+    const missing = missingDependencies(path, names);
+    if (requirements.get(path) === cached && cached.resolved?.missing !== missing) {
+      cached.resolved = { names, missing };
+      for (const observe of observers) observe(path, cached.resolved);
     }
-    const missing = names.filter((name) => !installed(path, name));
-    if (missing.length)
+    if (missing)
       return {
         code: "extension_import_failed",
-        message: `Missing dependencies declared in ${manifest}: ${missing.join(", ")}. Install the project's locked dependencies.`,
+        message: `Missing dependencies declared in ${manifest}: ${missing}. Install the project's locked dependencies.`,
       };
   } catch (error) {
     requirements.delete(path);

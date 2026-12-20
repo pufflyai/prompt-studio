@@ -1,7 +1,7 @@
 import { createTextEditingClient, type TextEditingRequest, type TextEditingSession } from "@pstdio/sdk/extensions";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createGuestHost } from "pstdio-extensions/bridge/guest";
-import { capabilityReply, createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createGuestHost } from "pst-extensions/bridge/guest";
+import { capabilityReply, createHostEventPublisher } from "pst-extensions/bridge/host";
 import { releasePlacementTextGuest } from "../../model/text-editing/placement-text-guests";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 import type { WorkbenchTextEditingInput } from "./webview-text-editing";

@@ -1,5 +1,5 @@
-import { createMemoryDocumentStore, type StorageOwner } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { createMemoryDocumentStore, type StorageOwner } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
 
 /** In-memory extension storage with one document store per owner, so owners never share records. */
 export const createTestDocumentStorage = () => {

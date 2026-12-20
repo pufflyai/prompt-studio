@@ -96,7 +96,7 @@ export const ReorderableItems: Story = {
   ...SeveralOwnersInOrder,
   args: { workbench: reorderWorkbench },
   description:
-    "Drag the widget surface or the padding around an inline iframe. The rounded placeholder has the widget's size and shows exactly where it will land. Other widgets make room at the destination. Right-click or use Alt+Shift+Left/Right to change alignment.",
+    "Drag the widget surface or the padding around an inline iframe. The widget follows the pointer while other widgets make room at the destination. Right-click or use Alt+Shift+Left/Right to change alignment.",
 };
 const mixedWorkbench = createWorkbench();
 for (const slot of ["leading", "trailing"] as const) {

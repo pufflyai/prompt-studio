@@ -136,7 +136,7 @@ export const runApi = (startDir: string, options: ApiLaunchOptions = {}) => {
     return { apiRoot: null, child };
   }
 
-  // Path 2: workspace mode — spawn `bun run start` in pstdio-api
+  // Path 2: workspace mode — spawn `bun run start` in pst-api
   const cliPath = bundledCliPath ?? resolveCliEntryPath();
   const apiRoot = resolveApiRoot(startDir) ?? (cliPath ? resolveApiRoot(dirname(resolve(cliPath))) : null);
 

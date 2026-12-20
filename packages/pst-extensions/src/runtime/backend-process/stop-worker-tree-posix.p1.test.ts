@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isProcessAlive } from "pstdio-paths";
+import { isProcessAlive } from "pst-paths";
 import { stopBackendWorkerTree } from "./stop-worker-tree";
 
 // A killed process stays a zombie until its new parent reaps it. A zombie has stopped, but

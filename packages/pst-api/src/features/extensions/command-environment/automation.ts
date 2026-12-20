@@ -1,4 +1,4 @@
-import type { ExtensionAutomationApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionAutomationApi } from "pst-api-contracts/extension-kernel";
 import type { createAutomationService } from "../../automation/automation-service";
 
 export const createAutomationApi = (

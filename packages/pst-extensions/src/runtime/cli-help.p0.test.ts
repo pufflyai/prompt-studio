@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { defineExtension, projectSlots } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { buildCliHelpTree } from "./cli-help";
 import type { LoadedExtensionSource } from "./loader";
 import { normalizeExtensionSources } from "./normalize";

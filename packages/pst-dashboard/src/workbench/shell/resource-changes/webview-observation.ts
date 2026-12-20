@@ -1,5 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { ExtensionFrameProps } from "pstdio-extensions/bridge/host";
+import type { ExtensionFrameProps } from "pst-extensions/bridge/host";
 import { useState } from "react";
 import { parseWebviewCapabilityParams } from "../../extension-host/bridge/webview-capability-params";
 import type { WorkbenchCore } from "../../model";

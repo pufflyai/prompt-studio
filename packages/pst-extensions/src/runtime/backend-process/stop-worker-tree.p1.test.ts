@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isProcessAlive } from "pstdio-paths";
+import { isProcessAlive } from "pst-paths";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { backendWorkerCommand } from "./pool";
 import { HANDLER_MARKER } from "./protocol";

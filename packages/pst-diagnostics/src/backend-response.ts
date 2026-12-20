@@ -1,4 +1,4 @@
-import type { PerformanceResponseSample } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceResponseSample } from "pst-api-contracts/performance-diagnostics";
 
 import { readRuntimeDiagnostics } from "./runtime-reading";
 

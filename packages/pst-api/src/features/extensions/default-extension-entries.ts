@@ -1,10 +1,10 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { extensionIdentityRenames, matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
-import { readPackageManifestMetadata } from "pstdio-extensions";
-import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
-import { isPackagedRuntime } from "pstdio-paths";
+import { extensionIdentityRenames, matchesExtensionInstallName } from "pst-api-contracts/extension-host";
+import { readPackageManifestMetadata } from "pst-extensions";
+import { starterExtensionIds, workspaceStarters } from "pst-extensions/distribution";
+import { isPackagedRuntime } from "pst-paths";
 import { DEFAULT_REGISTRY_REF } from "../../app-config";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import type { DefaultExtensionEntry, DefaultExtensionsConfig } from "./default-extensions-config";

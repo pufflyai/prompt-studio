@@ -1,4 +1,4 @@
-import type { Json, StorageRecord } from "pstdio-sync-contracts";
+import type { Json, StorageRecord } from "pst-sync-contracts";
 import type { NativeRecordSources } from "./native-record-source";
 import { type OrderedRecord, observeOrderedRecord } from "./ordered-operation";
 

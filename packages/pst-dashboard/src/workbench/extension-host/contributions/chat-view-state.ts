@@ -1,6 +1,6 @@
 import type { ChatDraft, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
-import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
+import { chatRendererSnapshotSchema } from "pst-api-contracts";
 import type { ChatPendingSubmission, createChatSubmissionPresentation } from "./chat-pending-submission";
 
 export const initialChatState = (initial?: ChatRendererSnapshot) => ({

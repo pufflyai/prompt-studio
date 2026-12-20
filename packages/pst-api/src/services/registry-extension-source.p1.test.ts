@@ -2,18 +2,19 @@ import { afterEach, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { readAcceptedRevision } from "pst-extensions";
 import {
   packExtension,
   packExtensionReleaseBundle,
   type RegistryRelease,
   registrySourceRef,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
 import { syncInstalledExtensionsForProject } from "../features/extensions/installed-extension-sync";
+import { verifiedOrigin } from "../features/extensions/process-environment/credential-scope";
 import { publicExtensionVisibility } from "../features/extensions/project-extension-instance";
 import { createTestHarnessRegistry } from "../features/harnesses/test-harness-registry";
 import { createTestApp } from "../test-utils/create-test-app";
@@ -552,12 +553,15 @@ test("reuses verified published copies and protects edits and other projects whe
   };
   // Discovery attaches global folders to every project. Keep the in-place upgrade private.
   const first = await switchBack();
+  expect(await verifiedOrigin(first, f.server.url.origin)).toBeDefined();
   const folders = () => readdir(join(f.options.env.PSTDIO_HOME, "extensions"));
   const initial = await folders();
   expect((await switchBack()).id).toBe(first.id);
   expect(await folders()).toEqual(initial);
   await f.publish("0.45.3");
-  expect(await switchBack()).toMatchObject({ id: first.id, version: "0.45.3" });
+  const updated = await switchBack();
+  expect(updated).toMatchObject({ id: first.id, version: "0.45.3" });
+  expect(await verifiedOrigin(updated, f.server.url.origin)).toBeDefined();
   expect(await folders()).toEqual(initial);
 
   const note = join(first.source_path, "personal.txt");

@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { harnessParamsInputSchema } from "pstdio-api-contracts";
-import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
-import { defaultHarnessParams } from "pstdio-api-runtime-host";
+import { harnessParamsInputSchema } from "pst-api-contracts";
+import { findAgentModel, resolveAgentModelParams } from "pst-api-contracts/agent-model-params";
+import { defaultHarnessParams } from "pst-api-runtime-host";
 import type { AppRouteHandler } from "../../../types";
 import {
   filterDeclaredHarnessParams,

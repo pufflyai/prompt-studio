@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { nativePresenceLimits } from "pstdio-api-contracts";
-import type { TextEditingEvent } from "pstdio-api-contracts/extension-kernel";
+import { nativePresenceLimits } from "pst-api-contracts";
+import type { TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import * as Y from "yjs";
 import { selected, textEditingFixture } from "./text-editing.test-fixture";
 

@@ -1,8 +1,8 @@
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { jsonPointer, type OrderedOperation, type OrderedRecord, orderedBody } from "pstdio-sync/records";
-import { readTextDocumentSeed } from "pstdio-sync/text";
-import { fingerprint } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { jsonPointer, type OrderedOperation, type OrderedRecord, orderedBody } from "pst-sync/records";
+import { readTextDocumentSeed } from "pst-sync/text";
+import { fingerprint } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { documents } from "../../db/schemas/documents";
 import {
@@ -46,7 +46,7 @@ const fieldsFor = async (tx: OrderedTransaction, owner: StorageOwner, operation:
     const bindings = {
       ...(decodeProjectionValue(
         (row?.sources ?? {}) as never,
-      ) as unknown as import("pstdio-sync/records").NativeRecordSources),
+      ) as unknown as import("pst-sync/records").NativeRecordSources),
     };
     for (const change of edit.changes)
       if (

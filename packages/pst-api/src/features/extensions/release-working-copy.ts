@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { collectRevisionDependencies, hashRevisionSource } from "pstdio-extensions/revision-dependencies";
+import { collectRevisionDependencies, hashRevisionSource } from "pst-extensions/revision-dependencies";
 
 // A release ships its packages in the bundle. Only look for editable installs
 // between each importer and the extension root, never in the enclosing project.

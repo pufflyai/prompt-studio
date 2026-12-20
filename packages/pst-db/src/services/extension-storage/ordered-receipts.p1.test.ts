@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSyncSpace, openBlob, openState } from "pstdio-sync/encryption";
-import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame } from "pstdio-sync/relay";
+import { createSyncSpace, openBlob, openState } from "pst-sync/encryption";
+import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame } from "pst-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import {
   projects,
@@ -272,7 +272,7 @@ test("founding settles an exact retained old receipt before replaying its immuta
   const recovered = await f.device();
   await recovered.sync.synchronize();
   const { decodeOrderedJson } = await import("./ordered-sql");
-  const operation = decodeOrderedJson<import("pstdio-sync/records").OrderedOperation>(original!.envelope!);
+  const operation = decodeOrderedJson<import("pst-sync/records").OrderedOperation>(original!.envelope!);
   await withOrderedOwner(recovered.db, f.owner, (journal) => journal.queue(operation, original!.request_fingerprint!));
   f.relay.lose();
   f.relay.loseBlobs();

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock } from "pst-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
 import { type ExtensionApiProvider, readPackageManifest, unavailableManifestLoadKey } from "./package-manifest";

@@ -48,7 +48,7 @@ describe("workspaces create", () => {
 
   test("throws outside a project", async () => {
     const handler = createHandler({ ...baseDeps, findProjectRoot: () => null });
-    await expect(handler({ _: [], $0: "" } as never)).rejects.toThrow("Not inside a pstdio project.");
+    await expect(handler({ _: [], $0: "" } as never)).rejects.toThrow("Not inside a pst project.");
   });
 });
 

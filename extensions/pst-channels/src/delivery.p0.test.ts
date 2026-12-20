@@ -58,7 +58,13 @@ describe("outbound delivery journal", () => {
     let posts = 0;
     const post: DeliveryTransport["post"] = async (input) => {
       expect(writes).toEqual(["sending"]);
-      expect(input).toEqual({ target, text: "Hi", independent: true, authorize: expect.any(Function) });
+      expect(input).toMatchObject({
+        target,
+        text: "Hi",
+        independent: true,
+        deliveryId: "delivery-1",
+        authorize: expect.any(Function),
+      });
       posts++;
       return { kind: "delivered", messageId: "1710000000.000001" };
     };

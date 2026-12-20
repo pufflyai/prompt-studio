@@ -1,4 +1,4 @@
-import type { CommandExecuteBody, CreateAutomationRunInput } from "pstdio-api-contracts";
+import type { CommandExecuteBody, CreateAutomationRunInput } from "pst-api-contracts";
 import type { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";
 import { SessionCancellationCleanupError } from "../sessions/session-request-cancellation";
 import { type AutomationPolicyDeps, boundedError, boundedResult, recordRunActivity } from "./automation-policy";

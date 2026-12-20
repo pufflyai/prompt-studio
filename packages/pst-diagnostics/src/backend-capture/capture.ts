@@ -1,7 +1,4 @@
-import type {
-  BackendDiagnosticCaptureInput,
-  BackendDiagnosticCaptureResult,
-} from "pstdio-api-contracts/extension-kernel";
+import type { BackendDiagnosticCaptureInput, BackendDiagnosticCaptureResult } from "pst-api-contracts/extension-kernel";
 import { captureArmedProfile } from "./armed-profile";
 import { diagnosticsError } from "./inspector";
 import { captureProfile } from "./profile";

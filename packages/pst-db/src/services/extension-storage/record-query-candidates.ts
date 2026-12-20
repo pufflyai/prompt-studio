@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { canonicalJson, type StoragePredicate, type StorageRecordIndex } from "pstdio-sync-contracts";
+import { canonicalJson, type StoragePredicate, type StorageRecordIndex } from "pst-sync-contracts";
 import { encodeProjectionValue } from "./record-projection-codec";
 import { createQueryFieldCache, queryFieldCacheSourceSql } from "./record-query-field-cache";
 import { pageOrderSql, type QuerySqlOwner, queryOwnerKey, recordEqualitySql, recordFieldSql } from "./record-query-sql";

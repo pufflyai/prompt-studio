@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
+import { chatRendererSnapshotSchema } from "pst-api-contracts";
 import { NativeChatControls, NativeChatHarnessControls } from "./native-chat-controls";
 
 test("draft and submitted native input tags coexist and hide through provider actions without requiring discovered modes", async () => {

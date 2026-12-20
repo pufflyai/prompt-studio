@@ -3,7 +3,7 @@ import type {
   ListExtensionAppearanceResponse,
 } from "@pstdio/sdk/api";
 import { type PageLocation, viewDataEvents } from "@pstdio/sdk/extensions";
-import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
+import { logExtensionHostDiagnostic } from "pst-extensions/bridge/host";
 import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";

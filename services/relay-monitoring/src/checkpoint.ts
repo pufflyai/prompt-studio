@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
-import type { UpdateEnvelope } from "pstdio-sync-contracts";
+import type { UpdateEnvelope } from "pst-sync-contracts";
 
 export interface Checkpoint {
   version: 1;

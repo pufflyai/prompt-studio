@@ -11,7 +11,6 @@ export type SessionsRouteDeps = Pick<
   | "preferencesDBService"
   | "fileService"
   | "projectService"
-  | "workspaceService"
   | "sessionQueueEntriesService"
   | "sessionQueueLifecycle"
   | "sessionService"

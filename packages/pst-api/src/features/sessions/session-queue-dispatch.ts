@@ -1,4 +1,4 @@
-import type { HarnessAttachment } from "pstdio-api-contracts";
+import type { HarnessAttachment, QuestionResponse } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { WorkspaceSessionNotReadyError } from "./harness-workspace-readiness";
 import { resolveSessionAttachments } from "./session-attachments";
@@ -10,12 +10,11 @@ import { resumeAgentSession, spawnAgentSession } from "./spawn-agent";
 export const dispatchQueuedEntry = async (
   deps: SessionsRouteDeps,
   session: ExistingSession,
-  entry: PendingQueueEntry,
+  { queue_position }: Pick<PendingQueueEntry, "queue_position">,
 ) => {
   // Drain discovery may precede an edit or combine; read the saved request under the scheduling lock.
-  const fresh = await deps.sessionQueueEntriesService.get(entry.queue_position);
-  if (!fresh || fresh.session_id !== session.id || fresh.dispatch_started_at || fresh.steering_delivery_json) return;
-  entry = fresh;
+  const entry = await deps.sessionQueueEntriesService.get(queue_position);
+  if (!entry || entry.session_id !== session.id || entry.dispatch_started_at || entry.steering_delivery_json) return;
   const agentId = session.agent!;
   const model = entry.model ?? undefined;
   const cwd = session.cwd ?? undefined;
@@ -66,68 +65,29 @@ export const dispatchQueuedEntry = async (
     return { settled: fail(error) };
   }
 
-  if (entry.request_kind === "start") {
-    const settled = spawnAgentSession(
-      {
-        sessionId: session.id,
-        projectId: session.project_id ?? undefined,
-        agentId,
-        prompt: entry.prompt,
-        sender: entry.sender_json ?? undefined,
-        attachments,
-        title: session.title,
-        model,
-        params,
-        cwd,
-        submittedQueuePosition,
-      },
-      deps,
-    ).then(removeEntry, fail);
-    owner = deps.sessionService.store.get(session.id);
-    deps.sessionService.emitStartedHook?.(dispatchSession);
-    return { settled };
-  }
-
-  if (session.agent_session_id) {
-    const settled = resumeAgentSession(
-      {
-        sessionId: session.id,
-        projectId: session.project_id ?? undefined,
-        agentSessionId: session.agent_session_id,
-        agentId,
-        prompt: entry.prompt,
-        sender: entry.sender_json ?? undefined,
-        attachments,
-        model,
-        params,
-        cwd,
-        questionResponse: entry.question_response_json as { answers: string[][] } | undefined,
-        submittedQueuePosition,
-      },
-      deps,
-    ).then(removeEntry, fail);
-    owner = deps.sessionService.store.get(session.id);
-    deps.sessionService.emitResumedHook?.(dispatchSession);
-    return { settled };
-  }
-
-  const settled = spawnAgentSession(
-    {
-      sessionId: session.id,
-      projectId: session.project_id ?? undefined,
-      agentId,
-      prompt: entry.prompt,
-      sender: entry.sender_json ?? undefined,
-      attachments,
-      model,
-      params,
-      cwd,
-      submittedQueuePosition,
-    },
-    deps,
-  ).then(removeEntry, fail);
+  const request = {
+    sessionId: session.id,
+    projectId: session.project_id ?? undefined,
+    agentId,
+    prompt: entry.prompt,
+    sender: entry.sender_json ?? undefined,
+    attachments,
+    model,
+    params,
+    cwd,
+    submittedQueuePosition,
+  };
+  const agentSessionId = entry.request_kind === "start" ? null : session.agent_session_id;
+  const starting = agentSessionId
+    ? resumeAgentSession(
+        { ...request, agentSessionId, questionResponse: entry.question_response_json as QuestionResponse | undefined },
+        deps,
+      )
+    : spawnAgentSession(request, deps);
+  const settled = starting.then(removeEntry, fail);
   owner = deps.sessionService.store.get(session.id);
-  if (session.last_request_started === null) deps.sessionService.emitStartedHook?.(dispatchSession);
+  if (entry.request_kind === "start" || (!agentSessionId && session.last_request_started === null))
+    deps.sessionService.emitStartedHook?.(dispatchSession);
   else deps.sessionService.emitResumedHook?.(dispatchSession);
   return { settled };
 };

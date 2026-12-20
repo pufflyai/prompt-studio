@@ -1,7 +1,7 @@
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
-import type { WebviewHostCapabilityParams } from "pstdio-api-contracts/extension-kernel";
-import { RESOURCE_ACTIONS_EVENTS_SCOPE } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
+import { RESOURCE_ACTIONS_EVENTS_SCOPE } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore } from "../../model";
 import { orderMenuEntries, resolveMenuEntries } from "../../shell/menus/menu-entries";
 import { resolveResourceActionMenu, subscribeResourceActionChanges } from "../../shell/menus/resource-action-menu";

@@ -3,7 +3,7 @@ import {
   activityPageSchema,
   listWorkspaceActivityInputSchema,
   listWorkspaceActivityResponseSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { listActivityEvents } from "../../activity/activity-events";
 import type { WorkspacesRouteDeps } from "../deps";

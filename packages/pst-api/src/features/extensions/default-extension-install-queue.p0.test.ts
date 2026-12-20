@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Worker } from "node:worker_threads";
-import { createPreparationScope, withBackgroundPreparation } from "pstdio-extensions";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+import { createPreparationScope, withBackgroundPreparation } from "pst-extensions";
+import { createPreparationClient } from "pst-extensions/preparation-client";
 import { enqueueDefaultExtensionInstall } from "./default-extension-install-queue";
 
 test("cancelling a foreground default waiter releases its background dependency's urgency", async () => {

@@ -8,7 +8,7 @@ import {
   validateStorageExpression,
   validateStorageExpressionResult,
   validateViewDateFormat,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { fieldValue, typedFieldValue, validateQueryField } from "./record-query-field";
 
 const tokenValue = (current: Json | undefined, field: StorageIndexField) => {

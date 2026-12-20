@@ -11,7 +11,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { NativeTextTarget } from "pstdio-api-contracts";
+import type { NativeTextTarget } from "pst-api-contracts";
 import { owners } from "./owners";
 
 export const documents = pgTable(

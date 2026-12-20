@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { composeSummary } from "./compose-summary";
 
 const msg = (role: SessionMessage["role"], text: string): SessionMessage => ({

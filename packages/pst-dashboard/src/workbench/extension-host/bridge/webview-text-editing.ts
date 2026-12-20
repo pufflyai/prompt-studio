@@ -1,6 +1,6 @@
 import type { TextEditingTransportClient } from "@pstdio/sdk/client";
-import type { NativeDocumentTarget } from "pstdio-api-contracts";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { NativeDocumentTarget } from "pst-api-contracts";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { createPlacementTextRequester } from "../../model/text-editing/placement-text-guests";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";

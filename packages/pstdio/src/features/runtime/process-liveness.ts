@@ -1,1 +1,1 @@
-export { isProcessAlive as isRuntimePidAlive } from "pstdio-paths";
+export { isProcessAlive as isRuntimePidAlive } from "pst-paths";

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { createNativeDocumentService } from "../native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "../native-documents/file-source";

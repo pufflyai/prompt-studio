@@ -4,7 +4,7 @@ import {
   configureExtensionPreparationWorker,
   stopExtensionPreparation,
   subscribePreparationEvents,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
@@ -31,7 +31,7 @@ test.each([
   const unsubscribe = subscribePreparationEvents((event) => {
     if (event.registration) observed.push(event.registration);
   });
-  let watcher: Awaited<ReturnType<typeof createExtensionSourceWatcher>> | undefined;
+  let watcher: Pick<Awaited<ReturnType<typeof createExtensionSourceWatcher>>, "dispose" | "refresh"> | undefined;
   let held: Promise<unknown> | undefined;
   const refreshes: Promise<unknown>[] = [];
   let revision = 0;

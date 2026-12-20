@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { createCommandEditingJournal } from "./command-editing-journal";
 import { createEditingCommandQueue } from "./command-editing-types";

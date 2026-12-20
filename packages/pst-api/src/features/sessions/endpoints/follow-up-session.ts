@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import type { FollowUpDecision } from "pstdio-api-contracts";
+import type { FollowUpDecision } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { followUpBodySchema, followUpResponseSchema, notFoundResponseSchema } from "../dto";
@@ -55,7 +55,7 @@ const toCanonicalDecision = (decision: FollowUpDecision) => {
 
 export const followUpSessionHandler = (
   deps: SessionsRouteDeps,
-  originFor?: (request: Request) => import("pstdio-api-contracts").WorkbenchOrigin | undefined,
+  originFor?: (request: Request) => import("pst-api-contracts").WorkbenchOrigin | undefined,
 ): AppRouteHandler<typeof followUpSessionRoute> => {
   return async (c) => {
     const { id } = c.req.valid("param");

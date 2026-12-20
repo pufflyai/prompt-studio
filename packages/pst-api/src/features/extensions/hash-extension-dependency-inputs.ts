@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashExtensionDependencyInputs } from "pstdio-extensions/authoring";
+import { hashExtensionDependencyInputs } from "pst-extensions/authoring";
 
 /** The release and its host API range can change while Bun's locked dependency tree stays identical. */
 export const installedDependencyHash = (root: string) => {

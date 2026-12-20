@@ -1,20 +1,29 @@
 import { resolve } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { bundledStarter } from "./extension-bootstrap";
 import { runExtensionPreparation } from "./extension-preparation";
-import { readBaseline } from "./extension-upgrade-baseline";
+import { assertExtensionUpgradeWorkingTree, readBaseline } from "./extension-upgrade-baseline";
+import type { InstallExtensionSourceInput } from "./install-extension-source-types";
 
 /** Provenance is identical for every namespace; an asserted manifest publisher grants nothing. */
 export const verifiedInstallOrigin = (
   source: { kind: "named" | "local"; ref?: string },
   extensionId: string,
   targetPath: string,
+  installPath: string,
+  review: InstallExtensionSourceInput["reviewedUpgrade"],
 ) => {
   const registry = parseRegistrySourceRef(source.ref);
-  if (source.kind === "named" && registry && canonicalExtensionId(registry.id) === canonicalExtensionId(extensionId))
-    return { sourcePath: resolve(targetPath), ref: source.ref! };
+  if (source.kind !== "named" || !registry || canonicalExtensionId(registry.id) !== canonicalExtensionId(extensionId))
+    return;
+  // Only an exact match kept the PSX ref during review. Recheck both trees after preparation.
+  if (review) {
+    assertExtensionUpgradeWorkingTree(review.originalReleasePath, review.stagedFingerprint);
+    assertExtensionUpgradeWorkingTree(installPath, review.stagedFingerprint);
+  }
+  return { sourcePath: resolve(targetPath), ref: source.ref! };
 };
 
 export const matchesInstalledRelease = async (
@@ -31,7 +40,7 @@ export const matchesInstalledRelease = async (
     const seed = allowSeed && bundledStarter(extensionId);
     if (!seed || recorded.registry !== seed.url || recorded.version !== seed.release.version) return false;
   }
-  const baseline = readBaseline(resolvePstdioHome(), ref);
+  const baseline = readBaseline(resolvePstHome(), ref);
   return (
     !!baseline &&
     baseline ===

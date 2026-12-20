@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
-import { createAutomationDBService, createDb, createProjectsDBService } from "pstdio-db";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import { createAutomationDBService, createDb, createProjectsDBService } from "pst-db";
+import { normalizeExtensionSources } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { EventBus } from "../sync/event-bus";

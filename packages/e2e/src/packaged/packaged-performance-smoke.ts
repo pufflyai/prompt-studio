@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import { createPerformanceRecording } from "pstdio-diagnostics";
+import { createPerformanceRecording } from "pst-diagnostics";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 
 export const registerPerformanceSmokeTests = () => {

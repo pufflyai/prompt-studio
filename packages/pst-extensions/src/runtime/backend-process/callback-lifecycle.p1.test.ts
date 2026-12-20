@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createStorageMigration } from "pstdio-api-contracts";
+import { createStorageMigration } from "pst-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { extensionContextSurface } from "./context-surface";

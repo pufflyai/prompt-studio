@@ -1,4 +1,4 @@
-import { projectFolderMissingCode } from "pstdio-api-contracts";
+import { projectFolderMissingCode } from "pst-api-contracts";
 
 /** Work that needs the project's files ran on a device where the project has no folder yet. */
 export class ProjectFolderMissingError extends Error {

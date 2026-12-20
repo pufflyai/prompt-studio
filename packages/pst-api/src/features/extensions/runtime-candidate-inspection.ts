@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { withBackgroundPreparation } from "pstdio-extensions";
+import { withBackgroundPreparation } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { checkExtensionSource } from "./extension-runtime";
 

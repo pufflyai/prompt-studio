@@ -10,7 +10,7 @@ import {
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { checkExtensions, formatCheckReport } from "./check";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "./host-capabilities";
 import { normalizeExtensionSources } from "./normalize";
@@ -142,8 +142,8 @@ describe("checkExtensions", () => {
     expect(report).toContain("id:        pstdio.extension-lab");
     expect(report).toContain("name:      extension-lab");
     expect(report).toContain("version:   0.1.0");
-    expect(report).toContain("CLI: pstdio pstdio.extension-lab say-hello");
-    expect(report).toContain("CLI: pstdio pstdio.extension-lab counter-bump");
+    expect(report).toContain("CLI: pst pstdio.extension-lab say-hello");
+    expect(report).toContain("CLI: pst pstdio.extension-lab counter-bump");
     expect(report).toContain("tickets -> .pstdio/extension-storage/pstdio.extension-lab/tickets");
   });
   test("flags invalid default exports", async () => {

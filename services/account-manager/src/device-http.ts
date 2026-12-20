@@ -8,7 +8,7 @@ import {
   teamOwnershipAnswerSchema,
   teamOwnershipOfferInputSchema,
   teamProjectGrantSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { z } from "zod";
 import { AccountFeatureDenied } from "./account-features";
 import type { createManagerAuthentication } from "./manager-authentication";

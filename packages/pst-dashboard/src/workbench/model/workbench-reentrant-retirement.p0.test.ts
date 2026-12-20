@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbenchEditingSessionAdapter } from "../extension-host/bridge/webview-editing-adapter";
 import { createMemoryWorkbenchPageLocationBrowser } from "./controllers/page-location/page-location-memory";
 import { createWorkbench } from "./workbench-core";

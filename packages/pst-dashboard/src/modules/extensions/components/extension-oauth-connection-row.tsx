@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ExtensionOAuthStatusResponse, StartExtensionOAuthResponse } from "pstdio-api-contracts";
+import type { ExtensionOAuthStatusResponse, StartExtensionOAuthResponse } from "pst-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";

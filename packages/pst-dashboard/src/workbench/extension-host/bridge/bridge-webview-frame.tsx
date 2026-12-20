@@ -1,8 +1,8 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { ErrorBoundary } from "@pstdio/ui";
-import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
-import { ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
+import { ExtensionFrame, type ExtensionFrameProps } from "pst-extensions/bridge/host";
 import { useEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";

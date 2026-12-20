@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
+import { defaultPageResourceCodec } from "pst-api-contracts/extension-kernel";
 import { createWorkbench } from "../../model";
 import { createPageUrlResolver } from "../../model/controllers/page-location/page-url-resolver";
 import { createLocalStorageWorkbenchPersistence } from "../../persistence/local-storage-persistence";

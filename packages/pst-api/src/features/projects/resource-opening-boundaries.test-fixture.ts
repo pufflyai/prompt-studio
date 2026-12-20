@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts";
+import { EXTENSION_API_VERSION } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 
 export const createOpeningBoundaryFixture = async () => {

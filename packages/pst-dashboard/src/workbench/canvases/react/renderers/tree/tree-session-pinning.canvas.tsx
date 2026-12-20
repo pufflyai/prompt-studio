@@ -5,13 +5,15 @@ import { createWorkbench, type TreeNode } from "../../../../model/index";
 import { WorkbenchTreeView } from "../../../../renderers/tree/tree-view";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
 
-const createFixture = () => {
+const createFixture = (count: number) => {
   const workbench = createWorkbench();
   const sessions: TreeNode[] = [
     { id: "research", label: "Research", icon: "circle-check" },
     { id: "planning", label: "Plan next release", icon: "circle-check" },
+    { id: "notes", label: "Draft notes", icon: "circle-check" },
   ];
-  const pinned = new Set<string>();
+  const pinned = sessions.slice(0, count);
+  const row = (node: TreeNode) => ({ ...node, canDrag: true, canDrop: true });
   workbench.views.registerView({
     id: "sessions",
     title: "Sessions",
@@ -23,10 +25,8 @@ const createFixture = () => {
           id: "pinned",
           label: "Pinned",
           collapsible: false,
-          nodes: pinned.size
-            ? sessions
-                .filter((node) => pinned.has(node.id))
-                .map((node) => ({ ...node, canDrop: true, canReorder: false }))
+          nodes: pinned.length
+            ? pinned.map(row)
             : [
                 {
                   id: "pinned-sessions",
@@ -42,13 +42,17 @@ const createFixture = () => {
           id: "sessions",
           label: "Sessions",
           collapsible: false,
-          nodes: sessions
-            .filter((node) => !pinned.has(node.id))
-            .map((node) => ({ ...node, canDrag: true, canReorder: false })),
+          nodes: sessions.filter((node) => !pinned.includes(node)).map(row),
         },
       ],
-      moveNode: (source, target) => {
-        if (target?.canDrop) pinned.add(source.id);
+      moveNode: (source, target, { position }) => {
+        const session = sessions.find((node) => node.id === source.id);
+        if (!session) return;
+        const previous = pinned.indexOf(session);
+        if (previous !== -1) pinned.splice(previous, 1);
+        const neighbour = pinned.findIndex((node) => node.id === target?.id);
+        if (target?.id === "pinned-sessions") pinned.unshift(session);
+        else if (neighbour !== -1) pinned.splice(neighbour + (position === "before" ? 0 : 1), 0, session);
       },
     },
   });
@@ -57,8 +61,8 @@ const createFixture = () => {
 
 const onSidenavContextActionsChange = () => {};
 
-export const PinSessions = () => {
-  const [workbench] = useState(createFixture);
+const SessionList = ({ count }: { count: number }) => {
+  const [workbench] = useState(() => createFixture(count));
   return (
     <WorkbenchThemeProvider>
       <Box w="80" h="80">
@@ -72,7 +76,12 @@ export const PinSessions = () => {
   );
 };
 
+export const PinSessions = () => <SessionList count={0} />;
+export const ReorderPinned = () => <SessionList count={2} />;
+export const DragOutToUnpin = () => <SessionList count={1} />;
+
 export default {
   title: "Product/Workbench/Navigation/Tree/Session pinning",
-  description: "Drag a session into Pinned or onto a session that is already pinned.",
+  description:
+    "Drag a session into Pinned. Drag over the edge of a pinned row to see the drop indicator, or drop in Sessions to unpin.",
 } satisfies CanvasMeta;

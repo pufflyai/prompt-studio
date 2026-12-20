@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  createDb,
-  createProjectsDBService,
-  createSessionQueueEntriesDBService,
-  createSessionsDBService,
-} from "pstdio-db";
+import { createDb, createProjectsDBService, createSessionQueueEntriesDBService, createSessionsDBService } from "pst-db";
 import { createSessionService } from "../../services/session-service";
 import { EventBus } from "../sync/event-bus";
 import { prepareOrphanedSessionRecovery } from "./startup";

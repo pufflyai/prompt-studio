@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { agentInfoSchema } from "pstdio-api-contracts";
+import { agentInfoSchema } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import {
   createTestHarnessRecord,

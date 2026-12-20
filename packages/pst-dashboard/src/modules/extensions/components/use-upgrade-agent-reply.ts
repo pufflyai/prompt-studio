@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ExtensionUpgradeReview } from "pstdio-api-contracts";
+import type { ExtensionUpgradeReview } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { findUpgradeAgentProposal, importUpgradeAgentProposal } from "./import-upgrade-agent-proposal";
 

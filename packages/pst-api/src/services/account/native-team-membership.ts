@@ -1,4 +1,4 @@
-import { serviceUrl } from "pstdio-sync/relay";
+import { serviceUrl } from "pst-sync/relay";
 import {
   createdTeamInvitationSchema,
   createdTeamInviteCodeSchema,
@@ -15,7 +15,7 @@ import {
   teamMemberSchema,
   teamOwnershipOfferSchema,
   teamProjectAccessSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
 import { ManagerRequestDenied } from "./manager-client";

@@ -6,7 +6,7 @@ import { connectionCommands } from "./connection";
 import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import { channelIndexes, readConnection, readDestination, save, writeConnection, writeDestination } from "./store";
-import { removeSource, saveSource, targetOptions } from "./target-options";
+import { removeSource, saveSource, sourceInput, targetOptions } from "./target-options";
 
 const setup = async (connectionDevice: string | null = "device") => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
@@ -83,6 +83,15 @@ const setup = async (connectionDevice: string | null = "device") => {
       },
     },
   });
+  ctx.commands.execute = (async (ref, input) => {
+    if (ref.id !== "inspect") throw new Error("Unexpected command");
+    const result = await ctx.process.run({
+      command: ["inspect", (input?.params as { channelId: string }).channelId],
+      envFromHost: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"],
+    });
+    if (result.exitCode !== 0) throw new Error("Could not verify Slack.");
+    return { ok: true, status: "success", value: JSON.parse(result.stdout) };
+  }) as typeof ctx.commands.execute;
   return { ctx, storage };
 };
 
@@ -138,7 +147,7 @@ test("losing the Slack connection blocks an open Add source form and direct bind
         harnessId: harness.harnessId,
       }),
     ).rejects.toThrow("Connect Slack before adding a source.");
-    expect((await channelSettings.body.query(ctx)).actionBindings).toEqual([]);
+    expect((await channelSettings.body.query(ctx)).actionBindings.map((item) => item.id)).not.toContain("add-source");
     expect((await readBinding(storage, "C123")).value).toBeUndefined();
   }
 });
@@ -148,7 +157,7 @@ test("a missing gateway blocks additions even if its last reported health was ve
   const draft = { ...(await action(ctx)), channel: "C123", target: "new", harness, respond: "mentions" };
   ctx.automation.get = async () => undefined;
   expect(await connectionCommands.status.run(ctx, {})).toMatchObject({ health: "offline" });
-  expect((await channelSettings.body.query(ctx)).actionBindings).toEqual([]);
+  expect((await channelSettings.body.query(ctx)).actionBindings.map((item) => item.id)).not.toContain("add-source");
   await expect(saveSource.run(ctx, draft)).rejects.toThrow("Connect Slack before adding a source.");
 });
 
@@ -199,8 +208,7 @@ test("one Slack connection has independent sources with one target each, includi
     stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
     stderr: "",
   });
-  const add = channelSettings.body.toolbarActions.find((item) => item.id === "add-source");
-  const defaultResponse = add?.input?.respond.defaultValue;
+  const defaultResponse = sourceInput.respond.defaultValue;
   expect(defaultResponse).toBe("threads");
   const first = {
     ...(await action(ctx)),
@@ -230,7 +238,13 @@ test("one Slack connection has independent sources with one target each, includi
   expect(allowsInbound(b, { ...event, teamId: "T999" })).toBe(false);
   expect(allowsInbound({ ...b!, allowEveryone: false }, event)).toBe(false);
   const form = await channelSettings.body.query(ctx);
-  expect(form.groups?.map((g) => g.id)).toEqual(["connection", "C123", "C456"]);
+  expect(form.groups?.map((g) => g.id)).toEqual(["connection", "connect", "sources", "C123", "C456"]);
+  expect(form.actionBindings.find((a) => a.id === "add-source")?.groupId).toBe("sources");
+  expect(form.groups?.slice(2)).toMatchObject([
+    { id: "sources", params: [] },
+    { id: "C123", collapsible: true, defaultCollapsed: true, params: [] },
+    { id: "C456", collapsible: true, defaultCollapsed: true, params: [] },
+  ]);
   const edit = await action(ctx, "edit-source", "C123");
   expect(edit).toMatchObject({ allow: "U123", respond: "threads", harness });
   await expect(saveSource.run(ctx, first)).rejects.toThrow("already");
@@ -253,7 +267,7 @@ test("one Slack connection has independent sources with one target each, includi
     supervisorAlerts: "off",
   });
   const updated = await channelSettings.body.query(ctx);
-  expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "C456"]);
+  expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "connect", "sources", "C456"]);
   expect((await readBinding(storage, "C456")).value).toEqual(secondSource);
   expect((await readBinding(storage, "C123")).value?.enabled).toBe(false);
   await expect(removeSource.run(ctx, remove)).rejects.toThrow("changed");

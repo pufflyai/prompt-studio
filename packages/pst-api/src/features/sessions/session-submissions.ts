@@ -3,9 +3,9 @@ import type {
   SessionSubmissionInput,
   SessionSubmissionReceipt,
   SessionSubmissionsApi,
-} from "pstdio-api-contracts/extension-kernel";
-import { SessionSubmissionPreconditionError } from "pstdio-db";
-import { createReadBoundary } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { SessionSubmissionPreconditionError } from "pst-db";
+import { createReadBoundary } from "pst-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resourceLinkTarget } from "pstdio-api-contracts/extension-kernel";
+import { resourceLinkTarget } from "pst-api-contracts/extension-kernel";
 import { toWorkbenchNavigationTarget } from "../../../extension-host/host/extension-navigation-target";
 import { createResourceViewerFixture, viewerPage, viewerPanel, viewerResource } from "./resource-viewer-test-fixture";
 

@@ -1,1 +1,1 @@
-export { resolveCommandResourceParams, resourceContextValue } from "pstdio-api-contracts";
+export { resolveCommandResourceParams, resourceContextValue } from "pst-api-contracts";

@@ -1,5 +1,5 @@
 import { bigint, boolean, integer, jsonb, pgTable, text, unique } from "drizzle-orm/pg-core";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { projects } from "./projects";
 import { bytea } from "./types";
 

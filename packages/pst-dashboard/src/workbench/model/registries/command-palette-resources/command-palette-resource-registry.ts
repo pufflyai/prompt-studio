@@ -28,6 +28,11 @@ export interface CommandPaletteResourceQueryContext {
   signal?: AbortSignal;
   resourceType?: string;
   page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string>; requireComplete?: boolean };
+  /**
+   * Receives every group as soon as one provider answers. Providers still waiting
+   * show their last results for the same query, so a slow provider never hides the others.
+   */
+  onProgress?(groups: CommandPaletteResourceProviderResult[]): void;
 }
 
 // A single dynamic palette result. `activate` is supplied by whoever registers the
@@ -109,6 +114,30 @@ const withRecent = async (
 const isLiveGroup = (group: CommandPaletteResourceProviderResult) =>
   group.results.some((item) => item.target && item.indicator);
 
+const queryProvider = async (
+  provider: CommandPaletteResourceProvider,
+  context: CommandPaletteResourceQueryContext,
+  recent: { read: RecentResources; refs: ResourceRef[] } | undefined,
+  retainedGroups: WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult> | undefined,
+): Promise<[CommandPaletteResourceProviderResult, fresh: boolean]> => {
+  try {
+    const live = await provider.query(context);
+    const results =
+      recent && provider.resourceKind && live.length
+        ? await withRecent(live, provider, recent.read, recent.refs, context.signal)
+        : live;
+    return [{ providerId: provider.id, title: provider.title, results }, true];
+  } catch (error) {
+    // Binding a typed shorthand requires proving that there is no second match.
+    if (context.page?.requireComplete) throw error;
+    // Error isolation: a failing provider must not blank the palette or break peers.
+    return [retainedGroups?.get(provider) ?? { providerId: provider.id, title: provider.title, results: [] }, false];
+  }
+};
+
+// Recent first pages per query, shown while their providers answer again.
+const recentQueryLimit = 32;
+
 export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRegistry => {
   const store = createWorkbenchStore<CommandPaletteResourceRegistryStoreState>({
     name: "workbench.commandPaletteResources",
@@ -120,6 +149,29 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
     { query: string; groups: WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult> }
   >();
   let readRecent: RecentResources | undefined;
+  const answered = new Map<string, WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult>>();
+  const limitGroups = (groups: readonly CommandPaletteResourceProviderResult[], limit: number) => {
+    const counts = new Map<string, number>();
+    return groups.map((group) => ({
+      ...group,
+      results: limitResourceTypes(
+        group.results,
+        () => store.getState().providers[group.providerId]?.resourceKind ?? group.providerId,
+        limit,
+        counts,
+      ),
+    }));
+  };
+  // Only a first page can stand in for itself. Later pages and complete lookups always wait.
+  const earlierAnswers = (context: CommandPaletteResourceQueryContext) => {
+    if (!context.onProgress || context.page?.cursors || context.page?.requireComplete) return;
+    const key = JSON.stringify([context.resourceType ?? "", context.query]);
+    const earlier = answered.get(key) ?? new WeakMap();
+    answered.delete(key);
+    answered.set(key, earlier);
+    if (answered.size > recentQueryLimit) answered.delete(answered.keys().next().value!);
+    return earlier;
+  };
   return {
     store,
     recentFirst(entries) {
@@ -179,43 +231,34 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
       const cache = context.liveScope ? previous.get(context.liveScope) : undefined;
       const retainedGroups = cache?.query === context.query ? cache.groups : undefined;
       const next = new WeakMap<CommandPaletteResourceProvider, CommandPaletteResourceProviderResult>();
+      const earlier = earlierAnswers(context);
+      const slots = providers.map(
+        (provider) => earlier?.get(provider) ?? { providerId: provider.id, title: provider.title, results: [] },
+      );
+      const report = () => {
+        if (earlier && !context.signal?.aborted) context.onProgress?.(limitGroups(slots, context.limit));
+      };
+      if (slots.some((group) => group.results.length)) report();
       const groups = await Promise.all(
-        providers.map(async (provider) => {
-          try {
-            const live = await provider.query(context);
-            const results =
-              recent && provider.resourceKind && live.length
-                ? await withRecent(live, provider, recent, refs, context.signal)
-                : live;
-            const group = { providerId: provider.id, title: provider.title, results };
-            if (isLiveGroup(group)) next.set(provider, group);
-            return group;
-          } catch (error) {
-            // Binding a typed shorthand requires proving that there is no second match.
-            if (context.page?.requireComplete) throw error;
-            const retained = retainedGroups?.get(provider);
-            if (retained) {
-              next.set(provider, retained);
-              return retained;
-            }
-            // Error isolation: a failing provider must not blank the palette or break peers.
-            return { providerId: provider.id, title: provider.title, results: [] };
-          }
+        providers.map(async (provider, index) => {
+          const [group, fresh] = await queryProvider(
+            provider,
+            context,
+            recent && { read: recent, refs },
+            retainedGroups,
+          );
+          if (fresh && isLiveGroup(group)) next.set(provider, group);
+          if (!fresh && group.results.length) next.set(provider, group);
+          if (fresh && !context.signal?.aborted) earlier?.set(provider, group);
+          slots[index] = group;
+          report();
+          return group;
         }),
       );
       if (context.page?.requireComplete) return groups;
       if (context.liveScope && !context.signal?.aborted)
         previous.set(context.liveScope, { query: context.query, groups: next });
-      const counts = new Map<string, number>();
-      return groups.map((group) => ({
-        ...group,
-        results: limitResourceTypes(
-          group.results,
-          () => store.getState().providers[group.providerId]?.resourceKind ?? group.providerId,
-          context.limit,
-          counts,
-        ),
-      }));
+      return limitGroups(groups, context.limit);
     },
 
     refresh() {

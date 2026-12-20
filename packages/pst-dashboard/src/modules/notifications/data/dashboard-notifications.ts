@@ -1,4 +1,4 @@
-import type { ResourceRef as ExtensionResourceRef, Notification, NotificationAction } from "pstdio-api-contracts";
+import type { ResourceRef as ExtensionResourceRef, Notification, NotificationAction } from "pst-api-contracts";
 import { getIndexedRows, type SyncedRow } from "@/lib/sync/collections";
 import { createDashboardResource, createDashboardSessionResource } from "@/shared/app/resources";
 import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";

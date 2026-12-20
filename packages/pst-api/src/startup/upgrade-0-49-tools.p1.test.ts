@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { registrySourceRef } from "pstdio-extensions/distribution";
+import { registrySourceRef } from "pst-extensions/distribution";
 import { hashExtensionSource } from "../features/extensions/hash-extension-source";
 import { upgrade049Tools } from "./upgrade-0-49-tools";
 

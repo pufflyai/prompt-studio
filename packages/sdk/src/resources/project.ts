@@ -1,1 +1,1 @@
-export type { Project } from "pstdio-api-contracts";
+export type { Project } from "pst-api-contracts";

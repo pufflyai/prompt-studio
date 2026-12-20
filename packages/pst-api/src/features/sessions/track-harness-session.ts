@@ -1,5 +1,5 @@
-import type { HarnessSession, SessionMessage } from "pstdio-api-contracts";
-import { resolveHarnessExit } from "pstdio-api-runtime-host";
+import type { HarnessSession, SessionMessage } from "pst-api-contracts";
+import { resolveHarnessExit } from "pst-api-runtime-host";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { checkpointConversation, SubmissionOutputWriteError } from "./session-checkpoint";

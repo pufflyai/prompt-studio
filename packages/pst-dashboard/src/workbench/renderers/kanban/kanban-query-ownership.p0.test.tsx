@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type KanbanRendererProps, useKanbanRendererStore } from "@pstdio/ui/kanban-renderer";
-import { Activity, useSyncExternalStore } from "react";
+import { Activity, useLayoutEffect, useSyncExternalStore } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { WorkbenchKanbanView } from "./kanban-view";
@@ -49,8 +49,14 @@ test("production duplicate boards share semantic queries while retaining indepen
     output.a = props;
     return null;
   };
+  const displayedSearches: Array<{ revision?: string; search?: string }> = [];
   const B = (props: KanbanRendererProps) => {
     output.b = props;
+    useLayoutEffect(() => {
+      const { page } = props;
+      if (page?.request.search === "Row")
+        displayedSearches.push({ revision: page.result?.revision, search: page.displayed?.search });
+    });
     return null;
   };
   const content = (visible: boolean) => (
@@ -102,6 +108,8 @@ test("production duplicate boards share semantic queries while retaining indepen
   expect(output.a.rows[0].attributes).toEqual(server);
   expect(output.b.rows[0].attributes).toEqual(server);
   await act(async () => output.b.page?.onSearchChange("Row"));
+  // The other board already loaded this search. Show its count as soon as the cached page appears.
+  expect(displayedSearches[0]).toEqual({ revision: output.a.page?.result?.revision, search: "Row" });
   expect(calls).toBe(5);
   await act(async () => tree?.update(content(false)));
   renderers.refreshKanbanRenderer("shared board");

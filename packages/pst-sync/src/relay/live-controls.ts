@@ -1,4 +1,4 @@
-import type { LiveClientMessage, LiveControlMessage, LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveClientMessage, LiveControlMessage, LiveServerMessage } from "pst-sync-contracts";
 
 type Entry = { message: LiveControlMessage; remove: LiveControlMessage; count: number };
 const different = (source: Map<string, Entry>, target: Map<string, Entry>) => {

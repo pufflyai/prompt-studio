@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { SessionMessage } from "pstdio-api-contracts";
-import type { ExtensionSessionUsage } from "pstdio-api-contracts/extension-kernel";
+import type { SessionMessage } from "pst-api-contracts";
+import type { ExtensionSessionUsage } from "pst-api-contracts/extension-kernel";
 import type { createFileService } from "../../services/file-service";
 import type { createSessionService } from "../../services/session-service";
 

@@ -1,4 +1,4 @@
-import { extensionResourceRefSchema } from "pstdio-api-contracts";
+import { extensionResourceRefSchema } from "pst-api-contracts";
 import type { ResourceRef, WorkbenchHierarchyNode, WorkbenchModuleContext } from "@/workbench/public/index";
 
 export interface ExtensionViewParentReference {

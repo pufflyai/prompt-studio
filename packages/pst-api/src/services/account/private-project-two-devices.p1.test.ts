@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRelay } from "pstdio-db/test-fixtures";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createRecordStreamSync } from "pstdio-sync/relay";
+import { createRelay } from "pst-db/test-fixtures";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createRecordStreamSync } from "pst-sync/relay";
 import { createAccountHostFixture } from "./native-host.fixture";
 
 test("another device reads the converted public project without private text, provenance or revival", async () => {

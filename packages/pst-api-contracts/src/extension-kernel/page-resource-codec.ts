@@ -41,7 +41,7 @@ export const pageResourceStorageKey = (resource: ResourceRef, codec = defaultPag
 
 /** Validate the original external link before URL normalization can hide extra path segments. */
 export const parseResourceLink = (uri: string) => {
-  if (!/^pst:\/\/extension-resource\/[^/?#]+\/[^/?#]+(?:\?[^#]*)?$/i.test(uri) || /\s/.test(uri)) return;
+  if (!/^pst(?:dio)?:\/\/extension-resource\/[^/?#]+\/[^/?#]+(?:\?[^#]*)?$/i.test(uri) || /\s/.test(uri)) return;
   try {
     if (/\p{Cc}/u.test(decodeURIComponent(uri))) return;
   } catch {

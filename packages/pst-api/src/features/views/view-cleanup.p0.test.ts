@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { BoardField } from "pstdio-api-contracts";
-import { VIEW_FILTER_CONDITIONS } from "pstdio-api-contracts/extension-kernel";
+import type { BoardField } from "pst-api-contracts";
+import { VIEW_FILTER_CONDITIONS } from "pst-api-contracts/extension-kernel";
 import { cleanBoardView } from "./view-cleanup";
 
 test("saved enum filters migrate to booleans before generic field cleanup", () => {

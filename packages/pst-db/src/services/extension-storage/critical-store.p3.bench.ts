@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { runScenario, scenarioById } from "pstdio-benchmarks/writer";
+import { runScenario, scenarioById } from "pst-benchmarks/writer";
 import { compareRows, createRow, scaleScopePredicate, scaleViewFields } from "storage-scale-fixture";
 import { createDb } from "../../db/connection.pglite";
 import { databaseFixtureOwner, prepareDatabaseFixture } from "./database-scale-fixture";

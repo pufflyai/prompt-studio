@@ -1,4 +1,4 @@
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 
 /** Resolve extension collection and record key declarations before installing local storage indexes. */
 export const resolveCollectionIndexes = (indexes: StorageRecordIndex[], scopeType: string, scopeId: string) =>

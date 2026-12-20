@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createLiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createPersonalLive } from "./personal-live";
 

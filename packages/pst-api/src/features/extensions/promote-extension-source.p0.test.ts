@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { acquireFileMutationLock } from "pst-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { ExtensionAlreadyInstalledError, promotePreparedSource } from "./promote-extension-source";
 

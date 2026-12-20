@@ -1,11 +1,6 @@
-import { extensionTransportName } from "pstdio-api-contracts/extension-host";
-import type { SubscribeDocument } from "pstdio-sync/relay";
-import {
-  createDocumentRelay,
-  createDocumentSync,
-  createRecordStreamSync,
-  type fetchSyncSpaces,
-} from "pstdio-sync/relay";
+import { extensionTransportName } from "pst-api-contracts/extension-host";
+import type { SubscribeDocument } from "pst-sync/relay";
+import { createDocumentRelay, createDocumentSync, createRecordStreamSync, type fetchSyncSpaces } from "pst-sync/relay";
 import type { Doc } from "yjs";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";

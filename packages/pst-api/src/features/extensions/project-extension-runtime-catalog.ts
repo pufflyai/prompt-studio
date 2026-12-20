@@ -1,4 +1,4 @@
-import { type loadExtensionSources, normalizeExtensionSources } from "pstdio-extensions";
+import { type loadExtensionSources, normalizeExtensionSources } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
@@ -29,6 +29,7 @@ import {
   type ProjectState,
   projectRuntimeState,
   readReadyRuntimeSnapshot,
+  waitForQuietInvalidations,
 } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
@@ -66,7 +67,7 @@ export type ProjectExtensionRuntimeCatalog = ReturnType<typeof createProjectExte
 
 type CandidateExtensionSource = LoadableExtensionSource & {
   extension_id: string;
-  preparedRevision?: import("pstdio-extensions").PreparedExtensionRevision;
+  preparedRevision?: import("pst-extensions").PreparedExtensionRevision;
 };
 
 const logLoadFailure = (context: LoadContext, error: unknown) => {
@@ -248,12 +249,19 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     // A read invalidated during deletion must not retry on the detached state.
     if (states.get(projectId) !== state) return Promise.reject(new ExtensionRuntimeProjectMissingError(projectId));
     state.loadStartedAt = performance.now();
-    const loading = runLoad(projectId, state).finally(() => {
-      if (state.loading === loading) {
-        state.loading = null;
-        state.loadStartedAt = undefined;
-      }
-    });
+    // Readers that arrive while this load waits for quiet join it, so a burst of invalidations
+    // collapses into one load that starts at the newest revision.
+    const loading = waitForQuietInvalidations(state)
+      .then(() => {
+        if (states.get(projectId) !== state) throw new ExtensionRuntimeProjectMissingError(projectId);
+        return runLoad(projectId, state);
+      })
+      .finally(() => {
+        if (state.loading === loading) {
+          state.loading = null;
+          state.loadStartedAt = undefined;
+        }
+      });
     state.loading = loading;
     return loading;
   };

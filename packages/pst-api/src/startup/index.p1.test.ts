@@ -3,6 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeExtension } from "../features/extensions/default-extensions-test-fixtures";
+import type { WorkspacesRouteDeps } from "../features/workspaces/deps";
+import { inProjectWorkspaceQueue } from "../features/workspaces/provision-coordinator";
+import { makeDeps, readyRemoteResult } from "../features/workspaces/workspace-provider-reconciliation.fixture";
 import { createTestApp } from "../test-utils/create-test-app";
 import { runStartupTasks } from ".";
 import { prepareSourceRefreshFixture } from "./source-refresh-source.fixture";
@@ -14,6 +17,124 @@ const waitFor = async (predicate: () => boolean | Promise<boolean>) => {
     await Bun.sleep(10);
   }
 };
+
+test("startup resolves dependent workspaces after project folder setup and before queued sessions", async () => {
+  const events: string[] = [];
+  const provider = makeDeps({
+    resolve: async () => {
+      events.push("resolve");
+      return readyRemoteResult("ready");
+    },
+  });
+  const deps: Parameters<typeof runStartupTasks>[0] = provider.deps;
+  const folder = Promise.withResolvers<void>();
+  const setup = inProjectWorkspaceQueue(deps, "project-1", async () => {
+    await folder.promise;
+    events.push("folder ready");
+  });
+  const stop = new Error("End of session recovery");
+  const startup = runStartupTasks(
+    {
+      ...deps,
+      projectService: {
+        ...deps.projectService,
+        list: async () => {
+          setImmediate(folder.resolve);
+          return [{ id: "project-1" }] as Awaited<ReturnType<typeof deps.projectService.list>>;
+        },
+      },
+    },
+    undefined,
+    {
+      prepareDefaultExtensions: async () => {},
+      recoverQueuedSessions: async () => {
+        events.push("recover sessions");
+        throw stop;
+      },
+    },
+  );
+  await expect(startup).rejects.toBe(stop);
+  await setup;
+  expect(events).toEqual(["folder ready", "resolve", "recover sessions"]);
+});
+
+test("startup repairs local provider references when the project folder was left initializing", async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-recovery-"));
+  const homeBefore = process.env.PSTDIO_HOME;
+  const defaultsBefore = process.env.PSTDIO_DEFAULT_EXTENSIONS;
+  process.env.PSTDIO_HOME = join(tempRoot, "home");
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
+  try {
+    const app = await createTestApp();
+    const background: Promise<void>[] = [];
+    try {
+      await app.startupSettled;
+      const { deps } = app;
+      const { workspaceService } = deps;
+      const project = await deps.projectService.create({ name: "Interrupted setup" });
+      const root = mkdtempSync(join(tempRoot, "project-"));
+      const home = await workspaceService.ensureDefault({
+        project_id: project.id,
+        name: "Project folder",
+        root_path: root,
+      });
+      await workspaceService.setInitializing(home.id, true);
+      const folder = mkdtempSync(join(root, "agent-"));
+      const workspace = await workspaceService.create({
+        project_id: project.id,
+        shorthand_base: "AGENT",
+        provider_id: "fixture.local",
+        provider_state: "ready",
+      });
+      await workspaceService.setSetupError(workspace.id, "Interrupted setup");
+      await workspaceService.setInitializing(workspace.id, true);
+      const providerRef = { version: 1, data: { folder } };
+      await workspaceService.updateProviderProjection(workspace.id, {
+        execution_kind: "local",
+        root_path: folder,
+        provider_ref_json: providerRef,
+      });
+      (deps as WorkspacesRouteDeps).workspaceProviderRuntime = {
+        find: async () => ({
+          context: {} as never,
+          provider: {
+            resolve: async () => {
+              if ((await workspaceService.getDefault(project.id))?.initializing) throw new Error("Folder unavailable");
+              return {
+                state: "ready",
+                executionKind: "local",
+                providerRef,
+                executionTarget: { kind: "local", rootPath: folder },
+                capabilities: { files: "write", diff: false, merge: false, rebase: false, delete: true },
+              };
+            },
+          } as never,
+        }),
+      };
+      await runStartupTasks(deps, undefined, {
+        prepareDefaultExtensions: async () => {},
+        onBackgroundTask: (task) => background.push(task),
+      });
+      await Promise.all(background);
+      expect(await workspaceService.getDefault(project.id)).toMatchObject({ initializing: false, setup_error: null });
+      expect(await workspaceService.get(workspace.id)).toMatchObject({
+        provider_state: "ready",
+        root_path: folder,
+        initializing: false,
+        setup_error: null,
+      });
+    } finally {
+      await Promise.allSettled(background);
+      await app.close();
+    }
+  } finally {
+    if (homeBefore === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = homeBefore;
+    if (defaultsBefore === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+    else process.env.PSTDIO_DEFAULT_EXTENSIONS = defaultsBefore;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+}, 15_000);
 
 describe("startup default extensions", () => {
   const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-default-extensions-"));
@@ -49,8 +170,8 @@ describe("startup default extensions", () => {
   });
 
   test("installs configured default extensions during startup", async () => {
-    const pstdioHome = join(tempRoot, "home-defaults");
-    process.env.PSTDIO_HOME = pstdioHome;
+    const pstHome = join(tempRoot, "home-defaults");
+    process.env.PSTDIO_HOME = pstHome;
     const source = prepareSourceRefreshFixture(join(tempRoot, "default-source"));
     process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: "startup-fixture" }]);
 
@@ -59,10 +180,10 @@ describe("startup default extensions", () => {
       storageRoot: join(tempRoot, "storage-defaults"),
     });
 
-    await waitFor(() => existsSync(join(pstdioHome, "extensions/startup-fixture")));
+    await waitFor(() => existsSync(join(pstHome, "extensions/startup-fixture")));
     await close();
 
-    expect(existsSync(join(pstdioHome, "extensions/startup-fixture"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions/startup-fixture"))).toBe(true);
   }, 40_000);
 
   test("tracks default extension preparation without blocking runtime readiness", async () => {

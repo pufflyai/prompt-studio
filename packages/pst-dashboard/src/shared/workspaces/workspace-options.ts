@@ -1,4 +1,4 @@
-import type { Session } from "pstdio-api-contracts";
+import type { Session } from "pst-api-contracts";
 import { createDashboardResource } from "@/shared/app/resources";
 import {
   type DashboardRows,

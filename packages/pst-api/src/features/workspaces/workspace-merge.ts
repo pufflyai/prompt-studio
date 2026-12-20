@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { gitEvents } from "pstdio-api-contracts/extension-kernel";
+import { gitEvents } from "pst-api-contracts/extension-kernel";
 import { fireExtensionEvent } from "../extensions/extension-event-runtime";
 import type { WorkspaceMergeRouteDeps } from "./deps";
 import { deleteWorkspace } from "./workspace-deletion";

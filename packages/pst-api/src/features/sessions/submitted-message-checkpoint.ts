@@ -1,4 +1,4 @@
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { matchesSubmittedPrompt, submittedMessageText } from "./submitted-message-identity";
 
 export const hasSubmittedMessageCheckpoint = (

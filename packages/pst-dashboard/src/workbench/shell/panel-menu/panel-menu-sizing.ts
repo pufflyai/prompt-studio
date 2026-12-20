@@ -29,5 +29,6 @@ export const getWorkbenchPanelMenuAttachment = (panelWidth: number, menus: reado
   for (const menu of menus) {
     if (menu.has && menu.open && !attached.has(menu) && fits(menu)) attached.add(menu);
   }
-  return menus.map((menu) => menu.has && (attached.has(menu) || fits(menu)));
+  // A loading menu can cross the attachment threshold without reserving any space yet.
+  return menus.map((menu) => attached.has(menu) || fits(menu));
 };

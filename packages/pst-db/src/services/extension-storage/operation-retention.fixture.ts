@@ -1,5 +1,5 @@
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createRecordStreamSync } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createRecordStreamSync } from "pst-sync/relay";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { createRelay } from "./record-stream-relay.fixture";

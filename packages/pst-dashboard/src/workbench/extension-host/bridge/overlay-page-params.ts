@@ -1,5 +1,5 @@
 import type { PageLocation, WebviewPageParamsUpdateParams } from "@pstdio/sdk/extensions";
-import { normalizePageParams } from "pstdio-api-contracts";
+import { normalizePageParams } from "pst-api-contracts";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 
 export const updateOverlayPageParams = (

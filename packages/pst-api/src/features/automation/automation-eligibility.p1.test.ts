@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAutomationDBService, createDb } from "pstdio-db";
+import { createAutomationDBService, createDb } from "pst-db";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { COMMAND_ID, createAutomationProject, EXTENSION_ID, PRIVATE_COMMAND_ID } from "./automation-runs.fixture";
 

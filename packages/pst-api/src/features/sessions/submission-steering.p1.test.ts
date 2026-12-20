@@ -5,7 +5,7 @@ import type {
   HarnessSteeringInput,
   HarnessSteeringResult,
   SessionSubmissionReceipt,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createSessionsApi } from "../extensions/command-environment/sessions";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";

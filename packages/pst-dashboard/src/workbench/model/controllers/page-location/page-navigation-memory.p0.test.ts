@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PageLocation } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
 import { createPageNavigationMemory } from "./page-navigation-memory";
 

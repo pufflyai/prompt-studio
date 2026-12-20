@@ -7,7 +7,7 @@ import {
   prepareExtensionRevision,
   readExtensionLoadCount,
   stopExtensionPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { loadAcceptedExtensionSource } from "./accepted-extension-source";
 import { writeExtension } from "./default-extensions-test-fixtures";
 import { loadExtensionSource } from "./extension-runtime";

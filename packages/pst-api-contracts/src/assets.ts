@@ -1,4 +1,4 @@
-import { assetSchema, identitySchema, revisionSchema } from "pstdio-sync-contracts";
+import { assetSchema, identitySchema, revisionSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 export const assetReferenceSchema = assetSchema;

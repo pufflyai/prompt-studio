@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { initializePublishedWebviewRevision, readPublishedWebview } from "pstdio-extensions/prepared-cache";
+import { initializePublishedWebviewRevision, readPublishedWebview } from "pst-extensions/prepared-cache";
 
 export const publishedWebviewModule = (distDir: string) => join(distDir, "module.js");
 

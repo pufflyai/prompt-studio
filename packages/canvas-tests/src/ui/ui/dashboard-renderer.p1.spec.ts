@@ -182,9 +182,10 @@ test("edits custom widgets from the page toolbar", async ({ page }) => {
   await expect(marker).toHaveAttribute("aria-pressed", "false");
   await toolbar.getByRole("button", { name: "Edit dashboard", exact: true }).click();
   await expect(marker).toHaveAttribute("aria-pressed", "false");
-  const dragPreview = preview.locator("[data-dashboard-drag-bubble]");
+  const dragPreview = preview.locator('[data-moving="true"]').filter({ has: marker });
   await widget.getByRole("button", { name: "Drag Build history", exact: true }).press("Space");
-  await expect(dragPreview).toHaveText("Build history");
+  await expect(dragPreview).toBeVisible();
+  await expect(marker).toBeVisible();
   // The keyboard sensor registers its document listener on the next browser task.
   await dragPreview.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   await page.keyboard.press("Escape");

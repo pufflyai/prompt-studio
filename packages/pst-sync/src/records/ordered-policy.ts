@@ -1,4 +1,4 @@
-import { assertStorageLimits, isStorageLimitError } from "pstdio-sync-contracts";
+import { assertStorageLimits, isStorageLimitError } from "pst-sync-contracts";
 import type { OrderedRecord } from "./ordered-operation";
 import { applyOrderedOperation, projectOrderedOperation } from "./ordered-operation";
 import { orderedBody } from "./ordered-projection";

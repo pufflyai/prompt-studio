@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -283,7 +284,18 @@ export const verifyPublicPackages = (repoRoot: string, packageNames = ["sdk", "u
     checkConsumer(root, packages, true, repoRoot);
     verifyProviderPackageConsumer(root, packages[0]!.archive, repoRoot);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    if (process.platform === "win32") {
+      // Bun's synchronous traversal can fail with EFAULT on the installed tree (ADR 0039).
+      execFileSync("node", [
+        "--input-type=module",
+        "-e",
+        'import { rm } from "node:fs/promises"; await rm(process.argv[1], { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });',
+        "--",
+        root,
+      ]);
+    } else {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 };
 

@@ -1,5 +1,5 @@
 import type { CollectionBadgeItem } from "@pstdio/sdk/extensions";
-import { resourceLinkTarget } from "pstdio-api-contracts/extension-kernel";
+import { resourceLinkTarget } from "pst-api-contracts/extension-kernel";
 import type { KanbanRendererRow } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 

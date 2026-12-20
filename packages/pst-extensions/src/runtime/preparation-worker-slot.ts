@@ -1,5 +1,5 @@
 import type { Worker } from "node:worker_threads";
-import { registerFileMutationWorker } from "pstdio-paths";
+import { registerFileMutationWorker } from "pst-paths";
 import { ownPreparationCommands } from "./preparation-command";
 import { preparationUnavailable } from "./preparation-error";
 import type { Job } from "./preparation-queue";

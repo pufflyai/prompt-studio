@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { apiWebSocket } from "pstdio-api/app";
+import { apiWebSocket } from "pst-api/app";
 
 import { createServeApp } from "./serve-app";
 

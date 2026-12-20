@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { assetSchema } from "pstdio-sync-contracts";
+import { assetSchema } from "pst-sync-contracts";
 import type { createAssetObjects } from "./objects";
 import { assetParts, type assetUploads } from "./schema";
 import type { PartInput } from "./streams";

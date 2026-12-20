@@ -1,5 +1,5 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { isReviewedInstallName } from "pstdio-api-contracts/extension-host";
+import { isReviewedInstallName } from "pst-api-contracts/extension-host";
 
 export interface ExtensionFilters {
   search: string;

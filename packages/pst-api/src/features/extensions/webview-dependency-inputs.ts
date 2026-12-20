@@ -6,7 +6,7 @@ import {
   hashRevisionDependencies,
   hashRevisionDependenciesAsync,
   hashRevisionSource,
-} from "pstdio-extensions/revision-dependencies";
+} from "pst-extensions/revision-dependencies";
 
 import { hashNativeWebviewInputs, hashNativeWebviewInputsAsync } from "./webview-native-inputs";
 

@@ -47,6 +47,23 @@ const setup = () => {
   return { path, sources, source, create, stored, permissions: create() };
 };
 
+test("legacy grants keep their declared names and approval identity across restart", async () => {
+  const { permissions, create, source, sources } = setup();
+  const names = ["PST_API_TOKEN", "GH_TOKEN"];
+  const installed = source("hash-1", names);
+  sources.set("project-1", installed);
+  const { sourceIdentity } = await permissions.read("project-1", installed.extension_id);
+  await permissions.grant("project-1", installed.extension_id, { sourceIdentity, names });
+  const restarted = create();
+  expect(await restarted.read("project-1", installed.extension_id)).toMatchObject({
+    requested: names,
+    sourceIdentity,
+    stale: false,
+  });
+  const lease = await restarted.authorize("project-1", installed, names);
+  lease.release();
+});
+
 describe("saved environment credentials", () => {
   test("removing one credential never exposes a launch value or drops another credential", async () => {
     const { permissions, stored, create, source } = setup();

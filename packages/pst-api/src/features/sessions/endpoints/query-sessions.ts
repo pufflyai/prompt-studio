@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { extensionSessionSchema, sessionSchema, sessionStatusSchema } from "pstdio-api-contracts";
+import { extensionSessionSchema, sessionSchema, sessionStatusSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { queryExtensionSessions, SessionQueryWorkspaceNotFound } from "../query-sessions";

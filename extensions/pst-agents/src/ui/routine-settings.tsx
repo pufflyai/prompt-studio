@@ -2,7 +2,7 @@ import { Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { EmptyState } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { acknowledgeDraft } from "./model";
+import { acknowledgeDraft, errorMessage } from "./model";
 import { AddRoutine, RoutineCard } from "./routine-card";
 import { RoutineEditor } from "./routine-editor";
 import { ErrorMessage, type ScreenProps, useDraftGuard, usePages } from "./shared";
@@ -58,7 +58,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     try {
       await operation();
     } catch (cause) {
-      setFailure({ message: String(cause), deletionId });
+      setFailure({ message: errorMessage(cause), deletionId });
     } finally {
       setBusy(false);
       setStarting(undefined);
@@ -82,7 +82,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
         }
       },
       (cause) => {
-        if (current) setFailure((previous) => previous ?? { message: String(cause) });
+        if (current) setFailure((previous) => previous ?? { message: errorMessage(cause) });
       },
     );
     return () => {

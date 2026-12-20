@@ -4,12 +4,12 @@
  * This module is the canonical home for the extension kernel: context/host API
  * types, command/event refs, kernel slots and events, localization markers,
  * workbench targets, and package asset descriptors. @pstdio/sdk re-exports this
- * surface for extension authors; host packages (pstdio-api, pstdio-extensions)
+ * surface for extension authors; host packages (pst-api, pst-extensions)
  * consume it directly.
  */
 
 // The storage layer owns the limits; extensions read them through the SDK.
-export { isStorageLimitError, type StorageLimitError, storageLimits } from "pstdio-sync-contracts";
+export { isStorageLimitError, type StorageLimitError, storageLimits } from "pst-sync-contracts";
 export { parseExtensionApiDeclaration, supportsExtensionApiVersion } from "./api-versions";
 export { normalizeBooleanViewRule } from "./boolean-view-filter";
 export {

@@ -1,4 +1,4 @@
-import { clipClientErrorText } from "pstdio-extensions/bridge/contract";
+import { clipClientErrorText } from "pst-extensions/bridge/contract";
 import { buildApiUrl, readRuntimeConfig } from "./api";
 import { readBrowserSession } from "./browser-session";
 

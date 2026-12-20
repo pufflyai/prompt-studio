@@ -1,5 +1,5 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { canonicalExtensionId, type ExtensionReloadTarget } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionReloadTarget } from "pst-api-contracts/extension-host";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useReloadProjectExtension } from "../use-project-extensions";

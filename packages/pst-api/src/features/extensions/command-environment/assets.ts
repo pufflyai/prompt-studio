@@ -1,4 +1,4 @@
-import type { ExtensionAssetsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionAssetsApi } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createExtensionAssetsApi = (

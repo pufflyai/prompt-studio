@@ -1,5 +1,5 @@
 import { connect } from "node:net";
-import { readPerformanceEndpointDescriptor } from "pstdio-paths";
+import { readPerformanceEndpointDescriptor } from "pst-paths";
 
 const MAX_RESPONSE_LENGTH = 1_000_000;
 

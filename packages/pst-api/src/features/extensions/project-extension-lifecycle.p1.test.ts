@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ExtensionRuntime, normalizeExtensionSources } from "pstdio-extensions";
+import { type ExtensionRuntime, normalizeExtensionSources } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { expectRejection } from "../../test-utils/expect-rejection";

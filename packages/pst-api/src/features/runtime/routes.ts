@@ -1,5 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { BROWSER_LOGIN_FRAGMENT_PARAM, type RuntimeReadyResponse } from "pstdio-api-contracts";
+import { BROWSER_LOGIN_FRAGMENT_PARAM, type RuntimeReadyResponse } from "pst-api-contracts";
 import type { AppBindings } from "../../types";
 import {
   type BrowserSessions,

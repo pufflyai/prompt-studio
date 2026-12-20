@@ -1,5 +1,5 @@
-import { type NumberedResource, resourceNumbers, resourceShorthand } from "pstdio-sync/records";
-import { fingerprint, storageLimits, storageRecordBytes } from "pstdio-sync-contracts";
+import { type NumberedResource, resourceNumbers, resourceShorthand } from "pst-sync/records";
+import { fingerprint, storageLimits, storageRecordBytes } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import type { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { isNumberRecord, numberValue } from "./extension-storage/resource-number-records";

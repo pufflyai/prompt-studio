@@ -1,4 +1,4 @@
-import type { SessionImportError as ImportError } from "pstdio-api-contracts";
+import type { SessionImportError as ImportError } from "pst-api-contracts";
 import { exportedSessionSchema } from "./source";
 
 export interface SessionImportRow {

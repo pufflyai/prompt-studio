@@ -1,5 +1,5 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WebviewEditingSessionParams, WebviewEditingSnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewEditingSessionParams, WebviewEditingSnapshot } from "pst-api-contracts/extension-kernel";
 import { createCommandEditingJournal } from "./command-editing-journal";
 import { createCommandEditingRecovery } from "./command-editing-recovery";
 import { createCommandEditingSources } from "./command-editing-sources";

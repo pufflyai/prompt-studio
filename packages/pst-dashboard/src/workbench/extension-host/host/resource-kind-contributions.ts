@@ -1,6 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
-import { relatedResourceOpeningSchema } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import { relatedResourceOpeningSchema } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { unwrapCommandValue } from "./command-response";
 import type { InternalRegisterWorkbenchExtensionContributionsInput } from "./workbench-extension-host-types";
 

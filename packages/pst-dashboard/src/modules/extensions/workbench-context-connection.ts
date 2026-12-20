@@ -1,4 +1,4 @@
-import type { WorkbenchOrigin } from "pstdio-api-contracts";
+import type { WorkbenchOrigin } from "pst-api-contracts";
 import { buildApiUrl } from "@/lib/api";
 import type { RuntimeCollections } from "@/lib/sync/collections";
 import { readWorkbenchContext, subscribeWorkbenchContext, type WorkbenchCore } from "@/workbench/public/index";

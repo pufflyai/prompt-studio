@@ -1,8 +1,8 @@
 import { mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
-import { createFileMount, type InvocationScope } from "pstdio-extensions";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
+import { createFileMount, type InvocationScope } from "pst-extensions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { canonicalWorkspacePath, managedWorkspacesRoot } from "./workspace-directory-paths";
 

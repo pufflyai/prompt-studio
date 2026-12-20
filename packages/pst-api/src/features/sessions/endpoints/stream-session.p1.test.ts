@@ -9,8 +9,8 @@ import {
   type HarnessSession,
   type JsonPatch,
   type SessionMessage,
-} from "pstdio-api-contracts";
-import type { RuntimeHarnessRecord } from "pstdio-extensions";
+} from "pst-api-contracts";
+import type { RuntimeHarnessRecord } from "pst-extensions";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";

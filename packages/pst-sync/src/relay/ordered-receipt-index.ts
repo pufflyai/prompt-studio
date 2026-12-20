@@ -1,4 +1,4 @@
-import { type Json, jsonSchema } from "pstdio-sync-contracts";
+import { type Json, jsonSchema } from "pst-sync-contracts";
 import type { SyncSpace } from "../encryption";
 import {
   createEncryptedManifestNodes,

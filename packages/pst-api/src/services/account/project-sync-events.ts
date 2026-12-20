@@ -1,4 +1,4 @@
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 import { createStatusEvents } from "./status-events";
 
 export const createProjectSyncEvents = (input: {

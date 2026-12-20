@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { git } from "pstdio-wt";
+import { git } from "pst-wt";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { EventBus } from "../sync/event-bus";
 import { observeWorkspaceDiff } from "./workspace-diff-observation";

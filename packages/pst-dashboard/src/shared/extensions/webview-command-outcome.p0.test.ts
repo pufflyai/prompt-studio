@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
-import type { ExtensionReloadTarget } from "pstdio-api-contracts/extension-host";
+import type { ExtensionReloadTarget } from "pst-api-contracts/extension-host";
 import { surfaceWebviewCommandOutcome } from "./webview-command-outcome";
 
 describe("webview command reports", () => {

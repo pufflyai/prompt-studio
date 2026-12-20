@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { collectionMoveMarkerId, storageRecordId } from "pstdio-sync/records";
+import { collectionMoveMarkerId, storageRecordId } from "pst-sync/records";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { getExtensionStorageOwner } from "./storage-owner";

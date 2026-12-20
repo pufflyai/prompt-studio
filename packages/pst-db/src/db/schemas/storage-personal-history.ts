@@ -1,5 +1,5 @@
 import { bigint, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import { owners } from "./owners";
 
 const owner = () => ({

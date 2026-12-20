@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashExtensionSource } from "pstdio-extensions/authoring";
+import { hashExtensionSource } from "pst-extensions/authoring";
 import {
   linkedFolderChanged,
   linkedFolderRef,

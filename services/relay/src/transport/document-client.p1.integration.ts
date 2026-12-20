@@ -2,16 +2,16 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type AssetStore, createMemoryDocumentStore } from "pstdio-sync";
-import { sealState, sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { type AssetStore, createMemoryDocumentStore } from "pst-sync";
+import { sealState, sealUpdate } from "pst-sync/encryption";
+import { createDocumentStorage } from "pst-sync/records";
 import {
   createDocumentRelay,
   createDocumentRelayConnection,
   createDocumentSync,
   fetchSyncSpaces,
-} from "pstdio-sync/relay";
-import type { StateEnvelope } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import type { StateEnvelope } from "pst-sync-contracts";
 import { startRelay } from "../service";
 import { createTransportFixture } from "./integration-fixture";
 

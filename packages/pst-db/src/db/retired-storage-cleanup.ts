@@ -1,5 +1,5 @@
 import { and, eq, like, type SQL, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { createAutomationDBService, RUN_RETENTION_MS } from "../services/automation/automation";
 import { compactStorageTombstones } from "../services/extension-storage/compact-tombstones";
 import {

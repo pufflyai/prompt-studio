@@ -1,6 +1,6 @@
 import { Icon, type IconProps } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
-import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
+import { isNavigationHref } from "pst-api-contracts/extension-kernel";
 import { workbenchText } from "@/workbench/model/shared/localization";
 
 export interface WorkbenchIconProps extends Omit<IconProps, "as" | "size"> {

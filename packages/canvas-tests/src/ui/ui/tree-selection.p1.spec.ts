@@ -42,3 +42,25 @@ test("virtual tree selection follows keyboard focus to a row outside the viewpor
   await last.press("Space");
   await expect(frame.getByRole("status")).toHaveText("Selected: row-59");
 });
+
+test("dragging selected tree rows makes room for the entire selection", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/gallery/tree-list.canvas.tsx#Keyboard",
+    "Selection moves",
+  );
+  const row = (id: string) => frame.getByRole("option", { name: `Layer ${id}`, exact: true });
+  const source = row("b").locator('xpath=ancestor::*[@draggable="true"][1]');
+  const target = row("d");
+  const before = (await target.boundingBox())!;
+  const transfer = await source.evaluateHandle(() => new DataTransfer());
+  await source.dispatchEvent("dragstart", { dataTransfer: transfer });
+  const point = await target.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { clientX: rect.left + 10, clientY: rect.bottom - 2 };
+  });
+  await target.dispatchEvent("dragover", { ...point, dataTransfer: transfer });
+  await expect.poll(async () => (await target.boundingBox())!.y).toBeLessThan(before.y - before.height * 1.5);
+  await target.dispatchEvent("drop", { ...point, dataTransfer: transfer });
+  await expect(frame.getByRole("option")).toHaveText(["Layer a", "Layer d", "Layer b", "Layer c"]);
+});

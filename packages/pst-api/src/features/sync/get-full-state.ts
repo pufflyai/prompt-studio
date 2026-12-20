@@ -1,6 +1,6 @@
 import { isNull } from "drizzle-orm";
-import { boardDefaultSyncRow, boardViewSyncRow } from "pstdio-api-contracts";
-import type { DbClient } from "pstdio-db";
+import { boardDefaultSyncRow, boardViewSyncRow } from "pst-api-contracts";
+import type { DbClient } from "pst-db";
 import {
   board_views,
   createBoardViewsDBService,
@@ -16,7 +16,7 @@ import {
   sessions,
   workspaceColumns,
   workspaces,
-} from "pstdio-db";
+} from "pst-db";
 
 export const tableMap = {
   board_views,

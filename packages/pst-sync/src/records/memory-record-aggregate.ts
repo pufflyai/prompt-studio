@@ -5,7 +5,7 @@ import {
   type StorageAggregateQuery,
   type StorageRecord,
   type StorageRecordIndex,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { createDecimalSum } from "./decimal-sum";
 import type { QueryIdentities } from "./memory-query-identities";
 import { aggregateOptions, compareAggregateGroups } from "./record-query-options";

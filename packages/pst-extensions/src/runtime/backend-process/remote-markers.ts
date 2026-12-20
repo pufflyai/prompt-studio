@@ -1,4 +1,4 @@
-import type { JsonPatch, SessionMessage } from "pstdio-api-contracts";
+import type { JsonPatch, SessionMessage } from "pst-api-contracts";
 import { deserializeBackendError, type SerializedBackendError, serializeBackendError } from "./protocol";
 
 export const FUNCTION_MARKER = "$pstdioFunction";

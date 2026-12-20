@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { workspaceExtensions } from "pstdio-extensions/distribution";
+import { workspaceExtensions } from "pst-extensions/distribution";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 

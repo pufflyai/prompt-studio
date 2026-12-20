@@ -1,5 +1,5 @@
 import { eq, getTableColumns, sql } from "drizzle-orm";
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { sessions, workspaces } from "../db/schemas.pg";
 import { resourceLinkRows } from "./resource-link-rows";

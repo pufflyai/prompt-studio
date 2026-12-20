@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pstdio-api-contracts";
+import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pst-api-contracts";
 import { createSessionStore } from "../features/sessions/session-store";
 import { inertSessionChannelHooks } from "../features/sessions/session-store.test-utils";
 import { EventBus } from "../features/sync/event-bus";

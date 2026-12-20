@@ -3,8 +3,8 @@ import {
   type KanbanRendererBoardColumnConfig as WireBoardColumnConfig,
 } from "@pstdio/sdk/extensions";
 import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
-import { kanbanBuiltInViews, type WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import { kanbanBuiltInViews, type WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { createElement } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { Disposable, ResourceRef } from "../../model";

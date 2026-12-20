@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { CommandParamField } from "@pstdio/ui/command-form";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -270,13 +271,13 @@ test("forgetting credentials skips apply only when no other settings changed", a
     },
   });
   await mountSettings(core, Fields);
-  const remove = () =>
+  const remove = (hasCredentials = false) =>
     act(async () => {
       tree!.root.findByType(Fields).props.onDraft({
         removeOnly: true,
         save: async () => {
           writes.push("remove");
-          return { hasCredentials: false };
+          return { hasCredentials };
         },
       });
     });
@@ -284,6 +285,10 @@ test("forgetting credentials skips apply only when no other settings changed", a
   await remove();
   await act(async () => save());
   expect(writes).toEqual(["remove"]);
+  await remove(true);
+  await act(async () => save());
+  expect(settingsLeaveGuard(core).getActions()!.dirty).toBe(false);
+  expect(writes).toEqual(["remove", "remove"]);
   await act(async () => {
     tree!.root.findByType(ParamEditor).props.onChange("channel", "invalid");
   });
@@ -291,7 +296,7 @@ test("forgetting credentials skips apply only when no other settings changed", a
   await act(async () => {
     await expect(Promise.resolve(save())).rejects.toThrow("invalid settings");
   });
-  expect(writes).toEqual(["remove", "validate"]);
+  expect(writes).toEqual(["remove", "remove", "validate"]);
 });
 
 test("settings save and reset credential-only edits outside extension values", async () => {
@@ -418,13 +423,18 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(tree!.root.findAllByType(CredentialFields)).toHaveLength(0);
 });
 
-const mountSettings = async (core: WorkbenchCore, fields: (props: SettingsCredentialFieldsProps) => null) => {
+const mountSettings = async (
+  core: WorkbenchCore,
+  fields: (props: SettingsCredentialFieldsProps) => null,
+  renderParamField?: ComponentProps<typeof WorkbenchControlsView>["renderParamField"],
+) => {
   await act(async () => {
     tree = create(
       <ChakraProvider value={psTheme}>
         <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: fields }}>
           <WorkbenchControlsView
             workbench={core}
+            renderParamField={renderParamField}
             contribution={getWorkbenchRenderers(core).getControlsRenderer("settings")!}
             placement={{ instanceId: "one", panelId: "settings", closable: false }}
           />
@@ -449,4 +459,157 @@ test("a settings command remains available when the panel has no editable fields
   const connect = tree!.root.findAllByType("button").find((button) => button.children.includes("Connect"));
   expect(connect).toBeDefined();
   expect(connect?.props.disabled).toBeFalsy();
+});
+
+test("expanded rows share settings save and reset, including collapsed drafts", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const runs: unknown[] = [];
+  let rows = ["first", "second"];
+  let retiring = false;
+  let canRename = false;
+  let hideTitle = false;
+  let version = "";
+  const refresh = () => act(async () => getWorkbenchRenderers(core).refreshControlsRenderer("settings"));
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    toolbarActions: [
+      {
+        id: "edit",
+        label: "Edit",
+        params: { name: { type: "text", label: "Name" } },
+        submitLabel: "Apply",
+        run: (args) => {
+          runs.push(args);
+        },
+      },
+      { id: "rename", label: "Rename", params: { name: { type: "text", label: "Name" } }, run: () => undefined },
+      { id: "remove", label: "Remove", icon: "Trash2", run: () => undefined },
+    ],
+    executeQuery: () => ({
+      groups: rows.map((id) => ({
+        id,
+        title: hideTitle ? "" : id,
+        params: [],
+        collapsible: !retiring,
+        defaultCollapsed: true,
+      })),
+      actionBindings: rows.flatMap((groupId) => [
+        ...(retiring ? [] : [{ id: "edit", groupId, params: { name: groupId + version } }]),
+        ...(canRename ? [{ id: "rename", groupId, params: {} }] : []),
+        { id: "remove", groupId, params: {} },
+      ]),
+    }),
+  });
+  await mountSettings(core, () => null);
+  const button = (label: string) => tree!.root.findAllByType("button").find((b) => b.children.includes(label))!;
+  expect(tree!.root.findAllByType("button").filter((b) => b.props["aria-label"] === "Remove")).toHaveLength(2);
+  await act(async () => button("second").props.onClick());
+  expect(button("first").props["aria-expanded"]).toBe(false);
+  expect(button("second").props["aria-expanded"]).toBe(true);
+  expect(tree!.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
+  const actions = () => settingsLeaveGuard(core).getActions()!;
+  const fields = () => tree!.root.findAllByType(CommandParamField);
+  expect(button("Apply")).toBeUndefined();
+  expect(button("Cancel")).toBeUndefined();
+  expect(actions().dirty).toBe(false);
+  await act(async () => fields()[0]!.props.onChange("discard"));
+  expect(actions().dirty).toBe(true);
+  await act(async () => actions().reset());
+  expect(runs).toEqual([]);
+  expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  if (!button("second").props["aria-expanded"]) await act(async () => button("second").props.onClick());
+  expect(fields()[0]!.props.value).toBe("second");
+  await act(async () => button("second").props.onClick());
+  version = "-refreshed";
+  await refresh();
+  await act(async () => button("second").props.onClick());
+  expect(fields()[0]!.props.value).toBe("second-refreshed");
+  await act(async () => fields()[0]!.props.onChange("updated second"));
+  await act(async () => button("second").props.onClick());
+  await act(async () => button("first").props.onClick());
+  await act(async () => fields()[0]!.props.onChange("updated first"));
+  hideTitle = true;
+  await refresh();
+  expect(fields()[0]?.props.value).toBe("updated first");
+  expect(actions().dirty).toBe(true);
+  hideTitle = false;
+  retiring = true;
+  await refresh();
+  expect(actions().dirty).toBe(true);
+  expect(fields()[0]!.props.value).toBe("updated first");
+  retiring = false;
+  rows = [];
+  await refresh();
+  expect(actions().dirty).toBe(true);
+  rows = ["first", "second"];
+  canRename = true;
+  await refresh();
+  expect(actions().disabled).toBe(false);
+  expect(fields()[0]!.props.value).toBe("updated first");
+  await act(async () => actions().save());
+  expect(runs).toHaveLength(2);
+  expect(runs).toContainEqual({ name: "updated first" });
+  expect(runs).toContainEqual({ name: "updated second" });
+  expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  expect(fields()).toHaveLength(0);
+  canRename = false;
+  await refresh();
+  if (!button("first").props["aria-expanded"]) await act(async () => button("first").props.onClick());
+  await act(async () => fields()[0]!.props.onChange("discard on reset"));
+  canRename = true;
+  await refresh();
+  expect(fields()[0]?.props.value).toBe("discard on reset");
+  await act(async () => actions().reset());
+  expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  expect(fields()).toHaveLength(0);
+});
+
+test("opening a row with an unavailable target does not stage a change", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  core.commands.registerCommand(
+    { id: "choices", label: "Choices" },
+    { execute: () => [{ id: "available", label: "Available" }] },
+  );
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    toolbarActions: [
+      {
+        id: "edit",
+        label: "Edit",
+        run: () => {},
+        params: {
+          target: {
+            type: "select",
+            label: "Target",
+            required: true,
+            options: { commandId: "choices", valueField: "id", labelField: "label" },
+          },
+        },
+      },
+    ],
+    executeQuery: () => ({
+      groups: [
+        { id: "heading", title: "Sources", params: [] },
+        { id: "row", title: "Row", collapsible: true, defaultCollapsed: true, params: [] },
+      ],
+      actionBindings: [{ id: "edit", groupId: "row", params: { target: "old" } }],
+    }),
+  });
+  await mountSettings(
+    core,
+    () => null,
+    ({ value, disabled }) => <input value={String(value)} disabled={disabled} readOnly />,
+  );
+  const row = tree!.root.findAllByType("button").find((b) => b.children.includes("Row"))!;
+  await act(async () => row.props.onClick());
+  const field = tree!.root.findByType("input");
+  expect(field.props.disabled).toBe(false);
+  expect(settingsLeaveGuard(core).isDirty()).toBe(false);
+  expect(field.props.value).toBe("old");
 });

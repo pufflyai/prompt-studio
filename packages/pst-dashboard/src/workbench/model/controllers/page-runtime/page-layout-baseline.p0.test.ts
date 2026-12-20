@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import { createDefaultWorkbenchLayout, type WorkbenchLayout } from "../../registries/layout/layout-types";
 import { pageResourceInstanceKey } from "../../registries/pages/page-resource-context";
 import { createMemoryWorkbenchPageLocationPersistence } from "../page-location/page-location-memory";

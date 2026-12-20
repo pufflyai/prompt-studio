@@ -1,12 +1,12 @@
-import { Box, createSlotRecipeContext, type HTMLChakraProps, useLocaleContext } from "@chakra-ui/react";
+import { createSlotRecipeContext, type HTMLChakraProps, useLocaleContext } from "@chakra-ui/react";
 import {
   closestCenter,
   DndContext,
   type DragOverEvent,
-  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   pointerWithin,
+  useDndContext,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -14,7 +14,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { X } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { DropIndicator } from "@/components/primitives/drop-indicator";
+import { reorderMotion, reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { windowTabsRecipe as recipe } from "@/theme/recipes/window-title-bar";
@@ -48,7 +48,7 @@ interface WindowTabItemProps {
   tab: WindowTab;
   selected: boolean;
   reorderable: boolean;
-  dropEdge?: "before" | "after";
+  shift: number;
   roving: {
     ref: (element: HTMLButtonElement | null) => (() => void) | undefined;
     tabIndex: number;
@@ -61,9 +61,10 @@ interface WindowTabItemProps {
 }
 
 const WindowTabItem = (props: WindowTabItemProps) => {
-  const { tab, selected, reorderable, dropEdge, roving, onSelect, onClose, onKeyDown } = props;
+  const { tab, selected, reorderable, shift, roving, onSelect, onClose, onKeyDown } = props;
+  const { activeNodeRect } = useDndContext();
   const labelRef = useRef<HTMLSpanElement>(null);
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging, isSorting } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging, isSorting, transform } = useSortable({
     id: tab.id,
     disabled: !reorderable,
   });
@@ -71,6 +72,7 @@ const WindowTabItem = (props: WindowTabItemProps) => {
     <ResourceContextMenu actions={tab.contextActions ?? []}>
       <Tab
         ref={setNodeRef}
+        {...reorderMotion({ isDragging, transform, activeNodeRect }, shift, true, "2xs")}
         role="presentation"
         data-selected={selected ? "" : undefined}
         data-dragging={isDragging ? "" : undefined}
@@ -123,14 +125,6 @@ const WindowTabItem = (props: WindowTabItemProps) => {
             <X aria-hidden="true" />
           </Close>
         ) : null}
-        {dropEdge ? (
-          <DropIndicator
-            data-window-tab-drop={dropEdge}
-            orientation="vertical"
-            left={dropEdge === "before" ? "0" : undefined}
-            right={dropEdge === "after" ? "0" : undefined}
-          />
-        ) : null}
       </Tab>
     </ResourceContextMenu>
   );
@@ -176,6 +170,7 @@ export const WindowTabs = (props: WindowTabsProps) => {
       edge: before ? ("before" as const) : ("after" as const),
     };
   };
+  const shift = reorderPreview(tabs, activeId, drop);
   const finishDrag = () => {
     pointerX.current = undefined;
     setActiveId(undefined);
@@ -215,6 +210,17 @@ export const WindowTabs = (props: WindowTabsProps) => {
   return (
     <DndContext
       sensors={sensors}
+      modifiers={[
+        ({ transform, activeNodeRect }) => {
+          const viewport = viewportRef.current?.getBoundingClientRect();
+          if (!viewport || !activeNodeRect) return transform;
+          const x = Math.max(
+            viewport.left - activeNodeRect.left,
+            Math.min(transform.x, viewport.right - activeNodeRect.right),
+          );
+          return { ...transform, x, y: 0 };
+        },
+      ]}
       collisionDetection={(args) => {
         const pointer = args.pointerCoordinates;
         pointerX.current = pointer?.x;
@@ -260,7 +266,7 @@ export const WindowTabs = (props: WindowTabsProps) => {
                 selected={tab.id === selectedId}
                 roving={roving.getItemProps(tab.id)}
                 reorderable={Boolean(onReorder)}
-                dropEdge={drop?.id === tab.id ? drop.edge : undefined}
+                shift={shift(index)}
                 onSelect={() => onSelect(tab.id)}
                 onClose={() => closeTab(index)}
                 onKeyDown={(event) => handleKey(event, index)}
@@ -269,31 +275,6 @@ export const WindowTabs = (props: WindowTabsProps) => {
           </List>
         </ScrollArea>
       </SortableContext>
-      <Box asChild pointerEvents="none">
-        <DragOverlay
-          dropAnimation={null}
-          modifiers={[
-            ({ transform, activeNodeRect }) => {
-              const viewport = viewportRef.current?.getBoundingClientRect();
-              if (!viewport || !activeNodeRect) return transform;
-              return {
-                ...transform,
-                x: Math.max(
-                  viewport.left - activeNodeRect.left,
-                  Math.min(transform.x, viewport.right - activeNodeRect.right),
-                ),
-                y: 0,
-              };
-            },
-          ]}
-        >
-          {activeId ? (
-            <Box layerStyle="floatingBar" textStyle="label/XS/medium" maxW="full" truncate>
-              {tabs.find((tab) => tab.id === activeId)?.label}
-            </Box>
-          ) : null}
-        </DragOverlay>
-      </Box>
     </DndContext>
   );
 };

@@ -1,4 +1,4 @@
-import type { StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { cachedQueryPredicateSql } from "./record-query-field-cache";
 import type { QuerySqlOwner } from "./record-query-owner";
 import { relatedRecordPredicateSql } from "./record-related-query";

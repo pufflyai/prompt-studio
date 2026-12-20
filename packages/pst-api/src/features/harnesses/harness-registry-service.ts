@@ -1,18 +1,18 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentAvailabilityType } from "pstdio-api-contracts";
-import { type ExtensionConnectionsApi, isLocalizedString } from "pstdio-api-contracts/extension-kernel";
-import type { HarnessContextFactory, HarnessHandle, HarnessRegistry } from "pstdio-api-runtime-host";
+import type { AgentAvailabilityType } from "pst-api-contracts";
+import { type ExtensionConnectionsApi, isLocalizedString } from "pst-api-contracts/extension-kernel";
+import type { HarnessContextFactory, HarnessHandle, HarnessRegistry } from "pst-api-runtime-host";
 import {
   createHarnessRegistry,
   createHarnessSessionResources,
   type HarnessSessionResources,
-} from "pstdio-api-runtime-host";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
+} from "pst-api-runtime-host";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { apiLogger } from "../../lib/logger";
 import { installMissingDefaultExtensions } from "../extensions/default-extensions";
 import type { ExtensionTargets } from "../extensions/extension-targets";
-import { resolvePstdioHome } from "../extensions/install-extension-source";
+import { resolvePstHome } from "../extensions/install-extension-source";
 import { selectExistingSources } from "../extensions/installed-extension-runtime";
 import type {
   ProcessEnvironmentPermissions,
@@ -123,7 +123,7 @@ export const createHarnessRegistryService = (input: {
   // Sources registered in the DB only exist once a project synced them, but agents are
   // host-wide and must resolve before the first project: also scan the user extensions root.
   const listUserRootExtensionPaths = () => {
-    const root = join(resolvePstdioHome({ env: process.env }), "extensions");
+    const root = join(resolvePstHome({ env: process.env }), "extensions");
     try {
       return readdirSync(root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())

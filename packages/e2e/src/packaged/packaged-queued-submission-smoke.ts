@@ -5,6 +5,8 @@ import {
   sessionChatActionRoute,
 } from "../helpers/session-chat-actions";
 
+import { expectQueuedInsertion } from "./packaged-queued-combine-smoke";
+
 export const expectPackagedQueuedSubmission = async (page: Page, sessionId: string) => {
   const editor = page.getByTestId("content-editable").filter({ visible: true }).last();
   const prompt = "Check the pending queue submission";
@@ -62,9 +64,7 @@ export const expectPackagedQueuedSubmission = async (page: Page, sessionId: stri
       const target = await rows.first().boundingBox();
       expect(target).not.toBeNull();
       await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 8, { steps: 5 });
-      // Release only after the UI confirms insertion, rather than a previous combine target.
-      await expect(rows.first().locator(':scope > [aria-hidden="true"]')).toBeVisible();
-      await expect(rows.first()).toHaveAttribute("data-combine-target", "false");
+      await expectQueuedInsertion(page, rows.first(), target!.y, "before");
       await page.mouse.up();
       await expect(rows.first().getByRole("button", { name: label!, exact: true })).toBeVisible();
       // The preview carries the dragged row ID until the server confirms the new order.

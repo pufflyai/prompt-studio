@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { decodeLogCursor, encodeLogCursor, logBatchEnd, logPageLimit } from "pstdio-sync/logs";
-import type { StorageLogEntry, StorageLogRead } from "pstdio-sync-contracts";
+import { decodeLogCursor, encodeLogCursor, logBatchEnd, logPageLimit } from "pst-sync/logs";
+import type { StorageLogEntry, StorageLogRead } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/schemas.pg";
 import { readNewestOrderedLog } from "./ordered-log-newest";

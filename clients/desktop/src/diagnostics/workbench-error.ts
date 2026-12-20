@@ -1,4 +1,4 @@
-import { redactSensitiveText } from "pstdio-logging";
+import { redactSensitiveText } from "pst-logging";
 
 export const workbenchErrorDetails = (value: unknown, secrets: string[]) => {
   if (!value || typeof value !== "object" || !("message" in value) || typeof value.message !== "string") return;

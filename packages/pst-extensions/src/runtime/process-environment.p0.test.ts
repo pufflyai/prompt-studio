@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createExtensionInstallEnvironment, createExtensionProcessEnvironment } from "./process-environment";
+import {
+  createBackendWorkerEnvironment,
+  createExtensionInstallEnvironment,
+  createExtensionProcessEnvironment,
+} from "./process-environment";
 
 describe("createExtensionProcessEnvironment", () => {
   test("preserves Windows runtime variables and merges overrides without case duplicates", () => {
@@ -131,4 +135,31 @@ describe("createExtensionInstallEnvironment", () => {
       SSL_CERT_FILE: "/certs/system.pem",
     });
   });
+});
+
+test("old grants and workers cannot expose short runtime credentials", () => {
+  const host = {
+    PSTDIO_API_TOKEN: "legacy",
+    PST_API_TOKEN: "short",
+    pst_invocation_token: "invocation",
+    PST_AUTOMATION_TOKEN: "automation",
+    PST_PLUGIN: "plugin",
+  };
+  expect(createBackendWorkerEnvironment(host)).toEqual({ PST_PLUGIN: "plugin" });
+  expect(() => createExtensionProcessEnvironment(host, {}, "win32", ["pst_api_token"])).toThrow("reserved");
+  expect(createExtensionProcessEnvironment(host, {}, "linux", ["PST_PLUGIN"])).toEqual({ PST_PLUGIN: "plugin" });
+});
+
+test("an explicitly granted legacy provider name works without exposing a host token", () => {
+  const grant = ["PST_API_TOKEN"];
+  const host = { PST_API_TOKEN: "provider" };
+  expect(createBackendWorkerEnvironment(host)).toEqual({});
+  expect(createExtensionProcessEnvironment(host, {}, "linux")).toEqual({});
+  expect(createExtensionProcessEnvironment(host, {}, "linux", grant)).toEqual(host);
+  expect(createExtensionProcessEnvironment({ pst_api_token: "provider" }, {}, "win32", grant)).toEqual(host);
+  for (const original of ["PSTDIO_API_TOKEN", "pstdio_invocation_token", "PSTDIO_AUTOMATION_TOKEN"]) {
+    expect(() => createExtensionProcessEnvironment({ ...host, [original]: "provider" }, {}, "win32", grant)).toThrow(
+      "reserved",
+    );
+  }
 });

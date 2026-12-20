@@ -1,5 +1,5 @@
-import { createRelayAccess, fetchSyncSpaces } from "pstdio-sync/relay";
-import { managedExtensionHostVersion } from "pstdio-sync-contracts";
+import { createRelayAccess, fetchSyncSpaces } from "pst-sync/relay";
+import { managedExtensionHostVersion } from "pst-sync-contracts";
 
 // Only the host enforcing required-package policy advertises this capability; generic clients opt in explicitly.
 export const createNativeRelayAccess = (input: Parameters<typeof createRelayAccess>[0]) =>

@@ -1,4 +1,4 @@
-import type { TextEditingError, TextEditingErrorCode } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingError, TextEditingErrorCode } from "pst-api-contracts/extension-kernel";
 export const textFailure = (
   code: TextEditingErrorCode,
   message: string,

@@ -1,11 +1,11 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type {
   createOrderedReceiptIndex,
   OrderedIndexReference,
   OrderedReceipt,
   RecordStreamCursor,
-} from "pstdio-sync/relay";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import { dirtyOrderedReceipts } from "./ordered-checkpoint";
 import type { OrderedJournal } from "./ordered-journal";
 import { receiptRoots, saveReceiptRoots } from "./ordered-receipts-state";

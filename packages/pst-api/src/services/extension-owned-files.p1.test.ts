@@ -10,8 +10,8 @@ import {
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { createFilesStorageService } from "pstdio-storage";
+} from "pst-db";
+import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { uninstallProjectExtension } from "./extension-uninstall";
 import { createFileService } from "./file-service";

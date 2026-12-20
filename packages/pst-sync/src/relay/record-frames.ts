@@ -1,4 +1,4 @@
-import { type AssetReference, recordFrameHeaderSchema } from "pstdio-sync-contracts";
+import { type AssetReference, recordFrameHeaderSchema } from "pst-sync-contracts";
 
 /**
  * Encoded entries in the client's declared record format. Legacy entries hold Yjs updates;

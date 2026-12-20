@@ -1,4 +1,4 @@
-import { serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { serializeWorkbenchPageUrl } from "pst-api-contracts";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, WorkbenchCore } from "../../model";
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";

@@ -1,4 +1,4 @@
-import type { ExtensionRuntime, LoadedExtensionSource } from "pstdio-extensions";
+import type { ExtensionRuntime, LoadedExtensionSource } from "pst-extensions";
 import type { createExtensionService } from "../../services/extension-service";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import { canonicalSourcePath } from "./project-extension-runtime-sources";

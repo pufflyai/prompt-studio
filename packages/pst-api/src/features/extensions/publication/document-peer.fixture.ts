@@ -1,4 +1,4 @@
-import { liveProtocolHeader, liveProtocolVersion, type StateInfo, type StoredUpdate } from "pstdio-sync-contracts";
+import { liveProtocolHeader, liveProtocolVersion, type StateInfo, type StoredUpdate } from "pst-sync-contracts";
 
 import { createDocumentPeerLive, type PeerLiveData } from "./document-peer-live.fixture";
 

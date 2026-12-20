@@ -1,6 +1,6 @@
 import { defaultPageResourceCodec, type ResourceRef } from "@pstdio/sdk/extensions";
 import type { ReferencePick } from "@pstdio/ui";
-import { parseResourceLink } from "pstdio-api-contracts";
+import { parseResourceLink } from "pst-api-contracts";
 import type { WorkbenchCore } from "../../model";
 import { referenceOccurrences } from "./message-references";
 

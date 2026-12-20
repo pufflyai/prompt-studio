@@ -1,7 +1,7 @@
 import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { installTargetSchema } from "pstdio-api-contracts";
-import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import { installTargetSchema } from "pst-api-contracts";
+import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import { useTranslation } from "react-i18next";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { DirectReview } from "@/shared/extensions/direct-install";

@@ -1,4 +1,4 @@
-import { assertStorageLimits, fingerprint, type StorageRecord } from "pstdio-sync-contracts";
+import { assertStorageLimits, fingerprint, type StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { AssetStore, DocumentStore, StorageOwner } from "../shared";
 import { captureCheckpoint } from "./checkpoint-capture";
@@ -80,13 +80,13 @@ export const createDocumentStorage = (input: { owner: StorageOwner; store: Docum
         ),
       outcome: (id: string) =>
         store.transaction(owner, async (state) => ((await state.operation(id)) ? outcome(id) : undefined)),
-      conflicts: async () => [] as import("pstdio-sync-contracts").StorageConflict[],
+      conflicts: async () => [] as import("pst-sync-contracts").StorageConflict[],
       inspect: (_id: string) =>
-        Promise.reject<import("pstdio-sync-contracts").StorageConflictInspection>(
+        Promise.reject<import("pst-sync-contracts").StorageConflictInspection>(
           new Error("Records merge automatically; there are no conflicts to inspect"),
         ),
       resolve: (_proposal: ResolutionCommit) =>
-        Promise.reject<import("pstdio-sync-contracts").StorageSaveOutcome>(
+        Promise.reject<import("pst-sync-contracts").StorageSaveOutcome>(
           new Error("Records merge automatically; there are no conflicts to resolve"),
         ),
       commit: async (group: GroupCommit) => {

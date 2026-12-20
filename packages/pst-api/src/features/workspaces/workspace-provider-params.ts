@@ -1,5 +1,5 @@
-import type { JsonObject, ParamObjectSchema } from "pstdio-api-contracts/extension-kernel";
-import { resolveDeclaredParams } from "pstdio-extensions";
+import type { JsonObject, ParamObjectSchema } from "pst-api-contracts/extension-kernel";
+import { resolveDeclaredParams } from "pst-extensions";
 import { WorkspaceTargetUnavailableError } from "../extensions/command-environment/workspace-target";
 import type { WorkspacesRouteDeps } from "./deps";
 import { discoverWorkspaceProvider } from "./workspace-provider-discovery";

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { sealBlob, sealState, sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay, fetchSyncSpaces, retireRelayDocument } from "pstdio-sync/relay";
+import { sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
+import { createDocumentRelay, fetchSyncSpaces, retireRelayDocument } from "pst-sync/relay";
 import { startRelay } from "../service";
 import { createTransportFixture } from "./integration-fixture";
 

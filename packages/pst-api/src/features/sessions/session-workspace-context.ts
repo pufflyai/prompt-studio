@@ -1,4 +1,4 @@
-import type { HarnessWorkspaceContext, WorkspaceProviderRef } from "pstdio-api-contracts";
+import type { HarnessWorkspaceContext, WorkspaceProviderRef } from "pst-api-contracts";
 import { ProjectFolderMissingError } from "../projects/project-folder-missing";
 
 type WorkspaceRecord = {
@@ -9,6 +9,12 @@ type WorkspaceRecord = {
   display_path?: string | null;
   root_path?: string | null;
   is_default?: boolean;
+};
+
+// A session may have been queued before its workspace had a local folder.
+export const harnessCwd = (workspace: HarnessWorkspaceContext | undefined, saved?: string | null) => {
+  if (!workspace) return saved ?? undefined;
+  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
 };
 
 // A harness that needs no folder runs without one in a project whose folder is not on this device yet.

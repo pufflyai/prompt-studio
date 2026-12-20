@@ -1,4 +1,4 @@
-import type { ListNotificationsQuery, NotificationPriority, NotificationStatus } from "pstdio-api-contracts";
+import type { ListNotificationsQuery, NotificationPriority, NotificationStatus } from "pst-api-contracts";
 
 const splitCsv = <TValue extends string>(value: string | undefined) => {
   if (!value) return undefined;

@@ -1,4 +1,4 @@
-import { createDocumentRelayConnection, createLiveConnection } from "pstdio-sync/relay";
+import { createDocumentRelayConnection, createLiveConnection } from "pst-sync/relay";
 import { personalHistoryProgress } from "../personal-history/log-progress";
 import { createPersonalAnnouncements } from "./personal-announcements";
 import { personalLiveReceiver } from "./personal-context";

@@ -1,5 +1,5 @@
 import { type ChatLinkHandler, parseChatLink } from "@pstdio/ui/chat-ui";
-import { chatLinkPresentationSchema } from "pstdio-api-contracts";
+import { chatLinkPresentationSchema } from "pst-api-contracts";
 import { z } from "zod";
 import type { ChatRecord } from "./chat-renderer-contributions";
 import type { ChatSession } from "./chat-session";

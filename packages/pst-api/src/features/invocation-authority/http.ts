@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { InvocationAuthority } from "pstdio-api-contracts/extension-kernel";
+import type { InvocationAuthority } from "pst-api-contracts/extension-kernel";
 import type { AppBindings } from "../../types";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 

@@ -1,4 +1,4 @@
-export { resolveDataTableComparableValue } from "pstdio-api-contracts/collections";
+export { resolveDataTableComparableValue } from "pst-api-contracts/collections";
 
 import type { DataTableDiffValue } from "./types";
 

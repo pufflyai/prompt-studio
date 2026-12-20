@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { packageMetadata } from "./package";
 import {
   chooseCompatibleRelease,
   createRegistryClient,
@@ -25,6 +26,19 @@ test("selects the newest supported release and skips withdrawn releases", () => 
   expect(chooseCompatibleRelease(releases, "0.2.0")?.version).toBe("0.45.1");
   expect(chooseCompatibleRelease(releases, "0.1.0")).toBeNull();
 });
+test("hosts below a short manifest’s declared range keep the previous compatible extension", () => {
+  const manifest = packageMetadata({
+    publisher: "pstdio",
+    name: "notes",
+    version: "2.0.0",
+    main: "extension.ts",
+    engines: { pst: "^0.6.8" },
+  });
+  const releases = [release("1.0.0", "^0.6.0"), release(manifest.version, manifest.enginesPstdio)];
+  expect(chooseCompatibleRelease(releases, "0.6.7")?.version).toBe("1.0.0");
+  expect(chooseCompatibleRelease(releases, "0.6.8")?.version).toBe("2.0.0");
+});
+
 test("records a registry identity without losing its base path", () => {
   const source = { registry: "https://base.example/psx", id: "pstdio.notes", version: "0.45.2" };
   expect(parseRegistrySourceRef(registrySourceRef(source))).toEqual(source);

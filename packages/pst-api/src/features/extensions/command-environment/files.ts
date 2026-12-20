@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type CommandRunnerEnvironment, createReadBoundary } from "pstdio-extensions";
+import { type CommandRunnerEnvironment, createReadBoundary } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createFilesApi = (

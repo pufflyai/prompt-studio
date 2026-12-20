@@ -264,8 +264,8 @@ transfer, not a wire-peer substitute. It needs about 30 GiB of free disk. When r
 ```sh
 (
   set -eu
-  docker build -f infra/relay/Dockerfile --target runtime -t pstdio-relay:acceptance .
-  bun packages/e2e/src/perf/relay-reference-workload/workload.diagnostic.ts "$EVIDENCE/relay-reference" pstdio-relay:acceptance
+  docker build -f infra/relay/Dockerfile --target runtime -t pst-relay:acceptance .
+  bun packages/e2e/src/perf/relay-reference-workload/workload.diagnostic.ts "$EVIDENCE/relay-reference" pst-relay:acceptance
 )
 ```
 

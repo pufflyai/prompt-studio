@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { projectRecoveryPointSchema, restoreProjectResultSchema, restoreProjectSchema } from "pstdio-api-contracts";
-import { RecoveryPointError } from "pstdio-db";
+import { projectRecoveryPointSchema, restoreProjectResultSchema, restoreProjectSchema } from "pst-api-contracts";
+import { RecoveryPointError } from "pst-db";
 import type { AppRouteHandler } from "../../../types";
 import { createRecordAssets } from "../../extensions/command-environment/record-assets";
 import type { ProjectsRouteDeps } from "../deps";

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { resourceOpeningsRequestSchema, resourceOpeningsResponseSchema } from "pstdio-api-contracts";
+import { resourceOpeningsRequestSchema, resourceOpeningsResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { resolveDesktopDestination } from "../../extensions/command-environment/desktop";
 import { ResourceProjectMismatchError } from "../../extensions/command-environment/resource-link-policy";

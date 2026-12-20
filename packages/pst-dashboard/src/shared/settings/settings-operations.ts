@@ -1,5 +1,5 @@
 import type { Settings, UpdateSettingsInput } from "@pstdio/sdk/api";
-import { type FeatureFlags, updateSettingsInputSchema } from "pstdio-api-contracts";
+import { type FeatureFlags, updateSettingsInputSchema } from "pst-api-contracts";
 import {
   classifyApiWrite,
   type OperationSourceCommand,

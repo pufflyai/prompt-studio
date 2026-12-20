@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { InstallExtensionResponse, UpgradeProjectExtensionResponse } from "pstdio-api-contracts";
-import { packExtensionSource, unpackExtension } from "pstdio-extensions/distribution";
+import type { InstallExtensionResponse, UpgradeProjectExtensionResponse } from "pst-api-contracts";
+import { packExtensionSource, unpackExtension } from "pst-extensions/distribution";
 import { folderProjectInput } from "../src/helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "../src/packaged/packaged-serve-helpers";
 import { startRegistryWireFixture } from "../src/packaged/registry-wire.fixture";
@@ -34,7 +34,7 @@ if (!Number.isInteger(samples) || samples < 1 || samples > 30) throw new Error("
 const archives = resolve(argument("publication-dir") ?? "psx-publication");
 const sourceArchive = join(archives, "package.tgz");
 const runtimeArchive = join(archives, "runtime.tgz");
-const { readExtensionPackage } = await import("pstdio-extensions/distribution");
+const { readExtensionPackage } = await import("pst-extensions/distribution");
 const { manifest } = await readExtensionPackage(await Bun.file(sourceArchive).bytes());
 const descriptor = await Bun.file(join(archives, "runtime.json")).json();
 const planner = { id: manifest.id, version: manifest.version, sha256: descriptor.sourceSha256 };

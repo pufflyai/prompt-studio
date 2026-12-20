@@ -7,7 +7,7 @@ import {
   readAcceptedRevision,
   withBackgroundPreparation,
   withRequestedPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";

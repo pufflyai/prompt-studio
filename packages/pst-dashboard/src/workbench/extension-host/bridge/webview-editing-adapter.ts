@@ -1,5 +1,5 @@
-import type { WebviewEditingSessionParams } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewEditingSessionParams } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { isWorkbenchRetiring, registerWorkbenchRequiredWork } from "../../model/workbench-required-work";

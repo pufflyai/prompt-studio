@@ -6,7 +6,7 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   projects,
-} from "pstdio-db";
+} from "pst-db";
 import { pruneProjectExtensionInstances } from "./extension-prune";
 
 let close: (() => Promise<void>) | undefined;

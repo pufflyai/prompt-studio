@@ -1,4 +1,4 @@
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 
 export interface ArtifactsBridgeDocumentAssets {
   moduleUrl: string;

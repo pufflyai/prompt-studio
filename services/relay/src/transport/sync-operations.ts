@@ -9,7 +9,7 @@ import {
   syncBlobReferencesFeature,
   syncProtocolVersion,
   updateEnvelopeSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { z } from "zod";
 import { projectKey, rejection, type SyncCaller } from "../storage/accounts";
 import type { RelayOwners } from "./owners";

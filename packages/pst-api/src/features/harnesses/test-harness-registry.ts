@@ -1,12 +1,12 @@
-import type { AgentAvailabilityType } from "pstdio-api-contracts";
-import { reconcileMessageHistory } from "pstdio-api-contracts";
-import type { HarnessProvider } from "pstdio-api-contracts/extension-kernel";
+import type { AgentAvailabilityType } from "pst-api-contracts";
+import { reconcileMessageHistory } from "pst-api-contracts";
+import type { HarnessProvider } from "pst-api-contracts/extension-kernel";
 import {
   createHarnessRegistry,
   createHarnessSessionResources,
   type HarnessSessionResources,
-} from "pstdio-api-runtime-host";
-import type { RuntimeHarnessRecord } from "pstdio-extensions";
+} from "pst-api-runtime-host";
+import type { RuntimeHarnessRecord } from "pst-extensions";
 import { createProcessApi } from "../extensions/extension-process-api";
 import type { HarnessRegistryService } from "./harness-registry-service";
 

@@ -1,4 +1,4 @@
-import { deviceCommandInputLimit } from "pstdio-sync-contracts";
+import { deviceCommandInputLimit } from "pst-sync-contracts";
 
 /** A target issues one-use challenges. A captured command cannot run twice or survive target restart. */
 export const createDeviceCommandAuthorization = () => {

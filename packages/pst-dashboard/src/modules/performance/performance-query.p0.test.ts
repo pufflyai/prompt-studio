@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, type GuestHost, type PerformanceSnapshot } from "@pstdio/sdk/extensions";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import {
   createExtensionWebviewHostCapabilities,
   createWebviewServiceQueryAdapter,

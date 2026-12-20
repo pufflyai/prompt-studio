@@ -1,4 +1,4 @@
-import type { HarnessAuthentication } from "pstdio-api-contracts";
+import type { HarnessAuthentication } from "pst-api-contracts";
 
 export const accountMenuActions = (authentication?: HarnessAuthentication | null): ("login" | "logout")[] => {
   if (!authentication) return [];

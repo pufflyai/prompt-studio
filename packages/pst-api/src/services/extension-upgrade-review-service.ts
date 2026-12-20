@@ -4,7 +4,7 @@ import { assertExtensionUpgradeWorkingTree } from "../features/extensions/extens
 import {
   type InstallExtensionSourceInput,
   type InstalledExtensionSource,
-  resolvePstdioHome,
+  resolvePstHome,
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
 import {
@@ -72,7 +72,7 @@ export const createExtensionUpgradeReviewService = (input: {
     resolvePublishedInput,
     extensionUpgradeDestination,
   } = input;
-  const reviewHome = () => deps.home ?? resolvePstdioHome({ env: process.env });
+  const reviewHome = () => deps.home ?? resolvePstHome({ env: process.env });
   const getReviewSource = async (projectId: string, existing: ExistingInstance): Promise<ExtensionReviewSource> => {
     const local = await separateLocalProvider(projectId, existing);
     if (local)

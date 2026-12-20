@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { releaseBundleHost } from "pstdio-extensions/distribution";
+import { releaseBundleHost } from "pst-extensions/distribution";
 
 export const extensionRuntimeHost = (target: string) => {
   const runtimePrefix = releaseBundleHost().split(":").slice(0, 4).join(":");

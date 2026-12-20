@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { isLocaleQueryText, recordQueryTextOrders } from "pstdio-sync/records";
-import type { Json, StorageRecordIndex } from "pstdio-sync-contracts";
+import { isLocaleQueryText, recordQueryTextOrders } from "pst-sync/records";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { projectionBytesTag, projectionStringTag } from "./record-projection-codec";
 import { type QuerySqlOwner, recordFieldSql, sortFieldSql, sortValueSql, sqlLiteral } from "./record-query-sql";

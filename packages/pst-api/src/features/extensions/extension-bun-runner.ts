@@ -4,7 +4,7 @@ export type ManagedBunCommand = {
   file: string;
 };
 
-export { isPackagedRuntime } from "pstdio-paths";
+export { isPackagedRuntime } from "pst-paths";
 
 export const resolveManagedBunCommand = (input: {
   args: string[];

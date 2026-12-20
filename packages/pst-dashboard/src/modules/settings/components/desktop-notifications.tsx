@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import type { NotificationAccess, NotificationSettings } from "pstdio-api-contracts";
+import type { NotificationAccess, NotificationSettings } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 
 interface Props extends NotificationAccess {

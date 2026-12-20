@@ -1,6 +1,6 @@
 import { and, asc, gt } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedRecord } from "pst-sync/records";
 import { records as canonical } from "../../db/schemas.pg";
 import { canonicalRecordPredicate } from "./ordered-record-row";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

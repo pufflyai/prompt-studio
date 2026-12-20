@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb, createProjectsDBService, createWorkspacesDBService } from "pstdio-db";
+import { createDb, createProjectsDBService, createWorkspacesDBService } from "pst-db";
 import { updateCreateProjection } from "./workspace-provider-operation-projection";
 
 test.each([

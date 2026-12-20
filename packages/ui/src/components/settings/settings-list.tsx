@@ -111,10 +111,12 @@ export interface SettingsGroupProps {
   description?: ReactNode;
   /** The heading element; use `h3` when the group sits under another heading of the same level. */
   headingAs?: "h2" | "h3" | "h4";
+  /** Actions for the whole group, shown at the end of its heading. */
+  actions?: ReactNode;
   children: ReactNode;
 }
 
-export const SettingsGroup = ({ title, description, headingAs = "h2", children }: SettingsGroupProps) => {
+export const SettingsGroup = ({ title, description, headingAs = "h2", actions, children }: SettingsGroupProps) => {
   const id = useId();
   return (
     // The group is the container its rows measure. A container has no intrinsic width, so it takes the full width
@@ -128,17 +130,22 @@ export const SettingsGroup = ({ title, description, headingAs = "h2", children }
       data-settings-group=""
       css={{ containerType: "inline-size", containerName: "settings" }}
     >
-      {title && (
-        <Stack gap="2xs" pb="md">
-          <Text as={headingAs} id={id} textStyle="label/M/medium">
-            {title}
-          </Text>
-          {description ? (
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
-              {description}
-            </Text>
-          ) : null}
-        </Stack>
+      {(title || actions) && (
+        <Flex gap="sm" pb="md" align="center" justify="space-between">
+          <Stack gap="2xs" minW="0">
+            {title ? (
+              <Text as={headingAs} id={id} textStyle="label/M/medium">
+                {title}
+              </Text>
+            ) : null}
+            {description ? (
+              <Text color="fg.muted" textStyle="paragraph/S/regular">
+                {description}
+              </Text>
+            ) : null}
+          </Stack>
+          {actions ? <Box flexShrink={0}>{actions}</Box> : null}
+        </Flex>
       )}
       {children}
     </Stack>

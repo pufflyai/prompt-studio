@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createClient } from "@pstdio/sdk/client";
-import { git } from "pstdio-wt";
+import { git } from "pst-wt";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { AppBindings } from "../../types";
 import {

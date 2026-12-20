@@ -1,4 +1,4 @@
-import type { LiveConnection, SubscribeDocument } from "pstdio-sync/relay";
+import type { LiveConnection, SubscribeDocument } from "pst-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createLogProgress } from "../personal-history/log-progress";
 import { createPersonalContext, createPersonalReaders } from "./personal-context";

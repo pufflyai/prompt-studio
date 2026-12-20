@@ -1,4 +1,4 @@
-import { desktopLabel, desktopLabelDigest, desktopLabelStorage } from "pstdio-api-contracts";
+import { desktopLabel, desktopLabelDigest, desktopLabelStorage } from "pst-api-contracts";
 
 interface LabelStorage {
   getItem(key: string): string | null;

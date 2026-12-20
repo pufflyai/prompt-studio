@@ -4,7 +4,7 @@ import type {
   QuestionResponse,
   SessionAttachmentRef,
   SessionMessageSender,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { logStartupFailure } from "./session-startup-failure";
 import type { ActiveSession } from "./session-store";
@@ -39,8 +39,6 @@ export type DispatchContext = StartExistingInput & {
 };
 
 const hasAttachmentRefs = (refs: SessionAttachmentRef[] | null | undefined) => (refs?.length ?? 0) > 0;
-
-const projectIdForAgentEnv = (session: ExistingSession) => session.project_id ?? undefined;
 
 let schedulingLock = Promise.resolve();
 
@@ -244,49 +242,27 @@ export const prepareExistingDispatch = async (deps: SessionsRouteDeps, input: Di
       });
     };
 
-    if (!switchingAgent && session.agent_session_id) {
-      await launch(
-        resumeAgentSession(
-          {
-            sessionId: session.id,
-            projectId: projectIdForAgentEnv(session),
-            agentSessionId: session.agent_session_id,
-            agentId,
-            prompt,
-            sender: input.sender,
-            attachments: input.attachments,
-            model,
-            params,
-            cwd,
-            questionResponse: input.questionResponse,
-            submittedQueuePosition,
-            signal: input.signal,
-          },
-          deps,
-        ),
-      );
-      emitDispatchHook();
-      return;
-    }
-
-    await launch(
-      spawnAgentSession(
-        {
-          sessionId: session.id,
-          projectId: projectIdForAgentEnv(session),
-          agentId,
-          prompt,
-          sender: input.sender,
-          attachments: input.attachments,
-          model,
-          params,
-          cwd,
-          submittedQueuePosition,
-          signal: input.signal,
-        },
-        deps,
-      ),
-    );
+    const request = {
+      sessionId: session.id,
+      projectId: session.project_id ?? undefined,
+      agentId,
+      prompt,
+      sender: input.sender,
+      attachments: input.attachments,
+      model,
+      params,
+      cwd,
+      submittedQueuePosition,
+      signal: input.signal,
+    };
+    const starting =
+      !switchingAgent && session.agent_session_id
+        ? resumeAgentSession(
+            { ...request, agentSessionId: session.agent_session_id, questionResponse: input.questionResponse },
+            deps,
+          )
+        : spawnAgentSession(request, deps);
+    await launch(starting);
     emitDispatchHook();
   };
 };

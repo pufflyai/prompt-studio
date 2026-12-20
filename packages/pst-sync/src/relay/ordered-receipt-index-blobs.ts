@@ -1,4 +1,4 @@
-import { blobReferenceFanout, type Json, jsonSchema, syncIdSchema } from "pstdio-sync-contracts";
+import { blobReferenceFanout, type Json, jsonSchema, syncIdSchema } from "pst-sync-contracts";
 import { openBlob, type SyncSpace, sealBlob } from "../encryption";
 
 export interface OrderedIndexReference {

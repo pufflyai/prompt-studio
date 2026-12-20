@@ -1,4 +1,4 @@
-import { accountScopedPath, type TeamAccount, teamAccountSchema } from "pstdio-sync-contracts";
+import { accountScopedPath, type TeamAccount, teamAccountSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { RelayWorkbench } from "../relay/runtime";
 import { ManagerRequestDenied, managerRequest } from "./manager-client";

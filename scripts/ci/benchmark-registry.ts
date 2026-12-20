@@ -5,4 +5,4 @@ const manifestPath = new URL("../../packages/benchmarks/package.json", import.me
 const benchmarkManifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 export const { suites } = (await import(
   new URL(benchmarkManifest.exports["."], manifestPath).href
-)) as typeof import("pstdio-benchmarks");
+)) as typeof import("pst-benchmarks");

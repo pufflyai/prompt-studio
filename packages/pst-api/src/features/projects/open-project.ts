@@ -1,9 +1,10 @@
-import { initialWorkspaceSchema } from "pstdio-api-contracts";
+import { initialWorkspaceSchema } from "pst-api-contracts";
 import { rootProviderId } from "../workspaces/workspace-provider-service";
 import { preparingChosenProjectFolder } from "./chosen-project-folder";
 import type { ProjectsRouteDeps } from "./deps";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
 import { initializeProjectWorkspace, projectWorkspaceNeedsSetup, withFolderCreation } from "./project-folder";
+import { pendingFolderSetup } from "./project-folder-setup";
 
 const open = (deps: ProjectsRouteDeps, projectId: string) =>
   withFolderCreation(`project-folder:${projectId}`, async () => {
@@ -31,6 +32,8 @@ const open = (deps: ProjectsRouteDeps, projectId: string) =>
         return requireReady(workspace);
       });
     }
+    const setup = pendingFolderSetup(deps.workspaceService, workspace.id);
+    if (setup) return requireReady(await setup);
     if (projectWorkspaceNeedsSetup(workspace)) {
       const sync = await deps.accountService.projectSyncStatus(projectId);
       workspace = await initializeProjectWorkspace(

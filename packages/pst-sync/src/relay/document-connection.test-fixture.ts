@@ -1,4 +1,4 @@
-import { type LiveServerMessage, liveClientMessageSchema, liveProtocolVersion } from "pstdio-sync-contracts";
+import { type LiveServerMessage, liveClientMessageSchema, liveProtocolVersion } from "pst-sync-contracts";
 import { createLiveConnection } from "./live";
 
 export const documentConnectionFixture = (

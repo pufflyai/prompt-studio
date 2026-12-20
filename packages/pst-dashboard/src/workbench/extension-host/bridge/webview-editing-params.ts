@@ -1,5 +1,5 @@
-import { serializableJsonObjectSchema as jsonObjectSchema } from "pstdio-api-contracts";
-import type { RendererEventReference } from "pstdio-api-contracts/extension-kernel";
+import { serializableJsonObjectSchema as jsonObjectSchema } from "pst-api-contracts";
+import type { RendererEventReference } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 
 const id = z.string().min(1);

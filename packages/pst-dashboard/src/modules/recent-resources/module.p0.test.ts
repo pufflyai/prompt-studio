@@ -341,9 +341,8 @@ test("syncing unrelated archived sessions leaves recent resources alone", async 
 
 test("recent opens precede live activity results and searches keep provider relevance", async () => {
   const { w } = harness();
-  const recent = { ...resource("session", "older"), shorthand: "quick-lime" };
+  const recent = resource("session", "older");
   await w.navigation.openTarget({ ...open("session", "older"), resource: recent });
-  await w.navigation.openTarget(open("session", "legacy"));
   await w.navigation.openTarget({
     ...open("session", "archived"),
     resource: { ...resource("session", "archived"), shorthand: "warm-lime", metadata: { archived: true } },
@@ -364,7 +363,7 @@ test("recent opens precede live activity results and searches keep provider rele
     (await w.commandPaletteResources.queryProviders({ query, limit: 20 }))[0]!.results;
   const items = await list("");
   expect(items).toHaveLength(20);
-  expect(items[0]?.label).toBe("quick-lime · older");
+  expect(items[0]?.label).toBe("older");
   expect((await list("0"))[0]?.label).toBe("0");
   w.resources.removed(recent);
   expect((await list(""))[0]?.label).toBe("0");
@@ -384,5 +383,24 @@ test("recent workspaces rank their own rows without promoting file search target
   });
   const [files] = await w.commandPaletteResources.queryProviders({ query: "", limit: 20 });
   expect(files?.results.map((row) => row.id)).toEqual(["one", "two"]);
+  await w.dispose();
+});
+
+test("recent session picker drops a legacy nickname even when the host echoes the saved reference", async () => {
+  const saved = { ...resource("session", "older"), extensionId: "pstdio", shorthand: "warm-lime", label: "Draft" };
+  const { w } = harness(
+    new Map([["workbench.recentResources:one", { items: [{ resource: saved, target: open("session", "older") }] }]]),
+  );
+  w.commandPaletteResources.registerProvider({
+    id: "sessions",
+    resourceKind: "session",
+    title: "Sessions",
+    query: async () => [
+      { id: "new", label: "New", resource: { ...resource("session", "new"), extensionId: "pstdio" }, activate() {} },
+    ],
+  });
+  const [group] = await w.commandPaletteResources.queryProviders({ query: "", limit: 20 });
+  expect(group?.results.map(({ label }) => label)).toEqual(["Draft", "New"]);
+  expect(group?.results[0]?.resource?.shorthand).toBeUndefined();
   await w.dispose();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
 import { createWorkbench } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";

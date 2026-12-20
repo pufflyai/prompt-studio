@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { serviceUrl } from "pstdio-sync/relay";
-import { type AccountSignInError, type AccountSignInProvider, accountSignInErrorSchema } from "pstdio-sync-contracts";
+import { serviceUrl } from "pst-sync/relay";
+import { type AccountSignInError, type AccountSignInProvider, accountSignInErrorSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { managerRequest } from "./manager-client";
 

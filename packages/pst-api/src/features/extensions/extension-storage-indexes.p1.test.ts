@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pstdio-db";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pst-db";
+import { normalizeExtensionSources } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { installExtensionStorageIndexes } from "./extension-storage-indexes";
 

@@ -1,8 +1,8 @@
-import type { DocumentState, StorageOwner } from "pstdio-sync";
-import { NativeSourceRecoveryError, NativeSourceRetiredError } from "pstdio-sync";
-import { jsonPointer, openOrderedText, parseJsonPointer, prepareOrderedOperation } from "pstdio-sync/records";
-import { readTextDocumentSeed } from "pstdio-sync/text";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import type { DocumentState, StorageOwner } from "pst-sync";
+import { NativeSourceRecoveryError, NativeSourceRetiredError } from "pst-sync";
+import { jsonPointer, openOrderedText, parseJsonPointer, prepareOrderedOperation } from "pst-sync/records";
+import { readTextDocumentSeed } from "pst-sync/text";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

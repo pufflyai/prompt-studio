@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";

@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { loadQueryIndexDependencies } from "pstdio-sync/records";
-import type { StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import { loadQueryIndexDependencies } from "pst-sync/records";
+import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { queryExpressionSql } from "./query-expression-sql";
 import { expressionArray, expressionComparable } from "./query-expression-values";
 import { predicateSql, recordEqualitySql, recordFieldSql, recordScopeSql } from "./record-query-sql";

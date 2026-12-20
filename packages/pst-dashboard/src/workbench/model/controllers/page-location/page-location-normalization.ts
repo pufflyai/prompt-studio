@@ -8,8 +8,8 @@ import type {
   ResourceRef,
 } from "@pstdio/sdk/extensions";
 import { isFileSourcePosition } from "@pstdio/sdk/extensions";
-import { normalizePageParams, pageResourceStorageKey } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { normalizePageParams, pageResourceStorageKey } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { preserveResourceReopenAuthority } from "../../registries/resources/resource-reopen";
 import { resolvePageGroupDefault } from "./page-group-default";

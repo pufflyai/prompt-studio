@@ -2,7 +2,7 @@ import { Button, HStack, Progress, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, ItemSection } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CloudDownload, CloudUpload, RefreshCw, WifiOff } from "lucide-react";
-import type { ProjectSyncFile, ProjectSyncSource } from "pstdio-api-contracts";
+import type { ProjectSyncFile, ProjectSyncSource } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 

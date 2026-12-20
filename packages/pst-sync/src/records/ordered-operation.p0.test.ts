@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import {
   applyOrderedOperation,
   type OrderedOperation,

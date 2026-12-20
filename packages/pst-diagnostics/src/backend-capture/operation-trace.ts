@@ -1,5 +1,5 @@
 import { channel } from "node:diagnostics_channel";
-import type { BackendOperationEvent, BackendOperationTrace } from "pstdio-api-contracts/extension-kernel";
+import type { BackendOperationEvent, BackendOperationTrace } from "pst-api-contracts/extension-kernel";
 import { runtimeOperationChannel } from "../runtime-operation";
 
 const MAX_EVENTS = 1000;

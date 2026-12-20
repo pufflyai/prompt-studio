@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ControlValue } from "@pstdio/sdk/extensions";
-import { controlParamSchema } from "pstdio-api-contracts";
+import { controlParamSchema } from "pst-api-contracts";
 import type { CommandParamFieldProps } from "../../shell/command-palette/command-param-field";
 import { HarnessControl } from "./harness-control";
 

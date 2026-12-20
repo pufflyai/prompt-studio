@@ -1,5 +1,5 @@
 import type { PGlite, Transaction } from "@electric-sql/pglite";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { artifactProjectionRefusals } from "../artifact-projection-admission";
 import { createDb } from "../open-database";
 import { unadmittedStorageOwnerFailures } from "../storage-admission";

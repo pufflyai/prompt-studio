@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { join } from "node:path";
-import { runScenario, scenarioById } from "pstdio-benchmarks/writer";
+import { runScenario, scenarioById } from "pst-benchmarks/writer";
 import { sampleDesktopMemory } from "../desktop-memory-samples";
 import { desktopWorkload } from "./desktop-lifecycle";
 

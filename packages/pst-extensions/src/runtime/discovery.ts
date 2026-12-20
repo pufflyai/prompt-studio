@@ -1,10 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstHome } from "pst-paths";
 
-export const pstdioHomeRoot = () => resolvePstdioHome();
+export const pstHomeRoot = () => resolvePstHome();
 
-export const pstdioExtensionsRoot = () => join(pstdioHomeRoot(), "extensions");
+export const pstExtensionsRoot = () => join(pstHomeRoot(), "extensions");
 
 /**
  * Walks each subdirectory of `extensionsDir`. The manifest reader validates
@@ -19,4 +19,4 @@ export const discoverExtensionPackages = (extensionsDir: string) => {
     .sort();
 };
 
-export const discoverExtensionPackagesInUserRoot = () => discoverExtensionPackages(pstdioExtensionsRoot());
+export const discoverExtensionPackagesInUserRoot = () => discoverExtensionPackages(pstExtensionsRoot());

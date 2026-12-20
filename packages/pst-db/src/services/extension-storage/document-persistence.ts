@@ -1,4 +1,4 @@
-import { type DocumentState, documentHistory, type StorageOwner } from "pstdio-sync";
+import { type DocumentState, documentHistory, type StorageOwner } from "pst-sync";
 import type * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import type { documents } from "../../db/schemas/documents";
