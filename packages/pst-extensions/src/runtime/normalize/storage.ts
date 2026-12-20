@@ -58,11 +58,22 @@ const fieldList = (input: unknown) => {
 };
 const recordUpgrade = (input: unknown) => {
   if (input === undefined) return undefined;
-  const raw = object(input, ["prefix", "kv"]);
+  const raw = object(input, ["prefix", "kv", "collection"]);
+  if (raw.collection !== undefined) {
+    if (
+      typeof raw.collection !== "string" ||
+      !raw.collection ||
+      raw.collection.includes("\0") ||
+      raw.kv !== undefined ||
+      raw.prefix !== undefined
+    )
+      throw new Error("An upgrade collection must be a single nonempty name");
+    return { collection: raw.collection } satisfies RecordKindDeclaration["upgrade"];
+  }
   if (raw.kv === true && raw.prefix === undefined) return { kv: true } satisfies RecordKindDeclaration["upgrade"];
   if (typeof raw.prefix === "string" && raw.kv === undefined)
     return { prefix: raw.prefix } satisfies RecordKindDeclaration["upgrade"];
-  throw new Error("Record upgrade requires either prefix or kv:true");
+  throw new Error("Record upgrade requires prefix, collection or kv:true");
 };
 const recordKind = (input: unknown) => {
   const value = object(input, ["indexes", "text", "refs", "upgrade"]);
@@ -97,6 +108,12 @@ const kinds = (input: unknown) => {
       return [name, recordKind(value)];
     }),
   );
+  const sources = new Set<string>();
+  for (const { upgrade } of Object.values(declarations)) {
+    if (!upgrade?.collection) continue;
+    if (sources.has(upgrade.collection)) throw new Error("A collection must have only one upgrade target");
+    sources.add(upgrade.collection);
+  }
   return declarations;
 };
 

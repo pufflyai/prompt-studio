@@ -203,12 +203,14 @@ test("the staged owner schema uses declared KV and prefix kinds in order, even a
     await fixture(home, false);
     const db = await createDb({ path: join(home, "pstdio.db") });
     const setting = JSON.stringify(["project", "p", "kv", "key"]);
+    const original = projectCollectionItemId("p", "examples:notes", "4");
     try {
       await db.pglite.query(
         `UPDATE records SET record_id=CASE record_id
        WHEN '["project","p","collection","note","2"]' THEN 'ticket:urgent:42'
-       WHEN '["project","p","collection","note","3"]' THEN $1 ELSE record_id END`,
-        [setting],
+       WHEN '["project","p","collection","note","3"]' THEN $1
+       WHEN '["project","p","collection","note","4"]' THEN $2 ELSE record_id END`,
+        [setting, original],
       );
     } finally {
       await db.close();
@@ -221,7 +223,13 @@ test("the staged owner schema uses declared KV and prefix kinds in order, even a
       stageSqliteRecords(
         {
           ...input,
-          declarations: [{ projectId: "p", extensionId: owner, kinds }],
+          declarations: [
+            {
+              projectId: "p",
+              extensionId: owner,
+              kinds: { ...kinds, oldNotes: { upgrade: { collection: "examples:notes" } } },
+            },
+          ],
         },
         ({ copied }) => {
           if (stop && copied === 1001) throw new Error("interrupted");
@@ -244,6 +252,7 @@ test("the staged owner schema uses declared KV and prefix kinds in order, even a
     const store = openStore({ path, schema: {} });
     try {
       expect(store.get(`${owner}:${setting}`)?.kind).toBe(`${owner}/config`);
+      expect(store.get(`${owner}:${original}`)?.kind).toBe(`${owner}/oldNotes`);
       expect(store.get(address)?.kind).toBe(`${owner}/note`);
     } finally {
       store.close();

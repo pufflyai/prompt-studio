@@ -32,6 +32,7 @@ test("storage declarations reject duplicate logs, invalid retention and implicit
 test("the Records API admits only owner-relative kind declarations", () => {
   const declaration = {
     kinds: {
+      notes: { upgrade: { collection: "examples:notes" } },
       card: {
         indexes: [{ equality: ["status"], orderBy: ["position"] }],
         text: ["/description"],
@@ -48,6 +49,14 @@ test("the Records API admits only owner-relative kind declarations", () => {
     { kinds: { card: { indexes: [{ equality: ["status"], orderBy: ["status"] }] } } },
     { kinds: { card: { text: ["description"] } } },
     { kinds: { card: { upgrade: { prefix: "card:", kv: true } } } },
+    { kinds: { card: { upgrade: { collection: "" } } } },
+    { kinds: { card: { upgrade: { collection: "examples:notes", prefix: "card:" } } } },
+    {
+      kinds: {
+        card: { upgrade: { collection: "examples:notes" } },
+        note: { upgrade: { collection: "examples:notes" } },
+      },
+    },
   ])
     expect(() => normalizeStorageDeclaration(invalid)).toThrow();
   expect(() => normalizeStorageDeclaration(declaration, legacyExtensionApi)).toThrow();
