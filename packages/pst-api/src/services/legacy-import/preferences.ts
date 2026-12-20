@@ -237,7 +237,7 @@ const rememberGroups = (target: Target, groups: Group[], histories: HistoryPlan[
   return { spaces, privateFile: state.privateFile };
 };
 
-const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, enabled: boolean) => {
+const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, target: Target, enabled: boolean) => {
   const skillCounts = new Map<string, number>();
   if (!enabled) return { boards: [], skillCounts };
   const boards = await legacy.boards();
@@ -247,6 +247,13 @@ const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, enab
   for (const { projectId } of [...legacy.owners, ...boards, ...skills, ...(await legacy.numberProjects())]) {
     if (!team.has(projectId)) groups.push({ projectId, sync: "team", count: 0 });
     team.add(projectId);
+  }
+  // An empty project still needs its own space after the source registry is retired.
+  const active = target.sqlite.query<{ id: string }, []>(
+    "SELECT id FROM projects WHERE deleted_at IS NULL ORDER BY id",
+  );
+  for (const { id } of active.iterate()) {
+    if (!team.has(id)) groups.push({ projectId: id, sync: "team", count: 0 });
   }
   return { boards, skillCounts };
 };
@@ -273,14 +280,14 @@ const stageSpaces = async (
   const privateHistory = { items: 0, pending: 0 };
   const records = { live: 0, tombstones: 0, pending: 0 };
   let preferenceWrites = 0;
-  const verification = verifyRelay ? relayVerification() : undefined;
+  const verification = verifyRelay && recordInput ? relayVerification(recordInput.projects) : undefined;
   const result = await stageSqliteCore(
     input,
     undefined,
     async (target, source, legacy) => {
       if (verification) await legacy.checkRelayCoverage();
       const groups = await source.groups();
-      const { boards, skillCounts } = await includeProjects(groups, legacy, !!recordInput);
+      const { boards, skillCounts } = await includeProjects(groups, legacy, target, !!recordInput);
       const histories = recordInput
         ? await privatePlans(
             legacy,

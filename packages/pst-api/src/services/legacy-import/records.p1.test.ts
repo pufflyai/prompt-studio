@@ -312,3 +312,53 @@ test("a verified staged project resumes only under the same manager account and 
     await rm(home, { recursive: true, force: true });
   }
 }, 60000);
+
+test("only previously joined projects enter cutover when a home also has offline and empty projects", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-mixed-"));
+  try {
+    await fixture(home, true);
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(`
+        INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES
+          ('offline','Offline','OFF',now(),now()), ('empty','Empty','E',now(),now());
+        INSERT INTO project_extensions(project_id,extension_ref,enabled,created_at,updated_at) VALUES ('offline','ref',true,now(),now());
+        INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('offline','example.notes',false,0);
+        INSERT INTO records(owner_id,record_id,deleted,value,record_lifetime,revision,meta)
+        SELECT o.id,'["project","offline","collection","note","2"]',false,jsonb_build_object('z',2,'a',true),
+           'initial','revision','{"order":[[["value"],["z","a"]]],"stamps":[],"body":{"keys":["value"],"extra":{},"nativeLifetimes":{}}}'
+        FROM owners o WHERE o.project_id='offline' AND o.extension_id='example.notes';
+      `);
+    } finally {
+      await db.close();
+    }
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
+    await prepareSqliteRelayCutover(input);
+    expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
+    for (const id of ["p", "offline", "empty"]) {
+      const path = join(home, "upgrade/staged/records", id, "project.db");
+      expect(await Bun.file(path).exists()).toBe(true);
+      const store = openStore({ path, schema: {} });
+      try {
+        expect(store.meta().legacy?.state).toBe(id === "p" ? "converted" : undefined);
+        if (id === "p") continue;
+        expect(store.meta().legacy?.owners).toBeUndefined();
+        expect(store.pending()).toEqual([]);
+        if (id === "offline")
+          expect(store.get('example.notes:["project","offline","collection","note","2"]')?.val).toEqual({
+            z: 2,
+            a: true,
+          });
+      } finally {
+        store.close();
+      }
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
