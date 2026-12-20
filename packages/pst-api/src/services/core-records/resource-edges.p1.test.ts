@@ -188,3 +188,26 @@ test("project anchors stay private and preserve both directions and roles across
     await f.close();
   }
 });
+
+test("review queries and stale removals cannot cross review IDs or affect project links", async () => {
+  const f = await setup();
+  try {
+    f.local.sessions.create({ project_id: projectId, id: session.id, title: "private" });
+    const review = { type: "extension-upgrade-review", extensionId: "pstdio", projectId, id: "first" };
+    const other = { ...review, id: "second" };
+    const project = { ...review, type: "project", id: projectId };
+    for (const host of [review, other, project]) await f.core.resourceEdges.add(host, [session]);
+    await f.restart();
+    const links = f.core.resourceEdges;
+    const current = await links.find(review, [session]);
+    expect(current).toEqual([{ source: review, target: { ...session, role: "context" } }]);
+    expect(await links.removeValidated(other, [session], current)).toBeNull();
+    expect(await links.removeValidated(review, [session], current)).toEqual(current);
+    expect((await links.list({ resource: review, direction: "both" })).items).toEqual([]);
+    expect(
+      (await links.list({ resource: session, direction: "incoming" })).items.map((edge) => edge.source.id).sort(),
+    ).toEqual([projectId, other.id].sort());
+  } finally {
+    await f.close();
+  }
+});

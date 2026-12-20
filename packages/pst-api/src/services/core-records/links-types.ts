@@ -17,9 +17,15 @@ export interface CoreResourceLinks extends LocalResourceLinks {
   /** Callback must remain synchronous: final app SQL runs in the indexed check's JS turn. */
   runWithFileReferences<T>(projectId: string, fileId: string, run: (used: boolean) => T): Promise<T>;
 }
-export const isProjectResource = (resource: ResourceRef) =>
-  resource.extensionId === "pstdio" && resource.type === "project";
-export const isHistoryAnchor = (resource: ResourceRef) => isLocalResource(resource) || isProjectResource(resource);
+export const isPrivateHostAnchor = (resource: ResourceRef) =>
+  resource.extensionId === "pstdio" && (resource.type === "project" || resource.type === "extension-upgrade-review");
+export const validHostAnchor = (resource: ResourceRef, projectId: string) =>
+  isPrivateHostAnchor(resource) &&
+  !!resource.id &&
+  !resource.device &&
+  (resource.projectId === undefined || resource.projectId === projectId) &&
+  (resource.type !== "project" || resource.id === projectId);
+export const isHistoryAnchor = (resource: ResourceRef) => isLocalResource(resource) || isPrivateHostAnchor(resource);
 export const isLocalResource = (resource: ResourceRef): resource is ResourceRef & { type: LocalKind } =>
   (!resource.extensionId || resource.extensionId === "pstdio") &&
   (resource.type === "session" || resource.type === "workspace");

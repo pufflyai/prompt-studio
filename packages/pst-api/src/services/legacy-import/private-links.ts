@@ -2,7 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { resourceAnchorSchema } from "pst-api-contracts";
 import type { Json, JsonObject, Store } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
+import { hostReference } from "../core-records/history/relations-host";
 import { historyTarget } from "../core-records/history/relations-state";
+import { validHostAnchor } from "../core-records/links-types";
 import { coreItemReference } from "../records/references";
 import type { HistoryPlan, HistoryRow } from "./private-history";
 
@@ -43,38 +45,51 @@ export const privateLinks = async (store: Store, plan: HistoryPlan) => {
     if (matches.length !== 1 || !matches[0]?.device) throw unresolved();
     return matches[0];
   };
+  const verifyInverse = (
+    target: ReturnType<typeof parse>[number],
+    peer: ReturnType<typeof resolve>,
+    row: HistoryRow,
+    published: boolean,
+  ) => {
+    // The inverse projection contains only four fields. Accept it only
+    // when the original direction is independently proven in this snapshot.
+    const reverse = { type: target.type, id: target.id, extensionId: "pstdio", projectId };
+    if (
+      !isDeepStrictEqual(target, reverse) ||
+      !parse(JSON.parse(peer.anchors)).some(
+        (a) => a.role && `${a.type}s` === row.kind && a.id === row.id && resolve(a, published).device === row.deviceId,
+      )
+    )
+      throw unresolved();
+  };
+  const addDirect = (
+    links: JsonObject,
+    target: ReturnType<typeof parse>[number],
+    peer?: ReturnType<typeof resolve>,
+  ) => {
+    const reference = peer
+      ? coreItemReference("core", `history-${target.type}`, historyItemId(target.type, peer.device, target.id))
+      : hostReference(target);
+    const key = `${target.role}:${reference.target}`;
+    const value = {
+      ...reference.details,
+      target: JSON.parse(JSON.stringify(peer ? target : { ...target, projectId })),
+      ...(peer && { targetDeviceId: peer.device }),
+      fromItem: true,
+    };
+    if (links[key] || !historyTarget(projectId, key, value)) throw unresolved();
+    links[key] = value;
+  };
   return (row: HistoryRow, raw: Json | undefined, published: boolean) => {
     const links: JsonObject = {};
     for (const target of parse(raw ?? [])) {
-      const peer = resolve(target, published);
+      const peer = validHostAnchor(target, projectId) ? undefined : resolve(target, published);
       if (!target.role) {
-        // The inverse projection contains only four fields. Accept it only
-        // when the original direction is independently proven in this snapshot.
-        const reverse = { type: target.type, id: target.id, extensionId: "pstdio", projectId };
-        if (
-          !isDeepStrictEqual(target, reverse) ||
-          !parse(JSON.parse(peer.anchors)).some(
-            (a) =>
-              a.role && `${a.type}s` === row.kind && a.id === row.id && resolve(a, published).device === row.deviceId,
-          )
-        )
-          throw unresolved();
+        if (!peer) throw unresolved();
+        verifyInverse(target, peer, row, published);
         continue;
       }
-      const reference = coreItemReference(
-        "core",
-        `history-${target.type}`,
-        historyItemId(target.type, peer.device, target.id),
-      );
-      const key = `${target.role}:${reference.target}`;
-      const value = {
-        ...reference.details,
-        target: JSON.parse(JSON.stringify(target)),
-        targetDeviceId: peer.device,
-        fromItem: true,
-      };
-      if (links[key] || !historyTarget(projectId, key, value)) throw unresolved();
-      links[key] = value;
+      addDirect(links, target, peer);
     }
     return Object.keys(links).length ? { links } : {};
   };

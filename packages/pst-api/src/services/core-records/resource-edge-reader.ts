@@ -10,7 +10,8 @@ import type { LocalResource } from "./links-types";
 export const resourceAddress = (handle: SpaceHandle, ref: LocalResource) => {
   if (ref.extensionId === "core") throw new Error("Internal records are not public resources");
   if (ref.extensionId !== "pstdio") return linkedAddress(handle.store, ref);
-  if (!["workspace", "session", "file", "project"].includes(ref.type)) throw new Error("Unknown host resource");
+  if (!["workspace", "session", "file", "project", "extension-upgrade-review"].includes(ref.type))
+    throw new Error("Unknown host resource");
   return `${ref.type}:${ref.id}`;
 };
 export const resourceKey = (ref: ResourceRef) => JSON.stringify([ref.extensionId, ref.type, ref.id]);

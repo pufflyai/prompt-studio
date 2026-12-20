@@ -2,10 +2,11 @@ import { resourceAnchorSchema } from "pst-api-contracts";
 import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { JsonObject, RecordState } from "pstdio-records";
 import { recordId } from "../../records/identity";
-import { coreReferenceTarget } from "../../records/references";
+import { coreReferenceTarget, localReferenceTarget } from "../../records/references";
 import { linkObject } from "../links-state";
+import { validHostAnchor } from "../links-types";
 import { historyItemId } from "./identity";
-import { projectReference } from "./relations-project";
+import { hostReference } from "./relations-host";
 import type { HistoryLinkSource } from "./relations-types";
 
 export const historyAddress = (source: HistoryLinkSource) =>
@@ -59,15 +60,14 @@ export const historyTarget = (projectId: string, key: string, value: unknown) =>
   const marker = coreReferenceTarget(entry, address, "core");
   const deviceId = entry?.targetDeviceId;
   if (
-    target.type === "project" &&
-    target.extensionId === "pstdio" &&
-    target.id === projectId &&
+    validHostAnchor(target, projectId) &&
     target.projectId === projectId &&
     !target.device &&
     deviceId === undefined &&
-    address === projectReference.target &&
-    marker?.kind === "project" &&
-    marker.ownerId === "core"
+    address === hostReference(target).target &&
+    (target.type === "project"
+      ? marker?.kind === "project" && marker.ownerId === "core"
+      : localReferenceTarget(entry, address, "core")?.type === target.type)
   )
     return { ...target, projectId, role: key.slice(0, separator) as ResourceAnchor["role"] };
   if (

@@ -29,7 +29,7 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
   const removal = createHistoryRemoval(input, ownership, incoming);
   const handoff = createHistoryHandoff(input, ownership);
   const repair = createHistoryRepair(input, ownership, removal);
-  function* projectRoles(binding: HistoryLinkBinding, keys: string[], incomingOnly: boolean) {
+  function* hostRoles(binding: HistoryLinkBinding, keys: string[], incomingOnly: boolean) {
     if (binding.source.deviceId !== input.deviceId) return;
     const links = historyLinksIn(binding.row!.val);
     for (const key of keys) {
@@ -58,13 +58,13 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
   return {
     links,
     upsertDeviceAnchors: writes.upsert,
-    fromProject: writes.fromProject,
-    async *projectAnchors(projectId: string, incomingOnly: boolean) {
-      const reader = await incoming.forProject(projectId);
+    fromHost: writes.fromHost,
+    async *hostAnchors(resource: LocalResource, incomingOnly: boolean) {
+      const reader = await incoming.forHost(resource.projectId, resource);
       let after: string | undefined;
       do {
         const page = await reader.page({ limit: 100, after });
-        for (const row of page.rows) yield* projectRoles(row.binding, row.keys, incomingOnly);
+        for (const row of page.rows) yield* hostRoles(row.binding, row.keys, incomingOnly);
         after = page.next ?? undefined;
       } while (after);
     },

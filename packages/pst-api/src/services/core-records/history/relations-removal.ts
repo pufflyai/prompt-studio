@@ -2,6 +2,7 @@ import type { HistorySourceOwner } from "pst-db/sqlite";
 import { authorChanges } from "../../records/author";
 import { linkFlags } from "../links-state";
 import type { LocalLinkChange, LocalResource } from "../links-types";
+import { isPrivateHostAnchor } from "../links-types";
 import { historyItemId } from "./identity";
 import type { HistoryIncoming } from "./relations-incoming";
 import type { HistoryLinkOwnership } from "./relations-owner";
@@ -70,9 +71,9 @@ export const createHistoryRemoval = (
       const target = historyTarget(resource.projectId, key, value);
       if (!target) continue;
       if (linkFlags(value).fromItem) changes.push({ source: resource, target });
-      if (target.type === "project" && linkFlags(value).fromTarget) {
-        const { role, ...project } = target;
-        changes.push({ source: project, target: { ...resource, role } });
+      if (isPrivateHostAnchor(target) && linkFlags(value).fromTarget) {
+        const { role, ...endpoint } = target;
+        changes.push({ source: endpoint, target: { ...resource, role } });
       }
     }
   };

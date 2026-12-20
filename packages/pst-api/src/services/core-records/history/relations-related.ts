@@ -1,7 +1,7 @@
 import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../../records/identity";
 import { linkFlags, linkObject } from "../links-state";
-import { isProjectResource, type LocalKind } from "../links-types";
+import { isPrivateHostAnchor, type LocalKind, validHostAnchor } from "../links-types";
 import type { HistoryIncoming } from "./relations-incoming";
 import { historyAddress, historyLinksIn, historyTarget } from "./relations-state";
 import type { HistoryLinkSource, HistoryRelationInput } from "./relations-types";
@@ -45,11 +45,11 @@ export const createRelatedHistory = (input: HistoryRelationInput, incoming: Hist
       if (binding.source.deviceId === input.deviceId) rows.set(historyAddress(binding.source), binding.source.entityId);
     return { rows, scanned: page.scanned, more: page.next !== null };
   };
-  const projectIds = async (kind: LocalKind, projectId: string, anchor: ResourceRef, options: RelatedOptions) => {
-    if (anchor.id !== projectId || anchor.device) return { ids: [], next: null };
-    const scope = await incoming.forProject(projectId);
+  const hostIds = async (kind: LocalKind, projectId: string, anchor: ResourceRef, options: RelatedOptions) => {
+    if (!validHostAnchor(anchor, projectId)) return { ids: [], next: null };
+    const scope = await incoming.forHost(projectId, anchor);
     const direction = options.direction ?? "outgoing";
-    const key = requestHash([projectId, kind, "project", direction, scope.key]);
+    const key = requestHash([projectId, kind, anchor.type, anchor.id, direction, scope.key]);
     const page = await scope.page({ kind, limit: options.limit, after: decode(key, options.after) });
     options.signal?.throwIfAborted();
     const ids = page.rows.flatMap(({ binding, keys }) => {
@@ -68,7 +68,7 @@ export const createRelatedHistory = (input: HistoryRelationInput, incoming: Hist
     if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 200)
       throw new Error("History reference page accepts 1 to 200 rows");
     options.signal?.throwIfAborted();
-    if (isProjectResource(anchor)) return projectIds(kind, projectId, anchor, options);
+    if (isPrivateHostAnchor(anchor)) return hostIds(kind, projectId, anchor, options);
     const target: HistoryLinkSource = {
       projectId,
       kind: anchor.type as LocalKind,

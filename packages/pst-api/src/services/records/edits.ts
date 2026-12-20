@@ -13,7 +13,7 @@ const linkKey = (key: string, owner: string, encode: boolean, value?: Json) => {
   const index = key.indexOf(":");
   if (index < 1) return key;
   const id = key.slice(index + 1);
-  if (localReferenceTarget(value, id) || coreReferenceTarget(value, id, owner)) return key;
+  if (localReferenceTarget(value, id, owner) || coreReferenceTarget(value, id, owner)) return key;
   return `${key.slice(0, index)}:${encode ? recordId(owner, id) : localId(owner, id)}`;
 };
 // Foreign item addresses are host-authored. Preserve an already indexed link
@@ -85,7 +85,7 @@ const rewritePointer = (
     const key = path[root.length]!;
     const old = valueAt(before?.val ?? {}, joinPath(...root, key));
     const target = key.slice(key.indexOf(":") + 1);
-    const entry = localReferenceTarget(value, target) || coreReferenceTarget(value, target, owner) ? value : old;
+    const entry = localReferenceTarget(value, target, owner) || coreReferenceTarget(value, target, owner) ? value : old;
     path[root.length] = linkKey(key, owner, true, entry);
   }
   return joinPath(...path);

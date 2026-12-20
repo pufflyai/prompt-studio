@@ -2,6 +2,7 @@ import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { HistorySourceOwner } from "pst-db/sqlite";
 import type { Json } from "pstdio-records";
 import { anchorKey, linkFlags, linkObject } from "../links-state";
+import { isPrivateHostAnchor } from "../links-types";
 import { historyBindingDevice } from "./relations-device";
 import type { HistoryIncoming } from "./relations-incoming";
 import type { HistoryLinkOwnership } from "./relations-owner";
@@ -33,7 +34,7 @@ const requestedDirection = (
   value: Json,
   options: { incomingOnly?: boolean; includeIncoming?: boolean },
 ) => {
-  if (target.type !== "project") return !options.incomingOnly;
+  if (!isPrivateHostAnchor(target)) return !options.incomingOnly;
   const flags = linkFlags(value);
   return (
     (!options.incomingOnly && flags.fromItem) || ((options.incomingOnly || options.includeIncoming) && flags.fromTarget)
@@ -92,7 +93,7 @@ export const createHistoryLinkReads = (
       const target = historyTarget(source.projectId, key, value);
       if (!target) continue;
       if (!requestedDirection(target, value, options)) continue;
-      if (target.type === "project") {
+      if (isPrivateHostAnchor(target)) {
         anchors.set(anchorKey(target), target);
         continue;
       }

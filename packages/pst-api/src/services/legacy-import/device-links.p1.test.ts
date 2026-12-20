@@ -12,6 +12,7 @@ test("local session links stay off the project stream and move to the first auth
   const home = await mkdtemp(join(tmpdir(), "ps-device-links-"));
   try {
     const db = await createDb({ path: join(home, "pstdio.db") });
+    const review = { type: "extension-upgrade-review", id: "review", projectId: "p", extensionId: "pstdio" };
     const project = { projectId: "p", extensionId: "pstdio", type: "project", id: "p" };
     const source = { projectId: "p", extensionId: "pstdio", id: "s", type: "session", label: "Session" };
     const workspace = {
@@ -28,7 +29,7 @@ test("local session links stay off the project stream and move to the first auth
  INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ('s','Session','p',now(),now())`);
       const links = createResourceLinksDBService(db.db);
       await links.add(source, [{ ...workspace, role: "source" }]);
-      await links.add(workspace, [project]);
+      await links.add(workspace, [project, review]);
       await links.add(project, [workspace]);
     } finally {
       await db.close();
@@ -66,6 +67,10 @@ test("local session links stay off the project stream and move to the first auth
       await app.core.history.reconcile("p");
       expect(local.history.owner("session", "s")).toEqual({ projectId: "p", owner });
       expect(await device.get(id)).toBeUndefined();
+      expect((await app.core.links.relatedLocalIds("workspace", "p", review, { limit: 1 })).ids).toEqual(["w"]);
+      expect(
+        (await app.core.links.relatedLocalIds("workspace", "p", { ...review, id: "other" }, { limit: 1 })).ids,
+      ).toEqual([]);
       for (const direction of ["incoming", "outgoing"] as const) {
         expect((await app.core.links.relatedLocalIds("workspace", "p", project, { limit: 1, direction })).ids).toEqual([
           "w",

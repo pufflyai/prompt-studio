@@ -10,7 +10,16 @@ type Open = (options?: Omit<TestAppOptions, "databasePath" | "storageRoot">) => 
 // Keep each SQLite case in a real disposable home so it exercises the same
 // startup guard, migrations and writer lock as the packaged app.
 export const testWithApp = (name: string, run: (open: Open) => Promise<void>) => {
-  test(name, () => run(createTestApp));
+  // These are steady-state endpoint cases. Let initialization finish even
+  // when a short request would otherwise close the runtime during startup.
+  const ready =
+    (open: Open): Open =>
+    async (options) => {
+      const app = await open(options);
+      await app.extensionsReady;
+      return app;
+    };
+  test(name, () => run(ready(createTestApp)));
   test(`SQLite – ${name}`, async () => {
     const home = mkdtempSync(join(tmpdir(), "pst-test-sqlite-"));
     const previous = process.env.PSTDIO_HOME;
@@ -18,13 +27,15 @@ export const testWithApp = (name: string, run: (open: Open) => Promise<void>) =>
     try {
       process.env.PSTDIO_HOME = home;
       process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
-      await run((options) =>
-        openTestApp({
-          connectionSecretStore: createMemoryConnectionSecretStore(),
-          ...options,
-          databasePath: join(home, "pstdio.db"),
-          storageRoot: join(home, "storage"),
-        }),
+      await run(
+        ready((options) =>
+          openTestApp({
+            connectionSecretStore: createMemoryConnectionSecretStore(),
+            ...options,
+            databasePath: join(home, "pstdio.db"),
+            storageRoot: join(home, "storage"),
+          }),
+        ),
       );
     } finally {
       if (previous === undefined) delete process.env.PSTDIO_HOME;

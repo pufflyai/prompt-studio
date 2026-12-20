@@ -1,16 +1,17 @@
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { HistorySourceOwner } from "pst-db/sqlite";
 import { ownerKey } from "../../records/identity";
 import type { SpaceHandle } from "../../records/service";
 import type { RecordsOwner } from "../../records/types";
 import type { LocalKind } from "../links-types";
+import { hostReference } from "./relations-host";
 import type { HistoryLinkOwnership } from "./relations-owner";
-import { projectReference } from "./relations-project";
 import { historyAddress, historyLinksIn, historyRoles, historySourceIn, historyTarget } from "./relations-state";
 import type { HistoryLinkBinding, HistoryLinkSource, HistoryRelationInput } from "./relations-types";
 
 export const createHistoryIncoming = (input: HistoryRelationInput, ownership: HistoryLinkOwnership) => {
-  type Target = HistoryLinkSource | { projectId: string };
-  const targetAddress = (target: Target) => ("kind" in target ? historyAddress(target) : projectReference.target);
+  type Target = HistoryLinkSource | { projectId: string; address: string };
+  const targetAddress = (target: Target) => ("kind" in target ? historyAddress(target) : target.address);
   const namespaces = async (target: Target, exact?: HistorySourceOwner) => {
     const scope = await ownership.namespaces(target, exact);
     const handles: { owner: RecordsOwner; handle: SpaceHandle }[] = [];
@@ -145,15 +146,15 @@ export const createHistoryIncoming = (input: HistoryRelationInput, ownership: Hi
       page: (options: Omit<PageOptions, "target" | "exactOwner">) => page({ ...options, target }, scope),
     };
   };
-  const forProject = async (projectId: string) => {
-    const target = { projectId };
+  const forHost = async (projectId: string, anchor: ResourceRef) => {
+    const target = { projectId, address: hostReference(anchor).target };
     const scope = await namespaces(target);
     return {
       key: scope.key,
       page: (options: Pick<PageOptions, "limit" | "after" | "kind">) => page({ ...options, target }, scope),
     };
   };
-  return { forTarget, forProject };
+  return { forTarget, forHost };
 };
 
 export type HistoryIncoming = ReturnType<typeof createHistoryIncoming>;

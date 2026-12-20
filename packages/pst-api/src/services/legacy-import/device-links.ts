@@ -13,10 +13,10 @@ import {
   storageLimits,
 } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
-import { projectEndpoint, projectReference } from "../core-records/history/relations-project";
+import { hostEndpoint, hostReference } from "../core-records/history/relations-host";
 import { historyAddress, historyDescriptor, historyTarget } from "../core-records/history/relations-state";
 import type { HistoryLinkSource } from "../core-records/history/relations-types";
-import { isLocalResource, isProjectResource } from "../core-records/links-types";
+import { isLocalResource, isPrivateHostAnchor, validHostAnchor } from "../core-records/links-types";
 import { requestHash } from "../records/identity";
 import { coreItemReference } from "../records/references";
 import { segment, spaceFile } from "../records/space-file";
@@ -38,12 +38,12 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
   const previous = db.query<{ detail: string }, [string, string]>(
     "SELECT detail FROM temp.import_device_links WHERE id=? AND key=?",
   );
-  const addProject = (from: ResourceAnchor, to: ResourceAnchor, details: unknown) => {
-    const reverse = isProjectResource(from);
-    const project = reverse ? from : to;
+  const addHost = (from: ResourceAnchor, to: ResourceAnchor, details: unknown) => {
+    const reverse = isPrivateHostAnchor(from);
+    const host = reverse ? from : to;
     const local = reverse ? to : from;
     if (
-      project.id !== projectId ||
+      !validHostAnchor(host, projectId) ||
       !isLocalResource(local) ||
       from.device ||
       to.device ||
@@ -52,15 +52,16 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
     )
       throw new Error("Unresolved legacy project link");
     const id = historyAddress({ kind: local.type, deviceId, entityId: local.id, projectId });
-    const key = `${to.role}:${projectReference.target}`;
+    const reference = hostReference(host);
+    const key = `${to.role}:${reference.target}`;
     const direction = reverse ? "fromTarget" : "fromItem";
     const prior = previous.get(id, key);
     const old = prior && JSON.parse(prior.detail);
     if (old?.[direction]) throw new Error("Duplicate legacy project link");
     const value = {
       ...old,
-      ...projectReference.details,
-      target: projectEndpoint(projectId),
+      ...reference.details,
+      target: hostEndpoint(projectId, host),
       [direction]: true,
       legacy: { ...old?.legacy, [direction]: details },
     };
@@ -78,7 +79,7 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
     }
   };
   const add = (from: ResourceAnchor, to: ResourceAnchor, details: unknown) => {
-    if (isProjectResource(from) || isProjectResource(to)) return addProject(from, to, details);
+    if (isPrivateHostAnchor(from) || isPrivateHostAnchor(to)) return addHost(from, to, details);
     if (
       (from.type !== "session" && from.type !== "workspace") ||
       (to.type !== "session" && to.type !== "workspace") ||

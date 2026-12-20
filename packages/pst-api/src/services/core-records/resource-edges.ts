@@ -2,7 +2,13 @@ import type { RelatedResourceQuery, ResourceRole } from "pst-api-contracts/exten
 import { requestHash } from "../records/identity";
 import type { SpaceHandle } from "../records/service";
 import type { createHistoryRelations } from "./history/relations";
-import { type CoreResourceLinks, isLocalResource, isProjectResource, type LocalResource } from "./links-types";
+import {
+  type CoreResourceLinks,
+  isLocalResource,
+  isPrivateHostAnchor,
+  type LocalResource,
+  validHostAnchor,
+} from "./links-types";
 import type { createProjectLinkAdmission } from "./project-link-admission";
 import { type ResourceEdge, resourceKey, sharedEdges } from "./resource-edge-reader";
 import { createEdgeWrites } from "./resource-edge-writes";
@@ -66,17 +72,17 @@ const visitHistory = async (
   direction: Query["direction"] = "outgoing",
   accept: (edge: ResourceEdge) => void,
 ) => {
-  const project = isProjectResource(resource);
+  const host = isPrivateHostAnchor(resource);
   if (
-    project
-      ? resource.id !== resource.projectId || !!resource.device
+    host
+      ? !validHostAnchor(resource, resource.projectId)
       : !isLocalResource(resource) || (resource.device && resource.device.id !== input.deviceId)
   )
     return;
   for (const incoming of [false, true]) {
     if (direction !== "both" && incoming !== (direction === "incoming")) continue;
-    const anchors = project
-      ? input.history.projectAnchors(resource.projectId, incoming)
+    const anchors = host
+      ? input.history.hostAnchors(resource, incoming)
       : await input.history.readDeviceAnchors(resource, incoming);
     for await (const anchor of anchors) {
       const { role = "context", ...ref } = anchor;

@@ -7,9 +7,10 @@ import { itemLinks, linkFlags, linkObject, linkPointer } from "./links-state";
 import {
   isHistoryAnchor,
   isLocalResource,
-  isProjectResource,
+  isPrivateHostAnchor,
   type LocalLinkChange,
   type LocalResource,
+  validHostAnchor,
 } from "./links-types";
 import { logicalEdges, type ResourceEdge, resourceAddress, resourceKey, roles } from "./resource-edge-reader";
 import type { EdgeInput } from "./resource-edges";
@@ -102,7 +103,7 @@ const deviceKey = (target: ResourceAnchor, deviceId: string) =>
   JSON.stringify([resourceKey(target), target.device?.id ?? deviceId]);
 const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target[]) => {
   for (const endpoint of [source, ...targets]) {
-    if (isProjectResource(endpoint) && (endpoint.id !== source.projectId || endpoint.device))
+    if (isPrivateHostAnchor(endpoint) && !validHostAnchor(endpoint, source.projectId))
       throw new Error("Invalid history project anchor");
   }
   const device = isLocalResource(source);
@@ -116,7 +117,7 @@ const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target
     ).values(),
   ];
   const privateTarget = (target: Target) =>
-    device ? isHistoryAnchor(target) : isProjectResource(source) && isLocalResource(target);
+    device ? isHistoryAnchor(target) : isPrivateHostAnchor(source) && isLocalResource(target);
   const local = selected.filter(privateTarget);
   const shared = selected.filter((target) => !privateTarget(target));
   const handle = await input.open(source.projectId);
@@ -128,11 +129,11 @@ const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target
       source,
       target: { ...anchor, extensionId: "pstdio", projectId: source.projectId, role: anchor.role ?? "context" },
     }));
-  if (isProjectResource(source)) {
+  if (isPrivateHostAnchor(source)) {
     for (const target of local) {
       input.history.requireDeviceSource(target);
       for (const anchor of await input.history.readDeviceAnchors(target, true)) {
-        if (isProjectResource(anchor))
+        if (resourceKey(anchor) === resourceKey(source))
           privateEdges.push({ source, target: { ...publicEndpoint(target), role: anchor.role ?? "context" } });
       }
     }
@@ -154,10 +155,10 @@ export const createEdgeWrites = (input: EdgeInput) => {
   };
   const applyPrivate = async (source: LocalResource, pending: Target[], operation: "add" | "remove") => {
     const added: LocalLinkChange[] = [];
-    if (isProjectResource(source)) {
+    if (isPrivateHostAnchor(source)) {
       for (const target of pending) {
         added.push(
-          ...(await input.history.fromProject(
+          ...(await input.history.fromHost(
             publicEndpoint(target),
             { ...source, role: target.role },
             operation === "remove" ? "remove" : "upsert",
