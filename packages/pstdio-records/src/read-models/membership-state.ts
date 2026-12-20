@@ -1,6 +1,6 @@
 import type { Store } from "../store/store";
 import { modelMemberIndex, modelMemberOrders, modelMemberTable } from "./membership-layout";
-import { modelEqualityFields, modelOrderColumns, modelValueSql } from "./sql";
+import { modelOrderColumns, modelSeekFields, modelValueSql } from "./sql";
 import type { ModelStatements } from "./statements";
 import type { CompiledModel, ModelPlan } from "./types";
 
@@ -45,7 +45,7 @@ export class MembershipState {
       tie TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(field,token,item,attempt)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS rm_member_attempt_${model.id} ON ${table}(attempt,field,token,item);`);
-    const prefix = modelEqualityFields(plan.where).map((field) => modelValueSql("h", field));
+    const prefix = modelSeekFields(plan.where).map((field) => modelValueSql("h", field));
     for (const order of modelMemberOrders(plan)) {
       const columns = [
         ...new Set([
