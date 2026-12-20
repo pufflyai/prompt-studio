@@ -1,11 +1,12 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putStatus, putTag } from "../data/collections";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { countStorageWrites } from "../data/storage-writes.fixture";
 import { putTicket } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
+import { seedPlan } from "../milestones/plan.fixture";
 import { commandParamsFor, makeCommandContext } from "./command-context.fixture";
 import { queryTicketRenderer, queryTickets, queryTicketsCommand } from "./query-tickets";
 
@@ -23,7 +24,7 @@ const makeTicket = (overrides: Partial<Ticket>): Ticket => ({
 });
 
 test("pages and counts ordinary direct children under the current board filters", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const high = { "default-priority": "default-priority-high" };
   const low = { "default-priority": "default-priority-low" };
@@ -89,7 +90,7 @@ test("pages and counts ordinary direct children under the current board filters"
 
 describe("queryTicketsCommand", () => {
   test("reading the board writes nothing once Planner storage is up to date", async () => {
-    const { storage, counter } = countStorageWrites(createMemoryStorage());
+    const { storage, counter } = countStorageWrites(plannerStorage());
     await putTicket(storage, makeTicket({ title: "Active" }));
     const ctx = makeCommandContext({ storage, params: { filter: { conjunction: "and", rules: [] } } });
     await queryTicketsCommand.run(ctx, commandParamsFor(ctx));
@@ -102,7 +103,7 @@ describe("queryTicketsCommand", () => {
   });
 
   test("the board opens an existing ticket in Side while the command keeps its canonical page target", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({}));
     const ctx = makeCommandContext({ storage, params: {} });
 
@@ -114,11 +115,11 @@ describe("queryTicketsCommand", () => {
   });
 
   test("reads current filter options without fetching tickets or linked resources", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({}));
     const ctx = makeCommandContext({ storage, params: {} });
     const initial = await queryTickets(ctx, {});
-    await storage.set("timeline.plan", {
+    await seedPlan(storage, {
       deadlines: [
         { id: "later", date: "2026-12-01" },
         { id: "earlier", date: "2026-11-20" },
@@ -132,20 +133,22 @@ describe("queryTicketsCommand", () => {
     expect(full.rows).toHaveLength(1);
     expect(full.attributes).not.toEqual(initial.attributes);
     const query = spyOn(storage.records, "query");
-    const reads = spyOn(storage.records, "readMany");
+    const reads = spyOn(storage.records, "getMany");
     const identities = spyOn(ctx.resources, "identityMany");
     const fields = await queryTicketRenderer(ctx, { fieldsOnly: true });
     expect(fields.attributes).toEqual(full.attributes);
     expect(fields.rows).toEqual([]);
     expect(fields.page).toMatchObject({ total: 0, filteredTotal: 0, cursor: null });
     expect(fields.page?.revision).toBeString();
-    expect(query.mock.calls.filter(([request]) => request.index === "ticket-records")).toHaveLength(0);
+    expect(
+      query.mock.calls.filter(([request]) => request.kind === "ticket" || request.kind === "tickets"),
+    ).toHaveLength(0);
     expect(reads).not.toHaveBeenCalled();
     expect(identities).not.toHaveBeenCalled();
   });
 
   test("passes archived filter values to the tickets query", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     await putTicket(storage, makeTicket({ archived: false, title: "Active" }));
     await putTicket(storage, makeTicket({ id: "ticket-2", shorthand: "T-2", archived: true, title: "Archived" }));
@@ -166,7 +169,7 @@ describe("queryTicketsCommand", () => {
   });
 
   test("keeps a saved GitHub review link visible before the provider imports it", async () => {
-    const { storage, counter } = countStorageWrites(createMemoryStorage());
+    const { storage, counter } = countStorageWrites(plannerStorage());
     const url = "https://github.com/acme/tools/pull/12";
     await putTicket(
       storage,
@@ -215,7 +218,7 @@ describe("queryTicketsCommand", () => {
     "pstdio.pstdio-planner",
     "pstdio.planner",
   ])("projects incoming workspaces and outgoing artifacts for host owner %s", async (extensionId) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({}));
     const ctx = makeCommandContext({ storage, params: {}, overrides: { extensionId } });
     const ticket = { type: "ticket", id: "ticket-1", extensionId, projectId: ctx.projectId };

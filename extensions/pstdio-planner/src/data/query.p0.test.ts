@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "./planner-storage.fixture";
+
 import { runTicketsQuery } from "./query.fixture";
 import { seedDefaultStatuses } from "./seed";
 import { putTicket, ticketContext } from "./ticket-context.fixture";
@@ -20,7 +21,7 @@ const makeTicket = (overrides: Partial<Ticket>): Ticket => ({
 
 describe("runTicketsQuery", () => {
   test("returns ticket rows with status enum options", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const statuses = await seedDefaultStatuses(storage);
     const todo = statuses.find((status) => status.isDefault)!;
 
@@ -42,7 +43,7 @@ describe("runTicketsQuery", () => {
   });
 
   test("seeds status enum options when storage is empty", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     // No explicit seed — the board must still get status columns.
     await putTicket(storage, makeTicket({ shorthand: "T-1" }));
 
@@ -56,7 +57,7 @@ describe("runTicketsQuery", () => {
   });
 
   test("returns stored workflow behavior as board column configs", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
 
     const result = await runTicketsQuery({ ...ticketContext(storage), projectId: "proj-1" });
     expect(result.boardColumnConfigs?.done).toMatchObject({
@@ -66,7 +67,7 @@ describe("runTicketsQuery", () => {
   });
 
   test("exposes default display property attributes", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(
       storage,
       makeTicket({
@@ -115,7 +116,7 @@ describe("runTicketsQuery", () => {
 
 describe("runTicketsQuery ordering and hierarchy", () => {
   test("orders rows by sortOrder", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({ shorthand: "T-late", sortOrder: 5 }));
     await putTicket(storage, makeTicket({ shorthand: "T-early", sortOrder: 1 }));
 
@@ -125,7 +126,7 @@ describe("runTicketsQuery ordering and hierarchy", () => {
   });
 
   test("returns ancestry labels and immediate parent filter values", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const root = makeTicket({ id: "root", shorthand: "T-1", sortOrder: 0 });
     const child = makeTicket({ id: "child", shorthand: "T-2", parentId: root.id, sortOrder: 1 });
     const grandchild = makeTicket({ id: "grandchild", shorthand: "T-3", parentId: child.id, sortOrder: 2 });

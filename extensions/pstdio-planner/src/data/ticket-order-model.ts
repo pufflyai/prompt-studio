@@ -164,6 +164,12 @@ export const ticketColumnModel = {
     tickets: {
       kinds: ["ticket", "tickets"],
       fields: {
+        nativeOrder: positionFields.nativeOrder,
+        importedOrder: positionFields.importedOrder,
+        rank: positionFields.rank,
+        nativePosition: positionFields.nativePosition,
+        importedPosition: positionFields.importedPosition,
+        position: positionFields.position,
         nativeId,
         importedId,
         logical,
@@ -177,6 +183,14 @@ export const ticketColumnModel = {
     },
   },
   plans: {
+    ordered: orderPlan,
+    active: { ...tail, where: active },
+    unpositioned: { ...orderPlan, where: { field: "position", op: "empty" } },
+    last: {
+      ...orderPlan,
+      where: { field: "position", op: "notEmpty" },
+      orderBy: [{ field: "position", direction: "desc" }],
+    },
     column: {
       ...columnPlan,
       parameters: { column: { type: "string" }, after: { type: "string" } },
@@ -205,7 +219,7 @@ export const ticketOrderModel = {
   plans: {
     ...ticketCommandPlans,
     ...navigationPlans,
-    ordered: orderPlan,
+
     allKeys: keyPlan,
     activeKeys: { ...keyPlan, where: { all: [active, boundary] } },
     blockerKeys: { ...keyPlan, where: { all: [{ field: "blockerCandidate", op: "eq", value: true }, boundary] } },
@@ -229,7 +243,7 @@ export const ticketOrderModel = {
       ],
     },
     attention: { ...orderPlan, where: ticketHasPendingReview, summaries: { total: {} } },
-    active: { ...tail, where: active },
+
     except: { ...tail, parameters: moving, where: { all: [active, other] } },
     previous: {
       ...tail,
@@ -286,12 +300,6 @@ export const ticketOrderModel = {
           },
         ],
       },
-    },
-    unpositioned: { ...orderPlan, where: { field: "position", op: "empty" } },
-    last: {
-      ...orderPlan,
-      where: { field: "position", op: "notEmpty" },
-      orderBy: [{ field: "position", direction: "desc" }],
     },
   },
 } as const satisfies RecordReadModelBundle;

@@ -7,6 +7,7 @@ import { listTicketReviewRequests } from "../data/review-request-storage.fixture
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
 import { makeCommandContext } from "./command-context.fixture";
+import { plannerCommands } from "./index";
 import {
   cancelReviewRequestCommand,
   listReviewRequestsCommand,
@@ -118,7 +119,7 @@ const decision = {
 describe("review requests", () => {
   test("the registered request-review command creates a decision that can be read and answered", async () => {
     const { context, inputPending } = await setup();
-    const { plannerCommands } = await import("./index");
+
     const command = plannerCommands.find(({ id }) => id === "request-review");
     expect(command).toBeDefined();
 

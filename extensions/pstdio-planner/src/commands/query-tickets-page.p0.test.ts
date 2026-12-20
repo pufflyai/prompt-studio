@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
-import { nativeTicketViewIndex } from "../data/storage-indexes";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { putTicket } from "../data/ticket-context.fixture";
 import { createDeadlineCommand } from "../milestones/deadline-commands";
 import { milestonePlacements } from "../milestones/store";
@@ -9,7 +9,7 @@ import { makeCommandContext } from "./command-context.fixture";
 import { queryTickets } from "./query-tickets";
 
 test("Board restarts an unpinned read when a ticket syncs and rejects a stale pinned revision", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const ticket = {
     id: "synced-ticket",
@@ -21,10 +21,11 @@ test("Board restarts an unpinned read when a ticket syncs and rejects a stale pi
     createdAt: "2026-01-01",
     updatedAt: "2026-01-01",
   };
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.project.bind(models);
   let syncPending = true;
-  storage.records.query = async (input) => {
-    if (syncPending && input.index === nativeTicketViewIndex && input.revision !== undefined) {
+  models.project = async (input) => {
+    if (syncPending && input.fields?.includes("title")) {
       syncPending = false;
       await putTicket(storage, ticket);
     }
@@ -36,18 +37,19 @@ test("Board restarts an unpinned read when a ticket syncs and rejects a stale pi
 
   await putTicket(storage, { ...ticket, content: "# Updated ticket" });
   await expect(queryTickets(ctx, { page: { ...page, revision: result.page.revision } })).rejects.toThrow(
-    "revision is stale",
+    "model_read_stale",
   );
 });
 
 test("Board stops when its scoped storage read is cancelled", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.project.bind(models);
   const cancelled = new DOMException("The view closed", "AbortError");
   let pageReads = 0;
-  storage.records.query = async (input) => {
-    if (input.index === nativeTicketViewIndex && input.revision !== undefined) {
+  models.project = async (input) => {
+    if (input.fields?.includes("title")) {
       pageReads++;
       throw cancelled;
     }
@@ -59,7 +61,7 @@ test("Board stops when its scoped storage read is cancelled", async () => {
 });
 
 test("Board milestone date controls select active tickets with that date", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const deadline = (await createDeadlineCommand.run(ctx, { name: "Release", date: "2030-01-02" }))!;
   for (const archived of [false, true]) {
@@ -90,10 +92,10 @@ test("Board milestone date controls select active tickets with that date", async
 });
 
 test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   let previous: string | undefined;
   for (let i = 0; i < 1003; i++) {
-    const position = storage.positions.between(previous);
+    const position = storage.records.positions.between(previous ?? null, null);
     previous = position;
     await putTicket(storage, {
       id: `ticket-${String(i).padStart(4, "0")}`,
@@ -108,35 +110,42 @@ test("Board selects late matching tickets and global counts without loading tick
     });
   }
   const ctx = makeCommandContext({ storage, params: {} });
-  const collection = storage.collection.bind(storage);
-  storage.collection = <T>(name: string) => {
-    const items = collection<T>(name);
+  const get = storage.records.get.bind(storage.records);
+  const getMany = storage.records.getMany.bind(storage.records);
+  const guard = (id: string) => {
+    if (id.includes("ticket-0") || id.includes("ticket-1")) throw new Error("Board loaded a ticket body");
+  };
+  storage.records.get = async (id, ...args) => {
+    guard(id);
+    return get(id, ...args);
+  };
+  storage.records.getMany = async (ids, ...args) => {
+    ids.forEach(guard);
+    return getMany(ids, ...args);
+  };
+  const read = storage.records.query.bind(storage.records);
+  storage.records.query = async (input, ...args) => {
     if (
-      !["tickets", "planner-review-requests", "planner-review-request-outcomes", "timeline.placements"].includes(name)
+      !input.limit ||
+      input.limit > 500 ||
+      [
+        "tickets",
+        "ticket",
+        "planner-review-requests",
+        "planner-review-request-outcomes",
+        "timeline.placements",
+      ].includes(input.kind)
     )
-      return items;
-    return {
-      ...items,
-      list: async () => {
-        throw new Error(`Unbounded ${name}`);
-      },
-      ...(name === "tickets"
-        ? {
-            get: async () => {
-              throw new Error("Board loaded a ticket body");
-            },
-          }
-        : {}),
-    };
+      throw new Error("Unbounded read or ticket body query");
+    return read(input, ...args);
   };
-  storage.records.list = async () => {
-    throw new Error("Unbounded records");
-  };
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const project = models.project.bind(models);
   const selectedFields: string[][] = [];
-  storage.records.query = (input) => {
-    if (input.index === nativeTicketViewIndex || input.index === "ticket-view") selectedFields.push(input.fields ?? []);
-    return query(input);
+  models.project = (input, ...args) => {
+    if (input.limit && input.limit > 500) throw new Error("Unbounded projection");
+    selectedFields.push([...(input.fields ?? [])]);
+    return project(input, ...args);
   };
   const result = await queryTickets(ctx, {
     filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "Late match" }] },
@@ -153,7 +162,7 @@ test("Board selects late matching tickets and global counts without loading tick
 }, 20_000);
 
 test("Board filter counts include unloaded tickets and count multi-select options independently", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await putTag(storage, {
     id: "labels",
@@ -208,7 +217,7 @@ test("Board filter counts include unloaded tickets and count multi-select option
 });
 
 test("Board does not resolve hidden relationship badges or query reviews for an empty page", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await putTicket(storage, {
     id: "visible",
@@ -224,10 +233,11 @@ test("Board does not resolve hidden relationship badges or query reviews for an 
   ctx.resources.queryRelated = async () => {
     throw new Error("Hidden links must not be resolved");
   };
-  const aggregate = storage.records.aggregate;
-  storage.records.aggregate = async (query) => {
-    if (query.index === "review-request-state") throw new Error("Unrequested reviews must not be counted");
-    return aggregate(query);
+  const models = storage.records.readModels;
+  const prepare = models.prepare.bind(models);
+  models.prepare = async (input, ...args) => {
+    if (input.bundle === "reviews") throw new Error("Unrequested reviews must not be counted");
+    return prepare(input, ...args);
   };
   const input = {
     page: { limit: 100, offset: 0, fields: ["id", "priority"], search: "" },
@@ -253,7 +263,7 @@ test.each([
   "created",
   "updated",
 ])("Board preserves viewer-zone ordering for historical date-only %s metadata", async (attributeId) => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   for (const [id, date] of [
     ["calendar", "2026-01-01"],
     ["instant", "2026-01-01T03:00:00.000Z"],

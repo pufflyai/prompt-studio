@@ -1,0 +1,147 @@
+import type {
+  RecordModelExpression as Expression,
+  RecordModelField,
+  RecordReadModelBundle,
+  RecordReadModelPlan,
+} from "@pstdio/sdk/extensions";
+import { field, literal, matchesGroups, op, parameter } from "./board-filter";
+import { assignment, deadlineId, placements } from "./milestone-progress";
+import { reviewLinkProjectionFields } from "./review-link-projections";
+import { ticketHasPendingReview } from "./review-query-indexes";
+import { ticketOrderModel } from "./ticket-order-model";
+import { commandFields } from "./ticket-scope";
+
+const string = (expression: Expression): RecordModelField => ({
+  type: "string",
+  role: "key",
+  derive: { kind: "expression", expression },
+});
+const flag = (expression: Expression): RecordModelField => ({
+  type: "boolean",
+  derive: { kind: "expression", expression },
+});
+const date = (field: string, part: "day" | "timestamp"): RecordModelField => ({
+  type: "number",
+  derive: { kind: "date", field, viewerParameter: "viewer", part },
+});
+const from = (name: string, key: string): Expression => ({ get: parameter(name), key: field(key) });
+const has = (name: string, key: string) => op("eq", from(name, key), literal(true));
+const active = op("not", field("isArchived"));
+const archived = field("isArchived");
+const milestone = op("if", op("and", active, op("isString", field("deadlineId"))), field("deadlineId"), literal(""));
+const needsAttention = op(
+  "and",
+  active,
+  op("not", has("done", "statusId")),
+  op(
+    "or",
+    op("eq", field("reviewRequests"), literal("requested")),
+    has("blocked", "statusId"),
+    op("nonblank", field("blockedReason")),
+    has("due", "deadlineId"),
+  ),
+);
+const tickets = ticketOrderModel.models.tickets;
+const computed = {
+  deadlineId,
+  milestone: string(milestone),
+  milestoneDate: string(op("if", archived, literal(null), from("dates", "deadlineId"))),
+  milestoneState: string(
+    op(
+      "if",
+      op("or", archived, op("missing", from("states", "deadlineId"))),
+      literal("unscheduled"),
+      from("states", "deadlineId"),
+    ),
+  ),
+  archiveState: string(op("if", archived, literal("archived"), literal("active"))),
+  reviewRequests: {
+    type: "string",
+    role: "key",
+    derive: {
+      kind: "condition",
+      cases: [
+        { when: { field: "isArchived", op: "eq", value: true }, value: "" },
+        { when: ticketHasPendingReview, value: "requested" },
+        { when: { relation: "requests", where: { field: "answered", op: "eq", value: 1 } }, value: "answered" },
+      ],
+      otherwise: "",
+    },
+  },
+  needsAttention: string(op("if", needsAttention, literal("yes"), literal("no"))),
+  createdDay: date("createdAt", "day"),
+  updatedDay: date("updatedAt", "day"),
+  milestoneDay: date("milestoneDate", "day"),
+  created: date("createdAt", "timestamp"),
+  updated: date("updatedAt", "timestamp"),
+  included: flag(matchesGroups("rules")),
+  found: flag(matchesGroups("search")),
+} as const satisfies Record<string, RecordModelField>;
+const groupFields = {
+  status: "statusId",
+  archived: "archiveState",
+  milestone: "milestone",
+  milestoneState: "milestoneState",
+  needsAttention: "needsAttention",
+  reviewRequests: "reviewRequests",
+};
+const summaries = {
+  count: {},
+  ...Object.fromEntries(Object.entries(groupFields).map(([name, value]) => [name, { groupBy: [value] }])),
+};
+export const planningFields = ["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"];
+const fields = [...commandFields, ...planningFields, ...reviewLinkProjectionFields];
+const position = { field: "position", direction: "asc" } as const;
+const filter = { field: "included", op: "eq", value: true } as const;
+const search = { field: "found", op: "eq", value: true } as const;
+const base = { model: "tickets", fields, orderBy: [position], summaries } as const;
+const plans: Record<string, RecordReadModelPlan> = {};
+for (const prefix of ["all", "filtered", "searched", "both"]) {
+  const all = [];
+  if (prefix === "filtered" || prefix === "both") all.push(filter);
+  if (prefix === "searched" || prefix === "both") all.push(search);
+  const plan = { ...base, ...(all.length ? { where: { all } } : {}) };
+  plans[prefix] = plan;
+  plans[`${prefix}-tag`] = {
+    ...base,
+    parameters: { tokens: { type: "strings" } },
+    where: { all: [...all, { field: "options", op: "overlaps", value: { parameter: "tokens" } }] },
+    summaries: { count: {} },
+  };
+  for (const sort of ["created", "updated", "milestoneDay", "title"]) {
+    for (const direction of ["asc", "desc"] as const) {
+      plans[`${prefix}-${sort}-${direction}`] = {
+        ...plan,
+        orderBy: [{ field: sort, direction, ...(sort === "title" ? { localeParameter: "locale" } : {}) }, position],
+      };
+    }
+  }
+}
+export const boardModel = {
+  id: "ticket-board",
+  version: 1,
+  inputs: {
+    ...Object.fromEntries(
+      ["viewer", "dates", "states", "done", "blocked", "due"].map((key) => [
+        key,
+        { type: "object", source: "parameter" } as const,
+      ]),
+    ),
+    locale: { type: "string", source: "parameter" },
+    rules: { type: "array", source: "parameter" },
+    search: { type: "array", source: "parameter" },
+  },
+  models: {
+    ...ticketOrderModel.models,
+    placements,
+    tickets: {
+      ...tickets,
+      fields: { ...tickets.fields, ...computed },
+      relations: {
+        ...tickets.relations,
+        assignment,
+      },
+    },
+  },
+  plans,
+} as const satisfies RecordReadModelBundle;

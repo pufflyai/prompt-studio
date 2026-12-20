@@ -1,0 +1,85 @@
+import type {
+  CollectionPage,
+  KanbanRendererQueryParams,
+  RecordModelCursor,
+  RecordModelReadAt,
+  RecordModelSummary,
+} from "@pstdio/sdk/extensions";
+import { boardModel, planningFields } from "./board-model";
+import { reviewLinkProjectionFields } from "./review-link-projections";
+import { readTicketFilterStatistics } from "./ticket-filter-statistics";
+import { commandFields } from "./ticket-scope";
+import type { BoardView, TicketQueryContext } from "./ticket-view-selection";
+
+const planName = (base: string, sorts?: KanbanRendererQueryParams["sorts"]) => {
+  const first = sorts?.[0];
+  if (!first) return base;
+  const key = first.attributeId === "milestoneDate" ? "milestoneDay" : first.attributeId;
+  const plan = `${base}-${key}-${first.direction}`;
+  if (!Object.hasOwn(boardModel.plans, plan) || sorts.length > 1) throw new Error("Unsupported Planner board order");
+  return plan;
+};
+export const readBoardPage = async (
+  ctx: TicketQueryContext,
+  view: BoardView,
+  input: Partial<KanbanRendererQueryParams>,
+  options: { showLinkedResources: boolean; includeFilterStatistics: boolean },
+) => {
+  const models = ctx.storage.records.readModels;
+  const { page, settings } = input;
+  const at = page?.revision as RecordModelReadAt | undefined;
+  const { parameters } = view;
+  const prepared = await models.prepare({ bundle: boardModel.id, parameters, at });
+  try {
+    const { binding } = prepared;
+    const before = parameters.rules.length ? "filtered" : "all";
+    let base = before;
+    if (parameters.search.length) base = before === "all" ? "searched" : "both";
+    const plan = planName(base, input.sorts);
+    const selected = await models.select({ binding, plan, at });
+    const { selection, at: revision } = selected;
+    const counts = new Map<string, Promise<RecordModelSummary>>();
+    const summarize = (summary: string) => {
+      const cached = counts.get(summary);
+      if (cached) return cached;
+      const result = models.summarize({ selection, summary });
+      counts.set(summary, result);
+      return result;
+    };
+    const countTag = async (token: string) => {
+      const tagged = await models.select({ binding, plan: `${base}-tag`, args: { tokens: [token] }, at: revision });
+      return (await models.summarize({ selection: tagged.selection, summary: "count" })).count;
+    };
+    const fields = [
+      ...commandFields,
+      ...planningFields.filter((key) => !page || page.fields.includes(key)),
+      ...(options.showLinkedResources ? reviewLinkProjectionFields : []),
+    ];
+    const window = await models.project({
+      selection,
+      fields,
+      limit: page?.limit ?? 100,
+      ...(page?.cursor ? { after: page.cursor as RecordModelCursor } : { offset: page?.offset ?? 0 }),
+    });
+    const column = settings?.columnGrouping ?? "status";
+    const summary = await summarize(column === "none" ? "count" : column);
+    let total = summary.count;
+    if (parameters.search.length) {
+      const filtered = await models.select({ binding, plan: before, at: revision });
+      total = (await models.summarize({ selection: filtered.selection, summary: "count" })).count;
+    }
+    const groups = summary.groups.map(({ values, count }) => ({ field: column, value: values[0], count }));
+    const result: CollectionPage = {
+      revision,
+      cursor: window.after ?? null,
+      total,
+      filteredTotal: summary.count,
+      groups,
+    };
+    if (options.includeFilterStatistics && summary.count)
+      result.statistics = await readTicketFilterStatistics(view, summary.count, summarize, countTag);
+    return { page: result, records: window.rows };
+  } finally {
+    await prepared.close();
+  }
+};
