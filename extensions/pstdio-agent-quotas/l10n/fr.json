@@ -15,6 +15,7 @@
   "details.left": "{{percent}} restants",
   "details.resetsIn": "Réinitialisé dans {{time}}",
   "details.noData": "Aucune donnée de quota pour cette connexion.",
+  "details.unavailable": "Relevés de quotas indisponibles.",
   "details.reading": "Lecture des quotas…",
   "details.noHarness": "Aucun harnais d'agent prenant en charge les quotas n'est activé dans ce projet.",
   "commands.quotas": "Lire tous les quotas des agents",

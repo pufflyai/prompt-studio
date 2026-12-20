@@ -11,13 +11,14 @@ interface QuotaSurfaceProps {
   dashboard: boolean;
   onDashboardChange(expanded: boolean): void;
   current?: ProviderQuotas;
+  pending?: boolean;
   error?: string;
   onDismissError(): void;
   now: number;
 }
 
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
-  const { providers, current, dashboard, onDashboardChange, error, onDismissError, now } = props;
+  const { providers, current, dashboard, onDashboardChange, pending = false, error, onDismissError, now } = props;
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [detailedProvider, setDetailedProvider] = useState<string>();
   const header = useRef<HTMLDivElement>(null);
@@ -42,7 +43,7 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
     providers && currentReport
       ? [currentReport, ...providers.filter((provider) => provider.id !== currentReport.id)]
       : providers;
-  const reading = providers === undefined && !error;
+  const reading = providers === undefined && pending;
   const toggleSection = (id: string) => {
     setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
   };
@@ -81,9 +82,11 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
                 </Button>
               </HStack>
             )}
-            {reading && (
+            {providers === undefined && !error && (
               <Text role="status" textStyle="paragraph/S/regular" color="fg.muted" pb="md">
-                {t("details.reading", "Reading quotas…")}
+                {reading
+                  ? t("details.reading", "Reading quotas…")
+                  : t("details.unavailable", "Quota readings unavailable.")}
               </Text>
             )}
             {allProviders && (
