@@ -74,16 +74,19 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await trigger.click();
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
-  await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
+  await expect(frame.getByText("At risk", { exact: true })).toHaveCount(0);
+  await expect(codex.getByText("On track for 105% usage")).toBeVisible();
+  await expect(frame.getByText(/On track for/)).toHaveCount(1);
   await expect(reading).toHaveAttribute("aria-valuetext", /105% projected use/);
   const reviewLimit = codex.getByRole("progressbar", { name: "Code review · 1-hour window" });
   await expect(reviewLimit).toHaveAttribute("aria-valuetext", /50% projected use/);
   await expect(frame.getByRole("listitem").first()).toHaveAccessibleName("Codex");
   const otherReading = claude.getByRole("progressbar");
   await expect(otherReading).toHaveAttribute("aria-valuenow", "59");
-  const expand = frame.getByRole("button", { name: "Expand dashboard" });
-  const collapse = frame.getByRole("button", { name: "Collapse dashboard" });
+  const expand = frame.getByRole("button", { name: "Show quota dashboard" });
+  const collapse = frame.getByRole("button", { name: "Show compact quotas" });
   await expect(expand).toHaveAttribute("aria-pressed", "false");
+  await expect(expand).toHaveText("");
   const section = codex.getByRole("button", { name: "Quotas for Codex" });
   await section.press("Enter");
   await expect(section).toHaveAttribute("aria-expanded", "false");
@@ -98,19 +101,27 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(codexChart).toBeVisible();
   await expect(claudeChart).toBeVisible();
   await expect.poll(width).toBeGreaterThan(compactWidth);
-  const columns = () =>
-    frame
-      .getByRole("listitem")
-      .evaluateAll(([first, second]) => first!.getBoundingClientRect().left !== second!.getBoundingClientRect().left);
-  await expect.poll(columns).toBe(true);
+  const separateRows = () =>
+    frame.getByRole("listitem").evaluateAll(([first, second]) => {
+      const a = first!.getBoundingClientRect();
+      const b = second!.getBoundingClientRect();
+      return a.left === b.left && a.bottom <= b.top;
+    });
+  await expect.poll(separateRows).toBe(true);
+  await expect(codexChart.locator("svg circle")).toHaveCount(3);
+  await expect(claudeChart.locator("svg circle")).toHaveCount(2);
+  await expect(codexChart.locator('[stroke-dasharray="5 4"]')).toHaveCount(1);
+  await expect(codexChart.getByText("105% projected use")).toBeVisible();
+  await expect(codex.getByText(/^Limit at/)).toBeVisible();
+  await expect(frame.getByText("Forecast", { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 640 });
-  await expect.poll(columns).toBe(false);
+  await expect.poll(separateRows).toBe(true);
   await expect(codexChart.getByText("18% left")).toBeVisible();
-  await expect(codexChart.getByText(/^Resets in/)).toBeVisible();
+  await expect(codex.getByText(/^Resets in/).first()).toBeVisible();
   await expect(codex.getByLabel(/quota history/)).toHaveCount(2);
   await expect(claude.getByLabel(/quota history/)).toHaveCount(1);
   const reviewChart = codex.getByLabel(/Code review · 1-hour window quota history/);
-  const title = reviewChart.getByText("Code review · 1-hour window", { exact: true });
+  const title = codex.getByText("Code review · 1-hour window", { exact: true });
   const projection = reviewChart.getByText("50% projected use", { exact: true });
   await expect(title).toBeVisible();
   await expect(projection).toBeVisible();
@@ -134,7 +145,7 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   ).toBe(0);
   await expect(collapse).toBeInViewport();
   await page.setViewportSize({ width: 1024, height: 640 });
-  await expect.poll(columns).toBe(true);
+  await expect.poll(width).toBeGreaterThan(compactWidth);
   await collapse.click();
   await expect(expand).toHaveAttribute("aria-pressed", "false");
   await expect.poll(width).toBe(compactWidth);

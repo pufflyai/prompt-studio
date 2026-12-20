@@ -1,8 +1,8 @@
-import { Badge, Box, HStack, Progress, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Progress, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
-import { AlertTriangle, ChevronDown, ChevronRight, Gauge } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { useId } from "react";
-import { formatPercent, formatProjection, formatResetIn, providerSeverity, quotaBar } from "../format";
+import { formatPercent, formatProjection, formatResetIn, quotaBar } from "../format";
 import { quotaSeries } from "../quota-history";
 import type { ProviderQuotas, QuotaLimit } from "../shared";
 import { useT } from "../translations";
@@ -70,6 +70,11 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
           </Progress.Range>
         </Progress.Track>
       </Progress.Root>
+      {overflow && projected !== undefined && (
+        <Text textStyle="label/XS" color="fg.error">
+          {t("details.onTrack", "On track for {{percent}}% usage", { percent: formatProjection(projected) })}
+        </Text>
+      )}
     </Stack>
   );
 };
@@ -85,7 +90,6 @@ interface ProviderSectionProps {
 const ProviderSection = (props: ProviderSectionProps) => {
   const { provider, dashboard, expanded, onToggleSection, now } = props;
   const t = useT();
-  const severity = providerSeverity(provider, now);
   const readingsId = useId();
   const nameId = useId();
   const available = provider.status === "available" && provider.limits.length > 0;
@@ -95,12 +99,6 @@ const ProviderSection = (props: ProviderSectionProps) => {
       <Text as="span" textAlign="start" minW="0" truncate id={nameId} textStyle="paragraph/M/medium" flex="1">
         {provider.label}
       </Text>
-      {severity !== "ok" && (
-        <Badge colorPalette={severity === "error" ? "red" : "orange"}>
-          <AlertTriangle size={12} />
-          {severity === "error" ? t("details.critical", "Critical") : t("details.warning", "At risk")}
-        </Badge>
-      )}
     </>
   );
   return (
@@ -127,11 +125,17 @@ const ProviderSection = (props: ProviderSectionProps) => {
             onClick={() => onToggleSection(provider.id)}
           >
             {heading}
-            {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
           </button>
         </HStack>
       )}
-      <Stack id={readingsId} gap="md" minW="0" hidden={!expanded}>
+      <Stack
+        id={readingsId}
+        gap="md"
+        minW="0"
+        hidden={!expanded}
+        display={dashboard ? "grid" : undefined}
+        gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
+      >
         {expanded &&
           (available ? (
             provider.limits.map((limit) => (
@@ -157,8 +161,6 @@ export const QuotaList = (props: QuotaListProps) => {
     <Stack
       as="ul"
       role="list"
-      display={dashboard ? "grid" : "flex"}
-      gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
       gap={dashboard ? "sm" : "0"}
       listStyleType="none"
       m="0"

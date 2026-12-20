@@ -1,6 +1,6 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { ChartLine, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { QuotaList } from "./components/quota-list";
 import type { ProviderQuotas } from "./shared";
@@ -54,16 +54,18 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
             {t("views.details", "Agent quotas")}
           </Text>
           {(dashboard || !!allProviders?.length) && (
-            <Button
+            <IconButton
+              aria-label={
+                dashboard ? t("details.collapse", "Show compact quotas") : t("details.expand", "Show quota dashboard")
+              }
               size="xs"
               variant="ghost"
               aria-controls="quota-readings"
               aria-pressed={dashboard}
               onClick={() => onDashboardChange(!dashboard)}
             >
-              {dashboard ? t("details.collapse", "Collapse dashboard") : t("details.expand", "Expand dashboard")}
-              {dashboard ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-            </Button>
+              <ChartLine aria-hidden="true" />
+            </IconButton>
           )}
         </HStack>
         <ScrollArea minH="0" contentRef={content} viewportProps={{ overscrollBehaviorY: "contain" }}>

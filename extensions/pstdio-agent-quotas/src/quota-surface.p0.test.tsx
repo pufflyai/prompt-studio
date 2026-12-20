@@ -39,6 +39,28 @@ test("all readings open expanded with the current harness first and the rest in 
     'aria-valuenow="52"',
   ]);
   expect(markup.match(/aria-expanded="true"/g)).toHaveLength(3);
+  expect(markup).toContain('aria-label="Show quota dashboard"');
+  expect(markup).not.toContain("chevron");
+  expect(markup).not.toContain("Expand dashboard");
+});
+
+test("only an over-limit forecast adds an on-track message, without a severity badge", () => {
+  const checkedAt = new Date().toISOString();
+  const provider = {
+    ...providers[0]!,
+    checkedAt,
+    limits: [40, 75].map((remainingPercent) => ({
+      id: String(remainingPercent),
+      label: "Session",
+      remainingPercent,
+      windowMinutes: 60,
+      resetsAt: new Date(Date.parse(checkedAt) + 30 * 60_000).toISOString(),
+    })),
+  };
+  const markup = renderPopover(provider, false, { providers: [provider] });
+  expect(markup.match(/On track for [^<]+/g)).toEqual(["On track for 120% usage"]);
+  expect(markup).not.toContain("At risk");
+  expect(renderPopover(provider, true, { providers: [provider] })).not.toContain("On track for");
 });
 
 test("a stale selection cannot insert a disabled harness or hide the catalog", () => {

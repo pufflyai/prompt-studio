@@ -3,4 +3,4 @@
 "pstdio": patch
 ---
 
-Show all enabled harness quotas together, mark forecast use with stripes, and expand into a dashboard of usage graphs grouped by harness.
+Show all enabled quotas together with striped forecasts and projected overages. Use the graph icon to see balances, projections and limit crossings in one dashboard row per harness.

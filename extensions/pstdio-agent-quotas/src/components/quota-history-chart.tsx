@@ -1,6 +1,6 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
 import { Chart, chartColor } from "@pstdio/ui/charts";
-import { colorLegend, defineChart, dot, lineY, ruleY, text } from "@tanstack/charts";
+import { defineChart, dot, lineY, ruleY, text } from "@tanstack/charts";
 import { focusGroupX } from "@tanstack/charts/focus";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -20,13 +20,16 @@ interface QuotaHistoryChartProps {
   resetLabel?: string;
   history: Point[];
   forecast: Point[];
+  crossing?: number;
   start: number;
   end: number;
 }
 
 export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
-  const { provider, label, leftLabel, resetLabel, history, forecast, start, end } = props;
-  const projected = forecast.at(-1)?.used ?? 100;
+  const { provider, label, leftLabel, resetLabel, history, forecast, crossing, start, end } = props;
+  const current = history.at(-1)!;
+  const endpoint = forecast.at(-1);
+  const projected = endpoint?.used ?? 100;
   const maxUsed = Math.max(100, Math.ceil(projected / 50) * 50);
   const date = (value: number) => new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const tick = (value: number) =>
@@ -37,48 +40,63 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
   const usage = t("chart.usage", "Usage");
   const projection = t("chart.forecast", "Forecast");
   const ceiling = t("chart.limit", "Limit");
-  const series = [usage, projection, ceiling];
-  const colors = [
-    chartColor("vis.categorical.3"),
-    chartColor(projected > 100 ? "vis.alert.danger" : "vis.alert.warning"),
-    chartColor("vis.axis"),
-  ];
-  const muted = chartColor("vis.text.secondary");
-  const projectedLabel = forecast.length
+  const actualColor = chartColor("vis.categorical.3");
+  const forecastColor = chartColor("vis.categorical.1");
+  const ceilingColor = chartColor("vis.axis");
+  const projectedLabel = endpoint
     ? t("details.projected", "{{percent}}% projected use", { percent: formatProjection(projected) })
     : undefined;
+  const crossingLabel =
+    crossing === undefined ? undefined : t("chart.crossing", "Limit at {{time}}", { time: tick(crossing) });
+  // Stagger close labels above the line so a steep last observation cannot cross the balance.
+  const close = endpoint && projected - current.used < maxUsed * 0.18;
   const labels = [
     {
-      time: start,
-      label: projectedLabel,
-      anchor: "start",
-      offset: -25,
-      fill: projected > 100 ? chartColor("vis.alert.danger") : muted,
+      ...current,
+      label: leftLabel,
+      anchor: current.time - start < (end - start) / 3 ? "start" : "end",
+      offset: -15,
+      fill: actualColor,
     },
-    { time: start, label, anchor: "start", offset: projectedLabel ? -40 : -25, fill: chartColor("vis.axis") },
-    { time: start, label: leftLabel, anchor: "start", offset: -10, fill: muted },
-    { time: end, label: resetLabel, anchor: "end", offset: -10, fill: muted },
+    {
+      time: end,
+      used: projected,
+      label: projectedLabel,
+      anchor: "end",
+      offset: close ? -34 : -15,
+      fill: forecastColor,
+    },
   ] as const;
   const definition = defineChart(
     {
-      // The plot's top margin holds the labels without covering the data.
-      margin: { top: projectedLabel ? 51 : 36 },
+      margin: { top: close && projected > maxUsed * 0.85 ? 44 : 26, right: 12 },
       clip: false,
       marks: [
+        decorative(ruleY([100], { stroke: ceilingColor, strokeDasharray: "5 4" })),
+        lineY(history, { x: "time", y: "used", color: () => usage }),
+        lineY(forecast, { x: "time", y: "used", color: () => projection }),
+        dot(crossing === undefined ? [] : [{ time: crossing, used: 100 }], {
+          x: "time",
+          y: "used",
+          color: () => ceiling,
+          r: 6,
+          stroke: ceilingColor,
+          strokeWidth: 2,
+          fill: "var(--ts-chart-focus-fill)",
+        }),
+        dot([current], { x: "time", y: "used", color: () => usage, r: 4 }),
+        dot(endpoint ? [endpoint] : [], { x: "time", y: "used", color: () => projection, r: 4 }),
         decorative(
           text(labels, {
             x: "time",
-            y: () => maxUsed,
+            y: "used",
             text: "label",
             dy: (annotation) => annotation.offset,
             anchor: (annotation) => annotation.anchor,
             fill: (annotation) => annotation.fill,
+            fontWeight: 600,
           }),
         ),
-        lineY(history, { x: "time", y: "used", color: () => usage }),
-        lineY(forecast, { x: "time", y: "used", color: () => projection }),
-        decorative(ruleY([100], { color: () => ceiling })),
-        dot(history.slice(-1), { x: "time", y: "used", color: () => usage }),
       ],
       scales: {
         x: { scale: scaleLinear().domain([start, end]), axis: { ticks: { format: tick } } },
@@ -88,36 +106,46 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
           axis: { ticks: { format: (value: number) => `${Math.round(value)}%` } },
         },
       },
-      color: { domain: series, range: colors, legend: colorLegend({ placement: "bottom", itemWidth: 64 }) },
+      color: { domain: [usage, projection, ceiling], range: [actualColor, forecastColor, ceilingColor] },
     },
     { keyboard: true, focus: focusGroupX, tooltip: { use: tooltip } },
   );
   return (
-    <Chart
-      definition={definition}
-      height="3xs"
-      ariaLabel={[
-        t("chart.history", "{{provider}} {{label}} quota history, percentage used", { provider, label }),
-        leftLabel,
-        resetLabel,
-        projectedLabel,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      renderTooltipBody={({ primaryPoint }) => {
-        const point = primaryPoint?.datum as Point | undefined;
-        return (
-          point && (
-            <Stack gap="xs">
-              <Text>{new Date(point.time).toLocaleString()}</Text>
-              <Text>
-                {primaryPoint?.groupLabel ?? usage}:{" "}
-                {t("chart.used", "{{percent}}% used", { percent: formatProjection(point.used) })}
-              </Text>
-            </Stack>
-          )
-        );
-      }}
-    />
+    <Stack gap="0" minW="0">
+      <HStack gap="xs" justify="space-between" flexWrap="wrap" textStyle="label/XS">
+        <Text fontWeight="medium">{label}</Text>
+        <HStack color="fg.muted" gap="sm" flexWrap="wrap">
+          {crossingLabel && <Text>{crossingLabel}</Text>}
+          {resetLabel && <Text>{resetLabel}</Text>}
+        </HStack>
+      </HStack>
+      <Chart
+        definition={definition}
+        height="3xs"
+        ariaLabel={[
+          t("chart.history", "{{provider}} {{label}} quota history, percentage used", { provider, label }),
+          leftLabel,
+          resetLabel,
+          projectedLabel,
+          crossingLabel,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        renderTooltipBody={({ primaryPoint }) => {
+          const point = primaryPoint?.datum as Point | undefined;
+          return (
+            point && (
+              <Stack gap="xs">
+                <Text>{new Date(point.time).toLocaleString()}</Text>
+                <Text>
+                  {primaryPoint?.groupLabel ?? usage}:{" "}
+                  {t("chart.used", "{{percent}}% used", { percent: formatProjection(point.used) })}
+                </Text>
+              </Stack>
+            )
+          );
+        }}
+      />
+    </Stack>
   );
 };

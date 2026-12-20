@@ -47,7 +47,7 @@ const providers: ProviderQuotas[] = [
       {
         id: "short",
         label: "5-hour window",
-        remainingPercent: 34,
+        remainingPercent: 26,
         windowMinutes: 300,
         resetsAt: "2026-11-10T14:00:00Z",
       },
@@ -117,8 +117,7 @@ export default { title: "Extensions/Agent quotas", component: Preview } satisfie
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "All harnesses expanded",
-  description:
-    "Stripes show expected use before reset. Red signals a shortfall. Click a harness row to collapse its limits.",
+  description: "Over-limit readings show projected usage. Use the graph icon to see the dashboard.",
   args: { state: "readings" },
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },
@@ -128,6 +127,6 @@ export const Overview: CanvasFrame<PreviewProps> = {
 export const Dashboard: CanvasFrame<PreviewProps> = {
   name: "Quota dashboard",
   description:
-    "Compare history and forecast plots grouped by harness, including a single-limit card. Collapse to return to the compact list.",
+    "One full-width row per harness. Circles mark the current balance, projected use and where the forecast crosses the dashed limit.",
   args: { state: "readings", dashboard: true },
 };
