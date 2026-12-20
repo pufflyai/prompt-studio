@@ -13,9 +13,8 @@ pst pstdio.cloud-control preview open --workspace-id <workspaceId>
 pst pstdio.cloud-control runs cancel --run-id <previewRunId>
 ```
 
-Check the files and Git history of the candidate and comparison base for
-secrets before uploading. Omit `--ref` to include uncommitted changes and
-non-ignored new files. Select another checkout with `--path`.
+Omit `--ref` to include uncommitted changes and non-ignored new files. Select
+another checkout with `--path`.
 
 ## Manage project templates
 

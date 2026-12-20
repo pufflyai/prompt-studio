@@ -93,7 +93,7 @@ describe("project-scoped session harness reads", () => {
       sessionQueueLifecycle: createSessionQueueLifecycle(),
       sessionQueueEntriesService: {
         listDispatchStarted: async () => [{ session_id: session.id, queue_position: 4 }],
-        listPending: async () => [],
+        listPendingPositions: async () => [],
       },
       sessionService: {
         get: async () => session,

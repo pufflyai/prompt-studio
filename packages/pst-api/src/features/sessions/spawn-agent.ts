@@ -9,6 +9,7 @@ import {
   rejectPersistedSessionCancellation,
   rejectStoreSessionCancellation,
 } from "./session-request-cancellation";
+import { harnessCwd } from "./session-workspace-context";
 import { submittedMessageSender } from "./submitted-message-identity";
 import { prepareSubmittedSender } from "./submitted-message-sender";
 import { trackHarnessSession } from "./track-harness-session";
@@ -21,7 +22,6 @@ type SpawnInput = {
   agentId: string;
   prompt: string;
   attachments?: HarnessAttachment[];
-  title?: string;
   model?: string;
   params?: HarnessParams;
   cwd?: string;
@@ -46,17 +46,14 @@ const resolveHarness = async (deps: SpawnDeps, agentId: string, projectId?: stri
   throw new Error(`Harness not found: ${agentId}`);
 };
 
-const markSubmittedAttachments = (
-  entry: ReturnType<SpawnDeps["sessionService"]["store"]["create"]>,
-  attachments: HarnessAttachment[] | undefined,
-) => {
-  for (const attachment of attachments ?? []) {
-    entry.submittedAttachmentFileIds.add(attachment.fileId);
-  }
-};
+type ResumeOptions = { agentSessionId: string; questionResponse?: QuestionResponse };
 
-// Spawns a new harness session and tracks its lifecycle
-export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
+export const spawnAgentSession = (input: SpawnInput, deps: SpawnDeps) => runAgentSession(input, deps);
+
+export const resumeAgentSession = (input: SpawnInput & ResumeOptions, deps: SpawnDeps) =>
+  runAgentSession(input, deps, input);
+
+const runAgentSession = async (input: SpawnInput, deps: SpawnDeps, resume?: ResumeOptions) => {
   input.signal?.throwIfAborted();
   let harness!: Awaited<ReturnType<typeof resolveHarness>>;
   let workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>;
@@ -70,7 +67,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     },
     input.signal,
   );
-  markSubmittedAttachments(entry, input.attachments);
+  for (const attachment of input.attachments ?? []) entry.submittedAttachmentFileIds.add(attachment.fileId);
   entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
@@ -83,32 +80,39 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     throw new DOMException("Session was cancelled.", "AbortError");
   input.signal?.throwIfAborted();
 
-  let cwd = input.cwd;
-  if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
-    harness.start(
+  const sender = submittedMessageSender(input);
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) => {
+    const request = {
+      invocationToken,
+      prompt: input.prompt,
+      attachments: input.attachments,
+      model: input.model,
+      params: input.params,
+      cwd: harnessCwd(workspace, input.cwd),
+      workspace,
+      sessionId: input.sessionId,
+      harnessRequestId: sender?.requestId,
+      events: conversation,
+      approvals: entry.approvalService,
+      questions: entry.questionService,
+      turns: entry.turns,
+      signal: input.signal,
+    };
+    const scope = { projectId: input.projectId };
+    if (!resume) return harness.start(request, scope);
+    return harness.resume(
       {
-        invocationToken,
-        prompt: input.prompt,
-        attachments: input.attachments,
-        model: input.model,
-        params: input.params,
-        cwd,
-        workspace,
-        sessionId: input.sessionId,
-        harnessRequestId: submittedMessageSender(input)?.requestId,
-        events: conversation,
-        approvals: entry.approvalService,
-        questions: entry.questionService,
-        turns: entry.turns,
-        signal: input.signal,
+        ...request,
+        agentSessionId: resume.agentSessionId,
+        messageOffset: conversation.messageCount,
+        questionResponse: resume.questionResponse,
       },
-      { projectId: input.projectId },
-    ),
-  );
+      scope,
+    );
+  });
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
 
-  if (session.agentSessionId) {
+  if (!resume && session.agentSessionId) {
     await deps.sessionService.update(input.sessionId, { agent_session_id: session.agentSessionId });
   }
   await throwIfCancelled();
@@ -124,101 +128,8 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     entry.eventStore.subscribe({ activityOnly: true }),
     deps,
     {
-      submittedAttachmentFileIds: submittedAttachmentFileIds(input.attachments),
-      sender: submittedMessageSender(input),
-      prompt: input.prompt,
-      submittedQueuePosition: input.submittedQueuePosition,
-    },
-    entry,
-  );
-
-  return session;
-};
-
-type ResumeInput = {
-  sender?: import("pstdio-api-contracts").SessionMessageSender;
-  sessionId: string;
-  projectId?: string;
-  agentSessionId: string;
-  agentId: string;
-  prompt: string;
-  attachments?: HarnessAttachment[];
-  model?: string;
-  params?: HarnessParams;
-  cwd?: string;
-  questionResponse?: QuestionResponse;
-  submittedQueuePosition?: number;
-  signal?: AbortSignal;
-};
-
-// Resumes an existing harness session with a follow-up prompt
-export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) => {
-  input.signal?.throwIfAborted();
-  let harness!: Awaited<ReturnType<typeof resolveHarness>>;
-  let workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>;
-  const entry = initializeConversation(
-    input.sessionId,
-    deps,
-    async () => {
-      harness = await resolveHarness(deps, input.agentId, input.projectId);
-      input.signal?.throwIfAborted();
-      workspace = await resolveHarnessWorkspace(deps, input, harness);
-    },
-    input.signal,
-  );
-  markSubmittedAttachments(entry, input.attachments);
-  entry.submissionCheckpointPosition = input.submittedQueuePosition;
-  entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
-
-  const conversation = await entry.conversationReady;
-  await prepareSubmittedSender(conversation, input, deps);
-  entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
-  const claimed =
-    input.submittedQueuePosition === undefined ? undefined : await deps.sessionService.get(input.sessionId);
-  if (entry.cancellationRequested || claimed?.status === "cancelled")
-    throw new DOMException("Session was cancelled.", "AbortError");
-  input.signal?.throwIfAborted();
-
-  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
-    harness.resume(
-      {
-        invocationToken,
-        agentSessionId: input.agentSessionId,
-        prompt: input.prompt,
-        attachments: input.attachments,
-        model: input.model,
-        params: input.params,
-        cwd: input.cwd,
-        workspace: workspace!,
-        sessionId: input.sessionId,
-        harnessRequestId: submittedMessageSender(input)?.requestId,
-        events: conversation,
-        messageOffset: conversation.getMessages().length,
-        questionResponse: input.questionResponse,
-        approvals: entry.approvalService,
-        questions: entry.questionService,
-        turns: entry.turns,
-        signal: input.signal,
-      },
-      { projectId: input.projectId },
-    ),
-  );
-  const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
-  await throwIfCancelled();
-  await rejectPersistedSessionCancellation(session, deps, input.sessionId, entry);
-  await throwIfCancelled();
-
-  if (!deps.sessionService.store.setSession(input.sessionId, session, entry)) {
-    await rejectStoreSessionCancellation(session, deps, input.sessionId, entry);
-  }
-  trackHarnessSession(
-    input.sessionId,
-    session,
-    entry.eventStore.subscribe({ activityOnly: true }),
-    deps,
-    {
-      submittedAttachmentFileIds: submittedAttachmentFileIds(input.attachments),
-      sender: submittedMessageSender(input),
+      submittedAttachmentFileIds: input.attachments?.map((attachment) => attachment.fileId) ?? [],
+      sender,
       prompt: input.prompt,
       submittedQueuePosition: input.submittedQueuePosition,
     },
@@ -302,8 +213,8 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
       {
         sessionId: input.sessionId,
         agentSessionId: input.agentSessionId,
-        cwd: input.cwd,
-        workspace: workspace!,
+        cwd: harnessCwd(workspace, input.cwd),
+        workspace,
         events: conversation,
         signal: input.signal,
       },
@@ -337,6 +248,3 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
 
   return session;
 };
-
-const submittedAttachmentFileIds = (attachments: HarnessAttachment[] | undefined) =>
-  attachments?.map((attachment) => attachment.fileId) ?? [];

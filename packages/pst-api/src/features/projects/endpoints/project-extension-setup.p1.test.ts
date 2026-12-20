@@ -3,6 +3,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { projectInfoState, writeProjectInfo } from "pstdio-sync/records";
+import * as Y from "yjs";
 import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
@@ -11,7 +13,7 @@ import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../
 import { withProjectExtensionChoices } from "../../extensions/project-extension-choices";
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
-import { ensureRecoveredWorkspace } from "../cloud-project-recovery";
+import { createRecoveredProject, ensureRecoveredWorkspace } from "../cloud-project-recovery";
 import { retryProjectExtensions, setupProjectExtensions } from "../project-extension-setup";
 import { initializeProjectWorkspace, pendingProjectTools, resumeRestoredFolderSetup } from "../project-folder";
 
@@ -109,6 +111,46 @@ test("resuming Cloud tool setup never claims another workspace's folder", async 
   const retry = await handle.app.request(`/v1/projects/${id}/retry-setup`, { method: "POST" });
   expect((await retry.json()).setup_error).toContain("already set up");
   expect(await readFile(config, "utf8")).toBe(original);
+});
+
+test("choosing a folder during Cloud discovery still enables the device defaults", async () => {
+  const { deps } = handle;
+  const project = { id: crypto.randomUUID(), name: "Joining device" };
+  const path = join(root, "first-folder");
+  await mkdir(path);
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("default-fixture")]);
+  const document = new Y.Doc();
+  writeProjectInfo(document, { name: project.name });
+  const state = projectInfoState(document);
+  document.destroy();
+
+  // The project is already visible to the device while its downloaded metadata is being saved.
+  const merging = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const merge = deps.projectInfoService.merge;
+  deps.projectInfoService.merge = async (...args) => {
+    merging.resolve();
+    await resume.promise;
+    return merge(...args);
+  };
+  const recovery = createRecoveredProject(deps, project, state, new AbortController().signal);
+  await merging.promise;
+  // Let discovery commit its workspace between the folder's initial lookup and provider creation.
+  const getDefault = deps.workspaceService.getDefault;
+  deps.workspaceService.getDefault = async (id) => {
+    const home = await getDefault(id);
+    if (id === project.id && !home) await recovery;
+    return home;
+  };
+  const folder = initializeProjectWorkspace(deps, project.id, { provider_id: "pstdio.root", params: { path } });
+  resume.resolve();
+  const [workspace] = await Promise.all([folder, recovery]);
+  await pendingProjectTools(deps, workspace.id);
+  expect(workspace.setup_error).toBeNull();
+  expect((await deps.workspaceService.getDefault(project.id))?.id).toBe(workspace.id);
+  expect(await deps.extensionService.listEnabledSourcesForProject(project.id)).toContainEqual(
+    expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
+  );
 });
 
 test("a downloaded copy still sets up defaults when it becomes local before first open", async () => {

@@ -29,7 +29,7 @@ export const createSessionQueueDrain = (deps: SessionsRouteDeps) => {
     if (!session || removing(session.project_id) || !isTerminal(session.status) || session.status === "cancelled")
       return;
 
-    const pending = await deps.sessionQueueEntriesService.listPendingBySession(sessionId);
+    const pending = await deps.sessionQueueEntriesService.listPendingPositions(sessionId);
     if (pending.length === 0) return;
 
     await deps.sessionService.requeueAfterTerminal(sessionId);
@@ -42,7 +42,7 @@ export const createSessionQueueDrain = (deps: SessionsRouteDeps) => {
         if (input?.releasedSessionId) {
           await maybeRequeueReleasedSession(input.releasedSessionId);
         }
-        return deps.sessionQueueEntriesService.listPending();
+        return deps.sessionQueueEntriesService.listPendingPositions();
       });
       for (const entry of pending) {
         if (input?.queuePositions && !input.queuePositions.has(entry.queue_position)) continue;

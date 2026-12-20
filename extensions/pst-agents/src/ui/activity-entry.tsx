@@ -1,3 +1,5 @@
+// Chat UI loads language grammars that expect Prism on the webview global.
+import "prismjs";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";

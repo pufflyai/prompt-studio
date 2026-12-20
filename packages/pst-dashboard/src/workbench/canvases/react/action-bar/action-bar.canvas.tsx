@@ -12,7 +12,7 @@ import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-pro
 export default {
   title: "Product/Workbench/Views/Action bar",
   description:
-    "Drag tools and menu buttons by their surface to the insertion line. Dock the bar on any edge and use Alt plus the arrow keys along that edge to reorder a focused tool. Clicking still selects a tool or opens its menu.",
+    "Drag a tool or menu button to move its neighbors aside. Dock the bar on any edge and use Alt plus the arrow keys along that edge to reorder a focused tool. Clicking still selects a tool or opens its menu.",
 } satisfies CanvasMeta;
 
 export const ToolsAndDocumentMenu = () => {

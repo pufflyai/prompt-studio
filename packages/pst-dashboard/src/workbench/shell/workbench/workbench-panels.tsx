@@ -8,8 +8,8 @@ import { useSystemActivityStatusItem } from "../notifications/system-errors";
 import { useModeChrome } from "../region/mode-chrome";
 import { usePanelDragSurface, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
+import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
 import { useStatusBarVisibility } from "./use-status-bar-visibility";
 import { WorkbenchStatusBarItems } from "./workbench-status-bar-items";
 
@@ -66,7 +66,7 @@ export const WorkbenchActivityBar = (props: WorkbenchRegionPanelProps) => {
   const { workbench } = props;
   const drag = usePanelDragSurface(workbench, "activity");
   const positionActions = usePanelPositionActions(workbench, "activity");
-  const edge = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().activity);
+  const edge = useWorkbenchArrangement(workbench).activity;
   const horizontal = edge === "top" || edge === "bottom";
 
   return (

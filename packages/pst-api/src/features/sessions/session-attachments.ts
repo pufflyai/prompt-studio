@@ -11,7 +11,8 @@ export class SessionAttachmentError extends Error {}
 
 // In-memory guard against deleting an attachment while its prompt is mid-submission.
 // Scoped to a single API process; horizontal scaling would need a shared store.
-const submittingAttachmentFileIds = new Set<string>();
+const submittingAttachments = new Map<string, number>();
+const deletions = new Map<string, "checking" | "superseded" | "removing">();
 
 export const sessionAttachmentContentUrl = (projectId: string, fileId: string) =>
   `/v1/projects/${encodeURIComponent(projectId)}/session-attachments/${encodeURIComponent(fileId)}/content`;
@@ -67,7 +68,13 @@ export const withResolvedSubmittingSessionAttachments = async <T>(
   const fileIds = (refs ?? []).map((ref) => ref.file_id);
 
   for (const fileId of fileIds) {
-    submittingAttachmentFileIds.add(fileId);
+    if (deletions.get(fileId) === "removing")
+      throw new SessionAttachmentError(`Session attachment not found: ${fileId}`);
+  }
+  for (const fileId of fileIds) {
+    // Even a submission that finishes before the scan returns invalidates its result.
+    if (deletions.has(fileId)) deletions.set(fileId, "superseded");
+    submittingAttachments.set(fileId, (submittingAttachments.get(fileId) ?? 0) + 1);
   }
 
   try {
@@ -75,7 +82,9 @@ export const withResolvedSubmittingSessionAttachments = async <T>(
     return await operation(attachments);
   } finally {
     for (const fileId of fileIds) {
-      submittingAttachmentFileIds.delete(fileId);
+      const remaining = submittingAttachments.get(fileId)! - 1;
+      if (remaining) submittingAttachments.set(fileId, remaining);
+      else submittingAttachments.delete(fileId);
     }
   }
 };
@@ -100,9 +109,6 @@ export const getProjectSessionAttachment = async (
   return file;
 };
 
-const entryReferencesFile = (entry: { attachments_json: SessionAttachmentRef[] | null }, fileId: string) =>
-  (entry.attachments_json ?? []).some((attachment) => attachment.file_id === fileId);
-
 const messageReferencesFile = (message: { parts: Array<{ type: string; fileId?: string }> }, fileId: string) =>
   message.parts.some((part) => part.type === "file" && part.fileId === fileId);
 
@@ -120,15 +126,8 @@ export const isSessionAttachmentSubmitted = async (
   projectId: string,
   fileId: string,
 ) => {
-  if (submittingAttachmentFileIds.has(fileId)) return true;
-
-  const queueEntries = [
-    ...(await deps.sessionQueueEntriesService.listPending()),
-    ...(await deps.sessionQueueEntriesService.listSteeringDeliveries()),
-    ...(await deps.sessionQueueEntriesService.listDispatchStarted()),
-  ];
-
-  if (queueEntries.some((entry) => entryReferencesFile(entry, fileId))) return true;
+  if (submittingAttachments.has(fileId)) return true;
+  if (await deps.sessionQueueEntriesService.hasAttachment(fileId)) return true;
 
   const sessions = await deps.sessionService.list(projectId, { includeArchived: true });
   if (sessions.some((session) => activeSessionReferencesFile(session, deps, fileId))) return true;
@@ -151,4 +150,23 @@ export const isSessionAttachmentSubmitted = async (
   }
 
   return false;
+};
+
+export const removeUnsubmittedAttachment = async (
+  deps: Parameters<typeof isSessionAttachmentSubmitted>[0],
+  projectId: string,
+  fileId: string,
+  read = (check: () => Promise<boolean>) => check(),
+) => {
+  if (deletions.has(fileId)) return false;
+  deletions.set(fileId, "checking");
+  try {
+    const submitted = await read(() => isSessionAttachmentSubmitted(deps, projectId, fileId));
+    if (submitted || deletions.get(fileId) === "superseded") return false;
+    deletions.set(fileId, "removing");
+    await deps.fileService.remove(fileId);
+    return true;
+  } finally {
+    deletions.delete(fileId);
+  }
 };

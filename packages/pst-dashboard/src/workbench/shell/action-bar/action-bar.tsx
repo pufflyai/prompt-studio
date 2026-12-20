@@ -1,7 +1,7 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
-import { ScrollArea, Tooltip } from "@pstdio/ui";
+import { reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -16,8 +16,9 @@ import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
 import { createResourceActionSource } from "../menus/resource-action-source";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
 import { executeActionBarTarget } from "./action-bar-action";
-import { ActionBarDragPreview, SortableActionBarItem, useActionBarDrag } from "./action-bar-drag";
+import { ActionBarDragShield, SortableActionBarItem, useActionBarDrag } from "./action-bar-drag";
 import { ActionBarMenuButton } from "./action-bar-menu";
 import { type ActionBarDropEdge, applyActionBarOrder, createActionBarOrder } from "./action-bar-order";
 
@@ -41,7 +42,7 @@ export const WorkbenchActionBar = (props: WorkbenchActionBarProps) => {
   const primary = useWorkbenchStore(workbench.pages.store, (state) => state.location?.resource);
   const pageId = useWorkbenchStore(workbench.pages.store, (state) => state.activePageId);
   const modeId = useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
-  const edge = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().activity);
+  const edge = useWorkbenchArrangement(workbench).activity;
   let orientation = props.orientation ?? "vertical";
   if (render.panel.region === "activity") orientation = edge === "top" || edge === "bottom" ? "horizontal" : "vertical";
   const resource = instance.resource ?? primary;
@@ -157,6 +158,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
     const action = item.action;
     void runUserAction(workbench, item.label, () => executeActionBarTarget(workbench, action, context));
   };
+  const shift = reorderPreview(items, drag.activeId, drag.drop);
   return (
     <DndContext {...drag.context}>
       <ScrollArea
@@ -202,13 +204,14 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
             buttons[next]?.focus();
           }}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <SortableActionBarItem
               key={item.id}
               id={item.id}
               reorderable={reorderable}
               horizontal={horizontal}
-              dropEdge={drag.drop?.id === item.id ? drag.drop.edge : undefined}
+              shift={shift(index)}
+              gap="xs"
             >
               {"items" in item ? (
                 <ActionBarMenuButton
@@ -251,7 +254,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
           {read.error ? <RendererReadNotice error={read.error} retry={() => void read.retry()} /> : null}
         </Stack>
       </ScrollArea>
-      <ActionBarDragPreview label={items.find((item) => item.id === drag.activeId)?.label} />
+      {drag.activeId ? <ActionBarDragShield /> : null}
     </DndContext>
   );
 };

@@ -7,19 +7,21 @@ import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } fro
 import { dispatchQueuedEntry } from "./session-queue-dispatch";
 
 test.each(["start", "follow_up", "resume"])("keeps a queued %s for retry when startup is not ready", async (kind) => {
-  let starts = 0;
+  const starts: (string | undefined)[] = [];
+  const history: (string | undefined)[] = [];
+  const launch = (_ctx: unknown, input: HarnessStartInput) => {
+    starts.push(input.cwd);
+    return { agentSessionId: "accepted", done: new Promise<never>(() => {}), stop: () => {} };
+  };
   const registry = createTestHarnessRegistry([
     createTestHarnessRecord("retry", {
       provider: {
-        start: async () => {
-          starts += 1;
-          return { agentSessionId: "accepted", done: new Promise(() => {}), stop: () => {} };
+        start: launch,
+        resume: launch,
+        getMessages: (_ctx, input) => {
+          history.push(input.cwd);
+          return [];
         },
-        resume: async () => {
-          starts += 1;
-          return { agentSessionId: "accepted", done: new Promise(() => {}), stop: () => {} };
-        },
-        getMessages: () => [],
       },
     }),
   ]);
@@ -51,7 +53,7 @@ test.each(["start", "follow_up", "resume"])("keeps a queued %s for retry when st
       if ((await app.deps.sessionService.get(session.id))?.status === "queued") break;
       await Bun.sleep(10);
     }
-    expect(starts).toBe(0);
+    expect(starts).toHaveLength(0);
     expect(await app.deps.sessionService.get(session.id)).toMatchObject({ status: "queued" });
     expect(await app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
     await app.deps.workspaceService.updateProviderProjection(workspace.id, {
@@ -61,17 +63,17 @@ test.each(["start", "follow_up", "resume"])("keeps a queued %s for retry when st
       provider_capabilities_json: workspace.provider_capabilities_json,
     });
     for (let attempt = 0; attempt < 50; attempt += 1) {
-      if (starts === 1 && (await app.deps.sessionQueueEntriesService.listDispatchStarted()).length === 0) break;
+      if (starts.length === 1 && (await app.deps.sessionQueueEntriesService.listDispatchStarted()).length === 0) break;
       await Bun.sleep(10);
     }
-    expect(starts).toBe(1);
+    expect({ starts, history }).toEqual({ starts: [tmpdir()], history: kind === "resume" ? [tmpdir()] : [] });
     expect(await app.deps.sessionQueueEntriesService.listDispatchStarted()).toEqual([]);
   } finally {
     await app.close();
   }
 });
 
-test("dispatch uses the saved request model and complete parameters after the draft selection changes", async () => {
+test("dispatch reads edits made after discovery and keeps the queued settings", async () => {
   const started = Promise.withResolvers<HarnessStartInput>();
   const app = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([
@@ -115,10 +117,14 @@ test("dispatch uses the saved request model and complete parameters after the dr
       last_selected_model: "draft",
       params_json: { thinking: "low", safe: true },
     });
-    const [entry] = await app.deps.sessionQueueEntriesService.listPendingBySession(session.id);
-    const result = await dispatchQueuedEntry(app.deps, (await app.deps.sessionService.get(session.id))!, entry);
+    const [entry] = await app.deps.sessionQueueEntriesService.listPendingPositions();
+    await app.deps.sessionQueueEntriesService.updatePending(entry.queue_position, { prompt: "Edited" });
+    const queued = (await app.deps.sessionService.get(session.id))!;
+    const result = await dispatchQueuedEntry(app.deps, queued, entry);
     await result?.settled;
+    expect(await dispatchQueuedEntry(app.deps, queued, entry)).toBeUndefined();
     const input = await started.promise;
+    expect(input.prompt).toBe("Edited");
     expect(input.model).toBe("saved");
     expect(input.params).toEqual({ thinking: "high", safe: false });
   } finally {

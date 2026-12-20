@@ -38,6 +38,18 @@ export const Streaming = () => {
     />
   );
 };
+export const QueueHintWithKey = {
+  name: "Queue hint with key",
+  description: "Type to replace the Enter key hint. Clear the draft to see it again.",
+  render: () => (
+    <ChatPanel
+      {...composer}
+      messages={[]}
+      streaming
+      queuedFollowUps={[{ id: "queued", prompt: "Show me the results.", position: 1 }]}
+    />
+  ),
+};
 export const OtherDevice = () => (
   <ChatPanel
     {...composer}

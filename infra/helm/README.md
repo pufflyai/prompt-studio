@@ -211,11 +211,12 @@ GRANT SELECT (month, fixed_cents) ON pstdio_workspace_budget.months TO pstdio_wo
 GRANT SELECT (month, cents) ON pstdio_workspace_budget.charges TO pstdio_workspace_reader;
 ```
 
-Set `WORKSPACES_BUDGET_READER_URL` in the Workspaces runtime Secret. The chart
-copies the public job duration and cost from the admission sidecar's
-`WORKSPACE_JOB_RESERVATIONS`. Roll out the new image and chart together. An
-unconfigured reader leaves the existing controller-only check in place.
-A configured reader needs a valid job reservation and access to the ledger.
+Set `WORKSPACES_BUDGET_READER_URL` in the Workspaces runtime Secret. For
+workspace jobs the chart copies `WORKSPACE_JOB_RESERVATIONS` and
+`WORKSPACE_MONTHLY_BUDGET_CENTS` from the admission sidecar to the gateway.
+Roll out the image and chart together. Without a reader, the controller
+alone checks the budget. A configured job reader needs a valid monthly
+budget, a job reservation and read access to the ledger.
 
 Run `pst pstdio.cloud-control status` before a test or preview. An overdue
 reservation requires [verified cleanup](../../documentation/lessons-learned/0037-cloud-workspace-results-and-cleanup.md).
@@ -252,11 +253,15 @@ runtime, boot, node scale-down, storage, transfer and applicable taxes in the
 reservation calculation. Keep warm capacity outside the dynamic worker pools
 unless its maximum cost is already included in the monthly fixed allocation.
 
-A single shared transaction checks the monthly ceiling of 50,000 cents ($500) for
-all deployments and reserves the full maximum before allowing a workspace.
-The ceiling applies to every UTC month. Upgrading the admission sidecar keeps
-all recorded charges and needs no ledger reset. The separate 20,000-cent
-limits on fixed allocations and individual reservations still apply.
+Before upgrading, set `WORKSPACE_MONTHLY_BUDGET_CENTS` in the
+`workspace-admission` sidecar's `env` list to a quoted positive integer in
+cents. There is no default. Use the same value for every deployment that
+shares the ledger. Pause launches while changing the value across deployments.
+
+The admission transaction reserves the full amount in each UTC month the
+workspace touches. Changing the ceiling keeps all recorded charges and
+requires no ledger reset. The separate limits on fixed allocations and
+individual reservations still apply.
 An unconfigured month or an overdue unresolved reservation closes admission.
 Terminal workspaces free their slot after the controller supplies termination
 evidence. The full charge remains reserved against that month's allowance.

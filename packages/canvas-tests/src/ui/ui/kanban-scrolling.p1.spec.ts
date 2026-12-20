@@ -110,3 +110,24 @@ test("dragging a clipped card supplies its full size and content to the browser"
     inBody: true,
   });
 });
+
+// A virtualized board must keep the original destination even as cards move under the pointer.
+test("ticket cards make room before release and return on cancellation", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#ColumnScrolling",
+    "Overflowing cards",
+  );
+  const cards = preview.getByTestId("renderer-card");
+  const first = cards.first();
+  const second = cards.nth(1);
+  const third = cards.nth(2);
+  await expect(third).toBeVisible();
+  const before = (await second.boundingBox())!;
+  const transfer = await first.evaluateHandle(() => new DataTransfer());
+  await first.dispatchEvent("dragstart", { dataTransfer: transfer });
+  await third.dispatchEvent("dragover", { dataTransfer: transfer });
+  await expect.poll(async () => (await second.boundingBox())!.y).toBeLessThan(before.y - before.height / 2);
+  await first.dispatchEvent("dragend", { dataTransfer: transfer });
+  await expect.poll(async () => (await second.boundingBox())!.y).toBeCloseTo(before.y, 0);
+});

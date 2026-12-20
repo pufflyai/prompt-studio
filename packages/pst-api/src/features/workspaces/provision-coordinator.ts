@@ -7,7 +7,7 @@ import {
   fireExtensionEventAsync,
 } from "../extensions/extension-event-runtime";
 import { ensureWorkspaceConfig } from "./workspace-config";
-import { hasPendingRestoredFolderSetup } from "./workspace-provider-identity";
+import { hasPendingFolderSetup } from "./workspace-provider-identity";
 
 export type ProvisionCoordinatorDeps = ExtensionEventDeps;
 export type WorkspaceProvisioningHooks = {
@@ -115,7 +115,7 @@ const maintainWorkspace = (
     if (
       !workspace ||
       workspace.project_id !== projectId ||
-      hasPendingRestoredFolderSetup(workspace) ||
+      hasPendingFolderSetup(workspace) ||
       !isReadyLocalWorkspace(workspace)
     )
       return;

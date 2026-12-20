@@ -17,19 +17,33 @@ test("the navigation header moves Main and preserves its live content", async ({
   await draft.press("Tab");
   await expect(preview.getByRole("separator", { name: "Resize Secondary Panel", exact: true })).toBeFocused();
 
+  // Simulate a browser without state-preserving DOM moves during the preview.
+  await main.evaluate((element) => {
+    Object.defineProperty(element.parentElement!.parentElement!, "moveBefore", {
+      configurable: true,
+      value: undefined,
+    });
+  });
   const start = (await nav.boundingBox())!;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 12, { steps: 3 });
   const hit = preview.locator('[data-workbench-edge-hit="panel-bottom"]');
   await expect(hit).toBeVisible();
-  // Edges reserve no space until targeted; the targeted edge previews the docked panel.
-  await expect(preview.locator("[data-workbench-edge-drop]")).toHaveCount(0);
+  // The live panel must move with the grab, including before a destination wins.
+  await expect.poll(async () => (await nav.boundingBox())!.y).toBeGreaterThan(start.y + 5);
   const target = (await hit.boundingBox())!;
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
-  const destination = preview.locator('[data-workbench-edge-drop="panel-bottom"]');
-  await expect(destination).toHaveAttribute("data-drop-active", "true");
-  await expect.poll(async () => (await destination.boundingBox())!.height).toBeGreaterThan(target.height);
+  const moveToBottom = () => page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+  await moveToBottom();
+  await expect.poll(async () => (await main.boundingBox())!.y > (await secondary.boundingBox())!.y).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  await expect(draft).toHaveValue("Keep Main's unsaved content");
+  await main.evaluate((element) => Reflect.deleteProperty(element.parentElement!.parentElement!, "moveBefore"));
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await moveToBottom();
   await page.mouse.up();
   await expect.poll(async () => (await main.boundingBox())!.y > (await secondary.boundingBox())!.y).toBe(true);
   await expect(main.locator('[data-workbench-region="nav"]')).toBeVisible();

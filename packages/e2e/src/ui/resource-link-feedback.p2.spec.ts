@@ -80,7 +80,6 @@ test("held link changes project their rows before confirmation and restore rejec
     await page.getByRole("menuitem", { name: "Link resource", exact: true }).click();
     const picker = page.getByRole("dialog", { name: "Link resource", exact: true });
     await picker.getByRole("textbox", { name: "Search resources" }).fill(newTarget.label);
-    // Session search can prefix the title with the session nickname.
     await picker.getByRole("option", { name: newTarget.label }).click();
     await picker.getByRole("button", { name: "Link", exact: true }).click();
     expect(await newLink.promise).toBe(newTarget.id);

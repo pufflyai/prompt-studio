@@ -3,8 +3,8 @@ import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
 
-import { Box, Flex, Text } from "@chakra-ui/react";
-import { type ResourceContextAction, ScrollArea, TreeList, TreeListDragProvider } from "@pstdio/ui";
+import { Flex, Text } from "@chakra-ui/react";
+import { type ResourceContextAction, TreeList, TreeListDragProvider } from "@pstdio/ui";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
@@ -15,6 +15,7 @@ import type { SidenavContextActionsChange } from "../../shell/shared/sidenav-con
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 import { workbenchBackgrounds } from "../../shell/theme/workbench-theme-background";
 import { RendererReadNotice } from "../renderer-read-notice";
+import { useSidenavLevelTransition } from "./sidenav-level-transition";
 import type { TreeActionParamsRequest } from "./tree-actions";
 import { createTreeBackgroundActions } from "./tree-background-actions";
 import { useTreeActionInput } from "./tree-inline-input";
@@ -27,6 +28,7 @@ import { createTreeTabDropHandler } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
 import { TreeViewSearch } from "./tree-view-search";
+import { TreeViewport } from "./tree-viewport";
 import { TreeVisibilityDialog } from "./tree-visibility-dialog";
 import { useTreeWorkbenchContext } from "./tree-workbench-context";
 import { useTreeData } from "./use-tree-data";
@@ -217,6 +219,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
 
   useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
+  const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
   const pinnedFooter = usePinnedTreeState(visibleFooterSections, activeNodeSelection, treeState);
@@ -278,6 +281,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
         {error && !isSidenav ? <RendererReadNotice error={error} retry={retry} /> : null}
         <TreeViewport
           scrollRef={scrollRef}
+          levelTransition={levelTransition}
           onScroll={(scrollTop) => {
             if (!loading) presentation.update({ scrollTop });
           }}
@@ -345,36 +349,6 @@ const PinnedTree = (props: {
     </Flex>
   );
 };
-
-const TreeViewport = ({
-  scrollRef,
-  onScroll,
-  children,
-}: {
-  scrollRef: import("react").RefObject<HTMLDivElement | null>;
-  onScroll(scrollTop: number): void;
-  children: ReactNode;
-}) => (
-  <ScrollArea
-    flex="1"
-    minH="0"
-    w="full"
-    viewportRef={scrollRef}
-    viewportProps={{
-      display: "block",
-      maxH: "var(--workbench-menu-max-height, none)",
-      style: { overflowX: "hidden" },
-      onScroll: (event) => onScroll(event.currentTarget.scrollTop),
-    }}
-    contentProps={{
-      style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
-    }}
-  >
-    <Box w="full" minW="0" flex="1 0 auto" display="flex" flexDirection="column">
-      {children}
-    </Box>
-  </ScrollArea>
-);
 
 const MissingTreeRenderer = () => {
   const { t: translate } = useWorkbenchTranslation();

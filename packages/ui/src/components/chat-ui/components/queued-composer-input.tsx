@@ -1,7 +1,17 @@
 import { Box, Button, Text } from "@chakra-ui/react";
+import { PaletteShortcut, resolveShortcutDisplayPart } from "@/components/command-palette/palette-shortcut";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputEditor } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
+
+const queueHint = (canSteer: boolean) => ({
+  placeholder: (
+    <>
+      <PaletteShortcut binding={canSteer ? "Mod+Enter" : "Enter"} /> to queue
+    </>
+  ),
+  description: canSteer ? `${resolveShortcutDisplayPart("Mod").label}+Enter to queue` : "Enter to queue",
+});
 
 interface QueuedComposerInputProps extends ChatPanelComposerProps {
   editing: boolean;
@@ -37,9 +47,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   const { editing, hasQueuedFollowUps } = props;
   const actionLabel = queuedComposer.createNew ? "Create new queue item" : "Update";
   const running = streaming && !editing;
-  // While a turn runs, Enter queues the message behind it, so the empty input names the shortcut.
   const canQueue = running && !readOnlyQueue && !submitDisabled && !inputDisabled;
-  const placeholder = canQueue ? "↵ to queue" : chatInputPlaceholder;
+  const hint = canQueue ? queueHint(Boolean(props.onSubmitNow)) : undefined;
   return (
     <Box
       onKeyDown={(event) => {
@@ -62,7 +71,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
         replaceDraft={queuedComposer.replaceDraft}
         recentUserMessages={recentUserMessages}
-        placeholder={placeholder}
+        placeholder={hint?.placeholder ?? chatInputPlaceholder}
+        ariaDescription={hint?.description}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
         streaming={running}
         onSubmit={queuedComposer.submit}

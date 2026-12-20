@@ -1,6 +1,6 @@
 import type { EventRef, ResourceAnchor, SessionLifecyclePayload } from "pstdio-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
-import type { RouteDeps } from "../deps";
+import type { ExtensionRuntimeDeps } from "../extensions/deps";
 import { fireExtensionEvent } from "../extensions/extension-event-runtime";
 import { waitForWorkspaceReady } from "../workspaces/wait-for-ready";
 import { resolveWorkspaceLocation } from "../workspaces/workspace-provider-execution-target";
@@ -22,49 +22,7 @@ type SessionRecord = {
   anchors_json?: ResourceAnchor[] | null;
 };
 
-export type SessionHookDeps = Pick<
-  RouteDeps,
-  | "invocationAuthority"
-  | "environmentService"
-  | "accountService"
-  | "artifactMountWrites"
-  | "personalHistoryService"
-  | "accountService"
-  | "assetTransferService"
-  | "automationService"
-  | "activityEventsService"
-  | "eventBus"
-  | "boardViewsService"
-  | "extensionAutomationPreferencesService"
-  | "extensionConnectionService"
-  | "extensionProcessEnvironment"
-  | "extensionProcessOwners"
-  | "extensionFileService"
-  | "extensionRuntimeCatalog"
-  | "extensionResourceSequencesService"
-  | "projectInfoService"
-  | "resourceLinksService"
-  | "extensionService"
-  | "extensionInstallations"
-  | "extensionSettingsDBService"
-  | "preferencesDBService"
-  | "extensionSettingsService"
-  | "extensionStorageService"
-  | "storagePositions"
-  | "fileService"
-  | "harnessRegistry"
-  | "notificationService"
-  | "projectService"
-  | "workspaceService"
-  | "sessionQueueEntriesService"
-  | "sessionQueueLifecycle"
-  | "sessionService"
-  | "skillService"
-  | "settingsService"
-  | "localDevice"
-  | "workspaceCapacityService"
-  | "workspaceSessionService"
->;
+export type SessionHookDeps = ExtensionRuntimeDeps;
 
 // The session lifecycle payload carries only generic fields. A domain extension
 // derives its resource from the workspace anchors, so the host stays decoupled
