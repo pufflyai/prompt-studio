@@ -86,7 +86,7 @@ export interface RouteDeps {
     Partial<Pick<ReturnType<typeof createAssetTransferService>, "collect">>;
   environmentService: ReturnType<typeof createEnvironmentDBService>;
   storagePositions: ExtensionStoragePositionsApi;
-  boardViewsService: ReturnType<typeof createBoardViewsDBService>;
+  boardViewsService?: ReturnType<typeof createBoardViewsDBService>;
   extensionWebviewAccess: ExtensionWebviewAccess;
   readiness: ReadinessChecks;
   eventBus: EventBus;

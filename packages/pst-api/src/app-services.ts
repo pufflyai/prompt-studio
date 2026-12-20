@@ -141,7 +141,7 @@ export const buildApp = async (
       createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
     );
 
-    let deps!: RouteDeps;
+    let deps!: RouteDeps & Required<Pick<RouteDeps, "boardViewsService">>;
     const {
       extensionRuntime,
       extensionStartup,
