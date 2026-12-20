@@ -4,7 +4,14 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { browse, browsePage } from "./browse";
 import { nativeSubmissionIndex, readNativeSubmissions, saveNativeSubmission } from "./native-submission";
-import { pinSession, readSessionPins, sessionPinsChanged, sessionPinsIndex, setSessionPinned } from "./session-pins";
+import {
+  pinSession,
+  readPinnedSessions,
+  readSessionPins,
+  sessionPinsChanged,
+  sessionPinsIndex,
+  setSessionPinned,
+} from "./session-pins";
 
 test("dropping onto Pinned persists the first pin and dropping onto a pinned row saves another", async () => {
   const sessions = ["first", "second"].map(
@@ -254,4 +261,52 @@ test("a failed second batch still announces the pins saved by the first", async 
   );
   expect((await readSessionPins(ctx, [{ id: "new" }])).get("new")).toBe(true);
   expect(events).toEqual([sessionPinsChanged]);
+});
+
+test("pinning preserves an intervening reorder even if the index returned the old order", async () => {
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+  });
+  await setSessionPinned(ctx, { sessionId: "b", pinned: true });
+  await setSessionPinned(ctx, { sessionId: "a", pinned: true });
+  const project = storage.scope({ type: "project" });
+  const query = project.records.query;
+  project.records.query = async (input) => {
+    const page = await query(input);
+    await setSessionPinned(ctx, { sessionId: "a", pinned: true, placement: { after: "b" } });
+    return page;
+  };
+  const racing = { ...ctx, storage: { ...storage, scope: () => project } };
+  await setSessionPinned(racing, { sessionId: "c", pinned: true });
+  expect((await readPinnedSessions(ctx)).items.map((session) => session.id)).toEqual(["c", "b", "a"]);
+});
+
+test("shuffled pin reads display and renumber ties by ID with legacy pins last", async () => {
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const project = storage.scope({ type: "project" });
+  await project.records.commit({
+    operationId: project.ids.create(),
+    edits: Object.entries({ a: undefined, b: undefined, c: 1, d: 1, e: 0 }).map(([id, order]) => ({
+      recordId: project.records.id(`pin:${id}`),
+      replace: {
+        pinnedSessionId: id,
+        pinned: true,
+        ...(order === undefined ? {} : { order }),
+      },
+    })),
+  });
+  const read = project.records.readMany;
+  project.records.readMany = async (ids) => (await read(ids)).reverse();
+  const ctx = makeCommandContext({
+    storage: { ...storage, scope: () => project },
+    params: {},
+    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+  });
+  const ids = async () => (await readPinnedSessions(ctx)).items.map((session) => session.id);
+  expect(await ids()).toEqual(["e", "c", "d", "a", "b"]);
+  await setSessionPinned(ctx, { sessionId: "a", pinned: true, placement: { before: "c" } });
+  expect(await ids()).toEqual(["e", "a", "c", "d", "b"]);
 });

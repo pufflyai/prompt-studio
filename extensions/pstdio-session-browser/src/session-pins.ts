@@ -40,25 +40,51 @@ export const readSessionPins = async (ctx: ExtensionContextBase, sessions: Pick<
     sessions.map((session) => [session.id, recordValue(byId.get(pinKey(storage, session.id))?.value).pinned === true]),
   );
 };
+interface Pin {
+  sessionId: string;
+  order?: number;
+  revision?: string;
+}
+
+// The index can be older than the values and revisions returned by readMany.
+const comparePins = (left: Pin, right: Pin) => {
+  const a = left.order ?? Infinity;
+  const b = right.order ?? Infinity;
+  if (a !== b) return a - b;
+  if (left.sessionId === right.sessionId) return 0;
+  return left.sessionId < right.sessionId ? -1 : 1;
+};
+
+const readPinPage = async (storage: ExtensionStorageApi, cursor?: string) => {
+  const page = await storage.records.query({
+    index: sessionPinsIndex.name,
+    where: { field: "pinned", op: "eq", value: true },
+    limit: 50,
+    ...(cursor ? { cursor } : {}),
+  });
+  const records = await storage.records.readMany(page.records.map((record) => record.recordId));
+  const pins: Pin[] = [];
+  for (const record of records) {
+    const value = recordValue(record.value);
+    if (value.pinned !== true || typeof value.pinnedSessionId !== "string") continue;
+    pins.push({
+      sessionId: value.pinnedSessionId,
+      order: typeof value.order === "number" ? value.order : undefined,
+      revision: record.revision,
+    });
+  }
+  return { pins, nextCursor: page.cursor ?? undefined };
+};
+
 const readPinOrder = async (storage: ExtensionStorageApi) => {
-  const pins: { sessionId: string; order: unknown; revision?: string }[] = [];
+  const pins: Pin[] = [];
   let cursor: string | undefined;
   do {
-    const page = await storage.records.query({
-      index: sessionPinsIndex.name,
-      where: { field: "pinned", op: "eq", value: true },
-      limit: 50,
-      ...(cursor ? { cursor } : {}),
-    });
-    const records = await storage.records.readMany(page.records.map((record) => record.recordId));
-    for (const record of records) {
-      const value = recordValue(record.value);
-      if (value.pinned === true && typeof value.pinnedSessionId === "string")
-        pins.push({ sessionId: value.pinnedSessionId, order: value.order, revision: record.revision });
-    }
-    cursor = page.cursor ?? undefined;
+    const page = await readPinPage(storage, cursor);
+    pins.push(...page.pins);
+    cursor = page.nextCursor;
   } while (cursor);
-  return pins;
+  return pins.sort(comparePins);
 };
 /** Where a pinned session goes: next to another pinned session, or first when no neighbour is given. */
 export type SessionPinPlacement = { before: string } | { after: string };
@@ -84,7 +110,7 @@ export const setSessionPinned = async (
       if (found < 0) return;
       at = "before" in placement ? found : found + 1;
     }
-    pins.splice(at, 0, source ?? { sessionId: session.id, order: undefined });
+    pins.splice(at, 0, source ?? { sessionId: session.id });
     // Renumber only the pins whose position changed; this also gives older unordered pins a place.
     pins.forEach((pin, order) => {
       if (pin.order === order) return;
@@ -133,20 +159,8 @@ export const readPinnedSessions = async (
   cursor?: string,
 ) => {
   const storage = ctx.storage.scope({ type: "project" });
-  const page = await storage.records.query({
-    index: sessionPinsIndex.name,
-    where: { field: "pinned", op: "eq", value: true },
-    limit: 50,
-    ...(cursor ? { cursor } : {}),
-  });
-  const records = await storage.records.readMany(page.records.map((record) => record.recordId));
-  const sessions = await Promise.all(
-    records.map((record) =>
-      recordValue(record.value).pinned === true && typeof recordValue(record.value).pinnedSessionId === "string"
-        ? ctx.sessions.get(String(recordValue(record.value).pinnedSessionId))
-        : undefined,
-    ),
-  );
+  const { pins, nextCursor } = await readPinPage(storage, cursor);
+  const sessions = await Promise.all(pins.sort(comparePins).map((pin) => ctx.sessions.get(pin.sessionId)));
   return {
     items: sessions
       .filter((session) => session != null)
@@ -156,6 +170,6 @@ export const readPinnedSessions = async (
           (!workspaceId || session.workspaceId === workspaceId) &&
           (!filter || session.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())),
       ),
-    nextCursor: page.cursor ?? undefined,
+    nextCursor,
   };
 };
