@@ -415,3 +415,127 @@ test("returning local-only items join once, recover conflicts outside SQLite and
   expect(reopened.store.recoveryIds()).toEqual(["raced"]);
   expect(reopened.store.recoveredItem("different")).toBeUndefined();
 });
+
+test("returning imported bases keep safe fields and retain conflicting paths through restart and delivery", async () => {
+  const local = make("A", undefined, 1);
+  const kind = "test/item";
+  const original = mergeText([textEdit(undefined, "same", 31)]).state;
+  const item = {
+    id: "doc",
+    kind,
+    rev: 0,
+    deleted: false,
+    val: { body: "same", title: "old", parent: { key: "before" } },
+    stamps: {
+      "/body": [0, "legacy"] as [number, string],
+      "/title": [0, "legacy"] as [number, string],
+      "/parent/key": [0, "legacy"] as [number, string],
+    },
+    texts: { "/body": original },
+  };
+  local.store.commit({ puts: [{ ...item, canon: null, vdeleted: false }], meta: { legacy: { state: "converted" } } });
+  const edited = local.save(
+    [
+      {
+        id: "doc",
+        kind,
+        set: { "/title": "my title", "/safe": true, "/parent/new": 1 },
+        text: { "/body": textEdit(original, "my edit", 32) },
+      },
+    ],
+    { id: "original", admission: { fingerprint: "request" } },
+  );
+  const conditional = local.save(
+    [
+      { id: "doc", kind, unset: ["/title"] },
+      { id: "other", kind, set: { "/title": "must not apply" } },
+    ],
+    { conditional: true },
+  );
+  const dropped = local.save([{ id: "doc", kind, set: { "/title": "latest" } }]);
+  const peer = {
+    ...item,
+    val: { body: "same", title: "peer", parent: "replaced" },
+    texts: { "/body": mergeText([textEdit(undefined, "same", 33)]).state },
+  };
+  const waiting = local.outcome(conditional.id);
+  expect(
+    local.tryAdoptConvertedPeer({
+      buckets,
+      refound: true,
+      upToSeq: 0,
+      upToPos: 0,
+      epoch: 1,
+      manifest: "peer",
+      pages: {},
+      devices: {},
+      records: [peer],
+    }),
+  ).toBe(true);
+  await local.store.durable();
+  expect(await waiting).toMatchObject({ status: "refused", conflicts: [{ id: "doc", path: "/title" }] });
+  expect(await local.outcome(dropped.id)).toMatchObject({ status: "synced", dropped: [{ id: "doc", path: "/title" }] });
+  expect(local.store.get("other")).toBeUndefined();
+  expect(local.store.get("doc")?.val).toEqual({ ...peer.val, safe: true });
+  const dir = local.store.opts.dir!;
+  local.store.close();
+  const next = make("A", dir);
+  const queued = next.store.pending().map(({ save }) => save);
+  expect(queued).toHaveLength(1);
+  expect(queued[0].changes).toEqual([{ id: "doc", kind, set: { "/safe": true } }]);
+  expect(next.admission(edited.id)).toEqual({ fingerprint: "request" });
+  next.applyBatches([frame(1, "A", 1, queued)]);
+  await next.store.durable();
+  const outcome = await next.outcome(edited.id);
+  expect(outcome?.dropped?.map((row) => row.path).sort()).toEqual(["/body", "/parent/new", "/title"]);
+  next.store.checkpoint();
+  next.store.close();
+  const final = make("A", dir);
+  expect((await final.outcome(edited.id))?.dropped).toEqual(outcome?.dropped);
+  const recovery = final.store.outcome(edited.id)!.detail as { save: Save };
+  expect(recovery.save).toEqual(edited);
+  expect(mergeText([recovery.save.changes[0].text?.["/body"]]).text).toBe("my edit");
+  expect(final.store.get("doc")?.val).toEqual({ ...peer.val, safe: true });
+});
+
+test("returning text merges only with a peer graph that includes the imported document history", async () => {
+  const local = make("A");
+  const kind = "test/item";
+  const original = mergeText([textEdit(undefined, "shared", 41)]).state;
+  const item = {
+    id: "doc",
+    kind,
+    rev: 0,
+    deleted: false,
+    val: { body: "shared" },
+    stamps: { "/body": [0, "legacy"] as [number, string] },
+    texts: { "/body": original },
+  };
+  local.store.commit({ puts: [{ ...item, canon: null, vdeleted: false }], meta: { legacy: { state: "converted" } } });
+  local.saveValue("doc", kind, { body: "shared local" });
+  const remoteState = mergeText([original, textEdit(original, "remote shared", 42)]);
+  const peer = { ...item, val: { body: remoteState.text }, texts: { "/body": remoteState.state } };
+  expect(
+    local.tryAdoptConvertedPeer({
+      buckets,
+      refound: true,
+      upToSeq: 0,
+      upToPos: 0,
+      epoch: 1,
+      manifest: "peer",
+      pages: {},
+      devices: {},
+      records: [peer],
+    }),
+  ).toBe(true);
+  local.applyBatches([
+    frame(
+      1,
+      "A",
+      1,
+      local.store.pending().map(({ save }) => save),
+    ),
+  ]);
+  await local.store.durable();
+  expect(local.store.get("doc")?.val.body).toBe("remote shared local");
+});

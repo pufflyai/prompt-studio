@@ -197,6 +197,8 @@ export class Replica {
   private maybeFold() {
     const threshold = this.opts.foldThreshold ?? 1000;
     if (this.online || this.pendingList.length <= threshold) return;
+    // Keep operation IDs and original path values intact until legacy reconciliation.
+    if (this.store.meta().legacy?.state === "converted") return;
     const unsent = this.pendingList.filter((entry) => entry.batch === null);
     if (unsent.length <= threshold) return;
     let saveN = this.store.meta().saveN;

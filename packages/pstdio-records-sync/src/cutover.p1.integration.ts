@@ -290,3 +290,60 @@ test("returning preferences recover peer conflicts and create only missing items
     await cluster.close();
   }
 }, 60000);
+
+test("returning imported edits recover both legacy and tail conflicts while sharing the safe path", async () => {
+  const { cluster, replica, link, owner } = await setup();
+  try {
+    const peer = await cluster.add(false);
+    const kind = "test/ticket";
+    peer.replica.orderer = new LocalOrderer();
+    peer.replica.online = true;
+    peer.replica.saveValue("base", kind, { title: "changed before upgrade", status: "old" });
+    peer.replica.online = false;
+    peer.replica.orderer = peer.link;
+    await peer.link.connect();
+    peer.replica.save([{ id: "base", kind, set: { "/status": "changed since upgrade" } }]);
+    await peer.link.synchronize();
+    replica.store.commit({
+      puts: [
+        {
+          id: "base",
+          kind,
+          val: { title: "old", status: "old" },
+          canon: null,
+          rev: 0,
+          deleted: false,
+          vdeleted: false,
+          stamps: { "/title": [0, "legacy"], "/status": [0, "legacy"] },
+        },
+      ],
+    });
+    const save = replica.save([
+      { id: "base", kind, set: { "/title": "my title", "/status": "my status", "/position": 3 } },
+    ]);
+    await replica.store.durable();
+    await link.connect();
+    await cluster.settle();
+    await cluster.restart(0);
+    const third = await cluster.add();
+    for (const device of [owner, peer, third]) {
+      expect(device.replica.store.get("base")?.val).toEqual({
+        title: "changed before upgrade",
+        status: "changed since upgrade",
+        position: 3,
+      });
+    }
+    expect(await owner.replica.outcome(save.id)).toMatchObject({
+      status: "synced",
+      dropped: [
+        { id: "base", path: "/title" },
+        { id: "base", path: "/status" },
+      ],
+    });
+    expect(owner.replica.store.outcome(save.id)?.detail).toMatchObject({ save });
+    expect(peer.replica.store.outcome(save.id)).toBeUndefined();
+    expect(third.replica.store.outcome(save.id)).toBeUndefined();
+  } finally {
+    await cluster.close();
+  }
+}, 60000);

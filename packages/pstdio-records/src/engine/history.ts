@@ -22,6 +22,12 @@ export const retainedOutcome = (store: Pick<Store, "outcome">, id: string) => {
   return stored.detail as SaveOutcome;
 };
 
+export const partialDraft = (stored: ReturnType<Store["outcome"]>) => {
+  if (stored?.status !== "authored") return;
+  const detail = stored.detail as { legacyDropped?: SaveOutcome["dropped"]; save?: Save };
+  if (detail.legacyDropped?.length && detail.save) return { save: detail.save, dropped: detail.legacyDropped };
+};
+
 /** Delivery counters prove acceptance by the relay, not application of an atomic save. */
 export const unconfirmedOutcomes = (store: Pick<Store, "outcome" | "staged">, settled: PendingEntry[]) => {
   const drafts = new Map<string, { save: Save; native: boolean }>();
@@ -30,7 +36,7 @@ export const unconfirmedOutcomes = (store: Pick<Store, "outcome" | "staged">, se
     const native = !!readNative(store, "native-carrier", entry.save.id, entry.save.id);
     for (const id of [entry.save.id, ...(entry.save.supersedes ?? [])]) {
       drafts.delete(id);
-      drafts.set(id, { save: draft, native });
+      drafts.set(id, { save: partialDraft(store.outcome(id))?.save ?? draft, native });
       if (drafts.size > 10000) drafts.delete(drafts.keys().next().value!);
     }
   }

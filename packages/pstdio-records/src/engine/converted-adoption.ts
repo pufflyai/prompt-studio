@@ -4,6 +4,7 @@ import { type RecordState, type Save, seqOf } from "../core/types";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type PendingEntry } from "../store/types";
 import { type Adoption, canonicalChange, planAdoption } from "./adoption";
+import { type DivergentBase, reconcilePending, verifiedBase } from "./converted-pending";
 import { canonicalOf, type PageRecord, pendingIndex } from "./state";
 
 const validFirstEpoch = (input: Adoption, device: string) => {
@@ -62,6 +63,7 @@ const planConvertedBase = (store: StoreReadView, input: Adoption, device: string
   const touched = pendingIndex(pending.map((entry) => entry.save));
   const additions: PendingEntry[] = [];
   const recoverLocal: Save[] = [];
+  const bases = new Map<string, DivergentBase>();
   let saveN = meta.saveN;
   for (const row of store.scanAll()) {
     const local = canonicalOf(row);
@@ -83,9 +85,11 @@ const planConvertedBase = (store: StoreReadView, input: Adoption, device: string
       else additions.push({ save, batch: null });
       continue;
     }
-    if (!sameSharedBase(local, peer)) return false;
+    if (sameSharedBase(local, peer)) continue;
+    if (!local || !peer || local.kind !== peer.kind || !verifiedBase(local)) return false;
+    if (touched.has(local.id)) bases.set(local.id, { local, peer });
   }
-  return { additions, recoverLocal, saveN };
+  return { additions, recoverLocal, saveN, bases };
 };
 
 export const planConvertedPeer = (store: StoreReadView, input: Adoption, device: string, before: PendingEntry[]) => {
@@ -97,11 +101,14 @@ export const planConvertedPeer = (store: StoreReadView, input: Adoption, device:
     for (const change of save.changes)
       for (const path of Object.keys(change.text ?? {})) if (!store.get(change.id)?.texts?.[path]) return false;
   }
-  const plan = planAdoption(store, device, input, [...converted.additions, ...before]);
+  const pending = reconcilePending(before, converted.bases);
+  if (!pending) return false;
+  const plan = planAdoption(store, device, input, [...converted.additions, ...pending.queue]);
   return {
     ...plan,
     batch: {
       ...plan.batch,
+      outcomes: [...pending.outcomes, ...plan.batch.outcomes],
       recoverLocal: converted.recoverLocal,
       meta: { ...plan.batch.meta, saveN: converted.saveN, legacy: null, joined: true },
     },

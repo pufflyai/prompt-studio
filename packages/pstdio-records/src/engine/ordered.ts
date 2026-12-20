@@ -5,9 +5,10 @@ import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type 
 import type { NativeEvidenceFiles } from "../native/evidence-files";
 import { NativeOverlay } from "../native/metadata";
 import { observeNativeOrdered } from "../native/ordered";
+import { readAdmission } from "../store/outcomes";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
-import { admissionOf } from "./admissions";
+import { partialDraft } from "./history";
 import type { OrderedPolicy } from "./ordered-policy";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
@@ -147,21 +148,25 @@ const applyOrderedSave = (context: OrderedContext, save: Save, position: number)
 
 const recordLocalResult = (context: OrderedContext, save: Save, outcome: SaveOutcome) => {
   const ids = [save.id, ...(save.supersedes ?? [])];
-  for (const id of ids) context.outcomes.set(id, outcome);
   if (save.legacyCreate) {
+    context.outcomes.set(save.id, outcome);
     if (outcome.status !== "synced") context.recoverLocal.push(save);
     return;
   }
-  const clean = outcome.status === "synced" && !outcome.dropped?.length;
-  const draft = { ...save, supersedes: undefined };
   for (const id of ids) {
-    if (clean && !admissionOf(context.store, id)) continue;
+    const stored = context.store.outcome(id);
+    const partial = partialDraft(stored);
+    const result = partial ? { ...outcome, dropped: [...partial.dropped, ...(outcome.dropped ?? [])] } : outcome;
+    context.outcomes.set(id, result);
+    const clean = result.status === "synced" && !result.dropped?.length;
+    const draft = partial?.save ?? { ...save, supersedes: undefined };
+    if (clean && !readAdmission(stored?.detail)) continue;
     context.durableOutcomes.delete(id);
     context.durableOutcomes.set(id, {
       save: id,
       status: outcome.status,
       detail: {
-        ...outcome,
+        ...result,
         ...(!clean && !context.native.get("native-carrier", id, id) && { save: draft }),
       },
     });
