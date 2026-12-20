@@ -27,6 +27,12 @@ from `@pstdio/sdk/data` when looking up existing records by key.
 | Collection item | `projectCollectionItemId(ctx.projectId, collection, itemId)` |
 | Item moved to a project key | `projectRecordId(ctx.projectId, keyPrefix + itemId)` |
 
+By default each collection becomes a kind with the same name. To import a
+collection such as `examples:notes` whose name includes a colon, declare
+`notes: { upgrade: { collection: "examples:notes" } }` in `storage.kinds`.
+Query the `notes` kind and keep using the original collection name when
+building item IDs. Each source collection can have only one target kind.
+
 An unmoved collection keeps the item under `record.value.value` alongside its
 `sortOrder`. A project key with an object payload exposes it as `record.value`.
 For a scalar or array, read `record.value.value`.

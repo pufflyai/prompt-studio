@@ -1,4 +1,5 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { labKey, readSnapshot } from "../../lab-records";
 import { createMarmaladeState } from "./marmalade-data";
 import type { MarmaladeHistory } from "./marmalade-history";
 import { marmaladeLayerIndex, reconcileMarmaladePresentation } from "./marmalade-presentation";
@@ -10,17 +11,15 @@ import {
 } from "./marmalade-storage-values";
 
 export {
-  assertMarmaladeSaved,
-  marmaladeDocumentEdits,
   marmaladeJson,
   marmaladeKeys,
   marmaladePresentationEdits,
   marmaladePresentationRecord,
 } from "./marmalade-storage-values";
 export const readMarmaladePresentationRecord = async (storage: ExtensionStorageApi) => {
-  const recordId = storage.records.id(marmaladeKeys.presentation);
-  const record = await storage.records.read(recordId);
-  const saved = record.exists && !record.deleted ? (record.value as unknown as MarmaladePresentationRecord) : undefined;
+  const recordId = labKey(storage, marmaladeKeys.presentation);
+  const record = await storage.records.get(recordId);
+  const saved = record ? (record.value as unknown as MarmaladePresentationRecord) : undefined;
   const initial = marmaladePresentationRecord(createMarmaladeState());
   const value = {
     ...initial,
@@ -35,11 +34,11 @@ export const readMarmaladePresentationRecord = async (storage: ExtensionStorageA
 };
 export const readMarmaladeDocument = async (storage: ExtensionStorageApi) => {
   const presentation = await readMarmaladePresentationRecord(storage);
-  const [record, savedHistory] = await Promise.all([
-    storage.records.read(storage.records.id(marmaladeKeys.document)),
-    storage.records.read(storage.records.id(marmaladeKeys.history)),
-  ]);
-  const stored = record.exists && !record.deleted ? (record.value as unknown as MarmaladeDocumentRecord) : undefined;
+  const keys = [marmaladeKeys.document, marmaladeKeys.history].map((key) => labKey(storage, key));
+  const rows = await storage.records.getMany(keys);
+  const localGuards = keys.map((id, index) => ({ id, at: rows[index]?.at ?? null }));
+  const [record, savedHistory] = rows;
+  const stored = record ? await readSnapshot<MarmaladeDocumentRecord>(storage, record.value) : undefined;
   // Records contain authored fields; the bundled scene supplies untouched fields without a write.
   const document = { ...createMarmaladeState().document, ...stored?.document };
   const values = reconcileMarmaladePresentation(presentation.values, marmaladeLayerIndex(document));
@@ -47,9 +46,9 @@ export const readMarmaladeDocument = async (storage: ExtensionStorageApi) => {
     past: [],
     future: [],
     boundary: "",
-    ...(savedHistory.exists && !savedHistory.deleted ? (savedHistory.value as unknown as MarmaladeHistory) : {}),
+    ...(savedHistory ? await readSnapshot<MarmaladeHistory>(storage, savedHistory.value) : {}),
   };
-  return { state: { document, ...values }, history, presentation };
+  return { state: { document, ...values }, history, presentation, localGuards };
 };
 export const marmaladeViewState = (
   state: Awaited<ReturnType<typeof readMarmaladeDocument>>["state"],

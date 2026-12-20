@@ -64,7 +64,8 @@ export const address = (owner: RecordOwner, id: string) => {
   const scoped = scope === "project" && project === owner.projectId;
   let kind = "legacy";
   if (owner.installed) {
-    if (scoped && type === "collection" && key && name) kind = name;
+    if (scoped && type === "collection" && key && name)
+      kind = owner.mappings.find(({ upgrade }) => upgrade.collection === name)?.kind ?? name;
     else if (scoped && type === "kv" && name) {
       kind =
         owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && name.startsWith(upgrade.prefix))?.kind ??

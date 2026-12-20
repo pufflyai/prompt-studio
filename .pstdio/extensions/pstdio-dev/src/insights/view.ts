@@ -49,6 +49,7 @@ export const sessionsTable = defineView({
       { id: "model", label: "Model", groupable: true },
       { id: "created", label: "Created", type: "date" },
     ],
+    views: { kind: "view" },
     defaultViews: [
       {
         id: "failures",

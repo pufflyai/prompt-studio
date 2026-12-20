@@ -4,9 +4,16 @@ import {
   rebaseEditingChanges,
   type WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
+import { assertSaved } from "./lab-records";
 import { readScribbleState, writeScribbleState } from "./scribble-pages-storage";
 import { type ExampleName, exampleDefaults } from "./state-defaults";
-import { exampleRecordId, migrateExampleStorage, readExampleChanges, storedChangeField } from "./state-storage";
+import {
+  exampleRecordId,
+  migrateExampleStorage,
+  readExampleChanges,
+  storedChange,
+  storedChangeField,
+} from "./state-storage";
 
 export const readExampleState = async <Name extends ExampleName>(storage: ExtensionStorageApi, name: Name) => {
   if (name === "scribble") return Object.assign({}, exampleDefaults[name], await readScribbleState(storage));
@@ -44,13 +51,15 @@ export const writeExampleState = async (
     const key = JSON.stringify(change.path);
     const field = storedChangeField(key);
     unset.delete(field);
-    set[field] = { path: change.path, value: change.value };
+    set[field] = await storedChange(storage, change);
     stored.set(key, change);
   }
   if (Object.keys(set).length || unset.size)
-    await storage.records.commit({
-      operationId: storage.ids.create(),
-      edits: [{ recordId: exampleRecordId(storage, name), set, unset: [...unset] }],
-    });
+    assertSaved(
+      await storage.records.commit({
+        operationId: storage.records.ids.create(),
+        edits: [{ kind: "example", id: exampleRecordId(storage, name), set, unset: [...unset] }],
+      }),
+    );
   return readExampleState(storage, name);
 };

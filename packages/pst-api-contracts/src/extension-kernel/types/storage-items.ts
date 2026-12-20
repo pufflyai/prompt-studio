@@ -22,7 +22,10 @@ export interface RecordKindDeclaration {
   /** Field containing the role:target reference map. */
   refs?: string;
   /** Used by the later one-time legacy-home upgrade, never by ordinary writes. */
-  upgrade?: { prefix: string; kv?: never } | { kv: true; prefix?: never };
+  upgrade?:
+    | { prefix: string; kv?: never; collection?: never }
+    | { kv: true; prefix?: never; collection?: never }
+    | { collection: string; prefix?: never; kv?: never };
 }
 
 export type RecordKindDeclarations = Readonly<Record<string, RecordKindDeclaration>>;
