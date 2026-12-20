@@ -14,15 +14,18 @@ await mkdir(dirname(composeFile), { recursive: true });
 await writeFile(
   composeFile,
   JSON.stringify({
+    // The processes contend only through the database volume.
     services: {
       prepare: {
         image: "oven/bun:1.4.4",
+        network_mode: "none",
         user: "0:0",
         volumes: ["database:/database"],
         command: ["bun", "-e", "import {chmodSync} from 'node:fs';chmodSync('/database',0o777)"],
       },
       lock: {
         image: "oven/bun:1.4.4",
+        network_mode: "none",
         user: `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
         working_dir: "/work",
         volumes: [`${repo}:/work`, `${root}:/owned`, "database:/database"],
