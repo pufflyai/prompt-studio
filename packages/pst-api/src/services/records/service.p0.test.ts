@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
@@ -285,4 +285,30 @@ test("a collaborative document can grow past the structured record budget and re
   const page = await next.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1 });
   expect(page.rows[0].value.body === `${body}end`).toBe(true);
   expect((await next.get("large"))?.value.body === `${body}end`).toBe(true);
+});
+
+test("repairing a missing offline edit allows the same manager to reopen the project", async () => {
+  const { records, create, home } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  await records.registerKinds({ ...owner, kinds });
+  await records.close();
+  const path = join(home, "records", "p", "project.db");
+  const store = openStore({ path, schema: {} });
+  store.commit({ meta: { joined: true, epoch: 1, relayStateId: "state" } });
+  await store.durable();
+  store.close();
+  const offline = create();
+  await offline.forOwner(owner).commit({
+    operationId: "draft",
+    edits: [{ id: "draft", kind: "note", replace: { body: "unsynced" } }],
+  });
+  await offline.close();
+  const documents = `${path}.documents`;
+  const backup = join(home, "backup");
+  renameSync(documents, backup);
+  const retry = create();
+  await expect(retry.projectCreated("p")).rejects.toThrow(/ENOENT/);
+  renameSync(backup, documents);
+  await retry.projectCreated("p");
+  expect((await retry.forOwner(owner).get("draft"))?.value.body).toBe("unsynced");
 });

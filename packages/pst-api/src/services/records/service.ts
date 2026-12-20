@@ -106,30 +106,36 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         path,
         schema: recordKindDeclarations("core", coreKinds),
       });
-      const replica = new Replica({
-        store,
-        device: input.deviceId,
-        schema: store.schema,
-        orderedPolicy: resourceNumberPolicy,
-        nativeEvidence: nativeFiles,
-      });
-      if (!store.meta().joined) replica.orderer = new LocalOrderer();
-      const handle: SpaceHandle = {
-        store,
-        replica,
-        key,
-        disposers: new Set<() => void | Promise<void>>(),
-        local: new LocalObservations(),
-        validateReferences: (changes: Change[]) =>
-          validateFileReferences({ files: input.local.files, projectId: owner.projectId, store, changes }),
-      };
-      const entry = spaces.get(key);
-      if (entry?.promise === promise) {
-        entry.handle = handle;
-        entry.path = path;
+      try {
+        const replica = new Replica({
+          store,
+          device: input.deviceId,
+          schema: store.schema,
+          orderedPolicy: resourceNumberPolicy,
+          nativeEvidence: nativeFiles,
+        });
+        if (!store.meta().joined) replica.orderer = new LocalOrderer();
+        const handle: SpaceHandle = {
+          store,
+          replica,
+          key,
+          disposers: new Set<() => void | Promise<void>>(),
+          local: new LocalObservations(),
+          validateReferences: (changes: Change[]) =>
+            validateFileReferences({ files: input.local.files, projectId: owner.projectId, store, changes }),
+        };
+        projectObservers.attach(owner.projectId, handle, owner.space);
+        const entry = spaces.get(key);
+        if (entry?.promise === promise) {
+          entry.handle = handle;
+          entry.path = path;
+        }
+        return handle;
+      } catch (error) {
+        // Replica construction reads pending documents before the manager owns the handle.
+        store.close();
+        throw error;
       }
-      projectObservers.attach(owner.projectId, handle, owner.space);
-      return handle;
     });
     spaces.set(key, { projectId: owner.projectId, space: owner.space, promise });
     void promise.catch(() => {
