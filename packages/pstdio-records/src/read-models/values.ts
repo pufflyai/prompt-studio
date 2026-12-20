@@ -117,7 +117,7 @@ const validateLocalField = (field: ModelField) => {
     throw new ReadModelError("model_input_invalid", "Enum projection has the wrong result type");
   if (field.path?.some((part) => typeof part !== "string" || !part))
     throw new ReadModelError("model_input_invalid", "Invalid projected field path");
-  if (!field.derive && !Array.isArray(field.path))
+  if (!field.derive && !field.lookup && !Array.isArray(field.path))
     throw new ReadModelError("model_input_invalid", "A local projection needs a source path");
 };
 

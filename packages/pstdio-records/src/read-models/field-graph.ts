@@ -1,5 +1,5 @@
 import { invalidModel as invalid, modelName as name } from "./admission";
-import { ReadModelError } from "./errors";
+
 import type { ModelBundle, ModelDefinition } from "./types";
 import { validateModelField } from "./values";
 
@@ -11,8 +11,7 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
   for (const field of fields) {
     name(field);
     const descriptor = definition.fields[field];
-    if (descriptor && "lookup" in descriptor)
-      throw new ReadModelError("model_shape_unsupported", "This field requires an indexed relation profile");
+
     dependencies.set(field, validateModelField(descriptor, names, inputs));
   }
   const checked = new Set<string>();
@@ -26,6 +25,7 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
   for (const field of fields) checkDependencies(field, new Set());
   const deferred = new Set<string>();
   const isDeferred = (field: string): boolean =>
+    definition.fields[field].lookup !== undefined ||
     definition.fields[field].derive?.kind === "date" ||
     definition.fields[field].derive?.kind === "condition" ||
     [...(dependencies.get(field) ?? [])].some(isDeferred);

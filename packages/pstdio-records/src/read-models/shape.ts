@@ -23,12 +23,19 @@ const entries = (value: unknown, visit: (entry: unknown) => void, required = fal
 };
 
 /** Close the expression union before invoking the shared evaluator, whose legacy shapes are permissive. */
-const expression = (value: unknown, depth = 0) => {
+type CaptureInput = (name: string) => unknown;
+const expression = (value: unknown, depth = 0, capture?: CaptureInput) => {
   if (depth > 24) invalid("Model expression is too deep");
   const node = object(value);
-  const visit = (child: unknown) => expression(child, depth + 1);
+  const visit = (child: unknown) => expression(child, depth + 1, capture);
   if (Object.hasOwn(node, "literal")) keys(node, ["literal"]);
-  else if (Object.hasOwn(node, "field")) keys(node, ["field", "up"]);
+  else if (capture && Object.hasOwn(node, "parameter")) {
+    keys(node, ["parameter"]);
+    if (typeof node.parameter !== "string") return invalid("Invalid expression input name");
+    // This is the compiler's private copy. Captured JSON is data, never another expression.
+    node.literal = capture(node.parameter);
+    delete node.parameter;
+  } else if (Object.hasOwn(node, "field")) keys(node, ["field", "up"]);
   else if (Object.hasOwn(node, "variable")) keys(node, ["variable"]);
   else if (Object.hasOwn(node, "get")) {
     keys(node, ["get", "key"]);
@@ -79,10 +86,23 @@ const predicate = (value: unknown, depth = 0) => {
   }
 };
 
-const field = (value: unknown) => {
+const validateLookup = (node: Record<string, unknown>) => {
+  if (node.lookup !== undefined) {
+    const lookup = keys(node.lookup, ["relation", "field"]);
+    if (
+      typeof lookup.relation !== "string" ||
+      typeof lookup.field !== "string" ||
+      node.path !== undefined ||
+      node.derive !== undefined
+    )
+      invalid("Invalid lookup field");
+  }
+};
+const field = (value: unknown, capture: CaptureInput) => {
   const node = keys(value, ["type", "role", "path", "derive", "lookup"]);
   if (node.role !== undefined && node.role !== "key") invalid("Invalid model field role");
   if (node.path !== undefined && !Array.isArray(node.path)) invalid("Invalid model source path");
+  validateLookup(node);
   if (node.derive === undefined) return;
   const recipe = object(node.derive);
   if (recipe.kind === "string" || recipe.kind === "timestamp") keys(recipe, ["kind"]);
@@ -90,7 +110,7 @@ const field = (value: unknown) => {
   else if (recipe.kind === "selections") keys(recipe, ["kind", "selectionPath", "mode"]);
   else if (recipe.kind === "expression") {
     keys(recipe, ["kind", "expression"]);
-    expression(recipe.expression);
+    expression(recipe.expression, 0, capture);
   } else if (recipe.kind === "enum") keys(recipe, ["kind", "field", "optionsParameter", "mode"]);
   else if (recipe.kind === "markdownTitle") keys(recipe, ["kind", "fallbackPath", "empty"]);
   else if (recipe.kind === "date") keys(recipe, ["kind", "field", "viewerParameter", "part"]);
@@ -153,14 +173,14 @@ const input = (value: unknown) => {
 };
 
 /** Unknown recipe data must never acquire the readiness of the subset we happen to understand. */
-export const validateModelBundleShape = (value: unknown) => {
+export const validateModelBundleShape = (value: unknown, capture: CaptureInput) => {
   const bundle = keys(value, ["id", "version", "inputs", "models", "plans"]);
   if (bundle.inputs !== undefined) entries(bundle.inputs, input);
   entries(
     bundle.models,
     (value) => {
       const model = keys(value, ["kinds", "fields", "relations", "hierarchy"]);
-      entries(model.fields, field);
+      entries(model.fields, (entry) => field(entry, capture));
       if (model.relations !== undefined)
         entries(model.relations, (edge) => {
           const relation = keys(edge, ["model", "on"]);
