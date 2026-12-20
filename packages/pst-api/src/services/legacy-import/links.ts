@@ -5,6 +5,7 @@ import type { LegacyRecordSource } from "pstdio-db";
 import type { JsonObject, Store } from "pstdio-records";
 import { linkedAddress } from "../core-records/links-state";
 import { recordId } from "../records/identity";
+import { deviceLinkTable } from "./device-links";
 import type { numberTargets } from "./numbers";
 import { address, type RecordOwner } from "./record-values";
 
@@ -22,12 +23,22 @@ const itemId = (targets: Targets, resource: Endpoint) => {
   return recordId(resource.extensionId, row.id);
 };
 
-const convert = (owners: Map<number, RecordOwner>, targets: Targets, projectId: string, edge: Edge) => {
+const convert = (
+  owners: Map<number, RecordOwner>,
+  targets: Targets,
+  projectId: string,
+  edge: Edge,
+  deviceLinks: ReturnType<typeof deviceLinkTable>,
+) => {
   const source = endpoint(owners, edge.source_owner, edge.source_kind, edge.source_id);
   const target = endpoint(owners, edge.target_owner, edge.target_kind, edge.target_id);
   const { sourceRef, ...details } = edge.details;
   const from = resourceAnchorSchema.parse({ ...sourceRef, ...source, projectId });
   const to = resourceAnchorSchema.parse({ ...details, ...target, projectId, role: edge.role });
+  if (source.extensionId === "pstdio" && target.extensionId === "pstdio") {
+    deviceLinks.add(from, to, edge.details);
+    return;
+  }
   const reverse = source.extensionId === "pstdio";
   const item = reverse ? target : source;
   const other = reverse ? source : target;
@@ -74,7 +85,9 @@ export const stageLinks = async (
   projectId: string,
   owners: Map<number, RecordOwner>,
   targets: Targets,
+  deviceId: string,
 ) => {
+  const deviceLinks = deviceLinkTable(db, projectId, deviceId);
   db.run("DROP TABLE IF EXISTS temp.import_links");
   db.run(
     "CREATE TEMP TABLE import_links(id TEXT,key TEXT,direction TEXT,detail TEXT,PRIMARY KEY(id,key,direction)) WITHOUT ROWID",
@@ -92,8 +105,8 @@ export const stageLinks = async (
   for await (const page of source.links(projectId)) {
     db.transaction(() => {
       for (const edge of page) {
-        const { id, key, direction, value } = convert(owners, targets, projectId, edge);
-        insert.run(id, key, direction, JSON.stringify(value));
+        const link = convert(owners, targets, projectId, edge, deviceLinks);
+        if (link) insert.run(link.id, link.key, link.direction, JSON.stringify(link.value));
         count++;
       }
     })();
@@ -104,6 +117,7 @@ export const stageLinks = async (
     "SELECT key,detail FROM temp.import_links WHERE id=? ORDER BY key,direction",
   );
   return {
+    deviceLinks,
     entries(id: string) {
       const entries: Record<string, JsonObject> = {};
       for (const row of find.iterate(id)) {

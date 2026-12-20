@@ -11,6 +11,7 @@ import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan } from "./boards";
+import { stageDeviceLinks } from "./device-links";
 import { documentPlan } from "./documents";
 import { stageLinks } from "./links";
 import { localKinds, stageLocalItems } from "./local-items";
@@ -110,7 +111,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    10,
+    11,
     documents,
     skillCount,
     skillCount ? source.skillDigest : null,
@@ -133,8 +134,16 @@ export const recordPlan = async (
       : undefined;
   const links =
     hasLinks && targets
-      ? await stageLinks(target.sqlite, source, projectId, new Map(owners.map((o) => [o.id, o])), targets)
+      ? await stageLinks(
+          target.sqlite,
+          source,
+          projectId,
+          new Map(owners.map((o) => [o.id, o])),
+          targets,
+          input.deviceId,
+        )
       : undefined;
+  stageDeviceLinks(target.home, projectId, signature, links?.deviceLinks);
   return {
     documents,
     links,
