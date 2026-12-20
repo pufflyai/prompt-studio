@@ -116,7 +116,7 @@ describe("installed extension runtime skills", () => {
           await watcherInput.onSourceChanged(path);
           await watcherInput.afterSourceChanged?.(path);
         };
-        return { dispose: () => {}, refresh: async () => {} };
+        return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
       },
       projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
       provisionWorkspacesUsingSource: async (changedPath) => {
@@ -177,7 +177,7 @@ describe("installed extension runtime skills", () => {
             await input.onSourceChanged(path);
             await input.afterSourceChanged?.(path);
           };
-          return { dispose: () => {}, refresh: async () => {} };
+          return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
         },
         projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
         provisionWorkspacesUsingSource: async (path) => {
@@ -223,7 +223,7 @@ describe("installed extension runtime skills", () => {
           await input.onSourceChanged(path);
           await input.afterSourceChanged?.(path);
         };
-        return { dispose: () => {}, refresh: async () => {} };
+        return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
       },
       projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
       provisionWorkspacesUsingSource: async (path) => {
@@ -289,7 +289,7 @@ test("offline runtime edits are inspected without replacing the accepted tool", 
         await input.onSourceChanged(path);
         await input.afterSourceChanged?.(path);
       };
-      return { dispose: () => {}, refresh: async () => {} };
+      return { adopt: async () => {}, dispose: () => {}, refresh: async () => {} };
     },
     projectRuntimeCatalog: handle.deps.extensionRuntimeCatalog,
     provisionWorkspacesUsingSource: async () => {

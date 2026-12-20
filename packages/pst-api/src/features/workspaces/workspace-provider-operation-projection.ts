@@ -19,31 +19,33 @@ export const updateCreateProjection = async (
     observed.provider_operation_id === operationId &&
     observed.provider_operation_kind === "create"
   ) {
-    const missing =
-      !isBuiltInProviderId(observed.provider_id) &&
-      !(await findWorkspaceProvider(deps, {
-        projectId: observed.project_id,
-        providerId: observed.provider_id,
-        workspaceId: observed.id,
-      }));
-    const next = missing
-      ? {
-          ...patch,
-          ...missingProviderPatch({
-            ...observed,
+    const builtIn = isBuiltInProviderId(observed.provider_id);
+    const handle = builtIn
+      ? undefined
+      : await findWorkspaceProvider(deps, {
+          projectId: observed.project_id,
+          providerId: observed.provider_id,
+          workspaceId: observed.id,
+        });
+    const next =
+      !builtIn && !handle
+        ? {
             ...patch,
-            provider_operation_id: operationId,
-            provider_operation_kind: "create",
-          }),
-        }
-      : patch;
+            ...missingProviderPatch({
+              ...observed,
+              ...patch,
+              provider_operation_id: operationId,
+              provider_operation_kind: "create",
+            }),
+          }
+        : patch;
     const updated = await deps.workspaceService.updateProviderOperationProjection(observed.id, {
       operationId,
       operationKind: "create",
       expectedState: observed.provider_state,
       patch: next,
     });
-    if (updated) return { applied: true, workspace: updated };
+    if (updated) return { applied: true, workspace: updated, handle };
     const current = await deps.workspaceService.get(observed.id);
     if (!current) return { applied: false, workspace: observed };
     // Only a state race within this accepted create may be re-admitted. Cancellation/deletion owns its successor.

@@ -269,7 +269,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
       });
       // Watch setup is background reconciliation, independent of publishing a
       // prepared tool. A suspended watcher must not hold adoption or its caller.
-      void sourceWatcher.then((watcher) => watcher.refresh(sourcePath)).catch(reportError);
+      void sourceWatcher.then((watcher) => watcher.adopt(sourcePath)).catch(reportError);
       await webviewBuildManager.adopt(sourcePath, validatedSource);
       // A snapshot serves the module URL of each built webview bundle, so a snapshot
       // read between the source change and the finished build would cache the previous

@@ -2,6 +2,7 @@ import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
 import { legacyProjectInfo } from "../../services/relay/legacy-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
+import { inProjectWorkspaceQueue } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
 import { recordNewProjectExtensionDefaults } from "./project-extension-setup";
 
@@ -41,17 +42,29 @@ export const recoverCloudProject = async (
   }
   signal.throwIfAborted();
   await deps.accountService.recordCloudDiscovery(connection, info.name);
-  signal.throwIfAborted();
-  await deps.projectService.create({ id: connection.workbenchId, name: info.name }, async (project) => {
-    await recordNewProjectExtensionDefaults(deps, project.id);
-    // Keep the downloaded history, so a rename here before the first full sync builds on it.
-    if (discovery.storage === "legacy") await legacyProjectInfo(deps).merge(project.id, discovery.state);
-    else {
-      if (!deps.recordsService) throw new Error("Records project bootstrap is unavailable");
-      await discovery.initialize(deps.recordsService, signal);
-    }
-    await ensureRecoveredWorkspace(deps, project.id);
-    signal.throwIfAborted();
-  });
+  await createRecoveredProject(deps, { id: connection.workbenchId, name: info.name }, discovery, signal);
   created?.();
 };
+
+// Project queries can see the row before its default workspace exists. Queue the local
+// creation with first folder attachment so that it always sees the pending tool setup.
+export const createRecoveredProject = (
+  deps: ProjectsRouteDeps,
+  input: { id: string; name: string },
+  discovery: Awaited<ReturnType<typeof readCloudProjectInfo>>,
+  signal: AbortSignal,
+) =>
+  inProjectWorkspaceQueue(deps, input.id, async () => {
+    signal.throwIfAborted();
+    await deps.projectService.create(input, async (project) => {
+      await recordNewProjectExtensionDefaults(deps, project.id);
+      // Keep the downloaded history, so a rename here before the first full sync builds on it.
+      if (discovery.storage === "legacy") await legacyProjectInfo(deps).merge(project.id, discovery.state);
+      else {
+        if (!deps.recordsService) throw new Error("Records project bootstrap is unavailable");
+        await discovery.initialize(deps.recordsService, signal);
+      }
+      await ensureRecoveredWorkspace(deps, project.id);
+      signal.throwIfAborted();
+    });
+  });

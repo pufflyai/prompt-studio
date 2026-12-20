@@ -117,7 +117,7 @@ const createDeps = (options: { beforeHarness?: () => Promise<void>; activityErro
       sessionQueueLifecycle: createSessionQueueLifecycle(),
       sessionQueueEntriesService: {
         createDispatchStarted: dispatch,
-        listPending: async () => [],
+        listPendingPositions: async () => [],
         remove: async () => {},
       },
       workspaceCapacityService: { hasCapacity: async () => true },

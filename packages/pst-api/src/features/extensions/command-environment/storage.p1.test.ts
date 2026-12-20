@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { ExtensionRuntimeGenerationStaleError } from "../project-extension-runtime-snapshot";
 import { createStorageApi } from "./storage";
 
 test("host storage exposes document groups, verified assets, legacy access, and isolated workbench scopes", async () => {
@@ -28,7 +29,7 @@ test("host storage exposes document groups, verified assets, legacy access, and 
       }),
     );
     await writeFile(join(sourcePath, "extension.ts"), "export default {};");
-    const context = async (name: string) => {
+    const context = async (name: string, signal?: AbortSignal) => {
       const project = await handle.deps.projectService.create({ name });
       const enabled = await handle.deps.extensionService.enableInstalledSourceForProject({
         projectId: project.id,
@@ -44,6 +45,7 @@ test("host storage exposes document groups, verified assets, legacy access, and 
         projectId: project.id,
         extensionInstanceId: enabled.instance.id,
         extensionId: enabled.installedSource.extension_id,
+        signal,
       });
     };
     const [first, other] = await Promise.all([context("First"), context("Other")]);
@@ -144,6 +146,11 @@ test("host storage exposes document groups, verified assets, legacy access, and 
     const projectAgain = scoped.scope({ type: "project" });
     expect(projectAgain.records.id("setting")).toBe(first.records.id("setting"));
     expect((await projectAgain.records.read(projectAgain.records.id("setting"))).value).toBe("retained");
+    const retirement = new AbortController();
+    const retired = await context("Retired", retirement.signal);
+    retirement.abort(new ExtensionRuntimeGenerationStaleError("retired"));
+    await expectRejection(retired.set("setting", "after retirement")).toThrow("invalidated");
+    await expectRejection(retired.collection("tickets").put("a", { title: "after retirement" })).toThrow("invalidated");
   } finally {
     await handle.close();
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;

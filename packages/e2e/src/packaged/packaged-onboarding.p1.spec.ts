@@ -77,9 +77,9 @@ for (const detected of [false, true]) {
       await expectSetup(view.getByRole("alert")).toBeVisible();
       await view.getByRole("button", { name: "Continue" }).click();
       const finish = view.getByRole("button", { name: "Finish" });
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await page.reload();
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await page.getByRole("button", { name: "Close Setup" }).click();
       await expect(homePage(page)).toBeVisible();
       if (detected) {
@@ -93,7 +93,7 @@ for (const detected of [false, true]) {
         await palette.getByRole("textbox").fill(">Open project setup");
         await palette.getByRole("option", { name: /Open project setup/ }).click();
       }
-      await expect(finish).toBeVisible();
+      await expectSetup(finish).toBeVisible();
       await view.getByText("Coding", { exact: true }).click();
       await finish.click();
       await expect(setup).toBeHidden();

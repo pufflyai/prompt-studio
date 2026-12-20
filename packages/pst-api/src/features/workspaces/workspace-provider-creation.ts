@@ -236,7 +236,7 @@ export const provisionProviderWorkspace = async (
               params: input.params,
               signal,
             }),
-          { resourceSignal: input.signal },
+          { intent: "create", resourceSignal: input.signal },
         )
       : builtInCreate(input.sourcePath!);
 
@@ -248,9 +248,11 @@ export const provisionProviderWorkspace = async (
     const projection = await updateCreateProjection(deps, input.workspace, input.operationId, resultPatch);
     if (!projection.applied) return handOffLateCreateProjection(deps, projection.workspace, resultPatch);
     let persisted = projection.workspace;
-    if (handle && persisted.provider_state === "provisioning" && persisted.provider_ref_json) {
+    // The provider may have reloaded while create was pending. Use the handle checked at persistence.
+    const currentHandle = projection.handle;
+    if (currentHandle && persisted.provider_state === "provisioning" && persisted.provider_ref_json) {
       persisted = await resolveAcceptedCreate(deps, {
-        handle,
+        handle: currentHandle,
         operationId: input.operationId,
         projectId: input.projectId,
         signal: input.signal,
@@ -258,10 +260,20 @@ export const provisionProviderWorkspace = async (
       });
     }
     if (!input.signal?.aborted || !handle) return persisted;
+    if (!currentHandle) {
+      // Reconciliation must cancel this backing when the provider returns.
+      return (
+        (await deps.workspaceService.beginProviderOperation(persisted.id, {
+          operationId: crypto.randomUUID(),
+          kind: "cancel",
+          state: "provisioning",
+        })) ?? persisted
+      );
+    }
     return cleanUpAcceptedCreate(deps, {
       ...input,
       createOperationId: input.operationId,
-      handle,
+      handle: currentHandle,
       workspace: persisted,
     });
   } catch (error) {

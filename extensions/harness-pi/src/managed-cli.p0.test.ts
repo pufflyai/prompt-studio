@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { piBunCommand, readManagedPiVersion, resolvePiCommand } from "./cli";
@@ -35,7 +36,7 @@ test("Windows Pi npm shims use their existing script with Bun", () => {
   ).toBe(entry);
 });
 
-test("a compiled host starts the bundled Pi when there is no Pi on PATH", () => {
+test("a compiled host starts the bundled Pi when there is no Pi on PATH", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-compiled-"));
   try {
     mkdirSync(join(root, "src"));
@@ -78,7 +79,8 @@ test("a compiled host starts the bundled Pi when there is no Pi on PATH", () => 
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     expect(JSON.parse(run.stdout.toString())).toEqual({ version: "0.79.10", output: "0.79.10" });
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    // Windows can briefly retain the compiled executable after both children exit (ADR 0039).
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 }, 15_000);
 

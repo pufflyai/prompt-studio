@@ -1,50 +1,7 @@
 import type { RouteDeps } from "../deps";
+import type { ExtensionRuntimeDeps } from "../extensions/deps";
 import type { WorkspaceProviderRuntime } from "./workspace-provider-runtime";
 
-export type WorkspacesRouteDeps = Pick<
-  RouteDeps,
-  | "extensionApiMode"
-  | "invocationAuthority"
-  | "environmentService"
-  | "accountService"
-  | "artifactMountWrites"
-  | "personalHistoryService"
-  | "accountService"
-  | "assetTransferService"
-  | "automationService"
-  | "activityEventsService"
-  | "eventBus"
-  | "boardViewsService"
-  | "extensionAutomationPreferencesService"
-  | "extensionConnectionService"
-  | "extensionProcessEnvironment"
-  | "extensionProcessOwners"
-  | "extensionFileService"
-  | "extensionRuntimeCatalog"
-  | "extensionResourceSequencesService"
-  | "projectInfoService"
-  | "resourceLinksService"
-  | "extensionService"
-  | "extensionInstallations"
-  | "extensionSettingsDBService"
-  | "preferencesDBService"
-  | "extensionSettingsService"
-  | "extensionStorageService"
-  | "storagePositions"
-  | "fileService"
-  | "harnessRegistry"
-  | "notificationService"
-  | "projectService"
-  | "workspaceService"
-  | "sessionQueueEntriesService"
-  | "sessionQueueLifecycle"
-  | "sessionService"
-  | "skillService"
-  | "settingsService"
-  | "workspaceService"
-  | "localDevice"
-  | "workspaceCapacityService"
-  | "workspaceSessionService"
-> & { workspaceProviderRuntime?: WorkspaceProviderRuntime };
+export type WorkspacesRouteDeps = ExtensionRuntimeDeps & { workspaceProviderRuntime?: WorkspaceProviderRuntime };
 
 export type WorkspaceMergeRouteDeps = WorkspacesRouteDeps & Pick<RouteDeps, "workspaceMergeReceipts">;

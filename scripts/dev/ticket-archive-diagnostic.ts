@@ -23,14 +23,12 @@ if (process.env.PSTDIO_TICKET_ARCHIVE_BENCH_CHILD !== "1") {
 const { createExtensionStorageFixture } = await import(
   join(workspace, "packages/pstdio-legacy-import/src/services/extension-storage/extension-storage.fixture.ts")
 );
-const { storageRecordId } = await import(join(workspace, "packages/pstdio-sync/src/records/namespaces.ts"));
+const { storageRecordId } = await import(join(workspace, "packages/pst-sync/src/records/namespaces.ts"));
 const { createMemoryStorage, makeLegacyCommandContext: makeCommandContext } = await import(
   join(workspace, "packages/pstdio-legacy-import/src/testing/index.ts")
 );
 const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pst-db")));
-const { resolveCollectionIndexes } = await import(
-  join(workspace, "packages/pstdio-api-contracts/src/storage-indexes.ts")
-);
+const { resolveCollectionIndexes } = await import(join(workspace, "packages/pst-api-contracts/src/storage-indexes.ts"));
 const { archiveTicketColumnAction } = await import(
   join(source, "extensions/pstdio-planner/src/commands/archive-ticket.ts")
 );

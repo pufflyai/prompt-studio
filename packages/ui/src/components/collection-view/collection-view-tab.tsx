@@ -2,7 +2,7 @@ import { Box, Tabs, Text, useLocaleContext } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useRef } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { DropIndicator } from "@/components/primitives/drop-indicator";
+import { reorderMotion } from "@/components/primitives/reorder-motion";
 import { Tooltip } from "@/components/primitives/tooltip";
 
 interface CollectionViewTabProps {
@@ -11,12 +11,12 @@ interface CollectionViewTabProps {
   dirty: boolean;
   actions: ResourceContextAction[];
   reorderable: boolean;
-  dropEdge?: "before" | "after";
+  shift: number;
   onMove: (direction: "previous" | "next") => void;
 }
 
 export const CollectionViewTab = (props: CollectionViewTabProps) => {
-  const { id, title, dirty, actions, reorderable, dropEdge, onMove } = props;
+  const { id, title, dirty, actions, reorderable, shift, onMove } = props;
   const labelRef = useRef<HTMLSpanElement>(null);
   const drag = useDraggable({ id, disabled: !reorderable });
   const target = useDroppable({ id, disabled: !reorderable });
@@ -26,6 +26,7 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
       <Box
         position="relative"
         flexShrink="0"
+        {...reorderMotion(drag, shift, true, "2xs")}
         ref={(node: HTMLDivElement | null) => {
           drag.setNodeRef(node);
           target.setNodeRef(node);
@@ -72,13 +73,6 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
             </Tooltip>
           )}
         </Tabs.Context>
-        {dropEdge ? (
-          <DropIndicator
-            orientation="vertical"
-            left={dropEdge === "before" ? "0" : undefined}
-            right={dropEdge === "after" ? "0" : undefined}
-          />
-        ) : null}
       </Box>
     </ResourceContextMenu>
   );

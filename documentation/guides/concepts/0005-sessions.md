@@ -6,7 +6,9 @@ This page describes the session menu from the release after 0.43.x. In 0.43.x, y
 
 Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. Creating a session opens it immediately.
 
-While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
+Press Enter to send a message or Shift+Enter to start a new line. While the agent is working, press Enter to guide its current response. The message uses the settings for that response. If the agent can’t accept live input, Enter queues your message for the next turn.
+
+To save a message for the next turn, click **Queue message** or press Command+Enter on macOS or Ctrl+Enter on other platforms.
 
 ## Reference a project resource
 
@@ -59,4 +61,4 @@ Opening a saved session shows its linked resources in navigation. Links appear f
 
 Drag a resource from navigation or a side tab onto a tabless Main panel, such as Tickets, to open its resource page.
 
-*Updated at: 2026-11-11*
+*Updated at: 2026-12-20*

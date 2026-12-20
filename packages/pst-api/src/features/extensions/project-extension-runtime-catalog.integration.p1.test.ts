@@ -8,6 +8,7 @@ import { loadExtensionPackage, readAcceptedRevision } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import type { AppBindings } from "../../types";
+import { ExtensionRuntimeGenerationStaleError } from "./project-extension-runtime-snapshot";
 import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 let app: OpenAPIHono<AppBindings>;
@@ -198,63 +199,32 @@ afterEach(async () => {
   }
 });
 
-test.each([
-  "release",
-  "revert",
-])("a long command defers new indexes and allows safe reads until %s", async (recovery) => {
+test("a long command is retired after the drain so new indexes publish", async () => {
   const catalog = handle.deps.extensionRuntimeCatalog;
   const read = () => catalog.get(projectId);
   const original = await read();
-  const retries: string[] = [];
-  const unsubscribe = catalog.subscribeInvalidation(({ projectId: id, reason }) => {
-    if (id === projectId && reason === "runtime_refresh") retries.push(id);
-  });
   const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const held = runWithRuntimeSnapshot(read, {}, async () => {
+  let commandSignal: AbortSignal | undefined;
+  const held = runWithRuntimeSnapshot(read, {}, async (_snapshot, signal) => {
+    commandSignal = signal;
     entered.resolve();
-    await release.promise;
-  });
+    await new Promise(() => {});
+  }).catch((error: unknown) => error);
   await entered.promise;
-  const waitMs = async () =>
-    (await (await app.request("/diagnostics/performance")).json()).counters.extensionCatalogWaitMs;
-  try {
-    writeFileSync(
-      join(sourcePath, "extension.ts"),
-      `export default {
-        storageIndexes: [{ name: "titles", fields: { title: { path: ["title"], type: "string" } } }],
-      };`,
-    );
-    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    const metadata = app.request(`/v1/projects/${projectId}/extensions/commands`);
-    const result = await Promise.race([metadata, Bun.sleep(6000).then(() => null)]);
-    expect(result?.status).toBe(200);
-    expect((await result!.json()).diagnostics).toContainEqual(
-      expect.objectContaining({ code: "extension_runtime_load_failed" }),
-    );
-    expect(await waitMs()).toBeGreaterThan(0);
-    expect((await read()).generation).toBe(original.generation);
-    expect(
-      (await createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.ping/execute`, {})).outcome
-        .ok,
-    ).toBe(true);
-    if (recovery === "revert") {
-      writeExtension(tempRoot, "Restored");
-      await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-      expect((await read()).stale).toBeNull();
-      expect(await waitMs()).toBe(0);
-    }
-  } finally {
-    retries.length = 0;
-    release.resolve();
-    await held;
-    unsubscribe();
-  }
-  expect(retries).toEqual(recovery === "release" ? [projectId] : []);
+  writeFileSync(
+    join(sourcePath, "extension.ts"),
+    `export default {
+      storageIndexes: [{ name: "titles", fields: { title: { path: ["title"], type: "string" } } }],
+    };`,
+  );
+  await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+
   const updated = await read();
   expect(updated.stale).toBeNull();
   expect(updated.generation).toBeGreaterThan(original.generation);
-  expect(await waitMs()).toBe(0);
+  expect(commandSignal?.reason).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+  expect(await held).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+  expect((await (await app.request("/diagnostics/performance")).json()).counters.extensionCatalogWaitMs).toBe(0);
 }, 15000);
 
 describe("project extension runtime snapshot integration", () => {

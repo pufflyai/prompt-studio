@@ -35,6 +35,7 @@ import {
   type ProjectState,
   projectRuntimeState,
   readReadyRuntimeSnapshot,
+  waitForQuietInvalidations,
 } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
@@ -83,7 +84,7 @@ const catalogWaitMs = (states: Map<string, ProjectState>) => {
   const now = performance.now();
   let oldest = now;
   for (const state of states.values()) {
-    oldest = Math.min(oldest, state.loadStartedAt ?? now, state.executions.deferredSince() ?? now);
+    oldest = Math.min(oldest, state.loadStartedAt ?? now);
   }
   return Math.floor(now - oldest);
 };
@@ -107,7 +108,6 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   recordStorageService?: RuntimeRecordService;
   resolveRecordOwner?(projectId: string, extensionId: string): RuntimeRecordOwner | null;
   observer?: ProjectExtensionRuntimeCatalogObserver;
-  onDeferredReady?: (projectId: string) => void;
 }) => {
   const sources = createExtensionSourceCache({
     loadSources: deps.loadSources,
@@ -124,10 +124,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   const stateFor = (projectId: string) => {
     if (lifetime.signal.aborted) throw new Error("Project runtime catalog is closed");
-    return projectRuntimeState(states, projectId, () => {
-      invalidate({ projectId, reason: "runtime_refresh" });
-      deps.onDeferredReady?.(projectId);
-    });
+    return projectRuntimeState(states, projectId);
   };
   const recordSources: ReturnType<typeof createRuntimeRecordSources> | undefined = deps.recordStorageService
     ? createRuntimeRecordSources({
@@ -251,12 +248,19 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     // A read invalidated during deletion must not retry on the detached state.
     if (states.get(projectId) !== state) return Promise.reject(new ExtensionRuntimeProjectMissingError(projectId));
     state.loadStartedAt = performance.now();
-    const loading = runLoad(projectId, state).finally(() => {
-      if (state.loading === loading) {
-        state.loading = null;
-        state.loadStartedAt = undefined;
-      }
-    });
+    // Readers that arrive while this load waits for quiet join it, so a burst of invalidations
+    // collapses into one load that starts at the newest revision.
+    const loading = waitForQuietInvalidations(state)
+      .then(() => {
+        if (states.get(projectId) !== state) throw new ExtensionRuntimeProjectMissingError(projectId);
+        return runLoad(projectId, state);
+      })
+      .finally(() => {
+        if (state.loading === loading) {
+          state.loading = null;
+          state.loadStartedAt = undefined;
+        }
+      });
     state.loading = loading;
     return loading;
   };
@@ -324,6 +328,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       return state?.loading && state.sampledHealth.has(path) ? [{ message: state.sampledHealth.get(path) }] : [];
     },
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
+    latestLoadError: (projectId: string) => states.get(projectId)?.latestLoadError,
     getSourcesRuntime: lifecycle.own(sources.loadRuntime),
     getSourceWebview: lifecycle.own(sources.readWebview),
     ...createProjectRuntimeActivation(ensureReady),

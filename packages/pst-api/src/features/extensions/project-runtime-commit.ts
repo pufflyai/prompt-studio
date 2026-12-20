@@ -46,6 +46,7 @@ export const prepareRuntimePublication = (input: {
   const previous = {
     current: state.current,
     staleView: state.staleView,
+    latestLoadError: state.latestLoadError,
     loadedRevision: state.loadedRevision,
     loadedContributionRevision: state.loadedContributionRevision,
     loadedEnablementRevision: state.loadedEnablementRevision,
@@ -67,6 +68,7 @@ export const prepareRuntimePublication = (input: {
     commit() {
       state.current = snapshot;
       state.staleView = null;
+      state.latestLoadError = undefined;
       state.loadedRevision = context.startRevision;
       state.loadedContributionRevision = context.startContributionRevision;
       state.loadedEnablementRevision = context.startEnablementRevision;
@@ -78,6 +80,7 @@ export const prepareRuntimePublication = (input: {
     restore() {
       state.current = previous.current;
       state.staleView = previous.staleView;
+      state.latestLoadError = previous.latestLoadError;
       state.loadedRevision = previous.loadedRevision;
       state.loadedContributionRevision = previous.loadedContributionRevision;
       state.loadedEnablementRevision = previous.loadedEnablementRevision;
@@ -85,7 +88,6 @@ export const prepareRuntimePublication = (input: {
       state.dirtyReason = previous.dirtyReason;
     },
     notify: () => {
-      state.executions.clearDeferral();
       state.executions.replaceBackends(loaded.retainBackends());
       notifyRuntimePublished({
         observer: input.observer,

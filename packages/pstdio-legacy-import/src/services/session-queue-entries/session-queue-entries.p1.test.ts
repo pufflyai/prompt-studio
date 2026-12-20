@@ -64,10 +64,18 @@ describe("session queue entries service", () => {
     const session = await sessionsService.create({ project_id: projectId, title: "Active", agent: "fake" });
     const delivery = { id: "delivery", runStartedAt: session.last_request_started! };
     const entry = await queueService.createSteeringDelivery(
-      { session_id: session.id, prompt: "Correction", request_kind: "follow_up" },
+      {
+        session_id: session.id,
+        prompt: "Correction",
+        request_kind: "follow_up",
+        attachments_json: [{ file_id: "one" }, { file_id: "two" }],
+      },
       delivery,
     );
     expect(entry.steering_delivery_json).toEqual(delivery);
+    expect(await queueService.hasAttachment("two")).toBe(true);
+    expect(await queueService.hasAttachment("other")).toBe(false);
+    expect(await queueService.listPendingPositions()).toEqual([]);
     expect(await queueService.listPending()).toEqual([]);
     expect(await queueService.listPendingBySession(session.id)).toEqual([]);
     expect(await queueService.markDispatchStarted(entry.queue_position)).toBeNull();
@@ -89,7 +97,20 @@ describe("session queue entries service", () => {
     expect(await queueService.listDispatchStarted()).toEqual([]);
   });
 
-  test("lists entries in deterministic FIFO order", async () => {
+  test("scopes dispatch claims to one session without narrowing the restart sweep", async () => {
+    const first = await sessionsService.create({ project_id: projectId, title: "first", agent: "fake" });
+    const second = await sessionsService.create({ project_id: projectId, title: "second", agent: "fake" });
+    const request = { session_id: first.id, prompt: "one", request_kind: "start" };
+    const one = await queueService.createDispatchStarted(request);
+    const two = await queueService.createDispatchStarted({ ...request, session_id: second.id });
+    await queueService.create({ ...request, request_kind: "follow_up" });
+
+    expect(await queueService.listDispatchStarted(first.id)).toEqual([one]);
+    expect(await queueService.listDispatchStarted(second.id)).toEqual([two]);
+    expect(new Set(await queueService.listDispatchStarted())).toEqual(new Set([one, two]));
+  });
+
+  test("discovers only pending positions and sessions in FIFO order", async () => {
     const first = await sessionsService.create({ project_id: projectId, title: "first", agent: "claude-code" });
     const second = await sessionsService.create({ project_id: projectId, title: "second", agent: "claude-code" });
     const createdAt = new Date().toISOString();
@@ -102,7 +123,11 @@ describe("session queue entries service", () => {
       created_at: createdAt,
     });
 
+    await queueService.createDispatchStarted({ session_id: first.id, prompt: "claimed", request_kind: "start" });
     const entries = await queueService.listPending();
+    const positions = entries.map(({ queue_position, session_id }) => ({ queue_position, session_id }));
+    expect(await queueService.listPendingPositions()).toEqual(positions);
+    expect(await queueService.listPendingPositions(second.id)).toEqual([positions[1]]);
 
     expect(entries.map((entry) => entry.session_id)).toEqual([first.id, second.id]);
   });

@@ -1,7 +1,7 @@
 import { runCiChecks } from "./run-ci-checks";
 
 const [service, ...files] = process.argv.slice(2);
-const isolation = "../../packages/pstdio-sync-contracts/scripts/isolated.ts";
+const isolation = "../../packages/pst-sync-contracts/scripts/isolated.ts";
 const serviceCommands = () => {
   if (service === "pstdio-account-manager") return [["bun", "scripts/test-isolated.ts", ...files]];
   if (service === "pstdio-relay")

@@ -104,7 +104,11 @@ export const createStorageApi = (
             ...createStorageMigration([input.extensionId, input.projectId, scope.scope_type, scope.scope_id, version]),
             moveCollection: (name, options) => {
               if (!running) throw new Error("moveCollection is only valid while its migration runs");
-              return deps.extensionStorageService.moveCollection({ ...scope, collection: name }, options.keyPrefix);
+              return deps.extensionStorageService.moveCollection(
+                { ...scope, collection: name },
+                options.keyPrefix,
+                input.signal,
+              );
             },
           });
         } finally {
@@ -139,9 +143,12 @@ export const createStorageApi = (
       return row?.value_json as never;
     },
     async set(key, value) {
+      // A retired or cancelled command keeps running, but it may no longer change storage.
+      input.signal?.throwIfAborted();
       await deps.extensionStorageService.setKv({ ...scope, key, value_json: value, project_id: input.projectId });
     },
     async delete(key) {
+      input.signal?.throwIfAborted();
       await deps.extensionStorageService.deleteKv(scope, key);
     },
     collection(name) {
@@ -163,6 +170,7 @@ export const createStorageApi = (
           return rows.map((row) => row.value_json) as never;
         },
         async put(id, value) {
+          input.signal?.throwIfAborted();
           await deps.extensionStorageService.setCollectionItem({
             ...scope,
             collection: name,
@@ -172,6 +180,7 @@ export const createStorageApi = (
           });
         },
         async update(id, value) {
+          input.signal?.throwIfAborted();
           const updated = await deps.extensionStorageService.updateCollectionItem({
             ...scope,
             collection: name,
@@ -180,7 +189,8 @@ export const createStorageApi = (
           });
           if (!updated) throw new Error(`Item not found: ${id}`);
         },
-        updateIfUnchanged(id, revision, value) {
+        async updateIfUnchanged(id, revision, value) {
+          input.signal?.throwIfAborted();
           return deps.extensionStorageService.updateCollectionItemIfUnchanged({
             ...scope,
             collection: name,
@@ -190,6 +200,7 @@ export const createStorageApi = (
           });
         },
         async createIfAbsent(id, value) {
+          input.signal?.throwIfAborted();
           return deps.extensionStorageService.createCollectionItemIfAbsent({
             ...scope,
             collection: name,
@@ -199,6 +210,7 @@ export const createStorageApi = (
           });
         },
         async deleteIfValue(id, value) {
+          input.signal?.throwIfAborted();
           return deps.extensionStorageService.deleteCollectionItemIfValue({ ...scope, collection: name }, id, value);
         },
         async create(value) {
@@ -207,6 +219,7 @@ export const createStorageApi = (
           return { ...(typeof value === "object" && value !== null ? value : {}), id } as never;
         },
         async delete(id) {
+          input.signal?.throwIfAborted();
           await deps.extensionStorageService.deleteCollectionItem({ ...scope, collection: name }, id);
         },
         attachments(itemId) {

@@ -66,6 +66,7 @@ export const resolveRuntimeReadFailure = async (
 ) => {
   state.lifetime.signal.throwIfAborted();
   if (error instanceof ExtensionRuntimeProjectMissingError) throw error;
+  state.latestLoadError = error;
   const healthy = state.current;
   if (!healthy || state.indexesUntrusted) throw new ExtensionRuntimeLoadFailedError(projectId, error);
 
@@ -120,8 +121,6 @@ export const ensureProjectRuntimeReady = async (
   if (held) return held;
   const published = readReadyRuntimeSnapshot(state);
   if (published) return published;
-  // Only reuse a fallback that already passed the enablement checks. Invalidation clears it.
-  if (state.staleView && state.executions.deferredSince() !== undefined) return state.staleView;
   // View asset changes after this call started only need to refresh later reads.
   let requested = state.revision;
   for (;;) {

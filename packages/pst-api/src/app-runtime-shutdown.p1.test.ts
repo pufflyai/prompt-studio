@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { drainLogWrites } from "pstdio-logging";
 import { createApp } from "./app";
 import { createAppCloser, createRuntimeRouteDeps } from "./app-runtime";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
@@ -90,6 +91,8 @@ test("a blocked shutdown records its entered phase when ordinary request logs ar
     await (await app.deps.harnessRegistry.get(harness.id))!.capabilities({ projectId: "p1" });
     closing = app.close();
     await entered.promise;
+    // A competing writer can leave the harness entry queued after disposal starts.
+    await drainLogWrites();
     // Other shutdown phases can append while the file is being read.
     const lines = (await readFile(path, "utf8")).split("\n");
     const entries = lines.slice(0, -1).map((line) => JSON.parse(line));

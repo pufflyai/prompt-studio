@@ -21,6 +21,31 @@ const move = async (page: Page, target: Locator, name: string) => {
   await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
+const expectShortMenuKeepsHeaderDocked = async (page: Page, menu: Locator, menuBounds: Locator, header: Locator) => {
+  await expect(header.getByRole("button", { name: "Close Main left menu", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const section = menu.getByText("Events", { exact: true });
+  const first = menu.getByRole("option", { name: "Event 1", exact: true });
+  await expect(first).toBeVisible();
+  await section.click();
+  await expect(first).toBeHidden();
+  await expect.poll(async () => (await menu.boundingBox())!.height).toBeLessThan(200);
+  expect((await menu.boundingBox())!.height).toBeLessThanOrEqual((await menuBounds.boundingBox())!.height);
+  await section.click();
+  await expect(first).toBeVisible();
+
+  const bounds = (await menu.boundingBox())!;
+  // Pointer events from a portaled menu must not dock its owner's header.
+  await page.mouse.move(bounds.x + 20, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height / 2 + 8, { steps: 5 });
+  await expect(page.locator("[data-menu-header-drop]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(header).toHaveAttribute("data-menu-header-position", "right");
+};
+
 headers("keeps a public header view and menus with their live tab across destinations", async ({ page, request }) => {
   // Critical risk: hidden controls, wrong resource commands, or iframe reloads after moving a view.
   const created = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({ name: "View headers" }) });
@@ -46,6 +71,7 @@ headers("keeps a public header view and menus with their live tab across destina
     await expect(toolbar(page, "main").getByLabel("Header for A", { exact: true })).toBeVisible();
     await toolbar(page, "main").getByRole("textbox", { name: "Letter search" }).fill("A query");
     const mainMenu = panel(page, "main").frameLocator('iframe[title="Letter browser"]:visible');
+    await panel(page, "main").getByRole("button", { name: "Open Main right menu", exact: true }).click();
     await mainMenu.getByRole("textbox", { name: "Letter menu draft" }).fill("menu state follows A");
     await panel(page, "main").getByRole("button", { name: "Close Main right menu", exact: true }).click();
     await move(page, page.locator('[data-workbench-panel-header="main"]'), "Move to Side");
@@ -182,7 +208,7 @@ test("Extensions search remains usable after its page becomes a tab", async ({ p
 });
 
 headers(
-  "docks one menu header, reorders icons and restores independent menus after floating",
+  "docks one menu header, reorders icons and keeps displaced menus closed after resizing",
   async ({ page, request }) => {
     const created = await request.post(`${uiOrigin}/v1/projects`, {
       data: folderProjectInput({ name: "Movable menu header" }),
@@ -205,7 +231,18 @@ headers(
       const header = main.locator('[data-workbench-content-header="main"]');
       await expect(toolbar(page, "main").getByRole("textbox", { name: "Letter search" })).toBeVisible();
       await toolbar(page, "main").getByRole("textbox", { name: "Letter search" }).fill("keep while docking");
+      await expect(main.locator("[data-workbench-panel-menu]:visible")).toHaveCount(0);
+      await header.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+      await header.getByRole("button", { name: "Open Main bottom menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-right-menu"]')).toBeVisible();
+      await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeVisible();
+      await page.setViewportSize({ width: 1600, height: 400 });
+      await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeHidden();
+      await expect(page.getByRole("dialog", { name: "Letter activity", exact: true })).toBeHidden();
+      await page.setViewportSize({ width: 1600, height: 1000 });
+      await expect(main.locator('[data-workbench-panel-menu="main-right-menu"]')).toBeVisible();
+      await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeHidden();
+      await header.getByRole("button", { name: "Open Main bottom menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeVisible();
       await move(
         page,
@@ -280,22 +317,12 @@ headers(
       await expect(page.getByRole("dialog", { name: "View controls", exact: true })).toBeHidden();
       await expect(header.getByRole("button", { name: "View controls", exact: true })).toBeFocused();
       const lastIcon = header.getByRole("button", { name: "Close Main right menu", exact: true });
-      const beforeOrder = await header
-        .locator("[data-action-bar-item]")
-        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-action-bar-item")));
+      const beforeOrder = await iconOrder();
       await lastIcon.focus();
       await expect(lastIcon).toBeFocused();
       await page.keyboard.press("Alt+ArrowUp");
-      await expect
-        .poll(() =>
-          header
-            .locator("[data-action-bar-item]")
-            .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-action-bar-item"))),
-        )
-        .not.toEqual(beforeOrder);
-      const order = await header
-        .locator("[data-action-bar-item]")
-        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-action-bar-item")));
+      await expect.poll(iconOrder).not.toEqual(beforeOrder);
+      const order = await iconOrder();
       await page.setViewportSize({ width: 700, height: 600 });
       await expect(header).toHaveAttribute("aria-label", "Menu header dock");
       await expect(header.getByRole("toolbar", { name: "Menu header", exact: true })).toBeVisible();
@@ -324,6 +351,8 @@ headers(
           return Math.abs(owner.x + owner.width - menu.x - menu.width);
         })
         .toBeLessThan(2);
+      const events = page.getByRole("dialog", { name: "Letter activity", exact: true });
+      await expectShortMenuKeepsHeaderDocked(page, events, menuBounds, header);
       await page.setViewportSize({ width: 700, height: 260 });
       await expect
         .poll(async () => {
@@ -332,7 +361,6 @@ headers(
           return menu.height - owner.height;
         })
         .toBeLessThanOrEqual(1);
-      const events = page.getByRole("dialog", { name: "Letter activity", exact: true });
       const eventsBounds = (await events.boundingBox())!;
       await expect
         .poll(() =>
@@ -348,7 +376,11 @@ headers(
       await page.keyboard.press("Escape");
       await page.setViewportSize({ width: 1600, height: 1000 });
       await expect(header).toHaveAttribute("aria-label", "Menu header dock");
+      await expect(main.locator("[data-workbench-panel-menu]:visible")).toHaveCount(0);
+      await header.getByRole("button", { name: "Open Main left menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-left-menu"]')).toBeVisible();
+      await expect(main.locator('[data-workbench-panel-menu="main-right-menu"]')).toBeHidden();
+      await header.getByRole("button", { name: "Open Main right menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-right-menu"]')).toBeVisible();
       await page.reload();
       await expect(header).toHaveAttribute("data-menu-header-position", "right");

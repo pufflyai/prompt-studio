@@ -29,7 +29,11 @@ export interface WorkspaceProviderHandle {
   context: ExtensionContextBase;
   provider: WorkspaceTypeProvider;
   contextForScope?(scope: InvocationScope, processEnvironment?: Record<string, string>): Promise<ExtensionContextBase>;
-  runWithSnapshot?<T>(invoke: () => Promise<T>): Promise<T>;
+  /** Runs on the provider's runtime generation and passes the signal that retires it. */
+  runWithSnapshot?<T>(
+    invoke: (signal?: AbortSignal) => Promise<T>,
+    options: { finishOnRetirement: boolean },
+  ): Promise<T>;
   normalizeParams?(schema: ParamObjectSchema): ParamObjectSchema;
 }
 
@@ -136,7 +140,8 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
-      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+      runWithSnapshot: (invoke, options) =>
+        runWithSelectedRuntimeSnapshot(snapshot, invoke, undefined, { ...options, extensionId: record.extensionId }),
       provider: attributeProvider(
         record.provider,
         { projectId: input.projectId, extensionId: record.extensionId },
@@ -208,17 +213,22 @@ export const runWorkspaceProviderOperation = async <T>(
     /** Use null for verified Git cleanup, which must finish once Git starts changing backing. */
     timeoutMs?: number | null;
     processEnvironment?: Record<string, string>;
+    intent?: "create";
     /** Cancel resources while still accepting a late create reference for cleanup. */
     resourceSignal?: AbortSignal;
   } = {},
 ) => {
-  const invoke = async () => {
+  const protectedCleanup = options.timeoutMs === null;
+  const invoke = async (generationSignal?: AbortSignal) => {
     let scope: InvocationScope | undefined;
     try {
       return await runWorkspaceProviderCall(async (signal) => {
+        const parents = [signal, options.resourceSignal, protectedCleanup ? undefined : generationSignal].filter(
+          (value) => value !== undefined,
+        );
         scope = createInvocationScope({
           logger: providerLogger,
-          parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
+          parent: parents.length === 1 ? signal : AbortSignal.any(parents),
         });
         const context = handle.contextForScope
           ? await handle.contextForScope(scope, options.processEnvironment)
@@ -230,5 +240,8 @@ export const runWorkspaceProviderOperation = async <T>(
       await scope?.close();
     }
   };
-  return handle.runWithSnapshot ? handle.runWithSnapshot(invoke) : invoke();
+  if (!handle.runWithSnapshot) return invoke();
+  // Creates can return external backing after cancellation. Verified cleanup must also
+  // keep its process scope alive until Git finishes changing that backing.
+  return handle.runWithSnapshot(invoke, { finishOnRetirement: options.intent === "create" || protectedCleanup });
 };

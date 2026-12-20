@@ -58,6 +58,7 @@ export interface KanbanRendererBoardColumn {
 export type RenderBoardLane = (columns: KanbanRendererBoardColumn[]) => ReactNode;
 
 interface KanbanRendererBoardProps {
+  manualOrder?: boolean;
   renderLane?: RenderBoardLane;
   swimlanes?: Swimlane[];
   onLoadMore?: () => void;
@@ -86,7 +87,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
 
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [target, setTarget] = useState<BoardDropTarget>();
-  const [dragged, setDragged] = useState<{ id: string; key: string | null }>();
+  const [dragged, setDragged] = useState<{ id: string; key: string | null; height: number }>();
   const [revealedItemId, setRevealedItemId] = useState<string | null>(null);
   const panViewportProps = useBoardPan();
   const dragScroll = useBoardDragScroll();
@@ -96,6 +97,9 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
     event.dataTransfer.effectAllowed = "move";
     setDragged({
       id: itemId,
+      height:
+        event.currentTarget.closest<HTMLElement>("[data-board-entry]")?.offsetHeight ??
+        event.currentTarget.offsetHeight,
       key: event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null,
     });
     dragScroll.startDrag(event);
@@ -260,6 +264,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
                       column={column}
                       selectedItemId={selectedItemId}
                       draggedKey={dragged?.key ?? null}
+                      draggedHeight={target && props.manualOrder !== false ? dragged?.height : undefined}
                       revealedItemId={revealedItemId}
                       onDragStart={handleDragStart}
                       onDragEnd={handleDragEnd}

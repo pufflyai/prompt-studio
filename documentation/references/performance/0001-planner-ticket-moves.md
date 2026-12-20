@@ -63,7 +63,7 @@ Every measured manual move made two visible board queries. Sorted moves made one
 
 ### Saved-view metadata reloads on ordinary ticket changes
 
-[createSharedCollectionViews](../../../packages/pstdio-dashboard/src/shared/collections/collection-views.ts) uses the board's content refresh events to reload saved views. This happens even when no view or filter field changed.
+[createSharedCollectionViews](../../../packages/pst-dashboard/src/shared/collections/collection-views.ts) uses the board's content refresh events to reload saved views. This happens even when no view or filter field changed.
 
 The captured 1,000-ticket run made two `GET /boards/.../views` requests per manual move and one per sorted move. Each view-list read calls [resolveBoardFields](../../../packages/pst-api/src/features/views/resolve-board.ts), which runs the full Planner query to discover its attributes. These server-side queries are additional to the board queries visible as command requests. View validation and cleanup then inspect all saved views.
 
@@ -73,7 +73,7 @@ Fifteen views made the measured 500-ticket interactions slower, but the test doe
 
 [KanbanRenderer](../../../packages/ui/src/components/kanban-renderer/kanban-renderer.tsx) builds both list items and board items on every render. Both paths build badges and context-menu actions for rows. [KanbanRendererBoard](../../../packages/ui/src/components/kanban-renderer/kanban-renderer-board.tsx) mounts every card instead of limiting mounted cards to the visible area.
 
-The [query adapter](../../../packages/pstdio-dashboard/src/workbench/extension-host/contributions/kanban-renderer-contributions.ts) publishes fresh attribute descriptors and maps every row to a new object on each query. Unchanged tickets therefore receive new inputs after every move.
+The [query adapter](../../../packages/pst-dashboard/src/workbench/extension-host/contributions/kanban-renderer-contributions.ts) publishes fresh attribute descriptors and maps every row to a new object on each query. Unchanged tickets therefore receive new inputs after every move.
 
 CPU profiles show substantial work in Chakra's style hashing/cache lookups, React rendering, scroll-area code, and browser work. The shipped Chakra `memo` and `simpleHash` functions were identified in the built bundle and checked against the installed source. This supports reducing render count and mounted cards; it does not prove the library itself needs replacement.
 

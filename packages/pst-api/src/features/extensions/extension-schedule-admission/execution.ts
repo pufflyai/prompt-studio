@@ -71,7 +71,7 @@ export const executeScheduledCommand = async (input: {
   const execute = (signal?: AbortSignal) =>
     runWithRuntimeSnapshot(
       () => deps.extensionRuntimeCatalog.get(projectId),
-      { signal },
+      { signal, commandId: schedule.commandId, extensionId: schedule.extensionId },
       async (latest, dispatchSignal) => {
         if (
           !scheduleInputsCurrent(snapshot, latest, schedule) ||

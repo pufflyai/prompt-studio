@@ -163,7 +163,7 @@ export const fireExtensionEvent = <TPayload extends Struct>(
   const dispatch = () =>
     runWithRuntimeSnapshot(
       () => deps.extensionRuntimeCatalog.get(projectId),
-      {},
+      { commandId: eventIdFor(event) },
       (snapshot) =>
         dispatchExtensionEvent(deps, projectId, event, payload, snapshot, workspaceSnapshot, refresh, options),
     );

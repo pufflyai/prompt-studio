@@ -44,8 +44,8 @@ bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra
 `static_checks` runs the first two on every stage. External sites are checked separately by the **Documentation links** workflow (`.github/workflows/docs-external-links.yml`) every Monday and on manual dispatch, so an outage elsewhere cannot fail a pull request. Run it locally with `bun run --cwd scripts verify:docs-external-links`.
 
 ```bash
-bun run test -- --file packages/pstdio-dashboard/src/workbench.p0.test.ts
-bun run --cwd packages/pstdio-dashboard test -- src/workbench.p0.test.ts
+bun run test -- --file packages/pst-dashboard/src/workbench.p0.test.ts
+bun run --cwd packages/pst-dashboard test -- src/workbench.p0.test.ts
 bun run test -- --scope pstdio-api --priority p1
 bun run test -- --stage merge_queue --base origin/main --list
 bun run test -- --file packages/e2e/src/ui/startup.p1.spec.ts
@@ -405,7 +405,7 @@ To run one CI shard locally, use `bun run --cwd packages/e2e test:ui -- --shard=
 
 App UI tests in `packages/e2e` never build or start Canvas. Component browser interactions live in the private `packages/canvas-tests` package, while story source stays beside its component. This suite starts only Canvas servers; it has no application API, database, or app web server.
 
-Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pstdio-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
+Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pst-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
 
 Read the first failure and its trace. Check setup, teardown, and server logs before attributing the failure to an assertion. Canvas startup failures include the tail of the server output. Readiness checks must cancel stalled HTTP requests within their deadline.
 

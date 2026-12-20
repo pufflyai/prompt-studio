@@ -166,8 +166,19 @@ export const createDownloadSourcesFixture = async ({
       activity.close();
       await activity.done;
     });
+    let publicationChange = Promise.withResolvers<void>();
     const publication = publications
-      ? startPublishedExtensions({ config, deps: host.deps, access, live, signal: controller.signal })
+      ? startPublishedExtensions({
+          config,
+          deps: host.deps,
+          access,
+          live,
+          signal: controller.signal,
+          statusChanged() {
+            publicationChange.resolve();
+            publicationChange = Promise.withResolvers<void>();
+          },
+        })
       : undefined;
     if (publication)
       resources.push(async () => {
@@ -236,6 +247,15 @@ export const createDownloadSourcesFixture = async ({
       core,
       activity,
       publication,
+      async waitForToolSetup(expected: "needs-attention" | undefined) {
+        if (!publication) throw new Error("Publications are disabled");
+        while (true) {
+          // Capture the next change before reading status so a change during the read cannot be lost.
+          const changed = publicationChange.promise;
+          if (!(await publication.status()).busy && publication.toolSetup()?.state === expected) return;
+          await changed;
+        }
+      },
       live,
       api,
       retry,
