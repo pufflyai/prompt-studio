@@ -1,21 +1,21 @@
-import { type CommandContext, commandRef, type StorageGroup } from "@pstdio/sdk/extensions";
+import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
 import { confirmedReply } from "./activity-details";
 import { routineReport, visibleRoutineReply } from "./routine-reply";
 import { loadRoutine, type Occurrence } from "./routine-store";
 import type { AgentRun } from "./run-schema";
-import { runKey } from "./storage";
+import { address, runKey, type SupervisorEdit } from "./storage";
 
 async function retainReply(
   ctx: CommandContext,
   run: AgentRun,
   answer: NonNullable<Awaited<ReturnType<typeof confirmedReply>>>,
-  edits: StorageGroup["edits"],
+  edits: SupervisorEdit[],
 ) {
   const preview = visibleRoutineReply(answer);
   if (!preview) return;
-  const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(run.id)));
-  if (!record.exists || record.deleted) return;
-  edits.push({ recordId: record.recordId, expectedRevision: record.revision, set: { "/routineReply": preview } });
+  const record = await ctx.storage.records.get(address(ctx.storage.records, runKey(run.id)));
+  if (!record) return;
+  edits.push({ target: record, set: { "/routineReply": preview } });
 }
 
 const notify = commandRef<
@@ -31,7 +31,7 @@ export async function notifyChannel(
   occurrence: Occurrence,
   run: AgentRun,
   worker: boolean,
-  edits: StorageGroup["edits"],
+  edits: SupervisorEdit[],
   canNotify: boolean,
 ) {
   if (

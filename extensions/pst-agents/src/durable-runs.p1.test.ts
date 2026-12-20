@@ -3,11 +3,9 @@ import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
 import { runsStop } from "./history-commands";
-import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
 import { show } from "./routine-commands";
-import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
 import { replyTarget } from "./run-thread";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
@@ -194,7 +192,6 @@ test("Activity replies reuse the thread session and workspace", async () => {
 
 test("Activity shows only the final answer and actions for that request", async () => {
   const f = await routineFixture();
-  await f.ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(f.ctx, {
     agentId: f.agent.id,
     key: "show-answer",
@@ -211,33 +208,19 @@ test("Activity shows only the final answer and actions for that request", async 
     scannedBytes: 20,
   });
   const event = {
-    projectId: f.ctx.projectId,
-    resourceType: "session",
-    resourceId: receipt.sessionId,
-    sourceExtensionId: "planner",
-    eventType: "extension.command",
-    actorType: "system" as const,
-    actorId: null,
-    source: "api" as const,
+    extensionId: "pstdio.planner",
+    kind: "ticket-change",
     createdAt: "2026-12-13T10:00:00Z",
+    requestId: receipt.requestId,
   };
-  f.ctx.sessions.listActivity = async () => ({
-    items: [
-      {
-        ...event,
-        id: "other",
-        summary: "Moved another issue",
-        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: "other" } },
-      },
-      {
-        ...event,
-        id: "actual",
-        summary: "Moved PS-148 from Todo to Active",
-        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
-      },
+  f.ctx.sessions.actions = {
+    record: async () => {},
+    recent: async () => [
+      { ...event, id: "other", summary: "Moved another issue", requestId: "other" },
+      { ...event, id: "forged", summary: "Wrong extension", extensionId: "example.other" },
+      { ...event, id: "actual", summary: "Moved PS-148 from Todo to Active" },
     ],
-    nextCursor: null,
-  });
+  };
   const { items } = await activityList.run(f.ctx, { agentId: f.agent.id });
   expect(items[0]).toMatchObject({
     answer: { text: "The ticket is active." },
@@ -247,7 +230,6 @@ test("Activity shows only the final answer and actions for that request", async 
 
 test("Activity shows each turn's final reply when the host has no saved-history reader", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "first", prompt: "Start" });
   const initial = receipts.get(first.admissionKey!)!;
   initial.status = "completed";
@@ -300,7 +282,6 @@ test("Activity shows each turn's final reply when the host has no saved-history 
 
 test.each([true, false])("Activity skips pre-tool text in saved history (truncated %s)", async (truncated) => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "truncated", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -343,7 +324,6 @@ test.each([true, false])("Activity skips pre-tool text in saved history (truncat
 
 test.each([true, false])("Activity never reports pre-tool progress as a final answer (split %s)", async (split) => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "tools", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -373,7 +353,6 @@ test.each([true, false])("Activity never reports pre-tool progress as a final an
 
 test("Activity keeps a bounded final reply when saved history omits an oversized message", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "large", prompt: "Report" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -439,7 +418,6 @@ test("changing a memory category preserves its text and source", async () => {
 
 test("Activity consults saved history when the conversation snapshot predates the final message", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "stale", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -471,7 +449,6 @@ const checkDelivery = async (choice: string) => {
   };
   const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const routine = await createRoutine(ctx, {
     agentId: agent.id,
     time: "09:00",
@@ -654,7 +631,6 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
 
 test("rapid Activity replies queue in order while other threads start beside them", async () => {
   const { ctx, agent, inputs, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const start = (key: string) => activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key });
   const other = await start("older");
   receipts.get(other.admissionKey!)!.status = "completed";
@@ -733,7 +709,6 @@ test("cancelling the last reply keeps earlier work protected and retrying an upl
 
 test("Activity can recover an unconfirmed reply after reopening the thread", async () => {
   const { ctx, agent } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
   const submit = ctx.sessions.submissions.submit;
@@ -752,7 +727,6 @@ test("Activity can recover an unconfirmed reply after reopening the thread", asy
 
 test("replies wait for a visible root's admission, other threads start beside it, and stopping a queued reply leaves the root running", async () => {
   const { ctx, agent } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const submit = ctx.sessions.submissions.submit;
   const visible = Promise.withResolvers<void>();
@@ -830,7 +804,6 @@ test("a competing worker can wait for an intent published before its admission s
 
 test("interrupting a saved reply leaves recovery available without replaying it on the next send", async () => {
   const { ctx, agent, inputs } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
   const threadId = root.id;
@@ -862,7 +835,6 @@ test("interrupting a saved reply leaves recovery available without replaying it 
 
 test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "start", prompt: "Start" });
   const a = receipts.get(first.admissionKey!)!;
   a.status = "completed";
@@ -902,23 +874,18 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
       scannedBytes: 192 * 1024,
     };
   };
-  ctx.sessions.listActivity = async () => ({
-    items: [a, b].map((receipt) => ({
-      projectId: ctx.projectId,
-      resourceType: "session",
-      resourceId: receipt.sessionId,
-      sourceExtensionId: "planner",
-      eventType: "extension.command",
-      actorType: "system" as const,
-      actorId: null,
-      source: "api" as const,
-      createdAt: version,
-      id: receipt.requestId,
-      summary: receipt.requestId,
-      payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
-    })),
-    nextCursor: null,
-  });
+  ctx.sessions.actions = {
+    record: async () => {},
+    recent: async () =>
+      [a, b].map(({ requestId }) => ({
+        extensionId: "pstdio.planner",
+        kind: "ticket-change",
+        createdAt: version,
+        id: requestId,
+        summary: requestId,
+        requestId,
+      })),
+  };
   const read = async () => {
     const { items } = await activityList.run(ctx, { agentId: agent.id });
     for (const receipt of [a, b]) {
@@ -952,7 +919,6 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
 
 test("Activity retries provisional answers and invalidates structured answers on checkpoint edits", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "recovery", prompt: "check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -1039,7 +1005,6 @@ test("Activity retries provisional answers and invalidates structured answers on
 
 test.each([true, false])("Activity isolates oversized history from the answer (same page %s)", async (samePage) => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "boundary", prompt: "check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -1066,7 +1031,6 @@ test.each([true, false])("Activity isolates oversized history from the answer (s
 
 test("Activity keeps searching after partial progress for the final answer", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "partial", prompt: "check" });
   const receipt = receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -1091,7 +1055,6 @@ test("Activity keeps searching after partial progress for the final answer", asy
 
 test("Activity shares a long conversation across batches and validates its checkpoint after metadata edits", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const ids: string[] = [];
   for (let index = 0; index < 13; index++) {
     const run = await activitySubmit.run(ctx, {
@@ -1158,7 +1121,6 @@ test("stopping a queued root cannot discard accepted replies", async () => {
 
 test("cancelled replies stay in submission order when the clock is tied", async () => {
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   setSystemTime(new Date("2026-12-16T12:00:00Z"));
   try {

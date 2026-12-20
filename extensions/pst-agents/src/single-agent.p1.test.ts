@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { activityPage, agentStateView, ensureSupervisor, openProjectAgent } from "./agent-directory";
+import { agentStorage } from "./agent-storage.fixture";
 
-import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { createAgent, projectSupervisor, readIdentity } from "./profiles";
-import { routineIndex } from "./routine-indexes";
-import { agentKey } from "./storage";
+import { address, agentKey } from "./storage";
 import { supervisorInstructions } from "./supervisor-defaults";
 import { views } from "./views";
 
@@ -19,8 +17,7 @@ const input = {
   workspaceId: "w",
 };
 async function fixture() {
-  const storage = createMemoryStorage();
-  await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, routineIndex]);
+  const storage = agentStorage();
   const context = () =>
     makeCommandContext({
       storage,
@@ -55,9 +52,9 @@ test("concurrent creation from independent callers publishes only one project ag
   ]);
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
-  const profiles = await f.storage.records.query({ index: "agents", fields: ["id"] });
-  expect(profiles.records).toHaveLength(1);
-  expect((await f.storage.records.query({ index: "memory-revisions" })).records).toHaveLength(1);
+  const profiles = await f.storage.records.query({ kind: "agents", limit: 100 });
+  expect(profiles.rows).toHaveLength(1);
+  expect((await f.storage.records.query({ kind: "memory-revisions", limit: 100 })).rows).toHaveLength(1);
   const winner = results.find((r) => r.status === "fulfilled");
   if (winner?.status !== "fulfilled") throw new Error("Missing winning agent");
   expect(winner.value.name).toBe("supervisor");
@@ -75,11 +72,14 @@ test("an existing sole legacy profile on another device blocks creation without 
     identity: "Keep me",
     deviceId: "other-device",
   });
-  const recordId = f.storage.records.id(agentKey(original.id));
-  await f.storage.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId, deleted: true }] });
-  const saved = await f.storage.records.read(f.storage.records.id(agentKey(legacy.id)));
+  const recordId = address(f.storage.records, agentKey(original.id));
+  await f.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ id: recordId, kind: "agents", delete: true }],
+  });
+  const saved = await f.storage.records.get(address(f.storage.records, agentKey(legacy.id)));
   await expect(createAgent(f.context(), input)).rejects.toThrow("already has Supervisor");
-  expect(await f.storage.records.read(saved.recordId)).toEqual(saved);
+  expect(await f.storage.records.get(saved!.id)).toEqual(saved);
   expect((await readIdentity(f.storage, legacy.id)).markdown).toBe("Keep me");
 });
 
@@ -92,10 +92,10 @@ test("legacy multiple profiles remain intact and cannot acquire another profile"
     identity: "Second authority",
   });
   const before = await Promise.all(
-    [first, second].map((a) => f.storage.records.read(f.storage.records.id(agentKey(a.id)))),
+    [first, second].map((a) => f.storage.records.get(address(f.storage.records, agentKey(a.id)))),
   );
   await expect(createAgent(f.context(), input)).rejects.toThrow("already has");
-  expect(await Promise.all(before.map((r) => f.storage.records.read(r.recordId)))).toEqual(before);
+  expect(await Promise.all(before.map((r) => f.storage.records.get(r!.id)))).toEqual(before);
   expect((await readIdentity(f.storage, first.id)).markdown).toBe(input.identity);
   expect((await readIdentity(f.storage, second.id)).markdown).toBe("Second authority");
 });
@@ -132,11 +132,12 @@ test("Activity is available before first open and remains alongside the saved se
 test("owner recreation after a singleton tombstone preserves its earlier document revisions", async () => {
   const f = await fixture();
   const original = await createAgent(f.ctx, input);
-  const recordId = f.storage.records.id(agentKey(original.id));
-  const record = await f.storage.records.read(recordId);
+  const recordId = address(f.storage.records, agentKey(original.id));
+  const record = await f.storage.records.get(recordId);
   await f.storage.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId, expectedRevision: record.revision, deleted: true }],
+    localGuards: [{ id: recordId, at: record!.at }],
+    edits: [{ id: recordId, kind: "agents", delete: true }],
   });
   const recreated = await createAgent(f.context(), { ...input, identity: "New approved instructions" });
   expect(recreated.id).toBe(original.id);
@@ -161,17 +162,17 @@ test("native opening respects assigned-device access and retains On/Off on the s
   await agentStateView.body.onValueChange(f.ctx, { renderer, controlId: "enabled", value: false, values: {} });
   expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(false);
   await expect(createAgent(f.context(), input)).rejects.toThrow("already has Supervisor");
-  const recordId = f.storage.records.id(agentKey(agent.id));
+  const recordId = address(f.storage.records, agentKey(agent.id));
   await f.storage.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId, set: { "/deviceId": "other" } }],
+    edits: [{ id: recordId, kind: "agents", set: { "/deviceId": "other" } }],
   });
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that runs Supervisor");
   await expect(ensureSupervisor.run(f.ctx, {})).rejects.toThrow("device");
   expect(await navigation(f.ctx)).toBeUndefined();
   await f.storage.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId, set: { "/deviceId": "d", "/deleting": true } }],
+    edits: [{ id: recordId, kind: "agents", set: { "/deviceId": "d", "/deleting": true } }],
   });
   await expect(ensureSupervisor.run(f.ctx, {})).rejects.toThrow("deleting");
 });
@@ -189,9 +190,9 @@ test("Activity creates Supervisor once with project defaults and leaves checks p
   expect(await ensureSupervisor.run(f.ctx, { harness: { harnessId: "different" } })).toBe(id);
   expect(await projectSupervisor(f.storage)).toMatchObject({ id, harness, workspaceId: "w" });
   expect((await readIdentity(f.storage, id!)).markdown).toBe(supervisorInstructions);
-  expect((await f.storage.records.query({ index: "agents" })).records).toHaveLength(1);
-  const checks = await f.storage.records.query({ index: "routines", fields: ["enabled"] });
-  expect(checks.records.map((row) => row.fields.enabled)).toEqual([false]);
+  expect((await f.storage.records.query({ kind: "agents", limit: 100 })).rows).toHaveLength(1);
+  const checks = await f.storage.records.query({ kind: "routines", limit: 100 });
+  expect(checks.rows.map((row) => row.value.enabled)).toEqual([false]);
 });
 
 test("setup rejects configurations that cannot launch from the project folder", async () => {

@@ -11,7 +11,8 @@ import {
   startExternal,
 } from "./external-targets";
 import { applyMemory } from "./memory";
-import { configureAgent, updateIdentity } from "./profiles";
+import { configureAgent, createAgent, updateIdentity } from "./profiles";
+import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { saveRecords } from "./storage";
@@ -393,8 +394,7 @@ for (const operation of ["first", "continuation"] as const) {
             enter.resolve();
             await gate.promise;
             const guard = request.precondition!;
-            const saved = await context.storage.records.read(guard.recordId);
-            if (saved.revision !== guard.revision) {
+            if (!f.checkSubmission(guard)) {
               const refusal = new Error("The saved state changed before session admission.");
               refusal.name = "SessionCreateRefused";
               throw refusal;
@@ -437,7 +437,7 @@ test("retiring a binding generation fences its pending wake while allowing the r
             entered.resolve();
             await gate.promise;
             const previous = request.precondition!;
-            if ((await ctx.storage.records.read(previous.recordId)).revision !== previous.revision) {
+            if (!f.checkSubmission(previous)) {
               throw Object.assign(new Error("The saved state changed before session admission."), {
                 name: "SessionCreateRefused",
               });
@@ -477,11 +477,10 @@ test("existing sources keep working and revoked legacy revisions stay blocked un
   const recordId = await policyAddress(f.ctx, f.installation);
   const input = { ...f.start(), revision: "legacy", prompt: "External review" };
   for (const enabled of [true, false]) {
-    const record = await f.ctx.storage.records.read(recordId);
+    const record = await f.ctx.storage.records.get(recordId);
     await saveRecords(f.ctx.storage, [
       {
-        recordId,
-        expectedRevision: record.revision,
+        target: record ?? { id: recordId, kind: "channel-approvals", at: null },
         replace: { ...f.installation, deviceId: "device", enabled, revision: "legacy", identityRevision: "old" },
       },
     ]);
@@ -675,4 +674,28 @@ test("opaque provider conversations still require the Channels worker and the sa
   expect((await continueExternal.run(f.context(gateway), { ...input, eventId: "event2" })).target?.sessionId).toBe(
     "s1",
   );
+});
+
+test("a recreated Supervisor can retire a new binding for the same channel without restoring earlier access", async () => {
+  const f = await fixture();
+  const original = await f.resolve();
+  const retire = (revision: string) =>
+    retireExternalBinding.run(f.context(retirement), { ...f.installation, revision, generation: 2 });
+  await retire(original.revision);
+  await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
+  const recreated = await createAgent(f.ctx, {
+    name: f.agent.name,
+    harness: f.agent.harness,
+    identity: "Fresh instructions",
+  });
+  expect(recreated.id).toBe(f.agent.id);
+  const current = await f.resolve();
+  expect(current.revision).not.toBe(original.revision);
+  await expect(
+    startExternal.run(f.context(gateway), { ...f.start(), revision: original.revision, prompt: "old" }),
+  ).rejects.toMatchObject({ code: "target_unavailable" });
+  await retire(current.revision);
+  await expect(
+    startExternal.run(f.context(gateway), { ...f.start(), revision: current.revision, prompt: "new" }),
+  ).rejects.toMatchObject({ code: "target_unavailable" });
 });

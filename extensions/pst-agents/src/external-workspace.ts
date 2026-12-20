@@ -1,8 +1,8 @@
-import type { CommandContext, ExtensionWorkspace, StorageRecord } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionWorkspace, RecordView } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { hash } from "./runs";
-import { StaleRevision, saveRecords } from "./storage";
+import { newItem, StaleRevision, sameRecord, saveRecords } from "./storage";
 
 const bindingSchema = z.object({
   workspaceId: z.string(),
@@ -20,10 +20,10 @@ const pending = (workspace: ExtensionWorkspace) => workspace.initializing || wor
 const ready = (workspace: ExtensionWorkspace) =>
   workspace.providerState === "ready" && !workspace.initializing && workspace.rootPath && !workspace.setupError;
 
-function selection(record: StorageRecord) {
+function selection(record: RecordView) {
   const binding = bindingSchema.parse(record.value);
-  if (binding.retired || record.deleted) throw workspaceUnavailable();
-  return { id: binding.workspaceId, guard: { recordId: record.recordId, revision: record.revision } };
+  if (binding.retired) throw workspaceUnavailable();
+  return { record, id: binding.workspaceId, guard: { recordId: record.id, revision: record.at } };
 }
 
 async function cleanUnadmittedFolder(ctx: CommandContext, key: string, id: string) {
@@ -45,8 +45,7 @@ export async function retireExternalWorkspace(
   try {
     await saveRecords(ctx.storage, [
       {
-        recordId: workspace.guard.recordId,
-        expectedRevision: workspace.guard.revision,
+        target: workspace.record,
         set: { "/retired": true },
       },
     ]);
@@ -92,8 +91,8 @@ export class SnapshotChanged extends Error {
 }
 
 // Reuses a bound folder for the same snapshot, or names an unadmitted folder made before an edit.
-async function boundFolder(ctx: CommandContext, key: string, binding: StorageRecord, snapshot: Snapshot) {
-  if (!binding.exists || binding.deleted) return {};
+async function boundFolder(ctx: CommandContext, key: string, binding: RecordView | undefined, snapshot: Snapshot) {
+  if (!binding) return {};
   const bound = selection(binding);
   const { identityRevision, memoryRevision } = bindingSchema.parse(binding.value);
   if (identityRevision !== snapshot.identityRevision || memoryRevision !== snapshot.memoryRevision) {
@@ -106,17 +105,15 @@ async function boundFolder(ctx: CommandContext, key: string, binding: StorageRec
   return {};
 }
 
+const usable = (workspace: ExtensionWorkspace) => pending(workspace) || ready(workspace);
+
 /**
  * Returns the thread folder for exactly this snapshot. Admission is guarded by both the binding and
  * the agent record, so a folder for other Instructions or memory can never be admitted.
  */
-export async function externalWorkspace(
-  ctx: CommandContext,
-  key: string,
-  snapshot: Snapshot,
-  agentGuard: { recordId: string; revision: string },
-) {
-  const recordId = ctx.storage.records.id(`external-workspace:${key}`);
+export async function externalWorkspace(ctx: CommandContext, key: string, snapshot: Snapshot, profile: RecordView) {
+  const slot = newItem(ctx.storage.records, `external-workspace:${key}`);
+  const recordId = slot.id;
   let made: Awaited<ReturnType<typeof provision>> | undefined;
   const discardMine = async (keep?: string) => {
     if (made?.created && made.workspace.id !== keep)
@@ -124,14 +121,14 @@ export async function externalWorkspace(
   };
   // Each lost binding write means another attempt saved first; choose again from the saved binding.
   for (let attempt = 0; attempt < 3; attempt++) {
-    const binding = await ctx.storage.records.read(recordId);
+    const binding = await ctx.storage.records.get(recordId);
     const { bound, outdated } = await boundFolder(ctx, key, binding, snapshot);
     if (bound) {
       await discardMine(bound.id);
       return bound;
     }
     // Only an attempt holding the current agent may replace a folder made for other revisions.
-    if (outdated && (await ctx.storage.records.read(agentGuard.recordId)).revision !== agentGuard.revision) {
+    if (!sameRecord(profile, await ctx.storage.records.get(profile.id))) {
       await discardMine();
       throw new SnapshotChanged("Supervisor changed before the Slack thread started.");
     }
@@ -139,15 +136,22 @@ export async function externalWorkspace(
     // A folder made by a lost write is reused; it belongs to this snapshot.
     made ??= await provision(ctx, key, snapshot);
     const { workspace } = made;
-    if (!pending(workspace) && !ready(workspace)) {
+    if (!usable(workspace)) {
       await cleanUnadmittedFolder(ctx, key, workspace.id);
       throw workspaceUnavailable();
     }
     try {
       // A folder still being prepared is bound too, so a later edit can find and remove it.
-      await saveRecords(ctx.storage, [
-        { recordId, expectedRevision: binding.revision, replace: { workspaceId: workspace.id, key, ...snapshot } },
-      ]);
+      await saveRecords(
+        ctx.storage,
+        [
+          {
+            target: binding ?? slot,
+            replace: { workspaceId: workspace.id, key, ...snapshot },
+          },
+        ],
+        [profile],
+      );
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
       continue;
@@ -156,8 +160,8 @@ export async function externalWorkspace(
     if (outdated) await cleanUnadmittedFolder(ctx, key, outdated);
     if (pending(workspace)) throw preparing();
     // The guard is only returned while the binding still names this snapshot's folder.
-    const saved = await ctx.storage.records.read(recordId);
-    if (bindingSchema.parse(saved.value).workspaceId === workspace.id) return selection(saved);
+    const saved = await ctx.storage.records.get(recordId);
+    if (saved && bindingSchema.parse(saved.value).workspaceId === workspace.id) return selection(saved);
   }
   throw preparing();
 }

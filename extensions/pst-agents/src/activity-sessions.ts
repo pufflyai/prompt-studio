@@ -7,8 +7,8 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import { activityPage } from "./activity-model";
 import { ownedAgent } from "./commands";
-import { runIndex } from "./indexes";
 import { activitySessionTarget } from "./navigation";
 import { agentRef } from "./profiles";
 import { withFreshCursor } from "./query-cursor";
@@ -31,29 +31,18 @@ async function sessionRuns(ctx: CommandContext, agentId: string, session: Sessio
   const runs = [];
   let cursor: string | undefined;
   do {
-    const page = await ctx.storage.records.query({
-      index: runIndex.name,
-      fields: ["id", "threadId", "requestId", "createdAt", "promptHash", "triggerKind", "status"],
-      where: {
-        all: [
-          { field: "agentId", op: "eq", value: agentId },
-          {
-            any: [
-              { field: "sessionId", op: "eq", value: session.id },
-              ...(root
-                ? [
-                    { field: "id", op: "eq" as const, value: root.id },
-                    { field: "threadId", op: "eq" as const, value: root.id },
-                  ]
-                : []),
-            ],
-          },
-        ],
+    const page = await activityPage(
+      ctx.storage.records,
+      root ? "thread" : "session",
+      {
+        agentId,
+        sessionId: session.id,
+        ...(root && { threadId: root.id }),
       },
-      limit: 100,
+      100,
       cursor,
-    });
-    for (const { fields } of page.records) {
+    );
+    for (const { fields } of page.rows) {
       let requestId = typeof fields.requestId === "string" ? fields.requestId : undefined;
       if (!requestId && root) requestId = await admittedRequest(ctx, String(fields.id));
       if (!requestId && (fields.status === "refused" || fields.status === "abandoned")) continue;
@@ -66,7 +55,7 @@ async function sessionRuns(ctx: CommandContext, agentId: string, session: Sessio
         requestId,
       });
     }
-    cursor = page.cursor ?? undefined;
+    cursor = page.after;
   } while (cursor);
   return runs.reverse();
 }

@@ -2,7 +2,6 @@ import { type AutomationRun, type CommandContext, defineCommand, l10n, params } 
 import { z } from "zod";
 import { wakePrompt } from "./commands";
 import { changed } from "./events";
-import { scheduledWakeIndex } from "./indexes";
 import { loadAgent, profileGeneration, projectAgents, requireDevice, requireProfileGeneration } from "./profiles";
 import {
   expiredRunReason,
@@ -29,7 +28,7 @@ import {
   scheduledWakeDispatchId,
   wakeAutomationInput,
 } from "./scheduled-wake-store";
-import { readMarkdown, runKey } from "./storage";
+import { address, markdownFile, readMarkdown, runKey } from "./storage";
 
 const scheduledWake = wakeSchema.pick({ agentId: true, key: true, prompt: true }).extend({
   at: z.iso.datetime({ offset: true }),
@@ -57,15 +56,16 @@ export const dispatchScheduledWake = defineCommand({
       throw new Error("Use wakes schedule to schedule a Supervisor wake.");
     }
     const { wake, record } = await readScheduledWake(ctx.storage, wakeId);
-    if (record.deleted) return { wakeId, status: "cancelled" as const };
+    if (!record && (await ctx.storage.records.deletion(address(ctx.storage.records, `scheduled-wake:${wakeId}`))))
+      return { wakeId, status: "cancelled" as const };
     if (!wake) throw new Error("Scheduled wake not found.");
     await requireDevice(ctx, wake);
-    const runRecord = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
-    if (runRecord.deleted || (await readWakeOwner(ctx.storage, wake)).deleted) {
+    const runDeleted = await ctx.storage.records.deletion(address(ctx.storage.records, runKey(wakeId)));
+    if (runDeleted || !(await readWakeOwner(ctx.storage, wake))) {
       return { wakeId, status: "cancelled" as const };
     }
     if (Date.parse(wake.at) > Date.now()) throw new Error("This Supervisor wake is not due yet.");
-    const prompt = await readMarkdown(ctx.storage, record.asset);
+    const prompt = await readMarkdown(ctx.storage, markdownFile(record));
     if ((await hash(prompt)) !== wake.promptHash) throw new Error("The original wake prompt could not be verified.");
     const run = await wakeAgent(
       ctx,
@@ -100,7 +100,7 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
       : await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
   if (job.id !== knownJob?.id) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   const { wake } = await readScheduledWake(ctx.storage, wakeId);
-  if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
+  if (!wake || wake.cancelled || !(await readWakeOwner(ctx.storage, wake))) {
     await cancelWakeJob(ctx, job.id);
     throw new Error("This wake was cancelled before scheduling finished.");
   }
@@ -145,9 +145,8 @@ async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
 }
 
 async function requirePendingWake(ctx: CommandContext, wakeId: string) {
-  const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
-  if (record.deleted) throw new Error("This wake was cancelled. Use a new key to schedule a different wake.");
-  return record;
+  const cancelled = await ctx.storage.records.deletion(address(ctx.storage.records, runKey(wakeId)));
+  if (cancelled) throw new Error("This wake was cancelled. Use a new key to schedule a different wake.");
 }
 
 async function retryAttempt(ctx: CommandContext, wake: ScheduledWake) {
@@ -263,21 +262,23 @@ export const listScheduledWakes = defineCommand({
   async run(ctx, { cursor }) {
     const { deviceId } = await ctx.workspaces.getDevice();
     const page = await ctx.storage.records.query({
-      index: scheduledWakeIndex.name,
-      where: { field: "deviceId", op: "eq", value: deviceId },
-      fields: ["id"],
+      kind: "scheduled-wakes",
+      orderBy: "createdAt",
+      desc: true,
+      where: { deviceId },
+
       limit: 25,
-      cursor,
+      after: cursor,
     });
     const rows = await Promise.all(
-      page.records.map(async ({ fields }) => {
+      page.rows.map(async ({ value: fields }) => {
         const wakeId = String(fields.id);
         const { wake } = await readScheduledWake(ctx.storage, wakeId);
         if (!wake || wake.deviceId !== deviceId) return [];
-        const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
+        const cancelled = await ctx.storage.records.deletion(address(ctx.storage.records, runKey(wakeId)));
         const attempt = wake.reservation?.attempt;
         const summary = { wakeId, agentId: wake.agentId, key: wake.key, at: wake.at, attempt };
-        if (record.deleted) return [{ ...summary, status: "cancelled" as const, error: null }];
+        if (cancelled) return [{ ...summary, status: "cancelled" as const, error: null }];
         const saved = await savedWakeOutcome(ctx, wakeId).catch(() => undefined);
         if (saved) return [{ ...summary, ...saved }];
         let job: AutomationRun | undefined;
@@ -312,7 +313,7 @@ export const listScheduledWakes = defineCommand({
         return [{ ...summary, status, error: job?.error }];
       }),
     );
-    return { items: rows.flat(), nextCursor: page.cursor };
+    return { items: rows.flat(), nextCursor: page.next };
   },
 });
 

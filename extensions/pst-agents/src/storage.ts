@@ -1,12 +1,66 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import type {
   AssetReference,
   ExtensionStorageApi,
-  StorageGroup,
-  StoragePredicate,
-  StorageRecord,
-  StorageSaveOutcome,
+  JsonObject,
+  RecordEdit,
+  RecordOutcome,
+  Records,
+  RecordView,
 } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { supervisorStorage } from "./indexes";
 
+export const address = (records: Records, key: string) => projectRecordId(records.projectId, key);
+
+export function newItem(records: Records, key: string) {
+  const kind = Object.entries(supervisorStorage.kinds).find(([, definition]) =>
+    key.startsWith(definition.upgrade.prefix),
+  )?.[0];
+  if (!kind) throw new Error("Unrecognized Supervisor record key.");
+  return { id: address(records, key), kind, at: null };
+}
+
+type Target = RecordView | ReturnType<typeof newItem>;
+export type SupervisorEdit = { target: Target } & (
+  | { replace: JsonObject; asset?: AssetReference }
+  | { set: JsonObject }
+  | { remove: true }
+);
+
+export const metadata = ({ value }: RecordView) => {
+  const { $asset, ...data } = value;
+  return data;
+};
+
+const pointer = z.object({ sha256: z.string(), byteLength: z.number(), mediaType: z.string() });
+export const markdownFile = (record: RecordView) => (record.value.$asset ? pointer.parse(record.value.$asset) : null);
+
+function recordEdit(edit: SupervisorEdit): RecordEdit {
+  const { id, kind } = edit.target;
+  if ("remove" in edit) return { id, kind, delete: true };
+  if ("set" in edit) return { id, kind, set: edit.set };
+  const file = edit.asset ?? ("value" in edit.target && edit.target.value.$asset);
+  return { id, kind, replace: { ...edit.replace, ...(file && { $asset: file }) } };
+}
+
+export function commitChanges(storage: ExtensionStorageApi, changes: SupervisorEdit[], guards: RecordView[] = []) {
+  return storage.records.commit({
+    operationId: crypto.randomUUID(),
+    localGuards: [...guards, ...changes.map((change) => change.target)].map(({ id, at }) => ({ id, at })),
+    conditional: true,
+    edits: changes.map(recordEdit),
+  });
+}
+
+export async function saveRecords(storage: ExtensionStorageApi, changes: SupervisorEdit[], guards?: RecordView[]) {
+  requireSaved(await commitChanges(storage, changes, guards));
+}
+
+export function requireRecord(record: RecordView | undefined, message: string) {
+  if (!record || record.value.retired === true) throw new Error(message);
+  return record;
+}
 export async function hash(input: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -23,20 +77,11 @@ export class StaleRevision extends Error {
   }
 }
 
-export function requireSaved(outcome: StorageSaveOutcome | null) {
-  if (!outcome || outcome.state === "refused") throw new StaleRevision();
+export function requireSaved(outcome: RecordOutcome) {
+  if (outcome.state === "refused") throw new StaleRevision();
   if (outcome.state !== "saved-locally" && outcome.state !== "synced") {
     throw new Error("The project did not confirm the save. Read the current saved state before trying again.");
   }
-}
-
-export function saveRecords(storage: ExtensionStorageApi, edits: StorageGroup["edits"]) {
-  return storage.records.commit({ operationId: crypto.randomUUID(), edits }).then(requireSaved);
-}
-
-export function requireRecord(record: StorageRecord, message: string) {
-  if (!record.exists || record.deleted) throw new Error(message);
-  return record;
 }
 
 export async function stageMarkdown(storage: ExtensionStorageApi, markdown: string) {
@@ -65,12 +110,51 @@ export function limitPage(limit = 50) {
   return limit;
 }
 
+const orders = {
+  agents: "name",
+  "agent-runs": "createdAt",
+  "memory-revisions": "createdAt",
+  routines: "nextDueAt",
+  "routine-occurrences": "dueAt",
+} as const;
+
+// Confirm one bounded page before returning it. Owners can delete a routine
+// and its occurrences between the indexed read and loading their prompts.
+export async function liveRows(records: Records, rows: RecordView[]) {
+  if (!rows.length) return [];
+  const current = await records.getMany(rows.map((row) => row.id));
+  return current.filter(
+    (row, index): row is RecordView => !!row && row.kind === rows[index]?.kind && row.rev === rows[index]?.rev,
+  );
+}
+
+export const sameRecord = (before: RecordView, after: RecordView | undefined) =>
+  before.id === after?.id && before.rev === after.rev && JSON.stringify(before.value) === JSON.stringify(after.value);
+
 export async function readRecordPage(
   storage: ExtensionStorageApi,
-  index: string,
-  input: { limit?: number; cursor?: string; where?: StoragePredicate },
+  kind: keyof typeof orders,
+  input: { limit?: number; cursor?: string; where: Record<string, string> },
 ) {
-  const page = await storage.records.query({ ...input, index, limit: limitPage(input.limit), fields: [] });
-  const items = await Promise.all(page.records.map(({ recordId }) => storage.records.read(recordId)));
-  return { items: items.filter((record) => !record.deleted).map(({ value }) => value), nextCursor: page.cursor };
+  const limit = limitPage(input.limit);
+  const items: JsonObject[] = [];
+  let after = input.cursor;
+  do {
+    const page = await storage.records.query({
+      kind,
+      orderBy: orders[kind],
+      desc: ["createdAt", "dueAt"].includes(orders[kind]),
+      where: input.where,
+      after,
+      limit: Math.min(100, limit - items.length),
+    });
+    for (const { value } of await liveRows(storage.records, page.rows)) {
+      if (kind === "agents" && value.deleting === true) continue;
+      if (kind === "memory-revisions" && value.pendingLearning === true) continue;
+      const { $asset, ...metadata } = value;
+      items.push(metadata);
+    }
+    after = page.next ?? undefined;
+  } while (after && items.length < limit);
+  return { items, nextCursor: after ?? null };
 }

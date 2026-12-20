@@ -1,7 +1,7 @@
-import type { ExtensionStorageApi, SessionSubmissionReceipt, StorageRecord } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, RecordView, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
-import { hash, readMarkdown, runKey } from "./storage";
+import { address, hash, markdownFile, readMarkdown, metadata as recordMetadata, runKey } from "./storage";
 
 export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
@@ -51,9 +51,9 @@ export const runSchema = z.strictObject({
 export type AgentRun = z.infer<typeof runSchema>;
 
 export async function loadRun(storage: ExtensionStorageApi, id: string) {
-  const record = await storage.records.read(storage.records.id(runKey(id)));
-  if (!record.exists || record.deleted) return null;
-  return { record, run: runSchema.parse(record.value) };
+  const record = await storage.records.get(address(storage.records, runKey(id)));
+  if (!record) return null;
+  return { record, run: runSchema.parse(recordMetadata(record)) };
 }
 
 export const wakeSchema = z.strictObject({
@@ -135,8 +135,8 @@ export function createRunIntent(
 }
 
 const legacyTaskBoundary = "\n\n## Current task\n\n";
-export const loadTask = async (storage: ExtensionStorageApi, saved: { record: StorageRecord; run: AgentRun }) => {
-  const markdown = await readMarkdown(storage, saved.record.asset);
+export const loadTask = async (storage: ExtensionStorageApi, saved: { record: RecordView; run: AgentRun }) => {
+  const markdown = await readMarkdown(storage, markdownFile(saved.record));
   if ((await hash(markdown)) === saved.run.promptHash) return markdown;
   // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
   const divider = markdown.indexOf(legacyTaskBoundary);

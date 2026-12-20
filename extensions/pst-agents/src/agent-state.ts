@@ -1,7 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
-import { StaleRevision, saveRecords } from "./storage";
+import { saveRecords } from "./storage";
 
 export class AgentOff extends Error {
   constructor() {
@@ -13,7 +13,7 @@ export class AgentOff extends Error {
 export async function showAgentState(ctx: ExtensionContextBase, agentId: string) {
   const { agent, record } = await loadAgent(ctx.storage, agentId);
   await requireDevice(ctx, agent);
-  return { agentId, enabled: agent.enabled, revision: record.revision };
+  return { agentId, enabled: agent.enabled, revision: record.at };
 }
 
 export async function setAgentEnabled(
@@ -24,9 +24,8 @@ export async function setAgentEnabled(
 ) {
   const { agent, record } = await loadAgent(ctx.storage, agentId);
   await requireDevice(ctx, agent);
-  if (record.revision !== expectedRevision) throw new StaleRevision();
   // Operational state must not invalidate accepted work or its configuration snapshot.
-  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision, set: { "/enabled": enabled } }]);
+  await saveRecords(ctx.storage, [{ target: { ...record, at: expectedRevision }, set: { "/enabled": enabled } }]);
   await changed(ctx, agentId).catch(() => undefined);
   return showAgentState(ctx, agentId);
 }
@@ -38,7 +37,7 @@ export async function requireEnabledAgent(ctx: ExtensionContextBase, agentId: st
   return saved;
 }
 
-// Every fresh admission must pass record.revision as the durable host precondition.
+// Every fresh admission must pass record.at as the durable host precondition.
 // A worker-local lock cannot fence a retired worker which still has an invocation.
 export async function withEnabledAgent<T>(
   ctx: ExtensionContextBase,

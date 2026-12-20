@@ -1,9 +1,9 @@
 import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { activityPage } from "./activity-model";
 import { requireEnabledAgent } from "./agent-state";
 import { ownedAgent } from "./commands";
 import { imageType } from "./image-type";
-import { routineIndex } from "./routine-indexes";
 import { cancelUpcoming } from "./routines";
 import { taskFiles } from "./run-schema";
 import { loadRun } from "./runs";
@@ -11,22 +11,13 @@ import { loadRun } from "./runs";
 const agentId = params.text({ required: true, label: "Supervisor" });
 
 export async function upcomingRoutines(ctx: ExtensionContextBase, agent: { id: string; deviceId: string }) {
-  const page = await ctx.storage.records
-    .query({
-      index: routineIndex.name,
-      fields: ["id", "name", "nextDueAt"],
-      limit: 3,
-      where: {
-        all: [
-          { field: "agentId", op: "eq", value: agent.id },
-          { field: "deviceId", op: "eq", value: agent.deviceId },
-          { field: "enabled", op: "eq", value: true },
-          { field: "nextDueAt", op: "gte", value: new Date().toISOString() },
-        ],
-      },
-    })
-    .catch(() => null);
-  return (page?.records ?? []).map(({ fields }) => ({
+  const page = await activityPage(
+    ctx.storage.records,
+    "upcoming",
+    { agentId: agent.id, deviceId: agent.deviceId, now: new Date().toISOString() },
+    3,
+  ).catch(() => null);
+  return (page?.rows ?? []).map(({ fields }) => ({
     id: String(fields.id),
     title: String(fields.name),
     dueAt: String(fields.nextDueAt),
@@ -65,11 +56,13 @@ export const activityAttach = defineCommand({
   params: { agentId, uploadIds: params.json({ required: true }) },
   async run(ctx, { agentId, uploadIds }) {
     const ids = z.array(z.string().min(1)).min(1).max(100).parse(uploadIds);
-    const files = ctx.storage.scope({ type: "supervisor-draft", id: agentId }).files;
+    const files = ctx.storage.files;
     const saved: { fileId: string; name: string }[] = [];
     try {
       await requireEnabledAgent(ctx, agentId);
-      const staged = new Map((await files.list()).map((file) => [file.id, file]));
+      const staged = new Map(
+        (await files.list({ type: "supervisor-draft", id: agentId })).map((file) => [file.id, file]),
+      );
       for (const id of ids) {
         const upload = staged.get(id);
         if (!upload) throw new Error("The selected file is no longer available.");
