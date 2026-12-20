@@ -6,7 +6,7 @@ import { PaletteGroupLabel } from "@/components/command-palette/palette-list";
 import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { resolveIconComponent } from "@/utils/resolve-icon-component";
-import type { ReferenceOption } from "./reference-menu-plugin";
+import type { ReferenceOption } from "./reference-results";
 import { useComposerMenuPosition } from "./use-composer-menu-position";
 import { useTypeaheadScope } from "./use-typeahead-scope";
 

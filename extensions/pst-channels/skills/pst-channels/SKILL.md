@@ -3,7 +3,7 @@ name: pst-channels
 description: Configure a Slack connection and named destinations in Prompt Studio and inspect delivery receipts when Channels is installed.
 ---
 
-Use qualified Channels commands on the device assigned to the connection. Project sync does not control Slack.
+Install and enable both Channels and Slack for Channels. Reconnect with the same Slack workspace and app after upgrading from the combined extension. Use qualified Channels commands on the device assigned to the connection. Project sync does not control Slack.
 
 - Check `pst pstdio.channels status` for connection health, `defaultReplies` (the default destination only) and `supervisorAlerts`. Test each source with a mention from an allowed account.
 - List configured aliases with `pst pstdio.channels destinations list`. An alias identifies a Slack channel or DM.

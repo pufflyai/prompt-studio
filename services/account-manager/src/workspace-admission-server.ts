@@ -10,6 +10,7 @@ if (!source || !connectionString || !tokenFile)
 const policy = JSON.parse(readFileSync(source, "utf8"));
 const config = workspacePolicyConfig.parse({
   ...policy,
+  monthlyBudgetCents: process.env.WORKSPACE_MONTHLY_BUDGET_CENTS,
   templates: { ...policy.templates, ...JSON.parse(process.env.WORKSPACE_JOB_RESERVATIONS ?? "{}") },
   token: readFileSync(tokenFile, "utf8").trim(),
 });

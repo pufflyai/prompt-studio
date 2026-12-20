@@ -16,20 +16,15 @@ type Deps = Pick<
 >;
 
 const removeDispatchStartedEntriesForSession = async (deps: Deps, sessionId: string) => {
-  const entries = await deps.sessionQueueEntriesService.listDispatchStarted();
+  const entries = await deps.sessionQueueEntriesService.listDispatchStarted(sessionId);
   for (const entry of entries) {
-    if (entry.session_id === sessionId && !entry.sender_json)
-      await deps.sessionQueueEntriesService.remove(entry.queue_position);
+    if (!entry.sender_json) await deps.sessionQueueEntriesService.remove(entry.queue_position);
   }
 };
 
 const getDispatchStartedEntryForSession = async (deps: Deps, session: OrphanedSession) => {
-  const entries = await deps.sessionQueueEntriesService.listDispatchStarted();
-  return entries.find(
-    (entry) =>
-      entry.session_id === session.id &&
-      (!entry.sender_json || entry.sender_json.runStartedAt === session.last_request_started),
-  );
+  const entries = await deps.sessionQueueEntriesService.listDispatchStarted(session.id);
+  return entries.find((entry) => !entry.sender_json || entry.sender_json.runStartedAt === session.last_request_started);
 };
 
 type OrphanedSession = Awaited<ReturnType<Deps["sessionService"]["listActive"]>>[number];

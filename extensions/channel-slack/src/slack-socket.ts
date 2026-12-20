@@ -1,4 +1,5 @@
 import { SocketModeClient } from "@slack/socket-mode";
+import { credentialRejected } from "./slack-errors";
 import {
   acknowledgeSlackEvent,
   type IngressDisposition,
@@ -64,9 +65,8 @@ export const openSlackIngress = async ({
     await client.start();
     connected = true;
   } catch (error) {
-    await client.disconnect();
-    const response = error && typeof error === "object" && "data" in error ? error.data : undefined;
-    if (response && typeof response === "object" && "ok" in response && response.ok === false) {
+    await client.disconnect().catch(() => undefined);
+    if (credentialRejected(error)) {
       throw new SlackConnectionError("credential_unavailable", "Slack did not accept the Socket Mode app token.");
     }
     throw new SlackConnectionError("offline", "Could not connect to Slack Socket Mode.");

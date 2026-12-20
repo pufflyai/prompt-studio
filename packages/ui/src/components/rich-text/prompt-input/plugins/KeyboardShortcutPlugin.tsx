@@ -33,10 +33,9 @@ const handleTypeaheadKey = (editor: LexicalEditor, event: KeyboardEvent) => {
   return true;
 };
 
-const handleDirectSend = (event: KeyboardEvent, send?: () => void) => {
-  if (!send || !shouldSubmitDirectly(event)) return false;
+const submitOnce = (event: KeyboardEvent, send?: () => void) => {
   event.preventDefault();
-  if (!event.repeat) send();
+  if (!event.repeat) send?.();
   return true;
 };
 
@@ -50,12 +49,8 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
       (event: KeyboardEvent) => {
         if (event.isComposing) return false;
         if (editor.getRootElement()?.hasAttribute("aria-controls")) return handleTypeaheadKey(editor, event);
-        if (handleDirectSend(event, onSubmitNow)) return true;
-        if (shouldSubmitOnEnter(event)) {
-          event.preventDefault();
-          onSubmit?.();
-          return true;
-        }
+        if (shouldSubmitOnEnter(event)) return submitOnce(event, onSubmit);
+        if (onSubmitNow && shouldSubmitDirectly(event)) return submitOnce(event, onSubmitNow);
 
         if ((shouldRecallPrevious(event) && onRecallPrevious?.()) || (shouldRecallNext(event) && onRecallNext?.())) {
           event.preventDefault();

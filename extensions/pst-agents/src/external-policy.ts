@@ -5,12 +5,17 @@ import { hash } from "./runs";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
 const channelsRetirement = "pstdio.channels.command.prepare-binding-approval";
+const addressPart = z
+  .string()
+  .min(1)
+  .max(320)
+  .regex(/^[^\p{C}]+$/u);
 const identifier = z.string().regex(/^[A-Za-z0-9._:-]{1,160}$/);
 export const installationSchema = z.strictObject({
   agentId: identifier,
-  appId: z.string().regex(/^A[A-Z0-9]{2,40}$/),
-  teamId: z.string().regex(/^T[A-Z0-9]{2,40}$/),
-  channelId: z.string().regex(/^[CDG][A-Z0-9]{2,40}$/),
+  appId: addressPart,
+  teamId: addressPart,
+  channelId: addressPart,
 });
 
 // Previously saved sources carry a random approval revision. Retain their revocation
@@ -25,14 +30,15 @@ export const policySchema = z.object({
 
 export const requestSchema = installationSchema.extend({
   revision: identifier,
-  threadId: z.string().regex(/^\d{10,}\.\d{6}$/),
+  threadId: addressPart,
+  steerIfRequestId: addressPart.optional(),
   bindingGeneration: z.number().int().positive(),
   eventId: identifier,
   alertOccurrenceId: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-  // Room for a 12,000-character Slack message, its thread instructions and the list of shared files.
+  // Room for a 12,000-character channel message, its thread instructions and the list of shared files.
   prompt: z.string().max(20_000).optional(),
   // Session attachments Channels uploaded for this message. The host checks that they exist in this project.
   attachments: z

@@ -9,7 +9,7 @@ import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palett
 import { type BadgeDraft, createComposerBadges } from "./composer-badges";
 import { editableReferenceText, linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
-import type { ResourceLinksService } from "./resource-links-types";
+import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
 const providers = new WeakMap<object, WorkbenchResourceLinksOptions>();
 const retryCommand = "workbench.resources.retryReferences";
@@ -185,13 +185,26 @@ const createReferences = (
   };
   const badges = createComposerBadges(workbench, projectId, markdown, state);
   const search: ReferenceSearch = async (query, signal, page) => {
-    const candidates = await service.search(query, signal, page);
+    const progress = page?.progress;
+    const suggest = (candidates: ResourceLinkCandidate[]) => suggestions(query, candidates);
+    const candidates = await service.search(
+      query,
+      signal,
+      page && {
+        cursors: page.cursors,
+        next: page.next,
+        progress: progress && ((partial) => progress(suggest(partial))),
+      },
+    );
+    return suggest(candidates);
+  };
+  const suggestions = (query: string, candidates: ResourceLinkCandidate[]) => {
     const matches = candidates.filter(
       ({ resource }) => resource.projectId === projectId && resourceKey(source) !== resourceKey(resource),
     );
     const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
     const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))];
-    return suggestions.map(({ resource, group, description, indicator }) => {
+    return suggestions.map(({ resource, group, indicator }) => {
       const kind = workbench.resources.getKind(resource.type, resource.extensionId);
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;
@@ -203,7 +216,6 @@ const createReferences = (
         description: resource.type,
         group: group || kind?.label || resource.type,
         icon: resource.icon ?? kind?.icon,
-        detail: description,
         rowIcon: createElement(WorkbenchResourcePaletteIcon, {
           icon: resource.icon ?? kind?.icon ?? "file-text",
           iconColor: resource.iconColor,

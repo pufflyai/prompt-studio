@@ -1,0 +1,222 @@
+import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import type { DeliveryRequest } from "./contracts";
+import { deliver, describe, schema } from "./contracts";
+import { type Connection, gateways, runGateway } from "./gateway-process";
+import { slackChannelId, slackTeamId } from "./gateway-protocol";
+import { slackAppId } from "./slack-ingress";
+import { discoverSlack, InvalidCredentials } from "./slack-setup";
+
+const gatewayId = "pstdio.channel-slack.command.gateway";
+const denied = () => new Error("Unavailable Slack connection.");
+const caller = (ctx: CommandContext, command = "pstdio.channels.command.supervise") => {
+  const identity = ctx.invocation.authority;
+  const subject = identity?.subject;
+  if (
+    identity?.version !== 1 ||
+    identity.projectId !== ctx.projectId ||
+    subject?.kind !== "automation" ||
+    subject.commandRef !== command ||
+    subject.deviceId !== identity.deviceId
+  )
+    throw denied();
+  return subject;
+};
+export const inspect = defineCommand({
+  id: "inspect",
+  title: l10n("provider.inspect", "Verify Slack workspace"),
+  params: { channelId: params.text() },
+  run(ctx, { channelId }) {
+    if (channelId && !slackChannelId.test(channelId)) throw denied();
+    return discoverSlack(ctx, channelId ?? "");
+  },
+});
+
+export const gateway = defineCommand({
+  id: "gateway",
+  automation: true,
+  title: l10n("provider.gateway", "Connect Slack"),
+  params: schema,
+  async run(ctx, { request }) {
+    const subject = caller(ctx, gatewayId);
+    const c = request as Connection;
+    const workspace = await ctx.workspaces.getDefault();
+    if (
+      ctx.source !== "automation" ||
+      !workspace?.rootPath ||
+      workspace.id !== c.workspaceId ||
+      gateways.has(ctx.projectId)
+    )
+      throw denied();
+    const details = await discoverSlack(ctx, "").catch((error) =>
+      error instanceof InvalidCredentials ? ("credential_unavailable" as const) : ("offline" as const),
+    );
+    if (typeof details === "string") return { health: details };
+    if (details.teamId !== c.teamId || (c.inboundAppId && details.appId !== c.inboundAppId))
+      return { health: "wrong_workspace" };
+    return runGateway(ctx, c, workspace.rootPath, subject.runId);
+  },
+});
+
+export const describeSlack = defineCommand({
+  id: "describe",
+  implements: [describe],
+  params: schema,
+  title: l10n("provider.describe", "Check Slack connection"),
+  async run(ctx, { request }) {
+    const { runId } = caller(ctx);
+    const { operation, account, appId, generation, workspaceId } = request as {
+      operation: string;
+      account: string;
+      appId?: string;
+      generation: number;
+      workspaceId: string;
+    };
+    if (
+      !slackTeamId.test(account) ||
+      (appId && !slackAppId.test(appId)) ||
+      !Number.isSafeInteger(generation) ||
+      generation < 1
+    )
+      throw denied();
+    const live = gateways.get(ctx.projectId);
+    const descriptor = (workerId: string, health: string) => ({
+      account,
+      appId: appId ?? "send-only",
+      workerId,
+      health,
+      features: ["threads", "working", "files", "stream", "audience"],
+    });
+    if (live) {
+      const c = live.connection;
+      if (
+        c.router !== runId ||
+        c.generation !== generation ||
+        c.teamId !== account ||
+        c.inboundAppId !== appId ||
+        c.workspaceId !== workspaceId
+      )
+        throw denied();
+      if (operation === "stop") live.stop();
+      else live.renew();
+      return descriptor(live.workerId, "verified");
+    }
+    if (operation === "status") return descriptor(runId, "offline");
+    if (operation !== "start") throw denied();
+    const connection: Connection = {
+      teamId: account,
+      generation,
+      workspaceId,
+      router: runId,
+      ...(appId ? { inboundAppId: appId } : {}),
+    };
+    const run = await ctx.automation.enqueue({
+      command: gatewayId,
+      key: runId,
+      input: { params: { request: connection }, workspaceId },
+    });
+    const current = await ctx.automation.get(run.id);
+    const health = (current?.result as { health?: string } | null)?.health;
+    return descriptor(
+      run.id,
+      health ?? (current?.status === "running" || current?.status === "queued" ? "starting" : "offline"),
+    );
+  },
+});
+
+const permit = commandRef<{ id: string }, boolean | "pending">({ extensionId: "pstdio.channels", id: "permit-v1" });
+function validPayload(r: DeliveryRequest) {
+  switch (r.operation) {
+    case "post":
+      return typeof r.text === "string" && !!r.text.trim();
+    case "file":
+      return (
+        typeof r.eventId === "string" &&
+        !!r.eventId &&
+        typeof r.fileId === "string" &&
+        (r.maxBytes === undefined || (Number.isSafeInteger(r.maxBytes) && r.maxBytes >= 0))
+      );
+    case "stream":
+      return r.action && ["start", "append", "stop"].includes(r.action.kind);
+    case "audience":
+    case "statusReady":
+      return true;
+    case "startWorking":
+    case "restoreOwner":
+    case "stopWorking":
+    case "clearReaction":
+      return r.event?.teamId === r.address.account && r.event.channelId === r.address.conversation;
+    default:
+      return false;
+  }
+}
+export const deliverSlack = defineCommand({
+  id: "deliver",
+  implements: [deliver],
+  params: schema,
+  title: l10n("provider.deliver", "Deliver to Slack"),
+  async run(ctx, { request }) {
+    const { runId } = caller(ctx);
+    const live = gateways.get(ctx.projectId);
+    const r = request as DeliveryRequest;
+    if (!r.address || !r.id || !validPayload(r)) throw denied();
+    if (
+      !live ||
+      live.connection.router !== runId ||
+      r.generation !== live.connection.generation ||
+      live.connection.teamId !== r.address.account
+    )
+      throw denied();
+    const { working, reactions, transport } = live;
+    const target = {
+      teamId: r.address.account,
+      channelId: r.address.conversation,
+      threadTs: r.address.thread,
+      generation: r.generation,
+      botUserId: r.botUserId,
+    };
+    const authorize = async () => {
+      const result = await ctx.commands.execute(permit, { params: { id: r.id } });
+      if (!result.ok || gateways.get(ctx.projectId) !== live) return false;
+      return result.value;
+    };
+    switch (r.operation) {
+      case "post":
+        return transport.post({ target, text: r.text, independent: r.independent === true, authorize });
+      case "stream":
+        return transport.stream?.({ target, action: r.action, authorize });
+      case "audience":
+        return transport.audience?.(target);
+      case "file": {
+        const result = await transport.slackFile?.({
+          target,
+          fileId: r.fileId,
+          maxBytes: r.maxBytes,
+          authorize: r.maxBytes === undefined ? undefined : authorize,
+        });
+        if (result?.kind === "file") {
+          const { data, ...metadata } = result;
+          return data ? { ...metadata, data: Buffer.from(data).toString("base64") } : metadata;
+        }
+        return result;
+      }
+      case "startWorking":
+        working.startWorking(r.event);
+        break;
+      case "restoreOwner":
+        working.restoreOwner(r.event);
+        break;
+      case "stopWorking":
+        working.stopWorking(r.event, r.posted);
+        break;
+      case "clearReaction":
+        reactions.remove(r.event);
+        break;
+      case "statusReady":
+        working.statusReady();
+        break;
+      default:
+        throw denied();
+    }
+    return true;
+  },
+});

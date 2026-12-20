@@ -41,6 +41,8 @@ export interface ResourceLinksService {
       cursors?: ReadonlyMap<string, string>;
       next: Map<string, string>;
       requireComplete?: boolean;
+      /** Receives the first page as providers answer, before the search settles. */
+      progress?(candidates: ResourceLinkCandidate[]): void;
     },
   ): Promise<ResourceLinkCandidate[]>;
   resolve(resources: ResourceRef[], signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;

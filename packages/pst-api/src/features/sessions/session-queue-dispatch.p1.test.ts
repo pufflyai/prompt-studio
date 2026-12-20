@@ -73,7 +73,7 @@ test.each(["start", "follow_up", "resume"])("keeps a queued %s for retry when st
   }
 });
 
-test("dispatch uses the saved request model and complete parameters after the draft selection changes", async () => {
+test("dispatch reads edits made after discovery and keeps the queued settings", async () => {
   const started = Promise.withResolvers<HarnessStartInput>();
   const app = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([
@@ -117,10 +117,14 @@ test("dispatch uses the saved request model and complete parameters after the dr
       last_selected_model: "draft",
       params_json: { thinking: "low", safe: true },
     });
-    const [entry] = await app.deps.sessionQueueEntriesService.listPendingBySession(session.id);
-    const result = await dispatchQueuedEntry(app.deps, (await app.deps.sessionService.get(session.id))!, entry);
+    const [entry] = await app.deps.sessionQueueEntriesService.listPendingPositions();
+    await app.deps.sessionQueueEntriesService.updatePending(entry.queue_position, { prompt: "Edited" });
+    const queued = (await app.deps.sessionService.get(session.id))!;
+    const result = await dispatchQueuedEntry(app.deps, queued, entry);
     await result?.settled;
+    expect(await dispatchQueuedEntry(app.deps, queued, entry)).toBeUndefined();
     const input = await started.promise;
+    expect(input.prompt).toBe("Edited");
     expect(input.model).toBe("saved");
     expect(input.params).toEqual({ thinking: "high", safe: false });
   } finally {

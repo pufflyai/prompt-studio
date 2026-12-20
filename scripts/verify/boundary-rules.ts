@@ -114,7 +114,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-scripts",
   ],
   "canvas-tests": ["@pstdio/ui", "pst-dashboard", "pst-scripts"],
-  "pst-scripts": ["pst-api-contracts", "pst-extensions", "pst-benchmarks"],
+  "pst-scripts": ["channels", "channel-slack", "@pstdio/sdk", "pst-api-contracts", "pst-extensions", "pst-benchmarks"],
   "@pstdio/desktop": [
     "@pstdio/canvas",
     "@pstdio/ui",
@@ -179,6 +179,7 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 
 // These edges support test infrastructure, never packaged runtime imports.
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
+  "pst-scripts": ["channels", "channel-slack", "@pstdio/sdk"],
   "pst-db": ["@pstdio/sdk"],
   "pst-api": ["pst-scripts"],
   "@pstdio/desktop": ["pstdio-terminal"],

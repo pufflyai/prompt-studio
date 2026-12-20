@@ -4,6 +4,11 @@ import { createLogger } from "pst-logging";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({
+  monthlyBudgetCents: z
+    .string()
+    .regex(/^[0-9]+$/)
+    .transform(Number)
+    .pipe(z.int32().positive()),
   deployment: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   token: z.string().regex(/^\S{24,512}$/),
   namespace: z.string().regex(/^[a-z0-9-]{1,63}$/),
@@ -19,6 +24,7 @@ export const workspacePolicyConfig = z.strictObject({
 });
 
 type PolicyConfig = z.infer<typeof workspacePolicyConfig>;
+type BudgetConfig = Pick<PolicyConfig, "deployment" | "monthlyBudgetCents">;
 
 const launch = z.object({
   workspace_id: z.uuid(),
@@ -132,7 +138,7 @@ type BudgetWarning = {
 type Warn = (warning: BudgetWarning) => void;
 
 function createBudgetCheck(
-  deployment: string,
+  { deployment, monthlyBudgetCents }: BudgetConfig,
   warn: Warn = (warning) => logger.warn(warning, "Monthly budget blocked workspace admission"),
 ) {
   // The controller retries queued launches. Keep one warning timestamp per configured template.
@@ -145,11 +151,11 @@ function createBudgetCheck(
   ): Promise<BudgetBlock | undefined> => {
     const { rows: months } = await client.query<BudgetMonth>(
       `WITH required AS (SELECT unnest($1::date[]) AS month)
-         SELECT required.month::text, (50000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
+         SELECT required.month::text, ($2::int - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
          GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,
-      [required],
+      [required, monthlyBudgetCents],
     );
     if (!months.length) return "unfunded";
     const blocked = months.find(({ remaining }) => remaining === null || remaining < requiredCents);
@@ -170,12 +176,12 @@ function createBudgetCheck(
 // controller queue. Only the locked transaction below can authorize a launch.
 export function createWorkspaceBudgetReader(
   pool: Pool,
-  deployment: string,
+  config: BudgetConfig,
   template: string,
   reservation: JobReservation,
   warn?: Warn,
 ) {
-  const checkBudget = createBudgetCheck(deployment, warn);
+  const checkBudget = createBudgetCheck(config, warn);
   return async () => {
     const { rows } = await pool.query<{ at: string; overdue: boolean }>(`
     SELECT statement_timestamp()::text AS at, EXISTS (
@@ -195,7 +201,7 @@ export function createWorkspaceBudgetReader(
 export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig, warn?: Warn) {
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
-  const checkBudget = createBudgetCheck(deployment, warn);
+  const checkBudget = createBudgetCheck(config, warn);
 
   async function reserve(input: z.infer<typeof launch>) {
     const { workspace_id, principal_id, template_name } = input;

@@ -278,7 +278,6 @@
   "cloud-workspaces.workspace-row": "Ligne d’espace de travail",
   "remote-testing.comparison-base": "Base de comparaison (par défaut : origin/main)",
   "remote-testing.run-tests-remotely": "Exécuter les tests à distance",
-  "remote-testing.run-the-repository-s-test-suite-on-a-remote-pocketcoder-environment-and-manage-those-environments": "Exécuter la suite de tests du dépôt dans un environnement PocketCoder distant et gérer ces environnements.",
   "remote-testing.run-id": "ID de l’exécution",
   "remote-testing.run-row": "Ligne d’exécution",
   "remote-testing.check-remote-testing": "Vérifier les tests à distance",

@@ -117,3 +117,41 @@ test("failed refreshes preserve live results only within the same search", async
   failed = true;
   expect(await read()).toEqual([]);
 });
+
+test("a slow provider never hides answered results, and a repeated query starts from them", async () => {
+  const registry = createCommandPaletteResourceRegistry();
+  const fast = result("fast");
+  let slow = result("slow-old");
+  let release = () => {};
+  registry.registerProvider({ id: "fast", title: "Fast", query: async () => [fast] });
+  registry.registerProvider({
+    id: "slow",
+    title: "Slow",
+    query: () => new Promise((resolve) => (release = () => resolve([slow]))),
+  });
+  const shown: string[][] = [];
+  const search = () => {
+    const done = registry.queryProviders({
+      query: "",
+      limit: 10,
+      onProgress: (groups) => shown.push(groups.flatMap((group) => group.results.map((item) => item.id))),
+    });
+    return { done };
+  };
+
+  const first = search();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(shown).toEqual([["fast"]]);
+  release();
+  await first.done;
+  expect(shown.at(-1)).toEqual(["fast", "slow-old"]);
+
+  shown.length = 0;
+  slow = result("slow-new");
+  const second = search();
+  expect(shown).toEqual([["fast", "slow-old"]]);
+  release();
+  expect((await second.done).flatMap((group) => group.results.map((item) => item.id))).toEqual(["fast", "slow-new"]);
+  expect(shown.at(-1)).toEqual(["fast", "slow-new"]);
+});

@@ -271,6 +271,7 @@ describe("resolveOrphanedSessions resolution", () => {
   test.each([null, "/ready"])("reattaches orphan with workspace root %s", async (root) => {
     const staleSession = {
       id: "session-reattach",
+      last_request_started: "current",
       agent: OPENCODE_ID,
       agent_session_id: "oc-xyz",
       cwd: "/work",
@@ -304,7 +305,10 @@ describe("resolveOrphanedSessions resolution", () => {
       },
       sessionQueueEntriesService: {
         recordSubmissionMessages: async () => {},
-        listDispatchStarted: async () => [],
+        listDispatchStarted: async (id: string) => [
+          { session_id: id, queue_position: 1, sender_json: { runStartedAt: "previous" } },
+          { session_id: id, queue_position: 2, sender_json: { runStartedAt: "current" } },
+        ],
         remove: async () => {},
       },
       sessionService: {
@@ -319,6 +323,7 @@ describe("resolveOrphanedSessions resolution", () => {
 
     await resolveOrphanedSessions(deps);
 
+    expect(store.get(staleSession.id)?.submissionCheckpointPosition).toBe(2);
     expect(reattach).toHaveBeenCalledTimes(1);
     expect(reattach).toHaveBeenCalledWith(
       expect.anything(),
@@ -490,7 +495,11 @@ describe("resolveOrphanedSessions reattach failures", () => {
       project_id: "p1",
     };
     const transitionStatus = mock(async () => ({ ...staleSession, status: "disconnected" }));
-    const removeQueueEntry = mock(async () => {});
+    const removeQueueEntry = mock(async (_position: number) => {});
+    const listDispatchStarted = mock(async (id: string) => [
+      { session_id: id, queue_position: 3 },
+      { session_id: id, queue_position: 4, sender_json: { runStartedAt: "previous" } },
+    ]);
     const controller = new AbortController();
     const reattach = mock(() => {
       if (reattach.mock.calls.length === 2) controller.abort();
@@ -508,7 +517,7 @@ describe("resolveOrphanedSessions reattach failures", () => {
       workspaceSessionService: { getWorkspaceBySessionId: async () => null },
       sessionQueueEntriesService: {
         recordSubmissionMessages: async () => {},
-        listDispatchStarted: async () => [{ session_id: staleSession.id, queue_position: 3 }],
+        listDispatchStarted,
         remove: removeQueueEntry,
       },
       sessionService: {
@@ -523,7 +532,8 @@ describe("resolveOrphanedSessions reattach failures", () => {
     await resolveOrphanedSessions(deps, controller.signal);
 
     expect(reattach).toHaveBeenCalledTimes(1);
-    expect(removeQueueEntry).toHaveBeenCalledWith(3);
+    expect(listDispatchStarted.mock.calls).toEqual([[staleSession.id], [staleSession.id]]);
+    expect(removeQueueEntry.mock.calls).toEqual([[3]]);
     expect(transitionStatus).toHaveBeenCalledWith(staleSession.id, "disconnected", expect.anything());
   });
 });
