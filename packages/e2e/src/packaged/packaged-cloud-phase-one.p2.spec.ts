@@ -2,8 +2,9 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTextEditingClient, type StorageRecord } from "@pstdio/sdk/extensions";
+import { createTextEditingClient } from "@pstdio/sdk/extensions";
 import { createSyncSpace, openState, openSummary, sealState } from "pst-sync/encryption";
+
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { test as base, expect } from "../scripts/playwright-test";
@@ -272,7 +273,10 @@ test("three independent packaged devices keep extension content, offline collabo
   await first.command(projectId, acceptanceOwner, "commit", {
     group: {
       operationId: "offline-asset-reference",
-      edits: [{ recordId: "offline-asset", replace: "phase-one-secret-asset-name", asset }],
+      edits:
+        process.env.E2E_SQLITE === "1"
+          ? [{ id: "offline-asset", kind: "entry", replace: { name: "phase-one-secret-asset-name", $asset: asset } }]
+          : [{ recordId: "offline-asset", replace: "phase-one-secret-asset-name", asset }],
     },
   });
   await fixture.peer.restart();
@@ -299,8 +303,8 @@ test("three independent packaged devices keep extension content, offline collabo
         },
       });
     const rows = await read<{
-      cards: StorageRecord[];
-      migrated: StorageRecord[];
+      cards: { recordId: string; value: { position: string } }[];
+      migrated: unknown[];
       shape: { value: { items: unknown } };
     }>(device, projectId);
     expect([
@@ -315,7 +319,7 @@ test("three independent packaged devices keep extension content, offline collabo
     ]).toContainEqual(rows.shape.value.items);
     expect(rows.migrated).toHaveLength(2);
     expect(rows.cards.map((row) => row.recordId).sort()).toEqual(["card-a", "card-b", "card-c"]);
-    expect(new Set(rows.cards.map((row) => (row.value as { position: string }).position)).size).toBe(3);
+    expect(new Set(rows.cards.map((row) => row.value.position)).size).toBe(3);
     await expect.poll(() => read(device, projectId)).toEqual(await read(first, projectId));
     const identities = await Promise.all(
       allocations.map(({ id }) =>
@@ -412,17 +416,19 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   const { fixture, first, second, third, devices, projectId } = await setup(resources, []);
   const completion = expect.configure({ timeout: 10_000 });
   const space = await createSyncSpace({ projectId, spaceOwner: null, keys: [packagedProjectKey] });
-  const documentId = await space.documentId(JSON.stringify([acceptanceOwner, "record-stream-v2"]));
-  const group = (round: string) =>
-    Array.from({ length: 8 }, (_, index) => ({
-      recordId: `large-${index}`,
-      replace: `phase-one-secret-${round}${"x".repeat(200_000)}`,
-    }));
+  const pilot = process.env.E2E_SQLITE === "1";
+  const documentId = await space.documentId(
+    pilot ? "records-v2" : JSON.stringify([acceptanceOwner, "record-stream-v2"]),
+  );
+  const entry = (id: string, value: string) =>
+    pilot ? { id, kind: "entry", replace: { value } } : { recordId: id, replace: value };
+  const payload = (round: string) => `phase-one-secret-${round}${"x".repeat(200_000)}`;
+  const group = (round: string) => Array.from({ length: 8 }, (_, index) => entry(`large-${index}`, payload(round)));
   // A real initial latest state, shared by all three devices before the third loses connectivity.
   await first.command(projectId, acceptanceOwner, "commit", {
     group: {
       operationId: "replacement-seed",
-      edits: [{ recordId: "baseline", replace: "b".repeat(100_000) }, ...group("seed")],
+      edits: [entry("baseline", "b".repeat(100_000)), ...group("seed")],
     },
   });
   for (const device of devices) await synced(device, projectId, completion);
@@ -435,7 +441,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   const old = await fixture.peer.captureSnapshot(documentId);
   await fixture.peer.blockDevice(third.environmentId, true);
   await third.command(projectId, acceptanceOwner, "commit", {
-    group: { operationId: "third-offline", edits: [{ recordId: "offline-kept", replace: "phase-one-secret-offline" }] },
+    group: { operationId: "third-offline", edits: [entry("offline-kept", "phase-one-secret-offline")] },
   });
   let priorState = old.state.stateId;
   const replacements = new Set<string>();
@@ -501,11 +507,11 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
           await synced(second, projectId, completion);
           await completion
             .poll(() =>
-              second.command<StorageRecord[]>(projectId, acceptanceOwner, "read-acceptance-records", {
+              second.command<{ value: string }[]>(projectId, acceptanceOwner, "read-acceptance-records", {
                 ids: ["large-7"],
               }),
             )
-            .toMatchObject([{ value: group(String(index))[7]!.replace }]);
+            .toMatchObject([{ value: payload(String(index)) }]);
         });
       });
     }
@@ -515,7 +521,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   await third.client.account.retryProjectSync(projectId);
   for (const device of devices) await synced(device, projectId, completion);
   const offlineValue = async (device: CloudAcceptanceDevice) =>
-    device.command<StorageRecord[]>(projectId, acceptanceOwner, "read-acceptance-records", {
+    device.command<{ value: string }[]>(projectId, acceptanceOwner, "read-acceptance-records", {
       ids: ["offline-kept", "large-7"],
     });
   for (const device of devices)
