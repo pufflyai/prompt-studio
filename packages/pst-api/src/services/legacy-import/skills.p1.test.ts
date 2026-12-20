@@ -20,6 +20,9 @@ test("the project skill catalog reads the migrated files by hash, including file
     const paths: string[] = [];
     try {
       await db.pglite.exec(`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Project','P',now(),now());
+    INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
+      VALUES ('browser','pstdio-skill-browser','pstdio.pstdio-skill-browser','Skills','local_path','/browser',now(),now());
+    INSERT INTO project_extensions(project_id,extension_ref,enabled,created_at,updated_at) VALUES ('p','browser',true,now(),now());
     INSERT INTO skills(id,project_id,name,description,created_at,updated_at,deleted_at)
       VALUES ('first','p','deploy','Deploy from source',now(),now(),null),('retired','p','old','',now(),now(),now());`);
       for (const [id, path, text] of [
@@ -50,6 +53,8 @@ test("the project skill catalog reads the migrated files by hash, including file
       deviceId: "device",
     });
     try {
+      const browser = connection.sqlite.query("SELECT extension_id FROM extensions WHERE id='browser'").get();
+      expect(browser).toEqual({ extension_id: owner.ownerId });
       const records = app.records.forOwner(owner);
       expect(await records.count({ kind: "skill" })).toBe(1);
       const item = await records.get("skill:first");

@@ -11,10 +11,12 @@ import {
 } from "pst-db";
 
 import { createTransportFixture, startRelay } from "pst-relay/testing";
+import { createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
+import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
 
@@ -23,6 +25,7 @@ beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 const extensionId = "example.notes";
 
+const skillBody = (name: string) => `# ${name}\n${"東京 ".repeat(160_000)}`;
 const seed = async (home: string, workbenchId: string, name: string, after: number) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
@@ -32,6 +35,18 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     );
     await db.pglite.exec(`INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
        VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now())`);
+    const files = createFilesStorageService(join(home, "storage"));
+    const data = Buffer.from(skillBody(name));
+    const file = files.writeFile(workbenchId, name, data);
+    await db.pglite.query(
+      "INSERT INTO skills(id,project_id,name,description,created_at,updated_at) VALUES ($1,$2,$1,'From this device',now(),now())",
+      [name, workbenchId],
+    );
+    await db.pglite.query(
+      `INSERT INTO files(id,project_id,owner,path,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at)
+      VALUES ($1,$2,$3,'SKILL.md','SKILL.md','text',$4,$5,$6,now(),now())`,
+      [name, workbenchId, `skill:${name}`, file, data.length, files.computeHash(data)],
+    );
     const storage = createExtensionStorageDBService(db.db);
     const { records } = await storage.open({ owner: { workbenchId, extensionId } });
     await records.commit({
@@ -140,7 +155,17 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
           access: async () => access,
           compact: false,
         });
-      return { notes, connect };
+      const owner = { projectId: workbenchId, ownerId: "pstdio.skill-browser" };
+      const skills = records.forOwner(owner);
+      const readSkill = async (id: string) => {
+        const item = await skills.get(`skill:${id}`);
+        const entry = parseRecordSkill(item?.value).files["SKILL.md"];
+        if (!entry || typeof entry === "string") throw new Error("Missing skill attachment");
+        const stream = await records.forAssets(owner).read(entry.$asset);
+        return new Response(stream).text();
+      };
+      expect(await readSkill(name)).toBe(skillBody(name));
+      return { notes, connect, readSkill };
     };
     const a = await prepare("first");
     const b = await prepare("second");
@@ -161,9 +186,10 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await first.synchronize();
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
-    for (const { notes } of [a, b, c]) {
+    for (const { notes, readSkill } of [a, b, c]) {
       expect((await notes.get("original"))?.value).toMatchObject({ title: "from old storage", extra: "offline field" });
       for (const id of ["first", "second", "lagging"]) {
+        expect(await readSkill(id)).toBe(skillBody(id));
         expect((await notes.get(id))?.value.title).toBe(id);
         expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
       }

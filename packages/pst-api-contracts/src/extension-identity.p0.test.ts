@@ -10,7 +10,7 @@ import {
 
 test("historical first-party owners have one canonical identity and one retained transport identity", () => {
   validateExtensionIdentityRenames(extensionIdentityRenames);
-  expect(extensionIdentityRenames).toHaveLength(13);
+  expect(extensionIdentityRenames).toHaveLength(14);
   for (const { from, to } of extensionIdentityRenames) {
     const oldId = `${from.publisher}.${from.name}`;
     const id = `${to.publisher}.${to.name}`;
