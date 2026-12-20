@@ -82,6 +82,57 @@ const moving = { logical: { type: "string" } } as const;
 const other = { field: "logical", op: "ne", value: { parameter: "logical" } } as const;
 const selected = { field: "logical", op: "in", value: { parameter: "ids" } } as const;
 const parameters = { ids: { type: "strings" } } as const;
+const column = { field: "statusId", op: "eq", value: { parameter: "column" } } as const;
+const columnPlan = {
+  model: "tickets",
+  fields: ["logical", "importedId"],
+  orderBy: [{ field: "logical", direction: "asc" }],
+} as const;
+// Bulk actions need only identity and status. Preparing titles here would open every document
+// in the project before the first column can be archived.
+const {
+  nativeId,
+  importedId,
+  logical,
+  nativeStatus,
+  importedStatus,
+  statusId,
+  nativeArchived,
+  importedArchived,
+  archived,
+} = positionFields;
+export const ticketColumnModel = {
+  id: "ticket-column",
+  version: 1,
+  models: {
+    tickets: {
+      kinds: ["ticket", "tickets"],
+      fields: {
+        nativeId,
+        importedId,
+        logical,
+        nativeStatus,
+        importedStatus,
+        statusId,
+        nativeArchived,
+        importedArchived,
+        archived,
+      },
+    },
+  },
+  plans: {
+    column: {
+      ...columnPlan,
+      parameters: { column: { type: "string" }, after: { type: "string" } },
+      where: { all: [active, column, { field: "logical", op: "gt", value: { parameter: "after" } }] },
+    },
+    columnIds: {
+      ...columnPlan,
+      parameters: { column: { type: "string" }, ...parameters },
+      where: { all: [active, column, selected] },
+    },
+  },
+} as const satisfies RecordReadModelBundle;
 export const ticketOrderModel = {
   id: "ticket-order",
   version: 1,
@@ -165,13 +216,15 @@ export const ticketOrderModel = {
 
 export const ticketOrderPage = async (
   storage: ExtensionStorageApi,
-  plan: keyof typeof ticketOrderModel.plans,
+  plan: keyof typeof ticketOrderModel.plans | keyof typeof ticketColumnModel.plans,
   offset = 0,
   limit = 100,
   args?: Record<string, string | string[]>,
 ) => {
   const models = storage.records.readModels;
-  const prepared = await models.prepare({ bundle: ticketOrderModel.id });
+  const prepared = await models.prepare({
+    bundle: Object.hasOwn(ticketColumnModel.plans, plan) ? ticketColumnModel.id : ticketOrderModel.id,
+  });
   try {
     const { selection } = await models.select({ binding: prepared.binding, plan, args });
     return await models.project({ selection, offset, limit });

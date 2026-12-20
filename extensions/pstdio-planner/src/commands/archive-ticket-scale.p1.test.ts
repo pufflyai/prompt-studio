@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { observeTicketRecords } from "../data/storage-reads.fixture";
 import { createTicketRecordStorage, seedTicketIdentity } from "../data/ticket-context.fixture";
+import { ticketRecords } from "../data/ticket-records";
 import type { Ticket } from "../data/types";
 import { queuedRun } from "./archive-context.fixture";
 import { archiveTicketColumnAction } from "./archive-ticket";
@@ -22,20 +22,34 @@ test("archive all selects bounded column pages and never reads unrelated tickets
   const rows = Array.from({ length: 5000 }, (_, index) => row(index));
   const storage = await createTicketRecordStorage(rows);
   for (const ticket of rows.slice(0, 205)) seedTicketIdentity(storage, ticket);
-  // Tickets are records since storage version 5; their record reads count as ticket reads.
-  const tickets = observeTicketRecords(storage);
-  storage.records = tickets.storage.records;
-  const original = storage.collection.bind(storage);
-  const readIds = tickets.reads;
-  const commit = storage.records.commitIfCurrent;
+  const original = ticketRecords(storage);
+  const readIds: string[] = [];
+  const { records } = storage;
+  const get = records.get.bind(records),
+    getMany = records.getMany.bind(records),
+    query = records.query.bind(records);
+  records.get = async (id) => {
+    readIds.push(id);
+    return get(id);
+  };
+  records.getMany = async (ids) => {
+    readIds.push(...ids);
+    return getMany(ids);
+  };
+  records.query = async (input) => {
+    const page = await query(input);
+    if (input.kind === "ticket" || input.kind === "tickets") readIds.push(...page.rows.map((row) => row.id));
+    return page;
+  };
+  const commit = records.commit.bind(records);
   let largestBatch = 0,
     commitCount = 0;
   let writing = 0;
   let peak = 0;
-  storage.records.commitIfCurrent = async (group) => {
+  storage.records.commit = async (group) => {
     largestBatch = Math.max(largestBatch, group.edits.length);
     commitCount++;
-    expect(group.edits.every((edit) => !edit.replace && edit.set?.["/archived"] === true)).toBe(true);
+    expect(group.edits.every((edit) => "set" in edit && edit.set?.["/archived"] === true)).toBe(true);
     writing++;
     peak = Math.max(peak, writing);
     try {
@@ -44,35 +58,6 @@ test("archive all selects bounded column pages and never reads unrelated tickets
     } finally {
       writing--;
     }
-  };
-  storage.collection = <T>(name: string) => {
-    const collection = original<T>(name);
-    if (name !== "tickets") return collection;
-    const get = collection.get.bind(collection);
-    const read = collection.read.bind(collection);
-    const update = collection.updateIfUnchanged.bind(collection);
-    collection.list = async () => {
-      throw Error("Full ticket collection read");
-    };
-    collection.get = async (id: string) => {
-      readIds.push(id);
-      return get(id);
-    };
-    collection.read = async (id) => {
-      readIds.push(id);
-      return read(id);
-    };
-    collection.updateIfUnchanged = async (id, revision, value) => {
-      writing++;
-      peak = Math.max(peak, writing);
-      try {
-        await Promise.resolve();
-        return await update(id, revision, value);
-      } finally {
-        writing--;
-      }
-    };
-    return collection;
   };
   const ctx = makeCommandContext({
     storage,
@@ -93,6 +78,6 @@ test("archive all selects bounded column pages and never reads unrelated tickets
   expect(largestBatch).toBe(100);
   expect(commitCount).toBe(3);
   expect(readIds.every((id) => Number(id.slice(7)) < 205)).toBe(true);
-  expect((await original<Ticket>("tickets").get(rows[204].id))?.archived).toBe(true);
-  expect((await original<Ticket>("tickets").get(rows[205].id))?.archived).toBe(false);
+  expect((await original.get(rows[204].id))?.archived).toBe(true);
+  expect((await original.get(rows[205].id))?.archived).toBe(false);
 });
