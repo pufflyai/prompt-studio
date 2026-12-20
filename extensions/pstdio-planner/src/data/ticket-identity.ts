@@ -2,7 +2,10 @@ import type { CommandContext, ExtensionContextBase, ResourceIdentity } from "@ps
 import { deriveTitle } from "../utils/derive-title";
 
 export type TicketContext = Pick<ExtensionContextBase, "storage" | "resources"> &
-  Partial<Pick<ExtensionContextBase, "activity" | "projectId" | "extensionId"> & Pick<CommandContext, "invocation">>;
+  Partial<
+    Pick<ExtensionContextBase, "activity" | "projectId" | "extensionId" | "sessions"> &
+      Pick<CommandContext, "invocation">
+  >;
 type TicketIdentityInput = { id: string; content?: string };
 
 // Native record text is already saved; read its title without a second text write.
