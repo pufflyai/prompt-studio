@@ -176,6 +176,10 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
       return outcome(id);
     },
     watch: createMemoryRecordWatch({ replica, owner, query, isClosed: () => closed, stops }),
+    async canMigrate() {
+      await ready();
+      return true;
+    },
     migrate(version, run) {
       const result = migrations.then(async () => {
         await ready();

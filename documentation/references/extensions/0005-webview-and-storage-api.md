@@ -444,12 +444,29 @@ To join on an imported item ID, declare a string field with `role: "key"` and
 Here `reviews` is the collection name. The host checks the full storage address,
 including its owner and project. A copied ID inside the record does not affect the join.
 
+For titles, arrays, and objects that a list needs only for visible rows, declare
+`role: "projection"` on the local field and its file-valued dependencies. The host
+reads these values after selecting a page. Filters and sorting still build indexes
+for fields they use.
+
+Use `records.migrate(version, run)` for a versioned upgrade. If older records can
+arrive later through sync, check `await records.canMigrate()` before converting them.
+A private override can read the original records while the published extension
+handles the upgrade.
+
 Before removing a record’s files, check `await records.deletion(id)`. A result of
 `"deleted"` confirms the permanent deletion. Wait for confirmation when the
 result is `"pending"`. A live or unknown ID returns `undefined`. A missing
 result from `records.get(id)` alone cannot distinguish these cases.
 
 ## Records tests (0.7, unreleased)
+
+To test offline edits, import `createMemoryRecordDevices` from
+`@pstdio/sdk/testing/bun` and pass the same declarations as for `createMemoryRecords`.
+The two storage APIs in `pair.devices` have independent SQLite databases.
+`await pair.merge()` delivers pending saves in device order. It simulates ordered
+delivery only. File transfers require separate tests. Call `await pair.close()`
+in a `finally` block.
 
 Bun tests can use the production Records engine without a running host. Import the
 fixture from the Bun-only testing entry and declare the same kinds and indexes as
