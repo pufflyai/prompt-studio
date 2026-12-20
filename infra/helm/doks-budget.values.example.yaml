@@ -23,6 +23,8 @@ pocketcoder:
       image: registry.example.org/prompt-studio/account-manager@sha256:REPLACE_WITH_IMAGE_DIGEST
       command: ["bun", "dist/workspace-admission-server.js"]
       env:
+        - name: WORKSPACE_MONTHLY_BUDGET_CENTS
+          value: "REPLACE_WITH_MONTHLY_BUDGET_IN_CENTS"
         - name: WORKSPACE_ADMISSION_CONFIG_FILE
           value: /etc/pstdio/workspace-admission/config.json
         - name: WORKSPACE_ADMISSION_TOKEN_FILE
