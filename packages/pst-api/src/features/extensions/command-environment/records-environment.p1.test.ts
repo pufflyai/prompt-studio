@@ -201,3 +201,30 @@ test("anchor validator Records writes preserve refs while allowing independent f
     await f.close();
   }
 });
+
+test("cleanup can prove a ticket was deleted across restart without mistaking missing records for deletions", async () => {
+  const f = await setup();
+  try {
+    const { records } = requireRecords(f.environment()).storage;
+
+    expect(await records.deletion("ticket")).toBeUndefined();
+    await records.commit({
+      operationId: "add",
+      edits: [{ kind: "task", id: "ticket", replace: { title: "Example" } }],
+    });
+    expect(await records.deletion("ticket")).toBeUndefined();
+    await records.commit({ operationId: "remove", edits: [{ kind: "task", id: "ticket", delete: true }] });
+    expect(await records.get("ticket")).toBeUndefined();
+    expect(await records.deletion("ticket")).toBe("deleted");
+    expect(await records.deletion("unknown")).toBeUndefined();
+
+    await f.local.restart();
+    f.bind();
+    expect(await requireRecords(f.environment()).storage.records.deletion("ticket")).toBe("deleted");
+    const owner = { projectId: "project-1", ownerId: "example.other" };
+    await f.local.records.registerKinds({ ...owner, kinds: { task: {} } });
+    expect(await f.local.records.forOwner(owner).deletion("ticket")).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});

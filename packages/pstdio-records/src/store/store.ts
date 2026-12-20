@@ -111,6 +111,12 @@ export class Store {
       .get(id);
     return row ? { id, kind: row.kind, val: JSON.parse(row.val) as JsonObject } : undefined;
   }
+  // Cleanup can check a tombstone without loading the value or its text documents.
+  deletion(id: string) {
+    const row = this.idx.db.query<{ del: number }, [string]>("SELECT del FROM items WHERE id=? AND vdel=1").get(id);
+    if (!row) return undefined;
+    return row.del ? ("deleted" as const) : ("pending" as const);
+  }
   referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);
   referenceTargetPage = (query: ReferenceTargetQuery) => this.idx.referenceTargetPage(query);
   hasReference = (id: string, dir: "in" | "out" = "in") => this.idx.hasReference(id, dir);

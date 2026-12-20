@@ -129,7 +129,7 @@ const recordsStorageSurface = (storage: unknown, filePrefix: string) => {
   return object({
     records: object({
       projectId: value,
-      ...calls("get", "getMany", "query", "count", "refs", "commit", "outcome"),
+      ...calls("get", "getMany", "deletion", "query", "count", "refs", "commit", "outcome"),
       ids: object({
         create: { kind: "local", name: "storageId" },
         derive: { kind: "local", name: "recordDerivedId", namespace: data.deriveNamespace },

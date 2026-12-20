@@ -21,6 +21,7 @@ beforeAll(async () => {
     `export default {
     async read(ctx) {
       if (ctx.storage.records.projectId !== "project") throw new Error("Missing bound project");
+      if(await ctx.storage.records.deletion("removed")!=="deleted") throw new Error("Missing deletion proof");
       const models = ctx.storage.records.readModels;
       const prepared = await models.prepare({bundle:"cards"});
       try {
@@ -108,6 +109,7 @@ const withWorker = async <T>(
     storage: {
       records: {
         projectId: "project",
+        deletion: async (id: string) => (id === "removed" ? "deleted" : undefined),
         [recordsContextData]: { namespace: ["p", "e"], positionDevice: "device" },
         readModels: models,
       },

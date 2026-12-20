@@ -420,3 +420,17 @@ test("outcome retention counts unique saves and keeps a later update to an older
   expect(store.outcome("A:2")?.detail).toEqual({ index: 2 });
   expect(store.idx.db.query("SELECT count(*) AS n FROM outcomes").get()).toEqual({ n: 10_000 });
 });
+
+test("an offline delete survives restart as pending and cannot authorize final cleanup", async () => {
+  const dir = root();
+  const store = open(dir);
+  const r = replica(store);
+  const key = { id: "pstdio.planner:ticket", kind: "pstdio.planner/ticket" };
+  r.save([{ ...key, set: { "/title": "Pending" } }]);
+  r.orderer = null;
+  r.save([{ ...key, del: true }]);
+  await store.durable();
+  expect(store.deletion(key.id)).toBe("pending");
+  store.close();
+  expect(open(dir).deletion(key.id)).toBe("pending");
+});
