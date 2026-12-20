@@ -7,7 +7,8 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createSharedArtifactMount } from "../../../services/shared-files/artifact-mount";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { resolveLocalWorkspaceTarget } from "../../extensions/command-environment/workspace-target";
-import { pendingProjectTools } from "../project-folder";
+import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
+import { pendingProjectTools, resumeRestoredFolderSetup } from "../project-folder";
 
 let app: Awaited<ReturnType<typeof createTestApp>>;
 let root: string;
@@ -112,10 +113,9 @@ test("opening an already bound project preserves its folder and workspace identi
   expect(await response.json()).toMatchObject({ id: workspace.id, root_path: await realpath(path) });
 });
 
-test("opening restores downloaded notes and artifacts before returning a ready folder", async () => {
+const checkRestoreBeforeReady = async (retry: "fresh" | "failed" | "interrupted" | "binding") => {
   const { project, workspace } = await recoveredProject();
-  const source = join(root, "extension");
-  await mkdir(source);
+  const source = await mkdtemp(join(root, "extension-"));
   await writeFile(
     join(source, "package.json"),
     JSON.stringify({
@@ -165,12 +165,26 @@ test("opening restores downloaded notes and artifacts before returning a ready f
     });
     await mount.writeText(path!, content!);
   }
-  const restored = join(
-    process.env.PSTDIO_HOME!,
-    "projects",
-    `project-${project.id}`,
-    ".pstdio/extension-storage/example.documents",
-  );
+  const folder = join(process.env.PSTDIO_HOME!, "projects", `project-${project.id}`, ".pstdio");
+  const restored = join(folder, "extension-storage/example.documents");
+  if (retry !== "fresh") {
+    const config = join(folder, "config.json");
+    await mkdir(folder, { recursive: true });
+    await writeFile(config, JSON.stringify({ project_id: "another-project" }));
+    expect((await open(project.id)).status).toBe(400);
+    await rm(config);
+    if (retry === "interrupted" || retry === "binding") {
+      // A host exit during first setup leaves the binding initializing, without a recorded failure.
+      await app.deps.workspaceService.setSetupError(workspace.id, null);
+      await app.deps.workspaceService.setInitializing(workspace.id, true);
+      if (retry === "binding")
+        await app.deps.workspaceService.updateProviderProjection(workspace.id, {
+          provider_state: "provisioning",
+          provider_operation_id: crypto.randomUUID(),
+          provider_operation_kind: "create",
+        });
+    }
+  }
   const premature: string[] = [];
   const unsubscribe = app.deps.eventBus.subscribe((event) => {
     if (event.table !== "workspaces") return;
@@ -191,6 +205,12 @@ test("opening restores downloaded notes and artifacts before returning a ready f
     )
       premature.push(row.id);
   });
+  if (retry === "interrupted") {
+    await provisionProjectWorkspaces(app.deps, project.id);
+    expect((await app.deps.workspaceService.getDefault(project.id))?.initializing).toBe(true);
+    await resumeRestoredFolderSetup(app.deps, project.id);
+    expect(existsSync(join(restored, "notes/note/content.md"))).toBe(true);
+  }
   const response = await open(project.id);
   unsubscribe();
   expect(premature).toEqual([]);
@@ -199,7 +219,18 @@ test("opening restores downloaded notes and artifacts before returning a ready f
   const stored = join(home.root_path, ".pstdio/extension-storage/example.documents");
   expect(await readFile(join(stored, "notes/note/content.md"), "utf8")).toBe("# Shared note");
   expect(await readFile(join(stored, "artifacts/page.html"), "utf8")).toBe("<h1>Shared artifact</h1>");
-});
+};
+
+test("opening restores downloaded notes and artifacts before returning a ready folder", () =>
+  checkRestoreBeforeReady("fresh"));
+test("retrying a failed first open restores downloaded files before admitting sessions", () =>
+  checkRestoreBeforeReady("failed"));
+
+test("an interrupted first setup still restores files before admitting sessions", () =>
+  checkRestoreBeforeReady("interrupted"));
+
+test("opening resumes a partially bound root without passing restore state as provider inputs", () =>
+  checkRestoreBeforeReady("binding"));
 
 test("a failed folder setup can be retried without replacing project identity", async () => {
   const { project, workspace } = await recoveredProject();

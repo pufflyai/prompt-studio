@@ -64,9 +64,9 @@ const enableNotesExtension = async (projectId: string) => {
   expect(enabled.status).toBe(200);
 };
 
-test("sessions can start in a prepared project folder while its extension files are still being restored", async () => {
+const checkPreparedFolder = async (rebind: boolean) => {
   const project = await app.deps.projectService.create({ name: "Prepared folder" });
-  const folder = join(root, "project");
+  const folder = join(root, project.id);
   await mkdir(folder);
   const initial = { provider_id: "pstdio.root", params: { path: await realpath(folder) } };
   const first = await initializeProjectWorkspace(app.deps, project.id, initial);
@@ -76,7 +76,7 @@ test("sessions can start in a prepared project folder while its extension files 
   await createSharedArtifactMount(app.deps, {
     projectId: project.id,
     extensionId: "example.documents",
-    repoRoot: join(root, "other-device"),
+    repoRoot: join(root, "other-device", project.id),
     name: "documents",
     mountPath: "notes",
   }).writeText("note/content.md", "# Shared note");
@@ -86,16 +86,32 @@ test("sessions can start in a prepared project folder while its extension files 
   // A restart finds the prepared folder needing setup again.
   await app.deps.workspaceService.setInitializing(first.id, true);
   const readyBeforeFiles: string[] = [];
+  let opening: Promise<boolean> | undefined;
   const unsubscribe = app.deps.eventBus.subscribe((event) => {
     if (event.table !== "workspaces") return;
     const row = event.data as Parameters<typeof workspaceSessionReadiness>[0] & { root_path?: string };
-    if (row?.id === first.id && workspaceSessionReadiness(row).kind === "ready" && !existsSync(note))
+    if (row?.id === first.id && workspaceSessionReadiness(row).kind === "ready" && !existsSync(note)) {
       readyBeforeFiles.push(row.id);
+      opening = Promise.resolve(app.app.request(`/v1/projects/${project.id}/open`, { method: "POST" })).then(
+        (response) => response.ok && existsSync(note),
+      );
+    }
   });
-  const setup = await initializeProjectWorkspace(app.deps, project.id, initial, undefined, { onlyWhenNeeded: true });
+  const { environmentId } = await (await app.app.request("/v1/environment")).json();
+  const response = await app.app.request(rebind ? `/v1/projects/${project.id}/environment-binding` : "/v1/projects", {
+    method: rebind ? "PUT" : "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...(rebind && { environmentId }), name: project.name, initial_workspace: initial }),
+  });
+  expect(response.ok).toBe(true);
+  const setup = await app.deps.workspaceService.getDefault(project.id);
   unsubscribe();
 
   expect(readyBeforeFiles).toEqual([first.id]);
+  expect(await opening).toBe(true);
   expect(setup).toMatchObject({ id: first.id, initializing: false, setup_error: null });
   expect(await readFile(note, "utf8")).toBe("# Shared note");
-});
+};
+
+test("sessions start during a prepared folder check while open waits for the binding", () => checkPreparedFolder(true));
+test("open waits for file checks when a prepared folder reopens by path", () => checkPreparedFolder(false));
