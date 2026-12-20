@@ -1,4 +1,3 @@
-import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import { type DeviceAutomation, scheduleIdentity } from "../device-automations";
 import { createLatestScheduleJournal } from "./latest-schedule-journal";
 import { automationRunId } from "./occurrence";
@@ -123,7 +122,7 @@ const journalsByStorage = new WeakMap<
   Map<string, ReturnType<typeof createRunJournal>>
 >();
 export const createAutomationRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
-  if (isExperimentalSqliteEnabled()) {
+  if (deps.extensionApiMode?.storage === "records") {
     if (!deps.scheduleCursors)
       throw new Error("sqlite_schedule_cursors_required: supply the device-local SQLite cursor service.");
     return createLatestScheduleJournal({

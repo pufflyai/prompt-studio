@@ -23,6 +23,7 @@ import {
   visible,
 } from "pstdio-records";
 import { publishedExtensionsId } from "../../features/extensions/publication/types";
+import { assignmentId, deviceAutomationsOwnerId, parseAssignment } from "../core-records/automations";
 import { kindName, recordId, requestHash } from "../records/identity";
 import { activityAddress, activityMapping } from "./activity";
 import { withAsset } from "./assets";
@@ -48,6 +49,8 @@ export const parseAddress = (id: string) => {
   return [];
 };
 export const address = (owner: RecordOwner, id: string) => {
+  if (owner.extensionId === deviceAutomationsOwnerId)
+    return { id: recordId("core", assignmentId(id)), kind: "core/automation" };
   if (owner.privateReader) {
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid private seen identity");
     return { id: recordId("core", `seen:${id}`), kind: "core/seen" };
@@ -236,6 +239,12 @@ const roomSave = ({ kind, id }: RecordState, row: LegacyRecordRow, schema: Schem
   } satisfies Save;
 };
 
+const verifyAssignment = (id: string, record: RecordState, base?: RecordState) => {
+  if (record.vdeleted || base?.deleted) throw new Error("Unexpected deleted device assignment");
+  parseAssignment(assignmentId(id), record.val);
+  if (base) parseAssignment(assignmentId(id), base.val);
+};
+
 export const importRecord = async (
   owner: RecordOwner,
   row: LegacyRecordRow,
@@ -267,6 +276,7 @@ export const importRecord = async (
     record = coreOwnerRecord(publicationMapping(row.recordId), record, base, pending, stamp);
   if (owner.extensionId === resourceActivityOwnerId)
     record = coreOwnerRecord(activityMapping(owner.projectId, row.recordId, store), record, base, pending, stamp);
+  if (owner.extensionId === deviceAutomationsOwnerId) verifyAssignment(row.recordId, record, base);
   const principal = owner.privateReader;
   if (principal)
     record = coreOwnerRecord(

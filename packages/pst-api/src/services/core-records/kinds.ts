@@ -7,6 +7,7 @@ import { resourceNumberKinds } from "./resource-numbers/kinds";
 export const coreKinds = {
   ...historyKinds,
   project: {},
+  automation: {},
   view: savedViewsKind,
   seen: {},
   migration: { indexes: [{ equality: ["owner"] }] },

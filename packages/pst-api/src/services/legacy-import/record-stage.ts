@@ -8,6 +8,7 @@ import type { SyncSpace } from "pst-sync/encryption";
 import { serviceAddress } from "pst-sync/relay";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
+import { deviceAutomationsOwnerId } from "../core-records/automations";
 import { operationId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
@@ -60,6 +61,11 @@ const verifyOwners = (owners: RecordOwner[]) => {
   if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
     throw new Error("Colliding legacy record owner");
   for (const owner of owners) {
+    if (
+      owner.extensionId === deviceAutomationsOwnerId &&
+      (owner.assets || owner.assetTransfers || owner.textFields || owner.nativeFields || owner.links || owner.installed)
+    )
+      throw new Error("Unresolved legacy device assignment owner");
     if (coreAssetOwner(owner.extensionId) && (owner.textFields || owner.nativeFields || owner.links || owner.installed))
       throw new Error("Unresolved legacy core record owner");
     if (
@@ -117,7 +123,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    15,
+    16,
     source.projectionDigest ?? null,
     documents,
     skillCount,

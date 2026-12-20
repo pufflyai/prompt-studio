@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createDeviceAutomationRoutes } from "../device-automation-routes";
 import type { DeviceAutomation } from "../device-automations";
@@ -90,10 +91,10 @@ describe("latest device schedule occurrence", () => {
 
   test("exposes only the latest local schedule status through the existing route", async () => {
     const { cursors, journal } = setup();
-    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
     const id = await journal().claim(definition, "* * * * *", new Date("2026-12-10T12:00:00Z"));
     await journal().finish(id, "failed");
     const app = createDeviceAutomationRoutes({
+      extensionApiMode: recordsExtensionApi,
       scheduleCursors: cursors,
       environmentService: { get: async () => ({ environmentId: "device-a" }) },
     } as never);

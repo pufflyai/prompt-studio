@@ -328,6 +328,12 @@ test("only previously joined projects enter cutover when a home also has offline
         SELECT o.id,'["project","offline","collection","note","2"]',false,jsonb_build_object('z',2,'a',true),
            'initial','revision','{"order":[[["value"],["z","a"]]],"stamps":[],"body":{"keys":["value"],"extra":{},"nativeLifetimes":{}}}'
         FROM owners o WHERE o.project_id='offline' AND o.extension_id='example.notes';
+        INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('offline','pstdio.automations',false,0);
+        INSERT INTO records(owner_id,record_id,deleted,value,record_lifetime,revision,meta)
+        SELECT o.id,'example.notes.schedule.tick',false,
+          '{"scheduleId":"example.notes.schedule.tick","deviceId":"device","enabled":false,"startsAt":"2026-11-01T00:00:00Z"}',
+          'initial','revision','{"order":[],"stamps":[],"body":{"keys":["value"],"extra":{},"nativeLifetimes":{}}}'
+        FROM owners o WHERE o.project_id='offline' AND o.extension_id='pstdio.automations';
       `);
     } finally {
       await db.close();
@@ -349,6 +355,11 @@ test("only previously joined projects enter cutover when a home also has offline
         if (id === "p") continue;
         expect(store.meta().legacy?.owners).toBeUndefined();
         expect(store.pending()).toEqual([]);
+        if (id === "offline")
+          expect(store.get("core:automation:example.notes.schedule.tick")).toMatchObject({
+            kind: "core/automation",
+            val: { deviceId: "device", enabled: false },
+          });
         if (id === "offline")
           expect(store.get('example.notes:["project","offline","collection","note","2"]')?.val).toEqual({
             z: 2,

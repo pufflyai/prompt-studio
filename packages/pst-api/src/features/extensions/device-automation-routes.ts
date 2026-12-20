@@ -1,5 +1,4 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import type { AppBindings } from "../../types";
 import type { ExtensionsRouteDeps } from "./deps";
 import { assignDeviceAutomation, deviceAutomationSchema, listDeviceAutomations } from "./device-automations";
@@ -75,7 +74,7 @@ export const createDeviceAutomationRoutes = (deps: ExtensionsRouteDeps) => {
     }
   });
   routes.openapi(runsRoute, async (c) => {
-    if (isExperimentalSqliteEnabled()) {
+    if (deps.extensionApiMode?.storage === "records") {
       if (!deps.scheduleCursors) throw new Error("sqlite_schedule_cursors_required");
       const projectId = c.req.valid("param").projectId;
       const { environmentId: deviceId } = await deps.environmentService.get();
