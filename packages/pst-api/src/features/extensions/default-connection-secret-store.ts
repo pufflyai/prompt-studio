@@ -8,70 +8,82 @@ import {
 } from "./keychain-connection-secret-store";
 import { secretFileReason } from "./secret-store-policy";
 
-const migrateFiles = async (file: ConnectionSecretStore, keychain: ConnectionSecretStore) => {
-  const verified: string[] = [];
-  for (const ref of await file.listRefs()) {
-    const value = await file.get(ref);
-    if (value === null) continue;
-    await keychain.set(value, ref);
-    if ((await keychain.get(ref)) !== value) throw new Error("Secret damaged. File migration was not verified.");
-    verified.push(ref);
-  }
-  return verified;
-};
-
 export const createConnectionSecretStore = async (input: {
   storageRoot: string;
   experimental?: boolean;
   provider?: KeychainProvider;
   signedRuntime?: boolean;
   env?: NodeJS.ProcessEnv;
+  isReferenced?: (ref: string) => boolean | Promise<boolean>;
   onFallback?: (reason: "unsigned_runtime" | "configured_file" | "keychain_unavailable") => void;
 }) => {
   const file = createFileConnectionSecretStore(input.storageRoot);
   if (!(input.experimental ?? isExperimentalSqliteEnabled())) return file;
   const fixedReason = secretFileReason(input);
-  let mode: "file" | "keychain" = "file";
-  let reason: "unsigned_runtime" | "configured_file" | "keychain_unavailable" | undefined = fixedReason;
-  let active: ConnectionSecretStore = file;
+  let keychain: ConnectionSecretStore | undefined;
+  const pending = new Set<string>();
   let queue = Promise.resolve<unknown>(undefined);
   const serialize = <T>(action: () => Promise<T>) => {
-    const pending = queue.catch(() => {}).then(action);
-    queue = pending;
-    return pending;
+    const next = queue.catch(() => {}).then(action);
+    queue = next;
+    return next;
   };
   let reported = false;
-  const refresh = async () => {
-    if (mode === "keychain") return;
-    if (!fixedReason) {
-      const metadata = await openConnectionSecretMetadata(input.storageRoot);
-      const provider = input.provider ?? Bun.secrets;
-      if (await probeKeychain(provider, metadata.state.homeId)) {
-        const keychain = createKeychainConnectionSecretStore({ provider, metadata });
-        const verified = await migrateFiles(file, keychain);
-        active = keychain;
-        mode = "keychain";
-        reason = undefined;
-        // Keep all files readable until every credential has verified in the next active store.
-        for (const ref of verified) await file.delete(ref);
-        return;
-      }
-      reason = "keychain_unavailable";
-    }
-    if (!reported) input.onFallback?.(reason!);
+  const fallback = () => {
+    if (!reported) input.onFallback?.(fixedReason ?? "keychain_unavailable");
     reported = true;
   };
+  const migrate = async (keychain: ConnectionSecretStore) => {
+    for (const ref of pending) {
+      if (input.isReferenced && !(await input.isReferenced(ref))) {
+        pending.delete(ref);
+        continue;
+      }
+      const value = await file.get(ref);
+      if (value === null) throw new Error("Missing file during connection secret migration");
+      try {
+        await keychain.set(value, ref);
+        if ((await keychain.get(ref)) !== value) throw new Error("Secret damaged. File migration was not verified.");
+        await file.delete(ref);
+        pending.delete(ref);
+      } catch (error) {
+        // The app reports fallback and serves the original file until a later
+        // refresh verifies this credential. Standalone callers can handle errors directly.
+        if (!input.onFallback) throw error;
+        fallback();
+      }
+    }
+  };
+  const refresh = async () => {
+    if (fixedReason) return fallback();
+    if (keychain && !pending.size) return;
+    if (!keychain) {
+      const metadata = await openConnectionSecretMetadata(input.storageRoot);
+      const provider = input.provider ?? Bun.secrets;
+      if (!(await probeKeychain(provider, metadata.state.homeId))) return fallback();
+      for (const ref of await file.listRefs()) pending.add(ref);
+      keychain = createKeychainConnectionSecretStore({ provider, metadata });
+    }
+    await migrate(keychain);
+  };
   await refresh();
+  const backend = (ref?: string) => (!keychain || (ref && pending.has(ref)) ? file : keychain);
   return {
-    get: (ref) => serialize(() => active.get(ref)),
-    set: (value, ref) => serialize(() => active.set(value, ref)),
+    get: (ref) => serialize(() => backend(ref).get(ref)),
+    set: (value, ref) => serialize(() => backend(ref).set(value, ref)),
     delete: (ref) =>
       serialize(async () => {
-        await active.delete(ref);
-        if (mode === "keychain") await file.delete(ref);
+        await keychain?.delete(ref);
+        await file.delete(ref);
+        pending.delete(ref);
       }),
-    listRefs: () => serialize(() => active.listRefs()),
+    // Include untouched orphan files for the normal credential reconciliation.
+    listRefs: () =>
+      serialize(async () => [...new Set([...(await file.listRefs()), ...((await keychain?.listRefs()) ?? [])])]),
     refresh: () => serialize(refresh),
-    status: async () => ({ mode, ...(reason ? { reason } : {}) }),
+    status: async () =>
+      keychain && !pending.size
+        ? { mode: "keychain" }
+        : { mode: "file", reason: fixedReason ?? "keychain_unavailable" },
   } satisfies ConnectionSecretStore;
 };

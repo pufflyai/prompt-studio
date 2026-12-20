@@ -7,12 +7,12 @@ import type {
 } from "pst-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
+import { createAppExtensionConnections } from "./app-extension-connections";
 import { createAppExtensionRuntime } from "./app-extension-runtime";
 import { waitForExtensionStartup } from "./app-extension-startup";
 import { createCatalogInstaller, createSingleCatalogInstaller } from "./features/extensions/catalog-installation";
-import { createConnectionSecretStore } from "./features/extensions/default-connection-secret-store";
 import {
-  createExtensionConnectionService,
+  type createExtensionConnectionService,
   createExtensionConnectionsApi,
 } from "./features/extensions/extension-connection-service";
 import { subscribeExtensionEnablementInvalidation } from "./features/extensions/extension-enablement-invalidation";
@@ -46,7 +46,7 @@ import type { createProjectService } from "./services/project-service";
 import type { createWorkspaceService } from "./services/workspace-service";
 import { upgrade049Tools } from "./startup/upgrade-0-49-tools";
 
-interface WireExtensionServicesInput {
+export interface WireExtensionServicesInput {
   storage:
     | {
         extensionApiMode: typeof legacyExtensionApi;
@@ -85,27 +85,6 @@ export const productionAppDependencies: AppDependencies = {
   createHarnessRegistry: createHarnessRegistryService,
   installExtensionSource,
 };
-
-const reportFileSecretFallback = (reason: string) =>
-  apiLogger.warn(
-    { event: "extension.secrets.file_fallback", reason },
-    "Connection secrets are stored in mode-0600 files on this machine.",
-  );
-
-const connectionSecrets = async (input: WireExtensionServicesInput) =>
-  input.dependencies.connectionSecretStore ??
-  createConnectionSecretStore({ storageRoot: input.storageRoot, onFallback: reportFileSecretFallback });
-
-const publishOAuthGrantChange = (
-  eventBus: WireExtensionServicesInput["eventBus"],
-  { projectId, extensionId }: { projectId: string; extensionId: string },
-) =>
-  eventBus.emit("extension_events", "set", {
-    id: crypto.randomUUID(),
-    projectId,
-    extensionId,
-    eventId: "pstdio.host.event.connection-oauth.changed",
-  });
 
 const createPackMemberInstaller =
   (getInstall: () => ReturnType<typeof createSingleCatalogInstaller>): PackMemberInstaller =>
@@ -208,53 +187,11 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     workspaceService: input.workspaceService,
   });
   if ("attachCatalog" in input.storage) input.storage.attachCatalog(extensionRuntimeCatalog);
-  const extensionConnectionService = createExtensionConnectionService({
-    connectionsDBService: input.extensionConnectionsDBService,
-    secretStore: await connectionSecrets(input),
-    onOAuthGrantChanged: (key) => publishOAuthGrantChange(input.eventBus, key),
-    oauthOwner: async () => {
-      const { login, signInRequired } = await input.accountService.status();
-      if (signInRequired) throw new Error("Sign in to Prompt Studio to use this connection.");
-      return login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local";
-    },
-    getContribution: async ({ projectId, extensionId, connectionId }) => {
-      const snapshot = await extensionRuntimeCatalog.get(projectId);
-      return snapshot.runtime.connections.find(
-        (record) => record.extensionId === extensionId && record.localId === connectionId,
-      )?.contribution;
-    },
-    isExtensionInstalled: async (projectId, extensionId) => {
-      if (projectId === null)
-        return (await input.installedExtensionSourcesDBService.list()).some(
-          (source) => source.extension_id === extensionId,
-        );
-      return (await extensionService.listProjectExtensionInstances(projectId)).some(
-        ({ installedSource }) => installedSource.extension_id === extensionId,
-      );
-    },
-    onCleanupError: (error, context) =>
-      apiLogger.error(
-        { err: error, event: "extension.connection_cleanup.deferred", ...context },
-        "Extension connection cleanup will retry at startup",
-      ),
-    onRequestComplete: (audit) =>
-      apiLogger.info(
-        {
-          connection_id: audit.connectionId,
-          duration_ms: Math.round(audit.durationMs),
-          error: audit.error,
-          event: "extension.connection.request.completed",
-          extension_id: audit.extensionId,
-          method: audit.method,
-          path: audit.path,
-          project_id: audit.projectId,
-          response_bytes: audit.responseBytes,
-          status: audit.status,
-          success: audit.ok,
-        },
-        "Extension connection request completed",
-      ),
-  });
+  const extensionConnectionService = await createAppExtensionConnections(
+    input,
+    extensionService,
+    extensionRuntimeCatalog,
+  );
   const extensionProcessEnvironment = createProcessEnvironmentPermissions({
     extensionApiMode: input.storage.extensionApiMode,
     releaseRegistry: extensionUpgradeService.registry,

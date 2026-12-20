@@ -246,3 +246,42 @@ describe("keychain connection credentials", () => {
     expect(backend.writes).toEqual([]);
   });
 });
+
+test("the app migrates only referenced credentials and retries damaged readback per file", async () => {
+  const path = await root();
+  const backend = provider();
+  const file = createFileConnectionSecretStore(path);
+  const first = await file.set("first-secret");
+  const second = await file.set("second-secret");
+  const orphan = await file.set("orphan-secret");
+  const read = backend.api.get;
+  backend.api.get = async (input) => (input.name.includes(second) ? null : read(input));
+  const notices: string[] = [];
+  const options = {
+    storageRoot: path,
+    experimental: true,
+    provider: backend.api,
+    isReferenced: async (ref: string) => ref !== orphan,
+    onFallback: (reason: string) => notices.push(reason),
+  };
+  const store = await createConnectionSecretStore(options);
+  expect(await file.get(first)).toBeNull();
+  expect(await store.get(first)).toBe("first-secret");
+  expect(await file.get(second)).toBe("second-secret");
+  expect(await store.get(second)).toBe("second-secret");
+  expect(notices).toEqual(["keychain_unavailable"]);
+  expect(await file.get(orphan)).toBe("orphan-secret");
+  expect((await store.listRefs()).sort()).toEqual([first, second, orphan].sort());
+  expect(backend.writes.some(({ name }) => name.includes(orphan))).toBe(false);
+  await store.set("changed", second);
+  backend.api.get = read;
+  await store.refresh?.();
+  expect(await store.status?.()).toEqual({ mode: "keychain" });
+  expect(await file.listRefs()).toEqual([orphan]);
+  const reopened = await createConnectionSecretStore(options);
+  expect(await reopened.get(first)).toBe("first-secret");
+  expect(await reopened.get(second)).toBe("changed");
+  await reopened.delete(orphan);
+  expect(await file.listRefs()).toEqual([]);
+  expect(backend.writes.some(({ name }) => name.includes(orphan))).toBe(false);
+});
