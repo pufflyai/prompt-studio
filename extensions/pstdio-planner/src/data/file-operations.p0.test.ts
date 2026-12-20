@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { updateTicket } from "./collections";
 import { createTicketFile, deleteTicketFile, updateTicketFile } from "./file-operations";
+import { plannerStorage } from "./planner-storage.fixture";
 import { putTicket, ticketContext, ticketsCollection } from "./ticket-context.fixture";
 import { readTicketFileContent } from "./ticket-file-content";
 import type { Ticket } from "./types";
@@ -31,7 +31,7 @@ describe("ticket file operations", () => {
     "C:outside.txt",
     "bad\u0000.txt",
   ])("rejects unsafe file name %j without changing stored files", async (name) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "notes.md" });
     await expect(createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name })).rejects.toThrow(
@@ -44,7 +44,7 @@ describe("ticket file operations", () => {
   });
 
   test.each(["notes.md", "screenshots/diagram.svg"])("createTicketFile appends %s with empty content", async (name) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
 
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name });
@@ -56,7 +56,7 @@ describe("ticket file operations", () => {
   });
 
   test("createTicketFile generates a unique default name when none is given", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
 
     const first = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1" });
@@ -67,7 +67,7 @@ describe("ticket file operations", () => {
   });
 
   test("updateTicketFile writes the file content without touching siblings", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const first = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "a.md" });
     const second = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "b.md" });
@@ -81,7 +81,7 @@ describe("ticket file operations", () => {
   });
 
   test("editing and renaming a ticket file retain its source blob identity", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "a.md" });
     const updated = await updateTicketFile({
@@ -102,7 +102,7 @@ describe("ticket file operations", () => {
   });
 
   test("file bodies stay out of the ticket record and only their current bytes remain", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const group = { type: "resource", id: "ticket-1" };
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "report.md" });
@@ -124,7 +124,7 @@ describe("ticket file operations", () => {
   });
 
   test("deleteTicketFile removes only the targeted file", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const first = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "a.md" });
     const second = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "b.md" });
@@ -139,7 +139,7 @@ describe("ticket file operations", () => {
     ["content first", true],
     ["rename first", false],
   ])("a rename racing a content save keeps both changes and a readable body (%s)", async (_order, contentFirst) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "a.md" });
     const save = () =>
@@ -155,7 +155,7 @@ describe("ticket file operations", () => {
   });
 
   test("a ticket write that read the ticket before a file save keeps the saved body", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, ticket());
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: "ticket-1", name: "a.md" });
     const stale = (await ticketsCollection(storage).get("ticket-1"))!;

@@ -1,10 +1,11 @@
 import { afterEach } from "bun:test";
 import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
 import { plannerKinds } from "./planner-kinds";
+import { ticketOrderModel } from "./ticket-order-model";
 
 const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
 export const plannerStorage = (options: Omit<Parameters<typeof createMemoryRecords>[0], "kinds"> = {}) => {
-  const fixture = createMemoryRecords({ ...options, kinds: plannerKinds });
+  const fixture = createMemoryRecords({ readModels: [ticketOrderModel], ...options, kinds: plannerKinds });
   fixtures.add(fixture);
   return fixture.storage;
 };

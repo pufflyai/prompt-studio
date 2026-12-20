@@ -1,5 +1,9 @@
 export const plannerKinds = {
   setting: { upgrade: { kv: true } },
+  ticket: { text: ["/content"], upgrade: { prefix: "ticket:" } },
+  tickets: { text: ["/value/content"] },
+  "workspace-status-definitions": {},
+  "workspace-status-values": {},
   templates: {},
   "template-preferences": {},
   "ticket-statuses": {},

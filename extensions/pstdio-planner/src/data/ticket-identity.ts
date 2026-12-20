@@ -23,8 +23,8 @@ export const ticketWithIdentity = <T extends TicketIdentityInput>(ticket: T, ide
 export const withTicketIdentity = async <T extends TicketIdentityInput>(ctx: TicketContext, ticket: T) =>
   ticketWithIdentity(ticket, await ctx.resources.identity({ kind: "ticket", id: ticket.id }));
 
-// Ticket records and core numbers sync separately, so a synced record can arrive before its
-// number. Reads skip such a record until its number arrives; writes still require the number.
+// An older import may still lack its core number. Reads skip unresolved
+// identities and writes require one. New tickets allocate both atomically.
 export const readTicketIdentity = async <T extends TicketIdentityInput>(ctx: TicketContext, ticket: T) => {
   const identity = await ctx.resources.identity({ kind: "ticket", id: ticket.id });
   return identity ? ticketWithIdentity(ticketWithCurrentTitle(ticket), identity) : undefined;
@@ -42,5 +42,3 @@ export const withTicketIdentities = async <T extends TicketIdentityInput>(ctx: T
   }
   return result;
 };
-
-export const allocateTicketIdentity = (ctx: TicketContext) => ctx.resources.allocate({ kind: "ticket" });

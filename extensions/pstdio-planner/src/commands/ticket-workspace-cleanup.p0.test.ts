@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { archiveArgs } from "./archive-context.fixture";
@@ -11,7 +12,7 @@ import { deleteTicketCommand } from "./delete-ticket";
 for (const command of [archiveTicketCommand, deleteTicketCommand]) {
   for (const scenario of ["unused", "disabled", "shared", "default", "unsupported", "missing ticket", "failure"]) {
     test(`${command.id} workspace cleanup: ${scenario}`, async () => {
-      const storage = createMemoryStorage();
+      const storage = plannerStorage();
       const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Cleanup" } }));
       const other = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Active" } }));
       const deleted: string[] = [];

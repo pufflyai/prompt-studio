@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -8,7 +9,7 @@ import { deleteTicketCommand } from "./delete-ticket";
 
 describe("createTicketCommand", () => {
   test("creating outside a board column uses the default status when no status is selected", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const statuses = await seedDefaultStatuses(storage);
     const ticket = await createTicketCommand.run(
       ...makeCommandArgs({
@@ -20,7 +21,7 @@ describe("createTicketCommand", () => {
   });
 
   test("creates a ticket with the default status and an incrementing shorthand", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const statuses = await seedDefaultStatuses(storage);
     const defaultStatus = statuses.find((status) => status.isDefault)!;
 
@@ -44,7 +45,7 @@ describe("createTicketCommand", () => {
   });
 
   test("uses the project shorthand when allocating ticket shorthand", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
 
     const first = await createTicketCommand.run(
       ...makeCommandArgs({
@@ -66,7 +67,7 @@ describe("createTicketCommand", () => {
   });
 
   test("honors an explicit status", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
 
     const ticket = await createTicketCommand.run(
@@ -77,7 +78,7 @@ describe("createTicketCommand", () => {
   });
 
   test("stores attachment refs on the ticket row", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const attachment = {
       id: "file-1",
       name: "diagram.png",
@@ -97,7 +98,7 @@ describe("createTicketCommand", () => {
   });
 
   test("resolves status, tags, and parent by name/shorthand", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     await seedDefaultTags(storage);
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
@@ -135,7 +136,7 @@ describe("createTicketCommand", () => {
   });
 
   test("continues shorthand and appends after hard delete", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "First" } }));
     const second = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Second" } }));
     const third = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Third" } }));
@@ -152,7 +153,7 @@ describe("createTicketCommand", () => {
 
 describe("createTicket dependencies", () => {
   test("records dependencies given as shorthands", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const first = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "First" } }));
     const second = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Second" } }));
 
@@ -170,7 +171,7 @@ describe("createTicket dependencies", () => {
   });
 
   test("names an unknown dependency shorthand and creates nothing", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "First" } }));
 
     await expect(

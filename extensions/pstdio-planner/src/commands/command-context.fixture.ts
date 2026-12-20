@@ -11,21 +11,15 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
   return withGithubProvider(
     makeContext({
       ...input,
-      resourcePrefixes: { ticket: input.overrides?.project?.shorthand ?? "T", report: "RP" },
       overrides: {
         extensionId: "planner",
         resources: {
-          ...ticketContext(input.storage).resources,
+          ...ticketContext(input.storage, input.overrides?.project?.shorthand ?? "T").resources,
           resolveOpenings: async (refs) =>
             refs.map((resource) => ({
               resource,
               target: { kind: "page", page: { kind: "page", extensionId: "example.reader", id: "inspect" }, resource },
             })),
-          allocate: makeContext({
-            ...input,
-            resourcePrefixes: { ticket: input.overrides?.project?.shorthand ?? "T", report: "RP" },
-            overrides: { ...input.overrides, extensionId: "planner" },
-          }).resources.allocate,
         },
         process: {
           run: async () => ({ exitCode: 0, stdout: "main-sha\n", stderr: "" }),
