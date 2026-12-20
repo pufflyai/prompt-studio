@@ -42,6 +42,7 @@ const syncDirectory = async (path: string) => {
 
 /** Private current-value bytes, with a trusted owner-bound root; not an asset or native envelope. */
 export class ModelValueIO {
+  private readonly published = new Set<string>();
   readonly root: string;
   constructor(root: string) {
     if (!isAbsolute(root)) throw new Error("Read-model values need an explicit absolute owned root");
@@ -135,11 +136,26 @@ export class ModelValueIO {
     }
   }
 
+  // Only reuse a publication this owner has already flushed. Hold the lease
+  // across verification so a sweep cannot retire the bytes before SQL adopts them.
+  private reusable(ref: ModelValueRef) {
+    if (!this.published.has(ref.sha256)) return false;
+    try {
+      this.read(ref);
+      return true;
+    } catch (error) {
+      if (!(error instanceof ModelValueUnavailable)) throw error;
+      this.published.delete(ref.sha256);
+      return false;
+    }
+  }
+
   async publish(ref: ModelValueRef, bytes: Uint8Array, operation: string, signal: AbortSignal) {
     signal.throwIfAborted();
     if (bytes.byteLength !== ref.byteLength || checksum(bytes) !== ref.sha256)
       throw new Error("Read-model value publication mismatch");
     const target = this.path(ref);
+    if (this.reusable(ref)) return;
     const folder = dirname(target);
     const created = await mkdir(folder, { recursive: true, mode: 0o700 });
     const temporary = this.temporary(ref, operation);
@@ -168,6 +184,8 @@ export class ModelValueIO {
         }
       }
       signal.throwIfAborted();
+      if (this.published.size >= 4096) this.published.delete(this.published.values().next().value!);
+      this.published.add(ref.sha256);
     } finally {
       await removeOptional(temporary);
     }
@@ -180,6 +198,7 @@ export class ModelValueIO {
 
   async remove(ref: ModelValueRef) {
     const target = this.path(ref);
+    this.published.delete(ref.sha256);
     await removeOptional(target);
     try {
       await syncDirectory(dirname(target));
