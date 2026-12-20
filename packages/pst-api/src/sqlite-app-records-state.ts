@@ -4,6 +4,7 @@ import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createSqliteCoreServices,
   createSqliteSessionEvents,
+  deliverUpgradeNotifications,
   type LocalResourceCleanupHandlers,
   type SqliteDbClient,
 } from "pst-db/sqlite";
@@ -35,6 +36,7 @@ export const createSqliteAppRecordsState = (input: {
   cleanup: LocalResourceCleanupHandlers;
   projectWork?: ReturnType<typeof createProjectWork>;
 }) => {
+  deliverUpgradeNotifications(input.db);
   const local = createSqliteCoreServices(input.db);
   const projectWork = input.projectWork ?? createProjectWork();
   const recordProjections = createRecordProjectionStore({

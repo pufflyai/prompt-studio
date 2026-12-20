@@ -1,9 +1,12 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, stageSqliteCore, withSqliteUpgradeClone } from "../index";
+import { createSqliteMetaService } from "./../sqlite-services/local-state";
+import { deliverUpgradeNotifications } from "./../sqlite-services/upgrade-notifications";
+import { openSqliteDatabase } from "./connection.sqlite";
 
 test("the upgrade archives runs and activity, retaining only the latest occurrence per schedule", async () => {
   const home = await mkdtemp(join(tmpdir(), "ps-history-"));
@@ -61,6 +64,9 @@ test("the upgrade archives runs and activity, retaining only the latest occurren
     expect(sqlite.query("SELECT project_id,schedule_id,occurrence,status FROM schedule_cursors").all()).toEqual([
       { project_id: "p", schedule_id: "timeline", occurrence: "2026-01-01T14:00:00.000Z", status: "failed" },
     ]);
+    expect(sqlite.query("SELECT value FROM meta WHERE key='upgrade.interruptedRuns'").get()).toEqual({
+      value: JSON.stringify(result.history.interrupted),
+    });
     sqlite.close();
     const saved = await stat(runs);
     const again = await stageSqliteCore(input);
@@ -70,6 +76,35 @@ test("the upgrade archives runs and activity, retaining only the latest occurren
     await writeFile(events, "{}\n");
     await expect(stageSqliteCore(input)).rejects.toThrow("history verification failed");
     expect(await readFile(events, "utf8")).toBe("{}\n");
+    // Delivery belongs to app startup after promotion. Staging never changes the copied inbox.
+    const runtime = join(home, "test-runtime");
+    await cp(join(home, "upgrade", "staged"), runtime, { recursive: true });
+    const staged = openSqliteDatabase({ home: runtime, experimental: true });
+    try {
+      const inbox = staged.sqlite.query("SELECT project_id,title,body FROM notifications");
+      deliverUpgradeNotifications(staged.db);
+      expect(inbox.all()).toEqual([]);
+      staged.sqlite.run("INSERT INTO meta(key,value) VALUES ('converted','true')");
+      expect(createSqliteMetaService(staged.db).get("converted")).toBe(true);
+      expect(createSqliteMetaService(staged.db).get("upgrade.interruptedRuns")).toEqual([{ projectId: "p", count: 2 }]);
+      staged.sqlite.exec(
+        "CREATE TRIGGER interrupt BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT,'interrupted'); END",
+      );
+      expect(() => deliverUpgradeNotifications(staged.db)).toThrow("interrupted");
+      staged.sqlite.exec("DROP TRIGGER interrupt");
+      deliverUpgradeNotifications(staged.db);
+      deliverUpgradeNotifications(staged.db);
+      expect(inbox.all()).toEqual([
+        {
+          project_id: "p",
+          title: "2 automation runs did not resume after the upgrade",
+          body: expect.stringContaining("idempotency key"),
+        },
+      ]);
+      expect(staged.sqlite.query("SELECT value FROM meta WHERE key='upgrade.interruptedRuns'").get()).toBeNull();
+    } finally {
+      staged.close();
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }
