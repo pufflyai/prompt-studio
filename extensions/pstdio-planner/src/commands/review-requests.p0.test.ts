@@ -281,6 +281,10 @@ describe("review request conversations", () => {
       id: "session-1",
     });
     expect(created).toHaveLength(1);
+    expect(await context().storage.records.get(request.id)).toMatchObject({
+      kind: "planner-review-request",
+      value: { ticketId: request.ticketId },
+    });
     expect(created[0]?.prompt).toContain(`pst pstdio.planner review --request-id ${request.id}`);
     expect(created[0]?.anchors).toContainEqual(
       expect.objectContaining({ type: "planner-review-request", id: request.id, extensionId: "planner" }),

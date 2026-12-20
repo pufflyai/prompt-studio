@@ -10,6 +10,7 @@ export const plannerKinds = {
   tickets: { refs: "/links", text: ["/value/content", "/value/title"] },
   "workspace-status-definitions": {},
   "workspace-status-values": {},
+  "planner-review-request": { refs: "/links" },
   "planner-review-requests": { text: ["/value/instructions"] },
   "planner-review-request-outcomes": {},
   "timeline.write-claims": {},
