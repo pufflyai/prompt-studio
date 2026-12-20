@@ -26,6 +26,9 @@ export const createSqliteRecordsFixture = () => {
     get records() {
       return manager.records;
     },
+    get recovery() {
+      return manager.recovery;
+    },
     get extensionData() {
       return manager.extensionData;
     },

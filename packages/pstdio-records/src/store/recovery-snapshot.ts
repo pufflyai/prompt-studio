@@ -109,6 +109,20 @@ export const captureRecoverySnapshot = async (store: Store, directory: string, c
   }
 };
 
+// Inspect the saved metadata, never a later version of the live rows.
+// Only declared text is external, so these references need no document reads.
+export function* recoveryAssetValues(path: string, owner?: string) {
+  const db = new Database(path, { readonly: true });
+  try {
+    const rows = db.query<{ owner: string; val: string }, [string | null]>(
+      `SELECT owner,val FROM items WHERE vdel=0 AND (?1 IS NULL OR owner=?1) AND instr(val,'"$asset"')>0`,
+    );
+    for (const row of rows.iterate(owner ?? null)) yield { owner: row.owner, value: JSON.parse(row.val) as unknown };
+  } finally {
+    db.close();
+  }
+}
+
 export const liveOwners = (db: Database) =>
   db
     .query<{ owner: string }, []>("SELECT DISTINCT owner FROM items WHERE vdel=0")
