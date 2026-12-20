@@ -281,3 +281,44 @@ test("cancelling queued work saves the stop cause and project removal drops its 
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("the SQLite host retires native editor authority and reopens its recorded issuer", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-native-editor-"));
+  const owner = { projectId: "p", ownerId: "example.notes" };
+  const kinds = { note: { text: ["/body"] } };
+  const controller = new AbortController();
+  const request = {
+    owner,
+    id: "editor",
+    path: "/body",
+    admission: { signal: controller.signal, assertCurrent: () => controller.signal.throwIfAborted() },
+  };
+  try {
+    const first = await openSqliteAppHost(options(home));
+    const editor = await (async () => {
+      try {
+        await first.domain.projectService.create({ id: "p", name: "Editor" });
+        await first.state.manager.records.registerKinds({ ...owner, kinds });
+        await first.state.manager.records
+          .forOwner(owner)
+          .commit({ operationId: "seed", edits: [{ id: "editor", kind: "note", replace: { body: "initial" } }] });
+        return await first.nativeFields.open(request);
+      } finally {
+        await first.close();
+      }
+    })();
+    const context = editor.initial.context;
+    await expect(editor.snapshot(context)).rejects.toThrow();
+    const second = await openSqliteAppHost(options(home));
+    try {
+      await second.state.manager.records.registerKinds({ ...owner, kinds });
+      const resumed = await second.nativeFields.open({ ...request, context });
+      expect(resumed.initial.context.writer).toEqual(context.writer);
+      resumed.release();
+    } finally {
+      await second.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

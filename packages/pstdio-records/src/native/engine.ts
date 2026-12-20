@@ -1,4 +1,5 @@
 import type { Replica } from "../engine/replica";
+import { type NativeFieldBinding, nativeAuthorityId, nativeBindingKey, nativeEvidenceScope } from "./binding";
 import type { NativeEvidenceFiles } from "./evidence-files";
 import { exposeNativeSource } from "./exposure";
 import type { NativeSourceAdmission } from "./host-turn";
@@ -11,7 +12,7 @@ import { NativeOperations } from "./operations";
 import type { NativeSubmitInput } from "./preparation";
 import { nativeReplyWitness } from "./reply";
 import { registerNativeChild } from "./resume";
-import { NativeSourceUnavailable } from "./snapshot";
+import { assertNativeExposure, NativeSourceUnavailable, snapshotNativeField } from "./snapshot";
 import { submitNativeSource } from "./submit";
 import { nativeTerminalRecord } from "./terminal";
 import { nativeOperationWitness, unavailableNative } from "./unavailable";
@@ -24,6 +25,30 @@ export class NativeEngine {
       throw new NativeSourceUnavailable("Native engine requires its host finalizer");
     if (input.replica.opts.nativeEvidence !== input.files)
       throw new NativeSourceUnavailable("Native engine must use its Replica's evidence owner");
+  }
+
+  /** Locate a protected key by the durable source. Opening rechecks this identity after key retrieval. */
+  issuerFor(binding: NativeFieldBinding, homeId: string, admission: NativeSourceAdmission) {
+    const operation = this.operations.begin([], admission.signal);
+    try {
+      assertNativeAdmission(admission);
+      const { device: replicaId, store } = this.input.replica;
+      const localAuthorityId = nativeAuthorityId(homeId, binding.spaceKey, replicaId);
+      const key = nativeEvidenceScope({ localAuthorityId, field: binding });
+      const source = readNative(store, "native-source", binding.itemId, key);
+      if (
+        source &&
+        (!source.active ||
+          source.localAuthorityId !== localAuthorityId ||
+          nativeBindingKey(source.binding) !== nativeBindingKey(binding))
+      )
+        throw new NativeSourceUnavailable("Native source is retired or belongs to another field");
+      if (!source) assertNativeExposure(snapshotNativeField(store, binding));
+      operation.assertActive();
+      return { replicaId, issuer: source && structuredClone(source.issuer) };
+    } finally {
+      operation.finish();
+    }
   }
 
   async open(input: NativeOpenInput) {

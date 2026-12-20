@@ -15,6 +15,7 @@ import { withPrivateWorkspaceRoot } from "./services/account/private-project-loc
 import { createRecordsHistory } from "./services/core-records/history/records-history";
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createProjectWork } from "./services/project-work";
+import { createNativeFieldSessions } from "./services/records-native/field-sessions";
 import { publishResourceAnchorChanges } from "./services/resource-anchor-events";
 import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
@@ -94,6 +95,13 @@ export const openSqliteAppHost = async (input: HostInput) => {
     });
     stops.push(history.close);
     personalState ??= history.fullState;
+    const nativeFields = createNativeFieldSessions({
+      manager: state.manager,
+      storageRoot,
+      onFallback: (reason) =>
+        apiLogger.warn({ event: "native.issuer.file_fallback", reason }, "Native editor secrets use local files."),
+    });
+    stops.push(nativeFields.close);
     const sessions = createAppSessions({
       sessionsDBService: state.app.sessionsDBService,
       eventBus,
@@ -125,6 +133,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
+      nativeFields,
       history,
       account,
       sessions,
