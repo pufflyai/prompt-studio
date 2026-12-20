@@ -13,7 +13,10 @@ import { createAccountRoutes } from "./routes";
 
 const teamId = "team";
 
-const fixture = async (teamOwned = false) => {
+const fixture = async (
+  teamOwned = false,
+  onContinue?: Parameters<ReturnType<typeof createNativeAccount>["start"]>[6],
+) => {
   const root = await mkdtemp(join(tmpdir(), "pstdio-sync-authority-"));
   const manager = Bun.serve({
     hostname: "127.0.0.1",
@@ -88,6 +91,7 @@ const fixture = async (teamOwned = false) => {
     undefined,
     undefined,
     cloud,
+    onContinue,
   );
   await account.refresh();
   return {
@@ -324,6 +328,30 @@ test("strict Cloud copy routes bind the device separately from the team", async 
     await expect(
       client.account.deleteCloudProject("project", { confirm: true, expectedAccount: team, expectedDevice: first! }),
     ).rejects.toThrow("active Cloud device changed");
+  } finally {
+    await server.stop(true);
+    await f.close();
+  }
+});
+
+test("continuing a waiting space requires a signed-in device, explicit source and one decision ID", async () => {
+  const seen: string[] = [];
+  const f = await fixture(false, async ({ projectId, sourceId, continuationId, accountId, managerOrigin }) => {
+    seen.push(JSON.stringify([projectId, sourceId, continuationId, accountId, managerOrigin]));
+  });
+  const app = new Hono().route("/v1", createAccountRoutes(f.account));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+  const client = createClient({ baseUrl: server.url.origin, token: "" });
+  const decision = crypto.randomUUID();
+  try {
+    await client.account.retryProjectSyncSource("project", "records");
+    expect(seen).toEqual([]);
+    await expect(client.account.continueProjectSync("project", "records", "invalid")).rejects.toThrow();
+    await client.account.continueProjectSync("project", "private", decision);
+    expect(seen).toEqual([JSON.stringify(["project", "private", decision, "account", f.login.managerOrigin])]);
+    await f.store.forget(f.login.token);
+    await expect(client.account.continueProjectSync("project", "records", decision)).rejects.toThrow();
+    expect(seen.length).toBe(1);
   } finally {
     await server.stop(true);
     await f.close();

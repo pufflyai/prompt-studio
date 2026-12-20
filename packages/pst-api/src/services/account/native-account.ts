@@ -36,9 +36,12 @@ import { createTeamSyncAdmission } from "./team-sync-admission";
 export { AccountRequestError, accountUnavailableMessage } from "./account-errors";
 
 import {
+  type ContinueProjectSync,
   createAccountPoller,
   createDeviceCommandSender,
   createNativeDeviceActions,
+  createSyncContinuation,
+  retryFailedProjectSync,
   retryProjectSync,
   type SendDeviceCommand,
 } from "./native-account-commands";
@@ -46,15 +49,6 @@ import { createNativeAccountReader, createNativeProjectReaders } from "./native-
 import { createNativeManagedExtensions } from "./native-managed-extensions";
 
 const RETRY_MS = 60_000;
-const retryFailedProjectSync = async (
-  projectId: string,
-  retry: ProjectSyncRetry,
-  requireCurrent?: () => Promise<void>,
-) => {
-  const scheduled = await retry(projectId, { failedOnly: true }, requireCurrent);
-  await scheduled?.settled;
-};
-
 const readNativeStatus = async (input: {
   environment: RouteDeps["environmentService"];
   readLogin: (deviceId?: string) => Promise<DeviceLogin | null>;
@@ -135,9 +129,11 @@ const nativeTeamActions = (
   prepareTeamProject: teams.prepareProject,
 });
 
-export const createNativeAccount = (input: NativeAccountInput) => {
-  const store = createNativeStore(input.file);
-  const copies = createProjectCopyStore(input.file);
+const createLoginState = (
+  input: NativeAccountInput,
+  store: ReturnType<typeof createNativeStore>,
+  refresh: () => Promise<void>,
+) => {
   const presence = createNativePresence({
     denied: async (login) => {
       await store.reject(login.token, login);
@@ -153,10 +149,18 @@ export const createNativeAccount = (input: NativeAccountInput) => {
         throw new AccountRequestError("This Cloud service has not enabled Microsoft sign-in.");
     },
   );
+  return { presence, changes, logins };
+};
+
+export const createNativeAccount = (input: NativeAccountInput) => {
+  const store = createNativeStore(input.file);
+  const copies = createProjectCopyStore(input.file);
+  const { presence, changes, logins } = createLoginState(input, store, () => refresh());
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;
   const privateData = bindPrivateProjectFiles(input, () => projectMembership.localProjectIds());
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
+  let continueSync: ContinueProjectSync | undefined;
   let retryProject: ProjectSyncRetry = async () => {};
   const away = createNativeCloudReturn();
   const admitTeams = createTeamSyncAdmission(copies, away);
@@ -311,10 +315,12 @@ export const createNativeAccount = (input: NativeAccountInput) => {
       retrySync: typeof retryProject = async () => {},
       sendCommand?: SendDeviceCommand,
       cloudReturn?: CloudReturn,
+      onContinue?: ContinueProjectSync,
     ) {
       update = relay;
       away.connect(cloudReturn);
       retryProject = retrySync;
+      continueSync = onContinue;
       if (sendCommand) commands.connect(sendCommand);
       projectStatus = status;
       missing.start(recoverProject);
@@ -334,6 +340,12 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     }),
     resolveReturnedChanges: (id: string, action: ProjectReturnAction) =>
       away.resolve(id, action, input.projects, refresh),
+    continueProjectSync: createSyncContinuation(
+      input.projects,
+      current,
+      (login) => (closed ? undefined : projectsFor(login)),
+      () => continueSync,
+    ),
     retryProjectSync: (projectId: string, sourceId?: string) =>
       retryProjectSync(projectId, input.projects, refresh, retryProject, sourceId),
     logout,

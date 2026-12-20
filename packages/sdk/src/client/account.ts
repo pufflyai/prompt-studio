@@ -189,6 +189,12 @@ export const createAccountClient = (request: RequestFn) => {
       request<ProjectSyncStatus>(`${project(projectId)}/sync${expectedIdentityQuery(options?.expected)}`, {
         signal: options?.signal,
       }),
+    /** Starts from the current local copy only after an explicit choice in Sync activity. */
+    continueProjectSync: (projectId: string, sourceId: "records" | "private", continuationId: string) =>
+      request<Ok>(`${project(projectId)}/sync/sources/${sourceId}/continue`, {
+        method: "POST",
+        body: { continuationId },
+      }),
     retryProjectSyncSource: (projectId: string, sourceId: string) =>
       request<Ok>(`${project(projectId)}/sync/sources/${encodeURIComponent(sourceId)}/retry`, { method: "POST" }),
     /** Retries project discovery, downloads, and activation of its synced extensions immediately. */

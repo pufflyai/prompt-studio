@@ -181,7 +181,8 @@ export const createAppAccount = (
             (connection, signal, created) => recoverCloudProject(app.deps, connection, signal, created),
             relay.retry,
             relay.call,
-            app.deps.extensionStorageService.cloudReturn,
+            "continueProjectSync" in relay ? undefined : app.deps.extensionStorageService.cloudReturn,
+            "continueProjectSync" in relay ? relay.continueProjectSync : undefined,
           );
           const { environmentId } = await environment.get();
           void accountService.resumeLocalRemovals(environmentId, (projectId, error) =>

@@ -3,7 +3,7 @@ import { ItemSection } from "@pstdio/ui";
 import { useState } from "react";
 import { ContinueSync } from "./continue-sync";
 
-export default { title: "Proposals/PS-1476 Continue project sync" };
+export default { title: "Product/Projects/Continue project sync" };
 export const WaitingForDevice = () => {
   const [state, setState] = useState<"waiting" | "working" | "failed" | "ready">("waiting");
   const [fail, setFail] = useState(false);

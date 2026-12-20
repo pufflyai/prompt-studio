@@ -1,5 +1,6 @@
 import type { LiveConnection } from "pstdio-sync/relay";
 import { AccountRequestError } from "../account/native-account";
+import type { ContinueProjectSync } from "../account/native-account-commands";
 import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
 import { projectSyncStatus } from "./project-status";
@@ -68,6 +69,19 @@ export const startRecordsRelayRuntime = async (input: RelayRuntimeInput) => {
     update: updates.update,
     withdraw: updates.withdraw,
     retry: retrySource,
+    async continueProjectSync(choice: Parameters<ContinueProjectSync>[0]) {
+      const project = workbenches.get(choice.projectId);
+      const owner = owners.get(choice.projectId);
+      if (
+        !project ||
+        !owner ||
+        project.environmentId !== choice.deviceId ||
+        project.managerOrigin !== choice.managerOrigin ||
+        (project.userId ?? project.accountId) !== choice.accountId
+      )
+        throw new AccountRequestError("This device is no longer connected to the project");
+      await owner.continueFromThisDevice(choice.sourceId, choice.continuationId);
+    },
     async status(projectId: string) {
       const channel = live.get(projectId);
       if (channel?.status().protocolUnsupported)

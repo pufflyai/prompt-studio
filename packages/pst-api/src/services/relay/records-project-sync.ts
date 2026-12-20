@@ -122,7 +122,7 @@ export const startRecordsProjectSync = (input: {
         throw failure.reason;
       }
       attempt.throwIfAborted();
-      await reconcile(attempt);
+      if (spaces[0]?.status().downloaded) await reconcile(attempt);
       input.statusChanged();
     },
     onStatusChange: input.statusChanged,
@@ -137,6 +137,18 @@ export const startRecordsProjectSync = (input: {
     retry: connection.retry,
     restart: connection.restart,
     prepareRetry: connection.prepareRetry,
+    async continueFromThisDevice(source: "private" | "records", id: string) {
+      const active = lease;
+      const space = spaces[source === "records" ? 0 : 1];
+      if (!space || !active || active.aborted) throw new Error("Project connection expired");
+      try {
+        await space.continueFromThisDevice(id);
+        active.throwIfAborted();
+        if (source === "records" && space.status().downloaded) await reconcile(active);
+      } finally {
+        input.statusChanged();
+      }
+    },
     spaceStatuses: () => [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()],
     async status() {
       const statuses = [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()];

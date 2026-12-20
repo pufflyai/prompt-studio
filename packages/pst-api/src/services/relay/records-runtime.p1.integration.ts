@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
 import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { openStore } from "pstdio-records";
 import { createTransportFixture, startRelay } from "pstdio-relay/testing";
 import { createLiveConnection } from "pstdio-sync/relay";
 import { EventBus } from "../../features/sync/event-bus";
@@ -49,7 +51,43 @@ test("the Records runtime selects its provider without opening legacy storage ow
   }
 });
 
-test("real project/private runtime streams and cloud recovery preserve the downloaded rename base", async () => {
+const markIncomplete = async (manager: Awaited<ReturnType<typeof managerAssetFixture>>, origin: string) => {
+  await manager.records.close();
+  const projectId = manager.owner.projectId;
+  const store = openStore({ path: join(manager.home, "records", projectId, "project.db"), schema: {} });
+  try {
+    store.commit({
+      meta: {
+        legacy: {
+          state: "converted",
+          projectId,
+          origin,
+          spaceOwner: null,
+          owners: [{ documentId: "legacy_0123456789abcdef", after: 0, skipped: true }],
+        },
+      },
+    });
+    await store.durable();
+  } finally {
+    store.close();
+  }
+  await manager.reopen();
+};
+
+const confirmIncomplete = async (source: ReturnType<typeof startRecordsProjectSync>) => {
+  const choice = () => {
+    const status = source.spaceStatuses()[0]!;
+    return "continuationId" in status ? status.continuationId : undefined;
+  };
+  await until(() => !!choice(), "waiting for first device");
+  const decision = choice()!;
+  await expect(source.continueFromThisDevice("private", decision)).rejects.toThrow("expired");
+  await source.continueFromThisDevice("records", decision);
+  await expect(source.continueFromThisDevice("records", decision)).rejects.toThrow("expired");
+};
+
+test.each(["waiting", "complete"])("project and private sync preserve a recovered rename (%s)", async (mode) => {
+  const waiting = mode === "waiting";
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const managerServer = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: context.managerHandler });
   const relay = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
@@ -115,7 +153,9 @@ test("real project/private runtime streams and cloud recovery preserve the downl
       operationId: "personal",
       edits: [{ id: "private-marker", kind: "preference", replace: { owner: "private" } }],
     });
+    if (waiting) await markIncomplete(a, relay.url.origin);
     const source = start(a);
+    if (waiting) await confirmIncomplete(source);
     await until(
       () => source.spaceStatuses().every((status) => status.downloaded && !status.pending),
       "source project/private Records",
@@ -130,7 +170,7 @@ test("real project/private runtime streams and cloud recovery preserve the downl
     await until(
       async () =>
         receiver.spaceStatuses().every((status) => status.downloaded && !status.pending) &&
-        (await projectInfo.read(owner.projectId)).name === "Renamed before runtime",
+        (await createCoreProjectInfo(a.records).read(owner.projectId)).name === "Renamed before runtime",
       "rename on preserved canonical base",
     );
     expect((await b.records.forOwner({ ...owner, space: privateSpace }).get("private-marker"))?.value).toEqual({
