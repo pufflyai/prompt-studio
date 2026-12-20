@@ -168,6 +168,7 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
       ready,
       serial,
       operation,
+      qualified,
       observed,
       outcome,
     }),

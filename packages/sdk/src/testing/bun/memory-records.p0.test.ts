@@ -216,3 +216,38 @@ test("deletion distinguishes an ordered tombstone from a missing or live record"
     await f.close();
   }
 });
+
+test("local guards check whole records including unedited dependencies and absent IDs before admission", async () => {
+  const f = createMemoryRecords({ kinds });
+  try {
+    const { records } = f;
+    const write = (title: string) =>
+      records.commit({ operationId: title, edits: [{ kind: "note", id: "policy", replace: { title } }] });
+    await write("allowed");
+    const policy = (await records.get("policy"))!;
+    const start = (id: string, operationId: string) =>
+      records.commit({
+        operationId,
+        localGuards: [
+          { id: "policy", at: policy.at },
+          { id, at: null },
+        ],
+        edits: [{ id, kind: "note", replace: { status: "active" } }],
+      });
+    expect((await start("first", "a")).state).toBe("saved-locally");
+    expect((await start("second", "b")).state).toBe("saved-locally");
+    expect(await start("second", "c")).toMatchObject({
+      state: "refused",
+      conflicts: [{ id: "second", path: "#exists" }],
+    });
+    await write("blocked");
+    expect(await start("third", "d")).toMatchObject({
+      state: "refused",
+      conflicts: [{ id: "policy", path: "#exists" }],
+    });
+    expect(await records.get("third")).toBeUndefined();
+    expect((await start("first", "a")).state).toBe("saved-locally");
+  } finally {
+    await f.close();
+  }
+});

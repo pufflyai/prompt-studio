@@ -244,6 +244,15 @@ test("guarded session admission uses the extension's live Records observation an
     await expectRejection(submit(current.at, "example.other")).toThrow("saved state changed");
     expect(local.history.revision()).toBe(before);
     expect(await app.sessionQueueEntriesDBService.listPending()).toEqual([]);
+    const guard = { id: "b", at: current.at };
+    const newRun = {
+      operationId: "start-run",
+      localGuards: [guard, { id: "run", at: null }],
+      edits: [{ id: "run", kind: "binding", replace: { status: "started" } }],
+    };
+    expect((await records.commit(newRun)).state).toBe("saved-locally");
+    expect((await records.commit(newRun)).state).toBe("saved-locally");
+    expect((await records.commit({ ...newRun, operationId: "duplicate-run" })).state).toBe("refused");
     const created = await submit(current.at);
     const queue = app.sessionQueueEntriesDBService;
     expect(await queue.getSubmission(identity)).toMatchObject({ session_id: created.id, status: "queued" });

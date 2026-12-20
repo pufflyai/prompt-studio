@@ -26,6 +26,7 @@ import {
   recordId,
   requestHash,
 } from "./identity";
+import { localGuardConflicts } from "./local-guards";
 import { assertQueryShape } from "./query-shape";
 import type { SpaceHandle } from "./service";
 import { awaitsRelay } from "./space-file";
@@ -146,6 +147,7 @@ export const createOwnerRecords = (input: {
       const admission = { ownerId, fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
       const conflicts =
         owned.conditional && owned.observed ? space.local.conflicts(localObservation(owned.observed), changes) : [];
+      conflicts.push(...localGuardConflicts(space, ownerId, key, owned.localGuards));
       if (conflicts.length) {
         space.store.commit({
           outcomes: [

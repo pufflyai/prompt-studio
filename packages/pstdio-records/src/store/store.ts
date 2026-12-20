@@ -111,6 +111,12 @@ export class Store {
       .get(id);
     return row ? { id, kind: row.kind, val: JSON.parse(row.val) as JsonObject } : undefined;
   }
+  // Admission checks must not open the record's document files.
+  liveRevision(id: string) {
+    return this.idx.db
+      .query<{ kind: string; rev: number }, [string]>("SELECT kind,rev FROM items WHERE id=? AND vdel=0")
+      .get(id);
+  }
   // Cleanup can check a tombstone without loading the value or its text documents.
   deletion(id: string) {
     const row = this.idx.db.query<{ del: number }, [string]>("SELECT del FROM items WHERE id=? AND vdel=1").get(id);

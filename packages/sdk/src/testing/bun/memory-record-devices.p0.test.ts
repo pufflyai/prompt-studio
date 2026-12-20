@@ -67,3 +67,27 @@ test("two conditional writes to one path settle in order and expose the losing c
     await pair.close();
   }
 });
+
+test("a local guard catches pending changes before ordering and incoming changes after ordering", async () => {
+  const pair = createMemoryRecordDevices({ kinds: { state: {} } });
+  try {
+    const [a, b] = pair.devices.map((device) => device.records);
+    await a.commit({ operationId: "on", edits: [{ id: "owner", kind: "state", replace: { active: true } }] });
+    await pair.merge();
+    const original = (await a.get("owner"))!;
+    const other = (await b.get("owner"))!;
+    await a.commit({ operationId: "off", edits: [{ id: "owner", kind: "state", replace: { active: false } }] });
+    expect((await a.get("owner"))?.rev).toBe(original.rev);
+    const start = (at: string) => ({
+      operationId: "start",
+      localGuards: [{ id: "owner", at }],
+      edits: [{ id: "run", kind: "state", replace: { active: true } }],
+    });
+    expect((await a.commit(start(original.at))).state).toBe("refused");
+    await pair.merge();
+    expect((await b.commit(start(other.at))).state).toBe("refused");
+    expect(await b.get("run")).toBeUndefined();
+  } finally {
+    await pair.close();
+  }
+});
