@@ -61,7 +61,12 @@ async function fixture() {
       throw new Error("Automation unavailable");
     }
     const existing = jobKeys.get(input.key);
-    if (existing) return existing;
+    if (existing) {
+      // The host refuses a key that was already used with a different input.
+      const first = enqueued.find(({ key }) => key === input.key);
+      if (JSON.stringify(first) !== JSON.stringify(input)) throw new Error("idempotency_conflict");
+      return existing;
+    }
     enqueued.push(input);
     const job = { id: `job-${enqueued.length}`, status: "queued", notBefore: input.notBefore } as AutomationRun;
     jobs.set(job.id, job);
@@ -566,12 +571,124 @@ test("an exact running receipt keeps Supervisor busy while session output finish
   await dispatch(f.ctx, wakeId);
   f.ctx.sessions.get = async () => ({ status: "completed" }) as never;
   const next = await scheduleWake.run(f.ctx, { ...f.task, key: "other-work", prompt: "Check progress." });
-  await expect(dispatch(f.ctx, next.wakeId, "job-2")).rejects.toThrow("active request");
+  expect(await dispatch(f.ctx, next.wakeId, "job-2")).toMatchObject({ status: "deferred", attempt: 2 });
   expect(f.inputs).toHaveLength(1);
   // A person's message starts beside the scheduled wake.
   const manual = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "ask", prompt: "Check progress." });
   expect(manual.requestId).toBeDefined();
   expect(f.inputs).toHaveLength(2);
+});
+
+test("a wake that comes due while Supervisor is busy runs once Supervisor is free", async () => {
+  const f = await fixture();
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await dispatch(f.ctx, first.wakeId, first.id);
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "follow-up", prompt: "Send the screenshots." });
+  const before = Date.now();
+  const deferred = await dispatch(f.ctx, next.wakeId, next.id);
+  expect(deferred).toMatchObject({ wakeId: next.wakeId, status: "deferred", attempt: 2, jobId: "job-3" });
+  expect(f.enqueued.at(-1)).toMatchObject({ key: `${next.wakeId}:2`, input: { params: { wakeId: next.wakeId } } });
+  expect(Date.parse(f.enqueued.at(-1)!.notBefore!) - before).toBeGreaterThanOrEqual(5 * 60_000);
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toContainEqual(
+    expect.objectContaining({ wakeId: next.wakeId, status: "queued", attempt: 2 }),
+  );
+  // A repeated delivery of the older job reports the waiting retry instead of scheduling another.
+  expect(await dispatch(f.ctx, next.wakeId, next.id)).toMatchObject({ status: "deferred", attempt: 2, jobId: "job-3" });
+  expect(f.enqueued).toHaveLength(3);
+  f.jobs.get("job-3")!.status = "cancelled";
+  await expect(dispatch(f.ctx, next.wakeId, next.id)).rejects.toThrow("active request");
+  f.jobs.get("job-3")!.status = "queued";
+  expect(f.inputs).toHaveLength(1);
+
+  f.receipts.get(f.inputs[0]!.key)!.status = "completed";
+  expect(await dispatch(f.ctx, next.wakeId, "job-3")).toMatchObject({ status: "submitted", requestId: "r2" });
+  // Supervisor adds its standing instructions before each task.
+  expect(f.inputs.map(({ prompt }) => prompt.split("\n\n").at(-1))).toEqual([f.task.prompt, "Send the screenshots."]);
+});
+
+test("a deferred attempt keeps its start time when retry or cancellation recovers it", async () => {
+  const f = await fixture();
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await dispatch(f.ctx, first.wakeId, first.id);
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." });
+  // The host accepts the deferred job but its response is lost.
+  f.loseEnqueue();
+  await expect(dispatch(f.ctx, next.wakeId, next.id)).rejects.toThrow("Automation response lost");
+  const deferred = f.enqueued.at(-1)!;
+  expect(deferred.key).toBe(`${next.wakeId}:2`);
+  expect(deferred.notBefore).not.toBe(new Date(f.task.at).toISOString());
+  expect(await retryScheduledWake.run(f.ctx, { wakeId: next.wakeId })).toMatchObject({ id: "job-3" });
+  expect(await scheduleWake.run(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." })).toMatchObject({
+    id: "job-3",
+  });
+  expect(await cancelScheduledWake.run(f.ctx, { wakeId: next.wakeId })).toMatchObject({ status: "cancelled" });
+  expect(f.jobs.get("job-3")?.status).toBe("cancelled");
+  expect(f.enqueued).toHaveLength(3);
+});
+
+test("a deferred attempt whose job ID was lost still schedules the next retry when it runs", async () => {
+  const f = await fixture();
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await dispatch(f.ctx, first.wakeId, first.id);
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." });
+  f.loseEnqueue();
+  await expect(dispatch(f.ctx, next.wakeId, next.id)).rejects.toThrow("Automation response lost");
+  // The host runs the accepted attempt while Supervisor is still busy, without a manual retry.
+  expect(await dispatch(f.ctx, next.wakeId, "job-3")).toMatchObject({ status: "deferred", attempt: 3, jobId: "job-4" });
+  expect(f.enqueued.map(({ key }) => key).slice(-2)).toEqual([`${next.wakeId}:2`, `${next.wakeId}:3`]);
+  f.receipts.get(f.inputs[0]!.key)!.status = "completed";
+  expect(await dispatch(f.ctx, next.wakeId, "job-4")).toMatchObject({ status: "submitted" });
+  // Supervisor adds its standing instructions before each task.
+  expect(f.inputs.map(({ prompt }) => prompt.split("\n\n").at(-1))).toEqual([f.task.prompt, "Check again."]);
+});
+
+test("a first attempt whose job ID was lost can still defer while Supervisor is busy", async () => {
+  const f = await fixture();
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await dispatch(f.ctx, first.wakeId, first.id);
+  f.loseEnqueue();
+  await expect(scheduleWake.run(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." })).rejects.toThrow(
+    "Automation response lost",
+  );
+  const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items.find(({ key }) => key === "follow-up")!;
+  expect(await dispatch(f.ctx, wakeId, "job-2")).toMatchObject({ status: "deferred", attempt: 2, jobId: "job-3" });
+});
+
+test("a wake behind an unconfirmed admission waits for a person instead of retrying", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Transport stopped before the host received the request");
+  };
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await expect(dispatch(f.ctx, first.wakeId, first.id)).rejects.toThrow("could not confirm");
+  f.ctx.sessions.submissions.submit = submit;
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." });
+  // Another worker may still be submitting during the grace period, so the wake waits.
+  expect(await dispatch(f.ctx, next.wakeId, next.id)).toMatchObject({ status: "deferred", jobId: "job-3" });
+  setSystemTime(new Date(Date.now() + 31_000));
+  try {
+    await expect(dispatch(f.ctx, next.wakeId, "job-3")).rejects.toThrow("resolve the uncertain run");
+  } finally {
+    setSystemTime();
+  }
+  expect(f.enqueued).toHaveLength(3);
+  expect(f.inputs).toHaveLength(0);
+});
+
+test("a wake stops waiting for a busy Supervisor after two hours of retries", async () => {
+  const f = await fixture();
+  const first = await scheduleFixtureWake(f.ctx, f.task);
+  await dispatch(f.ctx, first.wakeId, first.id);
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "follow-up", prompt: "Check again." });
+  let jobId = next.id;
+  for (let attempt = 2; attempt <= 24; attempt++) {
+    const deferred = await dispatch(f.ctx, next.wakeId, jobId);
+    expect(deferred).toMatchObject({ status: "deferred", attempt });
+    jobId = (deferred as { jobId: string }).jobId;
+  }
+  await expect(dispatch(f.ctx, next.wakeId, jobId)).rejects.toThrow("active request");
+  expect(f.inputs).toHaveLength(1);
 });
 
 for (const status of ["completed", "disconnected"] as const) {

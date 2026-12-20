@@ -2,7 +2,7 @@ import "@pstdio/ui/style.css";
 import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
 import { QuotaSurface } from "./quota-surface";
@@ -13,6 +13,7 @@ import { type StatusProps, useActiveSession, useQuotaStatus } from "./use-quota-
 
 interface QuotaViewProps {
   client: WebviewClient<typeof commands>;
+  mount: HTMLElement;
   propsStore: PropsStore<StatusProps>;
 }
 
@@ -21,13 +22,25 @@ const QuotaView = (props: QuotaViewProps) => {
   return <ScopedQuotaView key={scope} {...props} />;
 };
 
-const ScopedQuotaView = ({ client, propsStore }: QuotaViewProps) => {
+const ScopedQuotaView = ({ client, propsStore, mount }: QuotaViewProps) => {
   const t = useT();
   const visible = useWebviewVisibility();
+  const [dashboard, setDashboard] = useState(false);
+  useLayoutEffect(() => {
+    if (!visible) setDashboard(false);
+    if (!visible || !dashboard) return;
+    const previous = mount.style.minWidth;
+    mount.style.minWidth = psTheme.token("sizes.4xl");
+    return () => {
+      mount.style.minWidth = previous;
+    };
+  }, [mount, dashboard, visible]);
   const sessionId = useActiveSession(propsStore);
   const status = useQuotaStatus(client, sessionId, visible, true);
   const source = client.commands.quotas.query({}, { events: [quotasChanged] });
-  const query = useWebviewCommandQuery(source, visible);
+  const snapshot = source.getSnapshot();
+  const warming = snapshot.data === undefined && snapshot.error === undefined;
+  const query = useWebviewCommandQuery(source, visible || warming);
   useAutoRefresh(source, visible);
   const [dismissedError, setDismissedError] = useState<Error>();
   const readError = query.error ?? status.error;
@@ -35,11 +48,11 @@ const ScopedQuotaView = ({ client, propsStore }: QuotaViewProps) => {
 
   return (
     <QuotaSurface
-      key={visible ? "open" : "closed"}
+      dashboard={dashboard}
+      onDashboardChange={setDashboard}
       current={status.status?.selected}
-      canShowAll={(query.data?.length ?? status.status?.options.length ?? 0) > 1}
-      pending={status.pending}
       now={Date.now()}
+      unavailable={!!query.error && !query.fetching}
       providers={query.data}
       error={showError ? t("details.readError", "Could not read quotas. Retrying automatically.") : undefined}
       onDismissError={() => setDismissedError(readError)}
@@ -62,7 +75,7 @@ export default defineExtensionView<StatusProps>({
     root.render(
       <ChakraProvider value={psTheme}>
         <QuotaTranslations value={context.t}>
-          <QuotaView client={client} propsStore={context.propsStore} />
+          <QuotaView mount={context.mount} client={client} propsStore={context.propsStore} />
         </QuotaTranslations>
       </ChakraProvider>,
     );

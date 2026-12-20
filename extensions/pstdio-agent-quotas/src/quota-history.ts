@@ -144,5 +144,6 @@ export const quotaSeries = (limit: QuotaLimit, checkedAt: string, displayedAt = 
         { time: end, used: prediction.projectedPercent },
       ]
     : [];
-  return { history, forecast, start, end };
+  const crossing = prediction?.runsOutAt;
+  return { history, forecast, start, end, crossing: crossing !== undefined && crossing > now ? crossing : undefined };
 };

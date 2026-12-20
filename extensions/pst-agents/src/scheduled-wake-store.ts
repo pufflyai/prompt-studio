@@ -23,7 +23,8 @@ const scheduledWakeSchema = z.object({
   promptHash: z.string(),
   cancelled: z.literal(true).optional(),
   cleanupCompleted: z.literal(true).optional(),
-  reservation: z.object({ attempt: z.int().positive() }).optional(),
+  // A deferred attempt starts later than the wake time. Its host job key must keep that input.
+  reservation: z.object({ attempt: z.int().positive(), notBefore: z.string().optional() }).optional(),
   job: z.object({ id: z.string(), attempt: z.int().positive() }).optional(),
 });
 
@@ -90,7 +91,8 @@ export async function cancelWakeJobs(ctx: ExtensionContextBase, wake: ScheduledW
   if (wake.reservation && wake.reservation.attempt !== wake.job?.attempt) {
     // The host looks up the key before applying admission checks to a new job.
     try {
-      const job = await ctx.automation.enqueue(wakeAutomationInput(wake.id, wake.at, wake.reservation.attempt));
+      const { attempt, notBefore } = wake.reservation;
+      const job = await ctx.automation.enqueue(wakeAutomationInput(wake.id, notBefore ?? wake.at, attempt));
       ids.add(job.id);
     } catch (error) {
       if (!refusedBeforeEnqueue(error)) throw error;
@@ -153,7 +155,12 @@ export async function saveScheduledWake(ctx: ExtensionContextBase, wake: Schedul
   }
 }
 
-export async function reserveWakeAttempt(storage: ExtensionStorageApi, wakeId: string, attempt: number) {
+export async function reserveWakeAttempt(
+  storage: ExtensionStorageApi,
+  wakeId: string,
+  attempt: number,
+  notBefore?: string,
+) {
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake) throw new Error("Scheduled wake not found.");
@@ -163,7 +170,8 @@ export async function reserveWakeAttempt(storage: ExtensionStorageApi, wakeId: s
     if (wake.reservation && wake.reservation.attempt > attempt) {
       throw new Error("A newer attempt already exists. Use wakes list to check it.");
     }
-    const reservation = { attempt };
+    const reservation: { attempt: number; notBefore?: string } = { attempt };
+    if (notBefore) reservation.notBefore = notBefore;
     try {
       await saveRecords(storage, [{ target: record, set: { "/reservation": reservation } }], [owner]);
       return { ...reservation, job: wake.job };

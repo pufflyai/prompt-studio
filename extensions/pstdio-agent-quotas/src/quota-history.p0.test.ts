@@ -41,10 +41,18 @@ test("weekly charts use native period bounds, connect a first reading from zero,
   expect(series.start).toBe(Date.parse("2026-11-09T00:00:00Z"));
   expect(series.end).toBe(Date.parse(resetsAt));
   expect(series.forecast.at(-1)?.used).toBe(200);
+  expect(series.crossing).toBe(Date.parse("2026-11-12T12:00:00Z"));
   expect(series.history).toEqual([
     { time: series.start, used: 0 },
     { time: Date.parse(current.checkedAt), used: 50 },
   ]);
+});
+
+test("only a future crossing before reset gets a separate marker", () => {
+  for (const remaining of [0, 50, 75]) {
+    const current = report("2026-11-12T12:00:00Z", remaining);
+    expect(quotaSeries(current.limits[0]!, current.checkedAt).crossing).toBeUndefined();
+  }
 });
 
 test("overlapping checks cannot replace a newer hourly observation with an older one", async () => {
