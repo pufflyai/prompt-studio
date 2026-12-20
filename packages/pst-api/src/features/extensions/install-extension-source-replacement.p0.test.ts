@@ -3,7 +3,9 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { registrySourceRef } from "pstdio-extensions/distribution";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { installExtensionSource, removePathBestEffort } from "./install-extension-source";
 
 // The host never runs package scripts and installs exactly what a shipped lockfile names.
@@ -269,4 +271,32 @@ describe("installExtensionSource replacement", () => {
       env: {},
     });
   });
+});
+
+test("a reviewed PSX release cannot inherit locally modified dependencies", async () => {
+  writeExistingInstall();
+  writeFileSync(join(target, "package.json"), readFileSync(join(source, "package.json")));
+  mkdirSync(join(target, "node_modules", "example"), { recursive: true });
+  const dependency = join(target, "node_modules", "example", "index.js");
+  writeFileSync(dependency, "local edit");
+  const ref = registrySourceRef({ registry: "https://example.test", id: "test.source-extension", version: "1.0.0" });
+  const installed = await installExtensionSource({
+    source: "source-extension",
+    preparedSource: { path: source, ref },
+    reviewedUpgrade: {
+      workingFingerprint: fingerprintUpgradeWorkingTree(target),
+      originalReleasePath: source,
+      stagedFingerprint: fingerprintUpgradeWorkingTree(source),
+    },
+    force: true,
+    reuseInstalledDependencies: true,
+    env: { PSTDIO_HOME: pstdioHome },
+    runCommand: async (_file, _args, { cwd }) => {
+      mkdirSync(join(cwd, "node_modules", "example"), { recursive: true });
+      writeFileSync(join(cwd, "node_modules", "example", "index.js"), "clean");
+      return { exitCode: 0, stdout: "", stderr: "" };
+    },
+  });
+  expect(installed.preparedRevision?.verifiedInstall?.ref).toBe(ref);
+  expect(readFileSync(dependency, "utf8")).toBe("clean");
 });

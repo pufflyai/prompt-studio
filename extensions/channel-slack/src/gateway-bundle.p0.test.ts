@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { gatewayStream } from "./gateway-protocol";
 
-test("the bundled Channels entry starts its gateway without installed dependencies", async () => {
+test("the bundled Slack provider starts its gateway without installed dependencies", async () => {
   const root = await mkdtemp(join(tmpdir(), "channels-gateway-"));
   try {
     const entrypoint = join(root, "entry.ts");
@@ -42,17 +42,13 @@ test("the bundled Channels entry starts its gateway without installed dependenci
       runGateway(
         context,
         {
-          schema: 1,
           teamId: "T123",
-          deviceId: "device",
           workspaceId: "workspace",
-          desired: true,
           generation: 1,
-          health: "starting",
-          runId: null,
+          router: "router",
         },
         root,
-        async () => undefined,
+        "worker",
       ),
     ).rejects.toBe(afterLaunch);
 

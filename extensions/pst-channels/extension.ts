@@ -5,13 +5,22 @@ import { connectionCommands, connectionOpened, connectionSchedule } from "./src/
 import { cancelConnectionEdit, editConnection } from "./src/connection-edit";
 import { inboxIndexes } from "./src/inbound-store";
 import { conversations } from "./src/inspect";
-import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
+import { receive } from "./src/provider-intake";
+import { connectProvider, providerSource } from "./src/provider-sources";
+import { permit } from "./src/provider-worker";
+import { channelsSection, settingsApply, settingsQuery } from "./src/settings";
 import { channelIndexes } from "./src/store";
 import { queueAlert } from "./src/supervisor-alerts";
 
 import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    settingsQuery,
+    settingsApply,
+    receive,
+    permit,
+    connectProvider,
+    providerSource,
     saveSource,
     removeSource,
     targetOptions,
@@ -25,9 +34,9 @@ export default defineExtension({
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: [channelSettings],
+
   settingsSections: [channelsSection],
-  settingsPanels: [settingsPanel],
+
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],
   skills: [

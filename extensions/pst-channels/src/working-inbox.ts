@@ -9,7 +9,7 @@ import {
 } from "./inbound-store";
 import { firstReplyDelivery } from "./reply-delivery";
 import { planMayBeVisible, planStepIds } from "./reply-plan";
-import { type Connection, deliveryJournal } from "./store";
+import { type Connection, currentDelivery, deliveryJournal } from "./store";
 
 const alreadyShown = async (ctx: InboundContext, event: Inbound) => {
   if (!event.requestId) return false;
@@ -21,6 +21,7 @@ const alreadyShown = async (ctx: InboundContext, event: Inbound) => {
 const candidate = async (ctx: InboundContext, id: string, running: Connection, first: boolean) => {
   const { value: event } = await readInbound(ctx.storage, id);
   if (!event?.botUserId || event.teamId !== running.teamId || event.appId !== running.inboundAppId) return;
+  if (!currentDelivery(running, event.connectionGeneration)) return;
   if (first && event.status === "submitting" && !ctx.restoring?.()) return;
   if (event.status === "uncertain" || (await alreadyShown(ctx, event))) return;
   // A new head gets its normal admission check. A blocked follow-up can stay

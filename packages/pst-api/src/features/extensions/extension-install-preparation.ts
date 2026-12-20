@@ -213,7 +213,11 @@ const stageInstallSource = async (
   if (!review) return stageExtensionSource(source, installPath, home);
   if (source.kind !== "named" && !separateSource)
     throw new Error("A reviewed local snapshot requires a separate provider.");
-  await cp(source.path, installPath, { recursive: true, verbatimSymlinks: true });
+  await cp(source.path, installPath, {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (path) => path !== join(source.path, "node_modules"),
+  });
   if (fingerprintUpgradeWorkingTree(installPath) !== review.stagedFingerprint)
     throw new Error("The staged extension changed. Open a fresh upgrade review.");
   if (source.kind === "named") rememberExtensionUpgradeBaseline(home, source.ref, review.originalReleasePath);
@@ -311,7 +315,8 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
     await Bun.sleep(0);
     input.signal?.throwIfAborted();
     const origin =
-      !input.reviewedUpgrade && !reuseExisting && verifiedInstallOrigin(resolvedSource, loaded.metadata.id, targetPath);
+      !reuseExisting &&
+      verifiedInstallOrigin(resolvedSource, loaded.metadata.id, targetPath, installPath, input.reviewedUpgrade);
     const trusted =
       origin && loaded.preparedRevision
         ? { ...loaded, preparedRevision: { ...loaded.preparedRevision, verifiedInstall: origin } }

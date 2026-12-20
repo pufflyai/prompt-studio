@@ -138,7 +138,14 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-legacy-import",
   ],
   "canvas-tests": ["@pstdio/ui", "pstdio-dashboard", "pstdio-scripts"],
-  "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
+  "pstdio-scripts": [
+    "channels",
+    "channel-slack",
+    "@pstdio/sdk",
+    "pstdio-api-contracts",
+    "pstdio-extensions",
+    "pstdio-benchmarks",
+  ],
   "@pstdio/desktop": [
     "@pstdio/canvas",
     "@pstdio/ui",
@@ -214,5 +221,6 @@ export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-api": ["pstdio-scripts", "pstdio-relay"],
   "pstdio-extensions": ["pstdio-legacy-import"],
   "pstdio-dashboard": ["pstdio-legacy-import"],
+  "pstdio-scripts": ["channels", "channel-slack", "@pstdio/sdk"],
   "@pstdio/desktop": ["pstdio-terminal"],
 };

@@ -65,6 +65,8 @@ export type SlackFileResult =
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    deliveryId?: string;
+    sourceRevision?: string;
     target: SlackTarget;
     text: string;
     independent?: boolean;
@@ -76,10 +78,18 @@ export interface DeliveryTransport {
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
   /** Reads a Slack-hosted file. With maxBytes, also downloads it; the private URL and token stay in the gateway. */
-  slackFile?(input: { target: SlackTarget; fileId: string; maxBytes?: number }): Promise<SlackFileResult>;
+  slackFile?(input: {
+    target: SlackTarget;
+    eventId: string;
+    authorize?: () => Promise<boolean>;
+    fileId: string;
+    maxBytes?: number;
+  }): Promise<SlackFileResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
+const validReceipt = (delivery: Delivery, id: string) =>
+  delivery.target.teamId.startsWith("@") ? /^[^\p{C}]{1,160}$/u.test(id) && !!id.trim() : slackMessageId.test(id);
 const deliveryWindowMs = 15 * 60 * 1000;
 const maxAttempts = 5;
 
@@ -160,11 +170,14 @@ const attemptDelivery = async ({
 
   let outcome: PostResult;
   try {
+    const authorizeWrite = () => authorize(sending);
     outcome = await transport.post({
       target: sending.target,
       text,
       independent: !sending.target.threadTs && !sending.sourceRevision,
-      authorize: () => authorize(sending),
+      authorize: authorizeWrite,
+      deliveryId: id,
+      sourceRevision: sending.sourceRevision,
     });
   } catch {
     // A transport exception may occur after Slack accepted the post. Never retry it automatically.
@@ -172,7 +185,7 @@ const attemptDelivery = async ({
   }
   switch (outcome.kind) {
     case "delivered":
-      if (slackMessageId.test(outcome.messageId)) {
+      if (validReceipt(sending, outcome.messageId)) {
         return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
       }
       break;
@@ -230,7 +243,7 @@ export const resolveDelivery = async (
   if (current?.status !== "uncertain" || current.revision !== expectedRevision) {
     throw new Error("The delivery changed. Reload it before resolving the outcome.");
   }
-  if (decision.kind === "confirm" && !slackMessageId.test(decision.messageId)) {
+  if (decision.kind === "confirm" && !validReceipt(current, decision.messageId)) {
     throw new Error("Enter the Slack message timestamp from the confirmed post.");
   }
   if (decision.kind === "confirm" && current.expectedReceipt) {

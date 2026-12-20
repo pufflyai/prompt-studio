@@ -45,6 +45,7 @@ const config = z
       .default([]),
     WORKSPACES_JOBS: z.string().optional(),
     WORKSPACES_BUDGET_READER_URL: z.string().min(1).optional(),
+    WORKSPACE_MONTHLY_BUDGET_CENTS: z.string().optional(),
     WORKSPACE_JOB_RESERVATIONS: z.string().optional(),
     WORKSPACES_JOB_STORAGE: z.string().optional(),
     WORKSPACES_HOST: z.string().default("127.0.0.1"),
@@ -77,7 +78,18 @@ function configuredJobs() {
     const reservation = templates[jobFamily];
     if (!reservation) throw new Error("Missing workspace job reservation");
     const deployment = new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).hostname;
-    return { ...jobs, budgetBlock: createWorkspaceBudgetReader(budgetReader, deployment, jobFamily, reservation) };
+    const monthlyBudgetCents = workspacePolicyConfig.shape.monthlyBudgetCents.parse(
+      config.WORKSPACE_MONTHLY_BUDGET_CENTS,
+    );
+    return {
+      ...jobs,
+      budgetBlock: createWorkspaceBudgetReader(
+        budgetReader,
+        { deployment, monthlyBudgetCents },
+        jobFamily,
+        reservation,
+      ),
+    };
   } catch {
     throw new Error("Invalid workspace job policy or storage configuration");
   }

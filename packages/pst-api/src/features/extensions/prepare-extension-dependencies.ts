@@ -2,6 +2,7 @@ import { existsSync, symlinkSync, unlinkSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { installedDependencyHash } from "./hash-extension-dependency-inputs";
 import { installDependencies, shouldInstallDependencies } from "./install-extension-dependencies";
 import {
@@ -72,8 +73,10 @@ export const prepareInstallDependencies = async (input: {
   targetPath: string;
 }) => {
   const { installInput, installPath, source, targetPath } = input;
+  // Review fingerprints exclude node_modules. A verified replacement must build its own dependencies.
+  const reviewedRelease = installInput.reviewedUpgrade && parseRegistrySourceRef(source.ref);
   let linkedInstalledDependencies =
-    installInput.reuseInstalledDependencies || installInput.skipInstall
+    !reviewedRelease && (installInput.reuseInstalledDependencies || installInput.skipInstall)
       ? linkInstalledDependencies(source.path, targetPath, installPath)
       : false;
 

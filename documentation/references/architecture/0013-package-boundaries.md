@@ -332,6 +332,8 @@ The default Terminal tool lives in `extensions/pstdio-terminal` and imports only
 
 Desktop declares Terminal as a development dependency for native scenarios that install the extracted tool from source. This edge is restricted to test and fixture code; packaged desktop runtime code does not import the extension.
 
+The Channels integration tests in `pstdio-scripts` exercise the two installed packages together. Only tests can import its development dependencies `channels`, `channel-slack` and their pinned `@pstdio/sdk`. The two extensions install independently.
+
 The repository-owned `pstdio-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
 *Updated at: 2026-12-15*
