@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { forecastLimit, formatResetIn, headlineLimits, limitSeverity, remainingColor } from "./format";
+import { quotaStorage } from "./quota-storage.test-fixture";
 import {
   chooseProvider,
   isFresh,
@@ -167,19 +168,10 @@ test("model-specific weekly windows never stand in for the general weekly one", 
 
 // A host for readQuotaStatus: in-memory storage, a counted harness command and recorded events.
 const fakeHost = (answer: () => unknown) => {
-  const collections = new Map<string, Map<string, unknown>>();
   const calls = { harness: 0, events: 0 };
   const ctx = {
-    storage: {
-      collection: (name: string) => {
-        const items = collections.get(name) ?? new Map<string, unknown>();
-        collections.set(name, items);
-        return {
-          get: async (id: string) => items.get(id),
-          put: async (id: string, value: unknown) => void items.set(id, structuredClone(value)),
-        };
-      },
-    },
+    storage: quotaStorage(),
+    projectId: "proj-1",
     commands: {
       execute: async () => {
         calls.harness++;

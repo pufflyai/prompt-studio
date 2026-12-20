@@ -8,6 +8,7 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
+import { quotaKinds } from "./src/quota-storage";
 
 const meter = defineView({
   id: "meter",
@@ -30,6 +31,7 @@ const details = defineView({
 });
 
 export default defineExtension({
+  storage: { kinds: quotaKinds },
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   views: [meter, details],
