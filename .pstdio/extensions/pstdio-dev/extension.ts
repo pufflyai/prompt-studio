@@ -15,7 +15,7 @@ import { repairDryRunCommand, repairDryRunSchedule } from "./release-dry-run-rep
 import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
-import { analysisIndex } from "./src/insights/store";
+import { insightKinds } from "./src/insights/store";
 import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
 import { navigationTrees, pages, statusBarItems, viewMenus, views } from "./src/pages";
 import {
@@ -144,7 +144,7 @@ export default defineExtension({
       source: packageAsset("./themes/8-bit-color-theme.json", import.meta.url),
     }),
   ],
-  storageIndexes: [analysisIndex],
+  storage: { kinds: insightKinds },
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   navigationTrees,
   viewMenus,
