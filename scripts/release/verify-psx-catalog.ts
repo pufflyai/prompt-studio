@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pst-extensions/distribution";
-import { extensionReleaseTargets } from "./extension-release-targets";
+import { extensionReleaseTargets, selectCatalogRelease } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
@@ -15,18 +15,23 @@ const health = await fetch(`${registry.replace(/\/$/, "")}/health`, { signal: Ab
 if (!health.ok || (await health.json()).status !== "ok")
   throw new Error(`Registry health check failed (${health.status}).`);
 
-const publicEntries = await extensionReleaseTargets(join(import.meta.dir, "../.."));
+const targets = await extensionReleaseTargets(join(import.meta.dir, "../.."));
 for (const id of starterExtensionIds) {
-  if (!publicEntries.some((entry) => entry.id === id)) throw new Error(`Missing release workspace for ${id}`);
+  if (!targets.some((entry) => entry.id === id)) throw new Error(`Missing release workspace for ${id}`);
 }
-if (publicEntries.length === 0) throw new Error("No public host-managed entries to verify.");
+if (targets.length === 0) throw new Error("No public host-managed entries to verify.");
 const errors: Error[] = [];
 const runtimeHosts = await requiredExtensionRuntimeHosts(join(import.meta.dir, "../.."));
 const initialRuntimeBytes = Object.fromEntries(runtimeHosts.map((host) => [host, 0]));
-for (const entry of publicEntries) {
+let verified = 0;
+for (const entry of targets) {
   const temp = await mkdtemp(join(tmpdir(), "pstdio-psx-pilot-"));
   try {
-    const release = await client.latest(entry.id, EXTENSION_API_VERSION);
+    const release = selectCatalogRelease(entry, await client.versions(entry.id), EXTENSION_API_VERSION);
+    if (!release) {
+      console.log(`${entry.id} is awaiting its first PSX release.`);
+      continue;
+    }
     await client.prepare(release, temp);
     if (!(await client.preview(release))) throw new Error("The release has no public contribution preview.");
     if (starterExtensionIds.includes(entry.id)) {
@@ -40,6 +45,7 @@ for (const entry of publicEntries) {
     }
     const nativeBundle = selectReleaseBundle(release);
     if (nativeBundle) await client.downloadBundle(release, nativeBundle);
+    verified++;
     console.log(`${release.id}@${release.version} ${release.sha256}`);
   } catch (error) {
     errors.push(new Error(`${entry.id}: ${error instanceof Error ? error.message : String(error)}`));
@@ -48,5 +54,5 @@ for (const entry of publicEntries) {
   }
 }
 if (errors.length) throw new AggregateError(errors, "PSX catalog qualification failed.");
-console.log(`Verified ${publicEntries.length} public releases for host API ${EXTENSION_API_VERSION}.`);
+console.log(`Verified ${verified} public releases for host API ${EXTENSION_API_VERSION}.`);
 console.log(JSON.stringify({ initialRuntimeBytes }));
