@@ -4,7 +4,7 @@ import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterru
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import { postAllowed } from "./post";
-import { recoverMirrors } from "./post-mirror";
+import { mirrorDelivery, recoverMirrors } from "./post-mirror";
 import {
   type Connection,
   channelsChanged,
@@ -118,7 +118,10 @@ export const outboundWorker = async (
         authorize,
         loadText: (pending) => readOutgoingText(ctx.storage, pending),
       }).catch(() => undefined);
-      if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+      if (result) {
+        await mirrorDelivery(ctx, result).catch(() => undefined);
+        await ctx.events.emit(channelsChanged, { section: "deliveries" });
+      }
     }
     await waitForQueue(version, pause, signal);
   }

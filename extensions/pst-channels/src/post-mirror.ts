@@ -18,7 +18,8 @@ const posted = eventRef<{
 // after a crash is safe because Supervisor stores the Slack post ID.
 export async function mirrorDelivery(ctx: CommandContext, delivery: Delivery) {
   const { post, grantSubject: subject, id, createdAt } = delivery;
-  if (!delivery.mirrorPending || !post || subject?.kind !== "session-request") return;
+  if (delivery.status !== "delivered" || !delivery.mirrorPending || !post || subject?.kind !== "session-request")
+    return;
   const { deviceId, sessionId, requestId } = subject;
   const result = await ctx.events.emit(posted, {
     sessionId,
@@ -33,7 +34,7 @@ export async function mirrorDelivery(ctx: CommandContext, delivery: Delivery) {
   });
   if (result.diagnostics?.some((d) => d.extensionId === "pstdio.agents") || (post.agentId && !result.delivered)) return;
   const { record, value } = await readDelivery(ctx.storage, id);
-  if (!value?.mirrorPending || value.status === "sending") return;
+  if (!value?.mirrorPending || value.status !== "delivered") return;
   await save(ctx.storage, record, { ...value, mirrorPending: false, revision: value.revision + 1 });
 }
 

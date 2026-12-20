@@ -108,6 +108,7 @@ const maxAttempts = 5;
 
 const update = async (journal: DeliveryJournal, previous: Delivery, patch: Partial<Delivery>) => {
   const next = { ...previous, ...patch, revision: previous.revision + 1 };
+  if (next.post && patch.status === "delivered") next.mirrorPending = true;
   return (await journal.save(previous, next)) ? next : undefined;
 };
 

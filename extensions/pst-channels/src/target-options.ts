@@ -55,7 +55,7 @@ export const targetOptions = defineCommand({
 
 export const postOptions = defineCommand({
   id: "post-options",
-  title: "Saved post targets",
+  title: l10n("post.options", "Saved post targets"),
   params: {},
   async run(ctx) {
     const { value: connection } = await ownerConnection(ctx);

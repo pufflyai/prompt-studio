@@ -753,13 +753,29 @@ test("a failed Activity hook retries from the saved Slack post after restart wit
       };
     return { delivered: 1 };
   };
-  await commands.post.run(automated, { message: "Review?" });
+  const queued = await commands.post.run(automated, { message: "Review?" });
+  const denied = await commands.post.run(automated, { message: "Denied" });
   const { recoverMirrors } = await import("./post-mirror");
+  await recoverMirrors(automated);
+  expect(attempts).toHaveLength(0);
+  const dispatch = (id: string) =>
+    dispatchDelivery({
+      id,
+      journal: deliveryJournal(storage),
+      authorize: async () => id === queued.id,
+      loadText: async () => "Review?",
+      transport: { post: async () => ({ kind: "delivered", messageId: "1710000000.000001" }) },
+    });
+  expect((await dispatch(denied.id))?.status).toBe("failed");
+  await recoverMirrors(automated);
+  expect(attempts).toHaveLength(0);
+  expect((await dispatch(queued.id))?.status).toBe("delivered");
   await recoverMirrors({ ...automated });
   await recoverMirrors({ ...automated });
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
-  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  expect(attempts[0]).toMatchObject({ postId: queued.id });
+  expect((await listDeliveries(storage)).records).toHaveLength(2);
 });
 
 test("allowed replies to a direct send start Supervisor with the update on a legacy source", async () => {

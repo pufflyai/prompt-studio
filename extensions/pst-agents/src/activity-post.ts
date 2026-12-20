@@ -4,14 +4,16 @@ import {
   defineHook,
   type ExtensionContextBase,
   eventRef,
+  l10n,
   params,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { AgentOff } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, projectSupervisor } from "./profiles";
+import { agentRef, agentSchema, loadAgent, projectSupervisor } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { loadRun } from "./run-schema";
-import { hash, readMarkdown, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { agentKey, hash, readMarkdown, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 type Request = { sessionId: string; requestId: string };
 const denied = () => Object.assign(new Error("Post from the current Supervisor request."), { code: "access_denied" });
@@ -85,7 +87,7 @@ async function currentRun(ctx: CommandContext, subject: ReturnType<typeof caller
 
 export const postingRun = defineCommand({
   id: "posting-run",
-  title: "Resolve current Supervisor request",
+  title: l10n("agents.postingRun", "Resolve current Supervisor request"),
   params: {},
   async run(ctx) {
     return (await currentRun(ctx, caller(ctx))) ?? null;
@@ -128,7 +130,7 @@ async function append(ctx: ExtensionContextBase, agentId: string, request: Reque
     const prior = items.find((item) => item.id === post.id);
     if (prior) {
       if (prior.text !== post.text) throw new Error("This post key already has a different message.");
-      return;
+      break;
     }
     const asset = await stageMarkdown(ctx.storage, JSON.stringify([...items, post]));
     try {
@@ -145,25 +147,21 @@ async function append(ctx: ExtensionContextBase, agentId: string, request: Reque
 
 async function linkedAgent(ctx: ExtensionContextBase, sessionId: string, deviceId: string) {
   const agent = await projectSupervisor(ctx.storage);
-  if (
-    !agent ||
-    !(await loadAgent(ctx.storage, agent.id)).agent.enabled ||
-    agent.deleting ||
-    agent.deviceId !== deviceId
-  )
-    return;
+  if (!agent || agent.deleting || agent.deviceId !== deviceId) return;
   const page = await ctx.sessions.query({ anchor: agentRef(ctx, agent), ids: [sessionId], limit: 1 });
-  if (page.items[0]?.id === sessionId) return agent.id;
+  if (page.items[0]?.id !== sessionId) return;
+  return (await loadAgent(ctx.storage, agent.id)).agent;
 }
 export const activityPost = defineCommand({
   id: "activity.post",
   cli: { path: ["activity", "post"] },
-  title: "Post to this Supervisor conversation",
+  title: l10n("agents.activityPost", "Post to this Supervisor conversation"),
   params: { message: params.markdown({ required: true }), key: params.text() },
   async run(ctx, { message, key }) {
     const subject = caller(ctx);
     const run = await currentRun(ctx, subject);
-    const agentId = run?.agentId ?? (await linkedAgent(ctx, subject.sessionId, subject.deviceId));
+    const linked = run ? undefined : await linkedAgent(ctx, subject.sessionId, subject.deviceId);
+    const agentId = run?.agentId ?? (linked?.enabled ? linked.id : undefined);
     if (!agentId) throw denied();
     if (!message.trim() || message.length > 3000)
       throw Object.assign(new Error("Enter a message of up to 3,000 characters."), { code: "invalid_delivery" });
@@ -173,6 +171,12 @@ export const activityPost = defineCommand({
   },
 });
 
+async function mirrorAgent(ctx: ExtensionContextBase, id: string) {
+  const record = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
+  if (!record.exists || record.deleted) return;
+  return agentSchema.parse(record.value);
+}
+
 const posted = eventRef<
   Request & { agentId?: string; deviceId: string; postId: string; channelName: string; text: string; createdAt: number }
 >({ extensionId: "pstdio.channels", id: "posted" });
@@ -180,9 +184,13 @@ export const mirrorPost = defineHook({
   id: "activity.slack",
   event: posted,
   async run(ctx, event) {
-    const agentId = event.agentId ?? (await linkedAgent(ctx, event.sessionId, event.deviceId));
-    if (!agentId) return;
-    await append(ctx, agentId, event, {
+    const agent = event.agentId
+      ? await mirrorAgent(ctx, event.agentId)
+      : await linkedAgent(ctx, event.sessionId, event.deviceId);
+    if (!agent || agent.deleting || agent.deviceId !== event.deviceId) return;
+    // A disabled linked session still owns this post. Leave it pending for recovery.
+    if (!agent.enabled) throw new AgentOff();
+    await append(ctx, agent.id, event, {
       id: event.postId,
       text: event.text,
       createdAt: event.createdAt,

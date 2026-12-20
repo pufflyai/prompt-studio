@@ -1,11 +1,10 @@
-import { type CommandContext, commandRef, defineCommand, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { lookupSupervisor } from "./agent-target";
 import { alertSource } from "./alert-thread";
 import { channelError, destinationSource, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Binding, type Inbound, readBinding, readInbound } from "./inbound-store";
 import { planSkipped, planStepIds } from "./plan-opening";
-import { mirrorDelivery } from "./post-mirror";
 import { ownerOf } from "./request-owner";
 import {
   type Connection,
@@ -135,7 +134,7 @@ export async function postAllowed(ctx: CommandContext, delivery: Delivery) {
 export const post = defineCommand({
   id: "post",
   cli: true,
-  title: "Post a message from this request",
+  title: l10n("post.title", "Post a message from this request"),
   params: { target: params.text(), message: params.markdown(), messageFile: params.text(), key: params.text() },
   async run(ctx, { message, messageFile, key, target }) {
     const { subject, deviceId } = requireTaskAuthority(ctx);
@@ -155,7 +154,6 @@ export const post = defineCommand({
     const channelName = `#${(selected.channelName ?? channelId).replace(/^#/, "")}`;
     const threadTs = target ? undefined : event?.threadTs;
     const saved = await queuePost(ctx, connection, route, selected, subject, id, text, channelName, target);
-    await mirrorDelivery(ctx, saved).catch(() => undefined);
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
     return {
       id,
@@ -273,7 +271,6 @@ async function queuePost(
         ...(threadTs ? { threadTs } : {}),
         ...(threadTs && event?.botUserId ? { botUserId: event.botUserId } : {}),
       },
-      mirrorPending: true,
       post: {
         channelName,
         source: source.channelId,

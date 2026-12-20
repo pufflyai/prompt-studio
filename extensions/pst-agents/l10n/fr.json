@@ -1,4 +1,6 @@
 {
+  "agents.postingRun": "Identifier la demande Supervisor en cours",
+  "agents.activityPost": "Publier dans cette conversation Supervisor",
   "agents.sentToSlack": "Envoyé à Slack · {{channel}}",
   "routines.dispatchBatch": "Lancer les routines",
   "agents.abandonRun": "Abandonner la demande de lancement non soumise",

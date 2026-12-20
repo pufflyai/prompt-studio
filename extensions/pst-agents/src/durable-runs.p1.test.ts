@@ -1108,8 +1108,19 @@ test("Activity posts and Slack mirrors stay on the calling request and retry onc
   expect(await postingRun.run(task, {})).toMatchObject({ agentId: agent.id, runId: run.id });
   await expect(activityPost.run(ctx, { message: "no" })).rejects.toThrow();
   const input = { message: "Checking", key: "check" };
-  const first = await activityPost.run(task, input);
-  expect(await activityPost.run(task, input)).toEqual(first);
+  let refreshed = false;
+  const emit = ctx.events.emit;
+  task.events.emit = async () => {
+    throw new Error("offline");
+  };
+  await expect(activityPost.run(task, input)).rejects.toThrow("offline");
+  task.events.emit = async (...args) => {
+    refreshed = true;
+    return emit(...args);
+  };
+  await activityPost.run(task, input);
+  expect(refreshed).toBe(true);
+  task.events.emit = emit;
   await expect(activityPost.run(task, { ...input, message: "different" })).rejects.toThrow();
   const event = {
     agentId: agent.id,
@@ -1184,4 +1195,51 @@ test("an older reply cannot overtake a newer turn behind another conversation", 
   const current = { ...agent, activeRunId: other.id };
   await expect(replyTarget(ctx, current, older, root.id)).rejects.toThrow("unavailable");
   expect(await replyTarget(ctx, current, newer, root.id)).toMatchObject({ sessionId: root.sessionId });
+});
+
+test("Slack mirrors retry disabled linked sessions", async () => {
+  const { mirrorPost, readPosts } = await import("./activity-post");
+  const { agentKey, saveRecords } = await import("./storage");
+  const { ctx, agent } = await routineFixture();
+  const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
+  const event = {
+    sessionId: "linked",
+    requestId: "request",
+    deviceId: agent.deviceId,
+    postId: "slack",
+    channelName: "#eng",
+    text: "Hello",
+    createdAt: 1,
+  };
+  ctx.sessions.query = async () => ({ items: [{ id: event.sessionId }], nextCursor: null }) as never;
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
+  const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": false } }]);
+  await expect(mirrorPost.run(hook, event)).rejects.toThrow();
+  expect(await read()).toBeUndefined();
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": true } }]);
+  await mirrorPost.run(hook, event);
+  expect(await read()).toHaveLength(1);
+});
+
+test("late Slack mirrors cannot recreate Activity during or after deletion", async () => {
+  const { mirrorPost, readPosts } = await import("./activity-post");
+  const { agentKey, saveRecords } = await import("./storage");
+  const { ctx, agent } = await routineFixture();
+  const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
+  const event = {
+    sessionId: "linked",
+    requestId: "request",
+    deviceId: agent.deviceId,
+    channelName: "#eng",
+    text: "Hello",
+    createdAt: 1,
+  };
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
+  const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/deleting": true } }]);
+  await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "late" });
+  await saveRecords(ctx.storage, [{ recordId, deleted: true }]);
+  await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "missing" });
+  expect(await read()).toBeUndefined();
 });

@@ -1,4 +1,6 @@
 {
+  "post.title": "Publier un message depuis cette demande",
+  "post.options": "Destinations enregistrées",
   "sources.postTargets": "Destinations autorisées",
   "settings.off": "Désactivé",
   "settings.connecting": "Connexion…",
