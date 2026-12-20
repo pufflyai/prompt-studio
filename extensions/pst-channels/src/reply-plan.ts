@@ -207,7 +207,8 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   if (!prepared) return true;
   const { messages, shown } = prepared;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (event.customReplyDigest) return settleDraft(ctx, event, planId);
+  if (event.customReplyDigest && !event.replyFiles) return settleDraft(ctx, event, planId);
+  if (event.replyFiles && (await draftReply(ctx, event)).message) return;
   const { sameMessage, worked, planOnly, opening, separate, continuation } = await openingShape(
     ctx,
     planId,
@@ -272,7 +273,7 @@ function completeAnswer(answer: string | undefined, posted: string | undefined, 
 
 async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) {
   const plan = await deliveryJournal(ctx.storage).read(planId);
-  if (plan?.status !== "delivered" || (await draftReply(ctx, event)) !== (await readDeliveryText(ctx.storage, plan)))
+  if (plan?.status !== "delivered" || (await draftReply(ctx, event)).message !== (await readDeliveryText(ctx.storage, plan)))
     return;
   await setInboundStatus(ctx, event, "completed");
   return true as const;
@@ -387,8 +388,8 @@ async function completedOpening(
 ) {
   const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
   const opening = opener && openingText(opener);
-  const final = event.customReplyDigest
-    ? await draftReply(ctx, event)
+  const final = event.customReplyDigest && !event.replyFiles
+    ? (await draftReply(ctx, event)).message
     : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
   if (
     opener &&

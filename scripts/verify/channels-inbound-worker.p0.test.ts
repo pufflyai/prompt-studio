@@ -163,8 +163,8 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
     },
   });
   const transport: DeliveryTransport = {
-    async post({ target, text }) {
-      posts.push({ target, text });
+    async post({ target, text, files }) {
+      posts.push({ target, text, ...(files ? { files } : {}) });
       return { kind: "delivered", messageId: "1710000010.123456" };
     },
   };
@@ -1234,13 +1234,20 @@ test("status denial after a file retry acknowledges both queued messages once ac
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
-test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
+test.each([
+  "completed",
+  "disabled",
+  "files",
+  "multipart",
+  "stream",
+])("selected session accepts only its exact request’s reply (%s)", async (result) => {
   const { storage, ctx, transport, submitted, finish, posts } = await setup();
   const reactions: string[] = [];
   const worker = { ...ctx, startWorking: () => reactions.push("add"), clearReaction: () => reactions.push("remove") };
   const drain = () => drainInbound(worker, running, transport, async () => true);
   const { harness: _, ...rest } = binding;
-  await writeBinding(storage, { ...rest, sessionId: "chosen" });
+  const replyMode = result === "multipart" || result === "stream" ? result : undefined;
+  await writeBinding(storage, { ...rest, sessionId: "chosen", ...(replyMode ? { replyMode } : {}) });
   await writeConnection(storage, (await readConnection(storage)).record, running);
   ctx.sessions.get = async () =>
     ({ ...(await ctx.sessions.getConversation("chosen")).session, id: "chosen" }) as NonNullable<
@@ -1270,6 +1277,31 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
       },
     });
   await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
+  if (result === "files" || replyMode) {
+    const request = caller("request-1");
+    const bytes = Buffer.from("screenshot");
+    const input = { ...request, workspaceFiles: { ...request.workspaceFiles!, readBytes: async () => bytes } };
+    await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
+    await channelCommands.reply.run(input, { files: ["shots/screen.png"] });
+    bytes.fill(0);
+    const finalText = replyMode ? `[Report](pstdio://extension-resource/report/123) ${"a".repeat(3500)}` : "Final text";
+    const conversation = await ctx.sessions.getConversation("chosen");
+    conversation.messages[0]!.parts = [{ type: "text", text: finalText }];
+    transport.post = async ({ target, text, files }) => {
+      posts.push({ target, text, files });
+      return { kind: "delivered", messageId: files ? "F123" : "1710000010.123456" };
+    };
+    finish(0);
+    await drain();
+    await drain();
+    expect(posts).toHaveLength(replyMode ? 2 : 1);
+    expect(posts[0]?.files).toEqual([{ name: "screen.png", data: Buffer.from("screenshot").toString("base64") }]);
+    expect(posts[1]?.files).toBeUndefined();
+    expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));
+    expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+    expect((await readInbound(storage, inboundId(root))).record.asset).toBeFalsy();
+    return;
+  }
   const answer = () => channelCommands.reply.run(caller("request-1"), { message: "\uFEFFJust this reply" });
   expect(await answer()).toMatchObject({ status: "pending" });
   await answer();

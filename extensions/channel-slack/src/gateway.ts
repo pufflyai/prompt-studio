@@ -1,16 +1,11 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gatewayIngress } from "./gateway-ingress";
-import {
-  encodeGatewayFrame,
-  type GatewayFrame,
-  gatewayStream,
-  slackTeamId,
-  slackTokenVariable,
-} from "./gateway-protocol";
+import { encodeGatewayFrame, type GatewayFrame, slackTeamId, slackTokenVariable } from "./gateway-protocol";
 import { receiveReactions, retryCleanup } from "./gateway-reactions";
 import { receiveStatus } from "./gateway-status";
 import { gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { gatewayInput } from "./gateway-uploads";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
 import { openSlackIngress } from "./slack-socket";
@@ -44,7 +39,7 @@ export const runGatewayProgram = async (args: string[]) => {
       teamId,
       token: process.env[slackTokenVariable],
     });
-    const read = gatewayStream();
+    const read = gatewayInput();
     const write = (frame: Uint8Array) => {
       process.stdout.write(frame);
     };

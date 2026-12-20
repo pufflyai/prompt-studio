@@ -7,6 +7,7 @@ import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
 import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { gatewayInput } from "./gateway-uploads";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { removeEyes } from "./slack-reactions";
@@ -22,7 +23,7 @@ const gatewayClient = (
   transport: Awaited<ReturnType<typeof openSlackOutbound>>,
 ) => {
   const address = { teamId: target.teamId, generation: target.generation };
-  const readChild = gatewayStream();
+  const readChild = gatewayInput();
   const readHost = gatewayStream();
   const permissions = gatewayWritePermissions(address, (frame) => {
     for (const value of readHost(frame)) client.receive(value);
@@ -802,6 +803,84 @@ test.each([
     ).rejects.toMatchObject({ code });
   } finally {
     server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("shares the answer and screenshot together, rechecking permission before completion", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-upload-"));
+  const target = { teamId: "T123", botUserId: "U123", channelId: "C123", threadTs: "1710000000.000001", generation: 1 };
+  const data = Buffer.alloc(90000, 42);
+  const calls: string[] = [];
+  let mode = "ok";
+  let shared: FormData | undefined;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      const path = new URL(req.url).pathname;
+      calls.push(path);
+      if (path === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (path === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      if (path === "/api/files.getUploadURLExternal") {
+        if (mode === "scope") return Response.json({ ok: false, error: "missing_scope" });
+        const fields = await req.formData();
+        expect(fields.get("filename")).toBe("shot.png");
+        expect(fields.get("length")).toBe(String(data.length));
+        return Response.json({ ok: true, file_id: "F123", upload_url: new URL("/upload", req.url).href });
+      }
+      if (path === "/upload") {
+        expect(req.headers.has("authorization")).toBe(false);
+        expect(Buffer.from(await req.arrayBuffer()).equals(data)).toBe(true);
+        if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
+        return new Response("OK");
+      }
+      if (path === "/api/files.completeUploadExternal") {
+        shared = await req.formData();
+        return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
+      }
+      return new Response(null, { status: 400 });
+    },
+  });
+  const transport = await openSlackOutbound({
+    stateRoot,
+    teamId: "T123",
+    token: "xoxb-fake",
+    apiUrl: new URL("api/", server.url).href,
+    files: { origin: server.url.origin, timeoutMs: 5000 },
+  });
+  try {
+    const { client } = gatewayClient(target, transport);
+    const post = () =>
+      client.post({
+        target,
+        text: "See [report](https://example.com)",
+        files: [{ name: "shot.png", data: data.toString("base64") }],
+        authorize: async () => mode !== "deny" || !calls.includes("/upload"),
+      });
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    expect(shared?.get("thread_ts")).toBe(target.threadTs);
+    expect(shared?.get("channel_id")).toBe(target.channelId);
+    expect(JSON.parse(String(shared?.get("blocks")))).toEqual([
+      { type: "markdown", text: "See [report](https://example.com)" },
+    ]);
+    expect(shared?.get("files")).toContain("F123");
+    expect(calls).not.toContain("/api/chat.postMessage");
+    mode = "lost";
+    expect(await post()).toEqual({ kind: "uncertain" });
+    mode = "slow";
+    expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 3000 });
+    mode = "scope";
+    expect(await post()).toEqual({ kind: "rejected" });
+    mode = "deny";
+    calls.length = 0;
+    expect(await post()).toEqual({ kind: "accessDenied" });
+    expect(calls).toContain("/upload");
+    expect(calls).not.toContain("/api/files.completeUploadExternal");
+  } finally {
+    await transport.close();
+    await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });

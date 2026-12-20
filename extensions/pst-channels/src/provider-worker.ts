@@ -25,7 +25,7 @@ import { type Connection, type Health, readConnection } from "./store";
 
 const addressConversation = (target: SlackTarget) => conversationOf(target.channelId);
 type Permit = () => Promise<DeliveryAuthorization>;
-const permits = new Map<string, { run: string; project: string; check: Permit }>();
+const permits = new Map<string, { run: string; project: string; remaining: number; check: Permit }>();
 export const permit = defineCommand({
   id: "permit-v1",
   title: l10n("providers.permit", "Confirm delivery permission"),
@@ -35,7 +35,7 @@ export const permit = defineCommand({
     const pending = permits.get(id);
     if (ctx.signal.aborted || !pending || pending.project !== ctx.projectId || pending.run !== caller.runId)
       return false;
-    permits.delete(id);
+    if (--pending.remaining === 0) permits.delete(id);
     return pending.check();
   },
 });
@@ -103,7 +103,13 @@ export const providerTransport = (
       thread: running.threads === false ? undefined : target.threadTs,
     };
     const request = { id, address, generation: running.generation, botUserId: target.botUserId, ...payload };
-    if (authorize && running.runId) permits.set(id, { run: running.runId, project: ctx.projectId, check: authorize });
+    if (authorize && running.runId)
+      permits.set(id, {
+        run: running.runId,
+        project: ctx.projectId,
+        remaining: payload.operation === "post" && payload.files ? 2 : 1,
+        check: authorize,
+      });
     try {
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
       return outcome.ok ? outcome.value : undefined;
@@ -125,8 +131,15 @@ export const providerTransport = (
     return postResult(await send(target, payload, authorize));
   };
   const transport: DeliveryTransport = {
-    post: ({ target, text, authorize, independent, deliveryId, sourceRevision }) =>
-      write(target, { operation: "post", text, independent, deliveryId, sourceRevision }, authorize),
+    post: ({ target, text, files, authorize, independent, deliveryId, sourceRevision }) => {
+      if (files && (!features.includes("replyFiles") || providerOf(target.teamId) !== slack || !target.threadTs))
+        return Promise.resolve({ kind: "rejected" as const });
+      return write(
+        target,
+        { operation: "post", text, ...(files ? { files } : {}), independent, deliveryId, sourceRevision },
+        authorize,
+      );
+    },
   };
   if (features.includes("stream"))
     transport.stream = ({ target, action, authorize }) => write(target, { operation: "stream", action }, authorize);

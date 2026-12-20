@@ -84,7 +84,7 @@ export const describeSlack = defineCommand({
       appId: appId ?? "send-only",
       workerId,
       health,
-      features: ["threads", "working", "files", "stream", "audience"],
+      features: ["threads", "working", "files", "replyFiles", "stream", "audience"],
     });
     if (live) {
       const c = live.connection;
@@ -181,7 +181,7 @@ export const deliverSlack = defineCommand({
     };
     switch (r.operation) {
       case "post":
-        return transport.post({ target, text: r.text, independent: r.independent === true, authorize });
+        return transport.post({ target, text: r.text, files: r.files, independent: r.independent === true, authorize });
       case "stream":
         return transport.stream?.({ target, action: r.action, authorize });
       case "audience":

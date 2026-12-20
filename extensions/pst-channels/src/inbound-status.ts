@@ -58,6 +58,7 @@ export const setInboundStatus = async (
   if (current.value?.status !== event.status) return false;
   const {
     customReplyDigest: _draft,
+    replyFiles: _files,
     diagnostic: _previousDiagnostic,
     waitingForDeliveryId: _previousDelivery,
     attachments: _staleAttachments,
@@ -66,7 +67,7 @@ export const setInboundStatus = async (
   } = event;
   // File outcomes are saved while the request is prepared, so the caller's copy can be older.
   const { attachments, fileRetry, customReplyDigest } = current.value;
-  const retain = status === "replying" && customReplyDigest;
+  const draft = retainDraft(current.value, status);
   // Keep showing files that were left out alongside any later request problem.
   const fileProblem = attachments?.some((file) => file.skipped === "missing_scope")
     ? "files_scope"
@@ -74,7 +75,7 @@ export const setInboundStatus = async (
   const problem = [diagnostic, hasSkippedFiles(current.value) ? fileProblem : undefined].filter(Boolean).join(" ");
   const next: Inbound = {
     ...request,
-    ...(retain ? { customReplyDigest } : {}),
+    ...draft,
     ...(attachments ? { attachments } : {}),
     ...(fileRetry ? { fileRetry } : {}),
     status,
@@ -90,7 +91,7 @@ export const setInboundStatus = async (
     current.record,
     next,
     cleanup,
-    !!customReplyDigest && !retain,
+    !!customReplyDigest && !draft,
     removals,
   );
   if (saved && (ended || status === "completed" || status === "uncertain")) {
@@ -100,4 +101,9 @@ export const setInboundStatus = async (
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;
+};
+
+const retainDraft = ({ customReplyDigest, replyFiles }: Inbound, status: Inbound["status"]) => {
+  if (customReplyDigest && (status === "replying" || (status === "uncertain" && replyFiles)))
+    return { customReplyDigest, ...(replyFiles ? { replyFiles } : {}) };
 };

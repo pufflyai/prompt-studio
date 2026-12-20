@@ -1,5 +1,6 @@
 import type { GrantSubject } from "./authorization";
 
+import type { ReplyFile } from "./contracts";
 export type SlackTarget = {
   teamId: string;
   channelId: string;
@@ -40,6 +41,7 @@ export type Delivery = {
   expectedReceipt?: string;
   /** The stored text already has its Prompt Studio links rewritten, as a segment of a longer reply. */
   linksRewritten?: true;
+  replyFiles?: true;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
@@ -78,6 +80,7 @@ export type SlackFileResult =
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    files?: ReplyFile[];
     deliveryId?: string;
     sourceRevision?: string;
     target: SlackTarget;
@@ -199,7 +202,10 @@ const attemptDelivery = async ({
   }
   switch (outcome.kind) {
     case "delivered":
-      if (validReceipt(sending, outcome.messageId)) {
+      if (
+        validReceipt(sending, outcome.messageId) ||
+        (sending.replyFiles && /^F[A-Z0-9]{2,40}$/.test(outcome.messageId))
+      ) {
         return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
       }
       break;

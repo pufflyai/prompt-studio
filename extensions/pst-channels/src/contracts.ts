@@ -13,8 +13,16 @@ type WorkingEvent = {
   messageTs: string;
   botUserId?: string;
 };
+export type ReplyFile = { name: string; data: string };
 export type Operation =
-  | { operation: "post"; text: string; independent?: boolean; deliveryId?: string; sourceRevision?: string }
+  | {
+      operation: "post";
+      files?: ReplyFile[];
+      text: string;
+      independent?: boolean;
+      deliveryId?: string;
+      sourceRevision?: string;
+    }
   | { operation: "audience" | "statusReady" }
   | { operation: "stream"; action: SlackStreamAction }
   | { operation: "file"; eventId: string; fileId: string; maxBytes?: number }

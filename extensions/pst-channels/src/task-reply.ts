@@ -1,5 +1,6 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { channelError, requireTaskAuthority } from "./authorization";
+import type { ReplyFile } from "./contracts";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
 import { ownerOf } from "./request-owner";
@@ -11,7 +12,9 @@ export const draftReply = async (ctx: CommandContext, event: Inbound) => {
   if (!record.asset) throw refused();
   const bytes = await new Response(await ctx.storage.assets.read(record.asset)).arrayBuffer();
   if (Bun.CryptoHasher.hash("sha256", bytes, "hex") !== event.customReplyDigest) throw refused();
-  return new TextDecoder().decode(bytes);
+  const text = new TextDecoder().decode(bytes);
+  if (!event.replyFiles) return { message: text, files: undefined };
+  return JSON.parse(text) as { message?: string; files: ReplyFile[] };
 };
 /** Stage a reply to the request's thread. `linksRewritten` marks a segment of an already rewritten reply. */
 export const replyDelivery = (
@@ -20,6 +23,7 @@ export const replyDelivery = (
   id: string,
   text: string,
   linksRewritten = false,
+  replyFiles = false,
 ): Promise<Delivery> =>
   stageDelivery(
     ctx.storage,
@@ -41,6 +45,7 @@ export const replyDelivery = (
       error: null,
       retryAt: null,
       createdAt: Date.now(),
+      ...(replyFiles ? { replyFiles: true as const } : {}),
       ...(linksRewritten ? { linksRewritten: true as const } : {}),
     },
     text,
@@ -54,8 +59,11 @@ export const reply = defineCommand({
   id: "reply",
   cli: true,
   title: l10n("send.reply", "Reply to the current Slack thread"),
-  params: { message: params.markdown({ required: true, label: l10n("send.message", "Message") }) },
-  async run(ctx, { message }) {
+  params: {
+    message: params.markdown({ label: l10n("send.message", "Message") }),
+    files: params.json<string[]>(),
+  },
+  async run(ctx, { message, files }) {
     const { subject, deviceId } = requireTaskAuthority(ctx);
     if (subject.kind !== "session-request" || subject.deviceId !== deviceId) throw refused();
 
@@ -76,23 +84,58 @@ export const reply = defineCommand({
     const { value: binding } = await readBinding(ctx.storage, event.channelId);
     if (
       !binding ||
-      binding.replyMode ||
+      (binding.replyMode && !files) ||
       binding.generation !== event.generation ||
       binding.workspaceId !== connection.workspaceId ||
       !allowsInbound(binding, event)
     )
       throw refused();
-    if (!message.trim() || message.length > 3000)
-      throw new Error("Enter a Slack message with at most 3,000 characters.");
-    const customReplyDigest = Bun.CryptoHasher.hash("sha256", message, "hex");
-    if (event.customReplyDigest && customReplyDigest !== event.customReplyDigest)
+    const payload = await replyPayload(ctx, event, message, files);
+    const customReplyDigest = Bun.CryptoHasher.hash("sha256", payload, "hex");
+    if (event.customReplyDigest && (customReplyDigest !== event.customReplyDigest || !!event.replyFiles !== !!files))
       throw new Error("A different reply is already pending.");
     // The durable submission already holds the original prompt. Reuse its
     // inbox asset for the draft until completion, cancellation or revocation.
     if (!event.customReplyDigest) {
-      const asset = await stageDeliveryPayload(ctx.storage, message);
-      if (!(await save(ctx.storage, record, { ...event, customReplyDigest }, asset))) throw refused();
+      const asset = await stageDeliveryPayload(ctx.storage, payload);
+      if (
+        !(await save(
+          ctx.storage,
+          record,
+          { ...event, customReplyDigest, ...(files ? { replyFiles: true as const } : {}) },
+          asset,
+        ))
+      )
+        throw refused();
     }
     return { id: replyId(event), status: "pending" };
   },
 });
+
+const snapshotFiles = async (ctx: CommandContext, event: Inbound, paths: string[]) => {
+  if (event.teamId.startsWith("@") || !ctx.workspaceFiles) throw refused();
+  if (!Array.isArray(paths) || !paths.length || paths.length > 10) throw new Error("Choose 1 to 10 workspace files.");
+  const files: ReplyFile[] = [];
+  let remaining = 10 * 1024 * 1024;
+  for (const path of paths) {
+    if (
+      typeof path !== "string" ||
+      /[\\:\p{C}]/u.test(path) ||
+      path.split("/").some((part) => !part || part === ".." || part === ".")
+    )
+      throw new Error("Use workspace-relative file paths.");
+    const name = path.split("/").at(-1)!;
+    if (name.length > 120 || !name.trim()) throw new Error("Use file names up to 120 characters.");
+    const bytes = await ctx.workspaceFiles.readBytes(path);
+    remaining -= bytes.byteLength;
+    if (!bytes.byteLength || remaining < 0) throw new Error("Choose nonempty files up to 10 MiB combined.");
+    files.push({ name, data: Buffer.from(bytes).toString("base64") });
+  }
+  return files;
+};
+
+const replyPayload = async (ctx: CommandContext, event: Inbound, message?: string, files?: string[]) => {
+  if ((!files || message !== undefined) && (!message?.trim() || message.length > 3000))
+    throw new Error("Enter a Slack message with at most 3,000 characters.");
+  return files === undefined ? message! : JSON.stringify({ message, files: await snapshotFiles(ctx, event, files) });
+};

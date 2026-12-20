@@ -1,3 +1,4 @@
+import type { ReplyFile } from "./contracts";
 export type SlackTarget = {
   teamId: string;
   channelId: string;
@@ -31,6 +32,7 @@ export type SlackFileResult =
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    files?: ReplyFile[];
     target: SlackTarget;
     text: string;
     independent?: boolean;
