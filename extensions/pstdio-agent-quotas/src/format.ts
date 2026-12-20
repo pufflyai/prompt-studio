@@ -91,6 +91,10 @@ export const providerSeverity = (provider: ProviderQuotas, now = Date.now()): Se
   return "ok";
 };
 
+/** Keep a marginal overflow distinguishable from exactly reaching the limit. */
+export const formatProjection = (percent: number) =>
+  percent > 100 && Math.round(percent) === 100 ? ">100" : String(Math.round(percent));
+
 /** Both lengths are percentages of the original allowance, not of the smaller remaining balance. */
 export const quotaBar = (limit: QuotaLimit, observedAt: number, now: number) => {
   const projected = forecastLimit(limit, observedAt, now)?.projectedPercent;

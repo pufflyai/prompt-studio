@@ -25,11 +25,11 @@ test("all harness readings stay reachable in one scrolling viewport through coll
           resetsAt: new Date(now + 66 * 60_000).toISOString(),
         },
         {
-          id: "seven_day",
-          label: "Weekly",
+          id: "code_review",
+          label: "Code review · 1-hour window",
           remainingPercent: 75,
-          windowMinutes: 10080,
-          resetsAt: new Date(now + 5040 * 60_000).toISOString(),
+          windowMinutes: 60,
+          resetsAt: new Date(now + 30 * 60_000).toISOString(),
         },
       ],
     },
@@ -76,8 +76,8 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
   await expect(reading).toHaveAttribute("aria-valuetext", /105% projected use/);
-  const weekly = codex.getByRole("progressbar", { name: "Weekly" });
-  await expect(weekly).toHaveAttribute("aria-valuetext", /50% projected use/);
+  const reviewLimit = codex.getByRole("progressbar", { name: "Code review · 1-hour window" });
+  await expect(reviewLimit).toHaveAttribute("aria-valuetext", /50% projected use/);
   await expect(frame.getByRole("listitem").first()).toHaveAccessibleName("Codex");
   const otherReading = claude.getByRole("progressbar");
   await expect(otherReading).toHaveAttribute("aria-valuenow", "59");
@@ -88,7 +88,7 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await section.press("Enter");
   await expect(section).toHaveAttribute("aria-expanded", "false");
   await expect(reading).toHaveCount(0);
-  await expect(weekly).toHaveCount(0);
+  await expect(reviewLimit).toHaveCount(0);
   await expect(otherReading).toBeVisible();
 
   const width = () => popover.evaluate((element) => element.clientWidth);
@@ -103,12 +103,24 @@ test("all harness readings stay reachable in one scrolling viewport through coll
       .getByRole("listitem")
       .evaluateAll(([first, second]) => first!.getBoundingClientRect().left !== second!.getBoundingClientRect().left);
   await expect.poll(columns).toBe(true);
-  await page.setViewportSize({ width: 540, height: 640 });
+  await page.setViewportSize({ width: 360, height: 640 });
   await expect.poll(columns).toBe(false);
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codexChart.getByText(/^Resets in/)).toBeVisible();
   await expect(codex.getByLabel(/quota history/)).toHaveCount(2);
   await expect(claude.getByLabel(/quota history/)).toHaveCount(1);
+  const reviewChart = codex.getByLabel(/Code review · 1-hour window quota history/);
+  const title = reviewChart.getByText("Code review · 1-hour window", { exact: true });
+  const projection = reviewChart.getByText("50% projected use", { exact: true });
+  await expect(title).toBeVisible();
+  await expect(projection).toBeVisible();
+  await expect
+    .poll(async () => {
+      const name = await title.boundingBox();
+      const forecast = await projection.boundingBox();
+      return !!name && !!forecast && (name.y + name.height <= forecast.y || name.x + name.width <= forecast.x);
+    })
+    .toBe(true);
   await claudeChart.scrollIntoViewIfNeeded();
   const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -121,14 +133,15 @@ test("all harness readings stay reachable in one scrolling viewport through coll
     }),
   ).toBe(0);
   await expect(collapse).toBeInViewport();
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await expect.poll(columns).toBe(true);
   await collapse.click();
   await expect(expand).toHaveAttribute("aria-pressed", "false");
   await expect.poll(width).toBe(compactWidth);
   await expect(section).toHaveAttribute("aria-expanded", "false");
   await codex.getByText("Codex", { exact: true }).click();
   await expect(reading).toBeVisible();
-  await expect(weekly).toBeVisible();
-  await page.setViewportSize({ width: 1024, height: 640 });
+  await expect(reviewLimit).toBeVisible();
   await claude.getByRole("button", { name: "Quotas for Claude Code" }).click();
   await expect(otherReading).toHaveCount(0);
 

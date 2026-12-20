@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { quotaBar } from "./format";
+import { formatProjection, quotaBar } from "./format";
 
 const now = Date.parse("2026-12-20T12:00:00Z");
 const limit = {
@@ -24,4 +24,10 @@ test("an unknown reset leaves the full remaining allowance solid", () => {
     stripedPercent: 0,
     overflow: false,
   });
+});
+
+test("a marginal overflow stays distinguishable from using exactly the allowance", () => {
+  expect(formatProjection(100)).toBe("100");
+  expect(formatProjection(100.334)).toBe(">100");
+  expect(formatProjection(100.6)).toBe("101");
 });

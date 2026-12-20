@@ -6,6 +6,7 @@ import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 
+import { formatProjection } from "../format";
 import { useT } from "../translations";
 
 interface Point {
@@ -44,24 +45,24 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
   ];
   const muted = chartColor("vis.text.secondary");
   const projectedLabel = forecast.length
-    ? t("details.projected", "{{percent}}% projected use", { percent: Math.round(projected) })
+    ? t("details.projected", "{{percent}}% projected use", { percent: formatProjection(projected) })
     : undefined;
   const labels = [
     {
-      time: end,
+      time: start,
       label: projectedLabel,
-      anchor: "end",
+      anchor: "start",
       offset: -25,
       fill: projected > 100 ? chartColor("vis.alert.danger") : muted,
     },
-    { time: start, label, anchor: "start", offset: -25, fill: chartColor("vis.axis") },
+    { time: start, label, anchor: "start", offset: projectedLabel ? -40 : -25, fill: chartColor("vis.axis") },
     { time: start, label: leftLabel, anchor: "start", offset: -10, fill: muted },
     { time: end, label: resetLabel, anchor: "end", offset: -10, fill: muted },
   ] as const;
   const definition = defineChart(
     {
       // The plot's top margin holds the labels without covering the data.
-      margin: { top: 36 },
+      margin: { top: projectedLabel ? 51 : 36 },
       clip: false,
       marks: [
         decorative(
@@ -111,7 +112,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
               <Text>{new Date(point.time).toLocaleString()}</Text>
               <Text>
                 {primaryPoint?.groupLabel ?? usage}:{" "}
-                {t("chart.used", "{{percent}}% used", { percent: Math.round(point.used) })}
+                {t("chart.used", "{{percent}}% used", { percent: formatProjection(point.used) })}
               </Text>
             </Stack>
           )

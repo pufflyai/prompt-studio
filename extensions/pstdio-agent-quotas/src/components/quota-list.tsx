@@ -2,7 +2,7 @@ import { Badge, Box, HStack, Progress, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { AlertTriangle, ChevronDown, ChevronRight, Gauge } from "lucide-react";
 import { useId } from "react";
-import { formatPercent, formatResetIn, providerSeverity, quotaBar } from "../format";
+import { formatPercent, formatProjection, formatResetIn, providerSeverity, quotaBar } from "../format";
 import { quotaSeries } from "../quota-history";
 import type { ProviderQuotas, QuotaLimit } from "../shared";
 import { useT } from "../translations";
@@ -40,7 +40,7 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
   const forecast =
     projected === undefined
       ? undefined
-      : t("details.projected", "{{percent}}% projected use", { percent: Math.round(projected) });
+      : t("details.projected", "{{percent}}% projected use", { percent: formatProjection(projected) });
   const summary = [leftLabel, forecast, resetLabel].filter(Boolean).join(", ");
   return (
     <Stack gap="xs" minW="0" title={summary}>
