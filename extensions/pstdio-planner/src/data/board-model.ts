@@ -189,7 +189,7 @@ for (const prefix of ["all", "filtered", "searched", "both", "basic-filtered", "
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 4,
+  version: 5,
   inputs: {
     ...Object.fromEntries(
       ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [

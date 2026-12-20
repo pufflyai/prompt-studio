@@ -300,3 +300,40 @@ test.each([
   } as never);
   expect(result.rows.map(({ id }) => id)).toEqual(["instant", "calendar"]);
 });
+
+test("Board filters on the current parent shorthand before counting and paging", async () => {
+  const storage = plannerStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  const save = (id: string, shorthand: string, parentId?: string, aliases?: string[]) =>
+    putTicket(storage, {
+      id,
+      shorthand,
+      parentId,
+      aliases,
+      title: id,
+      content: `# ${id}`,
+      statusId: "ready",
+      archived: false,
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+    });
+  await save("parent", "T-1");
+  await save("other", "T-10", undefined, ["T-1"]);
+  await save("one", "T-2", "parent");
+  await save("two", "T-3", "parent");
+  await save("third", "T-4", "other");
+  const query = (value: string, condition: "is" | "is-not" = "is") =>
+    queryTickets(ctx, {
+      filter: { conjunction: "and", rules: [{ attributeId: "parent", condition, value }] },
+      page: { limit: 1, offset: 0, fields: ["parent"], search: "" },
+    });
+  const result = await query("t-1");
+  expect(result.page.total).toBe(2);
+  expect(result.rows).toHaveLength(1);
+  expect(result.rows[0]!.attributes.parent).toBe("T-1");
+  expect((await query("T-1", "is-not")).page.total).toBe(3);
+  expect((await query("T-404")).page.total).toBe(0);
+  await save("parent", "T-99", undefined, ["T-1"]);
+  expect((await query("T-1")).page.total).toBe(0);
+  expect((await query("T-99")).page.total).toBe(2);
+});
