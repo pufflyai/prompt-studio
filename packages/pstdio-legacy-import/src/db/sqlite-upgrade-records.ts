@@ -26,6 +26,7 @@ import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { privateGroups, privateIdentity, privatePages } from "./sqlite-upgrade-private";
+import { legacyProjections } from "./sqlite-upgrade-projections";
 import { receivedLog } from "./sqlite-upgrade-session-logs";
 import { legacySkillGroups, legacySkillPages } from "./sqlite-upgrade-skills";
 import { legacyTransfers } from "./sqlite-upgrade-transfers";
@@ -110,6 +111,9 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
     );
     return rows[0]!.count;
   },
+  projections: (projectId: string) => legacyProjections(tx, files, projectId),
+  projectionDigest: inventory.tables.find((t) => t.name === "file_projections"),
+  projectDigest: inventory.tables.find((t) => t.name === "projects"),
   documentGroups: (projectId: string) => legacyDocumentGroups(tx, projectId),
   documentPages: (projectId: string, ownerId: number) => legacyDocumentPages(tx, files, projectId, ownerId),
   numberDigest: inventory.tables.find((t) => t.name === "resource_numbers"),

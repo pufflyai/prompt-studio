@@ -45,7 +45,7 @@ const lookup = async (tx: Transaction, ownerId: number, key: string) => {
   const { rows } = await tx.query<Row>("SELECT * FROM documents WHERE owner_id=$1 AND key=$2", [ownerId, key]);
   return rows[0];
 };
-const readMarker = async <T>(tx: Transaction, files: Files, projectId: string, ownerId: number, key: string) => {
+export const readMarker = async <T>(tx: Transaction, files: Files, projectId: string, ownerId: number, key: string) => {
   const row = await lookup(tx, ownerId, key);
   if (!row) return;
   if (row.kind !== "local") throw new Error("Invalid legacy native marker");

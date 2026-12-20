@@ -3,10 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, createExtensionStorageDBService } from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createSyncSpace } from "pst-sync/encryption";
 import { saveTextDocument, seedTextDocument } from "pst-sync/text";
 import { mergeText } from "pstdio-records";
 import * as Y from "yjs";
+import { recordProjectionId } from "../record-storage/projection-checkpoint";
 import { prepareSqliteRelayCutover, stageSqliteRecords } from "./preferences";
 import { openPreferenceStage } from "./relay-verification";
 
@@ -105,6 +107,12 @@ test.each([false, true])("native field and editor updates use one record, with j
       const source = storage.openNativeTextDocument({ owner, fileId });
       await source.save("updated");
       const { state, generation } = await source.snapshot();
+      await storage.nativeFileProjections.initialize({
+        owner,
+        documentKey: fileId,
+        state,
+        projectionKey: JSON.stringify(["workspace-file", home, "ticket.md"]),
+      });
       const room = await storage.nativeRooms.create({ owner, documentKey: fileId, state, generation, target });
       Y.applyUpdate(editor, state);
       const before = Y.encodeStateVector(editor);
@@ -145,6 +153,19 @@ test.each([false, true])("native field and editor updates use one record, with j
     await stageSqliteRecords(options);
     const result = await (joined ? prepareSqliteRelayCutover : stageSqliteRecords)(options);
     expect(result.records.pending).toEqual(joined ? 1 : 0);
+    const connection = openSqliteDatabase({ home: join(home, "upgrade/staged"), experimental: true });
+    try {
+      const id = recordProjectionId({
+        owner: { projectId: "p", ownerId: "example.notes" },
+        itemId: "ticket",
+        textPath: "/body",
+        root: home,
+        path: "ticket.md",
+      });
+      expect(createSqliteCoreServices(connection.db).projections.get("p", id)?.path).toBe("ticket.md");
+    } finally {
+      connection.close();
+    }
     const store = openPreferenceStage(join(home, "upgrade/staged"), "p", "project.db");
     try {
       const doc = store.get("example.notes:ticket")!;

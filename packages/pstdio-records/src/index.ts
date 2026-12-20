@@ -6,6 +6,7 @@ export { between } from "./core/positions";
 export { mergeText, textEdit } from "./core/text";
 export * from "./core/types";
 export { OperationAdmissionError } from "./engine/admissions";
+export { coversImportedText } from "./engine/converted-text";
 export { InvalidRecordUpdateError } from "./engine/ordered";
 export type { OrderedPolicy } from "./engine/ordered-policy";
 export * from "./engine/replica";

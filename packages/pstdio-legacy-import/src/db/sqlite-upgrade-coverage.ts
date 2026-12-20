@@ -21,6 +21,7 @@ const covered = new Set([
   "records",
   "operations",
   "documents",
+  "file_projections",
   "asset_transfers",
   "board_views",
   "resource_numbers",

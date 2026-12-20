@@ -10,8 +10,8 @@ import { historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
-
 import { type HistoryPlan, privatePlans, stagePrivateHistory } from "./private-history";
+import { stageProjections, verifyProjectionCount } from "./projections";
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
 import { openPreferenceStage, relayVerification, verifyStagingState } from "./relay-verification";
 
@@ -171,9 +171,10 @@ const stageGroup = async (
         },
       });
     const records = plan ? await stageRecords(store, plan, onRecord) : undefined;
+    const projections = plan ? await stageProjections(target, plan, store) : 0;
     const privateRows = history ? await stagePrivateHistory(store, history) : undefined;
     store.checkpoint();
-    return { offset, records, privateRows, legacy: store.meta().legacy };
+    return { offset, records, privateRows, projections, legacy: store.meta().legacy };
   } finally {
     store.close();
   }
@@ -290,6 +291,7 @@ const stageSpaces = async (
         : [];
       const manifest = rememberGroups(target, groups, histories, input.privateOwner);
       const tasks = spaceTasks(manifest, histories);
+      let projections = 0;
       for (const { group, file } of tasks) {
         const plan =
           recordInput && group.sync === "team"
@@ -320,6 +322,7 @@ const stageSpaces = async (
           privateHistory.items += staged.privateRows.items;
           privateHistory.pending += staged.privateRows.pending;
         }
+        projections += staged.projections;
         verification?.accept(group, plan, staged.legacy);
         preferences[group.sync] += staged.offset;
         if (staged.records) {
@@ -328,6 +331,7 @@ const stageSpaces = async (
           records.pending += staged.records.pending;
         }
       }
+      if (recordInput) verifyProjectionCount(legacy, projections);
     },
     verification?.finish,
   );
