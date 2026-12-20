@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "@/theme";
 import { ChatPanel } from "./chat-panel";
 
-const renderQueue = (readOnlyQueue: boolean, text = "", pending = false) =>
+const renderQueue = (readOnlyQueue: boolean, text = "", pending = false, onSubmitNow?: () => void) =>
   renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <ChatPanel
@@ -15,6 +15,7 @@ const renderQueue = (readOnlyQueue: boolean, text = "", pending = false) =>
         onQueuedFollowUpUpdate={() => {}}
         onQueuedFollowUpRemove={() => {}}
         onQueuedFollowUpMove={() => {}}
+        onSubmitNow={onSubmitNow}
         streaming
         onInterrupt={() => {}}
       />
@@ -52,11 +53,17 @@ test("an optimistic queue row appears without a sending status", () => {
   expect(html).not.toContain("Saved request");
 });
 
-test("while a turn runs, the empty input names Enter as a key chip that reads as Enter to queue", () => {
+test("without live input, Enter queues the message", () => {
   const html = renderQueue(false);
   expect(html).toMatch(/<kbd[^>]*aria-label="Enter"[^>]*>.*?<\/kbd><\/span> to queue/);
   const textbox = html.match(/<div[^>]*role="textbox"[^>]*>/)?.[0];
   expect(textbox).toContain('aria-description="Enter to queue"');
   expect(html).not.toContain("↵ to queue");
   expect(renderQueue(true)).not.toContain(" to queue");
+});
+
+test("the composer names only the queue shortcut when live steering is available", () => {
+  const html = renderQueue(false, "", false, () => {});
+  const textbox = html.match(/<div[^>]*role="textbox"[^>]*>/)?.[0];
+  expect(textbox).toMatch(/aria-description="(Command|Ctrl)\+Enter to queue"/);
 });
