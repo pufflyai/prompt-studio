@@ -1705,27 +1705,30 @@ async function stageFiles(storage: CommandContext["storage"]) {
   return files;
 }
 
-test.each([
-  "post",
-  "multipart",
-  "stream",
-] as const)("an unchanged early answer still shares its attachments (%s)", async (mode) => {
-  const { storage, state, drain, finish, inbound, transport, posts } = await setup({
-    replyMode: mode === "post" ? undefined : mode,
+for (const staged of [true, false]) {
+  test.each([
+    "post",
+    "multipart",
+    "stream",
+  ] as const)(`an unchanged early answer shares files staged ${staged ? "before" : "after"} the early pass (%s)`, async (mode) => {
+    const { storage, state, drain, finish, inbound, transport, posts } = await setup({
+      replyMode: mode === "post" ? undefined : mode,
+    });
+    await drain(2);
+    state.messages = spoken({ type: "text", text: "The answer is 42." }, { type: "step-finish" });
+    if (!staged) await drain(2);
+    const files = await stageFiles(storage);
+    if (staged) await drain(2);
+    const uploads: unknown[] = [];
+    const post = transport.post;
+    transport.post = async (request) => {
+      uploads.push(request.files);
+      return post(request);
+    };
+    finish("completed", state.messages);
+    await drain(4);
+    expect(uploads).toEqual([files]);
+    expect(posts).toEqual(staged ? ["The answer is 42."] : ["The answer is 42.", "The answer is 42."]);
+    expect((await inbound())?.status).toBe("completed");
   });
-  await drain(2);
-  state.messages = spoken({ type: "text", text: "The answer is 42." }, { type: "step-finish" });
-  await drain(2);
-  const files = await stageFiles(storage);
-  const uploads: unknown[] = [];
-  const post = transport.post;
-  transport.post = async (request) => {
-    uploads.push(request.files);
-    return post(request);
-  };
-  finish("completed", state.messages);
-  await drain(4);
-  expect(uploads).toEqual([files]);
-  expect(posts).toEqual(["The answer is 42.", "The answer is 42."]);
-  expect((await inbound())?.status).toBe("completed");
-});
+}

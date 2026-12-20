@@ -111,6 +111,9 @@ export const sendEarlyPlan = async (
     }
     if (!text || (await authorize()) !== true) return;
     const opener = openingMessage(receipt.requestId, started, receipt.assistantMessageIds);
+    // A settled sentence may be the caption. Wait for more work to distinguish a plan
+    // from a direct answer that still needs to be shared with its staged files.
+    if (event.replyFiles && opener && !workedAfterOpening(opener, started)) return;
     if (opener)
       // The opening can grow after it settled. Only the text posted here counts as the plan.
       await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
