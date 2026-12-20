@@ -1,7 +1,7 @@
 export const plannerKinds = {
   setting: { upgrade: { kv: true } },
-  ticket: { text: ["/content"], upgrade: { prefix: "ticket:" } },
-  tickets: { text: ["/value/content"] },
+  ticket: { text: ["/content", "/title"], upgrade: { prefix: "ticket:" } },
+  tickets: { text: ["/value/content", "/value/title"] },
   "workspace-status-definitions": {},
   "workspace-status-values": {},
   "planner-review-requests": { text: ["/value/instructions"] },
