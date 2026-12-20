@@ -17,6 +17,11 @@ test("reorders project tabs by pointer with only the active tab showing a close 
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width * fraction, to.y + to.height / 2, { steps: 12 });
+    await expect.poll(async () => Math.abs((await active.boundingBox())!.x - from.x)).toBeGreaterThan(5);
+    if (fraction === 0.5)
+      await expect
+        .poll(async () => Math.abs((await preview.getByRole("tab", { name, exact: true }).boundingBox())!.x - to.x))
+        .toBeGreaterThan(5);
     await page.mouse.up();
   };
   await dragTo("Agentic design");

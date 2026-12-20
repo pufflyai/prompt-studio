@@ -11,6 +11,8 @@ import {
 import { Fragment, type ReactNode, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
+import { ReorderOverlay } from "@/components/primitives/drag-image";
+import { reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
@@ -87,6 +89,15 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   if (!items.length && !retainedEditor) return null;
   const retainedIndex = getRetainedEditorIndex(items, retainedEditorPosition);
   const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
+  const shift = reorderPreview(
+    items,
+    currentSource?.id,
+    destination?.item && (destination.kind === "before" || destination.kind === "after")
+      ? { id: destination.item.id, edge: destination.kind }
+      : undefined,
+  );
+  const showAction =
+    destination?.kind === "steer" || (destination?.kind === "combine" && destination.item?.id !== currentSource?.id);
   const steerReason =
     currentSource?.steeringUnavailableReason ??
     steeringUnavailableReason ??
@@ -203,6 +214,8 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
               <QueuedFollowUpRow
                 item={item}
                 index={index}
+                shift={shift(index)}
+                lifted={!showAction && currentSource?.id === item.id}
                 source={currentSource?.id === item.id}
                 destination={destination?.item?.id === item.id ? destination.kind : undefined}
                 unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}
@@ -222,6 +235,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
           </ActionErrorSlot>
         ) : null}
       </Box>
+      <ReorderOverlay hidden={showAction} />
     </DndContext>
   );
 };

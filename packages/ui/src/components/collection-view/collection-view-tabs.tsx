@@ -1,8 +1,7 @@
-import { Box, Button, Icon, IconButton, Input, Tabs } from "@chakra-ui/react";
+import { Button, Icon, IconButton, Input, Tabs } from "@chakra-ui/react";
 import {
   DndContext,
   type DragOverEvent,
-  DragOverlay,
   MouseSensor,
   pointerWithin,
   TouchSensor,
@@ -16,6 +15,7 @@ import type { ResourceContextAction } from "@/components/overlays/resource-conte
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+import { reorderPreview } from "../primitives/reorder-motion";
 import { CollectionViewTab } from "./collection-view-tab";
 import type { CollectionSavedView, CollectionViewState, CollectionViewsSource } from "./collection-view-types";
 
@@ -119,6 +119,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
     if (remaining.every((viewId, position) => viewId === order[position])) return;
     run(() => viewsSource!.onReorderViews!(remaining));
   };
+  const shift = reorderPreview(views, draggedId, drop);
   const finishDrag = () => {
     setDraggedId(undefined);
     setDrop(undefined);
@@ -206,7 +207,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   actions={actionsFor(view)}
                   dirty={dirty && view.id === activeViewId}
                   reorderable={reorderable}
-                  dropEdge={drop?.id === view.id ? drop.edge : undefined}
+                  shift={shift(index)}
                   onMove={(direction) => {
                     const neighbor = views[index + (direction === "previous" ? -1 : 1)];
                     if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");
@@ -215,15 +216,6 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
               ))}
             </Tabs.List>
           </ScrollArea>
-          <Box asChild pointerEvents="none">
-            <DragOverlay dropAnimation={null}>
-              {draggedId ? (
-                <Box layerStyle="floatingBar" textStyle="label/XS/medium">
-                  {views.find((view) => view.id === draggedId)?.title}
-                </Box>
-              ) : null}
-            </DragOverlay>
-          </Box>
         </DndContext>
       </Tabs.Root>
       <Tooltip content="Add view">

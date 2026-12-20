@@ -11,6 +11,7 @@ export { ContentPlaceholder, Label as ContentPlaceholderLabel } from "./content-
 export { CopyButton, type CopyButtonProps } from "./copy-button";
 export type { DocumentParticipant, DocumentParticipantsProps } from "./document-participants";
 export { DocumentParticipants, documentParticipantColors } from "./document-participants";
+export { DragImage } from "./drag-image";
 export { DropIndicator } from "./drop-indicator";
 export type { EmptyStateProps } from "./empty-state";
 export { EmptyState } from "./empty-state";
@@ -30,6 +31,7 @@ export { ProgressButton, type ProgressButtonProps } from "./progress-button";
 export type { RadioProps } from "./radio";
 export { Radio, RadioGroup } from "./radio";
 export { ReadErrorRecovery } from "./read-error-recovery";
+export { reorderMotion, reorderPreview, reorderShift } from "./reorder-motion";
 export { ResourceBadge } from "./resource-badge";
 export { ScrollArea } from "./scroll-area";
 export type { SegmentedControlOption, SegmentedControlProps } from "./segmented-control";

@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import type { DependencyTimelineProps, TimelineSection } from "./dependency-timeline.types";
-import { type BandBox, type geometry, gutterWidth, headerHeight, lineX, padding, trackAt } from "./timeline-geometry";
+import { type BandBox, type geometry, gutterWidth, headerHeight, lineX, padding } from "./timeline-geometry";
 import {
   TimelineDate,
   TimelineMarker,
@@ -9,11 +9,10 @@ import {
   TimelineSectionLabel,
 } from "./timeline-parts";
 
-interface SectionsProps extends Pick<DependencyTimelineProps, "sections" | "tracks" | "onDropTarget" | "onDrop"> {
+interface SectionsProps extends Pick<DependencyTimelineProps, "sections" | "onDropTarget" | "onDrop"> {
   box: ReturnType<typeof geometry>;
   width: number;
   headerLeft: number;
-  zoom: number;
 }
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
@@ -49,24 +48,9 @@ const DateCell = (props: { section: TimelineSection } & Pick<SectionsProps, "onD
 };
 
 const Section = (props: SectionsProps & { band: BandBox; section: TimelineSection }) => {
-  const { band, section, box, tracks, width, headerLeft, zoom, onDropTarget, onDrop } = props;
+  const { band, section, box, width, headerLeft, onDropTarget, onDrop } = props;
   return (
-    <TimelineSectionBox
-      data-timeline-section={section.id ?? "unassigned"}
-      top={`${band.top}px`}
-      h={`${band.height}px`}
-      onDragOver={(event) => {
-        if (!onDropTarget) return;
-        event.preventDefault();
-        const x = (event.clientX - (event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0)) / zoom;
-        onDropTarget({ sectionId: section.id, trackId: trackAt(box.tracks, tracks, x) });
-      }}
-      onDrop={(event) => {
-        if (!onDrop) return;
-        event.preventDefault();
-        onDrop();
-      }}
-    >
+    <TimelineSectionBox data-timeline-section={section.id ?? "unassigned"} top={`${band.top}px`} h={`${band.height}px`}>
       {section.date ? <DateCell section={section} onDropTarget={onDropTarget} onDrop={onDrop} /> : null}
       <TimelineSectionHeader mt={section.date ? `-${headerHeight}px` : undefined}>
         <Box flexShrink="0" w={`${gutterWidth}px`} pointerEvents="none" />

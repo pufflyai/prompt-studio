@@ -36,9 +36,11 @@ import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { WorkbenchThemeScope } from "../theme/workbench-theme-scope";
 import { FullscreenKeyboard } from "./fullscreen-controls";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
+import { CONTENT_MIN_SIZE_PX } from "./panel-default-sizes";
 import { useSidenavContextActions } from "./use-sidenav-context-actions";
+import { useWorkbenchArrangement } from "./use-workbench-arrangement";
 import { useWorkbenchLayoutFlags } from "./use-workbench-layout-flags";
-import { useWorkbenchArrangement, WorkbenchArrangementFrame } from "./workbench-arrangement";
+import { WorkbenchArrangementFrame } from "./workbench-arrangement";
 import { WorkbenchBody } from "./workbench-body";
 import { resolvePanelCollapsible } from "./workbench-panel-state";
 import { WORKBENCH_STATUS_BAR_HEIGHT, WorkbenchSidenav, WorkbenchStatusBar } from "./workbench-panels";
@@ -66,7 +68,6 @@ interface WorkbenchProps {
 
 const SIDENAV_DEFAULT_SIZE_PX = 250;
 const SIDENAV_MIN_SIZE_PX = 200;
-const CONTENT_MIN_SIZE_PX = 320;
 
 const resolveSidenavSize = (workbench: WorkbenchCore, persistedSize: number | undefined) => {
   const regionSize = workbench.layout.getRegionSize("sidenav");
@@ -197,6 +198,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
           </ViewActivityContext>
         }
         resizableSide={arrangement.sidenav}
+        previewingPlacement={arrangement.previewingPlacement}
         contentPanel={
           <WorkbenchSidePanelBoundary
             workbench={workbench}

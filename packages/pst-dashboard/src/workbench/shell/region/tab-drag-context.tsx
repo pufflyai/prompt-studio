@@ -6,10 +6,12 @@ import {
   MouseSensor,
   pointerWithin,
   TouchSensor,
+  useDndContext,
   useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { DragImage } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
@@ -24,6 +26,7 @@ import { planTrayDrop } from "../../model/registries/layout/tray-tabs";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { batchWorkbenchChanges } from "../../model/shared/store/workbench-batch";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { PanelDragMotion } from "./panel-drag-motion";
 import { panelDropCollision } from "./panel-drop-collision";
 import { tabDragDestinations } from "./tab-drag-destinations";
 import { tabEdgeDropCollisions, tabHeaderDropCollisions } from "./tab-edge-drop-collision";
@@ -194,16 +197,9 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
             });
         }}
       >
+        <PanelDragMotion />
         {children}
-        <Box asChild pointerEvents="none">
-          <DragOverlay dropAnimation={null}>
-            {placement ? (
-              <Box layerStyle="floatingBar" textStyle="label/XS/medium">
-                {placement.title ?? placement.resource?.label}
-              </Box>
-            ) : null}
-          </DragOverlay>
-        </Box>
+        {activeId ? <TabOverlay title={placement?.title ?? placement?.resource?.label} /> : null}
       </DndContext>
     </TabDragContext>
   );
@@ -231,5 +227,22 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       visibility={dragging ? "visible" : "hidden"}
       layerStyle={highlighted ? "tabDropZone" : undefined}
     />
+  );
+};
+
+const TabOverlay = ({ title }: { title?: string }) => {
+  const { activeNode, active } = useDndContext();
+  const tab = activeNode?.hasAttribute("data-workbench-tab") && activeNode;
+  return (
+    <Box asChild pointerEvents="none">
+      <DragOverlay dropAnimation={null}>
+        {tab ? <DragImage source={tab} /> : null}
+        {active?.data.current?.pageContent ? (
+          <Box layerStyle="floatingBar" textStyle="label/XS/medium">
+            {title}
+          </Box>
+        ) : null}
+      </DragOverlay>
+    </Box>
   );
 };

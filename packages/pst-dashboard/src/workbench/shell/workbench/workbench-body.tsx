@@ -10,13 +10,15 @@ import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
 import { WorkbenchRegion } from "../region/region";
 import { WorkbenchMainTabTray } from "../region/region-tabs";
-import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
+import { useTabDrag, WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
-import { SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
+import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
+import { CONTENT_MIN_SIZE_PX, SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
+import { useAttachedPanelSize } from "./use-attached-panel-size";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
 
@@ -44,7 +46,9 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
   const active = useContext(ViewActivityContext);
   const secondaryPreview = usePanelResizePreview(active);
-  const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().secondary);
+  const { activePanel, panelDrop } = useTabDrag();
+  const arrangement = useWorkbenchArrangement(workbench);
+  const position = activePanel === "secondary" && panelDrop ? panelDrop : arrangement.secondary;
   const policy = usePanelPolicy(workbench, "secondary");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const pageId = useWorkbenchStore(workbench.pages.store, (state) => state.activePageId);
@@ -56,11 +60,15 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
     workbench.layout.store,
     (state) => state.layout.regions.secondary.size,
   );
-  const secondaryPanelSize = resolveRegionSize(
-    modeSettings?.size ?? workbench.layout.getRegionSize("secondary"),
-    persistedSecondarySize,
-    SECONDARY_PANEL_SIZE,
-  );
+  const sideSize = useAttachedPanelSize(workbench);
+  const movingToSide = position === "left" || position === "right";
+  const secondaryPanelSize = movingToSide
+    ? sideSize
+    : resolveRegionSize(
+        modeSettings?.size ?? workbench.layout.getRegionSize("secondary"),
+        persistedSecondarySize,
+        SECONDARY_PANEL_SIZE,
+      );
 
   const mainRegion = (
     <WorkbenchFocusRegion
@@ -123,6 +131,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         minH="0"
         minW="0"
         resizableSide={position}
+        previewingPlacement={arrangement.previewingPlacement}
         contentPanel={mainContent}
         resizablePanel={
           <ViewActivityContext value={active && secondaryVisible}>
@@ -138,7 +147,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         defaultSizePx={secondaryPanelSize.defaultPx}
         minSizePx={secondaryPanelSize.minPx}
         maxSizePx={secondaryPanelSize.maxPx}
-        contentMinSizePx={SECONDARY_PANEL_CONTENT_MIN_SIZE_PX}
+        contentMinSizePx={movingToSide ? CONTENT_MIN_SIZE_PX : SECONDARY_PANEL_CONTENT_MIN_SIZE_PX}
         resizeLabel={translate("resizeSecondaryPanel")}
         onReopenPreview={() => secondaryPreview.beginPreview()}
         onSizeChange={(height) => workbench.shell.setRegionSize("secondary", height)}
