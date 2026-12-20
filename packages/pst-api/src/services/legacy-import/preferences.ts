@@ -75,7 +75,8 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   const copied = legacy?.copied ?? 0;
   const rows = legacy?.rows ?? 0;
   const pending = legacy?.pending ?? 0;
-  if (!plan && (rows || pending || legacy?.owners))
+  const versions = legacy?.versions ?? 0;
+  if (!plan && (rows || pending || versions || legacy?.owners))
     throw new Error("Cannot replace staged records with a preference-only import");
   if (legacy?.state) throw new Error("Cannot restage a converted space");
   if (
@@ -91,7 +92,8 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
     !Number.isSafeInteger(rows) ||
     rows < 0 ||
     store.pending().length !== pending ||
-    store.storedCount() !== copied + rows ||
+    store.count("core/migration") !== versions ||
+    store.storedCount() !== copied + rows + Number(versions) ||
     store.count("core/preference") !== copied
   )
     throw new Error("Invalid staged preference checkpoint");

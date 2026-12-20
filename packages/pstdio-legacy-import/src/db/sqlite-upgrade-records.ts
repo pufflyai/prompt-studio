@@ -17,6 +17,7 @@ import {
 } from "../services/extension-storage/retained-records";
 import type { documents } from "./schemas/documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
+import { legacyVersions } from "./sqlite-upgrade-versions";
 
 type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
 export type LegacyRecordOwner = Inventory["owners"][number];
@@ -66,6 +67,7 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
 
 export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
   owners: inventory.owners,
+  versions: (projectId: string) => legacyVersions(tx, files, projectId),
   async *operations(projectId: string) {
     await tx.query(
       `DECLARE legacy_ops NO SCROLL CURSOR FOR

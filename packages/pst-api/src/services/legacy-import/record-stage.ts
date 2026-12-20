@@ -9,6 +9,7 @@ import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
+import { migrationRecords, stageVersions } from "./versions";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
@@ -72,8 +73,9 @@ export const recordPlan = async (target: Target, source: LegacyRecordSource, inp
       throw new Error("Legacy owner requires dedicated core conversion");
   }
   const relay = await cursors(input, projectId, owners);
-  const signature = requestHash([2, input.deviceId, owners, relay ?? null]);
-  return { source, projectId, device: input.deviceId, owners, relay, signature };
+  const versions = await migrationRecords(source, projectId);
+  const signature = requestHash([3, input.deviceId, owners, relay ?? null, versions]);
+  return { source, projectId, device: input.deviceId, owners, relay, signature, versions };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 
@@ -134,6 +136,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const saves = await operations(plan, owners);
   const queue = pendingIndex(saves);
   const prefix = verifyRelayCursor(store, plan);
+  stageVersions(store, plan.versions);
   let live = 0;
   let tombstones = 0;
   for await (const page of plan.source.pages(projectId)) {

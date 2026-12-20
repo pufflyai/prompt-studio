@@ -1,0 +1,47 @@
+import type { Transaction } from "@electric-sql/pglite";
+import { loadFileDocument } from "../services/extension-storage/document-file-persistence";
+import type { documentFilesFor } from "../services/extension-storage/document-files";
+import type { documents } from "./schemas/documents";
+
+type Files = ReturnType<typeof documentFilesFor>;
+const readVersion = async (files: Files, projectId: string, row: typeof documents.$inferSelect) => {
+  const { document } = await loadFileDocument(files, projectId, row);
+  try {
+    if (document.store.pendingStructs || document.store.pendingDs)
+      throw new Error("Incomplete extension migration history");
+    const scope = JSON.stringify(["project", projectId]);
+    let version = 0;
+    for (const [key, done] of document.getMap("data-migrations")) {
+      const value = JSON.parse(key);
+      if (
+        !Array.isArray(value) ||
+        value.length !== 2 ||
+        typeof value[0] !== "string" ||
+        !Number.isSafeInteger(value[1]) ||
+        value[1] < 0 ||
+        done !== true
+      )
+        throw new Error("Invalid extension migration history");
+      if (value[0] === scope) version = Math.max(version, value[1]);
+    }
+    return version;
+  } finally {
+    document.destroy();
+  }
+};
+
+export const legacyVersions = async (tx: Transaction, files: Files, projectId: string) => {
+  const { rows } = await tx.query<typeof documents.$inferSelect>(
+    `
+    SELECT d.* FROM documents d JOIN owners o ON o.id=d.owner_id
+    WHERE o.project_id=$1 AND d.key='records' ORDER BY d.owner_id`,
+    [projectId],
+  );
+  const versions = [];
+  for (const row of rows) {
+    if (row.kind !== "local") throw new Error("Unexpected extension migration document");
+    const version = await readVersion(files, projectId, row);
+    if (version) versions.push({ ownerId: row.owner_id, version });
+  }
+  return versions;
+};
