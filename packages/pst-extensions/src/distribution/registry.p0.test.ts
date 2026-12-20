@@ -26,7 +26,7 @@ test("selects the newest supported release and skips withdrawn releases", () => 
   expect(chooseCompatibleRelease(releases, "0.2.0")?.version).toBe("0.45.1");
   expect(chooseCompatibleRelease(releases, "0.1.0")).toBeNull();
 });
-test("hosts released before engines.pst keep the previous compatible extension", () => {
+test("hosts below a short manifest’s declared range keep the previous compatible extension", () => {
   const manifest = packageMetadata({
     publisher: "pstdio",
     name: "notes",

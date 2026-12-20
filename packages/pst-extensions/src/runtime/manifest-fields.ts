@@ -12,11 +12,11 @@ export const manifestFields = (raw: Record<string, unknown>) => {
   const conflict = raw.pstdio !== undefined && raw.pst !== undefined && !isDeepStrictEqual(raw.pst, raw.pstdio);
   // Registry selection uses the advertised range before a host sees the archive.
   const terms = typeof engines.pst === "string" ? parseExtensionApiDeclaration(engines.pst) : null;
-  const supported = terms?.every((version) => Bun.semver.order(version, "0.6.8") >= 0);
+  const supported = terms?.every((version) => Bun.semver.order(version, "0.6.7") >= 0);
   const key = raw.pst === undefined && raw.pstdio !== undefined ? "pstdio" : "pst";
   let error: string | undefined;
   if (conflict) error = "Conflicting pst and pstdio extension metadata.";
   else if (!supported)
-    error = "Every engines.pst range must start at ^0.6.8 or later. Use engines.pstdio for earlier hosts.";
+    error = "Every engines.pst range must start at ^0.6.7 or later. Use engines.pstdio for earlier hosts.";
   return { engine: engines.pst, metadata: raw[key], key, error };
 };

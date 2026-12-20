@@ -214,10 +214,10 @@ test("a historical first-party archive retains its authored release identity", a
 
 test("registry and runtime agree on the extension API range for pst manifests", () => {
   const raw = { publisher: "alice", name: "notes", version: "1.0.0", main: "extension.ts" };
-  expect(packageMetadata({ ...raw, engines: { pst: "^0.6.8" } }).enginesPstdio).toBe("^0.6.8");
+  expect(packageMetadata({ ...raw, engines: { pst: "^0.6.7" } }).enginesPstdio).toBe("^0.6.7");
   for (const pst of [{ scope: "unknown" }, { processEnvironment: ["PST_API_TOKEN"] }])
-    expect(() => packageMetadata({ ...raw, engines: { pst: "^0.6.8" }, pst })).toThrow("pst.");
-  for (const pst of ["^0.6.6", "^0.6.7", "^0.6.8 || ^0.5.0"])
+    expect(() => packageMetadata({ ...raw, engines: { pst: "^0.6.7" }, pst })).toThrow("pst.");
+  for (const pst of ["^0.6.6", "^0.6.7 || ^0.5.0"])
     expect(() => packageMetadata({ ...raw, engines: { pst } })).toThrow();
   expect(packageMetadata({ ...raw, engines: { pst: "other", pstdio: "^0.6.0" } }).enginesPstdio).toBe("^0.6.0");
 });
