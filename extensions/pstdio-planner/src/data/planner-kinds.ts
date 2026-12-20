@@ -5,6 +5,7 @@ export const plannerKinds = {
   "attempt-checkpoint": {},
   "legacy-auto-build": { upgrade: { prefix: '["auto-build-supervisor",' } },
   setting: { upgrade: { kv: true } },
+  document: { text: ["/text"] },
   ticket: { refs: "/links", text: ["/content", "/title"], upgrade: { prefix: "ticket:" } },
   tickets: { refs: "/links", text: ["/value/content", "/value/title"] },
   "workspace-status-definitions": {},
