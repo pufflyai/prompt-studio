@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -32,6 +32,27 @@ describe("experimental local SQLite database", () => {
     writeFileSync(join(path, "pstdio.db"), "preserve me");
     expect(() => openSqliteDatabase({ home: path, experimental: true })).toThrow("empty home");
     expect(readFileSync(join(path, "pstdio.db"), "utf8")).toBe("preserve me");
+  });
+
+  test("allows the CLI log and an idle log lock on first open, without adopting other files", () => {
+    const path = home();
+    const log = join(path, "logs.jsonl");
+    writeFileSync(log, "startup\n");
+    mkdirSync(`${log}.lock`);
+    open(path);
+    expect(readFileSync(log, "utf8")).toBe("startup\n");
+
+    const directory = home();
+    mkdirSync(join(directory, "logs.jsonl"));
+    expect(() => open(directory)).toThrow("empty home");
+    const occupied = home();
+    mkdirSync(join(occupied, "logs.jsonl.lock"));
+    writeFileSync(join(occupied, "logs.jsonl.lock", "other"), "unrelated");
+    expect(() => open(occupied)).toThrow("empty home");
+    const legacy = home();
+    writeFileSync(join(legacy, "logs.jsonl"), "startup");
+    mkdirSync(join(legacy, "storage"));
+    expect(() => open(legacy)).toThrow("empty home");
   });
 
   test("opens the local core with durable constraints", () => {

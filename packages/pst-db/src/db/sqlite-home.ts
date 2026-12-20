@@ -31,6 +31,18 @@ export const lockSqliteHome = (home: string) => {
   return release;
 };
 
+// The CLI opens the default log before the database starts. A failed launch
+// can also leave its empty lock directory behind.
+const startupEntry = (home: string, name: string) => {
+  if (name === lockName || name.startsWith(`${lockName}-`)) return true;
+  if (name !== "logs.jsonl" && name !== "logs.jsonl.lock") return false;
+  const path = join(home, name);
+  const entry = lstatSync(path);
+  return name === "logs.jsonl"
+    ? entry.isFile() && entry.nlink === 1
+    : entry.isDirectory() && readdirSync(path).length === 0;
+};
+
 export const inspectSqliteHome = (home: string) => {
   if (home === ":memory:") return;
   const entries = readdirSync(home);
@@ -44,7 +56,7 @@ export const inspectSqliteHome = (home: string) => {
       throw new Error("Unrecognized experimental SQLite home marker");
     return;
   }
-  if (entries.some((name) => name !== lockName && !name.startsWith(`${lockName}-`)))
+  if (entries.some((name) => !startupEntry(home, name)))
     throw new Error("Experimental SQLite requires an explicitly opted-in empty home; no existing data was converted.");
 };
 
