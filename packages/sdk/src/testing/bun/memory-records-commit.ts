@@ -42,7 +42,7 @@ export const createMemoryRecordCommit = (input: {
       const changes = compileMemoryRecordEdits(replica, input.owner, input.kinds, owned.edits);
       const mark = input.observed(owned.observed);
       const conflicts = owned.conditional && mark ? input.observations.conflicts(mark.local, changes) : [];
-      const admission = { fingerprint, result: { localOnly: true } };
+      const admission = { fingerprint, result: { localOnly: !!replica.orderer?.immediate } };
       if (conflicts.length) {
         store.commit({
           outcomes: [
