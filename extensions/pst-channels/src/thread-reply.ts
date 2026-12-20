@@ -46,7 +46,9 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
   const message = decoded.trim() ? decoded : "(No message text.)";
   const service = event.teamId.startsWith("@") ? "the channel" : "Slack";
   opening = opening.replaceAll("Slack", service);
-  const rootId = event.alertOccurrenceId ? `alert-${event.alertOccurrenceId}` : event.sentRootId;
+  const rootId = event.alertOccurrenceId
+    ? (event.alertDeliveryId ?? `alert-${event.alertOccurrenceId}`)
+    : event.sentRootId;
   if (rootId) {
     const update = await readDeliveryText(ctx.storage, { id: rootId });
     // Quote only potential Activity boundaries so blank lines cannot exhaust the request budget.

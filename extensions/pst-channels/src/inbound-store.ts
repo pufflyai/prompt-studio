@@ -12,6 +12,7 @@ export type Binding = {
   appId: string;
   channelId: string;
   senderIds: string[];
+  postTargets?: string[];
   allowEveryone?: boolean;
   channelName?: string;
   workspaceId: string;
@@ -60,6 +61,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   createdAt: number;
   diagnostic?: string;
   alertOccurrenceId?: string;
+  alertDeliveryId?: string;
   sentRootId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;

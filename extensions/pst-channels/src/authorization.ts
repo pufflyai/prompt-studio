@@ -66,7 +66,7 @@ const deliveryScope = (projectId: string, deviceId: string, subject: GrantSubjec
 
 // Legacy aliases could be created by tasks, including during an unsuccessful
 // source save. Only an explicit owner save makes a destination independent.
-async function destinationSource(
+export async function destinationSource(
   storage: ExtensionStorageApi,
   connection: Connection,
   destination: Destination,

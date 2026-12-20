@@ -19,6 +19,7 @@ import {
   scheduleWake,
 } from "./scheduled-wakes";
 import { address } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 function dispatch(ctx: CommandContext, wakeId: string, jobId = "job-1") {
   return dispatchScheduledWake.run(
@@ -196,7 +197,7 @@ test("a due wake submits one Supervisor task even when dispatch is retried", asy
   const first = await dispatch(f.ctx, wake.wakeId);
   expect(first).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(await dispatch(f.ctx, wake.wakeId, "another-job")).toEqual(first);
-  expect(f.inputs.map((task) => task.prompt)).toEqual([prompt]);
+  expect(f.inputs.map((task) => task.prompt)).toEqual([prompt].map((text) => planOpening + text));
 });
 
 test("an edit during wake reservation prevents submission with stale settings", async () => {
@@ -237,7 +238,7 @@ test("an interrupted scheduling request can recover its saved task by wake ID", 
   expect(items).toMatchObject([{ key: f.task.key, status: "unconfirmed" }]);
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ wakeId, status: "queued" });
   await dispatch(f.ctx, wakeId);
-  expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt]);
+  expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt].map((text) => planOpening + text));
 });
 
 test("listing keeps other wake IDs when a host job lookup fails", async () => {
@@ -908,7 +909,7 @@ test.each([true, false])("deletion keeps a moved wake session's snapshots (recei
   });
 });
 
-test("a one-time wake shows the final question without substituting progress from history", async () => {
+test.each([true, false])("a one-time wake retains the opening (final question %s)", async (hasFinal) => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   const run = await dispatch(f.ctx, wakeId);
@@ -940,12 +941,15 @@ test("a one-time wake shows the final question without substituting progress fro
         parts: [
           { type: "text", text: progress },
           { type: "tool", tool: "sample" },
-          { type: "text", text: question },
+          ...(hasFinal ? [{ type: "text" as const, text: question }] : []),
         ],
       },
     ],
   });
-  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+  expect(await read()).toMatchObject({
+    opening: { text: progress },
+    answer: hasFinal ? { text: question, truncated: false } : null,
+  });
   await scheduledWakeCompletionHook.run(
     { ...f.ctx, eventId: "completed", deliveryId: "wake-completed" },
     { sessionId: receipt.sessionId, projectId: f.ctx.projectId },
@@ -953,7 +957,10 @@ test("a one-time wake shows the final question without substituting progress fro
   f.ctx.sessions.getConversation = async () => {
     throw new Error("Conversation unavailable again");
   };
-  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+  expect(await read()).toMatchObject({
+    opening: { text: progress },
+    answer: hasFinal ? { text: question, truncated: false } : null,
+  });
 });
 
 test.each([true, false])("Activity can review a deleted wake (receipt error: %s)", async (error) => {

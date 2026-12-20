@@ -601,7 +601,11 @@ test("an accepted Slack receipt wins a competing admission refusal", async () =>
   expect(f.inputs).toHaveLength(1);
 });
 
-test("a reply to a routine alert resumes that run’s session, including after a lost response", async () => {
+test.each([
+  "running",
+  "completed",
+  "reconciled",
+])("a reply to a %s routine alert resumes that run’s session, including after a lost response", async (stage) => {
   const f = await fixture();
   const { revision } = await f.resolve();
   const routine = await createRoutine(f.ctx, {
@@ -612,9 +616,11 @@ test("a reply to a routine alert resumes that run’s session, including after a
   });
   const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
   const receipt = [...f.receipts.values()][0]!;
-  receipt.status = "completed";
-  receipt.exitCause = "completed";
-  await reconcileRoutine(f.ctx, routine.id);
+  if (stage !== "running") {
+    receipt.status = "completed";
+    receipt.exitCause = "completed";
+  }
+  if (stage === "reconciled") await reconcileRoutine(f.ctx, routine.id);
   const input = { ...f.start(), revision, prompt: "Yes, prioritize it." };
   const ctx = f.context(gateway);
   const fromAlert = { ...input, alertOccurrenceId: occurrence.id };
@@ -623,6 +629,7 @@ test("a reply to a routine alert resumes that run’s session, including after a
   expect((await readExternal.run(ctx, input)).target?.sessionId).toBe(receipt.sessionId);
   expect((await continueExternal.run(ctx, { ...input, eventId: "event2" })).target?.sessionId).toBe(receipt.sessionId);
   expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "existing"]);
+  expect(f.inputs[2]?.target).toEqual({ kind: "existing", sessionId: receipt.sessionId, steer: false });
   const unknown = { ...fromAlert, threadId: "1710000000.000002", alertOccurrenceId: "f".repeat(64) };
   await expect(startExternal.run(ctx, unknown)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(3);

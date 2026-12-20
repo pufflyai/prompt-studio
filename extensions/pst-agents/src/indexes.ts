@@ -15,9 +15,15 @@ export const supervisorStorage = {
     },
     "identity-revisions": { upgrade: { prefix: "identity:" }, ...history },
     "memory-revisions": { upgrade: { prefix: "memory:" }, ...history },
+    "activity-posts": { upgrade: { prefix: "activity-posts:" }, indexes: [byAgent] },
     "agent-runs": {
       upgrade: { prefix: "run:" },
-      indexes: [...history.indexes, ...pins, { equality: ["sessionId"], orderBy: ["createdAt"] }],
+      indexes: [
+        ...history.indexes,
+        ...pins,
+        { equality: ["sessionId", "requestId"] },
+        { equality: ["sessionId"], orderBy: ["createdAt"] },
+      ],
     },
     routines: { upgrade: { prefix: "routine:" }, indexes: [{ ...byAgent, orderBy: ["nextDueAt"] }] },
     "routine-occurrences": {

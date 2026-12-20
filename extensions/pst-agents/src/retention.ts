@@ -269,7 +269,8 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
       throw error;
     }
   });
-  let removed = runs.removed + settings + external.removed;
+  const posts = await sweepErasedRecords(ctx, profile, "activity-posts", async () => true);
+  let removed = posts.removed + runs.removed + settings + external.removed;
   for (const history of histories) {
     const swept = await sweepErasedRecords(ctx, profile, history.index, (item) =>
       revisionIsUnpinned(ctx, history, agent, item),

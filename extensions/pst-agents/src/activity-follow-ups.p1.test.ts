@@ -136,7 +136,7 @@ test("an alert reply stays in the routine thread and never exposes the automated
     session,
     messages: [
       user(first.requestId, "Internal routine instructions"),
-      answer("first", JSON.stringify({ activity: "I checked", channel: "An alert" })),
+      answer("first", "I checked"),
       user(
         "alert-reply",
         `${plan}This Slack thread is about your earlier alert. Answer decisions and requests in plain text for this thread.\nOriginal alert:\nAn alert\n\nExternal Slack reply from U123:\n\nPlease fix it`,

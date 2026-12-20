@@ -1,4 +1,5 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { activityPost, mirrorPost, postingRun } from "./src/activity-post";
 import { openProjectAgent } from "./src/agent-directory";
 import { uiCommands } from "./src/agent-ui";
 import { agentContextResource } from "./src/agent-ui-views";
@@ -18,6 +19,8 @@ import { agentResource, agentsNavigation, pages, runResource, views } from "./sr
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [
+    activityPost,
+    postingRun,
     openProjectAgent,
     ...uiCommands,
     ...commands,
@@ -29,7 +32,7 @@ export default defineExtension({
     ...routineViewCommands,
     ...externalTargetCommands,
   ],
-  hooks: [scheduledWakeCompletionHook],
+  hooks: [mirrorPost, scheduledWakeCompletionHook],
   schedules: [routineSchedule],
   workspaceTypes: [agentWorkspace],
   storage: supervisorStorage,

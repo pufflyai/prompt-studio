@@ -1,4 +1,5 @@
 import { type ExtensionContextBase, type SessionSubmissionReceipt, splitHistoryTurns } from "@pstdio/sdk/extensions";
+import type { Preview } from "./activity-cache";
 import {
   checkpointReader,
   previewIdentity,
@@ -8,22 +9,12 @@ import {
   storePreview,
 } from "./activity-cache";
 import { activityHistory } from "./activity-history";
-import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
+import { activityExcerpt, lastText, openingOf } from "./routine-reply";
 import { isExpired, isTerminalRequest } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
-const reportBytes = 32 * 1024;
-function joinAnswer(parts: string[], routine: boolean) {
-  // Providers can split a JSON string across adjacent text parts.
-  if (routine && parts.length > 1) {
-    const joined = parts.join("");
-    if (routineReport(activityExcerpt(joined, reportBytes))) return joined;
-  }
-  return parts.join("\n");
-}
-
 function indexConversation({ messages }: Conversation) {
   const assistant = new Map<string, number>();
   messages.forEach((message, index) => {
@@ -35,7 +26,6 @@ function indexConversation({ messages }: Conversation) {
 function conversationAnswer(
   { messages, assistant }: ReturnType<typeof indexConversation>,
   receipt: SessionSubmissionReceipt,
-  routine: boolean,
 ) {
   if (!receipt.assistantMessageIds.length) return undefined;
   const indices: number[] = [];
@@ -44,10 +34,17 @@ function conversationAnswer(
     if (index === undefined) return undefined;
     indices.push(index);
   }
-  return finalAnswer(
-    indices.sort((a, b) => b - a).map((index) => messages[index]),
-    routine,
-  );
+  const turn: Conversation["messages"] = [];
+  for (const index of indices.sort((a, b) => a - b)) {
+    turn.push(messages[index]);
+    // A standalone tool result belongs to the preceding assistant step.
+    for (let i = index + 1; i < messages.length; i++) {
+      const message = messages[i];
+      if (message.role === "assistant" || message.role === "user") break;
+      if (message.role === "tool") turn.push(message);
+    }
+  }
+  return finalAnswer(turn.reverse());
 }
 
 // The host appends waiting prompts to the transcript. Only a delivered prompt
@@ -96,23 +93,20 @@ function recoveredAnswer(
   return finalAnswer(turn.reverse()) ?? null;
 }
 
-export function finalAnswer(newestFirst: Conversation["messages"], routine = false) {
+export function finalAnswer(newestFirst: Conversation["messages"]) {
   for (const message of newestFirst) {
     if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
     let afterTool = message.parts.length;
     while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
-    const parts = message.parts
-      .slice(afterTool)
-      .filter((part) => part.type === "text")
-      .map((part) => part.text);
-    const text = joinAnswer(parts, routine);
+    const text = lastText(message.parts.slice(afterTool));
     if (!text.trim()) {
       if (afterTool > 0) return null;
       continue;
     }
     return {
-      ...activityExcerpt(text, routine ? reportBytes : undefined),
+      ...activityExcerpt(text),
+      opening: openingOf([...newestFirst].reverse(), text),
       ...(message.createdAt == null ? {} : { createdAt: message.createdAt }),
     };
   }
@@ -136,11 +130,17 @@ export async function activityConversation<T>(read: Promise<T>, timeoutMs: numbe
   }
 }
 
-export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt, routine: boolean) {
+export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
   const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
-  return conversation ? conversationAnswer(indexConversation(conversation), receipt, routine) : undefined;
+  if (!conversation) return;
+  const answer = conversationAnswer(indexConversation(conversation), receipt);
+  if (answer === undefined) return;
+  const opening = answer?.opening ?? (!answer ? requestOpening(conversation.messages, receipt) : undefined);
+  if (!answer) return { opening, answer: null };
+  const { opening: _opening, ...preview } = answer;
+  return { opening, answer: preview };
 }
 
 type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
@@ -171,9 +171,9 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   ) {
     const routine = run.triggerKind === "routine";
     const conversation = await readConversation(receipt.sessionId, identity?.version, routine);
-    const structured = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
-    let answer = structured ?? null;
-    if (routine && answer) answer = visibleRoutineReply(answer);
+    const structured = conversation ? conversationAnswer(conversation, receipt) : undefined;
+    let answer: Preview | null = structured ?? null;
+
     if (structured === undefined && conversation && run.triggerKind === "manual") {
       answer = recoveredAnswer(conversation, receipt.requestId, receipt.assistantMessageIds);
     }
@@ -194,8 +194,8 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   }
   async function withoutReceipt(run: AgentRun, session: Session | undefined, defer: boolean) {
     if (!session) return null;
-    if (run.triggerKind === "routine") return run.routineReply ?? null;
-    if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
+    if (run.triggerKind === "routine") return (run.routineReply as Preview | undefined) ?? null;
+    if (run.triggerKind === "scheduled") return (run.scheduledReply as Preview | undefined) ?? null;
     if (!run.requestId || !run.sessionId || run.triggerKind !== "manual") return null;
     if (defer) return undefined;
     const conversation = await readConversation(run.sessionId, session.updatedAt, false);
@@ -207,17 +207,27 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     );
     return completed ? (finalAnswer(completed.turn.reverse()) ?? null) : null;
   }
-  return async (
+  async function readOpening(
+    receipt: SessionSubmissionReceipt | null,
+    session: Session | undefined,
+    answer: Preview | null | undefined,
+  ) {
+    if (answer) return answer.opening;
+    if (!receipt || answer === undefined || ["accepted", "queued"].includes(receipt.status)) return;
+    const conversation = await readConversation(receipt.sessionId, session?.updatedAt, false);
+    return conversation ? requestOpening(conversation.messages, receipt) : undefined;
+  }
+  async function read(
     receipt: SessionSubmissionReceipt | null,
     run: AgentRun,
     session: Session | undefined,
     defer = false,
-  ) => {
+  ) {
     if (!receipt) return withoutReceipt(run, session, defer);
     if (receipt.status !== "completed") return null;
     if (!receipt.assistantMessageIds.length && run.triggerKind !== "manual") return null;
     const preview = run.triggerKind === "routine" ? run.routineReply : run.scheduledReply;
-    if (preview) return preview;
+    if (preview) return preview as Preview;
     const identity = previewIdentity(ctx, run, receipt, session);
     // Recheck provisional excerpts on a later refresh after the provider has had time to recover.
     const cached = identity && (await savedPreview(identity, check));
@@ -225,7 +235,8 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (defer) return undefined;
     if (!identity) return resolveReply(receipt, run, identity);
     return sharePreview(identity, () => resolveReply(receipt, run, identity));
-  };
+  }
+  return Object.assign(read, { readOpening });
 }
 
 async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
@@ -316,4 +327,13 @@ export function activityActions(ctx: ExtensionContextBase) {
     sessionActions.set(id, reading);
     return reading;
   };
+}
+
+function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt) {
+  const turn = splitHistoryTurns(messages).find(
+    ([user]) => (user.sender?.requestId ?? user.harnessRequestId) === receipt.requestId,
+  );
+  if (turn) return openingOf(turn);
+  const ids = new Set(receipt.assistantMessageIds);
+  return openingOf(messages.filter((message) => ids.has(message.id)));
 }

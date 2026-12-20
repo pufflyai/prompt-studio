@@ -8,6 +8,7 @@ import { nextOccurrence } from "./routine-config";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
 import { AgentBusy, wakeAgent } from "./runs";
 import { address } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 async function fixture() {
   const f = await routineFixture();
@@ -222,7 +223,7 @@ test("Off skips new scheduled and manual prompt occurrences without admission or
   expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
 });
 
-test("routine tasks retain configured bytes without prompt scaffolding", async () => {
+test("routine tasks retain configured bytes after the opening instruction", async () => {
   const f = await fixture();
   const task = "  Review\r\nwork  \n";
   const routine = await createRoutine(f.ctx, {
@@ -234,7 +235,7 @@ test("routine tasks retain configured bytes without prompt scaffolding", async (
     prompt: task,
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
-  expect(f.inputs[0]?.prompt).toBe(task);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + task);
 });
 
 test("accepted legacy checkpoint recovery survives a lost occurrence link and a fresh generation while Off", async () => {
@@ -328,7 +329,7 @@ test("a routine with Skip does not replay a missed wake after a manual task ends
   expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
   for (const receipt of f.receipts.values()) receipt.status = "completed";
   await reconcileRoutine(f.ctx, routine.id);
-  expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"]);
+  expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"].map((text) => planOpening + text));
 });
 
 test("a person can start another thread and reply to the first while Supervisor works", async () => {
@@ -342,9 +343,9 @@ test("a person can start another thread and reply to the first while Supervisor 
   expect(reply).toMatchObject({ status: "submitted", sessionId: first.sessionId, previousRunId: second.id });
   expect(f.inputs.map(({ prompt, target }) => [prompt, target.kind === "existing" ? target.sessionId : "new"])).toEqual(
     [
-      ["Start the ticket", "new"],
-      ["What is the state of S-71?", "new"],
-      ["Also open a PR", first.sessionId!],
+      [`${planOpening}Start the ticket`, "new"],
+      [`${planOpening}What is the state of S-71?`, "new"],
+      [`${planOpening}Also open a PR`, first.sessionId!],
     ],
   );
 });
@@ -364,7 +365,7 @@ test("a routine with Skip waits for a thread that finished after another thread 
   f.receipts.get(second.admissionKey!)!.status = "completed";
   const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
-  expect(f.inputs.map((input) => input.prompt)).toEqual(["Long task", "Quick question"]);
+  expect(f.inputs.map((input) => input.prompt)).toEqual([`${planOpening}Long task`, `${planOpening}Quick question`]);
 });
 
 test("each routine continues its own session for eight admitted checks and preserves admission guards", async () => {
@@ -436,7 +437,7 @@ test("overlapping manual starts cannot invalidate an earlier workspace admission
   await Bun.sleep(20);
   resume.resolve();
   expect((await Promise.all([first, second])).map((run) => run.status)).toEqual(["submitted", "submitted"]);
-  expect(f.inputs.map((input) => input.prompt).sort()).toEqual(["A", "B"]);
+  expect(f.inputs.map((input) => input.prompt).sort()).toEqual([`${planOpening}A`, `${planOpening}B`]);
 });
 
 test("finishing a reply on B keeps a routine waiting for earlier work on A", async () => {

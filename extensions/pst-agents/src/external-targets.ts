@@ -135,9 +135,10 @@ export const externalPolicy = defineCommand({
   },
 });
 
-type ThreadTarget = { audiencePartition: string; sessionId: string; deviceId: string };
+type ThreadTarget = z.infer<typeof threadSchema>;
 const threadSchema = z.strictObject({
   audiencePartition: z.string(),
+  dedicated: z.boolean().optional(),
   sessionId: z.string(),
   deviceId: z.string(),
 });
@@ -163,7 +164,10 @@ const recoverSuperseded = async (
   return ctx.sessions.submissions.get({ key });
 };
 
-const steering = (input: TargetRequest) => (input.steerIfRequestId ? { steerIfRequestId: input.steerIfRequestId } : {});
+const steering = (input: TargetRequest, thread: ThreadTarget) => {
+  if (!thread.dedicated) return { steer: false };
+  return input.steerIfRequestId ? { steerIfRequestId: input.steerIfRequestId } : {};
+};
 const submit = async (
   ctx: CommandContext,
   input: TargetRequest,
@@ -206,7 +210,7 @@ const submit = async (
       return admit({
         kind: "existing",
         sessionId: scope.thread.sessionId,
-        ...steering(input),
+        ...steering(input, scope.thread),
       });
     }
     if (scope.thread) throw unavailable();
@@ -299,7 +303,14 @@ const resolveExternal = async (
     await saveRecords(ctx.storage, [
       {
         target: captured ?? { id: threadId, kind: "external-thread", at: null },
-        replace: { audiencePartition, deviceId: receipt.deviceId, sessionId: receipt.sessionId },
+        // Only a session created for this conversation can safely accept steering.
+        // Recovered and legacy associations may share a private routine session.
+        replace: {
+          audiencePartition,
+          dedicated: operation === "start" && !input.alertOccurrenceId,
+          deviceId: receipt.deviceId,
+          sessionId: receipt.sessionId,
+        },
       },
     ]).catch(async (error: unknown) => {
       if (!(error instanceof StaleRevision)) throw error;
