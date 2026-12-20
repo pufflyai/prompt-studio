@@ -128,6 +128,7 @@ const recordsStorageSurface = (storage: unknown, filePrefix: string) => {
   if (!data) throw new Error("Records host context is missing its bound identity data");
   return object({
     records: object({
+      projectId: value,
       ...calls("get", "getMany", "query", "count", "refs", "commit", "outcome"),
       ids: object({
         create: { kind: "local", name: "storageId" },

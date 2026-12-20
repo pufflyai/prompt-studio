@@ -20,6 +20,7 @@ beforeAll(async () => {
     entryPath,
     `export default {
     async read(ctx) {
+      if (ctx.storage.records.projectId !== "project") throw new Error("Missing bound project");
       const models = ctx.storage.records.readModels;
       const prepared = await models.prepare({bundle:"cards"});
       try {
@@ -105,7 +106,11 @@ const withWorker = async <T>(
     projectId: "project",
     [extensionContextApi]: recordsExtensionApi,
     storage: {
-      records: { [recordsContextData]: { namespace: ["p", "e"], positionDevice: "device" }, readModels: models },
+      records: {
+        projectId: "project",
+        [recordsContextData]: { namespace: ["p", "e"], positionDevice: "device" },
+        readModels: models,
+      },
     },
     state,
     settings,

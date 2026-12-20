@@ -42,7 +42,8 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
   const definitions = structuredClone(options.readModels ?? []);
   const owner = options.ownerId ?? "test.extension",
     device = options.deviceId ?? crypto.randomUUID();
-  const namespace = JSON.stringify([options.projectId ?? "proj-1", "project", null]);
+  const projectId = options.projectId ?? "proj-1";
+  const namespace = JSON.stringify([projectId, "project", null]);
   const scope = `${namespace}:${owner}`,
     instance = crypto.randomUUID();
   const schema = { ...memorySchema(owner, kinds), "core/migration": {} };
@@ -108,6 +109,7 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
     kindName,
   });
   const records: Records = {
+    projectId,
     readModels: models.api,
     ids: {
       create: createStorageId,

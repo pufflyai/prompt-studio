@@ -428,6 +428,16 @@ Command and hook handlers can read other packaged files through `ctx.packageFile
 
 Set `pstdio.projectFiles.tracked` in the package manifest to control the allocated `ctx.extensionFiles` repo mount. From 0.46 it is rooted at `.pstdio/extension-storage/<publisher>.<name>/`, the same folder as the extension's artifact mounts. In 0.44 and 0.45 it is rooted at `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. 0.46 does not move or read that folder. In 0.43.x it is rooted at `.pstdio/ext/<publisher>.<name>/`. Publishers with the same package name keep separate files and ignore rules. Unless `tracked` is true, the host adds an ignore entry for the extension's full-ID folder on the first `ctx.extensionFiles` write, which also covers its artifact mounts. A write through an artifact mount alone does not add this entry.
 
+## Project record IDs (0.7, unreleased)
+
+The host binds `ctx.storage.records` to a project. A helper that receives only
+`records` can use `records.projectId` to look up imported data. Import
+`projectRecordId` and `projectCollectionItemId` from `@pstdio/sdk/data`.
+Use `projectRecordId(records.projectId, key)` for project keys and
+`projectCollectionItemId(records.projectId, collection, itemId)` for items that
+still have a collection address. A collection moved to a key prefix before the
+upgrade uses the project key at its destination.
+
 ## Records tests (0.7, unreleased)
 
 Bun tests can use the production Records engine without a running host. Import the
