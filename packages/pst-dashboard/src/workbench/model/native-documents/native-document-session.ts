@@ -24,7 +24,25 @@ const roomAddress = (projectId: string, room: Room) => ({
   roomId: room.roomId,
 });
 
+const openRoom = async (
+  input: NativeDocumentSessionInput,
+  replica?: ReturnType<typeof createTextReplica>,
+  generation?: string,
+) => {
+  const batch = replica?.capture();
+  const joined = await input.client.open({
+    projectId: input.projectId,
+    target: input.target,
+    generation,
+    recordResume: replica?.resume(),
+    sourceState: replica?.receivedState(),
+    pendingUpdate: batch?.update,
+  });
+  return { joined, count: batch?.count ?? 0 };
+};
+
 export const createNativeDocumentSession = (input: NativeDocumentSessionInput) => {
+  let generation: string | undefined;
   let replica: ReturnType<typeof createTextReplica> | undefined;
   let stopLocal: (() => void) | undefined;
   let stopCloseGuard: (() => void) | undefined;
@@ -104,6 +122,7 @@ export const createNativeDocumentSession = (input: NativeDocumentSessionInput) =
     const previous = replica;
     stopLocal?.();
     replica = createTextReplica(joined);
+    generation = joined.generation;
     stopCloseGuard ??= registerNativeDocumentCloseGuard(() => replica?.pending() ?? false, drive);
     stopLocal = replica.subscribe(() => {
       publish();
@@ -115,13 +134,7 @@ export const createNativeDocumentSession = (input: NativeDocumentSessionInput) =
     previous?.dispose();
   };
   const join = async () => {
-    const batch = replica?.capture();
-    const joined = await input.client.open({
-      projectId: input.projectId,
-      target: input.target,
-      sourceState: replica?.receivedState(),
-      pendingUpdate: batch?.update,
-    });
+    const { joined, count } = await openRoom(input, replica, generation);
     if (!replica) {
       if (joined.sourceSeedId !== joined.seedId) {
         void retire(joined);
@@ -130,7 +143,7 @@ export const createNativeDocumentSession = (input: NativeDocumentSessionInput) =
       install(joined);
       return;
     }
-    replica.acknowledge(batch!.count, joined);
+    replica.acknowledge(count, joined);
     room = joined;
     publish({ error: undefined });
     startWatch(room);

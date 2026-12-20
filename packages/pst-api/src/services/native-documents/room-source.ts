@@ -14,6 +14,7 @@ export type NativeRoomOpenInput = NativeTextTarget & {
   projectId: string;
   signal?: AbortSignal;
   sourceState?: Uint8Array;
+  recordResume?: string;
   generation?: string;
   pendingUpdate?: Uint8Array;
   expectedSource?: { owner: StorageOwner; documentKey: string; generation?: string };

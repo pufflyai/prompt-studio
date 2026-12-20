@@ -1,4 +1,4 @@
-import type { NativeTextTarget } from "pst-api-contracts";
+import type { NativeDocumentSnapshot, NativeTextTarget } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
@@ -25,6 +25,12 @@ export interface RoomRequest {
   roomId: string;
   documentKey?: string;
 }
+
+type Snapshot = Omit<NativeDocumentSnapshot, "state" | "sourceState" | "revision"> & {
+  state: Uint8Array;
+  sourceState?: Uint8Array;
+  revision: number;
+};
 
 export const createNativeRoomSnapshot = (
   storage: LegacyStorage,
@@ -58,7 +64,7 @@ export const createNativeRoomSnapshot = (
           if (source.revision === room.integratedRevision) room.integratedRevision = received.revision;
         }
         if (room.editable && !room.recordField) void files.request(room).catch(() => {});
-        return {
+        const result: Snapshot = {
           state,
           revision,
           generation,
@@ -66,6 +72,7 @@ export const createNativeRoomSnapshot = (
           sourceSeedId,
           ...(sourceSeedId !== seedId && { sourceState: Y.encodeStateAsUpdate(source.document) }),
         };
+        return result;
       } finally {
         source.document.destroy();
       }

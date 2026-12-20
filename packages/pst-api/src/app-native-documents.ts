@@ -7,6 +7,7 @@ import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/nativ
 import { resolveNativeTextAccess } from "./services/native-documents/source-access";
 import { initializeNativeSource } from "./services/native-documents/source-binding";
 import type { createProjectWork } from "./services/project-work";
+import { createRecordsNativeDocuments } from "./services/records-native/documents";
 import { createTextEditingService } from "./services/text-editing/service";
 
 const nativePresenceIdentity = async (account: ReturnType<typeof createAppAccount>["accountService"]) => {
@@ -18,26 +19,32 @@ export const createAppNativeDocuments = (
   deviceId: string,
   account: ReturnType<typeof createAppAccount>["accountService"],
   getDeps: () => RouteDeps,
-  storage: LegacyStorage,
+  storage: LegacyStorage | Pick<Parameters<typeof createRecordsNativeDocuments>[0], "fields" | "records">,
   catalog: RouteDeps["extensionRuntimeCatalog"],
   projectWork: ReturnType<typeof createProjectWork>,
 ) => {
-  const nativeDocuments = createNativeDocumentService({
+  const shared = {
     deviceId,
     projectWork,
     presenceIdentity: () => nativePresenceIdentity(account),
     catalog,
-    storage,
-    load: (input) => loadNativeMarkdownFile(getDeps(), input),
-    access: (input) => resolveNativeTextAccess(getDeps(), input),
-    initialize: (loaded) => initializeNativeSource(getDeps(), loaded),
-    save: (input) => saveNativeMarkdownFile(getDeps(), input),
-  });
+    access: (input: Parameters<typeof resolveNativeTextAccess>[1]) => resolveNativeTextAccess(getDeps(), input),
+  };
+  const nativeDocuments =
+    "fields" in storage
+      ? createRecordsNativeDocuments({ ...shared, ...storage })
+      : createNativeDocumentService({
+          ...shared,
+          storage,
+          load: (input) => loadNativeMarkdownFile(getDeps(), input),
+          initialize: (loaded) => initializeNativeSource(getDeps(), loaded),
+          save: (input) => saveNativeMarkdownFile(getDeps(), input),
+        });
   return {
     nativeDocuments,
     textEditing: createTextEditingService({
       documents: nativeDocuments,
-      access: (input) => resolveNativeTextAccess(getDeps(), input),
+      access: shared.access,
       catalog,
     }),
   };
