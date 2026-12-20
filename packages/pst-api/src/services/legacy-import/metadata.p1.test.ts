@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, createExtensionStorageDBService } from "pstdio-db";
+import { createDb, createExtensionStorageDBService, createProjectInfoDBService } from "pstdio-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 import { stageSqliteRecords } from "./preferences";
@@ -18,6 +18,14 @@ test("the first load after a restart skips completed extension migrations and ha
           VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now());
         INSERT INTO project_extensions(project_id,extension_ref,enabled,created_at,updated_at) VALUES ('p','ref',true,now(),now());
       `);
+      const info = createProjectInfoDBService(db.db);
+      await info.write("p", {
+        name: "First name",
+        composition: '{"panels":["notes"]}',
+        dataOwners: ["missing.notes"],
+        dataOwnerInventoryComplete: true,
+      });
+      await info.write("p", { name: "Shared name", gitRemote: "https://example.test/project.git" });
       const storage = createExtensionStorageDBService(db.db);
       const scope = { extension_instance_id: 'project-extension:["p","ref"]', scope_type: "project", scope_id: "p" };
       await storage.migrate(scope, 2, async () => {});
@@ -31,13 +39,22 @@ test("the first load after a restart skips completed extension migrations and ha
     await stageSqliteRecords(input);
     const staged = join(home, "upgrade/staged");
     const connection = openSqliteDatabase({ home: staged, experimental: true });
+    const local = createSqliteCoreServices(connection.db);
     const manager = createAppRecordsServices({
       home: staged,
       storageRoot: join(staged, "storage"),
-      local: createSqliteCoreServices(connection.db),
+      local,
       deviceId: "device",
     });
     try {
+      expect(await manager.core.projectInfo.read("p")).toEqual({
+        name: "Shared name",
+        composition: '{"panels":["notes"]}',
+        gitRemote: "https://example.test/project.git",
+      });
+      const project = await manager.records.forOwner({ projectId: "p", ownerId: "core" }).get("project");
+      expect(project?.value).toMatchObject({ dataOwners: ["missing.notes"], dataOwnerInventoryComplete: true });
+      expect(local.projects.get("p")?.name).toBe("Project");
       const storage = manager.records.forOwner({ projectId: "p", ownerId: "example.notes" });
       const previous: number[] = [];
       for (const version of [2, 4, 5, 5])

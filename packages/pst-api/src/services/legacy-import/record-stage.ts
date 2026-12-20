@@ -10,8 +10,8 @@ import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
+import { metadataRecords, stageMetadata } from "./metadata";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
-import { migrationRecords, stageVersions } from "./versions";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
@@ -72,14 +72,16 @@ export const recordPlan = async (target: Target, source: LegacyRecordSource, inp
   if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
     throw new Error("Colliding legacy record owner");
   for (const owner of owners) {
+    if (owner.extensionId === "pstdio" && !owner.live && !owner.tombstones && !owner.pending && !owner.assetTransfers)
+      continue;
     if (["pstdio", "core", "pstdio.personal-history", "pstdio.automation-runs"].includes(owner.extensionId))
       throw new Error("Legacy owner requires dedicated core conversion");
   }
   const relay = await cursors(input, projectId, owners);
-  const versions = await migrationRecords(source, projectId);
+  const metadata = await metadataRecords(source, projectId);
   const storageRoot = input.storageRoot ?? join(input.home, "storage");
-  const signature = requestHash([4, storageRoot, input.deviceId, owners, relay ?? null, versions]);
-  return { source, projectId, storageRoot, device: input.deviceId, owners, relay, signature, versions };
+  const signature = requestHash([5, storageRoot, input.deviceId, owners, relay ?? null, metadata]);
+  return { source, projectId, storageRoot, device: input.deviceId, owners, relay, signature, metadata };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 
@@ -140,7 +142,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const saves = await operations(plan, owners);
   const queue = pendingIndex(saves);
   const prefix = verifyRelayCursor(store, plan);
-  stageVersions(store, plan.versions);
+  stageMetadata(store, plan.metadata);
   await stageTransfers(store, plan);
   const verifyAssets = legacyAssetVerifier(plan.storageRoot, projectId);
   let live = 0;

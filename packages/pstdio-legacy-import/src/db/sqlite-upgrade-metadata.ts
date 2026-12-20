@@ -1,4 +1,6 @@
 import type { Transaction } from "@electric-sql/pglite";
+import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pstdio-sync/records";
 import { loadFileDocument } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import type { documents } from "./schemas/documents";
@@ -44,4 +46,35 @@ export const legacyVersions = async (tx: Transaction, files: Files, projectId: s
     if (version) versions.push({ ownerId: row.owner_id, version });
   }
   return versions;
+};
+
+export const legacyProjectInfo = async (tx: Transaction, files: Files, projectId: string) => {
+  const {
+    rows: [row],
+  } = await tx.query<typeof documents.$inferSelect>(
+    `
+    SELECT d.* FROM documents d JOIN owners o ON o.id=d.owner_id
+    WHERE o.project_id=$1 AND o.extension_id=$2 AND d.key=$3`,
+    [projectId, coreOwnerId, projectInfoDocumentId],
+  );
+  if (!row) return;
+  if (row.kind !== "shared") throw new Error("Unexpected project information document");
+  const { document } = await loadFileDocument(files, projectId, row);
+  try {
+    if (document.store.pendingStructs || document.store.pendingDs)
+      throw new Error("Incomplete project information history");
+    const info = readProjectInfo(document);
+    const value: JsonObject = {};
+    for (const key of ["name", "gitRemote", "composition"] as const) {
+      const field = info[key];
+      if (field === undefined) continue;
+      if (typeof field !== "string") throw new Error("Invalid shared project information");
+      value[key] = field;
+    }
+    if (info.dataOwners) value.dataOwners = info.dataOwners;
+    if (info.dataOwnerInventoryComplete) value.dataOwnerInventoryComplete = true;
+    return value;
+  } finally {
+    document.destroy();
+  }
 };
