@@ -1,8 +1,17 @@
+import { relative } from "node:path";
 import { checkLocalFile, openLocalFile } from "pst-storage";
 import type { createSqliteAppLocalServices } from "../sqlite-app-local-services";
 import type { createExtensionFileService, ExtensionFileServiceDeps } from "./extension-file-service";
 import type { createFileService } from "./file-service";
 import { createBlobOwnerResolver } from "./shared-files/blob-owner";
+
+export interface NativeExtensionFile {
+  root: string;
+  path: string;
+  hash: string;
+  content: string;
+  write: (data: Buffer) => Promise<void>;
+}
 
 type Files = ReturnType<typeof createExtensionFileService>;
 type Owned = Parameters<Files["getOwnedFile"]>[0];
@@ -49,7 +58,36 @@ export const createSqliteExtensionFileService = (
     await checkLocalFile(root, current.row);
     return current;
   };
+  // Hold the same file lock as update and remove through comparison, projection
+  // and checkpoint. The editor cannot supply a path or change the file name.
+  const withNativeFile = <T>(input: Owned, action: (file: NativeExtensionFile) => Promise<T>) =>
+    guard(input.file_id, async () => {
+      const current = await lookup(input);
+      if (!current || current.owner.extensionId !== input.extension_instance_id)
+        throw new Error("Extension file is unavailable");
+      const file = metadata(current.owner.extensionId, current.row);
+      const bytes = await new Response(await openLocalFile(root, current.row)).arrayBuffer();
+      return action({
+        root,
+        path: relative(root, current.row.storage_path),
+        hash: file.hash,
+        content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
+        async write(data) {
+          const ready = await authorize(input);
+          if (!ready || ready.row.hash !== file.hash || ready.instanceId !== current.instanceId)
+            throw new Error("Extension file changed");
+          if (
+            !(await files.update(file.id, {
+              data,
+              extension: { file_name: file.file_name, mime_type: file.mime_type },
+            }))
+          )
+            throw new Error("Extension file is unavailable");
+        },
+      });
+    });
   return {
+    withNativeFile,
     getOwnedFile,
     async list(input: Parameters<Files["list"]>[0]) {
       const resolved = await resolve(input);
