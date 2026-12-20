@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { createTextReplica } from "pst-sync/text";
 import { createSqliteRecordsFixture } from "../../test-utils/sqlite-records.fixture";
 import { nativeFrame } from "./engine.fixture";
 import { createNativeFieldSessions } from "./field-sessions";
 import { issuerFixture } from "./issuer.fixture";
+import { openRecordEditor } from "./record-editor";
 
 const setup = async () => {
   const manager = createSqliteRecordsFixture();
@@ -104,6 +106,36 @@ test("missing and foreign fields cannot create replacement issuers, and revocati
       }),
     ).rejects.toThrow();
     expect(f.platform.entries.size).toBe(0);
+  } finally {
+    await f.close();
+  }
+});
+
+test("the browser retries the same admitted bytes across a restart and keeps typing after the reply", async () => {
+  const f = await setup();
+  try {
+    const first = await openRecordEditor(f.fields, f.request);
+    const joined = await first.snapshot();
+    const replica = createTextReplica(joined);
+    replica.text.insert(3, "!");
+    const batch = replica.capture();
+    await first.submit(batch.update!);
+    replica.text.insert(4, "?");
+    first.release();
+    await f.restart();
+    const resume = replica.resume()!;
+    await expect(openRecordEditor(f.fields, { ...f.request, resume: resume.slice(2) })).rejects.toThrow();
+    const second = await openRecordEditor(f.fields, { ...f.request, resume });
+    const retry = replica.capture();
+    const receipt = await second.submit(retry.update!);
+    replica.acknowledge(retry.count, receipt);
+    expect(replica.pending()).toBe(true);
+    const next = replica.capture();
+    replica.acknowledge(next.count, await second.submit(next.update!));
+    expect((await f.manager.records.forOwner(f.owner).get("one"))?.value.body).toBe("abc!?");
+    expect(replica.pending()).toBe(false);
+    replica.dispose();
+    second.release();
   } finally {
     await f.close();
   }

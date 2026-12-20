@@ -26,6 +26,7 @@ export interface TextEditingError {
   cancelledBarrierId?: string;
 }
 export interface TextWireSnapshot {
+  recordEditor?: { writerId: number; resume: string };
   state: string;
   seedId: string;
   sourceSeedId: string;
@@ -52,6 +53,7 @@ export type TextEditingRequest =
       operation: "open";
       memberId: string;
       input: TextOpenInput;
+      recordResume?: string;
       sourceState?: string;
       pendingUpdate?: string;
       sourceIdentity?: string;

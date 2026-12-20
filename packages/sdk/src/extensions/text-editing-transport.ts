@@ -84,6 +84,7 @@ export const createTextEditingPump = (input: TextPumpInput) => {
       memberId: input.memberId,
       input: input.source,
       sourceIdentity: input.sourceIdentity,
+      recordResume: input.replica().resume(),
       generation: input.generation,
       ...recovery,
     });

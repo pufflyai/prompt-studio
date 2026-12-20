@@ -93,3 +93,45 @@ test("an old-root acknowledgement advances the source baseline needed by a later
   host.destroy();
   canonical.destroy();
 });
+
+test("Records keeps the admitted writer and exact in-flight frame until the matching acknowledgement", () => {
+  const host = new Y.Doc({ gc: false });
+  host.getText("t").insert(0, "body");
+  const recordEditor = { writerId: 2 ** 46 + 17, resume: "first" };
+  const joined = { ...snapshot(host), recordEditor };
+  const replica = createTextReplica(joined);
+  try {
+    expect(replica.text.toString()).toBe("body");
+    replica.text.insert(4, "A");
+    const batch = replica.capture();
+    expect(Y.decodeUpdate(batch.update!).structs[0]?.id.client).toBe(recordEditor.writerId);
+    Y.applyUpdate(host, batch.update!);
+    replica.text.insert(5, "B");
+    const receipt = { ...snapshot(host), recordEditor: { ...recordEditor, resume: "next" } };
+    replica.receive(receipt);
+    expect(replica.resume()).toBe("first");
+    expect(replica.capture()).toEqual(batch);
+    expect(() => replica.acknowledge(batch.count, snapshot(host))).toThrow();
+    expect(() => replica.receive({ ...joined, recordEditor: { ...recordEditor, writerId: 2 ** 40 } })).toThrow();
+    expect(replica.capture()).toEqual(batch);
+    replica.acknowledge(batch.count, receipt);
+    expect(replica.resume()).toBe("next");
+    expect(replica.capture().count).toBe(1);
+    Y.applyUpdate(host, replica.capture().update!);
+    expect(host.getText("t").toString()).toBe("bodyAB");
+  } finally {
+    replica.dispose();
+    host.destroy();
+  }
+});
+
+test("Records refuses a legacy graph or a writer outside its reserved range", () => {
+  const host = new Y.Doc();
+  const recordEditor = { writerId: 23, resume: "first" };
+  expect(() => createTextReplica({ ...snapshot(host), recordEditor })).toThrow();
+  host.getText("content").insert(0, "legacy");
+  expect(() =>
+    createTextReplica({ ...snapshot(host), recordEditor: { ...recordEditor, writerId: 2 ** 44 } }),
+  ).toThrow();
+  host.destroy();
+});

@@ -11,6 +11,7 @@ import {
 import type { createAppRecordsServices } from "../records/service";
 import type { RecordsOwner } from "../records/types";
 import type { NativeIssuerBackendInput } from "./backend";
+import { editorProof, readEditorProof } from "./editor-proof";
 import { NativeIssuerSecrets } from "./issuer-secrets";
 import type { NativeSignerLease } from "./types";
 
@@ -21,6 +22,7 @@ interface Request {
   path: string;
   admission: NativeSourceAdmission;
   context?: NativeContext;
+  resume?: string;
 }
 
 const start = async (
@@ -62,6 +64,7 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
     field: NativeFieldBinding,
     admission: NativeSourceAdmission,
     context?: NativeContext,
+    resume?: string,
   ) => {
     if (context && nativeBindingKey(context.binding) !== nativeBindingKey(field))
       throw new Error("Cannot resume a different native field");
@@ -70,17 +73,18 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
     const issuers = secrets;
     const { homeId } = await issuers.status();
     const { replicaId, issuer } = engine.issuerFor(field, homeId, admission);
-    if (context && !issuer) throw new Error("Native history no longer has a local issuer");
+    if ((context || resume !== undefined) && !issuer) throw new Error("Native history no longer has a local issuer");
     const scope = { field, replicaId };
     const signer = issuer
       ? await issuers.prepareExisting(scope, issuer, admission.signal)
       : await issuers.prepareAbsent(scope, admission.signal);
     try {
-      const initial = await start(engine, field, signer, admission, context);
+      const proof = resume === undefined ? undefined : readEditorProof(signer, field, resume);
+      const initial = await start(engine, field, signer, admission, proof?.context ?? context);
       if (!issuer) await issuers.markPublished(signer);
       admission.signal.throwIfAborted();
       admission.assertCurrent();
-      return { initial, engine, signer };
+      return { initial, engine, signer, next: proof?.next ?? 1 };
     } catch (error) {
       signer.release();
       throw error;
@@ -88,7 +92,7 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
   };
   return {
     async open(request: Request) {
-      const { id, path } = request;
+      const { id, path, resume } = request;
       const context = request.context && structuredClone(request.context);
       const grant = request.admission;
       const upstream = request.owner.signal ? AbortSignal.any([request.owner.signal, grant.signal]) : grant.signal;
@@ -111,10 +115,10 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
         const current = await manager.records.nativeField(owner, id, path);
         if (!current) throw new Error("Native field record is unavailable");
         const field = current.binding;
-        const { initial, engine, signer } = await manager.records.withProjectAdmission(
+        const { initial, engine, signer, next } = await manager.records.withProjectAdmission(
           projectId,
           `native-field:${field.lifetime}`,
-          () => prepare(owner, field, admission, context),
+          () => prepare(owner, field, admission, context, resume),
         );
         operation.ready(signer.release);
         const lineageId = initial.context.lineageId;
@@ -126,6 +130,8 @@ export const createNativeFieldSessions = ({ manager, ...backend }: NativeIssuerB
         };
         return {
           initial,
+          next,
+          proof: (sequence: number) => editorProof(signer, initial.context, sequence),
           async snapshot(value: NativeContext) {
             return track(admission, () => engine.snapshot(authorize(value)));
           },

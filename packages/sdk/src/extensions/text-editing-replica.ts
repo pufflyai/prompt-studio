@@ -39,7 +39,7 @@ const changesText = (document: Y.Doc, snapshot: TextReplicaSnapshot) => {
   try {
     Y.applyUpdate(probe, Y.encodeStateAsUpdate(document));
     let changed = false;
-    probe.getText("content").observe(() => {
+    probe.getText(snapshot.recordEditor ? "t" : "content").observe(() => {
       changed = true;
     });
     Y.applyUpdate(probe, snapshot.state);

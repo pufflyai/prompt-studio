@@ -37,6 +37,7 @@ export const textEditingRequestSchema = z.union([
     operation: z.literal("open"),
     memberId: z.uuid(),
     input: textOpenInputSchema,
+    recordResume: z.string().min(1).optional(),
     sourceState: z.base64().optional(),
     generation: z.string().min(1).optional(),
     pendingUpdate: z.base64().optional(),
