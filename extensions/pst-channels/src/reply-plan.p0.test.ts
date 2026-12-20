@@ -1671,15 +1671,7 @@ test.each(["repeat", "temporary failure"])("a file-only draft survives a transcr
   await drain(2);
   state.messages = planned;
   await drain(2);
-  const current = await readInbound(storage, inboundId(root));
-  const files = [{ name: "shot.png", data: "YQ==" }];
-  const text = JSON.stringify({ files });
-  await save(
-    storage,
-    current.record,
-    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
-    await stageDeliveryPayload(storage, text),
-  );
+  const files = await stageFiles(storage);
   const answer = mode === "repeat" ? opening : "The build is green again.";
   const uploads: unknown[] = [];
   const post = transport.post;
@@ -1697,5 +1689,43 @@ test.each(["repeat", "temporary failure"])("a file-only draft survives a transcr
   await drain(5);
   expect(posts).toEqual([opening, answer]);
   expect(uploads).toEqual([files]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+async function stageFiles(storage: CommandContext["storage"]) {
+  const current = await readInbound(storage, inboundId(root));
+  const files = [{ name: "shot.png", data: "YQ==" }];
+  const text = JSON.stringify({ files });
+  await save(
+    storage,
+    current.record,
+    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
+    await stageDeliveryPayload(storage, text),
+  );
+  return files;
+}
+
+test.each([
+  "post",
+  "multipart",
+  "stream",
+] as const)("an unchanged early answer still shares its attachments (%s)", async (mode) => {
+  const { storage, state, drain, finish, inbound, transport, posts } = await setup({
+    replyMode: mode === "post" ? undefined : mode,
+  });
+  await drain(2);
+  state.messages = spoken({ type: "text", text: "The answer is 42." }, { type: "step-finish" });
+  await drain(2);
+  const files = await stageFiles(storage);
+  const uploads: unknown[] = [];
+  const post = transport.post;
+  transport.post = async (request) => {
+    uploads.push(request.files);
+    return post(request);
+  };
+  finish("completed", state.messages);
+  await drain(4);
+  expect(uploads).toEqual([files]);
+  expect(posts).toEqual(["The answer is 42.", "The answer is 42."]);
   expect((await inbound())?.status).toBe("completed");
 });

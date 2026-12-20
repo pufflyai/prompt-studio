@@ -107,7 +107,7 @@ export const slackMessageId = /^\d{10,}\.\d{6}$/;
 const validReceipt = (delivery: Delivery, id: string) =>
   delivery.target.teamId.startsWith("@") ? /^[^\p{C}]{1,160}$/u.test(id) && !!id.trim() : slackMessageId.test(id);
 const validPostReceipt = (delivery: Delivery, id: string) =>
-  validReceipt(delivery, id) || (delivery.replyFiles && /^F[A-Z0-9]{2,40}$/.test(id));
+  validReceipt(delivery, id) || (delivery.replyFiles && delivery.target.threadTs && /^F[A-Z0-9]{2,40}$/.test(id));
 const deliveryWindowMs = 15 * 60 * 1000;
 const maxAttempts = 5;
 

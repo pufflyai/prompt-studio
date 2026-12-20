@@ -1024,6 +1024,7 @@ async function postFixture() {
 
 test.each([
   "throw",
+  "file-id",
   "rejected",
   "uncertain",
   "delivered",
@@ -1038,7 +1039,8 @@ test.each([
       post: async (request) => {
         writes.push(request.files);
         if (kind === "throw") throw new Error("private provider response");
-        if (kind === "delivered") return { kind, messageId: "F123" };
+        if (kind === "file-id") return { kind: "delivered", messageId: "F123" };
+        if (kind === "delivered") return { kind, messageId: supervisorReply.threadTs };
         return { kind };
       },
     },
@@ -1048,8 +1050,9 @@ test.each([
     const send = () => commands.post.run(task, { ...input, files: ["shot.png"], key: "screenshot" });
     if (kind === "delivered") {
       const result = await send();
-      expect(result).toMatchObject({ status: "delivered", receipt: "F123" });
+      expect(result).toMatchObject({ status: "delivered", receipt: supervisorReply.threadTs });
       expect(await send()).toEqual(result);
+      expect(await acceptInbound(storage, supervisorReply)).toBe("persisted");
       expect(await (await import("./store")).readDeliveryText(storage, result)).toBe(input.message);
       await expect(commands.post.run(task, { ...input, key: "screenshot" })).rejects.toThrow("different message");
     } else {
@@ -1103,7 +1106,7 @@ test("a rate-limited post retries the original bytes and mirrors only its origin
         writes.push({ text, files });
         bytes.fill(0);
         if (writes.length === 1) return { kind: "rateLimited", retryAfterMs: 1 };
-        return { kind: "delivered", messageId: "F456" };
+        return { kind: "delivered", messageId: supervisorReply.threadTs };
       },
     },
     controller.signal,
@@ -1111,7 +1114,7 @@ test("a rate-limited post retries the original bytes and mirrors only its origin
   try {
     const message = "[See](pstdio://extension-resource/report/123)";
     const result = await commands.post.run(task, { ...input, message, files: ["shot.png"] });
-    expect(result.receipt).toBe("F456");
+    expect(result.receipt).toBe(supervisorReply.threadTs);
     const expected = { text: message.replace("pstdio:", "pst:"), files: [{ name: "shot.png", data: snapshot }] };
     expect(writes).toEqual([expected, expected]);
     expect(mirrors).toHaveLength(1);

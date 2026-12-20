@@ -825,6 +825,10 @@ test("shares the answer and screenshot together, rechecking permission before co
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
   const info = () => {
+    if (mode === "limited_info") {
+      mode = "ok";
+      return new Response(null, { status: 429, headers: { "retry-after": "1" } });
+    }
     if (mode === "no_metadata") return Response.json({ ok: false, error: "missing_scope" });
     const attempts = calls.filter((path) => path === "/api/files.info").length;
     if (attempts === 1) return Response.json({ ok: false, error: "internal_error" });
@@ -896,6 +900,10 @@ test("shares the answer and screenshot together, rechecking permission before co
     expect(await rootPost()).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
     expect(shared?.get("thread_ts")).toBeNull();
     expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(2);
+    mode = "limited_info";
+    const started = performance.now();
+    expect(await rootPost()).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(990);
     mode = "no_metadata";
     expect(await rootPost()).toEqual({ kind: "uncertain" });
     mode = "lost";

@@ -86,8 +86,14 @@ export const uploadReply = async (
 // while Slack indexes the share. Never send the confirmed upload again.
 async function uploadReceipt(client: WebClient, channel: string, file: string, thread?: string): Promise<PostResult> {
   if (thread) return { kind: "delivered", messageId: file };
-  for (const delay of [0, 250, 1000]) {
+  let retryAfter = 0;
+  let budget = 3000;
+  for (const backoff of [0, 250, 1000]) {
+    const delay = Math.max(backoff, retryAfter);
+    if (delay > budget) break;
+    budget -= delay;
     if (delay) await sleep(delay);
+    retryAfter = 0;
     try {
       const info = await client.files.info({ file });
       if (info.file?.id !== file) continue;
@@ -95,7 +101,9 @@ async function uploadReceipt(client: WebClient, channel: string, file: string, t
       const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
       if (ts && slackMessageId.test(ts)) return { kind: "delivered", messageId: ts };
     } catch (error) {
-      if (fileFailure(error).kind !== "retry") break;
+      const result = fileFailure(error);
+      if (result.kind === "rateLimited") retryAfter = result.retryAfterMs;
+      else if (result.kind !== "retry") break;
     }
   }
   // Manual confirmation supplies the root timestamp if Slack never returned it.
