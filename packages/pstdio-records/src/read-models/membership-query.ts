@@ -12,7 +12,7 @@ import { modelHash } from "./values";
 const driver = (where?: ModelPredicate): Extract<ModelPredicate, { field: string }> | undefined => {
   if (!where) return;
   if ("all" in where) return where.all.map(driver).find(Boolean);
-  return "field" in where && where.op === "overlaps" ? where : undefined;
+  return "field" in where && (where.op === "overlaps" || where.op === "containsAll") ? where : undefined;
 };
 const without = (where: ModelPredicate | undefined, target: ModelPredicate): ModelPredicate | undefined => {
   if (where === target) return;
@@ -46,8 +46,20 @@ export const modelMemberQuerySpecs = (
     input && typeof input === "object" && !Array.isArray(input) && "parameter" in input
       ? args[String(input.parameter)]
       : input;
-  if (!Array.isArray(refs) || refs.length !== 1 || typeof refs[0] !== "string")
-    throw new ReadModelError("model_input_invalid", "A posting range needs one declared string member");
+  if (
+    !Array.isArray(refs) ||
+    !refs.length ||
+    refs.some((ref) => typeof ref !== "string") ||
+    (member.op === "overlaps" && refs.length !== 1)
+  )
+    throw new ReadModelError("model_input_invalid", "A posting range needs declared string members");
+  const [first, ...rest] = [...new Set(refs.map(modelHash))];
+  // The range supplies order. Check other tokens at the very same item and publication attempt.
+  const intersection = rest.length
+    ? ` AND (SELECT count(*) FROM ${modelMemberTable(model.id)} required
+  WHERE required.field=m.field AND required.token IN (${rest.map(() => "?").join(",")})
+    AND required.item=m.item AND required.attempt=m.attempt)=?`
+    : "";
   const where = modelWhereSql(model, without(plan.where, member), args, {
     parameters: plan.parameters,
     resolveSelection,
@@ -62,8 +74,16 @@ export const modelMemberQuerySpecs = (
   const root = `SELECT ${selected} FROM ${modelMemberTable(model.id)} m
     JOIN rm_member_heads h ON h.model=? AND h.item=m.item AND h.attempt=m.attempt
     JOIN ${rows} ON ${rows}.item=m.item
-    WHERE m.field=? AND m.token=? AND (${memberColumns(where.sql, "m")})`;
-  const bindings = [...columnBindings, model.id, member.field, modelHash(refs[0]), ...where.bindings];
+    WHERE m.field=? AND m.token=? AND (${memberColumns(where.sql, "m")})${intersection}`;
+  const bindings = [
+    ...columnBindings,
+    model.id,
+    member.field,
+    first,
+    ...where.bindings,
+    ...rest,
+    ...(rest.length ? [rest.length] : []),
+  ];
   const suffix = (start: number) =>
     keys
       .slice(start)

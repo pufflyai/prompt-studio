@@ -2,6 +2,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
+import { modelOverlapFields } from "./membership-layout";
 import { modelMemberQuerySpecs } from "./membership-query";
 import { modelWhereSql } from "./predicate";
 import { type ModelRangePartition, mergeModelRanges, modelMembershipRanges } from "./relation-ranges";
@@ -252,7 +253,7 @@ export class ModelQuery {
   }
 
   count(model: CompiledModel, plan: ModelPlan, args: JsonObject) {
-    if (modelMembershipRanges(plan.where, args)) {
+    if (modelOverlapFields(plan.where).length || modelMembershipRanges(plan.where, args)) {
       let total = 0;
       let after: SQLQueryBindings[] | undefined;
       for (;;) {

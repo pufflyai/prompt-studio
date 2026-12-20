@@ -30,7 +30,7 @@ export type ModelPredicate =
   | { relation: string; where?: ModelPredicate; selectionParameter?: string }
   | {
       field: string;
-      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn" | "overlaps";
+      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn" | "overlaps" | "containsAll";
       value: ModelInput;
     }
   | { field: string; op: "missing" | "empty" | "notEmpty" };
