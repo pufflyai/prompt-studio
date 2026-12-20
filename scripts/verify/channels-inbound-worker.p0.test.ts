@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { gatewayWritePermissions } from "channel-slack/src/gateway-permissions";
 import { gatewayStream } from "channel-slack/src/gateway-protocol";
 import { gatewayReactions, receiveReactions } from "channel-slack/src/gateway-reactions";
 import { gatewayStatus, receiveStatus } from "channel-slack/src/gateway-status";
-import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "channel-slack/src/gateway-transport";
+import { gatewayRequests, serveGatewayPost } from "channel-slack/src/gateway-transport";
 import type { SlackMessage } from "channel-slack/src/slack-ingress";
 import { openSlackOutbound } from "channel-slack/src/slack-outbound";
 import { channelCommands } from "channels/src/commands";
@@ -1811,6 +1812,7 @@ test("the Slack provider and router check both workers and revoke an in-flight r
       workspaceId: running.workspaceId,
     },
     workerId: "socket",
+    reactionTransport: transport,
     transport,
     renew: () => {},
     stop: () => {},
