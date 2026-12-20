@@ -72,6 +72,12 @@ Later `allocate` calls continue after the batch. Use it when an extension create
 resources at once, such as an import, and save the resources themselves in
 `storage.records.commit` groups. It shares API 0.5.0.
 
+In the SQLite pilot, API 0.7 uses `resources.allocateMany({ kind, operationId, records })`.
+One save creates up to 1,000 initial records together with their numbers. Supply IDs
+in advance for tickets that refer to one another. Keep mutually dependent tickets
+in the same save. Retry an uncertain result with the same operation ID and identical
+input to recover the original numbers in request order.
+
 Treat IDs as exact, case-sensitive strings and retain owner fields in references.
 An ID prefix is a readable label, not a globally registered resource type. Existing
 UUIDs are not rewritten, and existing core extension callers keep UUID output until

@@ -116,8 +116,8 @@ export const createNumberAllocator = (deps: NumberAllocatorInput) => {
       extensionId: canonicalExtensionId(request.extensionId),
       records: structuredClone(request.records),
     };
-    if (!Array.isArray(input.records) || input.records.length < 1 || input.records.length > 100)
-      throw new Error("Allocate1 to100 resource records");
+    if (!Array.isArray(input.records) || input.records.length < 1 || input.records.length > 1000)
+      throw new Error("Allocate 1 to 1000 resource records");
     kindName(input.extensionId, input.kind);
     const fingerprint = requestHash([input.kind, input.records]);
     const id = operationId(deps.deviceId, input.extensionId, input.operationId);

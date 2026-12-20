@@ -177,3 +177,33 @@ test("a conflicting offline prefix claim refuses the whole group while later rel
     await Promise.all([a.close(), b.close()]);
   }
 });
+
+test("an atomic import can allocate and replay a full linked group with a large document", async () => {
+  const f = await numbersFixture("a");
+  try {
+    const body = "文".repeat(450000);
+    const records = Array.from({ length: 1000 }, (_, i) => ({
+      id: `ticket-${1000 - i}`,
+      record: { kind: "task", value: { title: String(i), body: i === 0 ? body : "" } },
+    }));
+    const input = {
+      projectId: "p",
+      extensionId: "example.tasks",
+      kind: "ticket",
+      prefix: "TK",
+      operationId: "full",
+      records,
+    };
+    const service = f.services.core.resourceNumbers;
+    await expect(service.allocateMany({ ...input, records: [...records, records[0]!] })).rejects.toThrow("1000");
+    const ids = await service.allocateMany(input);
+    expect(ids).toHaveLength(1000);
+    expect(ids[0]).toMatchObject({ id: "ticket-1000", shorthand: "TK-1" });
+    expect(ids.at(-1)).toMatchObject({ id: "ticket-1", shorthand: "TK-1000" });
+    expect((await f.services.records.forOwner(f.owner).get(ids[0]!.id))?.value.body).toBe(body);
+    expect(await service.allocateMany(input)).toEqual(ids);
+    expect((await service.allocate(request("next"))).shorthand).toBe("TK-1001");
+  } finally {
+    await f.close();
+  }
+});

@@ -113,7 +113,7 @@ export interface ResourceAllocateInput extends ResourceRecordInput {
 export interface ResourceAllocateManyInput {
   kind: string;
   operationId: string;
-  /** One to 100 initial records, authored with their numbers in one atomic save. */
+  /** One to 1000 initial records, authored with their numbers in one atomic save. */
   records: ResourceRecordInput[];
 }
 
