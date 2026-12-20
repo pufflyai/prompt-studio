@@ -439,6 +439,11 @@ Use `projectRecordId(records.projectId, key)` for project keys and
 still have a collection address. A collection moved to a key prefix before the
 upgrade uses the project key at its destination.
 
+Before removing a record’s files, check `await records.deletion(id)`. A result of
+`"deleted"` confirms the permanent deletion. Wait for confirmation when the
+result is `"pending"`. A live or unknown ID returns `undefined`. A missing
+result from `records.get(id)` alone cannot distinguish these cases.
+
 ## Records tests (0.7, unreleased)
 
 Bun tests can use the production Records engine without a running host. Import the

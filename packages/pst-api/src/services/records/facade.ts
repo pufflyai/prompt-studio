@@ -198,6 +198,10 @@ export const createOwnerRecords = (input: {
       const space = await ready();
       return view(space, space.store.get(recordId(ownerId, id)));
     },
+    async deletion(id) {
+      const space = await ready();
+      return space.store.deletion(recordId(ownerId, id));
+    },
     async getMany(ids) {
       if (!Array.isArray(ids) || ids.length > 100) throw new Error("getMany accepts at most100 IDs");
       const space = await ready();

@@ -124,6 +124,10 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
       await ready();
       return view(store.get(qualified(id)));
     },
+    async deletion(id) {
+      await ready();
+      return store.deletion(qualified(id));
+    },
     async getMany(ids) {
       await ready();
       if (!Array.isArray(ids) || ids.length > 100) throw new Error("getMany accepts at most 100 IDs");

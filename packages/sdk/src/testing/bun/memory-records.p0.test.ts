@@ -196,3 +196,23 @@ test("resource file groups survive replacement without including other owners' f
     await f.close();
   }
 });
+
+test("deletion distinguishes an ordered tombstone from a missing or live record", async () => {
+  const f = createMemoryRecords({ kinds: { task: {} } });
+  try {
+    const { records } = f;
+
+    expect(await records.deletion("ticket")).toBeUndefined();
+    await records.commit({
+      operationId: "add",
+      edits: [{ kind: "task", id: "ticket", replace: { title: "Example" } }],
+    });
+    expect(await records.deletion("ticket")).toBeUndefined();
+    await records.commit({ operationId: "remove", edits: [{ kind: "task", id: "ticket", delete: true }] });
+    expect(await records.get("ticket")).toBeUndefined();
+    expect(await records.deletion("ticket")).toBe("deleted");
+    expect(await records.deletion("unknown")).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});

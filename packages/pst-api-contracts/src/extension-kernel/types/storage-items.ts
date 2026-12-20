@@ -154,6 +154,8 @@ export interface Records {
   };
   positions: { between(before: string | null, after: string | null): string };
   get(id: string): Promise<RecordView | undefined>;
+  /** Only deleted is final. Live or unknown IDs have no deletion state. */
+  deletion(id: string): Promise<"pending" | "deleted" | undefined>;
   /** At most 100 identities, preserving input order; tombstones read as missing. */
   getMany(ids: string[]): Promise<(RecordView | undefined)[]>;
   query(query: RecordWindowQuery): Promise<RecordWindow>;
