@@ -19,10 +19,10 @@ export const globalCss = {
   "@keyframes panel-drop-preview": { from: { flexBasis: "0px", opacity: 0 } },
   // Sidenav levels: a deeper level arrives from the end edge, the outer one returns from the start edge.
   "@keyframes sidenav-level-enter": {
-    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * 32px))" },
+    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * {spacing.xl}))" },
   },
   "@keyframes sidenav-level-leave": {
-    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * -32px))" },
+    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * -1 * {spacing.xl}))" },
   },
   // Selection colors inherit through the highlight tree. Restate them at nested theme boundaries.
   ":root::selection, [data-theme]::selection, .light::selection, .dark::selection": {
