@@ -49,8 +49,8 @@ export const createNumberReader = (open: OpenNumberSpace) => {
     if (!value || value.removed) return undefined;
     // Released allocations could exist independently of a backing record.
     if (value.legacyRecordId === null) return value;
-    const item = handle.store.get(recordId(value.extensionId, numberRecordId(value)));
-    return item && !item.vdeleted && item.kind === `${value.extensionId}/${value.recordKind}` ? value : undefined;
+    const item = handle.store.referenceItem(recordId(value.extensionId, numberRecordId(value)));
+    return item?.kind === `${value.extensionId}/${value.recordKind}` ? value : undefined;
   };
   const identity = async (input: NumberResource) => {
     const handle = await ready(input);
@@ -60,7 +60,7 @@ export const createNumberReader = (open: OpenNumberSpace) => {
   return {
     identity,
     async identityMany(input: Omit<NumberResource, "id"> & { ids: string[] }) {
-      if (!Array.isArray(input.ids) || input.ids.length > 100) throw new Error("Read at most100 identities");
+      if (!Array.isArray(input.ids) || input.ids.length > 100) throw new Error("Read at most 100 identities");
       const handle = await ready(input);
       return input.ids.map((id) => {
         const value = live(handle, stored(handle, { ...input, id }));
