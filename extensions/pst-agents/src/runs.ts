@@ -55,6 +55,7 @@ import {
   replyTarget,
   replyThread,
   retryReply,
+  UnresolvedRun,
 } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
@@ -144,7 +145,7 @@ async function saveReceipt(
   return updated;
 }
 
-export { AgentBusy } from "./run-thread";
+export { AgentBusy, UnresolvedRun } from "./run-thread";
 
 // A person can start or continue a thread while Supervisor works in another one.
 // The new run links to the newest unfinished run it overlapped, so automated wakes
@@ -180,7 +181,8 @@ async function inspectRun(
   if (pending) await pending;
   const { run, receipt } = await refreshForAvailability(ctx, saved);
   if (manual && !receipt && run.status === "uncertain" && !run.requestId) {
-    if (run.triggerKind === "scheduled" && run.submissionStarted) throw new AgentBusy(unconfirmedScheduledAdmission);
+    if (run.triggerKind === "scheduled" && run.submissionStarted)
+      throw new UnresolvedRun(unconfirmedScheduledAdmission);
     checkPendingReply(run);
   }
   // A completed reply can still have an unfinished predecessor in another thread.
