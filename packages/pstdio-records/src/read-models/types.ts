@@ -10,7 +10,7 @@ export type ReadModelLookup = (lookup: ModelLookup) => Json | undefined;
 export interface ModelField {
   lookup?: ModelLookup;
   type: ModelValueType;
-  role?: "key";
+  role?: "key" | "projection";
   path?: readonly string[];
   derive?:
     | { kind: "string" }

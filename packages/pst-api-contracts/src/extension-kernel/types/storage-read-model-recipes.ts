@@ -59,8 +59,9 @@ export type RecordModelFieldType = "string" | "number" | "boolean" | "array" | "
 
 export interface RecordModelField {
   type: RecordModelFieldType;
-  /** Structured identity/order metadata only. Arbitrary string bodies use private value files. */
-  role?: "key";
+  /** Use key for structured identity or order metadata. Projection evaluates a local
+   * file-valued field for the selected rows. Predicates still build their own indexes. */
+  role?: "key" | "projection";
   path?: readonly string[];
   derive?:
     | { kind: "string" }

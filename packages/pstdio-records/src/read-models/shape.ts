@@ -100,7 +100,7 @@ const validateLookup = (node: Record<string, unknown>) => {
 };
 const field = (value: unknown, capture: CaptureInput) => {
   const node = keys(value, ["type", "role", "path", "derive", "lookup"]);
-  if (node.role !== undefined && node.role !== "key") invalid("Invalid model field role");
+  if (node.role !== undefined && node.role !== "key" && node.role !== "projection") invalid("Invalid model field role");
   if (node.path !== undefined && !Array.isArray(node.path)) invalid("Invalid model source path");
   validateLookup(node);
   if (node.derive === undefined) return;
