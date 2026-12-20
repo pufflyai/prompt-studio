@@ -1,4 +1,5 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { readAgentRequest } from "./agent-target";
 import type { Operation } from "./contracts";
 import {
   type DeliveryAuthorization,
@@ -8,7 +9,7 @@ import {
   type SlackFileResult,
   type SlackTarget,
 } from "./delivery";
-import type { Inbound } from "./inbound-store";
+import { type Inbound, readBinding } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
 import {
   accountOf,
@@ -22,6 +23,7 @@ import {
   worker,
 } from "./providers";
 import { type Connection, type Health, readConnection } from "./store";
+import { reactionRoutes } from "./task-reaction";
 
 const addressConversation = (target: SlackTarget) => conversationOf(target.channelId);
 type Permit = () => Promise<DeliveryAuthorization>;
@@ -168,7 +170,20 @@ export const providerTransport = (
     tail = tail
       .then(async () => {
         if (operation === "statusReady") await send(target, { operation });
-        else if (event) await send(target, { operation, event, posted });
+        else if (event) {
+          if (
+            operation === "startWorking" &&
+            inbound?.supervisor &&
+            features.includes("reactions") &&
+            providerOf(running.teamId) === slack
+          ) {
+            await send(
+              { ...target, threadTs: event.threadTs, botUserId: event.botUserId },
+              { operation: "reaction", action: "add", emoji: "eyes", messageTs: event.messageTs, working: event },
+            );
+          }
+          await send(target, { operation, event, posted });
+        }
       })
       .catch(() => ctx.logger.warn("Provider status unavailable."));
   };
@@ -197,7 +212,33 @@ export const providerTransport = (
         },
       }
     : {};
-  return { transport, callbacks };
+  const reactions = {
+    runId: running.runId ?? "",
+    async send(
+      event: Inbound,
+      reaction: Extract<Operation, { operation: "reaction" }>,
+      permit: () => Promise<boolean>,
+    ) {
+      const authorize = async () => {
+        if (ctx.signal.aborted || !(await permit())) return false;
+        const { value: binding } = await readBinding(ctx.storage, event.channelId);
+        if (!binding || binding.generation !== event.generation) return false;
+        const receipt = binding.agentTarget
+          ? await readAgentRequest(ctx, event, binding)
+          : await ctx.sessions.submissions.get({ key: `slack:${event.id}:${event.generation}` });
+        return (
+          receipt?.requestId === event.requestId &&
+          receipt?.sessionId === event.sessionId &&
+          receipt?.projectId === ctx.projectId &&
+          receipt?.deviceId === running.deviceId &&
+          (receipt?.status === "running" || receipt?.status === "awaiting-input") &&
+          (await permit())
+        );
+      };
+      return postResult(await send({ ...event, generation: running.generation }, reaction, authorize));
+    },
+  };
+  return { transport, callbacks, reactions };
 };
 
 export const runProvider = async (
@@ -239,7 +280,7 @@ export const runProvider = async (
     const verified = await report("verified", workerId, revision);
     if (!verified) return;
     running = verified;
-    const { transport, callbacks } = providerTransport(ctx, running, api);
+    const { transport, callbacks, reactions } = providerTransport(ctx, running, api);
     const heartbeatMs = 15_000;
     let nextHeartbeat = 0;
     let stopped = false;
@@ -275,8 +316,11 @@ export const runProvider = async (
       });
     }, heartbeatMs);
     try {
+      if (providerOf(running.teamId) === slack && api.info.features.includes("reactions"))
+        reactionRoutes.set(ctx.projectId, reactions);
       await outboundWorker({ ...ctx, ...callbacks }, running, transport, ctx.signal, active);
     } finally {
+      if (reactionRoutes.get(ctx.projectId) === reactions) reactionRoutes.delete(ctx.projectId);
       clearInterval(heartbeat);
       stopped = true;
     }

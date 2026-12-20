@@ -22,6 +22,7 @@ const receive = commandRef<{ request: unknown }, { disposition: string; remove?:
 export type Live = {
   connection: Connection;
   workerId: string;
+  reactionTransport: ReturnType<typeof gatewayRequests>;
   transport: ReturnType<typeof gatewayRequests>;
   working: ReturnType<typeof gatewayStatus>;
   reactions: ReturnType<typeof gatewayReactions>;
@@ -66,17 +67,29 @@ export const runGateway = async (ctx: CommandContext, running: Connection, rootP
   const requestStop = () => {
     controller.abort();
     transport.close();
+    reactionTransport.close();
     void child.kill().catch(() => undefined);
   };
   const working = gatewayStatus(address, (frame) => child.write(frame), controller.signal);
   const reactions = gatewayReactions(address, (frame) => child.write(frame), controller.signal);
   const transport = gatewayRequests(address, (frame) => child.write(frame), requestStop);
+  // An agent command may overlap an ordinary reply. Keep the two receipts independent.
+  const reactionTransport = gatewayRequests(address, (frame) => child.write(frame), requestStop);
   let timeout = setTimeout(requestStop, 25000);
   const renew = () => {
     clearTimeout(timeout);
     timeout = setTimeout(requestStop, 45000);
   };
-  const live = { connection: running, workerId, transport, working, reactions, renew, stop: requestStop };
+  const live = {
+    connection: running,
+    workerId,
+    transport,
+    reactionTransport,
+    working,
+    reactions,
+    renew,
+    stop: requestStop,
+  };
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const forward = async (payload: object) => {
     const result = await ctx.commands.execute(receive, {
@@ -119,6 +132,7 @@ export const runGateway = async (ctx: CommandContext, running: Connection, rootP
     const ingress = inboundAppId && readGatewayIngress(frame, address);
     if (!ingress || ingress.message.appId !== inboundAppId) {
       transport.receive(frame);
+      reactionTransport.receive(frame);
       return;
     }
     // Slack retries unless the Channels inbox has durably accepted or refused this message.
@@ -148,6 +162,7 @@ export const runGateway = async (ctx: CommandContext, running: Connection, rootP
     if (gateways.get(ctx.projectId) === live) gateways.delete(ctx.projectId);
     controller.abort();
     transport.close();
+    reactionTransport.close();
     ctx.signal.removeEventListener("abort", requestStop);
     await child.kill();
     await child.treeExited;

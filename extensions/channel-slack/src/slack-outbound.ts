@@ -16,7 +16,7 @@ import type { Reaction } from "./gateway-reactions";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { credentialRejected, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
-import { addEyes, removeEyes } from "./slack-reactions";
+import { addEyes, agentReactions, orderReactions, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
 
 export const slackLogger: Logger = {
@@ -192,6 +192,7 @@ export const openSlackOutbound = async ({
   }
 
   const shutdown = new AbortController();
+  const ordered = orderReactions();
   const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
   const allowsThreadReply = async (id: string, lookup = client) => {
     const { channel } = await lookup.conversations.info({ channel: id, include_locale: true });
@@ -267,21 +268,23 @@ export const openSlackOutbound = async ({
       }
     },
     recoverReactions: markers.recover,
-    async react(action, channel, timestamp, warn) {
-      const args = { channel, timestamp, name: "eyes" };
-      if (action === "add") {
-        if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
-        return addEyes(reactionClient, args, markers, warn);
-      }
-      const removed = await removeEyes(
-        reactionClient,
-        args,
-        (ms) => sleep(ms, undefined, { signal: shutdown.signal }),
-        () => markers.owns(channel, timestamp),
-        warn,
-      );
-      if (removed) await markers.forget(channel, timestamp);
-    },
+    reaction: agentReactions(reactionClient, markers, auth.user_id, ordered, checkWrite),
+    react: (action, channel, timestamp, warn) =>
+      ordered(channel, timestamp, async () => {
+        const args = { channel, timestamp, name: "eyes" };
+        if (action === "add") {
+          if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
+          return addEyes(reactionClient, args, markers, warn);
+        }
+        const removed = await removeEyes(
+          reactionClient,
+          args,
+          (ms) => sleep(ms, undefined, { signal: shutdown.signal }),
+          () => markers.owns(channel, timestamp),
+          warn,
+        );
+        if (removed) await markers.forget(channel, timestamp);
+      }),
     async audience(target) {
       if (target.botUserId !== auth.user_id) return false;
       const result = await checkThread(target.channelId);

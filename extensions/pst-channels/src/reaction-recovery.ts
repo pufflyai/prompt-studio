@@ -3,8 +3,10 @@ import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { slackMessageId } from "./delivery";
 import { type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
 import { type Inbound, inboundId, readInbound } from "./inbound-store";
+import { planStepIds } from "./plan-opening";
 import { replySegmentId } from "./reply-segments";
 import { readDelivery } from "./store";
+import { replyId } from "./task-reply";
 
 export const recoverReaction = async (
   storage: ExtensionStorageApi,
@@ -55,7 +57,12 @@ const completedReaction = async (storage: ExtensionStorageApi, id: string, botUs
   const { value } = await readInbound(storage, id);
   if (!value || value.botUserId !== botUserId) return;
   if (["completed", "skipped", "failed", "uncertain"].includes(value.status)) return value;
+  if (value.supervisor && value.requestId) {
+    const plan = await readDelivery(storage, planStepIds(value, value.requestId).plan);
+    if (plan.value?.status === "delivered" || plan.value?.status === "uncertain") return value;
+  }
   if (value.status === "replying" && value.requestId) {
+    if ((await readDelivery(storage, replyId(value))).value?.status === "delivered") return value;
     const first = await readDelivery(storage, replySegmentId(value.conversationId, value.requestId, 0));
     if (first.value?.status === "delivered") return value;
   }

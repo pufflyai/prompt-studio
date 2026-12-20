@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
 import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
+import { gatewayWritePermissions } from "./gateway-permissions";
 import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
-import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { gatewayRequests, serveGatewayPost } from "./gateway-transport";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { removeEyes } from "./slack-reactions";
@@ -717,10 +718,10 @@ test("cleanup retries an unreadable marker without removing unowned reactions", 
   }
 });
 
-test("failed marker storage still permits cleanup in the current gateway", async () => {
+test("failed status marker storage still permits cleanup in the current gateway", async () => {
   const root = mkdtempSync(join(tmpdir(), "channels-volatile-"));
   try {
-    const markers = reactionMarkers(join(root, "missing"), "T123", "U123");
+    const markers = reactionMarkers(join(root, "missing"), "T123", "U123", "status");
     let warned = false;
     const target = ["C123", "1710000001.000002"] as const;
     await markers.remember(...target, () => {
@@ -802,6 +803,65 @@ test.each([
     ).rejects.toMatchObject({ code });
   } finally {
     server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("bot reactions check permission, preserve deliberate eyes and report Slack rejections once", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-agent-reactions-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = "1710000001.000002";
+  const calls: string[] = [];
+  const markers = reactionMarkers(stateRoot, target.teamId, target.botUserId);
+  let recorded = false;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      const fields = await request.formData();
+      const name = fields.get("name");
+      calls.push([method, fields.get("channel"), fields.get("timestamp"), name].join(" "));
+      if (name === "eyes") {
+        if (calls.length === 1) recorded = await markers.owns("C123", messageTs);
+        else return Response.json({ ok: false, error: "already_reacted" });
+      }
+      if (name === "unknown") return Response.json({ ok: false, error: "invalid_name" });
+      return Response.json({ ok: true });
+    },
+  });
+  try {
+    const transport = await openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      const { client } = gatewayClient(target, transport);
+      const react = (emoji: string, action: "add" | "remove" = "add", allowed = true) =>
+        client.reaction!({ target, messageTs, emoji, action, authorize: async () => allowed });
+      await transport.react("add", "C123", messageTs);
+      expect(recorded).toBeTrue();
+      expect(await react("white_check_mark", "add", false)).toEqual({ kind: "accessDenied" });
+      expect(await react("white_check_mark")).toEqual({ kind: "delivered", messageId: messageTs });
+      expect(await react("x", "remove")).toMatchObject({ kind: "delivered" });
+      expect(await react("unknown")).toEqual({ kind: "rejected" });
+      expect(await react("eyes")).toMatchObject({ kind: "delivered" });
+      await transport.react("remove", "C123", messageTs);
+      expect(calls).toEqual(
+        ["add eyes", "add white_check_mark", "remove x", "add unknown", "add eyes"].map(
+          (item) => `/api/reactions.${item.replace(" ", ` C123 ${messageTs} `)}`,
+        ),
+      );
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });

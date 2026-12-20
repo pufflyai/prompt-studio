@@ -69,6 +69,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   requestId?: string;
   /** The earlier message whose running request this message joined. That message posts the answer. */
   joinedId?: string;
+  supervisor?: boolean;
   /** A joined mention still needs a diagnostic if the owner chose silence. */
   quiet?: true;
   connectionGeneration?: number;
@@ -320,6 +321,7 @@ export const acceptInbound = async (
     schema: 1,
     id,
     generation: binding.generation,
+    supervisor: Boolean(binding.agentTarget),
     ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
     ...initialStatus(message),

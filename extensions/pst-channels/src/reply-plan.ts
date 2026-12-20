@@ -119,8 +119,14 @@ export const sendEarlyPlan = async (
       });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
-  // The request is still working, so the plan leaves the eyes reaction in place.
-  await dispatchReply({ ...ctx, clearReaction: undefined }, event, plan, running, transport, authorize);
+  await dispatchReply(
+    binding.agentTarget ? ctx : { ...ctx, clearReaction: undefined },
+    event,
+    plan,
+    running,
+    transport,
+    authorize,
+  );
 };
 
 // Tells the thread that a request with a plan above stopped. Returns false while the note still

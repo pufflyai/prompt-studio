@@ -19,8 +19,7 @@ export const reactionMarkers = (root: string, team: string, bot: string, kind: "
         return true;
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") return false;
-        // The write is already in flight. Preserve cleanup for this process
-        // even if the restart marker could not be saved.
+        if (kind === "eyes") throw error;
         warn?.();
         volatile.add(path(channel, ts));
         return true;

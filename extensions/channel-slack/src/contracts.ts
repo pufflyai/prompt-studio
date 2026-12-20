@@ -14,6 +14,7 @@ type WorkingEvent = {
   botUserId?: string;
 };
 export type Operation =
+  | { operation: "reaction"; action: "add" | "remove"; emoji: string; messageTs: string; working?: WorkingEvent }
   | { operation: "post"; text: string; independent?: boolean; deliveryId?: string; sourceRevision?: string }
   | { operation: "audience" | "statusReady" }
   | { operation: "stream"; action: SlackStreamAction }
