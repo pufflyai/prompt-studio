@@ -1,5 +1,5 @@
 import type { StackProps } from "@chakra-ui/react";
-import { Stack } from "@chakra-ui/react";
+import { Box, Stack } from "@chakra-ui/react";
 import {
   Component,
   type FocusEventHandler,
@@ -9,14 +9,14 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import { ListRow } from "../list-row/list-row";
-import { DropIndicator } from "../primitives/drop-indicator";
+import { nativeReorderMotion } from "../primitives/reorder-motion";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
 import { readDraggedTreeNodeId, writeDraggedTreeNodeId } from "./tree-list-drag";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
 import { hasExpandableChildren, isActiveNode, isInList, isNavigableNode } from "./tree-list-model";
+import { TreeMovePreview } from "./tree-list-move-preview";
 import { TreeListMoveContext, TreeListSelectionContext } from "./tree-list-selection-context";
 
 type TreeListRowVariant = "compact" | "tree";
@@ -93,7 +93,8 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     onToggleNode,
     onMoveNode,
   } = props;
-  const [dropPosition, setDropPosition] = useState<"before" | "after" | "inside" | null>(null);
+  const preview = useContext(TreeMovePreview);
+  const dropPosition = preview?.target?.id === node.id ? preview.target.position : undefined;
   const selection = useContext(TreeListSelectionContext);
   const move = useContext(TreeListMoveContext);
   const rowRef = useRef<HTMLElement>(null);
@@ -145,6 +146,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   };
 
   const handleDragStart = (event: ReactDragEvent<HTMLElement>) => {
+    preview?.start(node.id, event.currentTarget.offsetHeight);
     writeDraggedTreeNodeId(event.dataTransfer, node.id);
     event.dataTransfer.effectAllowed = "move";
   };
@@ -162,7 +164,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     if (!node.canDrop) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    setDropPosition(positionAt(event));
+    preview?.hover({ id: node.id, position: positionAt(event) });
   };
 
   const handleDrop = (event: ReactDragEvent<HTMLElement>) => {
@@ -170,7 +172,6 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     event.stopPropagation();
     if (!node.canDrop) return;
     event.preventDefault();
-    setDropPosition(null);
     const sourceNodeId = readDraggedTreeNodeId(event.dataTransfer);
     if (sourceNodeId && sourceNodeId !== node.id) onMoveNode(sourceNodeId, node.id, positionAt(event));
   };
@@ -234,29 +235,35 @@ const NodeRow = (props: TreeListNodeRowProps) => {
       minW="0"
       maxW="full"
       position="relative"
-      layerStyle={dropPosition === "inside" ? "dropTarget" : undefined}
       draggable={Boolean(onMoveNode && node.canDrag)}
       onDragStart={node.canDrag ? handleDragStart : undefined}
       onDragOver={onMoveNode ? handleDragOver : undefined}
       onDrop={onMoveNode ? handleDrop : undefined}
       onDragLeave={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget))
-          setDropPosition(null);
+        if (
+          dropPosition &&
+          (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget))
+        )
+          preview?.hover(undefined);
       }}
     >
-      {row}
-      <NodeDropIndicator position={dropPosition} />
+      <MoveContent id={node.id}>{row}</MoveContent>
     </Stack>
   );
 };
 
-const NodeDropIndicator = (props: { position: "before" | "after" | "inside" | null }) => {
-  const { position } = props;
-  if (position === "before") {
-    return <DropIndicator data-tree-list-drop-indicator={position} top="0" transform="translateY(-50%)" />;
-  }
-  if (position === "after") {
-    return <DropIndicator data-tree-list-drop-indicator={position} bottom="0" transform="translateY(50%)" />;
-  }
-  return null;
+export const MoveContent = ({ id, children }: { id: string; children: React.ReactNode }) => {
+  const preview = useContext(TreeMovePreview);
+  if (!preview) return children;
+  const active = Boolean(preview.target);
+  return (
+    <Box
+      position="relative"
+      data-tree-preview={active ? "" : undefined}
+      layerStyle={preview.target?.id === id && preview.target.position === "inside" ? "dropTarget" : undefined}
+      {...nativeReorderMotion(preview.offsets.get(id) ?? 0, active && preview.source === id, active)}
+    >
+      {children}
+    </Box>
+  );
 };

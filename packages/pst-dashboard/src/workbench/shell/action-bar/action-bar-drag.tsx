@@ -2,7 +2,6 @@ import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   type DragOverEvent,
-  DragOverlay,
   type DragStartEvent,
   PointerSensor,
   pointerWithin,
@@ -12,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DropIndicator, Portal } from "@pstdio/ui";
+import { Portal, reorderMotion } from "@pstdio/ui";
 import { type ReactNode, useRef, useState } from "react";
 import type { ActionBarDropEdge } from "./action-bar-order";
 
@@ -81,15 +80,15 @@ interface SortableActionBarItemProps {
   reorderable: boolean;
   flexible?: boolean;
   horizontal: boolean;
-  dropEdge?: ActionBarDropEdge;
+  shift: number;
+  gap: "xs" | "2xs";
   children: ReactNode;
 }
 
 export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
-  const { id, reorderable, horizontal, dropEdge, children, flexible } = props;
+  const { id, reorderable, horizontal, shift, gap, children, flexible } = props;
   const drag = useDraggable({ id, disabled: !reorderable });
   const target = useDroppable({ id, disabled: !reorderable });
-  const edges = horizontal ? { before: "left", after: "right" } : { before: "top", after: "bottom" };
   return (
     <Box
       ref={(node: HTMLDivElement | null) => {
@@ -101,7 +100,7 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
       maxW={flexible ? "420px" : undefined}
       data-action-bar-item={id}
       data-dragging={drag.isDragging || undefined}
-      opacity={drag.isDragging ? 0.5 : undefined}
+      {...reorderMotion(drag, shift, horizontal, gap)}
       position="relative"
       onPointerDownCapture={(event) => {
         // Menu triggers can prevent the mouse event that follows pointerdown.
@@ -121,24 +120,12 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
       }}
     >
       {children}
-      {dropEdge ? (
-        <DropIndicator orientation={horizontal ? "vertical" : "horizontal"} {...{ [edges[dropEdge]]: 0 }} />
-      ) : null}
     </Box>
   );
 };
 
-export const ActionBarDragPreview = (props: { label?: string }) => (
+export const ActionBarDragShield = () => (
   <Portal>
-    {props.label ? <Box position="fixed" inset="0" zIndex="overlay" layerStyle="panelDragging" /> : null}
-    <Box asChild pointerEvents="none">
-      <DragOverlay dropAnimation={null}>
-        {props.label ? (
-          <Box layerStyle="floatingBar" textStyle="label/XS/medium" w="max-content">
-            {props.label}
-          </Box>
-        ) : null}
-      </DragOverlay>
-    </Box>
+    <Box position="fixed" inset="0" zIndex="overlay" layerStyle="panelDragging" />
   </Portal>
 );

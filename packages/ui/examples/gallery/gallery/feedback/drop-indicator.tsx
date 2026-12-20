@@ -1,55 +1,29 @@
-import { Box, Button, Flex, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Button, Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
-import { DropIndicator } from "@/components/primitives/drop-indicator";
 import { createExamples } from "../../create-examples";
-
-const meta = {
-  component: DropIndicator,
-  render: (args) => (
-    <Box position="relative" w="64" h="12" layerStyle="tabDropZone">
-      <DropIndicator {...args} />
-    </Box>
-  ),
-} satisfies CanvasMeta<typeof DropIndicator>;
-type Story = CanvasFrame<typeof meta>;
-const Horizontal: Story = {
-  id: "components-drop-indicator--horizontal",
-  args: { orientation: "horizontal", bottom: "0" },
-};
-const Vertical: Story = {
-  id: "components-drop-indicator--vertical",
-  args: { orientation: "vertical", left: "0" },
-};
 
 const SurfaceFeedback = () => {
   const [active, setActive] = useState(true);
-  const status = useSlotRecipe({ key: "statusBar" })();
   return (
     <Stack gap="md">
       <Text>
-        Existing panels show an outline only when targeted. A targeted panel edge previews the docked panel at its size.
-        Widgets and bubble alignment use matching 6px dots, the same thickness as panel drop indicators. Drop areas keep
-        their original size and share the floating-panel drop colors.
+        Drag an item to see its neighbors make room. A panel moves into its new position before release. Floating panels
+        and bubbles snap to alignment dots.
       </Text>
       <Button onClick={() => setActive((value) => !value)}>{active ? "Show idle" : "Show active"}</Button>
       <HStack gap="lg" align="start">
         <Stack>
           <Text>Drop onto an existing panel</Text>
           <Box position="relative" boxSize="24" layerStyle={active ? "tabDropZone" : undefined} />
-          <Text>Widget landing</Text>
-          <Box
-            position="relative"
-            boxSize="24"
-            layerStyle="widgetDropIndicator"
-            data-drop-active={active || undefined}
-          />
           <Text>Panel edge</Text>
           <Flex w="48" h="24">
             {active ? (
               <Flex flex="0 0 5rem" pr="panel-gap">
-                <Box layerStyle="panelDropPreview" flex="1" />
+                <Box layerStyle="panel" flex="1">
+                  Side
+                </Box>
               </Flex>
             ) : null}
             <Box flex="1" layerStyle="panel" />
@@ -62,14 +36,12 @@ const SurfaceFeedback = () => {
           <Box layerStyle="panelSnapIndicator" data-drop-surface="bubble" data-drop-active={active || undefined} />
         </Stack>
         <Stack>
-          <Text>Status widget</Text>
-          <Box position="relative" w="24" h="12">
-            <Box css={status.placeholder} w="full" />
-          </Box>
-          <Text>List insertion</Text>
-          <Box position="relative" w="24" h="6">
-            <DropIndicator orientation="horizontal" bottom="0" />
-          </Box>
+          <Text>Reorder rows</Text>
+          <Stack gap="0">
+            {(active ? ["Files", "Home"] : ["Home", "Files"]).map((label) => (
+              <ListRow key={label} id={label} label={label} />
+            ))}
+          </Stack>
           <Text>Selected row</Text>
           <Box layerStyle={active ? "dropTarget" : undefined}>
             <ListRow id="drop-preview" label="Drop into this row" isSelected />
@@ -79,5 +51,6 @@ const SurfaceFeedback = () => {
     </Stack>
   );
 };
-const Surfaces: Story = { id: "components-drop-indicator--surfaces", render: SurfaceFeedback };
-export const DropIndicatorExamples = createExamples(meta, { Horizontal, Vertical, Surfaces });
+const meta = { component: SurfaceFeedback } satisfies CanvasMeta<typeof SurfaceFeedback>;
+const Surfaces: CanvasFrame<typeof meta> = { id: "components-drop-indicator--surfaces", render: SurfaceFeedback };
+export const DropIndicatorExamples = createExamples(meta, { Surfaces });

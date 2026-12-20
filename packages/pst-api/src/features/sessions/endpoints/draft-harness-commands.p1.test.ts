@@ -9,6 +9,7 @@ import {
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
+import { waitForCompleted } from "./session-attachments.test-utils";
 
 test("a new conversation discovers native commands without creating a session or starting a turn", async () => {
   let starts = 0;
@@ -186,7 +187,7 @@ for (const execution of ["control", "exclusive"] as const) {
       expect(starts).toBe(0);
       expect(startedHooks).toBe(1);
       expect(resumedHooks).toBe(0);
-      for (let i = 0; app.deps.sessionService.store.get(session.id) && i < 50; i++) await Bun.sleep(10);
+      await waitForCompleted(app, session.id);
       const saved = await app.deps.sessionService.get(session.id);
       expect(saved?.status).toBe("completed");
       expect(saved?.agent_session_id).toBe(execution === "exclusive" ? "native-first" : null);
@@ -201,7 +202,7 @@ for (const execution of ["control", "exclusive"] as const) {
       expect(retry.status).toBe(200);
       expect(startedHooks).toBe(1);
       expect(resumedHooks).toBe(1);
-      for (let i = 0; app.deps.sessionService.store.get(session.id) && i < 50; i++) await Bun.sleep(10);
+      await waitForCompleted(app, session.id);
     } finally {
       await app.close();
     }
@@ -249,7 +250,7 @@ test("a rejected first operation returns a failed conversation that can be retri
       body: JSON.stringify({ operation: { kind: "command", text: "/plan" } }),
     });
     expect(retry.status).toBe(200);
-    for (let i = 0; app.deps.sessionService.store.get(session.id) && i < 50; i++) await Bun.sleep(10);
+    await waitForCompleted(app, session.id);
     expect((await app.deps.sessionService.get(session.id))?.params_json).toEqual({ planning: true });
     expect(await app.deps.sessionService.list(project.id)).toHaveLength(1);
   } finally {

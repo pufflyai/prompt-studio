@@ -1,9 +1,8 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   DndContext,
   type DragOverEvent,
-  DragOverlay,
   PointerSensor,
   pointerWithin,
   TouchSensor,
@@ -70,7 +69,6 @@ export const WorkbenchStatusBarItems = (props: {
 }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, visible = true, chrome } = props;
-  const styles = useSlotRecipe({ key: "statusBar" })();
   useWorkbenchStore(workbench.statusBar.store, (state) => state);
   const activeModeId = useWorkbenchActiveModeId(workbench);
   const chromeItem = useStatusBarChrome(workbench, activeModeId, chrome);
@@ -144,15 +142,6 @@ export const WorkbenchStatusBarItems = (props: {
           {statusBarSlots.map((slot) => (
             <StatusBarDropSlot key={slot} slot={slot} />
           ))}
-          {layout.placeholder ? (
-            <Box
-              aria-hidden
-              data-status-bar-drop-placeholder={drop?.slot}
-              css={styles.placeholder}
-              left={`${layout.placeholder.left}px`}
-              width={`${layout.placeholder.width}px`}
-            />
-          ) : null}
           {placements.map((placement) => (
             <UiScopeActivity
               key={placement.widgetId}
@@ -173,25 +162,6 @@ export const WorkbenchStatusBarItems = (props: {
           <Box position="fixed" inset="0" zIndex="overlay" layerStyle="panelDragging" />
         </Portal>
       ) : null}
-      <Box asChild pointerEvents="none">
-        <DragOverlay
-          dropAnimation={null}
-          modifiers={[
-            ({ activeNodeRect, transform }) => {
-              const barTop = layout.root.current?.getBoundingClientRect().top;
-              if (!activeNodeRect || barTop === undefined) return transform;
-              // Keep the floating label clear of the destination preview.
-              return { ...transform, y: Math.min(transform.y, barTop - activeNodeRect.top) };
-            },
-          ]}
-        >
-          {activeId ? (
-            <Box layerStyle="floatingBar" textStyle="label/XS/medium" css={styles.dragPreview}>
-              {placements.find((placement) => placement.widgetId === activeId)?.title ?? activeId}
-            </Box>
-          ) : null}
-        </DragOverlay>
-      </Box>
     </DndContext>
   );
 };

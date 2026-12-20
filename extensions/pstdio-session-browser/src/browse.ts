@@ -115,15 +115,31 @@ export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererP
   const { nodes, nextCursor } = await queryPage(ctx, input, input.cursor);
   return { nodes, nextCursor };
 };
-export const pinDroppedSession = async (ctx: ExtensionContextBase, { source, target }: TreeRendererMoveParams) => {
+// Dropping next to a pinned session pins or reorders the dragged one there; dropping anywhere
+// outside Pinned, including the empty tree background, unpins it.
+export const pinDroppedSession = async (
+  ctx: ExtensionContextBase,
+  { source, target, position }: TreeRendererMoveParams,
+) => {
   const id = sessionId(source.resource);
-  if (!id || !source.canDrag || !target?.canDrop || source.id === target.id) return;
-  const targetId = sessionId(target.resource);
-  if (!targetId && target.id !== historyDropId && target.id !== pinnedSessionsGroupId && !target.id.startsWith("date:"))
+  if (!id || !source.canDrag || source.id === target?.id) return;
+  if (target && !target.canDrop) return;
+  const targetId = sessionId(target?.resource);
+  if (
+    target &&
+    !targetId &&
+    target.id !== historyDropId &&
+    target.id !== pinnedSessionsGroupId &&
+    !target.id.startsWith("date:")
+  )
     return;
   const pins = await readSessionPins(ctx, targetId ? [{ id }, { id: targetId }] : [{ id }]);
-  const pinned = target.id === pinnedSessionsGroupId || Boolean(targetId && pins.get(targetId));
-  if (pins.get(id) !== pinned) await setSessionPinned(ctx, { sessionId: id, pinned });
+  if (target?.id === pinnedSessionsGroupId) return setSessionPinned(ctx, { sessionId: id, pinned: true });
+  if (targetId && pins.get(targetId)) {
+    const placement = position === "before" ? { before: targetId } : { after: targetId };
+    return setSessionPinned(ctx, { sessionId: id, pinned: true, placement });
+  }
+  if (pins.get(id)) await setSessionPinned(ctx, { sessionId: id, pinned: false });
 };
 export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams): Promise<TreeViewSection[]> => {
   const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input);

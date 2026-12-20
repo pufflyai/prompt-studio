@@ -249,6 +249,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
     const box = (await target.boundingBox())!;
     return box.y + box.height / 2;
   };
+  const emptyTarget = middleOf(zone);
   const drag = async (source: Locator, targetY: () => Promise<number>, scrollingTarget?: Locator) => {
     if (scrollingTarget) {
       // Leave room for the target to move while the pointer is held down.
@@ -314,14 +315,26 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
       expect(
         await scrollingTarget.evaluate(
           (element, point) => {
-            const hit = document.elementFromPoint(point.x, point.y)?.closest("[data-tree-list-node-id]");
-            return hit?.getAttribute("data-tree-list-node-id") === element.getAttribute("data-tree-list-node-id");
+            // The moving row ignores pointer events. Its stationary drop box owns the hit.
+            const host = element.closest("[data-tree-list-sortable-id]");
+            return Boolean(
+              host && host === document.elementFromPoint(point.x, point.y)?.closest("[data-tree-list-sortable-id]"),
+            );
           },
           { x: from.x + 40, y: finalY },
         ),
       ).toBe(true);
     }
-    await expect(sidenav.locator("[data-tree-list-drop-indicator]")).toHaveCount(1);
+    if (targetY === emptyTarget) {
+      await expect(zone).toBeVisible();
+      await expect(sidenav.locator("[data-tree-list-drop-group]")).toHaveCount(0);
+    } else {
+      // After the first drop the next slot can belong to a loose row, outside the labelled group.
+      const content = sidenav
+        .getByRole("listbox")
+        .filter({ has: page.getByRole("option", { name: "Workspaces", exact: true }) });
+      await expect(content.locator("[data-tree-preview]").first()).toBeAttached();
+    }
     await page.mouse.up();
     // dnd-kit swallows clicks for 50ms after a drop so the drop is not also a click.
     await page.waitForTimeout(100);
@@ -337,7 +350,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
   // Keep three content rows below Workspaces so the held-pointer scroll stays outside auto-scroll's edge band.
   await drag(sidenav.getByRole("button", { name: "Help", exact: true }), lowerHalfOf(option("Workspaces")));
   await drag(option("Extensions"), lowerHalfOf(option("Workspaces")));
-  await drag(option("Search"), middleOf(zone));
+  await drag(option("Search"), emptyTarget);
   await expect(sidenav.locator("[data-tree-list-node-id]").first()).toHaveAttribute("data-tree-list-node-id", "search");
 
   await drag(option("Settings"), lowerHalfOf(option("Workspaces")), option("Workspaces"));
@@ -348,7 +361,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
       contentListbox,
     ),
   ).toBe(true);
-  await drag(option("Settings"), middleOf(zone));
+  await drag(option("Settings"), emptyTarget);
   expect(
     await option("Settings").evaluate(
       (element, content) => element.closest('[role="listbox"]') === content,

@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
@@ -26,6 +26,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
   const [sentId, setSentId] = useState<string>();
   const [enabled, setEnabled] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [thread, setThread] = useState<string>();
   const [session, setSession] = useState<string>();
   const routines = usePreviewRoutines(t, enabled);
   const [items, setItems] = useState<ActivityTurn[]>(() => [
@@ -92,34 +93,21 @@ function ActivityPreview({ loading }: { loading: boolean }) {
   ]);
 
   const visible = loading ? [] : items;
-  return (
+  const feed = (
     <ActivityView
       t={t}
       loading={loading}
       busy={loading}
       enabled={enabled}
       name="Supervisor"
-      queryThread={session}
-      end={
-        session && (
-          <Text mb="sm" textStyle="label/S/medium" color="fg.muted">
-            Session preview
-          </Text>
-        )
-      }
+      queryThread={thread}
       drafts={drafts}
       sentId={sentId}
       files={files}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       upcoming={loading ? [] : routines.actions}
       onCancelUpcoming={(action) => routines.cancel(action.id)}
-      items={
-        session
-          ? visible
-              .filter((item) => item.threadId === session)
-              .map((item) => ({ ...item, startsSession: false, canOpen: false }))
-          : visible
-      }
+      items={thread ? visible.filter((item) => item.threadId === thread) : visible}
       onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
       onSubmit={(prompt, threadId) => {
         if (!enabled) return;
@@ -149,9 +137,34 @@ function ActivityPreview({ loading }: { loading: boolean }) {
         setDrafts((current) => ({ ...current, [threadId ?? ""]: "" }));
       }}
       onToggle={setEnabled}
-      onThread={setSession}
+      onThread={setThread}
       onAction={(_, id) => setSession(items.find((item) => item.id === id)?.threadId)}
     />
+  );
+  return (
+    <Stack direction="row" gap="0" h="100dvh">
+      <Box flex="1" minW="0">
+        {feed}
+      </Box>
+      {session && (
+        <Stack as="aside" w="40%" borderLeftWidth="1px" p="md" overflowY="auto">
+          <Stack direction="row" align="center" justify="space-between">
+            <Text textStyle="label/S/medium">Session preview</Text>
+            <Button size="xs" variant="ghost" onClick={() => setSession(undefined)}>
+              Close
+            </Button>
+          </Stack>
+          {items
+            .filter((item) => item.threadId === session)
+            .map((item) => (
+              <Stack key={item.id}>
+                {item.markdown && <Text>{item.markdown}</Text>}
+                {item.answer && <Text color="fg.muted">{item.answer.text}</Text>}
+              </Stack>
+            ))}
+        </Stack>
+      )}
+    </Stack>
   );
 }
 

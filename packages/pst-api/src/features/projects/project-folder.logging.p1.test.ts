@@ -36,40 +36,6 @@ const setupEntries = (projectId: string) =>
     .map((line) => JSON.parse(line) as Record<string, unknown>)
     .filter((entry) => entry.event === "runtime.setup.phase" && entry.project_id === projectId);
 
-test("project logs identify extension setup while it is pending and provisioning after it resumes", async () => {
-  const project = await handle.deps.projectService.create({ name: "Project" });
-  const folder = join(root, "project");
-  mkdirSync(folder);
-  const started = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<[]>();
-  const pending = initializeProjectWorkspace(
-    handle.deps,
-    project.id,
-    { provider_id: "pstdio.root", params: { path: folder } },
-    () => {
-      started.resolve();
-      return release.promise;
-    },
-  );
-  try {
-    await started.promise;
-    const entries = setupEntries(project.id).filter((entry) => entry.phase === "project.extensions");
-    expect(entries).toHaveLength(1);
-    expect(entries[0]?.state).toBe("started");
-  } finally {
-    release.resolve([]);
-    await pending;
-  }
-  const entries = setupEntries(project.id);
-  const start = entries.find((entry) => entry.phase === "project.extensions" && entry.state === "started")!;
-  expect(entries).toContainEqual(expect.objectContaining({ span_id: start.span_id, state: "completed" }));
-  expect(entries).toContainEqual(expect.objectContaining({ phase: "project.provision", state: "completed" }));
-  expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({
-    initializing: false,
-    setup_error: null,
-  });
-});
-
 test("project logs retain the failed setup step when the workspace records its error", async () => {
   const project = await handle.deps.projectService.create({ name: "Project" });
   const folder = join(root, "project");

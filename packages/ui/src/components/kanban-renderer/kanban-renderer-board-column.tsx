@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/primitives/scroll-area";
 import { findRecoveryTarget, getRovingTarget, ROVING_PAGE_SIZE } from "@/utils/roving-focus";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { CollectionPageBoundary } from "../collection-view/collection-page-boundary";
+import { nativeReorderMotion, reorderShift } from "../primitives/reorder-motion";
 import { type BoardDropTarget, groupDropFeedback } from "./board-drop";
 import type { KanbanRendererBoardColumn } from "./kanban-renderer-board";
 import { BoardEntry, type BoardEntryData } from "./kanban-renderer-board-entry";
@@ -19,6 +20,7 @@ interface BoardColumnCardsProps {
   column: KanbanRendererBoardColumn;
   selectedItemId: string | null;
   draggedKey: string | null;
+  draggedHeight?: number;
   revealedItemId: string | null;
   onDragStart: (itemId: string) => (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
@@ -137,6 +139,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
     if (virtualize) virtualizer.scrollToIndex(target, { align: "auto" });
     setFocusTarget(entries[target].key);
   };
+  const motion = boardEntryMotion(entries, draggedKey, target, activeGroup, props.draggedHeight);
   const renderedEntries = virtualize
     ? virtualItems.map((virtual) => ({ entry: entries[virtual.index], index: virtual.index, start: virtual.start }))
     : entries.map((entry, index) => ({ entry, index, start: undefined }));
@@ -191,21 +194,23 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
               data-group-key={groupKey}
               {...feedback}
             >
-              <BoardEntry
-                entry={entry}
-                index={index}
-                selectedItemId={selectedItemId}
-                collapsed={Boolean(group && collapsed[group.key])}
-                dropTarget={Boolean(feedback)}
-                tabIndex={entry.key === tabStopKey ? 0 : -1}
-                onFocus={() => setFocusedKey(entry.key)}
-                onKeyboard={handleKeyboard}
-                onToggle={() => {
-                  if (group) setCollapsed((current) => ({ ...current, [group.key]: !current[group.key] }));
-                }}
-                onDragStart={onDragStart}
-                onDragEnd={onDragEnd}
-              />
+              <Box {...motion(index)}>
+                <BoardEntry
+                  entry={entry}
+                  index={index}
+                  selectedItemId={selectedItemId}
+                  collapsed={Boolean(group && collapsed[group.key])}
+                  dropTarget={Boolean(feedback)}
+                  tabIndex={entry.key === tabStopKey ? 0 : -1}
+                  onFocus={() => setFocusedKey(entry.key)}
+                  onKeyboard={handleKeyboard}
+                  onToggle={() => {
+                    if (group) setCollapsed((current) => ({ ...current, [group.key]: !current[group.key] }));
+                  }}
+                  onDragStart={onDragStart}
+                  onDragEnd={onDragEnd}
+                />
+              </Box>
             </Box>
           );
         })}
@@ -224,4 +229,22 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
       ) : null}
     </ScrollArea>
   );
+};
+
+const boardEntryMotion = (
+  entries: BoardEntryData[],
+  draggedKey: string | null,
+  target?: BoardDropTarget,
+  activeGroup?: { key: string },
+  height = 0,
+) => {
+  const source = draggedKey ? entries.findIndex((entry) => entry.key === draggedKey) : -1;
+  let slot = target?.beforeItemId ? entries.findIndex((entry) => entry.item?.id === target.beforeItemId) : -1;
+  if (slot < 0 && activeGroup) {
+    slot = entries.findLastIndex((entry) => (entry.groupKey ?? entry.group?.key) === activeGroup.key) + 1;
+  }
+  return (index: number) => {
+    const shift = reorderShift(index, source < 0 ? Infinity : source, slot < 0 ? Infinity : slot);
+    return nativeReorderMotion(shift * height, Boolean(height && source === index), Boolean(height));
+  };
 };

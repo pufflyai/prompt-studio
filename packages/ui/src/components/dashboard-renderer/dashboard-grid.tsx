@@ -1,7 +1,6 @@
-import { Box, HStack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, useSlotRecipe } from "@chakra-ui/react";
 import {
   DndContext,
-  DragOverlay,
   type KeyboardCoordinateGetter,
   KeyboardSensor,
   PointerSensor,
@@ -16,14 +15,7 @@ import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { dragAnchor, measureGrid } from "./dashboard-grid-geometry";
 import { GridWidget } from "./dashboard-grid-widget";
 import { dashboardColumns, previewWidgetMove, projectWidgets, resizeWidget } from "./dashboard-layout";
-import {
-  type DashboardDataSource,
-  type DashboardLayoutMode,
-  type DashboardWidget,
-  type GridPlacement,
-  widgetLabel,
-} from "./dashboard-types";
-import { WidgetIcon } from "./dashboard-widget-icon";
+import type { DashboardDataSource, DashboardLayoutMode, DashboardWidget, GridPlacement } from "./dashboard-types";
 import { useDashboardResize } from "./use-dashboard-resize";
 
 interface GridProps {
@@ -91,7 +83,6 @@ function GridSurface(props: GridSurfaceProps) {
 
 export function DashboardGrid(props: GridProps) {
   const { widgets, hiddenWidgets, originalCustomSources, editing, mode, onChange, onRemove, onGestureStart } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const grid = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(12);
   const [metrics, setMetrics] = useState<ReturnType<typeof measureGrid> | null>(null);
@@ -121,7 +112,7 @@ export function DashboardGrid(props: GridProps) {
   const sized = resizing.resize
     ? resizeWidget(preview, resizing.resize.id, resizing.resize.size, columns, mode, resizing.resize.handle)
     : preview;
-  const visible = projectWidgets(move?.type === "row" ? widgets : sized, columns);
+  const visible = projectWidgets(sized, columns);
   // Keep removed cards in the same keyed list so Cancel restores their content state.
   const cards = [...visible, ...hiddenWidgets];
   useEffect(() => {
@@ -163,7 +154,6 @@ export function DashboardGrid(props: GridProps) {
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter }),
   );
-  const active = widgets.find((widget) => widget.id === drag?.id);
   const rowCount =
     Math.max(1, ...visible.map((widget) => widget.layout.y + widget.layout.h)) + (editing && mode === "free" ? 3 : 0);
   const remove = (id: string) => {
@@ -222,12 +212,11 @@ export function DashboardGrid(props: GridProps) {
             <GridWidget
               key={widget.id}
               {...props}
-              widget={widget}
+              widget={drag?.id === widget.id ? { ...widget, layout: drag.origin } : widget}
               originalCustomSourceId={originalCustomSources?.get(widget.id)}
               hidden={hidden}
               editing={editing && !hidden}
               moving={drag?.id === widget.id}
-              showDropPreview={move?.type === "widget" && drag?.id === widget.id}
               resizing={resizing.resize?.id === widget.id}
               resizeController={resizing}
               columns={columns}
@@ -236,31 +225,7 @@ export function DashboardGrid(props: GridProps) {
             />
           );
         })}
-        {drag && move?.type === "row" && (
-          <Box
-            aria-hidden
-            css={styles.rowDropIndicator}
-            data-drop-active
-            data-dashboard-row-drop=""
-            data-before-widget={move.gap.beforeId ?? ""}
-            style={
-              {
-                "--dashboard-drop-top": `${(move.gap.y * drag.metrics.row - drag.metrics.gap / 2) / drag.metrics.scale}px`,
-              } as CSSProperties
-            }
-          />
-        )}
       </GridSurface>
-      <DragOverlay dropAnimation={null}>
-        {active && (
-          <HStack layerStyle="floatingBar" pointerEvents="none" data-dashboard-drag-bubble="">
-            <WidgetIcon kind={active.kind} />
-            <Text textStyle="label/S/medium">
-              {widgetLabel(active, props.sources.find(({ id }) => id === active.source)?.name)}
-            </Text>
-          </HStack>
-        )}
-      </DragOverlay>
     </DndContext>
   );
 }

@@ -164,7 +164,14 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
   const guard = settingsLeaveGuard(input.workbench);
   const draft = useSyncExternalStore(guard.subscribe, guard.getActions);
   const changes = draft
-    ? { dirty: draft.dirty, saving: draft.saving, disabled: draft.disabled, onSave: draft.save, onReset: draft.reset }
+    ? {
+        saveLabel: draft.saveLabel,
+        dirty: draft.dirty,
+        saving: draft.saving,
+        disabled: draft.disabled,
+        onSave: draft.save,
+        onReset: draft.reset,
+      }
     : undefined;
   const extension =
     panel &&

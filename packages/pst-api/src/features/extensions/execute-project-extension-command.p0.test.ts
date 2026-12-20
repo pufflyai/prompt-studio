@@ -147,6 +147,52 @@ test("streamed commands deliver chunks and still return the final outcome", asyn
   expect(response.outcome).toMatchObject({ ok: true, value: 2 });
 });
 
+test("a running automation command refreshes open views before it finishes", async () => {
+  const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
+  const command = snapshot.runtime.commands[0]!;
+  const published: unknown[] = [];
+  const emitted = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  command.automation = true;
+  command.run = async (ctx) => {
+    await ctx.events.emit("example.context.changed", {});
+    emitted.resolve();
+    await finish.promise;
+    return "stopped";
+  };
+  spyOn(fixture.deps.eventBus, "emit").mockImplementation((_table, _op, data) => {
+    if ((data as { eventId?: string }).eventId === "example.context.changed") published.push(data);
+  });
+  const running = executeProjectExtensionCommand(fixture.deps, {
+    projectId: "project-1",
+    commandId: command.id,
+    body: { source: "automation" },
+  });
+  await emitted.promise;
+  const whileRunning = published.length;
+  finish.resolve();
+  expect(whileRunning).toBe(1);
+  expect((await running).outcome).toMatchObject({ ok: true, value: "stopped" });
+  expect(published).toHaveLength(1);
+});
+
+test("a finite API command refreshes views once it finishes", async () => {
+  const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
+  const command = snapshot.runtime.commands[0]!;
+  const published: unknown[] = [];
+  let duringRun = -1;
+  command.run = async (ctx) => {
+    await ctx.events.emit("example.context.changed", {});
+    duringRun = published.length;
+  };
+  spyOn(fixture.deps.eventBus, "emit").mockImplementation((_table, _op, data) => {
+    if ((data as { eventId?: string }).eventId === "example.context.changed") published.push(data);
+  });
+  await executeProjectExtensionCommand(fixture.deps, { projectId: "project-1", commandId: command.id, body: {} });
+  expect(duringRun).toBe(0);
+  expect(published).toEqual([expect.objectContaining({ eventId: "example.context.changed" })]);
+});
+
 test("ordinary execution drops chunks from a streaming command", async () => {
   const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
   const command = snapshot.runtime.commands[0]!;

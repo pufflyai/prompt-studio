@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import * as Y from "yjs";
 import type {
   NativeDocumentSession,
@@ -10,9 +10,11 @@ import { createWorkbenchPresence } from "../../../../model/presence/workbench-pr
 import { NativeMarkdownFileEditor } from "../../../../renderers/file/native-markdown-file-editor";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
 
-const createStorySession = (offline = false): NativeDocumentSession => {
+const initialSource = "# Build together\n\nStart with the next step.";
+
+const createStorySession = (offline = false, onChange?: (source: string) => void): NativeDocumentSession => {
   const document = new Y.Doc();
-  document.getText("content").insert(0, "# Build together\n\nStart with the next step.");
+  document.getText("content").insert(0, initialSource);
   let state: NativeDocumentSessionSnapshot = { document, pending: false, connected: !offline, participants: [] };
   const listeners = new Set<() => void>();
   const publish = (patch: Partial<NativeDocumentSessionSnapshot>) => {
@@ -24,6 +26,7 @@ const createStorySession = (offline = false): NativeDocumentSession => {
   };
   document.on("update", () => {
     publish({ pending: true });
+    onChange?.(document.getText("content").toString());
     if (state.connected)
       queueMicrotask(() => {
         publish({ pending: false });
@@ -83,4 +86,22 @@ export const StrictEffects: Story = {
       <NativeMarkdownFileEditor {...args} />
     </StrictMode>
   ),
+};
+
+export const SelectionToolbarWithStrikethrough: Story = {
+  id: "renderers-native-markdown-file-editor--selection-toolbar-with-strikethrough",
+  args: Editing.args,
+  name: "Selection toolbar with strikethrough",
+  description: "Select a word and toggle Strikethrough. The Markdown below shows the saved text.",
+  render: function SelectionToolbar(args) {
+    const [source, setSource] = useState(initialSource);
+    return (
+      <>
+        <Box h="xs">
+          <NativeMarkdownFileEditor {...args} connect={() => createStorySession(false, setSource)} />
+        </Box>
+        <output aria-label="Markdown source">{source}</output>
+      </>
+    );
+  },
 };

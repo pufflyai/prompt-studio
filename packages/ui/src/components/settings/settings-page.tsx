@@ -7,6 +7,7 @@ import { ScrollArea } from "../primitives/scroll-area";
 
 export interface SettingsChanges {
   dirty: boolean;
+  saveLabel?: string;
   saving?: boolean;
   disabled?: boolean;
   onSave: () => void | Promise<void>;
@@ -57,7 +58,7 @@ export const SettingsActions = (props: SettingsChanges) => {
           onClick={() => void run(props.onSave)}
         >
           <Save />
-          Save
+          {props.saveLabel ?? "Save"}
         </Button>
       </HStack>
       {error ? (

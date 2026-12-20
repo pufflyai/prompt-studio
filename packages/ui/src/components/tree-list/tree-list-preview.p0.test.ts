@@ -1,0 +1,96 @@
+import { expect, test } from "bun:test";
+import { buildVirtualRows } from "./tree-list-model";
+import { treeMoveLayout } from "./tree-list-move-preview";
+import { treeListPreview, virtualTreePreview } from "./tree-list-preview";
+
+const sections = [
+  { id: "root", nodes: [{ id: "sessions", label: "Sessions" }] },
+  { id: "examples", label: "Examples", nodes: [{ id: "scribble", label: "Scribble" }] },
+  { id: "empty", label: "Empty", nodes: [] },
+];
+
+test("a row moving into another tree makes space before the destination", () => {
+  const drag = { id: "search", height: 32, target: { kind: "node", id: "scribble", edge: "before" } } as const;
+  const preview = treeListPreview(sections, drag)!;
+  expect(preview.groupId).toBe("examples");
+  expect(preview.groupInsets).toEqual({ top: 0, bottom: -32 });
+  expect(preview.offset("sessions")).toBe(0);
+  expect(preview.offset("scribble")).toBe(32);
+  expect(preview.offset("section:empty")).toBe(32);
+});
+
+test("moving behind a section shifts the entire group and leaves the next section in place", () => {
+  const preview = treeListPreview(sections, {
+    id: "sessions",
+    height: 28,
+    target: { kind: "section", id: "examples", edge: "after" },
+  })!;
+  expect(preview.groupId).toBeUndefined();
+  expect(preview.offset("section:examples")).toBe(-28);
+  expect(preview.offset("scribble")).toBe(-28);
+  expect(preview.offset("section:empty")).toBe(0);
+});
+
+test("expanded branches move together and fold only while lifted in a virtual list", () => {
+  const groups = [
+    {
+      id: "root",
+      nodes: [
+        { id: "a", label: "Folder", children: [{ id: "child", label: "Child" }] },
+        { id: "b", label: "B" },
+        { id: "c", label: "C" },
+      ],
+    },
+  ];
+  const rows = buildVirtualRows(groups, [], ["a"]);
+  const preview = treeListPreview(groups, { id: "c", height: 32, target: { kind: "node", id: "a", edge: "before" } })!;
+  expect(preview.offset("a")).toBe(32);
+  expect(virtualTreePreview(rows, "c", preview).offsets.get("root:child")).toBe(32);
+  expect(virtualTreePreview(rows, "a").rows.map((row) => row.key)).toEqual(["root:a", "root:b", "root:c"]);
+  expect(virtualTreePreview(rows).rows).toHaveLength(4);
+});
+
+test("dragging a child with its selected ancestor keeps the source mounted through cancellation", () => {
+  const tree = {
+    sections: [
+      {
+        id: "root",
+        nodes: [
+          {
+            id: "folder",
+            label: "Folder",
+            children: [
+              { id: "child", label: "Child" },
+              { id: "sibling", label: "Sibling" },
+            ],
+          },
+          { id: "end", label: "End" },
+        ],
+      },
+    ],
+    moveSelection: true,
+    activeNodeId: ["folder", "child"],
+    expandedNodeIds: ["folder", "child"],
+  };
+  const layout = treeMoveLayout(tree, { id: "child", height: 32 }, { id: "end", position: "after" });
+  expect(layout.expandedNodeIds).toEqual(["folder"]);
+  expect(layout.offsets.get("sibling")).toBe(32);
+  expect(layout.offsets.get("end")).toBe(-96);
+  expect(treeMoveLayout(tree).expandedNodeIds).toEqual(["folder", "child"]);
+});
+
+test("native moves across sections move section headers with their rows", () => {
+  const tree = { sections, expandedSectionIds: ["root", "examples"] };
+  const layout = treeMoveLayout(tree, { id: "sessions", height: 32 }, { id: "scribble", position: "after" });
+  expect(layout.offsets.get("scribble")).toBe(-32);
+  expect(layout.offsets.get("header:examples")).toBe(-32);
+});
+
+test("a group highlight follows its displaced header when dragging down from above", () => {
+  const preview = treeListPreview(sections, {
+    id: "sessions",
+    height: 28,
+    target: { kind: "node", id: "scribble", edge: "after" },
+  })!;
+  expect(preview.groupInsets).toEqual({ top: -28, bottom: 0 });
+});

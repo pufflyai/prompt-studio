@@ -28,7 +28,7 @@ export const tabsSlotRecipe = defineSlotRecipe({
         outlineOffset: "-2px",
       },
       "&[data-reorderable]": { cursor: "grab", touchAction: "none" },
-      "&[data-dragging]": { opacity: 0.5 },
+      "&[data-dragging]": { bg: "bg.muted", cursor: "grabbing" },
       flexShrink: "0",
       overflow: "hidden",
       // Chakra's base gives triggers a minimum width of --tabs-height, so short

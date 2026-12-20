@@ -4,26 +4,11 @@ import type { DragEvent } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ListRow } from "../list-row/list-row";
 import type { ListRowItem } from "../list-row/list-row.types";
+import { nativeReorderMotion } from "../primitives/reorder-motion";
 import { Tooltip } from "../primitives/tooltip";
 import type { FlattenedKanbanRendererListItem, KanbanRendererListItem } from "./kanban-renderer-list";
 
 import { KanbanRendererListBadges } from "./kanban-renderer-list-badges";
-
-const getDropTargetIndicatorProps = (isDropTarget: boolean, isGroup: boolean) => {
-  if (!isDropTarget) return undefined;
-
-  return {
-    _before: {
-      content: '""',
-      position: "absolute",
-      bg: "bg.drop",
-      left: "0",
-      top: "0",
-      width: isGroup ? "3px" : "100%",
-      height: isGroup ? "100%" : "2px",
-    },
-  } as const;
-};
 
 interface KanbanRendererListItemContentProps {
   item: KanbanRendererListItem;
@@ -142,7 +127,9 @@ interface KanbanRendererListRowProps {
   selectedItemId: string | null;
   activeDropTargetId: string | null;
   draggedItemId: string | null;
-  onDraggedItemChange: (itemId: string | null) => void;
+  offset?: number;
+  groupDrop?: { first: boolean; last: boolean };
+  onDraggedItemChange: (item: { id: string; height: number } | null) => void;
   onDropTargetChange: (itemId: string | null) => void;
   onExpandedChange: (rowId: string, isExpanded: boolean) => void;
   onItemClick?: (item: KanbanRendererListItem) => void;
@@ -182,7 +169,7 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
     event.stopPropagation();
     event.dataTransfer.setData("text/plain", item.id);
     event.dataTransfer.effectAllowed = "move";
-    onDraggedItemChange(item.id);
+    onDraggedItemChange({ id: item.id, height: event.currentTarget.offsetHeight });
     onDropTargetChange(null);
   };
 
@@ -220,13 +207,11 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
       data-kanban-list-row=""
       data-drop-target={isDropTarget ? "true" : undefined}
       position="relative"
-      borderBottomWidth="1px"
-      borderBottomColor="border.subtle"
-      bg={isDropTarget ? undefined : "transparent"}
-      layerStyle={isDropTarget ? "dropTarget" : undefined}
+      data-drop-group={props.groupDrop ? "" : undefined}
+      data-drop-first={props.groupDrop?.first || undefined}
+      data-drop-last={props.groupDrop?.last || undefined}
+      layerStyle={props.groupDrop || (isDropTarget && isGroup) ? "dropTarget" : undefined}
       draggable={item.draggable}
-      transition="background 120ms ease"
-      {...getDropTargetIndicatorProps(isDropTarget, canExpand)}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragLeave={item.onDropRow ? handleDragLeave : undefined}
@@ -235,6 +220,13 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
     >
       <ListRow
         {...rowItem}
+        borderBottomWidth="1px"
+        borderBottomColor="border.subtle"
+        {...nativeReorderMotion(
+          props.offset ?? 0,
+          props.offset !== undefined && item.id === draggedItemId,
+          props.offset !== undefined,
+        )}
         aria-label={isGroup ? undefined : item.title}
         // Group headers sit flush in the list like resource rows: same density as compact, no rounded corners.
         variant={isGroup ? "full-width" : "collection"}

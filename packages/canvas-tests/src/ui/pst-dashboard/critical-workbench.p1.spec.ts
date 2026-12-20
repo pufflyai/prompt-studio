@@ -155,6 +155,7 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   const original = preview.locator('[data-workbench-panel="side"]:visible');
   const tabs = original.getByRole("tab");
   await expect(tabs).toHaveCount(2);
+  const sideWidth = (await original.boundingBox())!.width;
   await tabs.first().click();
   await original.getByRole("textbox", { name: "Retained draft" }).fill("First unsaved draft");
   await tabs.first().click({ button: "right" });
@@ -173,6 +174,7 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await page.mouse.move(box.x + box.width - 92, box.y + box.height / 2, { steps: 3 });
   const target = (await preview.locator('[data-workbench-edge-hit="panel-right"]').boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
+  await expect.poll(async () => (await source.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
   await page.mouse.up();
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);

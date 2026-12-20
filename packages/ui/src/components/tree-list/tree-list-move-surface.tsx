@@ -1,14 +1,19 @@
 import { Box } from "@chakra-ui/react";
 import type { DragEvent as ReactDragEvent, ReactNode } from "react";
+import type { TreeListProps } from "./tree-list";
 import { readDraggedTreeNodeId } from "./tree-list-drag";
+import { TreeMovePreview, type useTreeMovePreview } from "./tree-list-move-preview";
 
 interface TreeListMoveSurfaceProps {
   children: ReactNode;
-  onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
+  tree: TreeListProps;
+  preview: ReturnType<typeof useTreeMovePreview>;
 }
 
 export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
-  const { children, onMoveNode } = props;
+  const { children, tree } = props;
+  const { onMoveNode } = tree;
+  const preview = props.preview;
 
   const handleDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
@@ -32,9 +37,11 @@ export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
       minH="full"
       flex="1 0 auto"
       onDragOver={handleDragOver}
+      onDropCapture={preview?.end}
+      onDragEnd={preview?.end}
       onDrop={handleDrop}
     >
-      {children}
+      <TreeMovePreview value={preview}>{children}</TreeMovePreview>
     </Box>
   );
 };

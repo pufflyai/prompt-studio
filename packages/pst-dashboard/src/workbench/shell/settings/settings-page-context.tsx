@@ -38,7 +38,7 @@ export const SettingsHeaderContent = (props: { children?: ReactNode; description
   );
 };
 /** Register staged changes with the settings header and navigation warning. Live forms omit this hook. */
-export const useSettingsChanges = (changes: SettingsChanges | undefined) => {
+export const useSettingsChanges = (changes: (SettingsChanges & { inlineGroup?: string }) | undefined) => {
   const page = useContext(SettingsPageContext);
   const latest = useRef(changes);
   useEffect(() => {
@@ -49,6 +49,12 @@ export const useSettingsChanges = (changes: SettingsChanges | undefined) => {
     if (!page || !registered) return;
     return settingsLeaveGuard(page.workbench).register({
       title: page.title,
+      get inlineGroup() {
+        return latest.current?.inlineGroup;
+      },
+      get saveLabel() {
+        return latest.current?.saveLabel;
+      },
       get dirty() {
         return latest.current?.dirty ?? false;
       },
@@ -71,5 +77,5 @@ export const useSettingsChanges = (changes: SettingsChanges | undefined) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: These flags are the public snapshot of the registered draft.
   useEffect(() => {
     if (page) settingsLeaveGuard(page.workbench).changed();
-  }, [page, changes?.dirty, changes?.saving, changes?.disabled]);
+  }, [page, changes?.dirty, changes?.saving, changes?.disabled, changes?.saveLabel]);
 };

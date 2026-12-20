@@ -61,7 +61,9 @@ test("Activity opens a lost-response receipt while Off, never the legacy reconci
   };
   f.ctx.sessions.get = async (id) => ({ id, title: "Recovered task" }) as never;
   await activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id });
-  expect(opened).toMatchObject([{ kind: "page", resource: { id: "s1", type: "session" } }]);
+  expect(opened).toMatchObject([
+    { kind: "page", region: "side", open: "preview", resource: { id: "s1", type: "session" } },
+  ]);
   expect(f.inputs).toHaveLength(1);
 });
 
