@@ -21,14 +21,26 @@ const move = async (page: Page, target: Locator, name: string) => {
   await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
-const expectMenuDragKeepsHeaderDocked = async (page: Page, menu: Locator, menuBounds: Locator, header: Locator) => {
+const expectShortMenuKeepsHeaderDocked = async (page: Page, menu: Locator, menuBounds: Locator, header: Locator) => {
+  await expect(header.getByRole("button", { name: "Close Main left menu", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const section = menu.getByText("Events", { exact: true });
+  const first = menu.getByRole("option", { name: "Event 1", exact: true });
+  await expect(first).toBeVisible();
+  await section.click();
+  await expect(first).toBeHidden();
+  await expect.poll(async () => (await menu.boundingBox())!.height).toBeLessThan(200);
+  expect((await menu.boundingBox())!.height).toBeLessThanOrEqual((await menuBounds.boundingBox())!.height);
+  await section.click();
+  await expect(first).toBeVisible();
+
   const bounds = (await menu.boundingBox())!;
   // Pointer events from a portaled menu must not dock its owner's header.
-  expect(bounds.height).toBeLessThan(200);
-  expect(bounds.height).toBeLessThanOrEqual((await menuBounds.boundingBox())!.height);
-  await page.mouse.move(bounds.x + 20, bounds.y + bounds.height - 32);
+  await page.mouse.move(bounds.x + 20, bounds.y + bounds.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height - 16, { steps: 5 });
+  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height / 2 + 8, { steps: 5 });
   await expect(page.locator("[data-menu-header-drop]")).toHaveCount(0);
   await page.mouse.up();
   await expect(header).toHaveAttribute("data-menu-header-position", "right");
@@ -339,6 +351,8 @@ headers(
           return Math.abs(owner.x + owner.width - menu.x - menu.width);
         })
         .toBeLessThan(2);
+      const events = page.getByRole("dialog", { name: "Letter activity", exact: true });
+      await expectShortMenuKeepsHeaderDocked(page, events, menuBounds, header);
       await page.setViewportSize({ width: 700, height: 260 });
       await expect
         .poll(async () => {
@@ -347,7 +361,6 @@ headers(
           return menu.height - owner.height;
         })
         .toBeLessThanOrEqual(1);
-      const events = page.getByRole("dialog", { name: "Letter activity", exact: true });
       const eventsBounds = (await events.boundingBox())!;
       await expect
         .poll(() =>
@@ -356,7 +369,6 @@ headers(
             .evaluateAll((nodes) => Math.max(0, ...nodes.map((node) => node.clientHeight))),
         )
         .toBeLessThanOrEqual(eventsBounds.height);
-      await expectMenuDragKeepsHeaderDocked(page, events, menuBounds, header);
       await page.mouse.move(eventsBounds.x + 20, eventsBounds.y + eventsBounds.height / 2);
       await page.mouse.wheel(0, 1000);
       await expect(events.getByRole("option", { name: "Event 20", exact: true })).toBeInViewport({ ratio: 1 });
