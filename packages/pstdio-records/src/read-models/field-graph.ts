@@ -1,5 +1,6 @@
 import { invalidModel as invalid, modelName as name } from "./admission";
 
+import { isModelFileField } from "./file-fields";
 import type { ModelBundle, ModelDefinition } from "./types";
 import { validateModelField } from "./values";
 
@@ -24,7 +25,16 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
   };
   for (const field of fields) checkDependencies(field, new Set());
   const deferred = new Set<string>();
+  const isLocal = (field: string): boolean => {
+    const descriptor = definition.fields[field]!;
+    return (
+      !descriptor.lookup &&
+      descriptor.derive?.kind !== "condition" &&
+      [...(dependencies.get(field) ?? [])].every(isLocal)
+    );
+  };
   const isDeferred = (field: string): boolean =>
+    definition.fields[field].role === "projection" ||
     definition.fields[field].lookup !== undefined ||
     definition.fields[field].derive?.kind === "date" ||
     definition.fields[field].derive?.kind === "condition" ||
@@ -38,6 +48,11 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
     );
   };
   for (const field of fields) {
+    if (
+      definition.fields[field].role === "projection" &&
+      (!isModelFileField(definition.fields[field]) || !isLocal(field))
+    )
+      invalid("Projection fields require row-local file values");
     if (isDeferred(field)) deferred.add(field);
     if (definition.fields[field].role === "key" && definition.fields[field].type === "string" && carriesText(field))
       invalid("Title and date text dependencies must remain private file values");

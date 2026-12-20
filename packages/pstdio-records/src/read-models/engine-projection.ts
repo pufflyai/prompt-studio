@@ -5,7 +5,9 @@ import { ReadModelError } from "./errors";
 import type { ProfileWitness } from "./profile-layout";
 import { type ModelProjectRequest, projectModelPage } from "./projection";
 import { type ModelQuery, modelWindow } from "./query";
+import { modelSourceRead, projectModelSource } from "./relation-project";
 import type { ModelStorage } from "./storage";
+import type { CompiledModel, ModelProjection } from "./types";
 
 export interface ModelSelectedDescription {
   binding: string;
@@ -42,10 +44,16 @@ export const projectEngineSelection = async (input: {
     throw new ReadModelError("model_read_stale");
   if (after?.profile) storage.profiles.validate(after.profile);
   const { limit } = modelWindow({ limit: input.request.limit, offset: input.request.offset, after: after?.keys });
+  const base = input.context.bundle.models[original.model];
+  const fields = input.request.fields ?? original.fields;
+  if (new Set(fields).size !== fields.length || fields.some((field) => !original.fields.includes(field)))
+    throw new ReadModelError("model_input_invalid", "Projection fields are outside the declared plan");
+  const local = fields.filter((field) => base.definition.fields[field].role === "projection");
+  const indexed = fields.filter((field) => !local.includes(field));
   const needed = await storage.profiles.ensure(
     input.context.bundle,
     original,
-    limit === 0 ? [] : (input.request.fields ?? original.fields),
+    limit === 0 ? [] : indexed,
     input.signal,
     undefined,
     selected.args,
@@ -65,7 +73,7 @@ export const projectEngineSelection = async (input: {
       model: needed.model,
       plan: needed.plan,
       args: selected.args,
-      request: input.request,
+      request: { ...input.request, fields: indexed },
       after: after?.keys,
       at: selected.at,
       signal: input.signal,
@@ -79,6 +87,15 @@ export const projectEngineSelection = async (input: {
           ...(needed.witness ? { profile: needed.witness } : {}),
         }),
     });
+    if (local.length) {
+      try {
+        projectLocalFields(storage, base, result.page.rows, local, input.signal);
+        check();
+      } catch (error) {
+        result.close();
+        throw error;
+      }
+    }
     return {
       page: result.page,
       close() {
@@ -94,3 +111,23 @@ export const projectEngineSelection = async (input: {
     throw error;
   }
 };
+
+// The selected IDs and source revision are checked on both sides of this synchronous read.
+// Extract can also return private dependencies. Only copy the requested fields.
+function projectLocalFields(
+  storage: ModelStorage,
+  base: CompiledModel,
+  rows: readonly ModelProjection[],
+  local: readonly string[],
+  signal?: AbortSignal,
+) {
+  const read = modelSourceRead(storage.statements);
+  for (const row of rows) {
+    signal?.throwIfAborted();
+    const source = read(row.id);
+    if (!source || source.vdel || !base.definition.kinds.includes(source.kind))
+      throw new ReadModelError("model_read_stale");
+    const projected = projectModelSource(base, source, storage.statements, local);
+    for (const field of local) if (Object.hasOwn(projected, field)) row.fields[field] = projected[field];
+  }
+}
