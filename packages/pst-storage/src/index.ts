@@ -1,4 +1,5 @@
 export { AssetIntegrityError, createAssetBytesStorage } from "./services/asset-bytes";
+export { removeOwnedDirectory } from "./services/asset-directories";
 export { importFileRanges } from "./services/asset-ranges";
 export { createFilesStorageService } from "./services/files";
 export { importAssetVersion } from "./services/import-asset-version";

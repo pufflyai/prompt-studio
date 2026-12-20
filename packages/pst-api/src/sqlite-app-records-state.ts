@@ -1,5 +1,8 @@
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type SqliteDbClient } from "pst-db/sqlite";
+import { createFilesStorageService } from "pst-storage";
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
@@ -7,6 +10,7 @@ import { createCoreModelDeclarations } from "./services/records/core-model-decla
 import { readPrivateRecordOwner } from "./services/records/private-owner";
 import { type RecordModelInputPort, recordModelError } from "./services/records/read-model-inputs";
 import { createAppRecordsServices } from "./services/records/service";
+import { segment } from "./services/records/space-file";
 import { createSqliteExtensionFileService } from "./services/sqlite-extension-files";
 import { createSqliteAppLocalServices } from "./sqlite-app-local-services";
 
@@ -71,7 +75,22 @@ export const createSqliteAppRecordsState = (input: {
       inputs,
     },
   });
+  const filesStorage = createFilesStorageService(input.storageRoot);
   const app = createSqliteAppLocalServices({
+    projectFiles: {
+      checkNew(id) {
+        const root = join(input.home, "records");
+        const parent = lstatSync(root, { throwIfNoEntry: false });
+        if (parent && !parent.isDirectory()) throw new Error("Invalid Records directory");
+        const path = join(root, segment(id));
+        if (lstatSync(path, { throwIfNoEntry: false })) throw new Error("Project Records directory already exists");
+      },
+      projectCreated: manager.records.projectCreated,
+      async projectDeleted(id) {
+        await manager.records.projectDeleted(id);
+        await filesStorage.removeProject(id);
+      },
+    },
     db: input.db,
     core: manager.core,
     history: local.history,

@@ -1,4 +1,4 @@
-import { hasOwnedDirectory } from "./asset-directories";
+import { hasOwnedDirectory, removeOwnedDirectory } from "./asset-directories";
 import { AssetIntegrityError } from "./asset-integrity";
 import { readRange, removeRange } from "./asset-ranges";
 
@@ -266,6 +266,6 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     purgeOwner,
     removeUnreachableVersion,
     removeStaleTransfer,
-    removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
+    removeProject: (id: string) => removeOwnedDirectory(root, projectAssetByteRoot(root, id)),
   };
 };

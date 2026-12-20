@@ -1,4 +1,4 @@
-import { lstat, mkdir } from "node:fs/promises";
+import { lstat, mkdir, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const components = (root: string, directory: string) => {
@@ -32,4 +32,9 @@ export const ownedDirectory = async (root: string, folder: string, create = fals
       });
     if (!(await lstat(cursor)).isDirectory()) throw new Error("Invalid import storage directory");
   }
+};
+
+export const removeOwnedDirectory = async (root: string, directory: string) => {
+  if (resolve(root) === resolve(directory)) throw new Error("Cannot remove the storage root");
+  if (await hasOwnedDirectory(root, directory)) await rm(directory, { recursive: true, force: true });
 };

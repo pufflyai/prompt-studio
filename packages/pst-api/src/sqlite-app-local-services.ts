@@ -36,8 +36,10 @@ export const createSqliteAppLocalServices = (input: {
   history: Pick<ReturnType<typeof createSqliteCoreServices>["history"], "revision">;
   core: { links: LocalResourceLinks; preferences: CorePreferenceAdmission; checkSubmission: SubmissionCheck };
   cleanup: LocalResourceCleanupHandlers;
+  projectFiles?: Parameters<typeof createSqliteProjectsAppService>[1];
 }) => {
   const { db, core, cleanup } = input;
+  const projectsDBService = createSqliteProjectsAppService(db, input.projectFiles);
   const historyChanges = createSqliteHistoryNotifications(input.history);
   const sessionsDBService = historyChanges.observe(
     createSqliteSessionsAppService(db, core.links, cleanup, core.checkSubmission),
@@ -46,7 +48,7 @@ export const createSqliteAppLocalServices = (input: {
   const extensionConnectionsDBService = createSqliteExtensionConnectionsAppService(db, core.preferences);
   return {
     environmentDBService: createSqliteEnvironmentAppService(db),
-    projectsDBService: createSqliteProjectsAppService(db),
+    projectsDBService,
     automationDBService: createSqliteAutomationTokensAppService(db),
     sessionQueueEntriesDBService: historyChanges.observe(createSessionQueueEntriesDBService(db, core.checkSubmission)),
     sessionsDBService,
@@ -75,6 +77,7 @@ export const createSqliteAppLocalServices = (input: {
       }
     },
     async recover() {
+      await projectsDBService.recoverProjectFiles();
       await extensionConnectionsDBService.recover();
       // The one bounded journal includes both session and workspace cleanup receipts.
       await sessionsDBService.recoverResourceRemovals();

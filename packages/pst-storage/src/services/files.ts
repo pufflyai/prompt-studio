@@ -4,6 +4,7 @@ import { open, rm } from "node:fs/promises";
 import path from "node:path";
 import { ensureProjectStorageRoot, projectStorageRoot, resolveFileStoragePath } from "../storage/paths";
 import { readableFileDirectory } from "../storage/readable-file";
+import { removeOwnedDirectory } from "./asset-directories";
 import { createFileRemovals } from "./file-removals";
 
 const readableLinks = (storagePath: string, file: fs.Stats) => {
@@ -116,6 +117,6 @@ export const createFilesStorageService = (storageRoot: string) => {
     deleteFile,
     computeHash,
     discardUpload,
-    removeProject: (id: string) => rm(projectStorageRoot(storageRoot, id), { recursive: true, force: true }),
+    removeProject: (id: string) => removeOwnedDirectory(storageRoot, projectStorageRoot(storageRoot, id)),
   };
 };

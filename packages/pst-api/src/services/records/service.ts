@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createStorageMigration } from "pst-api-contracts";
 import type { Records } from "pst-api-contracts/extension-kernel";
-import { createAssetBytesStorage } from "pst-storage";
+import { createAssetBytesStorage, removeOwnedDirectory } from "pst-storage";
 import type { Change, Store } from "pstdio-records";
 import { NativeEvidenceFiles, openStore, Replica } from "pstdio-records";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
@@ -227,7 +226,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     },
     async projectDeleted(projectId) {
       await records.closeProject(projectId);
-      await rm(join(input.home, "records", segment(projectId)), { recursive: true, force: true });
+      await removeOwnedDirectory(input.home, join(input.home, "records", segment(projectId)));
       await createAssetBytesStorage(input.storageRoot).removeProject(projectId);
     },
     closeProject: (projectId) => retirement.closeProject(projectId),
