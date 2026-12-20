@@ -35,7 +35,8 @@ export const fileValue = z.strictObject({
 });
 // A sibling write must claim its parent without changing the directory's identity.
 // A replacement directory carries a new ID, even at the same path.
-export const artifactRecordRevision = (recordId: string, raw: RecordView["value"]) => {
+export const artifactRecordRevision = (recordId: string, raw: RecordView["value"], digest?: string) => {
+  if (digest) return requestHash([recordId, raw, digest]);
   const { node } = fileValue.parse(raw);
   return requestHash([recordId, node?.kind === "directory" ? node : raw]);
 };
@@ -67,9 +68,7 @@ export const readArtifactEntry = async (records: Records, recordId: string, row?
     deleted: !node,
     value: node,
     asset: bytes?.$asset ?? null,
-    revision: document
-      ? requestHash([recordId, row.value, document.hash])
-      : artifactRecordRevision(recordId, row.value),
+    revision: artifactRecordRevision(recordId, row.value, document?.hash),
   };
 };
 const listFiles = async (records: Records, prefix: string) => {

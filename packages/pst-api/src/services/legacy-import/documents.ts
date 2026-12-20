@@ -4,6 +4,7 @@ import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, type Store } from "pstdio-records";
 import { kindName, recordId } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
+import { artifactDocumentKind } from "../shared-files/artifact-storage";
 import type { RecordPlan } from "./record-stage";
 import { type RecordOwner, stamp } from "./record-values";
 
@@ -16,18 +17,28 @@ export const documentPlan = async (source: LegacyRecordSource, projectId: string
     const kind = kindName(extension, "document");
     const declared = owner.schema[kind];
     if (declared && !declared.text?.includes("/text")) throw new Error("Legacy document requires collaborative text");
-    const schema = declared ? {} : recordKindDeclarations(extension, { document: { text: ["/text"] } });
-    return { ownerId, extension, kind, schema, count };
+    const artifactKind = kindName(extension, artifactDocumentKind);
+    const schema = recordKindDeclarations(extension, {
+      ...(declared ? {} : { document: { text: ["/text"] } }),
+      [artifactDocumentKind]: { text: ["/text"] },
+    });
+    return { ownerId, extension, kind, artifactKind, schema, count };
   });
 };
 
 export async function* documentPages(store: Store, plan: RecordPlan) {
-  for (const { ownerId, extension, kind, schema, count } of plan.documents) {
+  const unbound = new Map(plan.artifactBindings);
+  for (const { ownerId, extension, kind, artifactKind, schema, count } of plan.documents) {
     store.registerKinds(schema);
     let copied = 0;
     for await (const source of plan.source.documentPages(plan.projectId, ownerId)) {
-      const record = emptyRecord(recordId(extension, `document:${source.id}`), kind);
-      record.val = { text: source.text };
+      const id = recordId(extension, `document:${source.id}`);
+      const binding = unbound.get(id);
+      if (binding && binding.generation !== source.generation)
+        throw new Error("Unrelated legacy artifact editor history");
+      const record = emptyRecord(id, binding ? artifactKind : kind);
+      record.val = { text: source.text, ...(binding ? { file: binding.file, key: source.id } : {}) };
+      unbound.delete(id);
       if (source.target) record.val.target = JSON.parse(JSON.stringify(nativeTextTargetSchema.parse(source.target)));
       record.texts!["/text"] = source.state;
       checkLimits([record]);
@@ -36,4 +47,5 @@ export async function* documentPages(store: Store, plan: RecordPlan) {
     }
     if (copied !== count) throw new Error("Legacy document count mismatch");
   }
+  if (unbound.size) throw new Error("Missing legacy artifact editor history");
 }

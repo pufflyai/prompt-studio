@@ -12,7 +12,13 @@ import {
 } from "../record-storage/projection-checkpoint";
 import { createProjectionFiles } from "../record-storage/projection-files";
 import { kindName, recordId, requestHash } from "../records/identity";
-import { artifactRecordKind, artifactRecordRevision, fileValue } from "../shared-files/artifact-storage";
+import {
+  artifactDocumentKind,
+  artifactRecordKind,
+  artifactRecordRevision,
+  artifactTextDigest,
+  fileValue,
+} from "../shared-files/artifact-storage";
 import { artifactProjectionKey } from "../shared-files/file-state";
 import { fileRecordId, isLocalOnlyPath } from "../shared-files/file-tree";
 import { artifactProjectionGeneration } from "../shared-files/record-file-projection";
@@ -29,7 +35,7 @@ const checkPath = (path: string, id: string) => {
     throw new Error("Invalid legacy artifact path");
 };
 
-export const artifactMapping = (id: string, kind: string, key: string): CoreMapping => {
+export const artifactMapping = (id: string, kind: string, key: string, documentKey?: string): CoreMapping => {
   const [, path] = JSON.parse(key);
   checkPath(path, key);
   return {
@@ -41,6 +47,7 @@ export const artifactMapping = (id: string, kind: string, key: string): CoreMapp
       const bytes = $asset ? { $asset } : null;
       const mapped = fileValue.parse({
         node: deleted ? null : node,
+        ...(!deleted && documentKey ? { documentId: `document:${documentKey}` } : {}),
         bytes,
         change: `legacy:${requestHash([id, deleted, raw])}`,
       });
@@ -75,6 +82,18 @@ export const createArtifactProjectionImport = (target: Target, plan: RecordPlan,
     roots.set(`${ownerId}:${key}`, root);
     return root;
   };
+  const boundHash = (ownerId: string, id: string, itemId: string) => {
+    const document = store.get(recordId(ownerId, id));
+    if (
+      !document ||
+      document.vdeleted ||
+      document.kind !== kindName(ownerId, artifactDocumentKind) ||
+      document.val.file !== itemId ||
+      typeof document.val.text !== "string"
+    )
+      throw new Error("Missing legacy mounted text");
+    return artifactTextDigest(document.val.text);
+  };
   const revisionFor = (ownerId: string, itemId: string, state: NonNullable<Row["state"]>) => {
     const record = store.get(recordId(ownerId, itemId));
     // A negative point lookup journals an absent path even before a shared item exists.
@@ -83,8 +102,10 @@ export const createArtifactProjectionImport = (target: Target, plan: RecordPlan,
     if (!record || record.vdeleted || record.kind !== kindName(ownerId, artifactRecordKind))
       throw new Error("Missing legacy artifact record");
     const value = fileValue.parse(record.val);
-    const matches = isDeepStrictEqual(value.node, state.node) && (value.bytes?.$asset.sha256 ?? null) === state.hash;
-    return matches ? artifactRecordRevision(itemId, record.val) : `previous:${requestHash(state)}`;
+    const digest = value.documentId ? boundHash(ownerId, value.documentId, itemId) : undefined;
+    const matches =
+      isDeepStrictEqual(value.node, state.node) && (digest ?? value.bytes?.$asset.sha256 ?? null) === state.hash;
+    return matches ? artifactRecordRevision(itemId, record.val, digest) : `previous:${requestHash(state)}`;
   };
   return async (row: Row, writing: boolean) => {
     const owner = plan.owners.find((o) => o.id === row.ownerId);

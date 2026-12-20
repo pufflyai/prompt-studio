@@ -1,6 +1,13 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@electric-sql/pglite";
 import { isEmptyDocument } from "pst-sync";
-import { type OrderedRecord, openOrderedText, orderedBody, parseJsonPointer } from "pst-sync/records";
+import {
+  nativeAssetBaseline,
+  type OrderedRecord,
+  openOrderedText,
+  orderedBody,
+  parseJsonPointer,
+} from "pst-sync/records";
 import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
 import { loadFileDocument, readFileDocumentState } from "../services/extension-storage/document-file-persistence";
@@ -97,6 +104,7 @@ const folded = async (tx: Transaction, files: Files, projectId: string, row: Row
     await foldRooms(tx, files, projectId, row, document);
     return {
       id,
+      generation: await seed(document),
       target: row.target,
       text: document.getText("content").toString(),
       state: Buffer.from(Y.encodeStateAsUpdate(document)).toString("base64"),
@@ -122,6 +130,30 @@ export async function* legacyDocumentPages(tx: Transaction, files: Files, projec
   await tx.exec("CLOSE legacy_documents");
 }
 
+const legacySources = async (record: OrderedRecord) => {
+  const body = orderedBody(record);
+  const sources = Object.entries(body.nativeSources);
+  const binding = sources[0];
+  if (binding && "asset" in binding[1]) {
+    const [key, source] = binding;
+    if (
+      sources.length !== 1 ||
+      !record.recordId.startsWith('["artifact-file",') ||
+      source.lifetime !== record.lifetime ||
+      !isDeepStrictEqual(body.asset, source.asset)
+    )
+      throw new Error("Unverified legacy artifact binding");
+    const baseline = new Y.Doc();
+    try {
+      Y.applyUpdate(baseline, await nativeAssetBaseline(source));
+      return { artifact: { key, generation: await seed(baseline) }, sources: [] };
+    } finally {
+      baseline.destroy();
+    }
+  }
+  return { artifact: undefined, sources };
+};
+
 // Released ordered bindings already own their complete editor history. A local
 // native-markdown descriptor may still exist solely to parent private rooms.
 export const legacyFields = async (
@@ -133,7 +165,8 @@ export const legacyFields = async (
 ) => {
   const fields: string[] = [];
   const edits: Record<string, string> = {};
-  for (const [key, source] of Object.entries(orderedBody(record).nativeSources)) {
+  const { artifact, sources } = await legacySources(record);
+  for (const [key, source] of sources) {
     if (!("field" in source) || source.lifetime !== record.lifetime || fields.includes(source.field))
       throw new Error("Unsupported legacy native source");
     const marker = await readMarker<OrderedFieldMarker>(tx, files, projectId, ownerId, orderedFieldMarkerId(key));
@@ -169,5 +202,5 @@ export const legacyFields = async (
       document.destroy();
     }
   }
-  return { fields, edits };
+  return { fields, edits, artifact };
 };
