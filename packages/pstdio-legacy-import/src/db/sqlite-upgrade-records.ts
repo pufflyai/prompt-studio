@@ -1,8 +1,21 @@
 import type { Transaction } from "@electric-sql/pglite";
 import { verifyOrderedOperation, verifyOrderedRecord } from "pstdio-sync/records";
-import { type CanonicalRecordRow, canonicalRecordFromRow } from "../services/extension-storage/ordered-record-row";
+import { readFileDocumentState } from "../services/extension-storage/document-file-persistence";
+import type { documentFilesFor } from "../services/extension-storage/document-files";
+import {
+  type CanonicalRecordRow,
+  canonicalRecordFromRow,
+  isCompactedCanonicalMeta,
+} from "../services/extension-storage/ordered-record-row";
 import { decodeOrderedJson } from "../services/extension-storage/ordered-sql";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
+import { createRetainedReader } from "../services/extension-storage/retained-pages";
+import {
+  canonicalRetainedRecord,
+  type RetainedRecord,
+  validateRetainedRecord,
+} from "../services/extension-storage/retained-records";
+import type { documents } from "./schemas/documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 
 type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
@@ -13,8 +26,29 @@ interface Envelope {
   fingerprint: string;
   envelope: Uint8Array;
 }
-const decodeRow = async (row: CanonicalRecordRow & { owner_id: number }) => {
-  const canonical = canonicalRecordFromRow(row);
+type Files = ReturnType<typeof documentFilesFor>;
+type Row = CanonicalRecordRow & { owner_id: number };
+const retained = async (tx: Transaction, files: Files, projectId: string, row: Row) => {
+  const reader = createRetainedReader<RetainedRecord>("tombstones", async <V>(key: string) => {
+    const {
+      rows: [marker],
+    } = await tx.query<typeof documents.$inferSelect>(
+      "SELECT * FROM documents WHERE owner_id=$1 AND key=$2 AND kind='local'",
+      [row.owner_id, key],
+    );
+    if (!marker) return;
+    const bytes = await readFileDocumentState(files, projectId, marker);
+    return { value: decodeOrderedJson<V>(bytes) };
+  });
+  const saved = await reader.get(row.record_id);
+  if (!saved) throw new Error("Missing retained legacy tombstone");
+  return canonicalRetainedRecord(row, await validateRetainedRecord(row.record_id, saved));
+};
+const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: Row) => {
+  const canonical =
+    row.base === null && isCompactedCanonicalMeta(row.meta)
+      ? await retained(tx, files, projectId, row)
+      : canonicalRecordFromRow(row);
   if (canonical) {
     if (canonical.recordId !== row.record_id) throw new Error("Legacy canonical identity mismatch");
     await verifyOrderedRecord(canonical);
@@ -30,7 +64,7 @@ const decodeRow = async (row: CanonicalRecordRow & { owner_id: number }) => {
   };
 };
 
-export const legacyRecordSource = (tx: Transaction, inventory: Inventory) => ({
+export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
   owners: inventory.owners,
   async *operations(projectId: string) {
     await tx.query(
@@ -61,10 +95,10 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory) => ({
       [projectId],
     );
     for (;;) {
-      const { rows } = await tx.query<CanonicalRecordRow & { owner_id: number }>("FETCH FORWARD 1000 FROM legacy_rows");
+      const { rows } = await tx.query<Row>("FETCH FORWARD 1000 FROM legacy_rows");
       if (rows.length) {
         const page = [];
-        for (const row of rows) page.push(await decodeRow(row));
+        for (const row of rows) page.push(await decodeRow(tx, files, projectId, row));
         yield page;
       }
       if (rows.length < 1000) break;

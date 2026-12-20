@@ -198,7 +198,7 @@ export const copyLegacyCore = (
   open: () => Target & { stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void> },
   progress?: (p: Progress) => void,
 ) =>
-  withPlannedClone(input, async (plan, engine, backup) => {
+  withPlannedClone(input, async (plan, engine, backup, files) => {
     const { sqlite, close, stageSpaces } = open();
     try {
       const cursors = checkpoints(sqlite, plan);
@@ -215,7 +215,7 @@ export const copyLegacyCore = (
         const history = await stageLegacyHistory(tx, sqlite, backup);
         await stageSpaces?.(
           legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature),
-          legacyRecordSource(tx, plan.inventory),
+          legacyRecordSource(tx, plan.inventory, files),
         );
         return { counts, fingerprints, history };
       });

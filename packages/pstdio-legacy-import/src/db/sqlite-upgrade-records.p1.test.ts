@@ -1,0 +1,59 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compactOrderedTombstones } from "../services/extension-storage/compact-tombstones";
+import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
+import { createDb } from "./open-database";
+import { withPlannedClone } from "./sqlite-upgrade-plan";
+import { legacyRecordSource } from "./sqlite-upgrade-records";
+
+test("the locked clone verifies compacted tombstones in both retained pages and external files", async () => {
+  const home = await mkdtemp(join(tmpdir(), "retained-upgrade-"));
+  const owner = { workbenchId: "p", extensionId: "example.notes" };
+  try {
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Private title','PS',now(),now())",
+      );
+      const store = createDocumentStorageDBService(db.db).open({ owner }).records;
+      const edits = ["inline", "external"].map((recordId, i) => ({
+        recordId,
+        replace: { title: "x".repeat(i ? 12000 : 8) },
+      }));
+      await store.commit({ operationId: "seed", edits });
+      await store.commit({ operationId: "delete", edits: edits.map(({ recordId }) => ({ recordId, deleted: true })) });
+      await compactOrderedTombstones(db.db, owner);
+      const { rows } = await db.pglite.query("SELECT record_id FROM records WHERE meta->>'retained'='1'");
+      expect(rows).toHaveLength(2);
+    } finally {
+      await db.close();
+    }
+    const input = { home, startedAt: 129, release: "0.53.0" };
+    const read = () =>
+      withPlannedClone(input, async ({ inventory }, engine, _backup, files) =>
+        engine.transaction(async (tx) => {
+          const source = legacyRecordSource(tx, inventory, files);
+          const saved = [];
+          for await (const page of source.pages("p"))
+            for (const row of page) saved.push([row.recordId, row.canonical?.deleted]);
+          return saved;
+        }),
+      );
+    expect(await read()).toEqual([
+      ["external", true],
+      ["inline", true],
+    ]);
+    await withPlannedClone(input, async (_plan, engine) => {
+      await engine.exec("UPDATE records SET record_lifetime='changed' WHERE record_id='external'");
+    });
+    await expect(read()).rejects.toThrow("does not match");
+    await withPlannedClone(input, async (_plan, engine) => {
+      await engine.exec("DELETE FROM documents WHERE key LIKE '%ordered-retention%'");
+    });
+    await expect(read()).rejects.toThrow("Missing retained legacy tombstone");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);

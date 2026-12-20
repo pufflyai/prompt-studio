@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { documentFilesFor } from "../services/extension-storage/document-files";
 import { createDb } from "./open-database";
 import { flushDirectory } from "./pglite-home-recovery";
 import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
@@ -48,7 +49,12 @@ type Upgrade = Parameters<typeof withSqliteUpgradeClone>[0];
 type Plan = { inventory: Inventory; changed: ReturnType<typeof changedUpgradeUnits> };
 export const withPlannedClone = <T>(
   input: Upgrade,
-  use: (plan: Plan, db: Awaited<ReturnType<typeof createDb>>["pglite"], backup: string) => Promise<T>,
+  use: (
+    plan: Plan,
+    db: Awaited<ReturnType<typeof createDb>>["pglite"],
+    backup: string,
+    files: ReturnType<typeof documentFilesFor>,
+  ) => Promise<T>,
 ) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
     const folder = join(input.home, "upgrade");
@@ -60,7 +66,12 @@ export const withPlannedClone = <T>(
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
-      return await use({ inventory, changed: changedUpgradeUnits(original, inventory) }, clone.pglite, backup);
+      return await use(
+        { inventory, changed: changedUpgradeUnits(original, inventory) },
+        clone.pglite,
+        backup,
+        documentFilesFor(clone.db),
+      );
     } finally {
       await clone.close();
     }
