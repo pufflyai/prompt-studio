@@ -169,7 +169,7 @@ const operations = async (plan: RecordPlan, owners: Map<number, RecordOwner>) =>
   return saves;
 };
 
-const stagePending = (store: Store, saves: Save[]) => {
+export const stagePending = (store: Store, saves: Save[]) => {
   const stored = store.pending();
   if (stored.length > saves.length) throw new Error("Unexpected staged saves");
   for (const [index, entry] of stored.entries())

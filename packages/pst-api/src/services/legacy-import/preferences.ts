@@ -16,6 +16,7 @@ import { preferenceId, preferenceNamespace } from "../core-records/preferences-l
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
 
+import { type HistoryPlan, privatePlans, stagePrivateHistory } from "./private-history";
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
 import { openPreferenceStage, relayVerification, verifyStagingState } from "./relay-verification";
 
@@ -50,7 +51,13 @@ const preferenceRecord = async (group: Group, row: LegacyPreference, resolve: Re
   return record;
 };
 
-const verifyPrefix = (store: Store, identity: string, signature: string, plan?: RecordPlan, verifyRelay = false) => {
+const verifyPrefix = (
+  store: Store,
+  identity: string,
+  signature: string,
+  plan?: RecordPlan | HistoryPlan,
+  verifyRelay = false,
+) => {
   const { legacy, joined, saveN, appliedSeq } = store.meta();
   const copied = legacy?.copied ?? 0;
   const rows = legacy?.rows ?? 0;
@@ -100,6 +107,49 @@ const verifyPreferencePage = (store: Store, puts: Awaited<ReturnType<typeof pref
     if (!isDeepStrictEqual(store.get(record.id), record)) throw new Error("SQLite preference verification failed");
 };
 
+const copyPreferences = async ({
+  store,
+  group,
+  source,
+  resolve,
+  prefix,
+  identity,
+  signature,
+  progress,
+}: {
+  store: Store;
+  group: Group;
+  source: LegacyPreferenceSource;
+  resolve: Resolver;
+  prefix: number;
+  identity: string;
+  signature: string;
+  progress?: Progress;
+}) => {
+  let offset = 0;
+  for await (const page of group.count ? source.pages(group) : []) {
+    const puts = await Promise.all(page.map((row) => preferenceRecord(group, row, resolve)));
+    const copied = offset + puts.length;
+    const copying = offset >= prefix;
+    if (!copying && copied > prefix) throw new Error("Incomplete legacy preference page");
+    if (copying) {
+      const ids = new Set(puts.map((item) => item.id));
+      if (ids.size !== puts.length || puts.some((item) => store.get(item.id)))
+        throw new Error("Legacy preferences collide at the same canonical address");
+      store.commit({
+        puts,
+        meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied } },
+      });
+    }
+    verifyPreferencePage(store, puts);
+    offset = copied;
+    if (copying) progress?.({ projectId: group.projectId, sync: group.sync, copied });
+  }
+  if (offset !== group.count || store.count("core/preference") !== offset)
+    throw new Error("SQLite preference count mismatch");
+  return offset;
+};
+
 const stageGroup = async (
   target: Target,
   source: LegacyPreferenceSource,
@@ -109,43 +159,26 @@ const stageGroup = async (
   plan?: RecordPlan,
   onRecord?: RecordProgress,
   verifyRelay = false,
+  history?: HistoryPlan,
 ) => {
   const identity = requestHash([group.projectId, group.sync, file]);
   const store = openPreferenceStage(target.home, group.projectId, file);
   try {
     const resolve = createSqlitePreferenceOwnerResolver(target.db);
-    const signature = plan ? requestHash([source.signature, plan.signature]) : source.signature;
-    const prefix = verifyPrefix(store, identity, signature, plan, verifyRelay);
-    let offset = 0;
-    for await (const page of source.pages(group)) {
-      const puts = await Promise.all(page.map((row) => preferenceRecord(group, row, resolve)));
-      const copied = offset + puts.length;
-      const copying = offset >= prefix;
-      if (!copying && copied > prefix) throw new Error("Incomplete legacy preference page");
-      if (copying) {
-        const ids = new Set(puts.map((item) => item.id));
-        if (ids.size !== puts.length || puts.some((item) => store.get(item.id)))
-          throw new Error("Legacy preferences collide at the same canonical address");
-        store.commit({
-          puts,
-          meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied } },
-        });
-      }
-      verifyPreferencePage(store, puts);
-      offset = copied;
-      if (copying) progress?.({ projectId: group.projectId, sync: group.sync, copied });
-    }
-    if (offset !== group.count || store.count("core/preference") !== offset)
-      throw new Error("SQLite preference count mismatch");
-    if (plan && !store.meta().legacy)
+    const unit = history ?? plan;
+    const signature = unit ? requestHash([source.signature, unit.signature]) : source.signature;
+    const prefix = verifyPrefix(store, identity, signature, unit, verifyRelay);
+    const offset = await copyPreferences({ store, group, source, resolve, prefix, identity, signature, progress });
+    if (unit && !store.meta().legacy)
       store.commit({
         meta: {
           legacy: { unit: "preferences", identity, signature, localOnlyKinds: ["core/preference"], copied: offset },
         },
       });
     const records = plan ? await stageRecords(store, plan, onRecord) : undefined;
+    const privateRows = history ? await stagePrivateHistory(store, history) : undefined;
     store.checkpoint();
-    return { offset, records, legacy: store.meta().legacy };
+    return { offset, records, privateRows, legacy: store.meta().legacy };
   } finally {
     store.close();
   }
@@ -156,6 +189,9 @@ const manifestSchema = z
     privateFile: z
       .string()
       .regex(/^private-[a-f0-9]{64}\.db$/)
+      .optional(),
+    histories: z
+      .array(z.object({ projectId: z.string().min(1), file: z.string().regex(/^private-[a-f0-9]{64}\.db$/) }))
       .optional(),
     groups: z.array(z.object({ projectId: z.string().min(1), sync: z.enum(["team", "personal"]) })),
   })
@@ -178,7 +214,7 @@ const readManifest = (home: string, value?: string) => {
 
 // Bind the legacy device's private rows once. Retrying under a different login must never
 // copy them into a second account. A complete manifest includes interrupted and now-empty groups.
-const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOwner) => {
+const rememberGroups = (target: Target, groups: Group[], histories: HistoryPlan[], owner?: HistorySourceOwner) => {
   const key = "upgrade.preference-spaces";
   const previous = target.sqlite.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key=?").get(key);
   const state = readManifest(target.home, previous?.value);
@@ -188,6 +224,11 @@ const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOw
     if (state.privateFile && state.privateFile !== file) throw new Error("Private preference owner changed");
     state.privateFile = file;
   }
+  if (
+    state.histories?.some((prior) => !histories.some((h) => prior.projectId === h.projectId && prior.file === h.file))
+  )
+    throw new Error("Missing previously staged private history");
+  if (histories.length) state.histories = histories.map(({ projectId, file }) => ({ projectId, file }));
   const spaces = new Map(groups.map((group) => [JSON.stringify([group.projectId, group.sync]), group]));
   for (const { projectId, sync } of state.groups) {
     const id = JSON.stringify([projectId, sync]);
@@ -214,6 +255,17 @@ const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, enab
   return { boards, skillCounts };
 };
 
+const spaceTasks = (manifest: ReturnType<typeof rememberGroups>, histories: HistoryPlan[]) => {
+  const tasks = [...manifest.spaces.values()].map((group) => ({
+    group,
+    file: group.sync === "team" ? "project.db" : manifest.privateFile!,
+  }));
+  for (const { projectId, file } of histories)
+    if (!tasks.some((t) => t.group.projectId === projectId && t.file === file))
+      tasks.push({ group: { projectId, sync: "personal", count: 0 }, file });
+  return tasks;
+};
+
 const stageSpaces = async (
   input: Input,
   progress?: Progress,
@@ -222,6 +274,7 @@ const stageSpaces = async (
   verifyRelay = false,
 ) => {
   const preferences = { team: 0, personal: 0 };
+  const privateHistory = { items: 0, pending: 0 };
   const records = { live: 0, tombstones: 0, pending: 0 };
   let preferenceWrites = 0;
   const verification = verifyRelay ? relayVerification() : undefined;
@@ -232,9 +285,10 @@ const stageSpaces = async (
       if (verification) await legacy.checkRelayCoverage();
       const groups = await source.groups();
       const { boards, skillCounts } = await includeProjects(groups, legacy, !!recordInput);
-      const manifest = rememberGroups(target, groups, input.privateOwner);
-      for (const group of manifest.spaces.values()) {
-        const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
+      const histories = recordInput ? await privatePlans(legacy, recordInput.deviceId) : [];
+      const manifest = rememberGroups(target, groups, histories, input.privateOwner);
+      const tasks = spaceTasks(manifest, histories);
+      for (const { group, file } of tasks) {
         const plan =
           recordInput && group.sync === "team"
             ? await recordPlan(
@@ -258,7 +312,12 @@ const stageSpaces = async (
           plan,
           onRecord,
           verifyRelay,
+          histories.find((h) => h.projectId === group.projectId && h.file === file),
         );
+        if (staged.privateRows) {
+          privateHistory.items += staged.privateRows.items;
+          privateHistory.pending += staged.privateRows.pending;
+        }
         verification?.accept(group, plan, staged.legacy);
         preferences[group.sync] += staged.offset;
         if (staged.records) {
@@ -270,7 +329,7 @@ const stageSpaces = async (
     },
     verification?.finish,
   );
-  return { ...result, preferences, preferencePagesWritten: preferenceWrites, records };
+  return { ...result, preferences, preferencePagesWritten: preferenceWrites, records, privateHistory };
 };
 export const stageSqlitePreferences = (input: Input, progress?: Progress) => stageSpaces(input, progress);
 export const stageSqliteRecords = (input: Input & RecordInput, progress?: RecordProgress) =>
