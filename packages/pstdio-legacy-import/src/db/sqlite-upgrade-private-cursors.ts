@@ -67,8 +67,8 @@ export const privateCursors = async (tx: Transaction, ownerId: number) => {
 };
 
 // Called only after privatePages has verified every referenced session, head,
-// ordered payload and file. A local transcript may include unpublished bytes.
-export const privateTranscriptHeads = async (tx: Transaction, ownerId: number, deviceId: string) => {
+// ordered payload and file, including the original writer’s transcript.
+export const privateTranscriptHeads = async (tx: Transaction, ownerId: number) => {
   const { rows } = await tx.query<{
     session: string;
     writer: string;
@@ -85,13 +85,7 @@ export const privateTranscriptHeads = async (tx: Transaction, ownerId: number, d
   );
   for (const row of rows) {
     const sequence = Number(row.seq);
-    if (
-      !row.session ||
-      !row.writer ||
-      !Number.isSafeInteger(sequence) ||
-      sequence < 0 ||
-      (sequence && (row.pending || row.writer === deviceId))
-    )
+    if (!row.session || !row.writer || !Number.isSafeInteger(sequence) || sequence < 0 || (sequence && row.pending))
       throw incomplete();
   }
   return rows.filter((row) => Number(row.seq) > 0);

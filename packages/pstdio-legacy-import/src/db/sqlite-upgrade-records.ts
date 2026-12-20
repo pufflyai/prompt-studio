@@ -114,7 +114,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   privateGroups: (device: string) => privateGroups(tx, inventory.owners, device),
   receivedLog: (address: Parameters<typeof receivedLog>[1], decode: Parameters<typeof receivedLog>[2]) =>
     receivedLog(tx, address, decode),
-  privateTranscriptHeads: (ownerId: number, deviceId: string) => privateTranscriptHeads(tx, ownerId, deviceId),
+  privateTranscriptHeads: (ownerId: number) => privateTranscriptHeads(tx, ownerId),
   privateCursors: (ownerId: number) => privateCursors(tx, ownerId),
   privatePages: (ownerId: number) => privatePages(tx, ownerId),
   privateReferences: (ownerId: number) => privateReferences(tx, ownerId),

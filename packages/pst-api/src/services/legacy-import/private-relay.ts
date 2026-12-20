@@ -33,10 +33,7 @@ const privateDocuments = async (home: string, project: Project, history: History
   if (history.seen?.id !== history.owner.id) {
     for (const [writer, after] of await history.source.privateCursors(history.owner.id))
       await append(personalIndexLogName(writer), after);
-    for (const { session, writer, seq, format } of await history.source.privateTranscriptHeads(
-      history.owner.id,
-      history.device,
-    ))
+    for (const { session, writer, seq, format } of await history.source.privateTranscriptHeads(history.owner.id))
       await append(format ? genericSessionLogName(session, writer) : sessionLogName(session), Number(seq));
   }
   if (history.seen) {

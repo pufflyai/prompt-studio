@@ -67,7 +67,26 @@ async function* messages(plan: HistoryPlan, row: HistoryRow, head: number) {
   }
 }
 
-export const receivedTranscript = async (plan: HistoryPlan, row: HistoryRow, head: number) => {
+async function* transcriptParts(plan: HistoryPlan, row: HistoryRow, head: number) {
+  yield "[";
+  let first = true;
+  for await (const message of messages(plan, row, head)) {
+    if (!first) yield ",";
+    first = false;
+    yield message;
+  }
+  yield "]";
+}
+
+export const receivedTranscript = async (
+  plan: HistoryPlan,
+  row: HistoryRow,
+  head: number,
+  pinned?: HistoryTranscript,
+) => {
+  // The writer's file was hashed and pinned in place. Reuse matching
+  // ranges, even if an offline edit changed other parts of the transcript.
+  const ranges = new Set(pinned?.chunks.map(({ $asset }) => $asset.sha256));
   const owner = recordAssetByteOwner({
     projectId: plan.projectId,
     ownerId: "core",
@@ -83,7 +102,7 @@ export const receivedTranscript = async (plan: HistoryPlan, row: HistoryRow, hea
     hash.update(data);
     const sha256 = createHash("sha256").update(data).digest("hex");
     const asset = { sha256, byteLength: offset, mediaType: "application/json" };
-    await importAssetChunk(plan.storageRoot, owner, asset, data);
+    if (!ranges.has(sha256)) await importAssetChunk(plan.storageRoot, owner, asset, data);
     chunks.push({ $asset: asset });
     byteLength += offset;
     offset = 0;
@@ -99,14 +118,7 @@ export const receivedTranscript = async (plan: HistoryPlan, row: HistoryRow, hea
       if (offset === buffer.length) await flush();
     }
   };
-  await append("[");
-  let first = true;
-  for await (const message of messages(plan, row, head)) {
-    if (!first) await append(",");
-    first = false;
-    await append(message);
-  }
-  await append("]");
+  for await (const part of transcriptParts(plan, row, head)) await append(part);
   if (offset) await flush();
   return { sha256: hash.digest("hex"), byteLength, chunks };
 };

@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { LegacyRecordSource } from "pst-db";
 import { createSqliteCoreServices } from "pst-db/sqlite";
-import { importFileRanges } from "pst-storage";
 import { jsonSchema } from "pst-sync-contracts";
 import {
   checkLimits,
@@ -15,13 +14,11 @@ import {
 } from "pstdio-records";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { historyQueueSchema, historySessionSchema, historyWorkspaceSchema } from "../core-records/history/kinds";
-import { transcriptChunkBytes } from "../core-records/history/transcript";
-import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import { recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
 import { verifyHistoryLinks } from "./device-links";
+import { reconcileTranscript, transcriptFor } from "./local-transcript";
 import { type PrivateLinks, privateLinks } from "./private-links";
-import { receivedTranscript, sessionHead } from "./received-transcript";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
 import { privateGroupsWithSeen, seenPages } from "./seen";
@@ -45,7 +42,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v7", group, device, storageRoot]),
+      signature: requestHash(["private-history-v8", group, device, storageRoot]),
     };
   });
 };
@@ -57,43 +54,6 @@ const historyKind = (kind: string) => {
   if (kind === "workspaces") return "workspace";
   if (kind === "queues") return "queue";
   throw new Error("Unconverted private history kind");
-};
-const transcriptFor = async (plan: HistoryPlan, row: HistoryRow, fileId: Json | undefined) => {
-  const head = row.kind === "sessions" ? sessionHead(row) : 0;
-  if (row.deviceId !== plan.device && head) return receivedTranscript(plan, row, head);
-  if (!head && (fileId === null || fileId === undefined)) return null;
-  if (row.deviceId !== plan.device || typeof fileId !== "string" || !fileId)
-    throw new Error("Unresolved remote history transcript");
-  const { local, userId, projectId } = plan;
-  const session = row.kind === "sessions";
-  const source = session ? local.sessions.get(row.id) : local.workspaces.get(row.id);
-  const claim = local.history.owner(session ? "session" : "workspace", row.id);
-  const file = local.files.get(fileId);
-  if (
-    !claim ||
-    claim.projectId !== projectId ||
-    historyOwnerKey(claim.owner) !== userId ||
-    !source ||
-    source.project_id !== projectId ||
-    ("session_file_id" in source ? source.session_file_id : source.startup_log_file_id) !== fileId ||
-    !file ||
-    file.project_id !== projectId ||
-    !file.hash
-  )
-    throw new Error("Private history file ownership mismatch");
-  const owner = recordAssetByteOwner({ projectId, ownerId: "core", space: { type: "private", userId } });
-  return importFileRanges(
-    plan.storageRoot,
-    owner,
-    {
-      id: fileId,
-      storagePath: file.storage_path,
-      byteLength: file.size_bytes,
-      sha256: file.hash,
-      mediaType: file.mime_type ?? "application/octet-stream",
-    },
-    transcriptChunkBytes,
-  );
 };
 const body = async (plan: HistoryPlan, row: HistoryRow, value: Json, references: PrivateLinks, published: boolean) => {
   const source = {
@@ -137,7 +97,7 @@ const body = async (plan: HistoryPlan, row: HistoryRow, value: Json, references:
 };
 const asJson = (value: unknown) => jsonSchema.parse(value) as JsonObject;
 
-type OrderedSave = { save: Save; sequence: bigint };
+type OrderedSave = { save: Save; sequence: bigint | null };
 const pendingChanges = (
   plan: HistoryPlan,
   row: HistoryRow,
@@ -176,29 +136,35 @@ const pendingChanges = (
   changes.sort(bySequence);
   return changes;
 };
+const verifyReferences = (row: HistoryRow, references: PrivateLinks, links: Json | undefined) => {
+  if (row.kind !== "queues" && row.value && typeof row.value === "object" && !Array.isArray(row.value)) {
+    const current = references(row, row.value.anchors_json, false);
+    if (!isDeepStrictEqual(current.links, links)) throw new Error("Private history reference changed without an edit");
+  }
+};
 const convert = async (plan: HistoryPlan, row: HistoryRow, saves: OrderedSave[], references: PrivateLinks) => {
   const name = historyKind(row.kind);
   const id = recordId("core", historyItemId(name, row.deviceId, row.id));
   const kind = `core/history-${name}`;
   const base = row.hasSource ? emptyRecord(id, kind) : undefined;
+  let draft: Save | undefined;
   if (base) {
     const value = await body(plan, row, row.previous, references, true);
-    if (value) base.val = asJson(value);
-    else base.deleted = base.vdeleted = true;
+    if (value) {
+      base.val = asJson(value);
+      if ("transcript" in value) draft = await reconcileTranscript(plan, row, base, value.transcript);
+    } else base.deleted = base.vdeleted = true;
     stamp(base);
     checkLimits([base]);
   }
-  if (!row.pendingId && !row.markers.length) {
+  if (!draft && !row.pendingId && !row.markers.length) {
     if (!base) throw new Error("Missing private history source");
-    if (row.kind !== "queues" && row.value && typeof row.value === "object" && !Array.isArray(row.value)) {
-      const current = references(row, row.value.anchors_json, false);
-      if (!isDeepStrictEqual(current.links, base.val.links))
-        throw new Error("Private history reference changed without an edit");
-    }
+    verifyReferences(row, references, base.val.links);
     return base;
   }
   const value = await body(plan, row, row.value, references, false);
   const changes = pendingChanges(plan, row, id, kind, value, base?.val);
+  if (draft) changes.push({ sequence: null, save: draft });
   const item = visible(
     id,
     kind,
@@ -219,7 +185,10 @@ const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof convert>>[]) =
   }
 };
 
-const bySequence = (a: OrderedSave, b: OrderedSave) => Number(a.sequence - b.sequence);
+const bySequence = (a: OrderedSave, b: OrderedSave) => {
+  if (a.sequence === null) return Number(b.sequence !== null);
+  return b.sequence === null ? -1 : Number(a.sequence - b.sequence);
+};
 export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const prefix = Number(store.meta().legacy?.rows ?? 0);
   const ordered: OrderedSave[] = [];

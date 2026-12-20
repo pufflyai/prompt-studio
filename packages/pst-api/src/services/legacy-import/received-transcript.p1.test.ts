@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, createExtensionStorageDBService } from "pst-db";
-import { createAssetBytesStorage } from "pst-storage";
+import { createAssetBytesStorage, createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { transcriptSchema } from "../core-records/history/transcript";
@@ -27,7 +28,7 @@ const message = (id: string, text: string) => ({
 });
 const latest = message("a", "🦊東京".repeat(165000));
 const second = message("b", "next");
-const seed = async (home: string, head: number, legacy = false) => {
+const seed = async (home: string, head: number, legacy = false, local?: "equal" | "changed") => {
   const storageRoot = join(home, "storage");
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
@@ -43,6 +44,19 @@ const seed = async (home: string, head: number, legacy = false) => {
       logs: service.logs,
       files,
     });
+    const writer = local ? deviceId : "peer";
+    if (local) {
+      const files = createFilesStorageService(storageRoot);
+      const data = Buffer.from(JSON.stringify([latest, local === "equal" ? second : message("b", "offline")]));
+      const file = files.writeFile("p", "f", data);
+      await db.pglite.query(
+        `INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at)
+        VALUES ('f','p','log.json','text',$1,$2,$3,now(),now())`,
+        [file, data.length, files.computeHash(data)],
+      );
+      await db.pglite.exec("UPDATE sessions SET session_file_id='f' WHERE id='s'");
+      await history.claimLocalRecords("sessions", ["s"]);
+    }
     await history.readRecords("sessions");
     const namespace = historyNamespace(principal);
     if (legacy) {
@@ -54,12 +68,12 @@ const seed = async (home: string, head: number, legacy = false) => {
     } else {
       const stream = await service.logs.stream(
         history.owner,
-        { name: "session", scope: "s", stream: "peer", writer: "device" },
+        { name: "session", scope: "s", stream: writer, writer: "device" },
         files.payloads(namespace, "s"),
       );
       const entry = (id: string, lines: string[]) => ({
         id,
-        writerId: "peer",
+        writerId: writer,
         createdAt: new Date().toISOString(),
         value: { lines },
       });
@@ -80,8 +94,8 @@ const seed = async (home: string, head: number, legacy = false) => {
     const session = {
       ...rows[0]!.row,
       title: "Remote",
-      device: { id: "peer", name: "Laptop", ownerId: "account" },
-      session_file_id: "remote-only",
+      device: { id: writer, name: "Laptop", ownerId: "account" },
+      session_file_id: local ? "f" : "remote-only",
     };
     for (const [kind, value] of [
       ["sessions", session],
@@ -89,8 +103,8 @@ const seed = async (home: string, head: number, legacy = false) => {
       ["publications", { id: "s", head, version: "complete", format: legacy ? undefined : "append-log-v1" }],
     ] as const) {
       await db.pglite.query(
-        `INSERT INTO history_rows(owner_id,device_id,kind,record_id,value) SELECT id,'peer',$1,'s',$2::jsonb FROM owners WHERE extension_id=$3`,
-        [kind, JSON.stringify(value), history.owner.extensionId],
+        `INSERT INTO history_rows(owner_id,device_id,kind,record_id,value) SELECT id,$4,$1,'s',$2::jsonb FROM owners WHERE extension_id=$3`,
+        [kind, JSON.stringify(value), history.owner.extensionId, writer],
       );
     }
     await db.pglite.exec(`INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
@@ -175,44 +189,69 @@ test("pre-append pages retain late edits and cannot be substituted with external
 }, 60000);
 
 test.each([
-  [true],
-  [false],
-])("verified private cutover includes the received transcript and index heads, legacy=%s", async (legacy) => {
-  const home = await mkdtemp(join(tmpdir(), "ps-history-heads-"));
-  try {
-    const { input } = await seed(home, 2, legacy);
-    const db = await createDb({ path: join(home, "pstdio.db") });
+  [true, undefined],
+  [false, undefined],
+  [true, "equal" as const],
+  [false, "equal" as const],
+  [true, "changed" as const],
+  [false, "changed" as const],
+])(
+  "verified private cutover includes the received transcript and index heads, legacy=%s local=%s",
+  async (legacy, local) => {
+    const home = await mkdtemp(join(tmpdir(), "ps-history-heads-"));
     try {
-      await db.pglite.exec(`INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('p','example.notes',true,1);
-        UPDATE owners SET history_cursor='{"version":2,"sources":{"peer":1}}' WHERE history_migrated;`);
+      const { input } = await seed(home, 2, legacy, local);
+      const writer = local ? input.deviceId : "peer";
+      const db = await createDb({ path: join(home, "pstdio.db") });
+      try {
+        await db.pglite.exec(`INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('p','example.notes',true,1);
+        UPDATE owners SET history_cursor='{"version":2,"sources":{"${writer}":1}}' WHERE history_migrated;`);
+      } finally {
+        await db.close();
+      }
+      const keys = [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }];
+      const space = await createSyncSpace({ projectId: "p", spaceOwner: null, keys });
+      const personal = await createSyncSpace({ projectId: "p", spaceOwner: principal.accountId, keys });
+      const project = { ...principal, workbenchId: "p", relayOrigin: "https://relay.example", space, personal };
+      const options = { ...input, projects: [project] };
+      await prepareSqliteRelayCutover(options);
+      expect((await prepareSqliteRelayCutover(options)).privateHistory.items).toBe(1);
+      const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(userId));
+      try {
+        const session = legacy ? sessionLogName("s") : genericSessionLogName("s", writer);
+        expect(store.meta().legacy).toMatchObject({
+          state: "converted",
+          spaceOwner: principal.accountId,
+          owners: [
+            { documentId: await personal.documentId(personalIndexLogName(writer)), after: 1, skipped: false },
+            { documentId: await personal.documentId(session), after: 2, skipped: false },
+          ],
+        });
+        const id = `core:${historyItemId("session", writer, "s")}`;
+        const item = store.get(id)!;
+        const published = transcriptSchema.parse((item.canon ?? item.val).transcript);
+        const digest = (last: typeof second) =>
+          createHash("sha256")
+            .update(JSON.stringify([latest, last]))
+            .digest("hex");
+        expect(published.sha256).toBe(digest(second));
+        expect(store.pending()).toHaveLength(local === "changed" ? 1 : 0);
+        if (local === "changed") {
+          const current = transcriptSchema.parse(item.val.transcript);
+          expect(current.sha256).toBe(digest(message("b", "offline")));
+          expect(store.pending()[0]!.save.changes).toEqual([
+            { id, kind: "core/history-session", set: { "/transcript": current } },
+          ]);
+          const assets = createAssetBytesStorage(join(home, "storage"));
+          const owner = recordAssetByteOwner({ projectId: "p", ownerId: "core", space: { type: "private", userId } });
+          for (const { $asset } of [...published.chunks, ...current.chunks]) await assets.verify(owner, $asset);
+        }
+      } finally {
+        store.close();
+      }
     } finally {
-      await db.close();
+      await rm(home, { recursive: true, force: true });
     }
-    const keys = [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }];
-    const space = await createSyncSpace({ projectId: "p", spaceOwner: null, keys });
-    const personal = await createSyncSpace({ projectId: "p", spaceOwner: principal.accountId, keys });
-    const project = { ...principal, workbenchId: "p", relayOrigin: "https://relay.example", space, personal };
-    const options = { ...input, projects: [project] };
-    await prepareSqliteRelayCutover(options);
-    expect((await prepareSqliteRelayCutover(options)).privateHistory.items).toBe(1);
-    const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(userId));
-    try {
-      const session = legacy ? sessionLogName("s") : genericSessionLogName("s", "peer");
-      expect(store.meta().legacy).toMatchObject({
-        state: "converted",
-        spaceOwner: principal.accountId,
-        owners: [
-          { documentId: await personal.documentId(personalIndexLogName("peer")), after: 1, skipped: false },
-          { documentId: await personal.documentId(session), after: 2, skipped: false },
-        ],
-      });
-      expect(
-        transcriptSchema.parse(store.get(`core:${historyItemId("session", "peer", "s")}`)?.val.transcript).byteLength,
-      ).toBe(Buffer.byteLength(JSON.stringify([latest, second])));
-    } finally {
-      store.close();
-    }
-  } finally {
-    await rm(home, { recursive: true, force: true });
-  }
-}, 60000);
+  },
+  60000,
+);

@@ -22,13 +22,18 @@ import { openStore } from "pstdio-records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
+import { readTranscript, transcriptSchema } from "../core-records/history/transcript";
 import { preferenceId } from "../core-records/preferences-layout";
+import { messageEntries } from "../personal-history/log-entries";
+import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
+import { createPersonalLogStreams } from "../personal-history/log-stream";
 import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
 import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
+import type { RecordInput } from "./record-stage";
 
 const fixture = createTransportFixture();
 beforeAll(() => fixture.initialize());
@@ -218,6 +223,11 @@ const publishLegacyNote = async (space: Awaited<ReturnType<typeof createSyncSpac
   return documentId;
 };
 
+const sharedMessage = { id: "old", role: "assistant" as const, parts: [{ type: "text" as const, text: "published" }] };
+const localMessages = [
+  sharedMessage,
+  { id: "new", role: "assistant", parts: [{ type: "text", text: "offline 東京".repeat(90000) }] },
+];
 const seedPrivate = async (input: {
   home: string;
   deviceId: string;
@@ -243,32 +253,83 @@ const seedPrivate = async (input: {
     const device = { id: deviceId, name, ownerId: accountId };
     const insert = async (id: string) => {
       const result = await db.pglite.query<{ row: Record<string, unknown> }>(
-        "INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ($1,$1,$2,now(),now()) RETURNING row_to_json(sessions) AS row",
-        [id, workbenchId],
+        "INSERT INTO sessions(id,title,project_id,session_file_id,created_at,updated_at) VALUES ($1,$1,$2,$3,now(),now()) RETURNING row_to_json(sessions) AS row",
+        [id, workbenchId, id === "published-session" ? "transcript" : null],
       );
       await history.patchRecords("sessions", device, [{ ...result.rows[0]!.row, id, anchors_json: [] }]);
     };
     if (name === "second") {
-      await insert("published-session");
-      const sync = () =>
-        history.synchronizeIndex(deviceId, true, space, (documentId) =>
-          createDocumentRelay({
-            origin: project.relayOrigin,
-            space,
-            documentId,
-            token: async () => token,
-            signal: new AbortController().signal,
-            bridge: bridge.document(accountId, documentId),
-          }),
-        );
+      const id = "published-session";
+      const root = join(home, "storage");
+      const files = createFilesStorageService(root);
+      const data = Buffer.from(JSON.stringify(localMessages));
+      const path = files.writeFile(workbenchId, "transcript", data);
+      await db.pglite.query(
+        `INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at)
+      VALUES ('transcript',$1,'messages.json','session_messages',$2,$3,$4,now(),now())`,
+        [workbenchId, path, data.length, files.computeHash(data)],
+      );
+      await insert(id);
+      await history.claimLocalRecords("sessions", [id]);
+      const relay = (documentId: string) =>
+        createDocumentRelay({
+          origin: project.relayOrigin,
+          space,
+          documentId,
+          token: async () => token,
+          signal: new AbortController().signal,
+          bridge: bridge.document(accountId, documentId),
+        });
+      const logs = createPersonalLogStreams({
+        service: service.logs,
+        owner: history.owner,
+        files: createSessionLogFiles(root),
+        namespace: historyNamespace({ projectId: workbenchId, managerOrigin, accountId }),
+      });
+      const stream = await logs.open(id, deviceId, space, relay);
+      await stream.store.append({ lines: messageEntries(0, sharedMessage) }, { id: "published-message" });
+      await stream.sync.publish();
+      const { head } = await stream.store.status();
+      expect(head).toBe(1);
+      await history.writeHeads(new Map([[id, head]]), new Map(), new Map([[id, "append-log-v1"]]));
+      const sync = () => history.synchronizeIndex(deviceId, true, space, relay);
       await sync();
       await bridge.document(accountId, "index").freeze();
+      await stream.sync.finishFrozen();
       await sync();
     }
     await insert(name);
     await service.flushStatistics();
   } finally {
     await db.close();
+  }
+};
+const verifyConversion = async (
+  home: string,
+  deviceId: string,
+  project: RecordInput["projects"][number],
+  pending: number,
+) => {
+  const { workbenchId, accountId } = project;
+  const input = {
+    home,
+    deviceId,
+    declarations: [
+      {
+        projectId: workbenchId,
+        extensionId,
+        kinds: { view: savedViewsKind, note: { refs: "links", upgrade: { prefix: "" } } },
+      },
+    ],
+    projects: [project],
+    privateOwner: { managerOrigin: project.managerOrigin, accountId },
+    release: "0.53.0",
+    startedAt: 129,
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await prepareSqliteRelayCutover(input);
+    expect(result.records.pending).toBe(1);
+    expect(result.privateHistory.pending).toBe(pending);
   }
 };
 const openConverted = (home: string) => {
@@ -322,23 +383,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         });
       else await receipt.freeze();
       await receipt.complete(after);
-      const input = {
-        home,
-        deviceId,
-        declarations: [
-          {
-            projectId: workbenchId,
-            extensionId,
-            kinds: { view: savedViewsKind, note: { refs: "links", upgrade: { prefix: "" } } },
-          },
-        ],
-        projects: [{ ...project, space, personal }],
-        privateOwner: { managerOrigin: project.managerOrigin, accountId },
-        release: "0.53.0",
-        startedAt: 129,
-      };
-      expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
-      expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
+      await verifyConversion(home, deviceId, { ...project, space, personal }, name === "second" ? 2 : 1);
       const app = await openConverted(home);
       closers.push(app.close);
       expect(app.deviceId).toBe(deviceId);
@@ -404,6 +449,12 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         connect,
         connectPrivate,
         deviceId,
+        readMessages: async (writer: string) => {
+          const item = await preferences.get(historyItemId("session", writer, "published-session"));
+          const assets = records.forAssets({ projectId: workbenchId, ownerId: "core", space: privateSpace });
+          const stream = readTranscript(transcriptSchema.parse(item?.value.transcript), assets);
+          return new Response(stream).text();
+        },
         readSession: (writer: string, id: string) => preferences.get(historyItemId("session", writer, id)),
         personalValue,
         readSkill,
@@ -442,7 +493,11 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       expect(connection.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
     }
     for (const connection of privateConnections) await connection.synchronize();
-    for (const { notes, readSkill, readViews, preference, personalValue, core, readSession } of [a, b, c]) {
+    for (const { notes, readSkill, readViews, preference, personalValue, core, readSession, readMessages } of [
+      a,
+      b,
+      c,
+    ]) {
       for (const [writer, id] of [
         [a.deviceId, "first"],
         [b.deviceId, "second"],
@@ -451,6 +506,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       ] as const) {
         expect((await readSession(writer, id))?.value.row).toMatchObject({ id, title: id });
       }
+      expect((await readMessages(b.deviceId)) === JSON.stringify(localMessages)).toBe(true);
       expect(await personalValue("personal")).toBe("second");
       for (const id of ["first", "second", "lagging"]) expect(await personalValue(`personal-key-${id}`)).toBe(id);
       expect((await core.projectInfo.read(workbenchId)).name).toBe("From the old project");
