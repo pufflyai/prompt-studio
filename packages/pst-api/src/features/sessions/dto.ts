@@ -9,7 +9,7 @@ import {
   sessionFollowUpRequestSchema,
   sessionFollowUpResponseSchema,
   sessionSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export const sessionResponseSchema = sessionSchema.extend(sessionDetailsSchema.shape);
 export { sessionConversationResponseSchema, sessionFollowUpResponseSchema as followUpResponseSchema };

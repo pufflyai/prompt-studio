@@ -1,4 +1,4 @@
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { documentAuthorId } from "../shared";
 import { writeText } from "../text";

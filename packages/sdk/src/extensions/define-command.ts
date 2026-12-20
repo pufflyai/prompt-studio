@@ -9,7 +9,7 @@ import type {
   ParamObjectSchema,
   ParamsOf,
   Struct,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 type CommandContribution<
   TSchema extends ParamObjectSchema | undefined,

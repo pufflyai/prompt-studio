@@ -1,5 +1,5 @@
-import type { NativeTextTarget, TextEditingConnectionInput } from "pstdio-api-contracts";
-import type { TextEditingEvent, TextEditingOpened, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { NativeTextTarget, TextEditingConnectionInput } from "pst-api-contracts";
+import type { TextEditingEvent, TextEditingOpened, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createNativeDocumentService } from "../native-documents/documents";
 export interface TextEditingDeps {

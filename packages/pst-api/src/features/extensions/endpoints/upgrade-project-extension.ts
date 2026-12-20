@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { upgradeProjectExtensionResponseSchema } from "pstdio-api-contracts";
-import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
-import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
+import { upgradeProjectExtensionResponseSchema } from "pst-api-contracts";
+import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
+import { extensionUpgradeConcurrency } from "pst-extensions/preparation-client";
 import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppRouteHandler } from "../../../types";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";

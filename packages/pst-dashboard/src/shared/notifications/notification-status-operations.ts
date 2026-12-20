@@ -1,4 +1,4 @@
-import type { Notification } from "pstdio-api-contracts";
+import type { Notification } from "pst-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";

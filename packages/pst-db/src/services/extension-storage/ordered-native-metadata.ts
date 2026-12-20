@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { documents } from "../../db/schemas/documents";
 import { readFileDocumentState, saveFileDocumentState } from "./document-file-persistence";
 import { documentFilesFor, withDocumentFileTransaction } from "./document-files";

@@ -3,8 +3,8 @@ import {
   type PublishResourceActivity,
   type ResourceActivityEntry,
   resourceActivityEntrySchema,
-} from "pstdio-api-contracts";
-import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 
 interface Reader {
   read(id: string): Promise<{ value: unknown; exists: boolean; deleted: boolean }>;

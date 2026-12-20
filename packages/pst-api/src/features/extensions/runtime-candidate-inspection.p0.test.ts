@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readAcceptedRevision, stopExtensionPreparation } from "pstdio-extensions";
+import { readAcceptedRevision, stopExtensionPreparation } from "pst-extensions";
 import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 import { createRuntimeCandidateInspection } from "./runtime-candidate-inspection";
 import { createTestSkillExtensionSource } from "./test-utils/create-test-extension-source";

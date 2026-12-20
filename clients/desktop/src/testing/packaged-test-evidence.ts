@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { TestInfo } from "@playwright/test";
-import { redactSensitiveText } from "pstdio-logging";
+import { redactSensitiveText } from "pst-logging";
 
 export const attachPackagedLogs = async (
   home: string,

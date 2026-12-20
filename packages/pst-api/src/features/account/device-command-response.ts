@@ -1,5 +1,5 @@
 import { type RouteConfig, z } from "@hono/zod-openapi";
-import { type DeviceCommand, deviceCommandResultSchema } from "pstdio-api-contracts";
+import { type DeviceCommand, deviceCommandResultSchema } from "pst-api-contracts";
 import { AccountRequestError } from "../../services/account/native-account";
 import type { AppRouteHandler } from "../../types";
 import type { RouteDeps } from "../deps";

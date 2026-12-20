@@ -1,4 +1,4 @@
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import { movedValueStamps } from "./ordered-move-stamps";
 import type { OrderedEdit, OrderedOperation, OrderedRecord } from "./ordered-operation";
 

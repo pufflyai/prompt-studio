@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { resolvePstdioHome } from "pstdio-paths";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { resolvePstHome } from "pst-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
@@ -26,7 +26,7 @@ export const revisionDigest = (value: string) => createHash("sha256").update(val
 // Revision ids name cache folders that agent executables start from. 64 bits stay unique
 // across revisions while leaving room within Windows' path limit.
 export const revisionId = (value: string) => revisionDigest(value).slice(0, 16);
-export const preparedCacheRoot = () => join(resolvePstdioHome(), "cache", "extension-revisions");
+export const preparedCacheRoot = () => join(resolvePstHome(), "cache", "extension-revisions");
 export const acceptedRevisionPath = (sourcePath: string) =>
   join(preparedCacheRoot(), "accepted", `${revisionDigest(resolve(sourcePath))}.json`);
 export const preparedRevisionState = (revision: PreparedExtensionRevision | null) =>

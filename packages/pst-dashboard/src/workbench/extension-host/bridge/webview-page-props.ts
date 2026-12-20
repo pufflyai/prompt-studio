@@ -1,5 +1,5 @@
 import type { PageLocation, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
-import { resolvePageParams } from "pstdio-api-contracts";
+import { resolvePageParams } from "pst-api-contracts";
 import type { WorkbenchPageRegistryStoreState } from "../../model";
 
 export const resolveWebviewPageProps = (

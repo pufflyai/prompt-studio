@@ -7,7 +7,7 @@ import {
   parseHotkey,
   validateHotkey,
 } from "@tanstack/hotkeys";
-import { listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
+import { listReservedKeybindings, withNamedKeyCase } from "pst-api-contracts";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {

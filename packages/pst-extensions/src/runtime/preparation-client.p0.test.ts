@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock } from "pst-paths";
 import { expectRejection } from "../test-utils/expect-rejection";
 import {
   createPreparationClient,

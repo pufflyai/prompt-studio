@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { assetReferenceSchema, assetTransferSchema } from "pstdio-api-contracts";
-import { AssetIntegrityError } from "pstdio-storage";
+import { assetReferenceSchema, assetTransferSchema } from "pst-api-contracts";
+import { AssetIntegrityError } from "pst-storage";
 import { AssetTransferError } from "../../services/asset-transfer-service";
 import type { AppBindings } from "../../types";
 import type { RouteDeps } from "../deps";

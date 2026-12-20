@@ -1,4 +1,4 @@
-import type { InvocationScope } from "pstdio-extensions";
+import type { InvocationScope } from "pst-extensions";
 import { createProcessApi, hostStartedGrants } from "../extensions/extension-process-api";
 import type { ProcessEnvironmentSource } from "../extensions/process-environment/permissions";
 import type { WorkspacesRouteDeps } from "./deps";

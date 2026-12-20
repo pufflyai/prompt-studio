@@ -1,5 +1,5 @@
 import { parentPort } from "node:worker_threads";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { acquireFileMutationLock } from "pst-paths";
 
 parentPort!.once("message", (path: string) => {
   acquireFileMutationLock(path);

@@ -1,4 +1,4 @@
-import { initialTextDocumentState } from "pstdio-sync/text";
+import { initialTextDocumentState } from "pst-sync/text";
 import * as Y from "yjs";
 
 export const checkpointText = (state: Uint8Array) => {

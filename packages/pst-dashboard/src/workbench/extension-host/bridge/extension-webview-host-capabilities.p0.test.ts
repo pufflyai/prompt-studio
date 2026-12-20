@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { WEBVIEW_HOST_CAPABILITIES } from "pstdio-api-contracts/extension-kernel";
+import { WEBVIEW_HOST_CAPABILITIES } from "pst-api-contracts/extension-kernel";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 
 const requests = {
@@ -265,7 +265,7 @@ test("notification resolution preserves empty dedupe keys for both operations", 
 test("disconnect aborts native workbench commands with their resource context", async () => {
   const { createWorkbench } = await import("../../model");
   const { createWorkbenchWebviewHostAdapters } = await import("./webview-host-capabilities");
-  const { createHostEventPublisher } = await import("pstdio-extensions/bridge/host");
+  const { createHostEventPublisher } = await import("pst-extensions/bridge/host");
   const workbench = createWorkbench();
   const events = createHostEventPublisher();
   const started = Promise.withResolvers<void>();

@@ -4,7 +4,7 @@ import {
   textEditingConnectionSchema,
   textEditingInitialMemberSchema,
   textEditingRequestSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { textError } from "../../services/text-editing/errors";
 import type { createTextEditingService } from "../../services/text-editing/service";
 import type { AppBindings } from "../../types";
@@ -51,7 +51,7 @@ export const createTextEditingRoutes = (service: ReturnType<typeof createTextEdi
   routes.post(`${base}/stream`, async (c) => {
     const input = addressSchema.parse(await c.req.json());
     // Resolve before returning streaming headers, so invalid connections get a typed reply.
-    const events: import("pstdio-api-contracts/extension-kernel").TextEditingEvent[] = [];
+    const events: import("pst-api-contracts/extension-kernel").TextEditingEvent[] = [];
     let send = (event: (typeof events)[number]) => {
       events.push(event);
     };

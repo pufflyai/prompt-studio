@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import { workspaceExtensions, workspaceStarters } from "pstdio-extensions/distribution";
+import { workspaceExtensions, workspaceStarters } from "pst-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
 

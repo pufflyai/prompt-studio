@@ -1,12 +1,7 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelayConnection } from "pstdio-sync/relay";
-import {
-  liveClientMessageSchema,
-  liveProtocolVersion,
-  syncBlobReferencesFeature,
-  syncRoute,
-} from "pstdio-sync-contracts";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentRelayConnection } from "pst-sync/relay";
+import { liveClientMessageSchema, liveProtocolVersion, syncBlobReferencesFeature, syncRoute } from "pst-sync-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createExtensionDocumentSync } from "./documents";
 import { numberRelayFixture } from "./resource-number-sync.fixture";

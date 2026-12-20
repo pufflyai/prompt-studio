@@ -1,4 +1,4 @@
-import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionsCheckResponse } from "pst-api-contracts";
 
 export const formatExtensionsCheck = (check: ExtensionsCheckResponse) => {
   const lines = [

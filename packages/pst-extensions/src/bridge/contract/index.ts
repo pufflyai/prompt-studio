@@ -2,7 +2,7 @@ import type {
   WebviewHostProps,
   WebviewKeyboardShortcut,
   WebviewKeyboardShortcutRequest,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 export const HOST_READY_EVENT = "pstdio.extension.ready";
 export const HOST_RUNTIME_ERROR_EVENT = "pstdio.extension.runtime-error";
@@ -95,7 +95,7 @@ export type GuestApi = {
   contentHeightChanged?: (height: number) => void;
   contentWidthChanged: (width: number) => void;
   dispatchPointerEvent: (event: WebviewPointerEvent) => void;
-  dispatchKeyboardEvent: (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => Promise<void>;
+  dispatchKeyboardEvent: (event: import("pst-api-contracts").WebviewKeyboardEventParams) => Promise<void>;
   ready: (payload: ReadyPayload) => void;
   clientError: (payload: RuntimeErrorPayload & { causes: RuntimeErrorPayload[] }) => void;
   runtimeError: (payload: RuntimeErrorPayload & { causes?: RuntimeErrorPayload[] }) => void;

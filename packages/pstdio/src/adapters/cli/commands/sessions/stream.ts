@@ -41,7 +41,7 @@ export const createHandler =
       if (event === "approval_request") {
         const req = JSON.parse(data) as { id: string; toolName: string };
         deps.log(
-          `\n⏸ Awaiting approval — use 'pstdio sessions approve --id ${argv.id} --approval-id ${req.id}' to continue.`,
+          `\n⏸ Awaiting approval — use 'pst sessions approve --id ${argv.id} --approval-id ${req.id}' to continue.`,
         );
         deps.log(`  Tool: ${req.toolName}`);
         return;

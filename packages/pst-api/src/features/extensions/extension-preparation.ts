@@ -1,7 +1,7 @@
-import { configureExtensionPreparationWorker, isPreparationHost, runExtensionPreparation } from "pstdio-extensions";
-import type { hashExtensionSource } from "pstdio-extensions/authoring";
-import { createPreparationClient, createPreparationWorker } from "pstdio-extensions/preparation-client";
-import { isPackagedRuntime } from "pstdio-paths";
+import { configureExtensionPreparationWorker, isPreparationHost, runExtensionPreparation } from "pst-extensions";
+import type { hashExtensionSource } from "pst-extensions/authoring";
+import { createPreparationClient, createPreparationWorker } from "pst-extensions/preparation-client";
+import { isPackagedRuntime } from "pst-paths";
 
 const createWorker = () =>
   createPreparationWorker(
@@ -23,7 +23,7 @@ if (isPreparationHost)
   });
 export const hashExtensionSourceAsync = async (sourcePath: string) => {
   if (!isPreparationHost) {
-    const { hashExtensionSource } = await import("pstdio-extensions/authoring");
+    const { hashExtensionSource } = await import("pst-extensions/authoring");
     return hashExtensionSource(sourcePath);
   }
   return runExtensionPreparation<ReturnType<typeof hashExtensionSource>>("source.hash", { sourcePath });

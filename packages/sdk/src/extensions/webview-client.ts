@@ -11,8 +11,8 @@ import type {
   WebviewCommandImplementation,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
-} from "pstdio-api-contracts/extension-kernel";
-import { contractRefId } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
+import { contractRefId } from "pst-api-contracts/extension-kernel";
 import { getCommandValue } from "./command-outcome";
 import type { SettingsMap } from "./define-extension";
 import type { GuestHost } from "./define-extension-view";
@@ -98,7 +98,7 @@ export type WebviewClient<TCommands, TSettings = undefined> = {
       name: string,
       scope?: WebviewPreferencesGetParams["scope"],
     ): import("./webview-service-query").WebviewServiceQuery<
-      import("pstdio-api-contracts/extension-kernel").WebviewPreferenceQueryValue
+      import("pst-api-contracts/extension-kernel").WebviewPreferenceQueryValue
     >;
     get(
       name: string,

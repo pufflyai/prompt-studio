@@ -1,6 +1,6 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQueryDefinition, WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewCommandQueryDefinition, WebviewCommandQueryRequest } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore } from "../../model";
 import { subscribeWebviewViewer, type WebviewFrameVisibility } from "./wait-for-webview-viewer";
 import { getWebviewCommandQueryContext } from "./webview-command-query-context";

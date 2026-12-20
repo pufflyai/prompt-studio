@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import {
   createDb,
   createExtensionInstancesDBService,
@@ -13,8 +13,8 @@ import {
   createProjectsDBService,
   createSkillsDBService,
   createWorkspacesDBService,
-} from "pstdio-db";
-import { createFilesStorageService } from "pstdio-storage";
+} from "pst-db";
+import { createFilesStorageService } from "pst-storage";
 import { createProjectExtensionRuntimeCatalog } from "../features/extensions/project-extension-runtime-catalog";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";

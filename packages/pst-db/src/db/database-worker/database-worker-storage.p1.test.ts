@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { coreOwnerId, resourceNumbers, resourceNumbersDocumentId } from "pstdio-sync/records";
+import { coreOwnerId, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
 import { createArtifactFileProjectionsDBService } from "../../services/extension-storage/artifact-file-projections";
 import { readDocumentHistory, seedDocumentHistory } from "../../services/extension-storage/document-history.fixture";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";

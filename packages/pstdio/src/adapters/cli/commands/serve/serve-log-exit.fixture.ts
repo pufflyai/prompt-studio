@@ -1,5 +1,5 @@
-import { createLogger } from "pstdio-logging";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { createLogger } from "pst-logging";
+import { acquireFileMutationLock } from "pst-paths";
 import { createServeApp } from "./serve-app";
 
 let fatal: ((error: unknown) => void) | undefined;

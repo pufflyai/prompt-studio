@@ -1,4 +1,4 @@
-import type { ExtensionSessionsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionsApi } from "pst-api-contracts/extension-kernel";
 import { createLocalSession, SessionCreateRefused } from "../../sessions/create-local-session";
 import { createSessionBodySchema } from "../../sessions/dto";
 import { toExtensionSession } from "../../sessions/extension-session";

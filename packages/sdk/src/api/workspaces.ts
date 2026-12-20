@@ -10,7 +10,7 @@ import type {
   WorkspaceFileEntry as ContractWorkspaceFileEntry,
   WorkspaceFilesResponse as ContractWorkspaceFilesResponse,
   WriteWorkspaceFileInput as ContractWriteWorkspaceFileInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 /** @deprecated Use ExtensionWorkspaceCreateInput with projectId first. */
 export type CreateWorkspaceInput = ContractCreateWorkspaceInput;

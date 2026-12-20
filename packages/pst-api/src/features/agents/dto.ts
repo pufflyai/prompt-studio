@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { agentAvailabilityTypeSchema, agentInfoSchema, agentModelSchema } from "pstdio-api-contracts";
+import { agentAvailabilityTypeSchema, agentInfoSchema, agentModelSchema } from "pst-api-contracts";
 
 export const agentProjectQuerySchema = z
   .object({

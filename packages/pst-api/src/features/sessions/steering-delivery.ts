@@ -1,4 +1,4 @@
-import type { QueuedSteeringResult, SessionAttachmentRef } from "pstdio-api-contracts";
+import type { QueuedSteeringResult, SessionAttachmentRef } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { hasQueuedSteeringEvidence } from "./queued-steering-evidence";
 import { captureActiveSteering, rejectQueuedSteering as rejected } from "./queued-steering-target";

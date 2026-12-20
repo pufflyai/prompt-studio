@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageAggregateResult } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageAggregateResult } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { owners } from "../../db/schemas.pg";
 

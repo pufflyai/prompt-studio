@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { relativeEmbeddedFileName } from "pstdio-paths";
+import { relativeEmbeddedFileName } from "pst-paths";
 
 export type EmbeddedEngineFile = Blob & { name: string };
 const required = [

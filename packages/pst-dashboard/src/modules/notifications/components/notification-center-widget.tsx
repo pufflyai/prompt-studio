@@ -1,7 +1,7 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import { NotificationCenter, type NotificationCenterAction, type NotificationCenterItem } from "@pstdio/ui";
-import type { Notification, NotificationAction } from "pstdio-api-contracts";
+import type { Notification, NotificationAction } from "pst-api-contracts";
 import { useSyncExternalStore } from "react";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";

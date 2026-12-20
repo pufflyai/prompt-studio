@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { WORKSPACES_COLLECTION_ID } from "pstdio-api-contracts";
+import { WORKSPACES_COLLECTION_ID } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 
 test("saved view queries page in configured order and preserve the separate default", async () => {

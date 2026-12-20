@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { defaultLocalWorkspaceCapabilities } from "pstdio-db";
-import { createWorktree } from "pstdio-wt";
+import { defaultLocalWorkspaceCapabilities } from "pst-db";
+import { createWorktree } from "pst-wt";
 import type { AppBindings } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import {

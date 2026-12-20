@@ -8,7 +8,7 @@ import type {
   HarnessSession,
   HarnessStartInput,
   SessionMessage,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import {

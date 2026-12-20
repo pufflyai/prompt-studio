@@ -1,4 +1,4 @@
-import { createPreparationScope } from "pstdio-extensions";
+import { createPreparationScope } from "pst-extensions";
 import { type CheckOwner, joinPreparationDependencies } from "./pending-webview-checks";
 
 type Refresh = CheckOwner & {

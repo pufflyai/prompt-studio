@@ -203,7 +203,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
         (lane === "quarantine" &&
           input.target.platform === "win32" &&
           run.runner === "bun" &&
-          ["pstdio-db", "harness-codex", "harness-pi", "pstdio-planner", "@pstdio/desktop"].includes(run.owner)),
+          ["pst-db", "harness-codex", "harness-pi", "pstdio-planner", "@pstdio/desktop"].includes(run.owner)),
     } satisfies PlannedRun;
   });
   return sealTestPlan({

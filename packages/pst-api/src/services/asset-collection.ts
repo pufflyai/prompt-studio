@@ -1,7 +1,7 @@
-import { type AssetOwner, assetOwnerSchema } from "pstdio-api-contracts";
-import type { AssetCollectionPage } from "pstdio-api-contracts/extension-kernel";
-import type { createAssetTransfersDBService } from "pstdio-db";
-import type { createAssetBytesStorage } from "pstdio-storage";
+import { type AssetOwner, assetOwnerSchema } from "pst-api-contracts";
+import type { AssetCollectionPage } from "pst-api-contracts/extension-kernel";
+import type { createAssetTransfersDBService } from "pst-db";
+import type { createAssetBytesStorage } from "pst-storage";
 import type { createAssetTransferOperations } from "./asset-transfer-operations";
 
 const collectionPosition = (cursor: string) => {

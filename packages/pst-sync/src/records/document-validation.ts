@@ -1,10 +1,4 @@
-import {
-  canonicalJson,
-  type Json,
-  type SharedEdit,
-  type StorageGroup,
-  type StorageRecord,
-} from "pstdio-sync-contracts";
+import { canonicalJson, type Json, type SharedEdit, type StorageGroup, type StorageRecord } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import { recordTypeName } from "./document-edits";
 import { normalizeDocumentJson } from "./document-json";

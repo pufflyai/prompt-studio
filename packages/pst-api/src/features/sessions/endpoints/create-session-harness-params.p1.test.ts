@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessResumeInput, HarnessStartInput } from "pstdio-api-contracts";
-import { harnessParamsPreferenceKey } from "pstdio-db";
+import type { HarnessResumeInput, HarnessStartInput } from "pst-api-contracts";
+import { harnessParamsPreferenceKey } from "pst-db";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import {

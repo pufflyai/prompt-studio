@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
-import { type OrderedRecord, observeOrderedRecord, orderedBody } from "pstdio-sync/records";
-import type { Json } from "pstdio-sync-contracts";
+import { type OrderedRecord, observeOrderedRecord, orderedBody } from "pst-sync/records";
+import type { Json } from "pst-sync-contracts";
 import { jsonBatches } from "../services/extension-storage/json-batches";
 import { canonicalRecordFromRow, stableRecordColumns } from "../services/extension-storage/ordered-record-row";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";

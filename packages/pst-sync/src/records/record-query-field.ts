@@ -4,7 +4,7 @@ import {
   type Json,
   type StorageIndexField,
   type StorageRecordIndex,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { derivedQueryValue, validateDerivedField } from "./record-query-derive";
 
 export const fieldValue = (value: Json, path: string[]) => {

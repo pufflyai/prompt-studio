@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import {
   acceptPreparedRevision,
   inspectExtensionLoadKey,
@@ -7,7 +7,7 @@ import {
   preparedRevisionState,
   readAcceptedRevision,
   restartBackendWorker,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
 import { hasBlockingErrors } from "../features/extensions/extension-diagnostics";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import type { ExtensionSetupWarning } from "pstdio-api-contracts";
+import type { ExtensionSetupWarning } from "pst-api-contracts";
 import { apiLogger } from "../../../lib/logger";
 import { traceSetupPhase } from "../../../lib/setup-phase";
 import { AccountRequestError } from "../../../services/account/native-account";

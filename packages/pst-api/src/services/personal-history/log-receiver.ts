@@ -1,7 +1,7 @@
-import type { SessionMessage } from "pstdio-api-contracts";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import type { SessionMessage } from "pst-api-contracts";
+import type { SyncSpace } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import { createLineReader } from "./log-entries";
 import type { SessionLogFiles } from "./log-files";
 import { sessionLogName } from "./log-publisher";

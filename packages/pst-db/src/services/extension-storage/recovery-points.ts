@@ -1,7 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { AssetStore, StorageOwner } from "pstdio-sync";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { AssetStore, StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
 import { assertStorageProjectAdmitted } from "../../db/storage-admission";

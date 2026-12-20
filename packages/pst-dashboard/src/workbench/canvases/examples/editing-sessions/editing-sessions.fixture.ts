@@ -4,8 +4,8 @@ import {
   type GuestHost,
   type WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbenchWebviewHostCapabilities } from "../../../extension-host/bridge/webview-host-capabilities";
 import { createWorkbench } from "../../../model/index";
 

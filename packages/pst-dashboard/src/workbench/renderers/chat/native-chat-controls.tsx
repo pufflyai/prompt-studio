@@ -2,7 +2,7 @@ import { Button, Flex } from "@chakra-ui/react";
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
 import { type ChatInputQuestionPrompt, type ChatInputQuestionResponse, HarnessControls } from "@pstdio/ui/chat-ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
-import { controlValueSchema } from "pstdio-api-contracts";
+import { controlValueSchema } from "pst-api-contracts";
 import type { ReactNode } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";

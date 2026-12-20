@@ -1,7 +1,7 @@
-import type { StorageOwner } from "pstdio-sync";
-import { prepareRecordTextEdit, readNativeRecordSources } from "pstdio-sync/records";
-import { readTextDocumentSeed, saveTextDocument } from "pstdio-sync/text";
-import type { StorageGroup } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { prepareRecordTextEdit, readNativeRecordSources } from "pst-sync/records";
+import { readTextDocumentSeed, saveTextDocument } from "pst-sync/text";
+import type { StorageGroup } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
 import { nativeDocumentId } from "../../services/extension-storage/native-record-projection";

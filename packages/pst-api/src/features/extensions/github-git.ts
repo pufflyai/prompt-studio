@@ -3,8 +3,8 @@ import { readdirSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
-import type { InspectGitHub } from "pstdio-api-contracts";
-import { requireGitExecutable } from "pstdio-wt";
+import type { InspectGitHub } from "pst-api-contracts";
+import { requireGitExecutable } from "pst-wt";
 
 import { signalProcessTree } from "./process-group";
 

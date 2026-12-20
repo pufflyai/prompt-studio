@@ -1,4 +1,4 @@
-import { canonicalJson, fingerprint, type Json, type StorageRecord } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
 import { collectionMoveMarkerId, collectionRecordPrefix, recordKeyPrefix, storageRecordId } from "./namespaces";
 import type { GroupCommit } from "./types";
 

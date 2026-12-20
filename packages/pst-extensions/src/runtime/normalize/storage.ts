@@ -1,4 +1,4 @@
-import type { StorageLogDefinition, StorageTextDeclaration } from "pstdio-api-contracts/extension-kernel";
+import type { StorageLogDefinition, StorageTextDeclaration } from "pst-api-contracts/extension-kernel";
 
 const object = (input: unknown, keys: string[]) => {
   if (!input || typeof input !== "object" || Array.isArray(input))

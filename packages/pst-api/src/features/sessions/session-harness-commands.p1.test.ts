@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ProcessHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessHandle } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";

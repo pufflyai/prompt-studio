@@ -1,7 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { WorkbenchOrigin } from "pstdio-api-contracts";
-import { type DeviceCommand, deviceCommandSchema } from "pstdio-api-contracts";
-import { type Json, jsonSchema } from "pstdio-sync-contracts";
+import type { WorkbenchOrigin } from "pst-api-contracts";
+import { type DeviceCommand, deviceCommandSchema } from "pst-api-contracts";
+import { type Json, jsonSchema } from "pst-sync-contracts";
 import { approveSessionHandler, approveSessionRoute } from "../../features/sessions/endpoints/approve-session";
 import { createSessionHandler, createSessionRoute } from "../../features/sessions/endpoints/create-session";
 import { followUpSessionHandler, followUpSessionRoute } from "../../features/sessions/endpoints/follow-up-session";

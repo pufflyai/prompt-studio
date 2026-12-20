@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { channel } from "node:diagnostics_channel";
-import type { BackendArmedCaptureData } from "pstdio-api-contracts/extension-kernel";
+import type { BackendArmedCaptureData } from "pst-api-contracts/extension-kernel";
 import { runtimeOperationChannel } from "../runtime-operation";
 import { captureBackendDiagnostic } from "./capture";
 

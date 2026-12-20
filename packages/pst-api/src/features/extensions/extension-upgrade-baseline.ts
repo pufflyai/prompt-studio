@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gitSourceSchema } from "pstdio-api-contracts";
-import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { withFileMutationLock } from "pstdio-paths";
+import { gitSourceSchema } from "pst-api-contracts";
+import { createRegistryClient, parseRegistrySourceRef } from "pst-extensions/distribution";
+import { withFileMutationLock } from "pst-paths";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { copyExtensionSource } from "./copy-extension-source";
 import { isSameDirectory } from "./extension-install-paths";

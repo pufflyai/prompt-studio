@@ -1,4 +1,4 @@
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries } from "../../features/extensions/publication/catalog";

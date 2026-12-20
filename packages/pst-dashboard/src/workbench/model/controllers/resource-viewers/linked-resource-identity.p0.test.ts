@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { planMainDeparture } from "../navigation/main-page-departure";
 import { createResourceViewerFixture, viewerPage, viewerPanel, viewerResource } from "./resource-viewer-test-fixture";

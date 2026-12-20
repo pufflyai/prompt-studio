@@ -1,6 +1,6 @@
 import { watch as fsWatch, mkdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { isPreparationHost } from "pstdio-extensions";
+import { isPreparationHost } from "pst-extensions";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import type { ExtensionWatchProcess } from "./extension-watch-process";
 

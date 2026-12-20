@@ -5,7 +5,7 @@ import {
   type DirectoryTreeWatcher,
   readArtifactFileState,
   type WatchDirectory,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import type { ArtifactMountWriteLedger } from "./write-ledger";
 
 // A burst ends this long after its last change, so one save that touches several files

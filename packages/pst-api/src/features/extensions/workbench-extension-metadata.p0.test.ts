@@ -6,9 +6,9 @@ import type {
   ContributionKind,
   ExtensionDefinition,
   WebviewCapabilityDeclaration,
-} from "pstdio-api-contracts/extension-kernel";
-import { type LoadedExtensionSource, normalizeExtensionSources } from "pstdio-extensions";
-import { readPublishedWebviewRevision, recordPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
+} from "pst-api-contracts/extension-kernel";
+import { type LoadedExtensionSource, normalizeExtensionSources } from "pst-extensions";
+import { readPublishedWebviewRevision, recordPublishedWebviewRevision } from "pst-extensions/prepared-cache";
 import { createExtensionWebviewAccess } from "./extension-webview-access";
 import { prepareWebviewBuildCache } from "./extension-webview-build-cache";
 import {

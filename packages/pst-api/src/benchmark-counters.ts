@@ -1,5 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { type DbClient, sql } from "pstdio-db";
+import { type DbClient, sql } from "pst-db";
 import type { RuntimeHost } from "./features/runtime/routes";
 import { isRuntimeBearerAuthorized, isRuntimeOriginAllowed } from "./features/runtime/runtime-auth";
 import type { AppBindings } from "./types";

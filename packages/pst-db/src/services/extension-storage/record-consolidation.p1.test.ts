@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import type { OrderedRecord } from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+import type { OrderedRecord } from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { owners, projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";

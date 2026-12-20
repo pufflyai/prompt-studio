@@ -1,4 +1,4 @@
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type { ResourceRef } from "../../model";
 import type { ExtensionTreeRendererRecord } from "./tree-renderer-contribution-types";
 

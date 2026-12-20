@@ -1,4 +1,4 @@
-import type { DocumentStore } from "pstdio-sync";
+import type { DocumentStore } from "pst-sync";
 import type { PersonalDevice } from "./store";
 
 export const historyReferenceOwner = (projectId: string) => ({

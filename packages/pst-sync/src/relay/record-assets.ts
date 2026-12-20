@@ -1,4 +1,4 @@
-import type { Asset, AssetReference } from "pstdio-sync-contracts";
+import type { Asset, AssetReference } from "pst-sync-contracts";
 import { openBlob, type SyncSpace, sealBlob, UnreadableSyncData } from "../encryption";
 import type { AssetStore } from "../shared";
 import { DocumentBlobsMissing, type DocumentRelay } from "./document-sync-types";

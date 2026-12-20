@@ -13,9 +13,10 @@ type RootManifest = {
 type WorkspaceManifest = {
   name?: string;
   publisher?: string;
-  engines?: { pstdio?: string };
+  engines?: { pstdio?: string; pst?: string };
 };
-const isExtensionManifest = (manifest: WorkspaceManifest) => Boolean(manifest.publisher && manifest.engines?.pstdio);
+const isExtensionManifest = (manifest: WorkspaceManifest) =>
+  Boolean(manifest.publisher && (manifest.engines?.pstdio ?? manifest.engines?.pst));
 
 export type ChangesetValidationIssue = {
   filePath: string;

@@ -1,6 +1,6 @@
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { accountEvents, createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   publishExtensionEvent,
   subscribeToExtensionEventFeed,

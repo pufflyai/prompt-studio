@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbenchWebviewHostCapabilities } from "../../extension-host/bridge/webview-host-capabilities";
 import {
   createResourceViewerFixture,

@@ -1,5 +1,5 @@
 import type { CommandNotice, CommandOutcome } from "@pstdio/sdk/extensions";
-import { validatedCommandOutcomeSchema } from "pstdio-api-contracts";
+import { validatedCommandOutcomeSchema } from "pst-api-contracts";
 import { serializeError } from "./internals";
 import type { CommandRunnerEnvironment, CommandRunnerHostDeps } from "./types";
 

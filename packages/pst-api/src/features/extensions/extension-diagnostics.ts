@@ -1,4 +1,4 @@
-import type { ExtensionDiagnostic, ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionDiagnostic, ExtensionsCheckResponse } from "pst-api-contracts";
 
 export type UnknownRecord = Record<string, unknown>;
 

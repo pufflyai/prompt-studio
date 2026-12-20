@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
-import { sessionStatusSchema } from "pstdio-api-contracts";
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
+import { sessionStatusSchema } from "pst-api-contracts";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { resource_links, sessions, workspaces } from "../../db/schemas.pg";
 import { storageOwnerKey } from "../extension-storage/storage-owner-key";

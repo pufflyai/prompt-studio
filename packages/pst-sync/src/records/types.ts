@@ -1,4 +1,4 @@
-import type { StorageGroup, StorageResolution } from "pstdio-sync-contracts";
+import type { StorageGroup, StorageResolution } from "pst-sync-contracts";
 
 /** Legacy local conditions still fence the observed record lifetime at relay order. */
 export type GroupCommit = Omit<StorageGroup, "edits"> & {

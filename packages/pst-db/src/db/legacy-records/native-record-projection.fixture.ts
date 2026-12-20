@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageRecord } from "pst-sync-contracts";
 import { materializeNativeRecord } from "../../services/extension-storage/native-record-projection";
 import { derivedQueryValues, readDerivedQueryIndexes } from "../../services/extension-storage/record-derived-fields";
 import {

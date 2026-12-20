@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   type OrderedOperation,
   type OrderedRecord,
@@ -6,8 +6,8 @@ import {
   projectOrderedOperation,
   validateOrderedNativeOperation,
   verifyOrderedOperation,
-} from "pstdio-sync/records";
-import { assertStorageLimits } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { assertStorageLimits } from "pst-sync-contracts";
 import type { OrderedJournal } from "./ordered-journal";
 import { orderedNativeRequestPrefix } from "./ordered-native-identity";
 import { rememberOrderedTextGeneration } from "./ordered-native-recovery";

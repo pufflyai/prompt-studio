@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { identityMembershipSql } from "./record-identity-predicate";
 import { identityQueryText } from "./record-identity-query";
 import { recordIndexName } from "./record-index-lifecycle";

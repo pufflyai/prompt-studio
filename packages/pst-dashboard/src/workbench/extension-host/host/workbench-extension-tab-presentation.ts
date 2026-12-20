@@ -7,7 +7,7 @@ import {
   type ScopedQuerySnapshot,
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type { Disposable, WorkbenchPanelTab, WorkbenchTabSnapshot } from "../../model";
 import { resolveWebviewPageProps } from "../bridge/webview-page-props";
 import { toWorkbenchNavigationTarget } from "./extension-navigation-target";

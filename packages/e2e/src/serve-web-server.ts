@@ -18,7 +18,7 @@ process.env.E2E_HOME = homePath;
 
 const bunCacheDir = process.env.E2E_BUN_CACHE_DIR ?? join(tmpdir(), "pstdio-e2e-bun-cache", e2eRunId);
 
-// The isolated `pstdio serve` runtime shared by the dashboard and performance suites.
+// The isolated `pst serve` runtime shared by the dashboard and performance suites.
 export const serveWebServer = {
   command: `bun src/scripts/serve-ui.ts --host ${serverUrl.hostname} --port ${serverUrl.port}`,
   // Liveness deliberately precedes background extension setup. Functional tests need their
@@ -32,6 +32,7 @@ export const serveWebServer = {
   env: {
     PSTDIO_DISABLE_EMBED_MANIFEST: "1",
     PSTDIO_DB_PATH: ":memory:",
+    PSTDIO_STORAGE_PATH: join(homePath, "storage"),
     PSTDIO_EVENT_BUS_BUFFER_SIZE: "5",
     PSTDIO_HOME: homePath,
     PSTDIO_LOG_PATH: join(repoRoot, "packages/e2e/test-results/ui-runtime", `${e2eRunId}.jsonl`),

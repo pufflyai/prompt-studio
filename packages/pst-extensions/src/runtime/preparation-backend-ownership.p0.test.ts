@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deserialize } from "node:v8";
 import { Worker } from "node:worker_threads";
-import { isProcessAlive } from "pstdio-paths";
+import { isProcessAlive } from "pst-paths";
 import { definitionDigest } from "./backend-process/definition-cache";
 import { backendWorkerCommand } from "./backend-process/pool";
 import { startBackendWorker } from "./backend-process/supervisor";

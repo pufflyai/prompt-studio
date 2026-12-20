@@ -7,7 +7,7 @@ import type {
   Page,
   SetNotificationStatusInput,
   UpdateNotificationInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RequestFn, RequestOptions } from "./request";
 
 /** @deprecated Use client.activity.publish for durable feedback. The inbox retires in API 0.7. */

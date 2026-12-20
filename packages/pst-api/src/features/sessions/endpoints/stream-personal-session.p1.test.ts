@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "../deps";
 import type { SessionEventSink } from "../session-stream-connections";
 import { streamPersonalSession } from "./stream-personal-session";

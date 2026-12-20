@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { ExtensionConnectionsApi } from "pstdio-api-contracts/extension-kernel";
-import { createProcessOwner, type RuntimeHarnessRecord } from "pstdio-extensions";
+import type { ExtensionConnectionsApi } from "pst-api-contracts/extension-kernel";
+import { createProcessOwner, type RuntimeHarnessRecord } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { ExtensionTargets } from "../extensions/extension-targets";
 import { createHarnessContextFactory } from "./harness-context";

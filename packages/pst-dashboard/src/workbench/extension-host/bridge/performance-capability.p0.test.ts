@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { parseWebviewCapabilityParams } from "./webview-capability-params";
 

@@ -12,7 +12,7 @@ import {
   type DbClient,
   eq,
   projects,
-} from "pstdio-db";
+} from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createProjectService } from "./project-service";

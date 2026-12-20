@@ -5,14 +5,14 @@ import {
   nativeDocumentOpenSchema,
   nativeDocumentSnapshotSchema,
   nativePresenceUpdateSchema,
-} from "pstdio-api-contracts";
-import { NativeDocumentRoomError } from "pstdio-db";
+} from "pst-api-contracts";
+import { NativeDocumentRoomError } from "pst-db";
 import {
   NativeSourcePendingError,
   NativeSourceRecoveryError,
   NativeSourceRetiredError,
   StorageRevisionChangedError,
-} from "pstdio-sync";
+} from "pst-sync";
 import type { createNativeDocumentService } from "../../services/native-documents/documents";
 import { NativeDocumentSourceError } from "../../services/native-documents/file-source";
 import { NativePresenceError } from "../../services/native-documents/presence";

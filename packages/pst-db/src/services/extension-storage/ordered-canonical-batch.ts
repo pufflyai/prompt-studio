@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedRecord } from "pst-sync/records";
 import type { OrderedJournal } from "./ordered-journal";
 import type { OrderedPublicationBaseline } from "./ordered-record-publication";
 

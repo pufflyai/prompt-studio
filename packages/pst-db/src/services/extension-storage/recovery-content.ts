@@ -1,9 +1,9 @@
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import { and, eq, like } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pstdio-sync/records";
-import { publishedExtensionsId } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pst-sync/records";
+import { publishedExtensionsId } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents as storage_documents } from "../../db/schemas/documents";

@@ -78,4 +78,4 @@ export const cloneGitRemote = async (remote: string, folder: string) => {
   throw new Error(`Could not clone ${withoutCredentials(remote)}: ${output}`);
 };
 
-import { requireGitExecutable } from "pstdio-wt";
+import { requireGitExecutable } from "pst-wt";

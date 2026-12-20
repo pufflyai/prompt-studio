@@ -1,6 +1,6 @@
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
-import type { LogDelivery, LogReceivedBatch, LogStreamStore } from "pstdio-sync/logs";
-import { canonicalJson, fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
+import type { LogDelivery, LogReceivedBatch, LogStreamStore } from "pst-sync/logs";
+import { canonicalJson, fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/schemas.pg";
 import { orderedLogPendingThrough, readOrderedLogPending } from "./ordered-log-pending";

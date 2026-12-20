@@ -6,8 +6,8 @@ import type {
   WorkbenchExtensionHarnessRecord,
 } from "@pstdio/sdk/api";
 import { EmptyState } from "@pstdio/ui";
-import type { AgentInfo } from "pstdio-api-contracts";
-import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
+import type { AgentInfo } from "pst-api-contracts";
+import { selectExtensionUpgradeCandidates } from "pst-api-contracts/extension-host";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";

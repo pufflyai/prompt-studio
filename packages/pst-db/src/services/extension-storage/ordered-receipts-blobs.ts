@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { openBlob, type SyncSpace } from "pstdio-sync/encryption";
-import { type OrderedIndexBlobs, type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import { openBlob, type SyncSpace } from "pst-sync/encryption";
+import { type OrderedIndexBlobs, type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import { type IndexNode, type IndexNodeFiles, type IndexNodeKind, sortIndexChildren } from "./index-node-files";
 
 /** Rows the database kept before index nodes moved to files; only the upgrade reads them. */

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extensionReleaseBundleSchema, type PackageIdentity } from "pstdio-extensions/distribution";
+import { extensionReleaseBundleSchema, type PackageIdentity } from "pst-extensions/distribution";
 
 type ReleaseSource = PackageIdentity & { bytes: Uint8Array };
 

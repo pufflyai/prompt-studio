@@ -1,8 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { ResourceRenumberedEvent } from "pstdio-api-contracts/extension-kernel";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, editResourceDocument } from "pstdio-sync/records";
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { ResourceRenumberedEvent } from "pst-api-contracts/extension-kernel";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, editResourceDocument } from "pst-sync/records";
+import type { StorageRecord } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { resource_numbers as identities } from "../../db/schemas.pg";
 import type { RecordChange } from "./record-changes";

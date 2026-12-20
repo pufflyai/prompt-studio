@@ -1,13 +1,5 @@
-import {
-  openBlob,
-  openState,
-  openUpdate,
-  type SyncSpace,
-  sealBlob,
-  sealState,
-  sealUpdate,
-} from "pstdio-sync/encryption";
-import type { createDocumentRelay } from "pstdio-sync/relay";
+import { openBlob, openState, openUpdate, type SyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
+import type { createDocumentRelay } from "pst-sync/relay";
 import type { createCheckpoint } from "./checkpoint";
 
 const hash = (bytes: Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");

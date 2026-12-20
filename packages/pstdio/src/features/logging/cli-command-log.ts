@@ -1,4 +1,4 @@
-import { createLogger, errorDetails } from "pstdio-logging";
+import { createLogger, errorDetails } from "pst-logging";
 
 const normalized = (token: string) => (token === "workspaces" ? "workspace" : token);
 const normalizeCommandPath = (tokens: string[]) => tokens.map(normalized).join(" ").trim();

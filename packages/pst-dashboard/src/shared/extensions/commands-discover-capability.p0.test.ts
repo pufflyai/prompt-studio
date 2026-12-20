@@ -54,7 +54,7 @@ test("discovery resolves the provider's labels for the calling project", async (
 });
 
 import { contractRef, createWebviewClient, type GuestHost, viewDataEvents } from "@pstdio/sdk/extensions";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import i18n from "@/i18n";
 import { publishExtensionEvent } from "./extension-webview-broadcast";
 import { subscribeWebviewExtensionEvents } from "./extension-webview-events";

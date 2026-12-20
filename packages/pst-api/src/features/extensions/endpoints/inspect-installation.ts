@@ -4,7 +4,7 @@ import {
   inspectGitHubSchema,
   inspectInstallTargetSchema,
   installTargetSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { extensionInstallFailure } from "../extension-install-failure";
 import { requireInstallAccess } from "../extension-install-target";

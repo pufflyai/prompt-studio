@@ -5,9 +5,9 @@ import {
   findViewSortsProblem,
   type KanbanViewSettings,
   kanbanViewSettingsSchema,
-} from "pstdio-api-contracts";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
-import type { ViewFilterGroup, ViewSort } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
+import type { ViewFilterGroup, ViewSort } from "pst-api-contracts/extension-kernel";
 
 export type BoardKind = "kanban" | "resourceList" | "dataTable";
 export interface ViewDraft {

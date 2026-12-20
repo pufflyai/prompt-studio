@@ -4,7 +4,7 @@ import type {
   WebviewCommandQueryDefinition,
   WebviewCommandQueryEvent,
   WebviewCommandsExecuteParams,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { resolveEventReferenceId } from "./event-reference";
 import type { GuestHost } from "./guest-host";
 import { runQueryCleanup } from "./query-cleanup";

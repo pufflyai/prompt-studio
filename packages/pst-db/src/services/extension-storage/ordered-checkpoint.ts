@@ -1,9 +1,9 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedDecision, OrderedOperation, OrderedRecord } from "pstdio-sync/records";
-import { applyOrderedNativeOperation } from "pstdio-sync/records";
-import type { createOrderedReceiptIndex, OrderedIndexReference } from "pstdio-sync/relay";
-import { encodeOrderedEntry, type OrderedReceipt } from "pstdio-sync/relay";
-import { type Asset, fingerprint, type Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedDecision, OrderedOperation, OrderedRecord } from "pst-sync/records";
+import { applyOrderedNativeOperation } from "pst-sync/records";
+import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
+import { encodeOrderedEntry, type OrderedReceipt } from "pst-sync/relay";
+import { type Asset, fingerprint, type Json } from "pst-sync-contracts";
 import { checkpointCanonicalRecords } from "./ordered-checkpoint-records";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rememberResourceNumber, resourceNumbers } from "pstdio-sync/records";
+import { rememberResourceNumber, resourceNumbers } from "pst-sync/records";
 import * as Y from "yjs";
 import { createDb } from "../db/connection.pglite";
 import { storage_current_records } from "../db/schemas.pg";

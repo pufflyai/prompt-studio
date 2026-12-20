@@ -1,5 +1,5 @@
 import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
-import { featureFlagsSchema } from "pstdio-api-contracts";
+import { featureFlagsSchema } from "pst-api-contracts";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { getInstallationSettings, readConfirmedSettings } from "@/shared/settings/synced-settings";

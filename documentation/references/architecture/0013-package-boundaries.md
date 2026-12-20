@@ -8,8 +8,8 @@ layer-map change. Private packages use explicit export subpaths and have a
 per-package export limit.
 
 Cross-package native editor integration tests live in `packages/e2e`. They may
-start the real `pstdio-api/app` host and use the Workbench session helpers
-from `pstdio-dashboard/testing`.
+start the real `pst-api/app` host and use the Workbench session helpers
+from `pst-dashboard/testing`.
 
 ## Bundled presentation ownership
 
@@ -33,76 +33,76 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 ## Layers
 
 1. **Contracts and utilities**
-   `pstdio-sync-contracts` defines private blind synchronization wire schemas,
+   `pst-sync-contracts` defines private blind synchronization wire schemas,
    canonical JSON fingerprints and current storage authoring inputs. Its only
    package export depends on Zod and Web Crypto. Its scripts retain a shared
    isolated PostgreSQL/object-storage test runner; this is not a runtime export.
-   It imports no host, SDK, UI, database implementation or provider code. Its consumers, such as `pstdio-sync`, `pstdio-db`,
-   `pstdio-api`, `pstdio-relay`, and `pstdio-account-manager`, declare their own
-   dependency and layer-map edge. `pstdio-api-contracts`
+   It imports no host, SDK, UI, database implementation or provider code. Its consumers, such as `pst-sync`, `pst-db`,
+   `pst-api`, `pst-relay`, and `pst-account-manager`, declare their own
+   dependency and layer-map edge. `pst-api-contracts`
    consumes its identity and exact-target schemas for local environment bindings;
    it adds no host or provider dependency to the synchronization package.
 
-   `pstdio-api-contracts`, `pstdio-file-types`, `pstdio-theme`, `pstdio-paths`,
-   `pstdio-logging`, `pstdio-wt`, `pstdio-db`, and
-   `pstdio-storage` define stable contracts, file-type metadata, paths, logging,
+   `pst-api-contracts`, `pst-file-types`, `pst-theme`, `pst-paths`,
+   `pst-logging`, `pst-wt`, `pst-db`, and
+   `pst-storage` define stable contracts, file-type metadata, paths, logging,
    Git, persistence, and filesystem storage primitives.
-   `pstdio-storage` reuses asset reference types from `pstdio-sync-contracts`
-   and does not depend on `pstdio-db`. They do not
+   `pst-storage` reuses asset reference types from `pst-sync-contracts`
+   and does not depend on `pst-db`. They do not
    depend on SDK, UI, workbench, dashboard, or API host packages.
-   `pstdio-theme` owns browser-free palette conversion for the extension runtime
+   `pst-theme` owns browser-free palette conversion for the extension runtime
    and UI importer. UI bundles its implementation and public types; it is not
    a published SDK contract.
-   `pstdio-db` also consumes synchronization contracts for durable document state,
+   `pst-db` also consumes synchronization contracts for durable document state,
    current-record projections and encrypted record-stream persistence. Its development-only
    SDK dependency lets query conformance tests compare real SQL behavior with the
    public in-memory storage helper. Runtime DB source never imports the SDK; the
    boundary checker restricts this edge to test and fixture source.
-   The private `pstdio-sync` package owns the production, runtime-neutral record
+   The private `pst-sync` package owns the production, runtime-neutral record
    and text engines. Its root entry owns shared storage ports; records, text,
    transient presence, encryption, relay and append-only logs have separate entry points. Module
    dependency checks keep text and presence independent of host and editor code.
    The seven exports are module contracts, not individual internal file exports.
-   It accepts storage adapters; `pstdio-db` supplies the durable local adapter.
+   It accepts storage adapters; `pst-db` supplies the durable local adapter.
    [Sync modules](0026-synchronization-contracts.md#sync-modules) defines each owner.
 
-   The private `pstdio-diagnostics` package owns the bounded performance capture,
+   The private `pst-diagnostics` package owns the bounded performance capture,
    recording and evidence summaries shared by desktop and benchmark drivers. It
    depends only on payload contracts. Callers supply native process observations;
    it imports no Electron, UI, database or client code. Desktop, CLI and E2E
    declare their own dependency on it. Native sampling stays in the host.
    It also owns process-local operation spans and asynchronous origin context.
-   `pstdio-db`, `pstdio-extensions` and `pstdio-api` depend on this primitive to
+   `pst-db`, `pst-extensions` and `pst-api` depend on this primitive to
    publish bounded query measurements and preserve command, route-pattern and
    background-task origins before asynchronous queueing. This adds no database,
    API or extension-runtime dependency to the diagnostics package. Backend
    monitoring extensions consume the documented Node diagnostics channel and
    own their bounded subscription lifetime.
 
-   The private `pstdio-benchmarks` package owns benchmark measurements, suite membership,
+   The private `pst-benchmarks` package owns benchmark measurements, suite membership,
    sampling, budget policy and shared browser helpers. It has no workspace dependencies.
-   Packages with benchmarks declare it as a development dependency. `pstdio-scripts`
+   Packages with benchmarks declare it as a development dependency. `pst-scripts`
    also declares it as a development dependency so priority dispatch and CI coverage
    use the same suite registry. Production entry points do not import it. Its root
    export provides shared tooling; the writer-only entry avoids loading other helpers.
 
    `storage-scale-fixture` is a private test utility with no workspace dependencies.
-   The scale benchmarks in `pstdio-sync`, `pstdio-db` and `e2e` declare it as a
+   The scale benchmarks in `pst-sync`, `pst-db` and `e2e` declare it as a
    development dependency. Production entry points do not import it. Its shared
    generator keeps the same workload across layer and compiled-runtime diagnostics.
 
 2. **Public authoring SDK**
    `@pstdio/sdk` exposes extension and client authoring APIs. Runtime or host
-   contracts shared with the API live below it in `pstdio-api-contracts`, not in
-   API packages. The SDK and workbench declare `pstdio-sync-contracts` as a build
+   contracts shared with the API live below it in `pst-api-contracts`, not in
+   API packages. The SDK and workbench declare `pst-sync-contracts` as a build
    dependency and inline its types and schemas into their public packages.
-   Workbench bundles `pstdio-sync/text` for its browser replica. It is a private
+   Workbench bundles `pst-sync/text` for its browser replica. It is a private
    build dependency and is inlined into runtime and type output.
-   The SDK's in-memory test storage also bundles `pstdio-sync`, so extension tests
+   The SDK's in-memory test storage also bundles `pst-sync`, so extension tests
    use the same grouped-write and conflict rules as the durable host.
 
 3. **Extension runtime**
-   `pstdio-extensions` owns extension discovery, metadata normalization, bridge
+   `pst-extensions` owns extension discovery, metadata normalization, bridge
    contracts, and package artifacts. The dashboard Workbench module owns the adapters for extension metadata.
 
    [Accepted preparation ownership](../../adrs/0147-share-extension-preparation-and-retain-accepted-revisions.md)
@@ -114,22 +114,22 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    runtime or starting another worker. The pure input module is also safe in a fresh
    compiled inspector. The package has exactly eighteen export entries.
 
-   The private `pstdio-psx` service consumes the runtime's distribution subpath
+   The private `pst-psx` service consumes the runtime's distribution subpath
    for package validation. It owns PostgreSQL release metadata and S3 package
    storage. It does not import API host packages. E2E fixtures drive its production
    image through HTTP to check delivery to a packaged host.
 
 4. **API host**
-   `pstdio-api-runtime-host` and `pstdio-api` own runtime execution and HTTP/API
+   `pst-api-runtime-host` and `pst-api` own runtime execution and HTTP/API
    orchestration. They consume contracts and extension runtime packages, but they
    do not import public SDK authoring-only types. API integration tests declare
    `@pstdio/sdk` as a development dependency to verify the public HTTP client
    against the real routes. Production API code does not import the SDK.
 
-   `pstdio-api/extension-input-inspector` is the third private API export. It owns the
+   `pst-api/extension-input-inspector` is the third private API export. It owns the
    private digest-only compiled command and imports pure revision inputs. The CLI invokes
    it before application boot; importing the app entry would load unrelated host code.
-   `pstdio-api/extension-watch-worker` is the fourth private export. The compiled CLI
+   `pst-api/extension-watch-worker` is the fourth private export. The compiled CLI
    uses it to start the macOS process that owns extension file watches before it loads
    the API or opens a database.
 
@@ -142,7 +142,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    A host package that loads another workspace package from source in its tests
    declares it as a development dependency, without importing it. Pull request
-   CI then runs those tests when the loaded package changes. `pstdio-api`
+   CI then runs those tests when the loaded package changes. `pst-api`
    declares `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
    `pstdio-skills` and `workbench-fixture`.
 
@@ -153,13 +153,13 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    host selectors; extensions resolve their own localized labels and command references.
    UI owns terminal-specific React UI through its `./terminal`
    subpath. UI packages consume public terminal contracts through `@pstdio/sdk`
-   and bundle shared table field helpers from `pstdio-api-contracts` rather than
+   and bundle shared table field helpers from `pst-api-contracts` rather than
    depending on deprecated SDK host helpers. Its private `/collections` entry groups pure
    table and history helpers without importing the Bun host kernel. They must not own router wiring, React Query fetching policy, dashboard
    project/repo concepts, or host persistence policy.
 
 6. **Workbench**
-   The private `pstdio-dashboard` Workbench module owns the core contracts, layout, renderers,
+   The private `pst-dashboard` Workbench module owns the core contracts, layout, renderers,
    persistence, and adapters for extension metadata. Dashboard modules import it through
    `src/workbench/public/`. Dashboard-local imports from `src/workbench/` stay inside
    that directory. The Workbench model
@@ -169,14 +169,14 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    type-only imports. See [RB 1.A.3 and RB 1.A.4](../../requirement-book/book.json).
 
 7. **Product apps and tests**
-   `pstdio-dashboard`, extensions, clients, and
+   `pst-dashboard`, extensions, clients, and
    `e2e` compose lower layers into product workflows. They must import workspace
    packages through declared package dependencies and package exports.
 
    The private `@pstdio/desktop` client may consume the public runtime lifecycle
    subpath from `pstdio`, path/logging utilities, and `@pstdio/ui`. It shares
    local performance payload schemas and extension webview URL grammar with the
-   dashboard and API through `pstdio-api-contracts`. These contracts keep host
+   dashboard and API through `pst-api-contracts`. These contracts keep host
    validation and attribution consistent without importing host services. It must not
    import API domain services, database packages, or another client.
    Its packaged Electron tests declare `workbench-fixture` as a development
@@ -184,30 +184,30 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    extension API. The fixture is not part of the desktop runtime bundle.
 
    `e2e` declares the extensions and `workbench-fixture` it installs at runtime,
-   and the `pstdio-dashboard` it builds and serves, as development dependencies. It
-   imports named test helpers from `pstdio-dashboard/testing`. The declarations let the
+   and the `pst-dashboard` it builds and serves, as development dependencies. It
+   imports named test helpers from `pst-dashboard/testing`. The declarations let the
    package graph treat a change to one of them as an e2e change. A scoped pull
    request then only lints the e2e package. The e2e jobs run in the full CI stage
    on `main`, or on a pull request labeled `ci:full`; see
    [CI scope · RB 12.A.1](../../requirement-book/book.json).
 
-   Its compiled device-command test declares `pstdio-relay` as a development
+   Its compiled device-command test declares `pst-relay` as a development
    dependency and starts the exported live hub. This exercises the deployed
    relay's frame limits and encrypted routing with two packaged runtimes.
 
-   Its manual relay reference workload also composes the public `pstdio-db` and
-   `pstdio-sync-contracts` exports. These are development dependencies for isolated
+   Its manual relay reference workload also composes the public `pst-db` and
+   `pst-sync-contracts` exports. These are development dependencies for isolated
    fixture databases and transport measurements. It never opens the user's database.
 
    The private `canvas-tests` package owns component browser interactions and
    their Canvas servers. It builds this repository's canvases with `pstdio-canvas build`
    and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`,
-   `pstdio-dashboard`, and `pstdio-scripts` as development dependencies.
+   `pst-dashboard`, and `pst-scripts` as development dependencies.
    Canvas sources stay with those owners. It does not depend on the API, database,
-   CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
+   CLI, or `e2e`. It uses `pst-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.
 
-   `e2e`, `canvas-tests`, and `@pstdio/desktop` declare the private `pstdio-scripts`
+   `e2e`, `canvas-tests`, and `@pstdio/desktop` declare the private `pst-scripts`
    workspace as a development dependency. Their Playwright configs use its `./testing`
    entry to share registry selection and report metadata. Product runtime code
    does not import this test helper.
@@ -215,7 +215,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 8. **Packaging glue**
    `pstdio` may include generated packaging glue for compiled runtime artifacts.
    The CLI consumes runtime and capability contracts directly from
-   `pstdio-api-contracts`, rather than deprecated SDK host exports.
+   `pst-api-contracts`, rather than deprecated SDK host exports.
    The host embeds verified starter packages and their prepared runtimes.
    PSX supplies published releases and their metadata (RB 12.A.11).
    Cross-package relative imports are only allowed for the
@@ -244,24 +244,24 @@ installs. Service code does not belong in `infra/`.
 
 ## Shared relay
 
-The private `pstdio-relay` workspace lives under `services/relay/`. It is a separate
+The private `pst-relay` workspace lives under `services/relay/`. It is a separate
 service, not part of the local API host or the CLI bundle. It consumes the shared diagnostic adapter, the private
-`pstdio-sync-contracts` blind wire schemas in `src/protocol/`. Integration fixtures use
-private `pstdio-sync` encrypted document clients. Its production
-access verification uses only the database-free `pstdio-account-manager/access` entry;
+`pst-sync-contracts` blind wire schemas in `src/protocol/`. Integration fixtures use
+private `pst-sync` encrypted document clients. Its production
+access verification uses only the database-free `pst-account-manager/access` entry;
 the relay receives public issuer/audience/JWKS trust, without the manager database role, signing secret or device credentials. Isolated integration fixtures may
 use the manager's operator exports to create disposable accounts and devices. Relay
 integration tests import the manager's OAuth and device fixtures through
-`pstdio-account-manager/testing`. Production
+`pst-account-manager/testing`. Production
 modules have no grouped conformance implementation. It must not import the API
 host, UI, clients, database implementation, or prototype. PostgreSQL persistence
-belongs to the relay; the real local adapter belongs to `pstdio-db`.
+belongs to the relay; the real local adapter belongs to `pst-db`.
 See the [relay development guide](../../guides/development/0006-relay.md)
 for isolated storage fixtures and container checks.
 
 ## Service diagnostics
 
-The private `pstdio-service-telemetry` workspace under `services/telemetry/` has no
+The private `pst-service-telemetry` workspace under `services/telemetry/` has no
 workspace dependencies. Manager and relay use it to send fixed diagnostic codes
 with deployment tags to the selected EU destination. It never consumes content,
 authentication material or local host APIs. It is excluded from the CLI bundle.
@@ -269,9 +269,9 @@ See [service diagnostics](../../guides/development/0010-service-diagnostics.md).
 
 ## Account authority
 
-The private `pstdio-account-manager` workspace lives under `services/account-manager/`.
-The admission service uses `pstdio-logging` with stdout for container diagnostics.
-The manager consumes the shared diagnostic adapter and the merged `pstdio-sync-contracts` identity and canonical JSON
+The private `pst-account-manager` workspace lives under `services/account-manager/`.
+The admission service uses `pst-logging` with stdout for container diagnostics.
+The manager consumes the shared diagnostic adapter and the merged `pst-sync-contracts` identity and canonical JSON
 contracts. It owns a separate private PostgreSQL database/role and imports no
 relay content implementation, local API host, SDK, UI, client or extension code.
 It is not part of the CLI bundle. Its authenticated HTTP service and the relay's
@@ -291,10 +291,10 @@ access check must preserve that authority boundary. See the
   package, so they type-check against the released SDK they declare.
 - Every layer-map allowance matches a declared dependency. Remove an allowance
   when the package stops declaring it.
-- Private packages have at most two `exports` entries by default. `pstdio-account-manager`
-  has three for operator access, token verification, and isolated service tests. `pstdio-api`,
-  `pstdio-api-contracts`, and `pstdio-extensions` have frozen higher limits.
-  `pstdio-sync` has exactly seven owned module exports, including the approved
+- Private packages have at most two `exports` entries by default. `pst-account-manager`
+  has three for operator access, token verification, and isolated service tests. `pst-api`,
+  `pst-api-contracts`, and `pst-extensions` have frozen higher limits.
+  `pst-sync` has exactly seven owned module exports, including the approved
   append-only logs API. New module contracts require an explicit architecture
   change; internal files do not receive separate exports. The check fails when
   a limit is above the current count.
@@ -320,8 +320,8 @@ The default Terminal tool lives in `extensions/pstdio-terminal` and imports only
 
 Desktop declares Terminal as a development dependency for native scenarios that install the extracted tool from source. This edge is restricted to test and fixture code; packaged desktop runtime code does not import the extension.
 
-The Channels integration tests in `pstdio-scripts` exercise the two installed packages together. Only tests can import its development dependencies `channels`, `channel-slack` and their pinned `@pstdio/sdk`. The two extensions install independently.
+The Channels integration tests in `pst-scripts` exercise the two installed packages together. Only tests can import its development dependencies `channels`, `channel-slack` and their pinned `@pstdio/sdk`. The two extensions install independently.
 
-The repository-owned `pstdio-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
+The repository-owned `pst-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
 *Updated at: 2026-12-15*

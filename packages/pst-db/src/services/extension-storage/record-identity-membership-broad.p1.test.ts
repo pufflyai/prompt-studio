@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/pglite";
-import type { RecordEdit, StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { RecordEdit, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";

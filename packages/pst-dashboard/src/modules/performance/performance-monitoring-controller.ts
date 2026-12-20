@@ -1,5 +1,5 @@
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { PerformanceControlOwner, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceControlOwner, PerformanceSnapshot } from "pst-api-contracts/performance-diagnostics";
 import { pausedExtensions } from "@/shared/extensions/paused-extensions";
 import { createFrameRateCounter } from "./frame-rate";
 import type { PerformanceHost } from "./performance-host";

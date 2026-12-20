@@ -1,4 +1,4 @@
-import type { StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { validateComputedConditions } from "./record-query";
 import { relatedQueryIndexes } from "./record-query-options";
 

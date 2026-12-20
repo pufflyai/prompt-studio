@@ -1,4 +1,4 @@
-import { nativePresenceLimits } from "pstdio-api-contracts";
+import { nativePresenceLimits } from "pst-api-contracts";
 import { NativePresenceError } from "../native-documents/presence";
 import { validateTextGrant } from "./admission";
 import { textError } from "./errors";

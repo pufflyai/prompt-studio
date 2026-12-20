@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { extensionResourceRefSchema } from "pstdio-api-contracts";
+import { extensionResourceRefSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { writeDurableRecord } from "../../lib/durable-record";
 

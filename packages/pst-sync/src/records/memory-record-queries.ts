@@ -5,7 +5,7 @@ import {
   type StorageRecord,
   type StorageRecordIndex,
   type StorageRecordQueries,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type * as Y from "yjs";
 import type { DocumentStore, StorageOwner } from "../shared";
 import { readDocumentRecord } from "./document-record";
@@ -47,7 +47,7 @@ const memoryPredicate = (
   };
   const matches = (
     source: Scope,
-    where?: import("pstdio-sync-contracts").StoragePredicate,
+    where?: import("pst-sync-contracts").StoragePredicate,
     ancestors: Scope[] = [],
     variables: Record<string, Json | undefined> = {},
   ): boolean => {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
-import type { ChatRendererActionResult } from "pstdio-api-contracts";
+import type { ChatRendererActionResult } from "pst-api-contracts";
 import type { ReactElement } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput } from "../../model";
 import {

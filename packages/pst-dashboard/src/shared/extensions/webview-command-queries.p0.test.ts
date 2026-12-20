@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import {
   dashboardQueryAuthority,
   getDashboardAccountStatusQuery,

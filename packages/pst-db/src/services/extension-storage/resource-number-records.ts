@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type NumberedResource, retainedResourceValue } from "pstdio-sync/records";
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type NumberedResource, retainedResourceValue } from "pst-sync/records";
+import type { StorageRecord } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import {
   resource_numbers as identities,

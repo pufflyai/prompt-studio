@@ -1,6 +1,6 @@
 import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
-import type { QueuedSteeringResult } from "pstdio-api-contracts";
+import type { QueuedSteeringResult } from "pst-api-contracts";
 import { discardPendingChatSubmission, isUnresolvedChatSubmission } from "./chat-draft-restoration";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";

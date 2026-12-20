@@ -1,4 +1,4 @@
-import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
+import { logExtensionHostDiagnostic } from "pst-extensions/bridge/host";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 const failedProjectKey = "dashboard.extensions.failedProjectId";

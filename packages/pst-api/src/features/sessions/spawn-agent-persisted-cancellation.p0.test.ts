@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { HarnessSession } from "pstdio-api-contracts";
+import type { HarnessSession } from "pst-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createSessionStore } from "./session-store";

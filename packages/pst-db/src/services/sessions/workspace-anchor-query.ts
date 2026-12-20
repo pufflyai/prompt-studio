@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import { resourceLinkRows } from "../resource-link-rows";
 
 /** Keep both link directions in SQL; neither workspace IDs nor their sessions enter an intermediate app list. */

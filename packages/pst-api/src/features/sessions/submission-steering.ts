@@ -1,4 +1,4 @@
-import type { SessionAttachmentRef, WorkbenchOrigin } from "pstdio-api-contracts";
+import type { SessionAttachmentRef, WorkbenchOrigin } from "pst-api-contracts";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { captureActiveSteering, rejectQueuedSteering } from "./queued-steering-target";

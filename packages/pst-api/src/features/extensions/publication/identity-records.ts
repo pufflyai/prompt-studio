@@ -1,6 +1,6 @@
-import { canonicalExtensionId, historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { GroupCommit } from "pstdio-sync/records";
-import type { StorageRecord } from "pstdio-sync-contracts";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { GroupCommit } from "pst-sync/records";
+import type { StorageRecord } from "pst-sync-contracts";
 import type { CatalogRecords } from "./catalog-store";
 import { packageMetadataSchema } from "./types";
 

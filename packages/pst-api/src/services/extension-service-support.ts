@@ -4,8 +4,8 @@ import type {
   createExtensionStorageDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
-import type { PreparedExtensionRevision } from "pstdio-extensions";
+} from "pst-db";
+import type { PreparedExtensionRevision } from "pst-extensions";
 import type { ExtensionInstallTransaction } from "../features/extensions/extension-install-transaction";
 import type {
   checkExtensionSource,

@@ -1,5 +1,5 @@
-import { connectRelay, inspectRelayAccount } from "pstdio-relay";
-import { createMetricRegistry } from "pstdio-service-telemetry";
+import { connectRelay, inspectRelayAccount } from "pst-relay";
+import { createMetricRegistry } from "pst-service-telemetry";
 import { z } from "zod";
 import { addressSchema, environmentSchema, readBounded } from "./io";
 

@@ -1,4 +1,4 @@
-import { currentRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { currentRuntimeOperationOrigin } from "pst-diagnostics";
 import {
   type DatabaseWorkerMessage,
   type DatabaseWorkerRequest,

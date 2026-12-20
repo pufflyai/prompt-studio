@@ -4,7 +4,7 @@ import {
   deleteExtensionConnectionSchema,
   extensionConnectionRecordSchema,
   listExtensionConnectionsResponseSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { ConnectionInputError } from "../extension-connection-transport";

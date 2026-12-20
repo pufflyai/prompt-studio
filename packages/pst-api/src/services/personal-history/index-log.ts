@@ -1,8 +1,8 @@
-import type { PersonalIndexDelta } from "pstdio-db";
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { Json } from "pstdio-sync-contracts";
+import type { PersonalIndexDelta } from "pst-db";
+import type { DocumentStore, StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { Json } from "pst-sync-contracts";
 import { personalIndexKinds as kinds, readPersonalIndexDelta } from "./index-entry";
 import { personalIndexLogName, synchronizeIndexProjection } from "./index-projection-sync";
 import { indexEntrySchema } from "./index-state";

@@ -6,25 +6,25 @@ import {
   parseWorkbenchPageUrl as hostParseWorkbenchPageUrl,
   serializePageUrl as hostSerializePageUrl,
   serializeWorkbenchPageUrl as hostSerializeWorkbenchPageUrl,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
-/** @deprecated Host-only. Hosts import `serializeWorkbenchPageUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `serializeWorkbenchPageUrl` from `pst-api-contracts`. */
 export const serializeWorkbenchPageUrl = hostSerializeWorkbenchPageUrl;
 
-/** @deprecated Host-only. Hosts import `isWorkbenchProjectUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `isWorkbenchProjectUrl` from `pst-api-contracts`. */
 export const isWorkbenchProjectUrl = hostIsWorkbenchProjectUrl;
 
-/** @deprecated Host-only. Hosts import `parseWorkbenchPageUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `parseWorkbenchPageUrl` from `pst-api-contracts`. */
 export const parseWorkbenchPageUrl = hostParseWorkbenchPageUrl;
 
-/** @deprecated Host-only. Hosts import `serializePageUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `serializePageUrl` from `pst-api-contracts`. */
 export const serializePageUrl = hostSerializePageUrl;
 
-/** @deprecated Host-only. Hosts import `parsePageUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `parsePageUrl` from `pst-api-contracts`. */
 export const parsePageUrl = hostParsePageUrl;
 
-/** @deprecated Host-only. Hosts import `PageUrlDefinition` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `PageUrlDefinition` from `pst-api-contracts`. */
 export type PageUrlDefinition = HostPageUrlDefinition;
 
-/** @deprecated Host-only. Hosts import `ParsedWorkbenchPageUrl` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `ParsedWorkbenchPageUrl` from `pst-api-contracts`. */
 export type ParsedWorkbenchPageUrl = HostParsedWorkbenchPageUrl;

@@ -1,4 +1,4 @@
-import type { WebviewEditingChange } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewEditingChange } from "pst-api-contracts/extension-kernel";
 
 /** Absolute field patches compose without retaining every pointer/input event. */
 export const mergeEditingPreview = (previous: WebviewEditingChange[], changes: WebviewEditingChange[]) => {

@@ -1,4 +1,4 @@
-import type { StorageLogPage } from "pstdio-sync-contracts";
+import type { StorageLogPage } from "pst-sync-contracts";
 
 const readUntilAbort = async (read: () => Promise<StorageLogPage>, signal?: AbortSignal) => {
   if (!signal) return read();

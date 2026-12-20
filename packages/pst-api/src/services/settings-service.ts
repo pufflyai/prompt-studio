@@ -1,5 +1,5 @@
-import { settingsSchema, type UpdateSettingsInput } from "pstdio-api-contracts";
-import type { createSettingsDBService } from "pstdio-db";
+import { settingsSchema, type UpdateSettingsInput } from "pst-api-contracts";
+import type { createSettingsDBService } from "pst-db";
 
 import type { EventBus } from "../features/sync/event-bus";
 

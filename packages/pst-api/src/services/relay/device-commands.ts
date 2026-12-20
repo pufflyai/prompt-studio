@@ -1,6 +1,6 @@
-import type { DeviceCommand } from "pstdio-api-contracts";
-import { createDeviceCommandChannel, createDocumentRelayConnection, type LiveConnection } from "pstdio-sync/relay";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { DeviceCommand } from "pst-api-contracts";
+import { createDeviceCommandChannel, createDocumentRelayConnection, type LiveConnection } from "pst-sync/relay";
+import { jsonSchema } from "pst-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import type { RelayDeps } from "./deps";
 import { withDeviceCommandAttachments } from "./device-command-attachments";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { prepareOrderedOperation } from "./ordered-operation";
 import { verifyOrderedAdmission, verifyOrderedOperation } from "./ordered-operation-wire";
 

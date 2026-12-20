@@ -1,5 +1,5 @@
-import type { EventStore, JsonPatch, SessionMessage } from "pstdio-api-contracts";
-import { applyConversationPatch, normalizeConversationPatch, normalizeMessageResults } from "pstdio-api-contracts";
+import type { EventStore, JsonPatch, SessionMessage } from "pst-api-contracts";
+import { applyConversationPatch, normalizeConversationPatch, normalizeMessageResults } from "pst-api-contracts";
 import { createPromptSenders } from "./session-prompt-senders";
 
 // The bounded delivery log is deliberately not used to reconstruct conversation state.

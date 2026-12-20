@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createResourceActivityApi } from "../../features/activity/resource-activity-api";
 import { activityStorageOwner } from "../../features/activity/resource-activity-store";
 import { seenOwnerId, seenStoreFor } from "../../features/activity/resource-seen";

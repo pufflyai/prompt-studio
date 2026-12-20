@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { ExtensionsPanelView } from "./extensions-panel-view";
 
 const installedExtensions: ProjectExtensionInstance[] = [

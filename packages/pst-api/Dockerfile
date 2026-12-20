@@ -26,7 +26,7 @@ RUN bun run --cwd packages/sdk build:js
 
 FROM source AS deps
 
-RUN bun install --frozen-lockfile --ignore-scripts --production --filter pstdio-api
+RUN bun install --frozen-lockfile --ignore-scripts --production --filter pst-api
 RUN bun run --cwd packages/pst-db postinstall
 COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
 
@@ -39,7 +39,7 @@ RUN rm -rf /app/extensions /app/.pstdio /app/infra/local/extensions \
 FROM source AS starters
 ARG PSTDIO_BUILD_RELEASE_CHANNEL
 ENV PSTDIO_BUILD_RELEASE_CHANNEL=${PSTDIO_BUILD_RELEASE_CHANNEL}
-RUN bun install --frozen-lockfile --ignore-scripts --filter pstdio-api
+RUN bun install --frozen-lockfile --ignore-scripts --filter pst-api
 COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
 RUN bun scripts/build/container-starters.ts
 

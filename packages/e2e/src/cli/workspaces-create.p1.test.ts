@@ -39,7 +39,7 @@ const readProjectId = (repo: string) => {
   return config.project_id;
 };
 
-describe("pstdio workspaces create", () => {
+describe("pst workspaces create", () => {
   test(
     "creates and deletes a worktree-backed workspace without a ticket",
     async () => {

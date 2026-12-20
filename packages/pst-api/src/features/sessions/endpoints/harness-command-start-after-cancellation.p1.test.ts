@@ -8,7 +8,7 @@ import {
 } from "../../harnesses/test-harness-registry";
 
 test("a new control cannot start after cancellation claims its owner", async () => {
-  const turnDone = Promise.withResolvers<import("pstdio-api-contracts").HarnessExit>();
+  const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const stopping = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let invoked = 0;

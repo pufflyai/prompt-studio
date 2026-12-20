@@ -1,4 +1,4 @@
-import type { PerformanceCapture, PerformanceProcessSample } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceCapture, PerformanceProcessSample } from "pst-api-contracts/performance-diagnostics";
 
 type Role = PerformanceProcessSample["role"];
 type Reading = { elapsedMs: number; capturedAt: string; value: PerformanceProcessSample };

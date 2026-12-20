@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedDecision } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedDecision } from "pst-sync/records";
 import { readLegacyEpoch } from "../../db/dependency-marker-upgrade";
 import { storage_ordered_operations as operations, owners } from "../../db/schemas.pg";
 import type { OrderedTransaction } from "./ordered-sql";

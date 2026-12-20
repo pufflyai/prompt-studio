@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { resourceActivityOwnerId } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId } from "pstdio-sync/records";
-import type { Json, StorageRecordIndex } from "pstdio-sync-contracts";
+import { resourceActivityOwnerId } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId } from "pst-sync/records";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { owners, records } from "../../db/schemas.pg";
 import { formatDatabasePrefix } from "./record-format-key";

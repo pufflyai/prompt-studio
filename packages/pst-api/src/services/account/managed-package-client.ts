@@ -1,5 +1,5 @@
-import { serviceUrl } from "pstdio-sync/relay";
-import { accountScopedPath, managedPackageMaxBytes } from "pstdio-sync-contracts";
+import { serviceUrl } from "pst-sync/relay";
+import { accountScopedPath, managedPackageMaxBytes } from "pst-sync-contracts";
 import { AccountRequestError } from "./account-errors";
 import { managerWorkbenchesSchema } from "./manager-account";
 import { ManagerRequestDenied } from "./manager-client";

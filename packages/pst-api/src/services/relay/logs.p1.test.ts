@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
+import { createSyncSpace } from "pst-sync/encryption";
 import { createRelayLogs } from "./logs";
 import { numberRelayFixture } from "./resource-number-sync.fixture";
 

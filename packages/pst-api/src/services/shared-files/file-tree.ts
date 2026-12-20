@@ -1,7 +1,7 @@
 import { posix } from "node:path";
-import { type ArtifactFileNode, artifactFileNodeSchema } from "pstdio-api-contracts";
-import { normalizeMountRelativePath } from "pstdio-extensions";
-import { storageRecordId } from "pstdio-sync/records";
+import { type ArtifactFileNode, artifactFileNodeSchema } from "pst-api-contracts";
+import { normalizeMountRelativePath } from "pst-extensions";
+import { storageRecordId } from "pst-sync/records";
 
 export const fileNode = artifactFileNodeSchema;
 export type FileNode = ArtifactFileNode;

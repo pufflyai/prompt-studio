@@ -2,7 +2,7 @@ import {
   type ExtensionUpgradeReview,
   extensionUpgradeAgentProposalSchema,
   type SessionMessage,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 const parseProposal = (content: string) => {
   const json = /```(?:json)?\s*([\s\S]+?)```/i.exec(content)?.[1] ?? content;

@@ -1,5 +1,5 @@
 import type { AgentClient } from "@pstdio/sdk/client";
-import type { AgentDetails } from "pstdio-api-contracts";
+import type { AgentDetails } from "pst-api-contracts";
 
 export const loadAgents = async (agents: Pick<AgentClient, "query">, projectId?: string, signal?: AbortSignal) => {
   const items: AgentDetails[] = [];

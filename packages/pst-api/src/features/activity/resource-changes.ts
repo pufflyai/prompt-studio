@@ -1,7 +1,7 @@
-import { changeHeadSchema, changeStampSchema, extensionResourceRefSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
-import { type ExtensionRuntime, navigationChangeProvider, resourceChangeProviders } from "pstdio-extensions";
+import { changeHeadSchema, changeStampSchema, extensionResourceRefSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import { type ExtensionRuntime, navigationChangeProvider, resourceChangeProviders } from "pst-extensions";
 import { z } from "zod";
 import { resolveResources } from "../extensions/command-environment/resource-resolution";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

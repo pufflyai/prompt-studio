@@ -1,6 +1,6 @@
-import { nativePresenceLimits, nativePresenceLiveSchema } from "pstdio-api-contracts";
-import { openLive, type SyncSpace, sealLive } from "pstdio-sync/encryption";
-import type { LiveClientMessage, LiveServerMessage } from "pstdio-sync-contracts";
+import { nativePresenceLimits, nativePresenceLiveSchema } from "pst-api-contracts";
+import { openLive, type SyncSpace, sealLive } from "pst-sync/encryption";
+import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
 import type { createNativeSessionPresence } from "../native-documents/session-presence";
 
 export const nativePresenceTopic = (space: SyncSpace) =>

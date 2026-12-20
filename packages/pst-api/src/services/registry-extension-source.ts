@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createRegistryClient, parseRegistrySourceRef } from "pst-extensions/distribution";
 import { bundledStarter } from "../features/extensions/extension-bootstrap";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
 import { isRetiredExtension } from "../features/extensions/retired-extensions";

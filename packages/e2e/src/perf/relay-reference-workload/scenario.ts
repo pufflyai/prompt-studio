@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import type { deploy } from "./deployment";
 import { createDevice, type OwnerInput, value } from "./device";
 import { inspectStorage } from "./inspect";

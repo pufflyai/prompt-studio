@@ -1,7 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { identityQueryText } from "./record-identity-query";
 import { projectionKey } from "./record-projection-codec";

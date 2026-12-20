@@ -21,7 +21,7 @@ const filesUnder = (dir: string): string[] =>
     return /\.(sql|ts)$/.test(entry.name) && !entry.name.endsWith(".test.ts") ? [file] : [];
   });
 
-describe("pstdio-db extension ownership", () => {
+describe("pst-db extension ownership", () => {
   test("migrations and database code name no extension ids", () => {
     const offenders = [...filesUnder("src"), ...filesUnder("drizzle")].filter(
       (file) =>

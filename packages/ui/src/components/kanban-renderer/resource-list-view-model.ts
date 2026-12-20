@@ -1,5 +1,5 @@
 import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import type { ComponentType } from "react";
 import { resolveIconComponent } from "../../utils/resolve-icon-component";
 import type { CollectionPageControl } from "../collection-view/collection-page";

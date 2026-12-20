@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Locator, type Page, expect as playwrightExpect } from "@playwright/test";
 import type { CollectionPage, CollectionPageRequest } from "@pstdio/sdk/extensions";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { runScenario } from "pst-benchmarks/writer";
 import { signInBrowser, stopProcess } from "../../packaged/packaged-serve-helpers";
 import { afterPaint } from "./desktop-lifecycle";
 import { seedHome, startRuntime } from "./planner-fixture";

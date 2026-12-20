@@ -5,7 +5,7 @@ import {
   createPreparationScope,
   preparedRevisionState,
   readAcceptedRevision,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { matchingReleaseRevision } from "./accepted-webview-output";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createBuildReporters } from "./extension-webview-build-reporters";

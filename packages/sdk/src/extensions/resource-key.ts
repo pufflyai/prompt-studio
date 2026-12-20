@@ -1,1 +1,1 @@
-export { resourceKey } from "pstdio-api-contracts/extension-kernel";
+export { resourceKey } from "pst-api-contracts/extension-kernel";

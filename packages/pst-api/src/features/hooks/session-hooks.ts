@@ -1,4 +1,4 @@
-import type { EventRef, ResourceAnchor, SessionLifecyclePayload } from "pstdio-api-contracts/extension-kernel";
+import type { EventRef, ResourceAnchor, SessionLifecyclePayload } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import type { ExtensionRuntimeDeps } from "../extensions/deps";
 import { fireExtensionEvent } from "../extensions/extension-event-runtime";

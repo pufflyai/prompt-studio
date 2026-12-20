@@ -1,4 +1,4 @@
-import type { NativeDocumentTarget } from "pstdio-api-contracts";
+import type { NativeDocumentTarget } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
 import {

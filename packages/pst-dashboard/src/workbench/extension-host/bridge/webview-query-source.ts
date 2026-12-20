@@ -1,5 +1,5 @@
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQuerySnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQuerySnapshot } from "pst-api-contracts/extension-kernel";
 import { runQueryCallbacks } from "./webview-query-cleanup";
 
 const sources = new WeakMap<ScopedQuery<unknown>, ReturnType<typeof createSource>>();

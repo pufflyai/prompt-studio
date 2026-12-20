@@ -1,4 +1,4 @@
-import type { createDocumentSync } from "pstdio-sync/relay";
+import type { createDocumentSync } from "pst-sync/relay";
 
 type Sync = ReturnType<typeof createDocumentSync>;
 export class RelayDocumentRetiredError extends Error {}

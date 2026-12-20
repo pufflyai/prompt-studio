@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import type { RecordEdit, StorageRecordQuery } from "pstdio-sync-contracts";
+import type { RecordEdit, StorageRecordQuery } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

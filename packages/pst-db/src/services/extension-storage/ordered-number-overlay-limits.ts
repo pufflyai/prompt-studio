@@ -1,5 +1,5 @@
-import { type OrderedRecord, orderedBody } from "pstdio-sync/records";
-import { assertStorageRecordByteLimits, isStorageLimitError, storageRecordBytes } from "pstdio-sync-contracts";
+import { type OrderedRecord, orderedBody } from "pst-sync/records";
+import { assertStorageRecordByteLimits, isStorageLimitError, storageRecordBytes } from "pst-sync-contracts";
 import { OrderedNumberLimitError, type OrderedNumberRepair } from "./ordered-number-limits";
 import { orderedNumber } from "./ordered-number-values";
 

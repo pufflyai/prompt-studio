@@ -3,7 +3,7 @@ import type {
   PlacementIdentity,
   ResourceRef,
   ViewLocation,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { WorkbenchPanelInstance } from "../../registries/layout/layout-model";
 import type { NavigationInvocationContext } from "../../registries/navigation/navigation-registry";
 import { isPageContent, PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";

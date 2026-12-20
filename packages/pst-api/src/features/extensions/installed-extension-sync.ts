@@ -1,5 +1,5 @@
 import { basename, join } from "node:path";
-import { getExtensionApiVersionError } from "pstdio-extensions";
+import { getExtensionApiVersionError } from "pst-extensions";
 import {
   ProjectNotFoundError,
   type PruneProjectExtensionInstancesInput,
@@ -12,7 +12,7 @@ import {
   loadExtensionSource,
   readExtensionSourceMetadata,
 } from "./extension-runtime";
-import { resolvePstdioHome } from "./install-extension-source";
+import { resolvePstHome } from "./install-extension-source";
 
 type InstalledExtensionDiscoveryDeps = {
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -61,7 +61,7 @@ type PrunedExtensionInstance = {
 };
 
 const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps) => {
-  const root = deps.extensionsRoot ?? join(resolvePstdioHome({ env: deps.env, homedir: deps.homedir }), "extensions");
+  const root = deps.extensionsRoot ?? join(resolvePstHome({ env: deps.env, homedir: deps.homedir }), "extensions");
   const listing = await listExtensionSources(root);
   if (!listing.rootExists) return { discovered: [], presentSourcePaths: [], root, rootExists: false };
 

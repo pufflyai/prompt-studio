@@ -1,5 +1,5 @@
-import { sessionQueuedMessagesResponseSchema } from "pstdio-api-contracts";
-import type { ExtensionSessionControlsApi, ExtensionSessionStreamEvent } from "pstdio-api-contracts/extension-kernel";
+import { sessionQueuedMessagesResponseSchema } from "pst-api-contracts";
+import type { ExtensionSessionControlsApi, ExtensionSessionStreamEvent } from "pst-api-contracts/extension-kernel";
 import { streamSession } from "../../sessions/endpoints/stream-session";
 import { toExtensionSessionDetails } from "../../sessions/extension-session";
 import { pendingQueuedRequests } from "../../sessions/pending-queued-requests";

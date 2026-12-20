@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deserialize } from "node:v8";
 import { parentPort, type Worker } from "node:worker_threads";
-import { createWindowsProcessJob } from "pstdio-paths/windows-process-job";
+import { createWindowsProcessJob } from "pst-paths/windows-process-job";
 import {
   type BackendDefinitionCommandInput,
   type BackendDefinitionResult,

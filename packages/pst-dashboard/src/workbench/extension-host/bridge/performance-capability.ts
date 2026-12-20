@@ -1,8 +1,5 @@
-import type {
-  PerformanceDiagnosticsAdapter,
-  PerformanceReadRequest,
-} from "pstdio-api-contracts/performance-diagnostics";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { PerformanceDiagnosticsAdapter, PerformanceReadRequest } from "pst-api-contracts/performance-diagnostics";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 
 const captures = new WeakMap<HostEventPublisher, () => Promise<void>>();
 const subscriptions = new WeakMap<HostEventPublisher, () => void>();

@@ -5,7 +5,7 @@ import type {
   IssueAutomationTokenResponse,
   ListAutomationRunEventsResponse,
   ListAutomationTokensResponse,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RequestFn } from "./request";
 
 /** @deprecated External automation retires in API 0.7. Only installed extensions can enqueue their own commands. */

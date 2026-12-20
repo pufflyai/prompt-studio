@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { changeHeadSchema } from "pstdio-api-contracts";
+import { changeHeadSchema } from "pst-api-contracts";
 import { z } from "zod";
 
 const receiptKey = randomBytes(32);

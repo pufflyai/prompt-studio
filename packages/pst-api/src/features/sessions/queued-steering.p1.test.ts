@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { HarnessSteeringInput, HarnessSteeringResult } from "pstdio-api-contracts";
+import type { HarnessSteeringInput, HarnessSteeringResult } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { reconcileQueuedSteering, steerQueuedFollowUp } from "./queued-steering";
 import { isSessionAttachmentSubmitted } from "./session-attachments";

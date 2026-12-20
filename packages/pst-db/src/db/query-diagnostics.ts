@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { query as queryTemplate } from "@electric-sql/pglite/template";
-import { finishRuntimeOperation, runRuntimeOperation, startRuntimeOperation } from "pstdio-diagnostics";
+import { finishRuntimeOperation, runRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
 
 const statementKinds = new Set([
   "SELECT",

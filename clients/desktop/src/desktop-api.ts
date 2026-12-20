@@ -2,9 +2,9 @@ import type {
   ResourceRef,
   WebviewFilesDownloadParams,
   WebviewFilesSaveResult,
-} from "pstdio-api-contracts/extension-kernel";
-import type { PerformanceRecordingExport, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
-import type { UpdateChannel } from "pstdio-paths";
+} from "pst-api-contracts/extension-kernel";
+import type { PerformanceRecordingExport, PerformanceSnapshot } from "pst-api-contracts/performance-diagnostics";
+import type { UpdateChannel } from "pst-paths";
 import type { DesktopState } from "./lifecycle/lifecycle-machine";
 
 export interface DesktopAppInfo {
@@ -63,7 +63,7 @@ export interface DesktopChooseFolderInput {
 }
 
 export interface PromptStudioDesktopApi {
-  notifications: import("pstdio-api-contracts").DesktopNotificationBridge;
+  notifications: import("pst-api-contracts").DesktopNotificationBridge;
   saveFile: (input: WebviewFilesDownloadParams) => Promise<WebviewFilesSaveResult>;
   cancelQuit: () => Promise<void>;
   confirmQuit: () => Promise<void>;

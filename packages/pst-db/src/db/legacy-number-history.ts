@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { prepareOrderedOperation, resourceNumbers, resourceShorthand } from "pstdio-sync/records";
-import { fingerprint, storageLimits } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { prepareOrderedOperation, resourceNumbers, resourceShorthand } from "pst-sync/records";
+import { fingerprint, storageLimits } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import { jsonBatches } from "../services/extension-storage/json-batches";
 import { createOrderedJournal, withOrderedOwner } from "../services/extension-storage/ordered-journal";

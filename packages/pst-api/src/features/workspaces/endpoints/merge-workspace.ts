@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { mergeWorkspaceInputSchema, mergeWorkspaceResponseSchema } from "pstdio-api-contracts";
+import { mergeWorkspaceInputSchema, mergeWorkspaceResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspaceMergeRouteDeps } from "../deps";
 import { mergeWorkspace, resumeWorkspaceMerge } from "../workspace-merge";

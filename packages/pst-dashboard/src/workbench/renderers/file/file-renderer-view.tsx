@@ -1,7 +1,7 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
-import { createNativeDocumentKey } from "pstdio-api-contracts";
+import { createNativeDocumentKey } from "pst-api-contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {

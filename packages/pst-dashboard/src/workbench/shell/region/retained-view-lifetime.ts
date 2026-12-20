@@ -1,4 +1,4 @@
-import { SESSION_RESOURCE_RETENTION_MS } from "pstdio-api-contracts";
+import { SESSION_RESOURCE_RETENTION_MS } from "pst-api-contracts";
 import type { WorkbenchWidgetPlacement } from "../../model";
 import { retainViewPlacements } from "./retained-view-placements";
 

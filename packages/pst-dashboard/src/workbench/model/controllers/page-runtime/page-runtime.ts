@@ -1,5 +1,5 @@
 import { contributionRefId, type PlacementIdentity, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { LayoutModel, WorkbenchRegion } from "../../registries/layout/layout-model";
 import type { WorkbenchLayout, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import {

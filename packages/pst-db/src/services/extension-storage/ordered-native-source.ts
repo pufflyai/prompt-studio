@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { createNativeSourceKey } from "pstdio-api-contracts";
+import { createNativeSourceKey } from "pst-api-contracts";
 import {
   NativeSourcePendingError,
   NativeSourceRetiredError,
   type StorageObserver,
   type StorageOwner,
   StorageRevisionChangedError,
-} from "pstdio-sync";
+} from "pst-sync";
 import {
   jsonPointer,
   type NativeRecordSources,
@@ -18,9 +18,9 @@ import {
   parseJsonPointer,
   prepareOrderedOperation,
   prepareOrderedText,
-} from "pstdio-sync/records";
-import { importTextSource } from "pstdio-sync/text";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { importTextSource } from "pst-sync/text";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { documents } from "../../db/schemas/documents";
 import { records as current, owners } from "../../db/schemas.pg";
 import { registerSharedDocument } from "./document-directory";

@@ -1,7 +1,7 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
-import { registrySourceRef, selectReleaseBundle, unpackExtension } from "pstdio-extensions/distribution";
-import { expandHomePath } from "pstdio-paths";
+import { registrySourceRef, selectReleaseBundle, unpackExtension } from "pst-extensions/distribution";
+import { expandHomePath } from "pst-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
 import { hashExtensionSourceAsync } from "./extension-preparation";
 import { prepareNamedSource } from "./extension-source-checkout";
@@ -21,8 +21,8 @@ export const resolveRegistrySource = async (
   tempDir: string,
   purpose: "install" | "prefetch" = "install",
 ) => {
-  const { createRegistryClient } = await import("pstdio-extensions/distribution");
-  const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
+  const { createRegistryClient } = await import("pst-extensions/distribution");
+  const { EXTENSION_API_VERSION } = await import("pst-api-contracts/extension-kernel");
   const client = createRegistryClient(source.url);
   const release = source.release ?? (await client.latest(source.id, EXTENSION_API_VERSION, input.signal));
   const descriptor = !input.skipRuntimeBundle && selectReleaseBundle(release);

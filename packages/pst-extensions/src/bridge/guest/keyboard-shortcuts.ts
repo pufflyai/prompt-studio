@@ -1,4 +1,4 @@
-import type { WebviewKeyboardShortcut, WebviewKeyboardShortcutRequest } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewKeyboardShortcut, WebviewKeyboardShortcutRequest } from "pst-api-contracts/extension-kernel";
 import { isEditableKeyboardTarget } from "./keyboard-owner";
 
 const normalizeKey = (key: string) => (key === " " ? "SPACE" : key.toUpperCase());

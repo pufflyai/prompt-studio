@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPreparationScope, stopExtensionPreparation } from "pstdio-extensions";
+import { createPreparationScope, stopExtensionPreparation } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";

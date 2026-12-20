@@ -1,4 +1,4 @@
-import type { RuntimeScheduleRecord } from "pstdio-extensions";
+import type { RuntimeScheduleRecord } from "pst-extensions";
 import type { ScheduleAdmissionDeps } from "../deps";
 import { readDeviceAutomation } from "../device-automations";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "../extension-automations";

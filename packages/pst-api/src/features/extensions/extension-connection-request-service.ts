@@ -4,7 +4,7 @@ import type {
   ExtensionConnectionStreamEvent,
   HttpExtensionConnection,
   JsonValue,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { ExtensionOAuthGrants } from "./connection-oauth/grants";
 import { oauthTarget } from "./connection-oauth/provider";
 import {

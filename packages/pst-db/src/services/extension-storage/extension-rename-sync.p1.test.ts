@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq, getTableColumns } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { extensionTransportName } from "pstdio-api-contracts/extension-host";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createLogStreamSync } from "pstdio-sync/logs";
-import { createDocumentSync, createRecordStreamSync } from "pstdio-sync/relay";
+import { extensionTransportName } from "pst-api-contracts/extension-host";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createLogStreamSync } from "pst-sync/logs";
+import { createDocumentSync, createRecordStreamSync } from "pst-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import * as s from "../../db/schemas.pg";
 import { migrateExtensionIdentities } from "../extension-identity-migration";

@@ -15,7 +15,7 @@ The API streams database changes to connected clients in real time using Server-
       └──── REST ────►┐◄──── ───┘
                       │
               ┌───────▼───────┐
-              │   pstdio-api  │
+              │   pst-api  │
               │  ┌──────────┐ │
               │  │ EventBus │ │
               │  └────┬─────┘ │

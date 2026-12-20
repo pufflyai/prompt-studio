@@ -1,4 +1,4 @@
-import type { ExtensionLoggerApi, Localizable } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionLoggerApi, Localizable } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import type { ScheduleAdmissionDeps } from "./deps";
 import { deviceAutomationsOwnerId } from "./device-automations";

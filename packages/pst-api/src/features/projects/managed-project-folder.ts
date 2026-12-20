@@ -1,6 +1,6 @@
 import { lstat, mkdir, readFile, realpath, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstHome } from "pst-paths";
 import { z } from "zod";
 import { acquireFolderLease } from "./folder-lease";
 import {
@@ -11,9 +11,8 @@ import {
   readCreationIdentity,
 } from "./managed-folder-creation";
 
-const folder = (id: string) => join(resolvePstdioHome(), "projects", `project-${encodeURIComponent(id)}`);
-const marker = (id: string) =>
-  join(resolvePstdioHome(), "project-folder-ownership", `project-${encodeURIComponent(id)}`);
+const folder = (id: string) => join(resolvePstHome(), "projects", `project-${encodeURIComponent(id)}`);
+const marker = (id: string) => join(resolvePstHome(), "project-folder-ownership", `project-${encodeURIComponent(id)}`);
 
 const withManagedFolderLease = async <T>(id: string, action: () => Promise<T>) => {
   const record = marker(id);

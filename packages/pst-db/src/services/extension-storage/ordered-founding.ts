@@ -1,12 +1,12 @@
 import { and, isNotNull, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedRecord } from "pst-sync/records";
 import type {
   createOrderedReceiptIndex,
   OrderedIndexReference,
   OrderedReceipt,
   RecordStreamCursor,
-} from "pstdio-sync/relay";
+} from "pst-sync/relay";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_ordered_operations as operations } from "../../db/schemas.pg";
 import { type indexOrderedCheckpoint, stageOrderedCheckpoint } from "./ordered-checkpoint";

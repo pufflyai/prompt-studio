@@ -1,4 +1,4 @@
-import { isEmptyDocument, NativeSourcePendingError, type StorageOwner } from "pstdio-sync";
+import { isEmptyDocument, NativeSourcePendingError, type StorageOwner } from "pst-sync";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

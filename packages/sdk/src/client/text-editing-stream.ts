@@ -1,4 +1,4 @@
-import type { TextEditingError, TextEditingEvent } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingError, TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import type { createSessionStreamTransport } from "./session-stream";
 import { textEditingException } from "./text-editing-error";
 

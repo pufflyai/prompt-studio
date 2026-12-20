@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { transferPersonalIndex } from "./index-transfer.fixture";
 import { createPersonalHistoryStore, legacyPersonalHistoryOwner } from "./store";
 

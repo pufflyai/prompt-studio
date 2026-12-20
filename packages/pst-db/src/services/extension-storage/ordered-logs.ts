@@ -1,9 +1,9 @@
-import { canonicalExtensionId, canonicalOwner, historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { createLogCollection, type LogDirectoryEntry, type LogRemote, type LogStreamStore } from "pstdio-sync/logs";
-import type { OrderedIndexBlobs } from "pstdio-sync/relay";
-import type { Json, StorageLogDefinition } from "pstdio-sync-contracts";
+import { canonicalExtensionId, canonicalOwner, historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { DocumentStore, StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import { createLogCollection, type LogDirectoryEntry, type LogRemote, type LogStreamStore } from "pst-sync/logs";
+import type { OrderedIndexBlobs } from "pst-sync/relay";
+import type { Json, StorageLogDefinition } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { createEnvironmentDBService } from "../environment/environment";
 import { indexNodeFilesFor } from "./index-node-files";

@@ -1,4 +1,4 @@
-import type { FeatureFlags } from "pstdio-api-contracts";
+import type { FeatureFlags } from "pst-api-contracts";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import type { Disposable, ViewSettingsPanel, WorkbenchModuleContext } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_WIDGET_ID } from "@/workbench/public/react";

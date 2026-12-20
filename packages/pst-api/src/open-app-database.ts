@@ -1,4 +1,4 @@
-import { createDbInWorker } from "pstdio-db";
+import { createDbInWorker } from "pst-db";
 import type { AppLifecycle } from "./app-contracts";
 import { apiLogger } from "./lib/logger";
 import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "./lib/pglite-recovery-hint";

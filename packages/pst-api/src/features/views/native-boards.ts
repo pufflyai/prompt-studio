@@ -5,8 +5,8 @@ import {
   WORKSPACES_COLLECTION_ID,
   workspaceCollectionColumns,
   workspaceCollectionDefaults,
-} from "pstdio-api-contracts";
-import { VIEW_FILTER_CONDITIONS } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import { VIEW_FILTER_CONDITIONS } from "pst-api-contracts/extension-kernel";
 
 export const nativeWorkspaceBoard = (projectId: string) => {
   const body: Pick<

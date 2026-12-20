@@ -1,4 +1,4 @@
-import type { SessionSteeringInput } from "pstdio-api-contracts";
+import type { SessionSteeringInput } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { buildFollowUpPrompt } from "./follow-up-prompt";
 import { captureActiveSteering, rejectQueuedSteering } from "./queued-steering-target";

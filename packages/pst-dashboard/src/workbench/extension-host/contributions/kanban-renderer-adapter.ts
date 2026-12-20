@@ -1,4 +1,4 @@
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import type { KanbanRendererCreateSubmission, KanbanRendererViewsProvider, ResourceRef } from "../../model";
 import type { ReactAttributeDescriptor as AttributeDescriptor } from "../../renderers/kanban/kanban-presentation";
 import type { KanbanRendererRow, Localizer, RowAction } from "./kanban-renderer-contribution-helpers";

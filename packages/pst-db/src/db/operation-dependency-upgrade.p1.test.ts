@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { prepareOrderedOperation, projectOrderedOperation } from "pstdio-sync/records";
+import { prepareOrderedOperation, projectOrderedOperation } from "pst-sync/records";
 import { readDocumentRetry, rememberDocumentRetry } from "../services/extension-storage/document-retries";
 import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
 import { encodeOrderedJson } from "../services/extension-storage/ordered-sql";

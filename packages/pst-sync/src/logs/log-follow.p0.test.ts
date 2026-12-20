@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageLogPage } from "pstdio-sync-contracts";
+import type { StorageLogPage } from "pst-sync-contracts";
 import { followLogPages } from "./log-follow";
 
 test("log-follow cancellation releases its subscription while a remote read is still pending", async () => {

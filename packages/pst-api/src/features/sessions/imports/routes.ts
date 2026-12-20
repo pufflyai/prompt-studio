@@ -4,7 +4,7 @@ import {
   sessionImportJobSchema,
   sessionImportPreviewSchema,
   sessionImportSourceSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppBindings } from "../../../types";
 import type { createSessionImportService } from "./service";
 import { SessionImportError } from "./source";

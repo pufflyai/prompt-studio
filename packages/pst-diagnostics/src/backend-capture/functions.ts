@@ -2,7 +2,7 @@ import type {
   BackendCpuProfile,
   BackendDiagnosticSummary,
   BackendScriptCoverage,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 // A CPU call tree can contain the same function under several callers.
 export const frequentFunctions = (

@@ -11,7 +11,7 @@ import {
   type SlowFrame,
   type SlowFrameSource,
   slowFrameReportSchema,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 import { attributeProcess, type OwnedFrame } from "./process-attribution";
 
 // Measured cost: one getAppMetrics call and one frame walk per sample. A 30-second

@@ -1,6 +1,6 @@
 import { Box, Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { ExtensionActionButton } from "./extension-action-button";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";

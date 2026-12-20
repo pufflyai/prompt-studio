@@ -1,4 +1,4 @@
-import type { createExtensionAutomationPreferencesDBService } from "pstdio-db";
+import type { createExtensionAutomationPreferencesDBService } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 
 export const createExtensionAutomationPreferencesService = (deps: {

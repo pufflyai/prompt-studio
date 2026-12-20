@@ -1,4 +1,4 @@
-import type { TerminalWebSocketClientMessage, TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketClientMessage, TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { buildAbsoluteApiUrl, readRuntimeConfig } from "@/lib/api";
 import { browserSessionWebSocketProtocols, readBrowserSession } from "@/lib/browser-session";
 import type { WorkbenchTerminalSessionExit, WorkbenchTerminalSessionOpener } from "@/workbench/public/index";

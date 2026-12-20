@@ -1,6 +1,6 @@
-import type { SyncSpace } from "pstdio-sync/encryption";
-import type { LiveConnection } from "pstdio-sync/relay";
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import type { SyncSpace } from "pst-sync/encryption";
+import type { LiveConnection } from "pst-sync/relay";
+import type { LiveServerMessage } from "pst-sync-contracts";
 import { personalLiveTopic } from "../personal-history/live-messages";
 import { sessionLogName } from "../personal-history/log-publisher";
 import { genericSessionLogName } from "../personal-history/log-stream";

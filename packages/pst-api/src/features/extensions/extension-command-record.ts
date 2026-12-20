@@ -1,5 +1,5 @@
-import type { ExtensionCommandRecord } from "pstdio-api-contracts";
-import type { RuntimeCommandRecord } from "pstdio-extensions";
+import type { ExtensionCommandRecord } from "pst-api-contracts";
+import type { RuntimeCommandRecord } from "pst-extensions";
 
 export const toCommandRecord = (command: RuntimeCommandRecord, extensionName?: string): ExtensionCommandRecord => ({
   id: command.id,

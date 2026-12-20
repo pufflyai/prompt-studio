@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isPackagedRuntime } from "pstdio-paths";
+import { isPackagedRuntime } from "pst-paths";
 import { runPreparationBundle } from "./preparation-command";
 import { createExtensionProcessEnvironment } from "./process-environment";
 import { type RevisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";

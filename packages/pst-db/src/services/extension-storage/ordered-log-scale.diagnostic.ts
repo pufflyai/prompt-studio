@@ -1,8 +1,8 @@
 /** PS-1016 feature qualification: one append and newest-page read at 10 and 100,000 entries. */
 import assert from "node:assert/strict";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createLogStreamSync } from "pstdio-sync/logs";
-import { fingerprint, type Json, type StateInfo, type StorageLogEntry } from "pstdio-sync-contracts";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createLogStreamSync } from "pst-sync/logs";
+import { fingerprint, type Json, type StateInfo, type StorageLogEntry } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { storage_log_entries as entries, projects, storage_log_streams as streams } from "../../db/schemas.pg";
 import { encodeLogValue, lockLogStream, logEntryAddress, logWhere } from "./ordered-log-sql";

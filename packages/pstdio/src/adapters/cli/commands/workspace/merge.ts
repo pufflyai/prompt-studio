@@ -44,10 +44,10 @@ export const createHandler =
     if (cleanupCommit !== undefined && !cleanupCommit.trim())
       throw new Error("--cleanup-commit requires a commit SHA.");
     const root = deps.findProjectRoot(deps.cwd());
-    if (!root) throw new Error("Not inside a pstdio project.");
+    if (!root) throw new Error("Not inside a pst project.");
 
     const config = deps.readConfig(root);
-    if (!config) throw new Error("Not inside a pstdio project. Run 'pstdio projects create' first.");
+    if (!config) throw new Error("Not inside a pst project. Run 'pst projects create' first.");
 
     await deps.mergeWorkspace({
       projectId: config.project_id,

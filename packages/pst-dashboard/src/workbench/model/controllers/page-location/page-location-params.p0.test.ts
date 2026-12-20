@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolvePageParams } from "pstdio-api-contracts";
+import { resolvePageParams } from "pst-api-contracts";
 import { createWorkbench } from "../../workbench-core";
 import { createWorkbenchPageBreadcrumbItems } from "./page-breadcrumbs";
 import { createPageLocationHarness, pageRef, ticketTarget } from "./page-location-controller.test-support";

@@ -313,7 +313,7 @@ test("normal browser command actions carry local owner proof into isolated handl
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
+  const { EXTENSION_API_VERSION } = await import("pst-api-contracts/extension-kernel");
   const source = await mkdtemp(join(tmpdir(), "owner-authority-"));
   try {
     await writeFile(

@@ -1,1 +1,1 @@
-export { applyBoundedOrderedOperation, projectBoundedOrderedOperation } from "pstdio-sync/records";
+export { applyBoundedOrderedOperation, projectBoundedOrderedOperation } from "pst-sync/records";

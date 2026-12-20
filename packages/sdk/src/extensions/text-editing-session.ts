@@ -3,7 +3,7 @@ import type {
   TextEditingOpened,
   TextOpenInput,
   TextWireSnapshot,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import * as Y from "yjs";
 import type { GuestHost } from "./guest-host";
 import {

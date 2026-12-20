@@ -1,4 +1,4 @@
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageRecord } from "pst-sync-contracts";
 import { collectionMoveMarkerId, collectionRecordPrefix, recordKeyPrefix, storageRecordId } from "./namespaces";
 import { OrderedMoveTargetExistsError, type OrderedRecordMove } from "./ordered-move";
 import type { OrderedEdit } from "./ordered-operation";

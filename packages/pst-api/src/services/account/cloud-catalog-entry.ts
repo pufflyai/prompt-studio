@@ -1,4 +1,4 @@
-import type { CloudProjectCatalogEntry, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { CloudProjectCatalogEntry, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { deviceProjectCopyKey } from "./project-copy-retry";
 import type { ProjectCopy } from "./project-copy-store";

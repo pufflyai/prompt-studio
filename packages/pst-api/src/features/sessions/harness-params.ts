@@ -1,8 +1,8 @@
-import type { HarnessParams } from "pstdio-api-contracts";
-import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
-import type { HarnessParamsSchema } from "pstdio-api-contracts/extension-kernel";
-import { defaultHarnessParams, validateHarnessParams } from "pstdio-api-runtime-host";
-import { harnessParamsPreferenceKey } from "pstdio-db";
+import type { HarnessParams } from "pst-api-contracts";
+import { findAgentModel, resolveAgentModelParams } from "pst-api-contracts/agent-model-params";
+import type { HarnessParamsSchema } from "pst-api-contracts/extension-kernel";
+import { defaultHarnessParams, validateHarnessParams } from "pst-api-runtime-host";
+import { harnessParamsPreferenceKey } from "pst-db";
 import type { SessionsRouteDeps } from "./deps";
 
 export class HarnessParamError extends Error {}

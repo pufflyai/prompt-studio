@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { folderWorkspaceCapabilities } from "pstdio-db";
+import { folderWorkspaceCapabilities } from "pst-db";
 import { testHarnessId } from "../../harnesses/test-harness-registry";
 import { createSessionQueueLifecycle } from "../session-queue-lifecycle";
 import { createTrackedSessionStore } from "../session-store.test-utils";

@@ -1,4 +1,4 @@
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import type { WorkbenchModuleContribution } from "../../../model/index";
 import { registerWorkbenchExtensionKanbanRenderers } from "../../../public/extensions";
 

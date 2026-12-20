@@ -1,4 +1,4 @@
-import type { WebviewArtifactFile } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewArtifactFile } from "pst-api-contracts/extension-kernel";
 import { defineCommand } from "./define-command";
 import { defineArtifactMount } from "./define-contribution";
 import type { ExtensionViewModule, ExtensionViewRenderContext, GuestHost } from "./define-extension-view";
@@ -106,7 +106,7 @@ const bareClient = createWebviewClient<typeof commands>(host);
 // @ts-expect-error settings keys are untyped without a settings source
 bareClient.settings.get("counter.enabled");
 
-declare const hostProps: PropsStore<import("pstdio-api-contracts/extension-kernel").WebviewHostProps>;
+declare const hostProps: PropsStore<import("pst-api-contracts/extension-kernel").WebviewHostProps>;
 const customStore: PropsStore = { get: () => ({ custom: 1 }), subscribe: () => () => {} };
 declare const legacyModule: ExtensionViewModule;
 declare const element: HTMLElement;

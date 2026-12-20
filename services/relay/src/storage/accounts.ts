@@ -1,5 +1,5 @@
 import { and, eq, type SQL, sql } from "drizzle-orm";
-import type { SyncError } from "pstdio-sync-contracts";
+import type { SyncError } from "pst-sync-contracts";
 import type { RelayTransaction } from "./database";
 import { projectRetirements, syncBlobs, syncProjects } from "./document-schema";
 

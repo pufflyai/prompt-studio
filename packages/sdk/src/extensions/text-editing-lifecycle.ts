@@ -1,4 +1,4 @@
-import type { TextOpenInput, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { TextOpenInput, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { assertTextGeneration, encodeTextBytes, textEditingError, textEditingFailure } from "./text-editing-codec";
 import { createTextEditingDraft } from "./text-editing-draft";

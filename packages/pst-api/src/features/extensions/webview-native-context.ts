@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { hashRevisionSource, inspectCompilerConfiguration } from "pstdio-extensions/revision-dependencies";
+import { hashRevisionSource, inspectCompilerConfiguration } from "pst-extensions/revision-dependencies";
 
 const locks = new Set([
   "package.json",

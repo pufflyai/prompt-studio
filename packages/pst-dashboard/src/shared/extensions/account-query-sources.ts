@@ -1,6 +1,6 @@
 import type { PstdioClient } from "@pstdio/sdk/client";
 import { type AccountStatus, accountEvents, type ScopedQuery, type ScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WebviewAccountQuery, WebviewAccountQueryValue } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewAccountQuery, WebviewAccountQueryValue } from "pst-api-contracts/extension-kernel";
 
 const requireAccountIdentity = async (
   account: ScopedQuery<AccountStatus>,

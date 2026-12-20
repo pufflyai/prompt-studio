@@ -1,4 +1,4 @@
-import type { PageLocation, PageParams, PageParamValue } from "pstdio-api-contracts/extension-kernel";
+import type { PageLocation, PageParams, PageParamValue } from "pst-api-contracts/extension-kernel";
 import type { PropsStore } from "./define-extension-view";
 import type { GuestHost } from "./guest-host";
 
@@ -13,7 +13,7 @@ export const createWebviewPageClient = <TProps>(
   host: GuestHost,
   propsStore:
     | PropsStore<TProps>
-    | PropsStore<import("pstdio-api-contracts/extension-kernel").WebviewHostProps>
+    | PropsStore<import("pst-api-contracts/extension-kernel").WebviewHostProps>
     | undefined = host.propsStore,
 ): WebviewPageClient => {
   const props = () => propsStore?.get() as { pageLocation?: PageLocation; pageParams?: PageParams } | undefined;

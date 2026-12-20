@@ -1,5 +1,5 @@
 import type { ProjectExtensionInstance, WorkbenchExtensionHarnessRecord } from "@pstdio/sdk/api";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 
 export const unavailableExtensionHarnesses = (
   extension: Pick<ProjectExtensionInstance, "extensionId" | "enabled">,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CommandDiagnostic } from "pstdio-api-contracts/extension-kernel";
+import type { CommandDiagnostic } from "pst-api-contracts/extension-kernel";
 import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import {
   type ProvisionCoordinatorDeps,

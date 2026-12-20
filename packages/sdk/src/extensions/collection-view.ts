@@ -8,7 +8,7 @@ import type {
   KanbanRendererQueryResult,
   RendererCallback,
   StorageRecordIndex,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { type CollectionViewSelection, readCollectionViewPage } from "../data/collection-view";
 import type { CollectionQueryField } from "../data/collection-view-filter";
 import { readCollectionTableStatistics } from "./collection-table-statistics";

@@ -1,5 +1,5 @@
 import { extname } from "node:path";
-import { normalizeMountRelativePath } from "pstdio-extensions";
+import { normalizeMountRelativePath } from "pst-extensions";
 import { createSharedArtifactMount } from "../../services/shared-files/artifact-mount";
 import { resolveWorkspaceFilesPath } from "./command-environment/workspace-files";
 import type { ExtensionsRouteDeps } from "./deps";

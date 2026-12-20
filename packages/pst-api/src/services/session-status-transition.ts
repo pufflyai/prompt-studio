@@ -1,4 +1,4 @@
-import type { SessionExitCause } from "pstdio-api-contracts/extension-kernel";
+import type { SessionExitCause } from "pst-api-contracts/extension-kernel";
 import type { ActiveSession, createSessionStore } from "../features/sessions/session-store";
 import type { SessionServiceDeps, SessionStatus } from "./session-service";
 export type TransitionStatusOptions = {

@@ -1,6 +1,6 @@
 import { basename, join } from "node:path";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { readAcceptedRevision } from "pstdio-extensions";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
+import { readAcceptedRevision } from "pst-extensions";
 import type { createExtensionService, SyncInstalledSourceInput } from "../../services/extension-service";
 import { AlwaysEnabledExtensionError } from "./always-on-extensions";
 import { listExtensionSources } from "./discover-extension-sources";

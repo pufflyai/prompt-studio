@@ -15,16 +15,16 @@ let app: OpenAPIHono<AppBindings>;
 let handle: AppHandle;
 let originalDefaultExtensions: string | undefined;
 let originalPstdioHome: string | undefined;
-let pstdioHome: string;
+let pstHome: string;
 let tempRoot: string;
 
 beforeAll(async () => {
   originalDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   originalPstdioHome = process.env.PSTDIO_HOME;
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-get-project-extension-ui-test-"));
-  pstdioHome = join(tempRoot, "pstdio-home");
+  pstHome = join(tempRoot, "pstdio-home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_HOME = pstdioHome;
+  process.env.PSTDIO_HOME = pstHome;
   // Filesystem discovery runs independently of the UI metadata requests exercised here.
   const createWatcher = spyOn(rootWatcher, "createExtensionRootWatcher").mockResolvedValue({
     dispose: () => {},
@@ -69,7 +69,7 @@ describe("GET /v1/projects/:projectId/extensions/ui", () => {
   test("reads the cached runtime without synchronizing installed extensions", async () => {
     const project = await createProject("Deleted UI Extension Project");
     const sourcePath = createTestExtensionSource({
-      root: pstdioHome,
+      root: pstHome,
       name: "deleted-ui-extension",
       displayName: "Deleted UI Extension",
       installName: "deleted-ui-extension-source",
@@ -104,7 +104,7 @@ describe("GET /v1/projects/:projectId/extensions/ui", () => {
   test("lists declared themes as contribution records", async () => {
     const project = await createProject("Themed UI Extension Project");
     const sourcePath = createTestExtensionSource({
-      root: pstdioHome,
+      root: pstHome,
       name: "themed-extension",
       displayName: "Themed Extension",
       installName: "themed-extension-source",
@@ -155,7 +155,7 @@ export default {
 });
 
 const enableMetadataSource = async (projectId: string, name: string, webview = false) => {
-  const sourcePath = createTestExtensionSource({ root: pstdioHome, name, displayName: name, installName: name });
+  const sourcePath = createTestExtensionSource({ root: pstHome, name, displayName: name, installName: name });
   if (webview) {
     writeFileSync(join(sourcePath, "module.ts"), "export default {};");
     writeFileSync(

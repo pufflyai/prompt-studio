@@ -208,7 +208,7 @@ afterEach(() => {
   cleanupDirs(dirs);
 });
 
-describe("pstdio sessions create with mocked OpenCode protocol", () => {
+describe("pst sessions create with mocked OpenCode protocol", () => {
   test(
     "creates and completes a mocked OpenCode session from a non-prompt-studio repo with the selected model",
     async () => {

@@ -2,7 +2,7 @@ import type { CloudProjectCatalog, DeviceLogin, ProjectCopyAccount } from "@pstd
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { readNativeCloudProjectCatalog } from "pstdio-api-contracts";
+import { readNativeCloudProjectCatalog } from "pst-api-contracts";
 import { useEffect } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";

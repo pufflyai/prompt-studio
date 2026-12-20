@@ -1,6 +1,6 @@
 import { isNavigationTarget } from "@pstdio/sdk/extensions";
-import { localizableStringSchema } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import { localizableStringSchema } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { z } from "zod";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 

@@ -4,8 +4,8 @@ import {
   prepareExtensionRevision,
   readAcceptedRevision,
   readPackageManifestMetadata,
-} from "pstdio-extensions";
-import { hashRevisionSource } from "pstdio-extensions/revision-dependencies";
+} from "pst-extensions";
+import { hashRevisionSource } from "pst-extensions/revision-dependencies";
 import { runExtensionPreparation } from "./extension-preparation";
 import { type LoadedExtension, type LoadedExtensionSnapshot, loadExtensionSource } from "./extension-runtime";
 

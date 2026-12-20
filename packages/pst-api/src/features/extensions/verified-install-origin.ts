@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { bundledStarter } from "./extension-bootstrap";
 import { runExtensionPreparation } from "./extension-preparation";
 import { assertExtensionUpgradeWorkingTree, readBaseline } from "./extension-upgrade-baseline";
@@ -40,7 +40,7 @@ export const matchesInstalledRelease = async (
     const seed = allowSeed && bundledStarter(extensionId);
     if (!seed || recorded.registry !== seed.url || recorded.version !== seed.release.version) return false;
   }
-  const baseline = readBaseline(resolvePstdioHome(), ref);
+  const baseline = readBaseline(resolvePstHome(), ref);
   return (
     !!baseline &&
     baseline ===

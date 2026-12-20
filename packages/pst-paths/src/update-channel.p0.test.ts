@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { resolvePstdioUpdateChannelPath } from "./index";
+import { resolvePstUpdateChannelPath } from "./index";
 import { readUpdateChannel, updateChannelAvailable, writeUpdateChannel } from "./update-channel";
 
 const roots: string[] = [];
@@ -40,7 +40,7 @@ describe("update channel preference", () => {
 
   test("lives in the Prompt Studio home so the desktop app and pst share it", () => {
     const home = resolve("/tmp/pstdio-home");
-    expect(resolvePstdioUpdateChannelPath({ env: { PSTDIO_HOME: home } })).toBe(
+    expect(resolvePstUpdateChannelPath({ env: { PSTDIO_HOME: home } })).toBe(
       resolve(home, "desktop/update-channel.json"),
     );
   });

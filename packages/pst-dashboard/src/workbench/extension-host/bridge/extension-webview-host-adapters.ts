@@ -22,9 +22,9 @@ import type {
   WebviewPageParamsUpdateParams,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
-} from "pstdio-api-contracts/extension-kernel";
-import type { PerformanceDiagnosticsAdapter } from "pstdio-api-contracts/performance-diagnostics";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+} from "pst-api-contracts/extension-kernel";
+import type { PerformanceDiagnosticsAdapter } from "pst-api-contracts/performance-diagnostics";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchTerminalController } from "../../model";
 
 export interface ExtensionWebviewSettingsAdapter {
@@ -67,17 +67,17 @@ export interface ExtensionWebviewHostAdapters {
   >;
   accountQueries?: {
     request(
-      input: import("pstdio-api-contracts/extension-kernel").WebviewServiceQueryRequest<
-        import("pstdio-api-contracts/extension-kernel").WebviewAccountQuery
+      input: import("pst-api-contracts/extension-kernel").WebviewServiceQueryRequest<
+        import("pst-api-contracts/extension-kernel").WebviewAccountQuery
       >,
-    ): Promise<import("pstdio-api-contracts/extension-kernel").WebviewCommandQuerySnapshot | undefined>;
+    ): Promise<import("pst-api-contracts/extension-kernel").WebviewCommandQuerySnapshot | undefined>;
   };
   performanceQueries?: {
     request(
-      input: import("pstdio-api-contracts/extension-kernel").WebviewServiceQueryRequest<
-        import("pstdio-api-contracts/extension-kernel").WebviewPerformanceQuery
+      input: import("pst-api-contracts/extension-kernel").WebviewServiceQueryRequest<
+        import("pst-api-contracts/extension-kernel").WebviewPerformanceQuery
       >,
-    ): Promise<import("pstdio-api-contracts/extension-kernel").WebviewCommandQuerySnapshot | undefined>;
+    ): Promise<import("pst-api-contracts/extension-kernel").WebviewCommandQuerySnapshot | undefined>;
   };
   commandQueries?: Pick<
     ReturnType<typeof import("./webview-command-queries").createWebviewCommandQueryAdapter>,
@@ -86,7 +86,7 @@ export interface ExtensionWebviewHostAdapters {
   textEditing?: {
     request<Request extends WebviewHostCapabilityParams["editing.text"]>(
       input: Request,
-    ): Promise<import("pstdio-api-contracts/extension-kernel").TextEditingResult<Request>>;
+    ): Promise<import("pst-api-contracts/extension-kernel").TextEditingResult<Request>>;
   };
   performance?: PerformanceDiagnosticsAdapter;
   /** Lists commands that implement a contract. The bridge gate has already checked the contract grant. */

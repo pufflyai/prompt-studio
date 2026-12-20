@@ -1,4 +1,4 @@
-import type { Json, SharedEdit, StorageRecord } from "pstdio-sync-contracts";
+import type { Json, SharedEdit, StorageRecord } from "pst-sync-contracts";
 
 type Shared = StorageRecord["shared"];
 const sequenceEdit = (shared: Shared, input: Exclude<SharedEdit, { kind: "map.set" | "map.delete" }>) => {

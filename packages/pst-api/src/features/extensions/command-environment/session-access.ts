@@ -1,4 +1,4 @@
-import { createReadBoundary, type InvocationScope } from "pstdio-extensions";
+import { createReadBoundary, type InvocationScope } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export interface SessionApiScope {
@@ -6,7 +6,7 @@ export interface SessionApiScope {
   extensionId?: string;
   signal?: AbortSignal;
   scope?: InvocationScope;
-  workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
+  workbenchOrigin?: import("pst-api-contracts").WorkbenchOrigin;
 }
 
 export const createSessionAccess = (deps: ExtensionsRouteDeps, input: SessionApiScope) => {

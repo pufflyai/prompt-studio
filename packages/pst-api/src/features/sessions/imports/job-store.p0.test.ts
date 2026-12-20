@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SessionImportJob } from "pstdio-api-contracts";
+import type { SessionImportJob } from "pst-api-contracts";
 import { createSessionImportJobStore } from "./job-store";
 
 test("polls durable import progress while checkpoints are replaced", async () => {

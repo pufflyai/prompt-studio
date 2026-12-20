@@ -1,4 +1,4 @@
-import type { SyncFileTransfer } from "pstdio-sync/relay";
+import type { SyncFileTransfer } from "pst-sync/relay";
 
 /** Transient diagnostics owned by one source, never a second durable sync checkpoint. */
 export const createSourceActivity = (changed?: () => void) => {

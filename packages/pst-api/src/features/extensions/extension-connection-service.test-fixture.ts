@@ -1,4 +1,4 @@
-import type { ExtensionConnectionContribution } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionConnectionContribution } from "pst-api-contracts/extension-kernel";
 import { createExtensionConnectionService } from "./extension-connection-service";
 
 export const connection = {

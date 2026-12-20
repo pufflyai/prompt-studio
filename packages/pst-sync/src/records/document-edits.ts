@@ -1,4 +1,4 @@
-import { canonicalJson, type Json, type SharedEdit } from "pstdio-sync-contracts";
+import { canonicalJson, type Json, type SharedEdit } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import type { DocumentAuthor } from "./document-author";
 import { normalizeDocumentJson } from "./document-json";

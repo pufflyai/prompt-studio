@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { acquireFileMutationLock, registerFileMutationWorker } from "pstdio-paths";
+import { acquireFileMutationLock, registerFileMutationWorker } from "pst-paths";
 import { apiLogger } from "./logger";
 import { traceSetupPhase } from "./setup-phase";
 

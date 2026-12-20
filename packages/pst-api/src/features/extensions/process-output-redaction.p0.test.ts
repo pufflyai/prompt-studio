@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ProcessEvent, ProcessHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessEvent, ProcessHandle } from "pst-api-contracts/extension-kernel";
 import { redactText } from "./process-output-redaction";
 import { redactProcessOutput } from "./process-output-stream-redaction";
 

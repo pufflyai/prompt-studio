@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { pageQuerySchema } from "pstdio-api-contracts";
+import { pageQuerySchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ProjectsRouteDeps } from "../deps";
 import { projectResponseSchema, toProjectResponse } from "../dto";

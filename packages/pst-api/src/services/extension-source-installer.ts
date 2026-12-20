@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import type { InstallExtensionRequest, UploadExtensionRequest } from "pstdio-api-contracts";
+import type { InstallExtensionRequest, UploadExtensionRequest } from "pst-api-contracts";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
 import { createSharedNamedSourceCheckout } from "../features/extensions/extension-source-checkout";
 import { SourceError } from "../features/extensions/github-git";

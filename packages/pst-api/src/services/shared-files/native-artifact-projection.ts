@@ -1,5 +1,5 @@
-import { NativeSourcePendingError, type StorageOwner } from "pstdio-sync";
-import { type NativeRecordSources, nativeAssetBaseline, nativeTextAssetKey } from "pstdio-sync/records";
+import { NativeSourcePendingError, type StorageOwner } from "pst-sync";
+import { type NativeRecordSources, nativeAssetBaseline, nativeTextAssetKey } from "pst-sync/records";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createNativeFileCopy } from "../native-documents/file-copy";
 import { checkpointText } from "../native-documents/text-checkpoint";

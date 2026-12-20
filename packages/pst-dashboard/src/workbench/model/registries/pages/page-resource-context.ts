@@ -1,5 +1,5 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { pageResourceStorageKey } from "pstdio-api-contracts";
+import { pageResourceStorageKey } from "pst-api-contracts";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { canonicalResourceRef } from "../../shared/contributions/resource-identity";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "./page-registry-types";

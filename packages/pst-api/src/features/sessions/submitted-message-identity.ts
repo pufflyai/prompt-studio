@@ -1,4 +1,4 @@
-import type { SessionMessage, SessionMessageSender } from "pstdio-api-contracts";
+import type { SessionMessage, SessionMessageSender } from "pst-api-contracts";
 
 export const submittedMessageText = (message: SessionMessage) =>
   message.parts

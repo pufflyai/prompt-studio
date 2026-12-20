@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import { AccountRequestError } from "../../services/account/account-errors";
 import { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
 import { createTestApp } from "../../test-utils/create-test-app";

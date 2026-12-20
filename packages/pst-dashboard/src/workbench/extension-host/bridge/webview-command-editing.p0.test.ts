@@ -5,9 +5,9 @@ import {
   type GuestHost,
   type ScopedQueryClient,
 } from "@pstdio/sdk/extensions";
-import type { WebviewEditingSource } from "pstdio-api-contracts/extension-kernel";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewEditingSource } from "pst-api-contracts/extension-kernel";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { createWebviewKeyboardShortcuts } from "../../shell/keybindings/webview-keyboard-shortcuts";

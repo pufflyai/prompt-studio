@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { SessionConversationSources, SessionMessage } from "pstdio-api-contracts";
-import { normalizeMessageResults, projectToolResultRecovery, sessionMessageSchema } from "pstdio-api-contracts";
+import type { SessionConversationSources, SessionMessage } from "pst-api-contracts";
+import { normalizeMessageResults, projectToolResultRecovery, sessionMessageSchema } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
 import { latestReply } from "./session-messages";

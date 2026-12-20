@@ -2,7 +2,7 @@ import type {
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
+} from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 
 export type PruneProjectExtensionInstancesInput = {

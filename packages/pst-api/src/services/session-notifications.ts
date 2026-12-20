@@ -1,4 +1,4 @@
-import { type DesktopSignal, desktopSignalTable } from "pstdio-api-contracts";
+import { type DesktopSignal, desktopSignalTable } from "pst-api-contracts";
 import { latestReply, sameReply } from "../features/sessions/session-messages";
 import type { ActiveSession, createSessionStore } from "../features/sessions/session-store";
 import type { SessionServiceDeps } from "./session-service";

@@ -130,12 +130,12 @@ export interface CommandRunnerHostDeps {
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
     eventId: string,
-    refresh?: import("pstdio-api-contracts/extension-kernel").QueryChangeEnvelope,
+    refresh?: import("pst-api-contracts/extension-kernel").QueryChangeEnvelope,
   ) => void;
   /** Receives each transient extension event after its hooks have run. */
   onDidDispatchEvent?: (
     eventId: string,
-    refresh?: import("pstdio-api-contracts/extension-kernel").QueryChangeEnvelope,
+    refresh?: import("pst-api-contracts/extension-kernel").QueryChangeEnvelope,
   ) => void;
   /** Optional logger forwarded to extension contexts. */
   logger?: ExtensionLoggerApi;
@@ -187,5 +187,5 @@ export interface ExtensionEventDispatchInput {
   eventId: string;
   projectId: string;
   payload?: JsonObject;
-  refresh?: import("pstdio-api-contracts/extension-kernel").QueryChangeEnvelope;
+  refresh?: import("pst-api-contracts/extension-kernel").QueryChangeEnvelope;
 }

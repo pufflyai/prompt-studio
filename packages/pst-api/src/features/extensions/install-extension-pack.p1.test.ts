@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { withPacks } from "./pack-install.fixture";

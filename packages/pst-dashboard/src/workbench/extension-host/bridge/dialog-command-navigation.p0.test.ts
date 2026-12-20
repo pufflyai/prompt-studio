@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";

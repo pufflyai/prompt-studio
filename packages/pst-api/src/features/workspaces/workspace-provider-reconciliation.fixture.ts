@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import type { WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import { makeWorkspace, remoteWorkspaceCapabilities } from "./workspace-provider.test-fixture";
 import type { WorkspaceProviderHandle } from "./workspace-provider-runtime";

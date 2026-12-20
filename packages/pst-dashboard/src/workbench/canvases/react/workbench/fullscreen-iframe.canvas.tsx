@@ -1,7 +1,7 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ExtensionFrame } from "pstdio-extensions/bridge/host";
-import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import { ExtensionFrame } from "pst-extensions/bridge/host";
+import runtimeScript from "pst-extensions/bridge/webview-runtime.bundle.js?raw";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 import { createFullscreenWorkbench } from "../../../shell/workbench/fullscreen.fixture";
 import { WorkbenchStory } from "../../examples/workbench-story";
 

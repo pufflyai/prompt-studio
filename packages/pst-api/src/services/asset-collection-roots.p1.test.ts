@@ -12,9 +12,9 @@ import {
   owners,
   recovery_point_owners,
   storage_ordered_operations,
-} from "pstdio-db";
-import { createAssetBytesStorage } from "pstdio-storage";
-import { prepareOrderedOperation } from "pstdio-sync/records";
+} from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
+import { prepareOrderedOperation } from "pst-sync/records";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
 import { createAssetTransferService } from "./asset-transfer-service";
 

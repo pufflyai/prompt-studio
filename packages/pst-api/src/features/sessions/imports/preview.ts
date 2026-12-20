@@ -1,4 +1,4 @@
-import type { SessionImportPreview, SessionImportSource } from "pstdio-api-contracts";
+import type { SessionImportPreview, SessionImportSource } from "pst-api-contracts";
 import type { SessionImportDeps } from "./import-session";
 import { importRowError, parseImportRow, type SessionImportRow } from "./inspect-row";
 import { importedSessionId, jsonLines, openSessionImportSource } from "./source";

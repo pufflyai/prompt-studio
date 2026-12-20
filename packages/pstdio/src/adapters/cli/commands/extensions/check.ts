@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { EXTENSION_API_VERSION, SDK_VERSION } from "@pstdio/sdk/extensions";
-import { checkExtensions, formatCheckReport, readPackageManifestMetadata } from "pstdio-extensions";
-import { formatExtensionsCheck } from "pstdio-extensions/authoring";
+import { checkExtensions, formatCheckReport, readPackageManifestMetadata } from "pst-extensions";
+import { formatExtensionsCheck } from "pst-extensions/authoring";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { resolveApiUrl } from "@/features/api-url";
@@ -63,7 +63,7 @@ const checkSource = async (deps: Deps, argv: Arguments<ExtensionsCheckArgs>, sou
       : [
           `Checked: source folder ${path} (not installed, so no host took part)`,
           toolLine,
-          `Manifest engines.pstdio: ${manifestRange ?? "not declared"}`,
+          `Manifest extension API range: ${manifestRange ?? "not declared"}`,
           "",
           formatCheckReport(check),
         ].join("\n"),
@@ -87,7 +87,7 @@ const checkInstalled = async (deps: Deps, argv: Arguments<ExtensionsCheckArgs>) 
       ? JSON.stringify({ target, versions: toolVersions, checks, installed }, null, 2)
       : [
           `Checked: extensions installed on the host at ${target.host} for project ${projectId}`,
-          `${toolLine}. The host checks engines.pstdio with its own extension API version.`,
+          `${toolLine}. The host checks the declared extension API range with its own extension API version.`,
           ...checks.map((check) => `\n${check.scope} extensions\n${formatExtensionsCheck(check)}`),
           "\nInstalled instances",
           ...installed.map((issue) => `${issue.extensionId} (${issue.sourcePath}) ${issue.code}: ${issue.message}`),

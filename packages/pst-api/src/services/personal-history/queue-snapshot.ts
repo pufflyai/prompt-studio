@@ -1,4 +1,4 @@
-import type { SessionMessage, SessionQueuedMessagesResponse } from "pstdio-api-contracts";
+import type { SessionMessage, SessionQueuedMessagesResponse } from "pst-api-contracts";
 import { z } from "zod";
 
 // Each session's queue is its own index record, so saving messages never re-sends it. The index is

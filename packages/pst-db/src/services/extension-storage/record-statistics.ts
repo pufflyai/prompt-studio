@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import { histogramResult, statisticOptions, topValuesResult } from "pstdio-sync/records";
-import type { Json, StorageAggregateQuery, StorageRecordIndex, StorageStatisticResult } from "pstdio-sync-contracts";
+import { histogramResult, statisticOptions, topValuesResult } from "pst-sync/records";
+import type { Json, StorageAggregateQuery, StorageRecordIndex, StorageStatisticResult } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { recordNumberTextSql } from "./record-number-text";
 import { decodeProjectionValue } from "./record-projection-codec";

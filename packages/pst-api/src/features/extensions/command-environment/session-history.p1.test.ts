@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SessionMessage } from "pstdio-api-contracts";
-import { createDb, createFilesDBService, createProjectsDBService, createSessionsDBService } from "pstdio-db";
+import type { SessionMessage } from "pst-api-contracts";
+import { createDb, createFilesDBService, createProjectsDBService, createSessionsDBService } from "pst-db";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createSessionHistoryApi } from "./session-history";
 

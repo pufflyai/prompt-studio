@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { files, session_queue_entries, session_submissions, sessions, workspaces } from "../../db/schemas.pg";
 import { sessionColumns, workspaceColumns } from "../legacy-resource-links";

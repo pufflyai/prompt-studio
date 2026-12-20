@@ -1,4 +1,4 @@
-import { type ChatRendererEvent, createChatRendererStreamDecoder } from "pstdio-api-contracts";
+import { type ChatRendererEvent, createChatRendererStreamDecoder } from "pst-api-contracts";
 
 export const createChatStreamReader = (input: {
   reserve: () => number;

@@ -1,5 +1,5 @@
 import type { PstdioClient } from "@pstdio/sdk/client";
-import type { WebviewHostCapabilityParams } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
 import {

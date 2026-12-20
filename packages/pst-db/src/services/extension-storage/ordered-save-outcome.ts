@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { StorageSaveOutcome } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { StorageSaveOutcome } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import type { OperationReceipt } from "../../db/schemas/storage-ordered-records";
 import { operations } from "../../db/schemas.pg";

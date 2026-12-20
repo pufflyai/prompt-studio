@@ -1,6 +1,6 @@
 # scripts/
 
-Build, verification, and release scripts for the pstdio CLI binary.
+Build, verification, and release scripts for the pst CLI binary.
 
 Run `bun run --cwd scripts <name>`. The complete script list is in `package.json`.
 

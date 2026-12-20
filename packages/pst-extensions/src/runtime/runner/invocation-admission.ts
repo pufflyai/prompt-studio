@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { CommandOutcome } from "@pstdio/sdk/extensions";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import type { RuntimeCommandRecord } from "../../types/runtime";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
 

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import type { AssetReference } from "pstdio-api-contracts";
-import { initialRecordRevision, nativeTextAssetKey } from "pstdio-sync/records";
-import type { StorageGroup } from "pstdio-sync-contracts";
+import type { AssetReference } from "pst-api-contracts";
+import { initialRecordRevision, nativeTextAssetKey } from "pst-sync/records";
+import type { StorageGroup } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createSharedArtifactMount } from "./artifact-mount";
 import { absentFile, type createFileProjectionIO, type FileIdentity, sameFile } from "./file-io";

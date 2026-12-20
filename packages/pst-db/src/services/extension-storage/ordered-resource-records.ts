@@ -1,4 +1,4 @@
-import { type StorageObserver, type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
+import { type StorageObserver, type StorageOwner, StorageRevisionChangedError } from "pst-sync";
 import {
   commitCurrentBatch,
   coreOwnerId,
@@ -6,8 +6,8 @@ import {
   observeOrderedRecord,
   orderedBody,
   projectOrderedOperation,
-} from "pstdio-sync/records";
-import type { StorageCurrentGroup } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import type { StorageCurrentGroup } from "pst-sync-contracts";
 import {
   assertStorageLimits,
   fingerprint,
@@ -17,7 +17,7 @@ import {
   type StorageGroup,
   type StorageSaveOutcome,
   type StorageTextDeclaration,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { createCommitQueue } from "./commit-queue";

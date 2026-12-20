@@ -5,14 +5,14 @@ import {
   type StorageObserver,
   type StorageOwner,
   StorageRevisionChangedError,
-} from "pstdio-sync";
+} from "pst-sync";
 import {
   type NativeRecordSources,
   nativeAssetBindingBaseline,
   nativeFieldValue,
   recordTextBindingUpdate,
-} from "pstdio-sync/records";
-import { importTextSource } from "pstdio-sync/text";
+} from "pst-sync/records";
+import { importTextSource } from "pst-sync/text";
 import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
 import { nativeDocumentId, readNativeTextIn } from "../../services/extension-storage/native-record-projection";
 import { lockRecordOwner, saveRecordChanges } from "../../services/extension-storage/record-changes";

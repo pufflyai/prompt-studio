@@ -1,5 +1,5 @@
-import type { AccountStatus } from "pstdio-api-contracts";
-import { accountScopedPath, identitySchema } from "pstdio-sync-contracts";
+import type { AccountStatus } from "pst-api-contracts";
+import { accountScopedPath, identitySchema } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./account-errors";

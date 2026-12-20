@@ -4,7 +4,7 @@ import {
   type TeamInvitationView,
   type TeamInviteRecipient,
   teamInviteSecretSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { account, user } from "./auth-schema";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";

@@ -1,5 +1,5 @@
-import type { ProcessEvent, ProcessExit, ProcessHandle } from "pstdio-api-contracts/extension-kernel";
-import { processError } from "pstdio-extensions";
+import type { ProcessEvent, ProcessExit, ProcessHandle } from "pst-api-contracts/extension-kernel";
+import { processError } from "pst-extensions";
 import { startProcessChild } from "./extension-process-lifetime";
 import { signalProcessTree, treeExitedWithin } from "./process-group";
 

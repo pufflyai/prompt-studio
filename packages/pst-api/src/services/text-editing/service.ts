@@ -3,8 +3,8 @@ import {
   type TextEditingInitialMember,
   textEditingConnectionSchema,
   textEditingRequestSchema,
-} from "pstdio-api-contracts";
-import type { TextEditingRequest, TextEditingResult } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { TextEditingRequest, TextEditingResult } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { grantTextSource, validateTextGrant, validateTextPresentation } from "./admission";
 import { textFailure, throwTextError } from "./errors";
@@ -180,7 +180,7 @@ export const createTextEditingService = (deps: TextEditingDeps) => {
     },
     listen(
       address: TextConnectionAddress,
-      listener: (event: import("pstdio-api-contracts/extension-kernel").TextEditingEvent) => void,
+      listener: (event: import("pst-api-contracts/extension-kernel").TextEditingEvent) => void,
     ) {
       const connection = connectionFor(address);
       connection.listeners.add(listener);

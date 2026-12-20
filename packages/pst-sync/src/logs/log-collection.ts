@@ -1,4 +1,4 @@
-import type { StorageLogDefinition, StorageLogRead } from "pstdio-sync-contracts";
+import type { StorageLogDefinition, StorageLogRead } from "pst-sync-contracts";
 import { decodeText, encodeText } from "../shared";
 import { logPageLimit } from "./log-cursor";
 import { followLogPages } from "./log-follow";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { nativeDocumentSourceSchema } from "pstdio-api-contracts";
+import { nativeDocumentSourceSchema } from "pst-api-contracts";
 import { createWorkspaceFileMount } from "../../features/extensions/command-environment/workspace-files";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { expectRejection } from "../../test-utils/expect-rejection";

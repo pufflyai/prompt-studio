@@ -1,5 +1,5 @@
 import { Text } from "@chakra-ui/react";
-import type { DesktopNotificationBridge, NotificationAccess } from "pstdio-api-contracts";
+import type { DesktopNotificationBridge, NotificationAccess } from "pst-api-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n/config";

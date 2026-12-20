@@ -1,5 +1,5 @@
 import type { ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
-import { chatRendererActionResultSchema } from "pstdio-api-contracts";
+import { chatRendererActionResultSchema } from "pst-api-contracts";
 
 type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
 type QueueReceipt = (item: ChatQueuedRequest) => ChatQueuedRequest | undefined;

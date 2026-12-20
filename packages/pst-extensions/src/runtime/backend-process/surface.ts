@@ -1,5 +1,5 @@
-import { createStorageId, createStorageMigration, createStoragePositions } from "pstdio-api-contracts";
-import { isNavigationTarget } from "pstdio-api-contracts/extension-kernel";
+import { createStorageId, createStorageMigration, createStoragePositions } from "pst-api-contracts";
+import { isNavigationTarget } from "pst-api-contracts/extension-kernel";
 import { createCommandRejection } from "../runner/command-rejection";
 import { exportAssetStageInput, importAssetStageInput } from "./asset-source";
 import { openIterator } from "./iterator-lifetime";
@@ -83,7 +83,7 @@ const localMember = (surface: Extract<BackendSurface, { kind: "local" }>) => {
     return (id: string) => `${prefix}${encodeURIComponent(id)}/content`;
   }
   const { namespace } = surface;
-  // Same encoding as pstdio-sync's storageRecordId, which this layer may not import. The process
+  // Same encoding as pst-sync's storageRecordId, which this layer may not import. The process
   // runtime API test compares the result with the host's own records.id.
   return (key: string) => JSON.stringify([...namespace, key]);
 };

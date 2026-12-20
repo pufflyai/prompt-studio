@@ -2,7 +2,7 @@ import { collectionItem, collectionMarker, keyPrefixes, live, writtenByMove } fr
 
 export { planCatchUpMoves, prepareCatchUpMoves } from "./ordered-move-catchup";
 
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import { storageRecordId } from "./namespaces";
 import type { OrderedBase } from "./ordered-base";
 import { conditionForward, forwardIdentity, matchesForward, parts } from "./ordered-forward-base";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { registerWorkbenchExtensionKanbanRenderers } from "./kanban-renderer-contributions";

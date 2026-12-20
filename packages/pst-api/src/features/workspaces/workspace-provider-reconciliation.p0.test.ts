@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import { makeWorkspace } from "./workspace-provider.test-fixture";
 import { reconcileProviderWorkspaces, retryLocalWorkspaceResolutions } from "./workspace-provider-reconciliation";
 

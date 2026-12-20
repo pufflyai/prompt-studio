@@ -1,4 +1,4 @@
-import type { ExtensionStorageApi, JsonObject, StorageQueryRecord } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionStorageApi, JsonObject, StorageQueryRecord } from "pst-api-contracts/extension-kernel";
 
 /** Create a bounded batch in a legacy collection without replacing concurrent creations.
  * Address construction stays in the SDK; extensions do not depend on its encoding.

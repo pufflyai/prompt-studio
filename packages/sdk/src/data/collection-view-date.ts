@@ -6,8 +6,8 @@ import type {
   StorageRecordQuery,
   ViewFilterGroup,
   ViewFilterRule,
-} from "pstdio-api-contracts/extension-kernel";
-import { formatViewDate } from "pstdio-sync-contracts";
+} from "pst-api-contracts/extension-kernel";
+import { formatViewDate } from "pst-sync-contracts";
 import type { CollectionViewSelection } from "./collection-view";
 import type { CollectionQueryField } from "./collection-view-filter";
 

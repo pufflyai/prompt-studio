@@ -6,7 +6,7 @@ import {
   type SlowFrame,
   type SlowFrameReport,
   type SlowFrameSource,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 
 // Where measurements come from and where the switch is saved. Desktop owns both

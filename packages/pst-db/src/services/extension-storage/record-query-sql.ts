@@ -3,14 +3,14 @@ import { type QuerySqlOwner, queryOwnerKey, rowQueryOwner } from "./record-query
 export { type QuerySqlOwner, queryOwnerKey } from "./record-query-owner";
 
 import { type SQL, sql } from "drizzle-orm";
-import { queryField } from "pstdio-sync/records";
+import { queryField } from "pst-sync/records";
 import type {
   Json,
   StorageExpression,
   StoragePredicate,
   StorageRecordIndex,
   StorageRelatedSelection,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { queryExpressionSql } from "./query-expression-sql";
 import { expressionComparable } from "./query-expression-values";
 import { recordTextMatch, stringBytesSql } from "./query-string-codec";

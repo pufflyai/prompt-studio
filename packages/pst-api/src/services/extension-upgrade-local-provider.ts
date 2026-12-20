@@ -1,4 +1,4 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { parseLinkedFolderRef } from "../features/extensions/linked-folder-source";
 import type { ExtensionService } from "./extension-upgrade-service";
 

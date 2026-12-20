@@ -1,5 +1,5 @@
-import type { DraftHarnessCommandInput } from "pstdio-api-contracts";
-import { HarnessDisposedError } from "pstdio-api-runtime-host";
+import type { DraftHarnessCommandInput } from "pst-api-contracts";
+import { HarnessDisposedError } from "pst-api-runtime-host";
 import { readCurrentHarness } from "../harnesses/read-current-harness";
 import { workspaceSessionReadiness } from "../workspaces/workspace-session-readiness";
 import type { SessionsRouteDeps } from "./deps";

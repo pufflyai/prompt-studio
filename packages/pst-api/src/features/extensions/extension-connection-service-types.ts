@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { DeclaredExtensionConnection } from "pstdio-api-contracts/extension-kernel";
-import type { createExtensionConnectionsDBService } from "pstdio-db";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { DeclaredExtensionConnection } from "pst-api-contracts/extension-kernel";
+import type { createExtensionConnectionsDBService } from "pst-db";
 import type { ConnectionSecretStore } from "./connection-secret-store";
 
 export type ConnectionKey = {

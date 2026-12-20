@@ -1,12 +1,12 @@
 import { CommandOutcomeError, getCommandValue } from "@pstdio/sdk/extensions";
-import { validatedCommandOutcomeSchema } from "pstdio-api-contracts";
+import { validatedCommandOutcomeSchema } from "pst-api-contracts";
 import type {
   MaybePromise,
   WebviewHostCapability,
   WebviewHostCapabilityParams,
-} from "pstdio-api-contracts/extension-kernel";
-import type { HostCapability } from "pstdio-extensions/bridge/contract";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+} from "pst-api-contracts/extension-kernel";
+import type { HostCapability } from "pst-extensions/bridge/contract";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { z } from "zod";
 import { createAccountCapability, createAccountReadCapability } from "./account-capability";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";

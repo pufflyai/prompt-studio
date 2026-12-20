@@ -6,12 +6,8 @@ import {
   parseResourceLink,
   parseWorkbenchPageUrl,
   serializeWorkbenchPageUrl,
-} from "pstdio-api-contracts";
-import {
-  type ResourceLinkSource,
-  resourceLinkFallback,
-  resourceLinkTarget,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import { type ResourceLinkSource, resourceLinkFallback, resourceLinkTarget } from "pst-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";

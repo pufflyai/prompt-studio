@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { ExtensionMcpToolCall, JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionMcpToolCall, JsonObject } from "pst-api-contracts/extension-kernel";
 import type { ConnectionKey, ExtensionConnectionServiceDeps } from "../extension-connection-service-types";
 import {
   ConnectionInputError,

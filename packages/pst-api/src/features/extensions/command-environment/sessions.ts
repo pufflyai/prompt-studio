@@ -5,10 +5,10 @@ import {
   sessionDetailsSchema,
   sessionFollowUpResponseSchema,
   updateQueuedFollowUpInputSchema,
-} from "pstdio-api-contracts";
-import type { ExtensionProjectContext } from "pstdio-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pstdio-db";
-import { type CommandRunnerEnvironment, createReadBoundary } from "pstdio-extensions";
+} from "pst-api-contracts";
+import type { ExtensionProjectContext } from "pst-api-contracts/extension-kernel";
+import { legacyResourceOwner } from "pst-db";
+import { type CommandRunnerEnvironment, createReadBoundary } from "pst-extensions";
 import { readSessionExit } from "../../../services/session-exit";
 import { getDraftHarnessCommands } from "../../sessions/draft-harness-commands";
 import { toExtensionSessionDetails } from "../../sessions/extension-session";

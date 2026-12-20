@@ -4,7 +4,7 @@ import {
   type managedExtensionHostVersion,
   spaceKeysPath,
   spaceKeysSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { createSyncSpace } from "../encryption";
 import { fetchWithBackoff, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";

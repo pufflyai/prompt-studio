@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { unlink } from "node:fs/promises";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { reconcileQueuedSteering } from "./queued-steering";

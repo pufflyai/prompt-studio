@@ -1,4 +1,4 @@
-import type { CreateProjectInput } from "pstdio-api-contracts";
+import type { CreateProjectInput } from "pst-api-contracts";
 import { rootProviderId } from "../workspaces/workspace-provider-identity";
 import type { ProjectsRouteDeps } from "./deps";
 

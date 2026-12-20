@@ -1,5 +1,5 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { WorkbenchLayout, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { composeOwnedPlacements, placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { resolvePagePlacements } from "../../registries/pages/page-placement-resolver";

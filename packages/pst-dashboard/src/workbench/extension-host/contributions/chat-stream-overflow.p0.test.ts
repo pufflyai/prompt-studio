@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { CommandOutcomeError } from "@pstdio/sdk/extensions";
-import { chatRendererStreamFrames } from "pstdio-api-contracts";
+import { chatRendererStreamFrames } from "pst-api-contracts";
 import { createChatSession } from "./chat-session";
 
 const overflow = () =>

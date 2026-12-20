@@ -1,4 +1,4 @@
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import type { RecordBytes } from "./record-stream-types";
 
 export interface SyncFileTransfer {

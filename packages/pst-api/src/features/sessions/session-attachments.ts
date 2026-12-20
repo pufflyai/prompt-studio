@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import type { FilePart, HarnessAttachment, SessionAttachmentRef } from "pstdio-api-contracts";
-import { readableFilePath } from "pstdio-storage";
+import type { FilePart, HarnessAttachment, SessionAttachmentRef } from "pst-api-contracts";
+import { readableFilePath } from "pst-storage";
 import type { SessionsRouteDeps } from "./deps";
 
 type FileRow = NonNullable<Awaited<ReturnType<SessionsRouteDeps["fileService"]["get"]>>>;

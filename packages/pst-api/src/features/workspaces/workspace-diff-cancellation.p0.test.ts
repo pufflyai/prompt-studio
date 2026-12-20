@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { git } from "pstdio-wt";
+import { git } from "pst-wt";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { AppBindings } from "../../types";
 import { createWorkspacePresentationApi } from "../extensions/command-environment/workspace-presentation";

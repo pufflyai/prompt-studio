@@ -1,4 +1,4 @@
-import type { AssetReference, ExtensionAssetsApi } from "pstdio-api-contracts/extension-kernel";
+import type { AssetReference, ExtensionAssetsApi } from "pst-api-contracts/extension-kernel";
 import { hashAssetSource } from "../client/asset-source";
 
 /** Memory test storage has complete immutable Blobs and no interrupted disk writes. */

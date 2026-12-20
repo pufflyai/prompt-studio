@@ -1,5 +1,5 @@
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 
 const ownedRef = <T extends { extensionId?: string }>(ref: T): T =>
   ref.extensionId ? { ...ref, extensionId: canonicalExtensionId(ref.extensionId) } : ref;

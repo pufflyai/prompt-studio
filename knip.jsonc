@@ -133,7 +133,7 @@
       ],
       "project": ["playwright*.config.ts", "src/**/*.ts"],
       "ignore": ["playwright-report/**", "test-results/**"],
-      "ignoreDependencies": ["@pstdio/ui", "pstdio-dashboard"]
+      "ignoreDependencies": ["@pstdio/ui", "pst-dashboard"]
     },
     "packages/e2e": {
       "entry": [
@@ -188,7 +188,7 @@
         "base-themes",
         "pstdio-terminal",
         "cloud",
-        "pstdio-dashboard",
+        "pst-dashboard",
         "home",
         "agent-quotas",
         "session-browser",
@@ -298,7 +298,7 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignore": ["dist/**"],
       // Public declarations inline private contracts, including their Zod types.
-      "ignoreDependencies": ["pstdio-sync-contracts", "zod"]
+      "ignoreDependencies": ["pst-sync-contracts", "zod"]
     },
     "packages/ui": {
       "entry": [

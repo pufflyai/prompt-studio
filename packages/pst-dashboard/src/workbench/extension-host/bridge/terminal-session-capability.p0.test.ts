@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createHostCapabilityGate, type HostCapabilityRegistry } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher, type HostEventMessage } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate, type HostCapabilityRegistry } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher, type HostEventMessage } from "pst-extensions/bridge/host";
 import { createWorkbench, type WorkbenchTerminalSessionAdapter } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../model/workbench-queries";

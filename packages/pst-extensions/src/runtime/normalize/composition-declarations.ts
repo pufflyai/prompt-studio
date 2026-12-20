@@ -4,7 +4,7 @@ import {
   localizableStringSchema,
   pageParamDefinitionsSchema,
   regionSettingsSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { z } from "zod";
 import { localRefSchema, navigationDeclarationSchema } from "./navigation-declaration";
 

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
-import { GitError, git, gitBytes } from "pstdio-wt";
+import { GitError, git, gitBytes } from "pst-wt";
 
 export class WorkspaceMergeError extends Error {}
 

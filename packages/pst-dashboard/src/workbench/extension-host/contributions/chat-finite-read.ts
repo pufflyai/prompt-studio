@@ -4,7 +4,7 @@ import {
   type ScopedQueryClient,
   type ScopedQueryDescriptor,
 } from "@pstdio/sdk/extensions";
-import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
+import { chatRendererSnapshotSchema } from "pst-api-contracts";
 import type { ChatSessionInput } from "./chat-session";
 
 export interface ChatQueryContext {

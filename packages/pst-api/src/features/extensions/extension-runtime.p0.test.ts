@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
-import { dashboardExtensionHostCapabilities } from "pstdio-extensions";
-import { packExtensionSource } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { dashboardExtensionHostCapabilities } from "pst-extensions";
+import { packExtensionSource } from "pst-extensions/distribution";
 import {
   checkExtensionSource,
   checkExtensionsRoot,

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWebviewCommandStreamHandler, withFrameSignal } from "./webview-command-streams";
 
 test("stream disconnects preserve their original transport cause", async () => {

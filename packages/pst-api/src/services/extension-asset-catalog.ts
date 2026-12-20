@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PackageAssetDescriptor, SkillFile } from "pstdio-api-contracts";
+import type { PackageAssetDescriptor, SkillFile } from "pst-api-contracts";
 import type { UnknownRecord } from "../features/extensions/extension-diagnostics";
 
 export class ExtensionCatalogAssetError extends Error {

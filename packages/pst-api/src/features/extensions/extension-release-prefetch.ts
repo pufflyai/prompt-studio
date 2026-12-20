@@ -1,4 +1,4 @@
-import { selectReleaseBundle } from "pstdio-extensions/distribution";
+import { selectReleaseBundle } from "pst-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { ExtensionReleasePrefetchTarget } from "./warm-extension-release";
 

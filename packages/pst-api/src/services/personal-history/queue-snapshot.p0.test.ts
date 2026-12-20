@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pendingQueuedFollowUpsResponseSchema, sessionQueuedMessagesResponseSchema } from "pstdio-api-contracts";
+import { pendingQueuedFollowUpsResponseSchema, sessionQueuedMessagesResponseSchema } from "pst-api-contracts";
 import { sharedQueueResponse } from "./queue-snapshot";
 
 test("incomplete offline queue previews remain read-only through the normal response contracts", () => {

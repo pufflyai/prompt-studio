@@ -1,4 +1,5 @@
-import type { GitHubInspection, InstallTarget } from "pstdio-api-contracts";
+import type { GitHubInspection, InstallTarget } from "pst-api-contracts";
+import { usesShortManifest } from "pst-api-contracts/extension-host";
 import { z } from "zod";
 import { getApiClient } from "@/lib/api";
 import { readDroppedFolder } from "./read-dropped-folder";
@@ -13,14 +14,25 @@ export interface DirectReview {
 }
 
 const segment = z.string().regex(/^[a-z][a-z0-9-]*$/);
-const folderManifest = z.object({
-  publisher: segment,
-  name: segment,
-  version: z.string().min(1),
-  displayName: z.string().optional(),
-  pstdio: z.object({ scope: z.enum(["user", "repo"]).optional() }).optional(),
-  extensionPack: z.array(z.string()).optional(),
-});
+// Inspect only the destination here. The host checks the full metadata before installing.
+export const folderManifest = z.preprocess(
+  (value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const raw = value as Record<string, unknown>;
+    if (!usesShortManifest(raw) || raw.pst === undefined) return raw;
+    const scope = (block: unknown) => (block as { scope?: unknown } | null)?.scope;
+    if (raw.pstdio !== undefined && scope(raw.pstdio) !== scope(raw.pst)) return undefined;
+    return { ...raw, pstdio: raw.pst };
+  },
+  z.object({
+    publisher: segment,
+    name: segment,
+    version: z.string().min(1),
+    displayName: z.string().optional(),
+    pstdio: z.object({ scope: z.enum(["user", "repo"]).optional() }).optional(),
+    extensionPack: z.array(z.string()).optional(),
+  }),
+);
 
 const githubSource = ({ url, commit, candidate }: GitHub) => ({ url, commit, path: candidate.path });
 

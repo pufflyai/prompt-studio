@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame } from "electron";
-import type { UpdateChannel } from "pstdio-paths";
+import type { UpdateChannel } from "pst-paths";
 import {
   DESKTOP_CHANNELS,
   type DesktopProjectTabsState,

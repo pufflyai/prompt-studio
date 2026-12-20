@@ -1,6 +1,6 @@
 import type { ExtensionLoggerApi } from "@pstdio/sdk/extensions";
 
-export { serializeCommandError as serializeError } from "pstdio-api-contracts/extension-kernel";
+export { serializeCommandError as serializeError } from "pst-api-contracts/extension-kernel";
 
 import type { ExtensionRuntime } from "../../types/runtime";
 import { canonicalRuntimeId } from "../contribution-aliases";

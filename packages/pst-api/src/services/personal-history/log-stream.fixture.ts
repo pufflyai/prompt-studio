@@ -1,5 +1,5 @@
 import { afterEach } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import type { SessionLogFiles } from "./log-files";
 import { createPersonalLogStreams } from "./log-stream";
 

@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-service-telemetry",
+  "name": "pst-service-telemetry",
   "private": true,
   "type": "module",
   "exports": {

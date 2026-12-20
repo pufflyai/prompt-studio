@@ -1,5 +1,5 @@
 import diff from "fast-diff";
-import { canonicalJson, type Json, type RecordEdit, type SharedEdit, type StorageRecord } from "pstdio-sync-contracts";
+import { canonicalJson, type Json, type RecordEdit, type SharedEdit, type StorageRecord } from "pst-sync-contracts";
 
 type JsonObject = { [key: string]: Json };
 const same = (left: Json | undefined, right: Json | undefined) =>

@@ -5,7 +5,7 @@ import type {
   ProjectCopyAccount,
   ProjectCopyDevice,
   ProjectSyncStatus,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { RelayWorkbench } from "../relay/runtime";

@@ -1,4 +1,4 @@
-import type { OrderedOperation, OrderedRecord } from "pstdio-sync/records";
+import type { OrderedOperation, OrderedRecord } from "pst-sync/records";
 import { assertOrderedNumberLimits, numberRepairContributors, type OrderedNumberRepair } from "./ordered-number-limits";
 import {
   orderedNumber,

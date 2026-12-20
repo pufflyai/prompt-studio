@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { resolvePstdioHome } from "pstdio-paths";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
+import { resolvePstHome } from "pst-paths";
 import { EXTENSION_INSTALLING_MARKER } from "./install-extension-source";
 
 export const getInstalledUserSources = async (
   sources: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">,
 ) => {
-  const root = resolve(resolvePstdioHome(), "extensions");
+  const root = resolve(resolvePstHome(), "extensions");
   return (await sources.list()).filter(
     (source) =>
       source.status === "loaded" &&

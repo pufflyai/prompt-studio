@@ -1,4 +1,4 @@
-import type { ReadResult, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { ReadResult, StateInfo, StoredUpdate } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { openState, openSummary, openUpdate, sealState, sealUpdate } from "../encryption";
 import { checkSummary, cloneDocument, decodeBytes, encodeBytes, isEmptyDocument, missingUpdate } from "../shared";

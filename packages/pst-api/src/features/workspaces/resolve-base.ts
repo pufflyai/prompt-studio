@@ -1,4 +1,4 @@
-import { git } from "pstdio-wt";
+import { git } from "pst-wt";
 
 export interface ResolvedBase {
   sha: string;

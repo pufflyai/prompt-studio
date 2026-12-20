@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";

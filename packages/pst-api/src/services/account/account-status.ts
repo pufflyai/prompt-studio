@@ -1,4 +1,4 @@
-import type { AccountStatus } from "pstdio-api-contracts";
+import type { AccountStatus } from "pst-api-contracts";
 import { matchesManagerLogin, type readManagerAccount } from "./manager-account";
 import type { createNativeStore, DeviceLogin } from "./native-store";
 

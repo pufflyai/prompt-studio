@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageIndexField } from "pstdio-sync-contracts";
+import type { StorageIndexField } from "pst-sync-contracts";
 import { typedFieldValue, validateQueryField } from "./record-query-field";
 
 test("token projections preserve strict legacy reference parsing without reading documents at query time", () => {

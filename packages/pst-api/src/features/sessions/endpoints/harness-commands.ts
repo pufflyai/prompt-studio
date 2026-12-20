@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { harnessOperationSchema } from "pstdio-api-contracts";
+import { harnessOperationSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { harnessCommandDiscoverySchema } from "../harness-command-discovery";

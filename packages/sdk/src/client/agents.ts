@@ -7,7 +7,7 @@ import type {
   HarnessParamsInfo,
   Page,
   PageQuery,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AgentInfo } from "../resources";
 import { type AgentAuthenticationOptions, authenticateAgent } from "./agent-authentication";
 import { projectPageQuery } from "./page-query";

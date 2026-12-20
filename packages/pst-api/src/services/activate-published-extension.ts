@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { acceptPreparedRevision } from "pstdio-extensions";
+import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db";
+import { acceptPreparedRevision } from "pst-extensions";
 import { hashExtensionSourceAsync, type LoadedExtension } from "../features/extensions/extension-runtime";
 
 interface Activation {

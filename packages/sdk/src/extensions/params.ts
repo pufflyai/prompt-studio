@@ -16,7 +16,7 @@ import type {
   TemplateParam,
   TextParam,
   WorkspaceParam,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 type RequiredOf<TOptions> = TOptions extends { required: infer TRequired extends boolean } ? TRequired : undefined;
 

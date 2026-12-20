@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { coreOwnerId } from "pstdio-sync/records";
-import { createRecordStreamSync } from "pstdio-sync/relay";
-import { type Json, type RecordEdit, storageLimits, storageRecordBytes } from "pstdio-sync-contracts";
+import { createSyncSpace } from "pst-sync/encryption";
+import { coreOwnerId } from "pst-sync/records";
+import { createRecordStreamSync } from "pst-sync/relay";
+import { type Json, type RecordEdit, storageLimits, storageRecordBytes } from "pst-sync-contracts";
 import { createDb } from "../db/connection.pglite";
 import { projects } from "../db/schemas.pg";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";

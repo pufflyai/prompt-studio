@@ -22,7 +22,7 @@ An extension declares each skill in `extension.ts`:
 ```ts
 defineSkill({
   id: "create-pstdio-extension",
-  title: "Create a pstdio extension",
+  title: "Create a pst extension",
   source: packageAsset("./skills/create-pstdio-extension", import.meta.url),
 });
 ```

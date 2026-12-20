@@ -1,7 +1,7 @@
 import { Button, Dialog, Field, HStack, Input, Portal, Stack, Text } from "@chakra-ui/react";
 import { PstdioApiError } from "@pstdio/sdk/client";
 import { AlertMessage, LoadingState, ScrollArea } from "@pstdio/ui";
-import { type GitHubInspection, inspectGitHubSchema } from "pstdio-api-contracts";
+import { type GitHubInspection, inspectGitHubSchema } from "pst-api-contracts";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";

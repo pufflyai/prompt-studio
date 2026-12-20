@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
 import { createMemoryStorage } from "./memory-storage";
 import { createMemoryStorageDevices } from "./memory-storage-devices";
 

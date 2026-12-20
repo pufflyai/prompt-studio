@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { stopExtensionPreparation } from "pstdio-extensions";
-import { createPreparationClient, extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
+import { stopExtensionPreparation } from "pst-extensions";
+import { createPreparationClient, extensionUpgradeConcurrency } from "pst-extensions/preparation-client";
 import { createExtensionInstallBatch } from "./extension-install-batch";
 import { extensionInstallResources } from "./extension-install-resources";
 import { installExtensionSource } from "./install-extension-source";

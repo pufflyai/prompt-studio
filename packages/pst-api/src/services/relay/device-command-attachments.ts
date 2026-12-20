@@ -1,8 +1,8 @@
 import { createReadStream } from "node:fs";
-import type { DeviceCommand, DeviceCommandAttachment } from "pstdio-api-contracts";
-import { sessionAttachmentMimeType } from "pstdio-api-contracts/session-attachment-types";
-import { DeviceCommandInputError } from "pstdio-sync/relay";
-import { deviceCommandInputLimit, type Json } from "pstdio-sync-contracts";
+import type { DeviceCommand, DeviceCommandAttachment } from "pst-api-contracts";
+import { sessionAttachmentMimeType } from "pst-api-contracts/session-attachment-types";
+import { DeviceCommandInputError } from "pst-sync/relay";
+import { deviceCommandInputLimit, type Json } from "pst-sync-contracts";
 import { uploadSessionAttachment } from "../../features/sessions/session-attachment-upload";
 import {
   getProjectSessionAttachment,

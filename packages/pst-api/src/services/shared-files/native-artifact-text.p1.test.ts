@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
-import { saveTextDocument } from "pstdio-sync/text";
+import { saveTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { artifactFilesFixture } from "./artifact-files.fixture";

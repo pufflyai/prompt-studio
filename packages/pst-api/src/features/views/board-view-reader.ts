@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { boardDefaultSyncRow, type PageQuery } from "pstdio-api-contracts";
+import { boardDefaultSyncRow, type PageQuery } from "pst-api-contracts";
 import { type BoardViewsDeps, type ResolvedBoard, resolveBoardFields } from "./resolve-board";
 import { cleanBoardView } from "./view-cleanup";
 

@@ -1,5 +1,5 @@
-import type { OrderedAdmission } from "pstdio-sync/records";
-import { decodeOrderedEntry, type RecordFrame } from "pstdio-sync/relay";
+import type { OrderedAdmission } from "pst-sync/records";
+import { decodeOrderedEntry, type RecordFrame } from "pst-sync/relay";
 import type { OrderedJournal } from "./ordered-journal";
 import type { OrderedTransaction } from "./ordered-sql";
 

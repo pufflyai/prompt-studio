@@ -1,4 +1,4 @@
-import { applyConversationPatch, normalizeConversationPatch } from "pstdio-api-contracts";
+import { applyConversationPatch, normalizeConversationPatch } from "pst-api-contracts";
 import {
   type AbortReason,
   BLOB_MARKER,

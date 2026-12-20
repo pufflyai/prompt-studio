@@ -8,7 +8,7 @@ import {
   readAcceptedRevision,
   stopExtensionPreparation,
   withBackgroundPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createInitialWebviewCompletion } from "./complete-initial-webviews";
 import { loadExtensionSource } from "./extension-runtime";
 import { inspectWebviewLoadKey } from "./extension-webview-source-inspection";

@@ -1,5 +1,5 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
-import { pageResourceStorageKey } from "pstdio-api-contracts";
+import { pageResourceStorageKey } from "pst-api-contracts";
 import { placementIdentityKey } from "../layout/placement-reconciliation";
 import { removeLocationResources, removeViewContextResources } from "./page-location-resource-removal";
 import { isSingleViewPage, primarySlot } from "./page-main";

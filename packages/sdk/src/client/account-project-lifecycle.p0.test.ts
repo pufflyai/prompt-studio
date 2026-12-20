@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { CloudProjectDeletion, LocalRemovalPreflight } from "pstdio-api-contracts";
+import type { CloudProjectDeletion, LocalRemovalPreflight } from "pst-api-contracts";
 import { createClient, LocalRemovalConflictError, PstdioApiError } from "./index";
 
 const projectId = "notes/2026";

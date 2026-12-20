@@ -42,7 +42,7 @@ The setup file does two things:
 1. **At preload (once per `bun test` invocation):** walk `process.env` and delete any key starting with `PSTDIO_`. This kills ambient leakage from the parent shell before any test code runs.
 2. **Around every test:** `beforeEach` snapshots `process.env`; `afterEach` restores keys that were deleted and removes keys that were added. The snapshot is taken inside `beforeEach` (not at module load) so that variables set by `beforeAll` or describe-level setup are preserved — only per-test mutations are reverted.
 
-Tests that legitimately set `PSTDIO_*` variables to exercise env-driven code paths (e.g. `pstdio-logging`, `pstdio-db` paths, `pstdio-api` logging/workspace endpoints) continue to work: they set the variable inside the test, the handler reads it, and `afterEach` cleans it up automatically.
+Tests that legitimately set `PSTDIO_*` variables to exercise env-driven code paths (e.g. `pst-logging`, `pst-db` paths, `pst-api` logging/workspace endpoints) continue to work: they set the variable inside the test, the handler reads it, and `afterEach` cleans it up automatically.
 
 ## Why per-package `bunfig.toml`
 

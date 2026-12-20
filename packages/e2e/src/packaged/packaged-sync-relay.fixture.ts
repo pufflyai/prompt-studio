@@ -9,7 +9,7 @@ import {
   liveProtocolVersion,
   syncBlobReferencesFeature,
   syncRoute,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { createPeerLive, type PeerLiveData } from "./packaged-live.fixture";
 import { createPackagedDocumentStore } from "./packaged-sync-document-store.fixture";
 import { createPackagedSyncIdentity, packagedAccountId } from "./packaged-sync-identity.fixture";

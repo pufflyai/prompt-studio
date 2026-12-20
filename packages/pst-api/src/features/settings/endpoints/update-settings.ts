@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { settingsSchema, updateSettingsInputSchema } from "pstdio-api-contracts";
+import { settingsSchema, updateSettingsInputSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SettingsRouteDeps } from "../deps";
 

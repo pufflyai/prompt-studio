@@ -1,6 +1,6 @@
 import { Box, Center } from "@chakra-ui/react";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
-import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import type { ReactNode } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {

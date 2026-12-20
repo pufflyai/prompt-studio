@@ -1,6 +1,6 @@
 import type { ChatAttachment, ControlValueMap, PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { ChatLinkHandler, ChatPanel, SessionMessage } from "@pstdio/ui/chat-ui";
-import type { QueuedSteeringResult } from "pstdio-api-contracts";
+import type { QueuedSteeringResult } from "pst-api-contracts";
 import type { ComponentProps, ReactNode } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { WorkbenchPanelRegion } from "../../model";

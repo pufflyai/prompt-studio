@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION, type WorkspaceTypeProvider } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, type WorkspaceTypeProvider } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import type { AppBindings } from "../../../types";
 import { remoteWorkspaceCapabilities } from "../../workspaces/workspace-provider.test-fixture";
