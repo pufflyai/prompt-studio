@@ -40,7 +40,6 @@ export class RelayTransport implements Orderer {
   private currentSignal = this.controller.signal;
   private queued = Promise.resolve();
   private compaction?: ReturnType<typeof setTimeout>;
-  private tailBytes = 0;
   private connecting?: Promise<void>;
   private firstDownloaded = false;
   private waiting?: { id: string; snapshot: string };
@@ -141,7 +140,6 @@ export class RelayTransport implements Orderer {
       ) {
         const bytes = await applyInlineUpdate(this.stateInput(), update);
         if (bytes !== undefined) {
-          this.tailBytes += bytes;
           this.maybeCompact();
           return true;
         }
@@ -177,7 +175,6 @@ export class RelayTransport implements Orderer {
   private async pull() {
     const result = await readRemote(this.stateInput(), this.options.onError);
     this.latest = result.state;
-    this.tailBytes += result.bytesRead;
     if (!this.replica.meta().quarantined.length) this.firstDownloaded = true;
   }
 
@@ -275,7 +272,8 @@ export class RelayTransport implements Orderer {
       this.options.compact !== false &&
       !meta.quarantined.length &&
       !this.compaction &&
-      (meta.appliedSeq - meta.manifestUpTo >= 1000 || this.tailBytes >= 1024 * 1024)
+      meta.appliedSeq > (this.latest?.through ?? 0) &&
+      (meta.appliedSeq - (this.latest?.through ?? 0) >= 1000 || meta.tailBytes >= 1024 * 1024)
     ) {
       this.compaction = setTimeout(() => {
         this.compaction = undefined;
@@ -296,7 +294,6 @@ export class RelayTransport implements Orderer {
     await this.enqueue(async () => {
       await this.pull();
       result = await publishLatestState(this.stateInput(), this.latest?.stateId ?? null);
-      if (result) this.tailBytes = 0;
     });
     return result;
   }

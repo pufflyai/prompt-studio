@@ -11,6 +11,7 @@ export interface Meta {
   counter: number;
   manifest: string | null;
   manifestUpTo: number;
+  tailBytes: number;
   dirty: number[];
   pages: Record<string, string>;
   devices: Record<string, number>;
@@ -29,6 +30,7 @@ export const defaultMeta = () => {
     counter: 0,
     manifest: null,
     manifestUpTo: 0,
+    tailBytes: 0,
     dirty: [],
     pages: {},
     devices: {},

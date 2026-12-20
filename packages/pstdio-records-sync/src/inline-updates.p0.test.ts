@@ -57,7 +57,18 @@ const setup = async () => {
       },
     ],
   };
-  return { input, envelope, batch, controller };
+  return {
+    input,
+    envelope,
+    batch,
+    controller,
+    reopen: () => {
+      store.close();
+      const saved = openStore({ dir, schema });
+      close.push(() => saved.close());
+      return new Replica({ store: saved, device: "reader", schema });
+    },
+  };
 };
 
 test("invalid optional bytes and referenced blobs do not advance or quarantine the replica", async () => {
@@ -198,7 +209,7 @@ test("durable descriptor ingest failures propagate on inline and HTTP without qu
 });
 
 test("catch-up counts a referenced batch toward the durable tail and never charges its retry twice", async () => {
-  const { input, batch, envelope } = await setup();
+  const { input, batch, envelope, reopen } = await setup();
   const blob = await sealBlob(input.space, encode(batch));
   const update = await envelope({ blobId: blob.blobId });
   const relay = {
@@ -208,7 +219,10 @@ test("catch-up counts a referenced batch toward the durable tail and never charg
   };
   const { bytesRead } = await readRemote({ ...input, relay });
   expect(bytesRead).toBeGreaterThanOrEqual(blob.bytes.byteLength + Buffer.from(update.payload, "base64").length);
-  expect((await readRemote({ ...input, relay })).bytesRead).toBe(0);
+  const replica = reopen();
+  expect(replica.meta().tailBytes).toBe(bytesRead);
+  expect((await readRemote({ ...input, replica, relay })).bytesRead).toBe(0);
+  expect(replica.meta().tailBytes).toBe(bytesRead);
 });
 
 test("a complete replica repairs an authenticated state missing a batch at the same head even after compacting", async () => {
@@ -253,6 +267,7 @@ test("a complete replica repairs an authenticated state missing a batch at the s
   expect(published).toBe(0);
   await readRemote({ ...input, relay });
   expect(published).toBe(1);
+  expect(input.replica.meta().tailBytes).toBe(0);
   expect(input.replica.store.get("item")?.val.value).toBe("accepted");
   await readRemote({ ...input, relay });
   expect(published).toBe(1);

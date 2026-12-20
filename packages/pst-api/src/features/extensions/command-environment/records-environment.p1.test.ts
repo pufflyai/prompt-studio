@@ -267,3 +267,27 @@ test("session actions take their request from the invocation scope and never acc
     await f.close();
   }
 });
+
+test("a worker can stream a staged asset without transferring the entire Blob to the host", async () => {
+  const f = await setup();
+  try {
+    const { assets } = requireRecords(f.environment()).storage;
+    const text = "📝".repeat(300000);
+    const file = new Blob([text], { type: "text/plain" });
+    const reader = {
+      size: file.size,
+      type: file.type,
+      stream: () => file.stream(),
+      slice: (offset: number) => ({ stream: () => file.slice(offset).stream() }),
+    };
+    // Only these methods cross the backend process boundary after it has validated the Blob.
+    const stage = (source: unknown) => assets.stage({ operationId: "worker-bytes", source: source as Blob });
+    await expect(stage({ ...reader, slice: undefined })).rejects.toThrow();
+    const ref = await stage(reader);
+    expect(ref.byteLength).toBe(file.size);
+    await assets.verifyComplete([ref]);
+    expect(await new Response(await assets.read(ref)).text()).toBe(text);
+  } finally {
+    await f.close();
+  }
+});

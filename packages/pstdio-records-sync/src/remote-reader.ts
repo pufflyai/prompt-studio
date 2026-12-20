@@ -126,9 +126,11 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   return true;
 };
 
-const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch) => {
+const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch, bytes: number) => {
   input.signal.throwIfAborted();
-  input.replica.applyBatches([batch], "remote", { joined: true });
+  // Leases can be renewed while the compaction timer is pending. Keep the
+  // threshold with the durable cursor so a reconnect cannot lose it.
+  input.replica.applyBatches([batch], "remote", { joined: true, tailBytes: input.replica.meta().tailBytes + bytes });
 };
 const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<typeof decodeBatch>>) => {
   input.signal.throwIfAborted();
@@ -159,7 +161,7 @@ export const applyInlineUpdate = async (input: StateInput, update: StoredUpdate)
   }
   await ingestBatchAssets(input, batch);
   try {
-    applyOrderedUpdate(input, batch);
+    applyOrderedUpdate(input, batch, Buffer.byteLength(update.payload, "base64"));
   } catch (error) {
     if (!(error instanceof InvalidRecordUpdateError)) throw error;
     return undefined;
@@ -186,8 +188,17 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
     return 0;
   }
   await ingestBatchAssets(input, batch);
-  applyOrderedUpdate(input, batch);
+  applyOrderedUpdate(input, batch, batch.blobBytes + Buffer.byteLength(update.payload, "base64"));
   return batch.blobBytes + (await durableBytes(input, update));
+};
+
+const recordHead = (input: StateInput, result: ReadResult) => {
+  const meta = input.replica.meta();
+  const covered = result.state?.through === meta.appliedSeq && meta.tailBytes > 0;
+  if (meta.relayStateId !== (result.state?.stateId ?? null) || covered)
+    input.replica.store.commit({
+      meta: { relayStateId: result.state?.stateId ?? null, ...(covered ? { tailBytes: 0 } : {}) },
+    });
 };
 
 /** Drain a contiguous relay tail; adopt complete states before crossing a pruned gap. */
@@ -203,8 +214,7 @@ export const readRemote = async (input: StateInput, onError?: (error: unknown) =
     if (result.more) continue;
     if (input.replica.meta().appliedSeq !== result.lastSequence) throw new Error("Relay tail incomplete");
     input.replica.markJoined();
-    if (input.replica.meta().relayStateId !== (result.state?.stateId ?? null))
-      input.replica.store.commit({ meta: { relayStateId: result.state?.stateId ?? null } });
+    recordHead(input, result);
     await input.replica.store.durable();
     return { state: result.state, bytesRead };
   }

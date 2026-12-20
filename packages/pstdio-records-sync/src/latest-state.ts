@@ -210,6 +210,7 @@ export const publishLatestState = async (
           manifest: envelope.stateId,
           relayStateId: envelope.stateId,
           manifestUpTo: manifest.upToSeq,
+          tailBytes: Math.max(0, replica.meta().tailBytes - meta.tailBytes),
           pages,
           // A concurrent canonical apply must retain all its dirty buckets for the next snapshot.
           dirty:
