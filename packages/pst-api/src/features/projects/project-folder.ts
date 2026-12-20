@@ -79,6 +79,8 @@ interface WorkspaceSetupOptions {
   /** A recovered copy opens once the host has claimed its folder. Defaults install independently of workspace maintenance. */
   backgroundTools?: boolean;
   onSetupAvailable?: () => void;
+  /** Set by setup: this device has not prepared the folder yet, or it came from a recovered copy. */
+  newFolder?: boolean;
 }
 
 const configureProjectTools = async (
@@ -117,10 +119,15 @@ const configureProjectTools = async (
   }
   deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
   options.onSetupAvailable?.();
-  await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
+  const restoreFiles = () =>
+    traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
+  // A folder new to this device stays unready until its extension files are on disk. A prepared
+  // folder already has them, so sessions may start once provisioning ends while setup checks them.
+  if (options.newFolder) await restoreFiles();
   const provisioned = await traceSetupPhase("project.provision", context, () =>
     runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath, background: options.backgroundTools }),
   );
+  if (!options.newFolder) await restoreFiles();
   await deps.extensionRuntimeCatalog.activate(projectId);
   return provisioned;
 };
@@ -318,7 +325,7 @@ const initializeWorkspace = async (
     workspace,
     workspace.root_path,
     initial.provider_id === rootProviderId ? setupExtensions : undefined,
-    { ...options, restored },
+    { ...options, restored, newFolder: restored || workspace !== existing },
   );
 };
 
