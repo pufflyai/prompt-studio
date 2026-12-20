@@ -21,8 +21,9 @@ export const modelRelationNodes = (
   model: CompiledModel,
   selected: readonly string[] = model.fields.filter((field) => !model.deferred?.has(field)),
 ) =>
-  selected.flatMap((field) => {
-    const recipe = model.definition.fields[field].derive;
+  selected.flatMap((field): Extract<ModelPredicate, { relation: string }>[] => {
+    const { lookup, derive: recipe } = model.definition.fields[field];
+    if (lookup) return [lookup];
     return recipe?.kind === "condition" ? recipe.cases.flatMap((entry) => conditionRelations(entry.when)) : [];
   });
 
@@ -90,14 +91,25 @@ export const projectModelSource = (
     }
   }
   try {
-    return model.extract(value, selected, source, (node) => {
-      const captured = prepared.get(node);
-      if (typeof captured === "boolean") return captured;
-      if (!captured) return false;
-      const relation = model.relations![node.relation];
-      const fields = relation.target.extract(captured.value, modelPredicateFields(node.where), captured.source);
-      return !node.where || pairTest(node.where, fields, captured.value, value);
-    });
+    return model.extract(
+      value,
+      selected,
+      source,
+      (node) => {
+        const captured = prepared.get(node);
+        if (typeof captured === "boolean") return captured;
+        if (!captured) return false;
+        const relation = model.relations![node.relation];
+        const fields = relation.target.extract(captured.value, modelPredicateFields(node.where), captured.source);
+        return !node.where || pairTest(node.where, fields, captured.value, value);
+      },
+      (lookup) => {
+        const captured = prepared.get(lookup);
+        if (!captured || typeof captured === "boolean") return undefined;
+        const target = model.relations![lookup.relation].target;
+        return target.extract(captured.value, [lookup.field], captured.source)[lookup.field];
+      },
+    );
   } catch (error) {
     throw new ModelProjectionFailure(source.id, error);
   }

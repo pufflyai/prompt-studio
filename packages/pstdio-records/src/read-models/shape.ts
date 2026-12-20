@@ -86,10 +86,23 @@ const predicate = (value: unknown, depth = 0) => {
   }
 };
 
+const validateLookup = (node: Record<string, unknown>) => {
+  if (node.lookup !== undefined) {
+    const lookup = keys(node.lookup, ["relation", "field"]);
+    if (
+      typeof lookup.relation !== "string" ||
+      typeof lookup.field !== "string" ||
+      node.path !== undefined ||
+      node.derive !== undefined
+    )
+      invalid("Invalid lookup field");
+  }
+};
 const field = (value: unknown, capture: CaptureInput) => {
   const node = keys(value, ["type", "role", "path", "derive", "lookup"]);
   if (node.role !== undefined && node.role !== "key") invalid("Invalid model field role");
   if (node.path !== undefined && !Array.isArray(node.path)) invalid("Invalid model source path");
+  validateLookup(node);
   if (node.derive === undefined) return;
   const recipe = object(node.derive);
   if (recipe.kind === "string" || recipe.kind === "timestamp") keys(recipe, ["kind"]);

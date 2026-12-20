@@ -13,7 +13,7 @@ import { compileModelRelations } from "./relation-compiler";
 import { validateModelSelections } from "./relation-selection";
 import type { ModelRelatedTest, ModelRowIdentity } from "./relation-types";
 import { validateModelBundleShape } from "./shape";
-import type { CompiledBundle, CompiledModel, ModelBundle, ModelDefinition } from "./types";
+import type { CompiledBundle, CompiledModel, ModelBundle, ModelDefinition, ReadModelLookup } from "./types";
 import { modelFieldValue, modelHash } from "./values";
 
 const compileModel = (
@@ -39,6 +39,7 @@ const compileModel = (
     selected: readonly string[] = fields.filter((field) => !deferred.has(field)),
     identity?: ModelRowIdentity,
     related?: ModelRelatedTest,
+    lookup?: ReadModelLookup,
   ) => {
     const result: JsonObject = Object.create(null);
     const complete = new Set<string>();
@@ -48,7 +49,10 @@ const compileModel = (
       if (complete.has(field)) return result[field];
       if (visiting.has(field)) invalid("Model recipe has a dependency cycle");
       visiting.add(field);
-      const current = modelFieldValue(value, definition.fields[field], resolve, parameters, identity, related);
+      const descriptor = definition.fields[field];
+      const current = descriptor.lookup
+        ? lookup?.(descriptor.lookup)
+        : modelFieldValue(value, descriptor, resolve, parameters, identity, related);
       visiting.delete(field);
       complete.add(field);
       if (current !== undefined) result[field] = current;

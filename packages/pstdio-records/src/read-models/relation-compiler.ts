@@ -75,9 +75,12 @@ const compileEdge = (
 const conditions = (model: CompiledModel) =>
   Object.entries(model.definition.fields).filter((entry) => entry[1].derive?.kind === "condition");
 const maintainedEdges = (model: CompiledModel) =>
-  conditions(model).flatMap(([, field]) =>
-    field.derive?.kind === "condition" ? field.derive.cases.flatMap((entry) => conditionRelations(entry.when)) : [],
-  );
+  Object.values(model.definition.fields).flatMap((field): { relation: string }[] => {
+    if (field.lookup) return [field.lookup];
+    return field.derive?.kind === "condition"
+      ? field.derive.cases.flatMap((entry) => conditionRelations(entry.when))
+      : [];
+  });
 const propagateDeferred = (model: CompiledModel, deferred: Set<string>) => {
   let changed = true;
   while (changed) {
@@ -101,6 +104,23 @@ const classifyFields = (model: CompiledModel) => {
     for (const node of edges)
       (model.dependencies?.get(name) as Set<string> | undefined)?.add(model.relations![node.relation].sourceField);
     if (edges.every((node) => model.relations![node.relation].canonical)) paired.add(name);
+  }
+  for (const [name, field] of Object.entries(model.definition.fields)) {
+    if (!field.lookup) continue;
+    const edge = model.relations?.[field.lookup.relation];
+    const target = edge?.target.definition.fields[field.lookup.field];
+    if (
+      !edge?.canonical ||
+      !target ||
+      target.type !== field.type ||
+      isModelFileField(target) ||
+      target.lookup ||
+      target.derive?.kind === "condition" ||
+      edge.target.deferred?.has(field.lookup.field)
+    )
+      return invalid("A lookup needs a canonical relation and matching local scalar metadata");
+    (model.dependencies?.get(name) as Set<string>).add(edge.sourceField);
+    paired.add(name);
   }
   model.paired = paired;
   const deferred = model.deferred as Set<string>;

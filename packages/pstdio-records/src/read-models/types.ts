@@ -5,7 +5,10 @@ import type { CompiledRelation, ModelRelatedTest, ModelRelation, ModelRowIdentit
 import type { ReadModelClock } from "./storage-state";
 
 export type ModelValueType = "string" | "number" | "boolean" | "array" | "object";
+export type ModelLookup = { relation: string; field: string };
+export type ReadModelLookup = (lookup: ModelLookup) => Json | undefined;
 export interface ModelField {
+  lookup?: ModelLookup;
   type: ModelValueType;
   role?: "key";
   path?: readonly string[];
@@ -93,6 +96,7 @@ export interface CompiledModel {
     fields?: readonly string[],
     identity?: ModelRowIdentity,
     related?: ModelRelatedTest,
+    lookup?: ReadModelLookup,
   ): JsonObject;
   parameters?: JsonObject;
   dependencies?: ReadonlyMap<string, ReadonlySet<string>>;

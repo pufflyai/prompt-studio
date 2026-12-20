@@ -170,9 +170,9 @@ export const profileModel = (spec: ProfileSpec, generations: readonly string[]):
   relations: spec.base.relations,
   deferred: new Set(),
   members: spec.members,
-  extract(value, selected, identity, related) {
-    if (selected) return spec.base.extract(value, selected, identity, related);
-    const fields = spec.base.extract(value, spec.fields, identity, related);
+  extract(value, selected, identity, related, lookup) {
+    if (selected) return spec.base.extract(value, selected, identity, related, lookup);
+    const fields = spec.base.extract(value, spec.fields, identity, related, lookup);
     for (const column of spec.columns) {
       const current = fields[column.field];
       if (typeof current === "string") fields[column.value] = current;
