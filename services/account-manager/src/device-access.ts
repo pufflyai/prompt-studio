@@ -5,7 +5,7 @@ import {
   identitySchema,
   type TeamInviteRecipient,
   type TeamOwnershipDecision,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { readAccountFeatures, requireRelay } from "./account-features";
 import { deviceNameSchema, deviceProfileSchema } from "./contracts";
 import { digestCredential } from "./credential";

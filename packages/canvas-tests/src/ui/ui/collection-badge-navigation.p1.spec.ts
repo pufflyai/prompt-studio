@@ -8,6 +8,8 @@ for (const example of ["Ticket resources", "List resources"]) {
       page,
       "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#CollectionBadgeList",
       example,
+      // List properties collapse into a menu when all the badges occupy more than half the row.
+      example === "List resources" ? 1800 : undefined,
     );
     const workspace = frame.getByRole("button", { name: "Working copy" });
     await workspace.click();

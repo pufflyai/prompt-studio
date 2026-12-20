@@ -1,5 +1,5 @@
 import type { CanvasTheme } from "@pstdio/canvas";
-import { createThemeTokens, type ThemeMode, type VsCodeColorTheme } from "pstdio-theme";
+import { createThemeTokens, type ThemeMode, type VsCodeColorTheme } from "pst-theme";
 import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";
 import { canvasVsCodeThemes } from "@/theme/custom/vscode-theme.canvas-fixture";
 import { defaultThemePreferences, type ThemePreferenceOption } from "@/utils/apply-theme-preference";

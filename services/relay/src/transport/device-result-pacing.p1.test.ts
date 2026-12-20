@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDeviceResultPacer } from "pstdio-sync/relay";
+import { createDeviceResultPacer } from "pst-sync/relay";
 import { defaultRelayLimits } from "../limits";
 import { createLiveAdmission } from "./live-admission";
 import { createRateLimit } from "./rate-limit";

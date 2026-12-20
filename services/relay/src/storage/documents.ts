@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import type { StateEnvelope, UpdateEnvelope } from "pstdio-sync-contracts";
+import type { StateEnvelope, UpdateEnvelope } from "pst-sync-contracts";
 import { reservationKey, reservationLock } from "../assets/object-reservations";
 import type { RelayLimits } from "../limits";
 import {

@@ -4,7 +4,7 @@ import type {
   ResourceAnchor,
   ResourceAnchorQuery,
   ResourceRef,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 type Edge = { source: ResourceRef; target: ResourceAnchor };
 const withSavedPresentation = <T extends ResourceRef>(reference: T, saved: ResourceRef | undefined) => ({

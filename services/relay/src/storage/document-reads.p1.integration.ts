@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { ReadResult } from "pstdio-sync-contracts";
+import type { ReadResult } from "pst-sync-contracts";
 import { defaultRelayLimits, type RelayLimits } from "../limits";
 import { connectRelay } from "./database";
 import { createDocumentReads } from "./document-reads";

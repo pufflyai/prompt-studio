@@ -1,7 +1,7 @@
 import { Box, chakra, HStack, Image, Text } from "@chakra-ui/react";
 import type { DataTableRendererImageItem, DataTableRendererImageOptions } from "@pstdio/sdk/extensions";
 import { ImageOff } from "lucide-react";
-import { dataTableImageText, readDataTableImageValue } from "pstdio-api-contracts/collections";
+import { dataTableImageText, readDataTableImageValue } from "pst-api-contracts/collections";
 import { useState } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ImageViewer } from "../image-viewer/image-viewer";

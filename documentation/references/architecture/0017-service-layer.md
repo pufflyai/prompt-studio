@@ -8,18 +8,18 @@ The API uses a three-tier service architecture. Each tier has a clear responsibi
 Routes (HTTP handlers)
   |
   v
-Domain Services          pstdio-api/src/services/
+Domain Services          pst-api/src/services/
   |         |
   v         v
 DB Services    Storage Services
-(pstdio-db)    (pstdio-storage)
+(pst-db)    (pst-storage)
 ```
 
 ### DB Services (`*DBService`)
 
 Pure data-access functions. Each takes a `DbClient` and returns an object of query methods. No business logic, no events, no hooks.
 
-- Package: `pstdio-db`
+- Package: `pst-db`
 - Naming: `create<Entity>DBService(db)` (e.g., `createSessionsDBService`, `createProjectsDBService`)
 - Examples: `get`, `list`, `create`, `update`, `softDelete`
 
@@ -27,7 +27,7 @@ Pure data-access functions. Each takes a `DbClient` and returns an object of que
 
 Pure filesystem operations — no database, no DB services.
 
-- Package: `pstdio-storage`
+- Package: `pst-storage`
 - Naming: `create<Entity>StorageService(...)` (e.g., `createFilesStorageService`)
 - Take filesystem paths or options as constructor args, never `db` or DB services
 - When a storage service needs data from the database (e.g., repo paths), the domain service resolves it and passes the result
@@ -40,13 +40,13 @@ Orchestration layer. Each wraps one or more DB/storage services and adds:
 - Lifecycle hooks (pre/post)
 - Cross-entity coordination
 
-- Package: `pstdio-api/src/services/`
+- Package: `pst-api/src/services/`
 - Naming: `create<Entity>Service(deps)` (e.g., `createSessionService`, `createProjectService`)
 - Deps: receives DB services, storage services, eventBus, and other domain services as needed
 
 ## Dependency Rules
 
-1. **Routes receive only domain services** via `RouteDeps`. Routes never import from `pstdio-db` or `pstdio-storage` directly.
+1. **Routes receive only domain services** via `RouteDeps`. Routes never import from `pst-db` or `pst-storage` directly.
 2. **Domain services compose from DB/storage services + infrastructure.** They are constructed by the `app.ts` composition root and its `app-*` wiring modules and injected into `RouteDeps`.
 3. **DB and storage services are stateless.** They don't know about events, hooks, or other services.
 4. **Routes never access `db` directly.** All queries go through a domain service.
@@ -80,8 +80,8 @@ const deps = { sessionService, projectService, ... };
 
 ## Adding a New Entity
 
-1. **DB service** in `pstdio-db/src/services/<entity>/` -- `create<Entity>DBService(db)` with CRUD methods. Export from `pstdio-db/src/index.ts`.
-2. **Domain service** in `pstdio-api/src/services/<entity>-service.ts` -- `create<Entity>Service(deps)` wrapping the DB service. Add event emission for mutations.
+1. **DB service** in `pst-db/src/services/<entity>/` -- `create<Entity>DBService(db)` with CRUD methods. Export from `pst-db/src/index.ts`.
+2. **Domain service** in `pst-api/src/services/<entity>-service.ts` -- `create<Entity>Service(deps)` wrapping the DB service. Add event emission for mutations.
 3. **RouteDeps** -- add the domain service type to `features/deps.ts`.
 4. **Application wiring** -- construct DB service, then domain service, add to `deps`.
 5. **Route handlers** -- use `deps.<entity>Service.*` methods.

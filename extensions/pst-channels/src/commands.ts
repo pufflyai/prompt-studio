@@ -290,7 +290,7 @@ const retryDelivery = defineCommand({
     const delivery = await journal.read(id);
     await requireDeliverySubject(ctx.storage, delivery, authority);
     if (!delivery) throw channelError("access_denied", "This delivery is not available for this task.");
-    const { value: connection } = await readConnection(ctx.storage);
+    const { value: connection } = await readConnection(ctx.storage, delivery.target.teamId);
     if (
       !connection?.desired ||
       connectionDeliveryGeneration(connection) !== delivery.target.generation ||

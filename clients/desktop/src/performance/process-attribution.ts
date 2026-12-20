@@ -1,6 +1,6 @@
 import type { ProcessMetric } from "electron";
-import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
-import type { PerformanceExtensionFrame, PerformanceProcessRole } from "pstdio-api-contracts/performance-diagnostics";
+import { parseExtensionWebviewPath } from "pst-api-contracts/extension-host";
+import type { PerformanceExtensionFrame, PerformanceProcessRole } from "pst-api-contracts/performance-diagnostics";
 
 export interface OwnedFrame {
   owner: "startup" | "workbench";

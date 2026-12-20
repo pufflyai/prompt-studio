@@ -38,7 +38,7 @@ export const localReviewEnvironment = (root: string, env: NodeJS.ProcessEnv = pr
     ...Object.fromEntries(
       Object.entries(env).map(([key, value]) => [
         key,
-        /^(PSTDIO_|E2E_|CI$|CI_|GITHUB_|GIT_|TEST_PRIORITIES$|BUN_TEST_|API_TEST_|MANAGER_TEST_|SYNC_TEST_|RELAY_TEST_|COMPOSE_PROJECT_NAME$|NX_)/.test(
+        /^(PST(?:DIO)?_|E2E_|CI$|CI_|GITHUB_|GIT_|TEST_PRIORITIES$|BUN_TEST_|API_TEST_|MANAGER_TEST_|SYNC_TEST_|RELAY_TEST_|COMPOSE_PROJECT_NAME$|NX_)/i.test(
           key,
         )
           ? undefined

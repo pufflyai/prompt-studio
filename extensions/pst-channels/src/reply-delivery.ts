@@ -74,8 +74,8 @@ export const dispatchReply = (
     // Slack showing a reply clears the message's eyes reaction.
     journal: replyJournal(ctx, event),
     transport: {
-      post: ({ target, text, authorize }) =>
-        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
+      post: ({ target, ...request }) =>
+        transport.post({ target: { ...target, generation: running.generation }, ...request }),
     },
     workerId: running.runId ?? undefined,
     authorize,

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { uiFixtureExtensions } from "pstdio-scripts/testing";
+import { uiFixtureExtensions } from "pst-scripts/testing";
 import { preparePackagedExtensionSource, preparePackagedPackageArtifacts } from "../packaged/packaged-extension-source";
 import { copyPreparedFixtures } from "./prepared-fixture-copy";
 

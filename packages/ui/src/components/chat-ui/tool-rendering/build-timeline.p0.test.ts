@@ -16,7 +16,7 @@ describe("buildTimelineDocFromInvocations", () => {
     expect(doc.items[0]?.title).toContainEqual({ kind: "text", text: "Read file", bold: true });
     expect(doc.items[2]?.title).toContainEqual({
       kind: "text",
-      text: "Add mustache dependency to pstdio-api",
+      text: "Add mustache dependency to pst-api",
       bold: true,
     });
     expect(doc.items[4]?.title).toContainEqual({ kind: "text", text: "Load skill", bold: true });

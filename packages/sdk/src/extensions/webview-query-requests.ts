@@ -1,4 +1,4 @@
-import type { WebviewCommandQuerySnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQuerySnapshot } from "pst-api-contracts/extension-kernel";
 import { runQueryCleanup } from "./query-cleanup";
 import type { WebviewQueryTransport } from "./webview-query-projection";
 

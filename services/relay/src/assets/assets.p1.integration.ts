@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { ListMultipartUploadsCommand } from "@aws-sdk/client-s3";
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import { createRelayAssets } from "./assets";
 import { createAssetFixture, input, newScope, reference } from "./integration-fixture";
 

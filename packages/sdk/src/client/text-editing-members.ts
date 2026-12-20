@@ -1,4 +1,4 @@
-import type { TextEditingRequest, TextOpenInput, TextSourceGrant } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingRequest, TextOpenInput, TextSourceGrant } from "pst-api-contracts/extension-kernel";
 import { textEditingFailure } from "../extensions/text-editing-codec";
 import type { TextEditingConnection } from "./text-editing";
 

@@ -1,4 +1,4 @@
-import type { ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 

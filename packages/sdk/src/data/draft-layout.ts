@@ -1,4 +1,4 @@
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 
 export const assertSafePathSegment = (value: string) => {
   if (!value || value === "." || value === ".." || /[/\\\0]/.test(value))

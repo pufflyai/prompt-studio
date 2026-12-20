@@ -6,7 +6,7 @@ Session status has one authoritative path: DB → SSE sync → UI badges. The se
 
 ```mermaid
 graph TD
-    subgraph "pstdio-api"
+    subgraph "pst-api"
         BOOT["Server boot"] --> SWEEP["resolveOrphanedSessions()"]
         SWEEP -- "reattach or disconnected" --> UPDATE
         CREATE["create / follow-up"] --> SCHEDULER["session scheduler"]
@@ -204,7 +204,7 @@ A session in `disconnected` can accept a follow-up. When the provider session re
 ### Structure
 
 ```
-packages/pstdio-api/src/
+packages/pst-api/src/
   startup/
     index.ts              ← runStartupTasks(deps) — single entry point
   features/

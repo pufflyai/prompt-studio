@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { exportExtension } from "pstdio-extensions/distribution";
+import { exportExtension } from "pst-extensions/distribution";
 import type { Arguments, Argv } from "yargs";
 
 export const command = "export [folder]";

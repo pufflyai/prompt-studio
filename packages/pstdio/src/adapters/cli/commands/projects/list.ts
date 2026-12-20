@@ -72,7 +72,7 @@ export const createHandler =
     const projects = await deps.listProjects();
 
     if (projects.length === 0) {
-      deps.log("No projects found. Run `pstdio projects create [name]` to create one.");
+      deps.log("No projects found. Run `pst projects create [name]` to create one.");
       return;
     }
 

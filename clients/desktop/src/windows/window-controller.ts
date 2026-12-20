@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { BrowserWindow, session, shell, WebContentsView } from "electron";
+import { createLogger } from "pst-logging";
 import type { RuntimeDescriptor } from "pstdio/runtime";
-import { createLogger } from "pstdio-logging";
 import { DESKTOP_CHANNELS, type DesktopStartupAppearance } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
 import type { OwnedFrame } from "../performance/process-attribution";

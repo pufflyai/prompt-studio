@@ -7,7 +7,7 @@ in their owning PRs.
 
 | Deprecated surface | Replacement | Last maintained caller | Data conversion | Removal |
 | --- | --- | --- | --- | --- |
-| `/extensions` capability constants (`WEBVIEW_*`, `ALWAYS_AVAILABLE_WEBVIEW_CAPABILITIES`) | Hosts import from `pstdio-api-contracts`; authors use the typed webview client | Host imports migrated in PS-806 N | None | 0.45 |
+| `/extensions` capability constants (`WEBVIEW_*`, `ALWAYS_AVAILABLE_WEBVIEW_CAPABILITIES`) | Hosts import from `pst-api-contracts`; authors use the typed webview client | Host imports migrated in PS-806 N | None | 0.45 |
 | `/extensions` `EXTENSION_EVENTS_SCOPE`, `resolveEventReferenceId`, `artifactMountId` | Host contract exports | Host imports migrated in PS-806 N | None | 0.45 |
 | `/extensions` `qualifyNavigationTarget`, page params and URL helpers, `defaultPageResourceCodec`, URL helper types, `resolveDataTable*`, `mergeOrderedHistory` | Host contract exports | Host imports migrated in PS-806 N | None | 0.45 |
 | `/extensions` and `/client` `AssetReference`, `AssetTransfer` aliases | `/resources` | Existing external consumers may remain; in-repo code can import the canonical type | None | 0.45 |

@@ -1,5 +1,5 @@
 import { type Browser, expect } from "@playwright/test";
-import type { PendingQueuedFollowUpsResponse, Session, SessionAttachment } from "pstdio-api-contracts";
+import type { PendingQueuedFollowUpsResponse, Session, SessionAttachment } from "pst-api-contracts";
 import { isSessionChatAction } from "../helpers/session-chat-actions";
 import { logQueuedPhase } from "./packaged-queued-fixture";
 
@@ -127,7 +127,7 @@ export const expectPackagedQueuedEditRecovery = async (
         `${baseUrl}/v1/projects/${projectId}/session-attachments/${savedFile.file_id}/content`,
       );
       expect(retainedFile.ok()).toBe(true);
-      await editor.press("Enter");
+      await editor.press("ControlOrMeta+Enter");
     } else {
       const create = page.getByRole("button", { name: "Create new queue item", exact: true });
       await expect(create).toBeEnabled();

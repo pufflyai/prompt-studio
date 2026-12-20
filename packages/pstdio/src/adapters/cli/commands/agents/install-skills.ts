@@ -11,7 +11,7 @@ export const builder = (yargs: Argv) =>
     .positional("agent-id", {
       type: "string",
       demandOption: true,
-      describe: "Agent to install skills for (bare or namespaced harness id; see `pstdio agents list`)",
+      describe: "Agent to install skills for (bare or namespaced harness id; see `pst agents list`)",
     })
     .option("global-skills", {
       type: "boolean",
@@ -30,12 +30,12 @@ export const handler = async (argv: Arguments<{ "agent-id": string; "global-skil
   const root = findProjectRoot(process.cwd());
 
   if (!root && !argv["global-skills"]) {
-    throw new Error("Not inside a pstdio project. Use --global-skills or run from a project folder.");
+    throw new Error("Not inside a pst project. Use --global-skills or run from a project folder.");
   }
 
   const projectConfig = readConfig(root ?? process.cwd());
   if (!projectConfig && !argv["global-skills"]) {
-    throw new Error("No project configured. Run `pstdio projects create` first.");
+    throw new Error("No project configured. Run `pst projects create` first.");
   }
 
   const result = await installSkillsForAgent({

@@ -7,7 +7,7 @@ import type {
   WebviewFilesUploadParams,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RequestFn } from "./request";
 
 export const projectExtensionPath = (projectId: string, instanceId: string) =>

@@ -113,3 +113,21 @@ test("links keep all steps of a configured opener ahead of the owner's destinati
   const [section] = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource: source } });
   expect(section.nodes[0].target).toMatchObject({ kind: "compound", targets: [page, { ...detail, region: "side" }] });
 });
+
+test("new session drafts show no links without querying anchors", async () => {
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  ctx.resources.queryAnchors = async () => {
+    throw new Error('Unknown host resource kind "session-draft".');
+  };
+  const draft = { type: "session-draft", extensionId: "pstdio", id: "new-draft", projectId: ctx.projectId };
+  expect(await listSessionLinks(ctx, { renderer: { rendererId: "links", resource: draft } })).toEqual([]);
+});
+
+test("an extension's own session-draft record keeps its saved links", async () => {
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const resource = { type: "session-draft", extensionId: "studio", id: "s", projectId: ctx.projectId };
+  const doc = { type: "design-file", id: "d", label: "Design", extensionId: "tools", projectId: ctx.projectId };
+  await ctx.resources.addAnchors(resource, [doc]);
+  const sections = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource } });
+  expect(sections[0]?.nodes[0]?.resource).toMatchObject(doc);
+});

@@ -23,7 +23,6 @@ interface GridWidgetProps {
   selectedId: string | null;
   sources: DashboardDataSource[];
   moving: boolean;
-  showDropPreview: boolean;
   resizing: boolean;
   columns: number;
   metrics: ReturnType<typeof measureGrid> | null;
@@ -46,7 +45,6 @@ export function GridWidget(props: GridWidgetProps) {
     selectedId,
     sources,
     moving,
-    showDropPreview,
     resizing,
     onConfigure,
     onWidgetChange,
@@ -67,6 +65,7 @@ export function GridWidget(props: GridWidgetProps) {
       css={styles.card}
       hidden={hidden}
       style={placementStyle(widget.layout)}
+      transform={draggable.transform ? `translate(${draggable.transform.x}px, ${draggable.transform.y}px)` : undefined}
       role={editing ? "group" : undefined}
       aria-label={editing ? `Edit ${label}` : undefined}
       tabIndex={editing ? 0 : undefined}
@@ -108,13 +107,6 @@ export function GridWidget(props: GridWidgetProps) {
         }
       />
       {editing && <Box aria-hidden css={styles.selectionOutline} data-dashboard-selection="" />}
-      {showDropPreview && (
-        <Box aria-hidden css={styles.highlight} data-drop-active data-dashboard-drop-preview="">
-          <Box css={styles.sizeLabel} layerStyle="floatingBar">
-            {widget.layout.w} × {widget.layout.h}
-          </Box>
-        </Box>
-      )}
       {resizing && (
         <Box aria-hidden css={styles.sizeLabel} layerStyle="floatingBar" data-dashboard-resize-preview="">
           {widget.layout.w} × {widget.layout.h}

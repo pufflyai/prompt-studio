@@ -47,7 +47,7 @@ services:
         fi
 
         bun install --frozen-lockfile
-        bunx lerna run build --scope @pstdio/ui --scope pstdio-extensions --include-dependencies
+        bunx lerna run build --scope @pstdio/ui --scope pst-extensions --include-dependencies
         bun run pstdio:local:add-dev --install-dir /home/bun/.local/bin --api-url "$$api_url"
 
         # A headless preview has no desktop keyring. Give the API a private session
@@ -59,14 +59,14 @@ services:
           gnome-keyring-daemon --unlock --components=secrets
 
         if [ "$$PSTDIO_DESKTOP_FLOW" = "1" ]; then
-          bunx lerna run build --scope pstdio-dashboard --include-dependencies
+          bunx lerna run build --scope pst-dashboard --include-dependencies
           DBUS_SESSION_BUS_ADDRESS="$$session_bus" bun --conditions=source packages/pstdio/src/index.ts serve --foreground --owner persistent --host 0.0.0.0 --port "$$api_port" &
           api_child=$$!
           dashboard_child=""
         else
-          DBUS_SESSION_BUS_ADDRESS="$$session_bus" PORT="$$api_port" PSTDIO_API_HOST=0.0.0.0 bun run --cwd packages/pstdio-api start &
+          DBUS_SESSION_BUS_ADDRESS="$$session_bus" PORT="$$api_port" PSTDIO_API_HOST=0.0.0.0 bun run --cwd packages/pst-api start &
           api_child=$$!
-          bun run --cwd packages/pstdio-dashboard dev -- --host 0.0.0.0 --port 5173 &
+          bun run --cwd packages/pst-dashboard dev -- --host 0.0.0.0 --port 5173 &
           dashboard_child=$$!
         fi
 

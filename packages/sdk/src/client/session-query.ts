@@ -1,4 +1,4 @@
-import type { ExtensionSessionPage, ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionPage, ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { RequestFn, RequestOptions } from "./request";
 
 const encodeQuery = (input: ExtensionSessionQuery) => {

@@ -2,7 +2,7 @@ import type {
   ExtensionAccountApi,
   WebviewAccountQuery,
   WebviewAccountQueryValue,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { verifyAccountLogin } from "../internal/account-login";
 import type { GuestHost } from "./guest-host";
 import { getWebviewServiceQueries, type WebviewServiceQuery } from "./webview-service-query";

@@ -1,0 +1,56 @@
+import { describe, expect, test } from "bun:test";
+import { createControlsRendererRegistry } from "./controls-renderer-registry";
+import { createWorkbenchRendererRegistry } from "./renderer-registry";
+
+const createRegistry = () => {
+  const rendererRegistry = createWorkbenchRendererRegistry();
+  const controls = createControlsRendererRegistry({ rendererRegistry });
+  return { rendererRegistry, controls };
+};
+
+describe("createControlsRendererRegistry", () => {
+  test("unregisters the controls renderer and its auto-registered widget renderer together", () => {
+    const { rendererRegistry, controls } = createRegistry();
+
+    const disposable = controls.registerControlsRenderer({
+      id: "ticketControls",
+      title: "Ticket controls",
+      executeQuery: () => ({}),
+    });
+
+    expect(rendererRegistry.getRenderer("ticketControls")).toBeDefined();
+    disposable.dispose();
+    expect(rendererRegistry.getRenderer("ticketControls")).toBeUndefined();
+    expect(controls.getControlsRenderer("ticketControls")).toBeUndefined();
+  });
+
+  test("throws when registering a controls renderer with a duplicate id", () => {
+    const { controls } = createRegistry();
+
+    controls.registerControlsRenderer({ id: "ticketControls", title: "Ticket controls", executeQuery: () => ({}) });
+
+    expect(() =>
+      controls.registerControlsRenderer({ id: "ticketControls", title: "Ticket controls", executeQuery: () => ({}) }),
+    ).toThrow("Controls renderer already registered: ticketControls");
+  });
+
+  test("returns registered controls renderers sorted by priority", () => {
+    const { controls } = createRegistry();
+
+    controls.registerControlsRenderer({ id: "low", title: "Low", executeQuery: () => ({}) }, { priority: 10 });
+    controls.registerControlsRenderer({ id: "high", title: "High", executeQuery: () => ({}) }, { priority: 100 });
+
+    expect(controls.listControlsRenderers().map((renderer) => renderer.id)).toEqual(["high", "low"]);
+  });
+
+  test("notifies controls renderer refresh listeners", () => {
+    const { controls } = createRegistry();
+    const refreshed: string[] = [];
+    controls.registerControlsRenderer({ id: "ticketControls", title: "Ticket controls", executeQuery: () => ({}) });
+    controls.onDidRefreshControlsRenderer((event) => refreshed.push(event.controlsRendererId));
+
+    controls.refreshControlsRenderer("ticketControls");
+
+    expect(refreshed).toEqual(["ticketControls"]);
+  });
+});

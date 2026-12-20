@@ -6,7 +6,7 @@ const resolveWorkspaceDashboardDist = (startDir: string) => {
   let current = resolve(startDir);
 
   while (true) {
-    const candidate = join(current, "packages", "pstdio-dashboard", "dist");
+    const candidate = join(current, "packages", "pst-dashboard", "dist");
     if (existsSync(join(candidate, "index.html"))) {
       return candidate;
     }
@@ -39,6 +39,6 @@ export const resolveDashboardRoot = (startDir: string, bundledCliPath?: string) 
   }
 
   throw new Error(
-    "Dashboard assets not found next to the pstdio CLI. Reinstall pstdio to restore them, or run `bun run build` first when you are running pstdio from a source checkout.",
+    "Dashboard assets not found next to the pst CLI. Reinstall the CLI to restore them, or run `bun run build` first when you are running pst from a source checkout.",
   );
 };

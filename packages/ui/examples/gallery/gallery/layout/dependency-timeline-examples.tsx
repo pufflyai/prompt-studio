@@ -90,6 +90,10 @@ export const DependencyTimelineExample = (props: ExampleProps) => {
           event.dataTransfer.setData("text/plain", item.id);
           setDraggedId(item.id);
         }}
+        onDragEnd={() => {
+          setDraggedId(undefined);
+          setDropTarget(undefined);
+        }}
         customSlots={item.id === "api" ? [<EditablePreview key="draft" />] : undefined}
       />
     ),

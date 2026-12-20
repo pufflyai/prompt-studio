@@ -294,3 +294,18 @@ describe("extensions add", () => {
     expect(deps.log).toHaveBeenCalledWith("An extension is already installed at /host/tool.");
   });
 });
+
+test("folder uploads review the same short manifest scope as the host", async () => {
+  const deps = makeDeps();
+  const { upload } = await deps.upload();
+  const manifest = { name: "tool", publisher: "test", engines: { pst: "^0.6.7" }, pst: { scope: "repo" } };
+  const setManifest = (data: unknown) => upload.set("files", new File([JSON.stringify(data)], "package.json"));
+  setManifest(manifest);
+  deps.upload.mockResolvedValue({ upload });
+  const args = { source: "./tool" } as never;
+  await createHandler(deps)(args);
+  expect(deps.inspectInstallTarget).toHaveBeenCalledWith("project", expect.objectContaining({ scope: "repo" }));
+  setManifest({ ...manifest, pstdio: { scope: "user" } });
+  await expect(createHandler(deps)(args)).rejects.toThrow("Conflicting");
+  expect(deps.inspectInstallTarget).toHaveBeenCalledTimes(1);
+});

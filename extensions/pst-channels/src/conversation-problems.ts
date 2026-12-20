@@ -6,7 +6,14 @@ const missing = l10n(
   "The session is no longer available. Update the channel binding to start a new thread.",
 );
 const messages = {
-  missing_reply: l10n("conversations.missingReply", "The session ended without a final text reply for this request."),
+  message_too_long: l10n(
+    "conversations.tooLong",
+    "The Slack message was too long. Shorten it or split it into messages of up to 12,000 characters.",
+  ),
+  missing_reply: l10n(
+    "conversations.missingReply",
+    "The session ended without a final text reply. Check the session before asking again.",
+  ),
   session_not_found: missing,
   expired_submission_key: missing,
   idempotency_conflict: l10n(
@@ -59,6 +66,10 @@ const messages = {
   rate_limited: l10n(
     "conversations.deliveryRateLimited",
     "Slack limited how many replies could be sent. Check the Slack thread.",
+  ),
+  files_scope: l10n(
+    "conversations.filesScope",
+    "Slack denied file access. Ask the app owner to grant files:read and reinstall the Slack app, then share the files again.",
   ),
   files_unavailable: l10n(
     "conversations.filesUnavailable",

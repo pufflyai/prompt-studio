@@ -1,4 +1,4 @@
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 
 const globMatcher = (pattern: string) =>
   new RegExp(

@@ -6,6 +6,7 @@ import { TimelineContent } from "./timeline-content";
 import { geometry, newTrackWidth, trackHeaderHeight } from "./timeline-geometry";
 import { layoutTimeline } from "./timeline-layout";
 import { TimelineRoot } from "./timeline-parts";
+import { previewTimelineMove } from "./timeline-preview";
 import { TrackHeader } from "./timeline-tracks";
 import { useItemHeights } from "./use-item-heights";
 import { useRevealItem } from "./use-reveal-item";
@@ -20,18 +21,24 @@ export const DependencyTimeline = (props: DependencyTimelineProps) => {
   const layout = layoutTimeline(sections, tracks);
   const heights = useItemHeights(ref, layout.nodes.map(({ id }) => id).join(","));
   const box = geometry(layout, heights);
+  const preview = previewTimelineMove(sections, props.draggedId, props.dropTarget);
+  const projected = preview === sections ? box : geometry(layoutTimeline(preview, tracks), heights);
   useImperativeHandle(forwardedRef, () => ref.current!);
   useRevealItem({ ref, selectedId, box, zoom });
-  const canvasWidth = Math.max(box.width + (props.onAddTrack ? newTrackWidth : 0), width / zoom);
-  const canvasHeight = Math.max(box.height, height / zoom - trackHeaderHeight);
+  const canvasWidth = Math.max(
+    Math.max(projected.width, box.width) + (props.onAddTrack ? newTrackWidth : 0),
+    width / zoom,
+  );
+  const canvasHeight = Math.max(projected.height, box.height, height / zoom - trackHeaderHeight);
   return (
     <TimelineRoot>
       <Canvas ref={ref} aria-label={label} data-timeline-viewport variant="pan" {...camera}>
         <Box data-timeline-scale css={{ zoom }} w={`${canvasWidth}px`}>
-          <TrackHeader {...props} boxes={box.tracks} width={canvasWidth} contentLeft={box.contentLeft} />
+          <TrackHeader {...props} boxes={projected.tracks} width={canvasWidth} contentLeft={projected.contentLeft} />
           <TimelineContent
             {...props}
             box={box}
+            projected={projected}
             viewport={ref}
             width={width}
             height={height}

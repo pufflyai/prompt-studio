@@ -14,4 +14,4 @@
 
 ## Evidence
 
-- [Prepared webview regression](../../packages/pstdio-api/src/features/extensions/prepared-webview.p0.test.ts)
+- [Prepared webview regression](../../packages/pst-api/src/features/extensions/prepared-webview.p0.test.ts)

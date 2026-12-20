@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
-import { collectionBudget, findBudgetFailures } from "pstdio-benchmarks";
-import { recordMeasurement } from "pstdio-benchmarks/writer";
+import { collectionBudget, findBudgetFailures } from "pst-benchmarks";
+import { recordMeasurement } from "pst-benchmarks/writer";
 
 export const assertPagedCollectionBudget = (samples: { view: string; elapsedMs: number }[]) => {
   for (const sample of samples) {

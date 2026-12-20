@@ -26,12 +26,13 @@
     },
     "implicitDependencies": [
       "@pstdio/ui",
-      "pstdio-dashboard"
+      "pst-dashboard"
     ]
   },
   "scripts": {
+    "pst": "PSTDIO_DISABLE_EMBED_MANIFEST=1 bun --conditions=source ./src/index.ts",
     "pstdio": "PSTDIO_DISABLE_EMBED_MANIFEST=1 bun --conditions=source ./src/index.ts",
-    "dev": "PSTDIO_DISABLE_EMBED_MANIFEST=1 PSTDIO_HOME=${PSTDIO_HOME:-$HOME/.pstdio-dev} PSTDIO_TERMINAL_ORIGINS=http://localhost:5173 bun --conditions=source ./src/index.ts -- serve --foreground --host 127.0.0.1 --port 19840 & PSTDIO_API_URL=http://127.0.0.1:19840 bun run --cwd ../pstdio-dashboard dev & wait",
+    "dev": "PSTDIO_DISABLE_EMBED_MANIFEST=1 PSTDIO_HOME=${PSTDIO_HOME:-$HOME/.pstdio-dev} PSTDIO_TERMINAL_ORIGINS=http://localhost:5173 bun --conditions=source ./src/index.ts -- serve --foreground --host 127.0.0.1 --port 19840 & PSTDIO_API_URL=http://127.0.0.1:19840 bun run --cwd ../pst-dashboard dev & wait",
     "build": "bun run --cwd ../../scripts build:host",
     "prepack": "bun run --cwd ../../scripts release:readme -- --package pstdio",
     "postpack": "bun run --cwd ../../scripts release:readme -- --package pstdio --cleanup",
@@ -65,12 +66,12 @@
     "@types/yargs": "^17.0.35",
     "fflate": "0.8.3",
     "playwright-core": "1.60.0",
-    "pstdio-api": "workspace:*",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-diagnostics": "workspace:*",
-    "pstdio-extensions": "workspace:*",
-    "pstdio-logging": "workspace:*",
-    "pstdio-paths": "workspace:*",
+    "pst-api": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-diagnostics": "workspace:*",
+    "pst-extensions": "workspace:*",
+    "pst-logging": "workspace:*",
+    "pst-paths": "workspace:*",
     "typescript": "6.0.2"
   }
 }

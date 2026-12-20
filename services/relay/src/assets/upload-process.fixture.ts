@@ -1,4 +1,4 @@
-import type { Scope } from "pstdio-sync-contracts";
+import type { Scope } from "pst-sync-contracts";
 import { type AssetConfig, createRelayAssets } from "./assets";
 import { input, reference } from "./integration-fixture";
 

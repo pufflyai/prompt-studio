@@ -68,9 +68,10 @@ export const setInboundStatus = async (
   const { attachments, fileRetry, customReplyDigest } = current.value;
   const retain = status === "replying" && customReplyDigest;
   // Keep showing files that were left out alongside any later request problem.
-  const problem = [diagnostic, hasSkippedFiles(current.value) ? "files_unavailable" : undefined]
-    .filter(Boolean)
-    .join(" ");
+  const fileProblem = attachments?.some((file) => file.skipped === "missing_scope")
+    ? "files_scope"
+    : "files_unavailable";
+  const problem = [diagnostic, hasSkippedFiles(current.value) ? fileProblem : undefined].filter(Boolean).join(" ");
   const next: Inbound = {
     ...request,
     ...(retain ? { customReplyDigest } : {}),

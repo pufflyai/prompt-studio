@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { desktopProofInput, initialNotificationSettings } from "pstdio-api-contracts";
+import { desktopProofInput, initialNotificationSettings } from "pst-api-contracts";
 
 export const expectNativeNotifications = (app: ElectronApplication, page: Page, token: string) =>
   test.step("sends one native alert and accepts a click once in the owning workbench", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { RendererEventReference } from "pstdio-api-contracts/extension-kernel";
+import type { RendererEventReference } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { artifactChanged } from "./refs";
 import { createWebviewClient } from "./webview-client";

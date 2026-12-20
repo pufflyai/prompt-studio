@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import type { ListProjectExtensionsResponse } from "pstdio-api-contracts";
+import type { ListProjectExtensionsResponse } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";

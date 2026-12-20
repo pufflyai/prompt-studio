@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
-import { createAccountManager } from "pstdio-account-manager";
-import { scopeSchema } from "pstdio-sync-contracts";
+import { createAccountManager } from "pst-account-manager";
+import { scopeSchema } from "pst-sync-contracts";
 import { renewFixtureAccess } from "./manager.fixture";
 import { checkBuiltShutdown } from "./smoke-shutdown";
 

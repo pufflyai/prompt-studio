@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { RuntimeHost, RuntimeOwnerType } from "pstdio-api/runtime";
-import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import type { RuntimeHost, RuntimeOwnerType } from "pst-api/runtime";
+import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { CLI_VERSION } from "@/features/cli-version";
 import {
   cleanupRuntimeDescriptor,
@@ -23,7 +23,7 @@ export const createServeRuntime = (options: ServeRuntimeOptions, shutdown: () =>
   const instanceId = options.instanceId ?? randomUUID();
   const token = options.token ?? randomBytes(32).toString("base64url");
   const browserOwnerToken = randomBytes(32).toString("base64url");
-  const descriptorPath = options.descriptorPath ?? resolvePstdioRuntimeDescriptorPath();
+  const descriptorPath = options.descriptorPath ?? resolvePstRuntimeDescriptorPath();
   const listeners = new Set<Parameters<RuntimeHost["subscribe"]>[0]>();
   let ownerType = options.ownerType;
   let descriptor: RuntimeDescriptor | null = null;

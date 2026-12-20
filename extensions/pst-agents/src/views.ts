@@ -6,10 +6,10 @@ import {
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
+import { activityPage, agentStateView, openProjectAgent } from "./agent-directory";
 import { agentActivityView, settingsSections, settingsTarget } from "./agent-ui-views";
 import { agentsChanged } from "./events";
-import { agentSetupPageReference } from "./navigation";
+import { activityPageReference } from "./navigation";
 import { agentKind, agentRef, projectSupervisor } from "./profiles";
 import { runKind } from "./runs";
 
@@ -26,7 +26,7 @@ const agentPage = definePage({
   title,
   path: "agent",
   mode: workbenchModes.project,
-  parent: agentSetupPageReference,
+  parent: activityPageReference,
   resource: { kinds: [agentResource.ref] },
   // A followed link records its thread and message, so Back returns to them.
   params: { thread: { type: "string" }, reply: { type: "string" }, part: { type: "string" } },
@@ -52,7 +52,7 @@ const supervisorTree = defineView({
               id: "activity",
               label: agentActivityView.title,
               resource: { ...resource, icon: "messages-square" },
-              target: { kind: "page" as const, page: agentPage.ref, resource },
+              target: { kind: "page" as const, page: activityPage.ref },
             },
             ...settingsSections.map(({ id, label, icon }) => {
               const target = settingsTarget(resource, id);
@@ -61,9 +61,9 @@ const supervisorTree = defineView({
           ]
         : [
             {
-              id: "open",
-              label: agentSetupView.title,
-              icon: "plus",
+              id: "activity",
+              label: agentActivityView.title,
+              icon: "messages-square",
               target: { kind: "command" as const, target: { command: openProjectAgent.ref } },
             },
           ];
@@ -86,5 +86,5 @@ export const agentsNavigation = defineNavigationTree({
   view: supervisorTree.ref,
 });
 
-export const views = [agentSetupView, agentStateView, agentActivityView, supervisorTree];
-export const pages = [agentSetupPage, agentPage];
+export const views = [agentStateView, agentActivityView, supervisorTree];
+export const pages = [activityPage, agentPage];

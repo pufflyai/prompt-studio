@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { resolveAgentRequest } from "./agent-target";
+import { readAgentRequest } from "./agent-target";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
 import {
   type Delivery,
@@ -88,7 +88,7 @@ export const sendEarlyPlan = async (
   const authorize = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = await readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId && planStatuses.has(current.status) ? permit() : false;
   };

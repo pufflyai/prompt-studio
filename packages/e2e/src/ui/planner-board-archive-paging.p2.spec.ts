@@ -78,7 +78,9 @@ test("the board keeps loading tickets after Archive all cannot be confirmed", as
 
   // The archive was saved but the board could not read it back, so its projection hides Done.
   await expect(done.getByTestId("renderer-card")).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByText("Archive column", { exact: true })).toBeVisible({ timeout: 30_000 });
+  // The notices popover can repeat the title displayed by the activity indicator.
+  const activity = page.getByRole("button", { name: "System activity", exact: true });
+  await expect(activity.getByText("Archive column", { exact: true })).toBeVisible({ timeout: 30_000 });
   failing = false;
 
   await expect

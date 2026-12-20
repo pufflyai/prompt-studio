@@ -1,5 +1,5 @@
 import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { devicePresenceLeaseMs } from "pstdio-sync-contracts";
+import { devicePresenceLeaseMs } from "pst-sync-contracts";
 import { relayEnabled } from "./account-features";
 import type { DeviceInput, DeviceRegistrationInput, WorkbenchInput } from "./contracts";
 import { createCredential, digestCredential } from "./credential";

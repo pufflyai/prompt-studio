@@ -43,7 +43,7 @@ const metadata = {
     await Promise.all(
       ["record-stream.ts", "record-stream-reader.ts"].map(async (name) => [
         name,
-        await hash(join(root, "packages/pstdio-sync/src/relay", name)),
+        await hash(join(root, "packages/pst-sync/src/relay", name)),
       ]),
     ),
   ),

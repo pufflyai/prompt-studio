@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { nativeSubmissionIndex, saveNativeSubmission, updateNativeSubmission } from "./native-submission";
 import { watch, watchConversation } from "./watch";
-import { createWatchObservationFixture } from "./watch-observation.test-fixture";
+import { createWatchObservationFixture, nextTurn } from "./watch-observation.test-fixture";
 import { createTranscriptWatch } from "./watch-transcript";
+
+afterEach(() => jest.useRealTimers());
 
 test.each([
   "open",
@@ -95,13 +97,12 @@ test("the session stream opens with saved messages and restores native controls 
 test("another session's native inputs do not refresh this conversation's metadata", async () => {
   const f = createWatchObservationFixture();
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
-  const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
   try {
     await f.connected;
     const baseline = { ...f.counts };
     const draft = { text: "Other conversation", attachments: [], values: {} };
     await saveNativeSubmission(f.ctx, "other", { draft, operation: { kind: "command", text: "/other" } }, null, true);
-    await turn();
+    await nextTurn();
     expect(f.counts).toEqual(baseline);
   } finally {
     f.controller.abort();
@@ -135,7 +136,6 @@ test("updating and deleting an existing native input refreshes only its mounted 
     ],
   });
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
-  const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
   const nextSnapshot = () => {
     const updated = Promise.withResolvers<void>();
     f.state.wrote = (frame) => {
@@ -157,7 +157,7 @@ test("updating and deleting an existing native input refreshes only its mounted 
     const hidden = nextSnapshot();
     await updateNativeSubmission(f.ctx, recordId, { hidden: true });
     await hidden;
-    await turn();
+    await nextTurn();
     expect(f.counts.native).toBeGreaterThan(baseline.native);
     expect({ ...f.counts, native: baseline.native }).toEqual(baseline);
     expect(await indexed()).toEqual([recordId]);
@@ -166,7 +166,7 @@ test("updating and deleting an existing native input refreshes only its mounted 
     const deleted = nextSnapshot();
     await updateNativeSubmission(f.ctx, recordId, { state: "confirmed" });
     await deleted;
-    await turn();
+    await nextTurn();
     expect(f.counts.native).toBeGreaterThan(beforeDelete);
     expect(await indexed()).toEqual([]);
   } finally {
@@ -175,16 +175,18 @@ test("updating and deleting an existing native input refreshes only its mounted 
   }
   const retired = { ...f.counts };
   await saveNativeSubmission(f.ctx, "s", { draft, operation: { kind: "command", text: "/first" } }, null, false);
-  await turn();
+  await nextTurn();
   expect(f.counts).toEqual(retired);
 });
 
 test("idle local sessions stay quiet; native command and workspace hints read only their own fields", async () => {
+  jest.useFakeTimers();
   const f = createWatchObservationFixture();
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
   try {
     await f.connected;
-    await Bun.sleep(2100);
+    jest.advanceTimersByTime(2_000);
+    await nextTurn();
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 1, harness: 1, workspace: 1, stream: 1 });
     f.state.command = "/second";
     const updated = Promise.withResolvers<void>();
@@ -197,7 +199,7 @@ test("idle local sessions stay quiet; native command and workspace hints read on
     await updated.promise;
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 1, harness: 2, workspace: 1, stream: 1 });
     f.change("workspace");
-    await Bun.sleep(0);
+    await nextTurn();
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 1, harness: 2, workspace: 2, stream: 1 });
   } finally {
     f.controller.abort();
@@ -279,6 +281,7 @@ test("a later command hint cannot erase an interrupted session metadata refresh"
 });
 
 test("failed stream recovery reconnects without polling the session snapshot", async () => {
+  jest.useFakeTimers();
   const f = createWatchObservationFixture();
   const reconnected = Promise.withResolvers<void>();
   f.state.stream = async () => {
@@ -287,6 +290,8 @@ test("failed stream recovery reconnects without polling the session snapshot", a
   };
   const watching = watchConversation(f.ctx, { type: "session", id: "s" });
   try {
+    await f.connected;
+    jest.advanceTimersByTime(2_000);
     await reconnected.promise;
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 1, harness: 1, stream: 2 });
   } finally {
@@ -299,10 +304,10 @@ test.each([
   "follow",
   "initial legacy",
 ])("reconnects an ended %s observation without relabeling its run", async (kind) => {
+  jest.useFakeTimers();
   const f = createWatchObservationFixture();
   const attached = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
-  const reconnected = Promise.withResolvers<void>();
   f.state.stream = async (onEvent) => {
     if (f.counts.stream === 1) {
       const observation = kind === "follow" ? { remote: true, harnessId: "agent" } : undefined;
@@ -311,7 +316,7 @@ test.each([
       attached.resolve();
       await finish.promise;
       await onEvent({ event: "end", data: { status: "completed" } });
-    } else reconnected.resolve();
+    }
   };
   const transcript = createTranscriptWatch(
     f.ctx,
@@ -325,10 +330,11 @@ test.each([
     // The first metadata read could identify another run while the old host drains the first.
     if (kind === "initial legacy") transcript.updateLegacyRun(200);
     finish.resolve();
-    const timeout = kind === "follow" ? 3000 : 500;
-    expect(
-      await Promise.race([reconnected.promise.then(() => "connected"), Bun.sleep(timeout).then(() => "stalled")]),
-    ).toBe("connected");
+    await nextTurn();
+    if (kind === "follow") {
+      jest.advanceTimersByTime(2_000);
+      await nextTurn();
+    }
     expect(f.counts.stream).toBe(2);
   } finally {
     finish.resolve();

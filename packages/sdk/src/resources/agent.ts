@@ -1,2 +1,2 @@
-export type { AgentAvailabilityType, AgentInfo, AgentModel, AgentSkillsLayout } from "pstdio-api-contracts";
-export { harnessLocalId } from "pstdio-api-contracts";
+export type { AgentAvailabilityType, AgentInfo, AgentModel, AgentSkillsLayout } from "pst-api-contracts";
+export { harnessLocalId } from "pst-api-contracts";

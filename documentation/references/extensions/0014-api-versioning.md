@@ -45,6 +45,12 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
+
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
 API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
 configured opener commands. Older hosts cannot reopen saved web resources through
 these commands. See [Contributions](0004-contribution-api.md).
@@ -252,7 +258,7 @@ From the release after 0.43.x, the check output names what it checked:
 
 | Check | Text output | `--json` |
 | --- | --- | --- |
-| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest engines.pstdio: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
+| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest extension API range: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
 | `pst extensions check` with no path | `Checked: extensions installed on the host at <URL> for project <id>`, then the `This pst` line and one section per scope. | `target: { kind: "installed", projectId, host }`, `versions: { cli, extensionApi, sdk }`, and one result per checked folder in `checks`, each with its `scope` (`user` or `repo`). |
 
 In 0.43.x, the installed check prints `CLI`, `Extension API`, `SDK`, and `Dashboard (bundled)` lines, which all describe the `pst` you ran. The source check prints only the result in text mode. Its `--json` has `versions` with a `dashboard` field, and the result in `check`. Installed `--json` has no `target`, and its `checks` entries have no `scope`.
@@ -297,7 +303,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -356,7 +362,7 @@ method. Deprecate it first, then remove it in the next breaking release.
 adapter; the separate extension terminal bridge is deprecated with the typed webview cleanup.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
-`pstdio-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
+`pst-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
 aliases through 0.44. Keyboard forwarding is a private guest operation; an extension cannot
 declare it or invoke it through the public typed capability union.
 

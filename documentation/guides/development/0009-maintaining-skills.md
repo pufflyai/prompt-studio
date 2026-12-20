@@ -22,7 +22,7 @@ An extension declares each skill in `extension.ts`:
 ```ts
 defineSkill({
   id: "create-pstdio-extension",
-  title: "Create a pstdio extension",
+  title: "Create a pst extension",
   source: packageAsset("./skills/create-pstdio-extension", import.meta.url),
 });
 ```
@@ -36,7 +36,7 @@ The host reads the folder from the installed extension and offers it as a projec
 
 Never edit an installed copy to change a shipped skill, including copies in this repository's own agent folders. Edit the source folder above.
 
-Core extensions are bundled with the CLI. The [core catalog check](../../../packages/pstdio-api/src/features/extensions/core-extension-catalog.p1.test.ts) covers the shipped files of `create-pstdio-extension`. Verify file inclusion through the owning static packaging checks; documentation-only edits do not need a new test. The failing packaged core-extension smoke was removed.
+Core extensions are bundled with the CLI. The [core catalog check](../../../packages/pst-api/src/features/extensions/core-extension-catalog.p1.test.ts) covers the shipped files of `create-pstdio-extension`. Verify file inclusion through the owning static packaging checks; documentation-only edits do not need a new test. The failing packaged core-extension smoke was removed.
 
 The TypeScript examples in `create-pstdio-extension/references/examples/` compile as part of the `pstdio-skills` typecheck. They use the `@pstdio/sdk` and `@pstdio/ui` releases in that extension's lockfile, not the workspace source.
 

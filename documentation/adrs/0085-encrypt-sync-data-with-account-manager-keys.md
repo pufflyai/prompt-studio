@@ -31,7 +31,7 @@ relay. One row is one generation of one space: the account, the workbench, `proj
 - Removing a device, including the removal of every device during operator reconciliation, adds
   the next generation of every key of the account.
 - `GET /v1/workbenches/:id/keys` with a device credential returns every generation of both keys,
-  oldest first. The response shape is `spaceKeysSchema` in `pstdio-sync-contracts`.
+  oldest first. The response shape is `spaceKeysSchema` in `pst-sync-contracts`.
 - Removing a cloud project keeps its keys, so a project that syncs again still reads its relay data.
 - The sync transport must fetch the keys again every time it renews relay access. A rotation reaches
   every remaining device within one access lifetime. That is also how long the removed device's
@@ -44,7 +44,7 @@ Phase 1 has one user per account, so the personal key belongs to the account. Te
 
 ### Clients seal at the transport boundary
 
-`packages/pstdio-sync/src/encryption/` turns keys into a sync space and seals every relay payload.
+`packages/pst-sync/src/encryption/` turns keys into a sync space and seals every relay payload.
 
 - HKDF-SHA-256 derives an AES-GCM-256 key from each generation's secret.
 - Sealed bytes are: format version (1 byte), key generation (4 bytes), a random 12-byte nonce, then

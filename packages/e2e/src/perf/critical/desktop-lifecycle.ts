@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { ScenarioCapture } from "pstdio-benchmarks/writer";
+import type { ScenarioCapture } from "pst-benchmarks/writer";
 import {
   launchMemoryDesktop,
   memoryEnvironment,

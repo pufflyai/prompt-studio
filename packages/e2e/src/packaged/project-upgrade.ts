@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { chromium, expect, type Page } from "@playwright/test";
-import { describeProductionPayload, projectUpgradeLimitMs } from "pstdio-scripts/testing";
+import { describeProductionPayload, projectUpgradeLimitMs } from "pst-scripts/testing";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { signInBrowser, startPackagedServe } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";

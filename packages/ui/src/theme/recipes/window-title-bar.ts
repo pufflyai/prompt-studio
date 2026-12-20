@@ -80,7 +80,7 @@ export const windowTabsRecipe = defineSlotRecipe({
       bg: "transparent",
       _selected: { bg: "bg.muted", color: "fg" },
       _hover: { bg: "bg.hover", color: "fg" },
-      _dragging: { opacity: 0.5 },
+      _dragging: { bg: "bg.muted", cursor: "grabbing" },
       WebkitAppRegion: "no-drag",
     },
     trigger: {

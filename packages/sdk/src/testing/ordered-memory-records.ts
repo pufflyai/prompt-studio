@@ -19,7 +19,7 @@ import {
   projectOrderedOperation,
   type StrandedOrigin,
   traceMoveDescendants,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import {
   assertStorageLimits,
   fingerprint,
@@ -27,7 +27,7 @@ import {
   type StorageGroup,
   type StorageSaveOutcome,
   type StorageTextDeclaration,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { createMemoryAssets } from "./memory-assets";
 
 export interface OrderedMemoryState {

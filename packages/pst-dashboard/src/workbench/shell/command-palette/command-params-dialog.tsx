@@ -1,0 +1,296 @@
+import { Input, Stack, Text } from "@chakra-ui/react";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
+import { Fragment, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
+import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
+import { rememberSubmittedLabel } from "../../model/submitted-labels";
+import { useSettingsChanges } from "../settings/settings-page-context";
+import { CommandFormDialog } from "./command-form-dialog";
+import type { ExecuteOptionCommand } from "./command-option-resolver";
+import { CommandOptionStatus } from "./command-option-status";
+import {
+  buildCommandParamInitialValues,
+  type CommandParamEntry,
+  type CommandParamValue,
+  isCommandFilesParamValue,
+  listCommandParamEntries,
+  mergeCommandParamArgs,
+  mergePreparedValues,
+  normalizeCommandParamValues,
+  resolveCommandResourceParams,
+  visibleCommandParams,
+} from "./command-palette-params";
+import { CommandParamField, type CommandParamFieldRenderer } from "./command-param-field";
+import { useCommandOptions } from "./use-command-options";
+
+export interface CommandParamsRequest {
+  record: { command: Pick<Command, "id" | "label" | "description" | "params" | "resourceMutation"> };
+  action?: RegisteredMenuItem;
+  label: string;
+  // Confirm-button label for the dialog (defaults to "Save" for rename commands, otherwise "Run").
+  submitLabel?: string;
+  args?: unknown;
+  context?: WorkbenchCommandExecutionContext;
+}
+
+export type { CommandParamFieldProps, CommandParamFieldRenderer } from "./command-param-field";
+
+interface CommandParamsDialogProps {
+  inlineGroup?: string;
+  disabled?: boolean;
+  workbench?: WorkbenchCore;
+  request: CommandParamsRequest | null;
+  renderParamField?: CommandParamFieldRenderer;
+  executeOptionCommand?: ExecuteOptionCommand;
+  prepareArgs?: (input: {
+    commandId: string;
+    args: unknown;
+    context?: WorkbenchCommandExecutionContext;
+    onArgsChange: (args: unknown) => void;
+  }) => Promise<unknown>;
+  /** @deprecated Failed submissions stay open and display their error in the dialog. */
+  onRunError?: (label: string, error: unknown) => void;
+  onClose: () => void;
+  onRun: (input: {
+    commandId: string;
+    args: unknown;
+    context?: WorkbenchCommandExecutionContext;
+    label: string;
+  }) => Promise<void>;
+}
+
+const isFilled = (entry: CommandParamEntry, value: CommandParamValue) => {
+  if (entry.type === "boolean") return value !== undefined;
+  if (isCommandFilesParamValue(value)) return value.refs.length + value.uploads.length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  return typeof value === "string" && value.length > 0;
+};
+
+export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
+  const [current, setCurrent] = useState({ request: props.request, revision: 0 });
+  if (current.request !== props.request) {
+    setCurrent({ request: props.request, revision: current.revision + 1 });
+  }
+  return props.request ? <CommandParamsForm key={current.revision} {...props} request={props.request} /> : null;
+};
+
+const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
+  const { t: translate } = useWorkbenchTranslation();
+  const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
+  const inline = Boolean(props.inlineGroup);
+  const [initial] = useState<Record<string, CommandParamValue>>(() =>
+    buildCommandParamInitialValues(
+      request.record.command.params,
+      request.args,
+      request.context,
+      request.record.command.resourceMutation,
+    ),
+  );
+  const [values, setValues] = useState(initial);
+  const [resolved] = useState(() =>
+    resolveCommandResourceParams(request.record.command.params, request.args, request.context),
+  );
+  const [error, setError] = useState<string | undefined>();
+  const [unresolved, setUnresolved] = useState<UnresolvedSubmissionError>();
+  const [submitting, setSubmitting] = useState(false);
+  const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
+  const visible = visibleCommandParams(request.record.command.params, values, resolved);
+  const entries = listCommandParamEntries(visible);
+  const rename = request.record.command.resourceMutation;
+  const titleParam = rename?.kind === "rename" ? rename.labelParam : undefined;
+
+  const close = () => {
+    if (submitting) return;
+    onClose();
+  };
+
+  const [enteredLabel, setEnteredLabel] = useState<CommandParamValue>();
+  const setValue = (key: string, value: CommandParamValue) => {
+    if (key === titleParam) setEnteredLabel(value);
+    setValues((current) => ({ ...current, [key]: value }));
+  };
+
+  const activeValues = Object.fromEntries(entries.map(({ key }) => [key, values[key]]));
+  const options = useCommandOptions(
+    request.record.command.params ?? {},
+    activeValues,
+    executeOptionCommand,
+    // Loading choices must never stage a change to an existing binding.
+    inline ? () => {} : setValue,
+    resolved,
+  );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const failSubmission = (caught: unknown) => {
+    if (caught instanceof UnresolvedSubmissionError) setUnresolved(caught);
+    else setError(caught instanceof Error ? caught.message : translate("commandFailed"));
+  };
+
+  const validationErrors = () => {
+    const invalid = options.validate(activeValues);
+    for (const { key } of entries) {
+      const fieldError = customFieldErrors[key];
+      if (fieldError) invalid[key] = fieldError;
+    }
+    return invalid;
+  };
+  const prepare = async () => {
+    const params = normalizeCommandParamValues(visible, values);
+    const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
+    const preparedArgs = prepareArgs
+      ? await prepareArgs({
+          commandId: request.record.command.id,
+          args,
+          context: request.context,
+          onArgsChange: (nextArgs) =>
+            setValues((current) =>
+              mergePreparedValues(current, visible, nextArgs, request.context, request.record.command.resourceMutation),
+            ),
+        })
+      : args;
+    return { params, preparedArgs };
+  };
+  const blocked = props.disabled || submitting || unresolved;
+  const run = async () => {
+    if (blocked) return;
+    const invalid = validationErrors();
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length > 0) return;
+    setSubmitting(true);
+    setError(undefined);
+    let accepted = false;
+    try {
+      const { params, preparedArgs } = await prepare();
+      const submission = {
+        commandId: request.record.command.id,
+        args: preparedArgs,
+        context: {
+          ...request.context,
+          onAdmitted: () => {
+            accepted = true;
+            onClose();
+          },
+        },
+        label: request.label,
+      };
+      await onRun(submission);
+      if (submission.commandId === "pstdio.session-browser.command.rename" && enteredLabel === params.title)
+        rememberSubmittedLabel("session", resolved.sessionId, enteredLabel);
+      if (!accepted) onClose();
+    } catch (caught) {
+      // After admission the operation owns both the failure and the submitted draft.
+      if (accepted) return;
+      if (inline) throw caught;
+      failSubmission(caught);
+    } finally {
+      if (!accepted) setSubmitting(false);
+    }
+  };
+
+  const isValid =
+    !props.disabled &&
+    (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
+    !unresolved &&
+    Object.keys(validationErrors()).length === 0 &&
+    entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
+
+  useSettingsChanges(
+    inline
+      ? {
+          inlineGroup: props.inlineGroup,
+          saveLabel: request.submitLabel,
+          dirty: JSON.stringify(values) !== JSON.stringify(initial),
+          saving: submitting,
+          disabled: !isValid,
+          onSave: run,
+          onReset: onClose,
+        }
+      : undefined,
+  );
+  const fieldsDisabled = submitting || Boolean(props.disabled);
+  const FieldContainer = inline ? Stack : Fragment;
+  const fields = (
+    <>
+      {entries.map((entry) => {
+        const state = options.states[entry.key];
+        const dynamic = entry.options && !Array.isArray(entry.options);
+        const fullWidth = inline || entry.key === titleParam;
+        const fieldProps = {
+          inline,
+          fullWidth,
+          changeDelay: fullWidth ? 0 : undefined,
+          entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
+          value: values[entry.key],
+          disabled: fieldsDisabled || Boolean(dynamic && state?.status !== "ready"),
+          onChange: (value: CommandParamValue) => setValue(entry.key, value),
+          onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
+            setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
+          onValidationChange: (error: string | undefined) =>
+            setCustomFieldErrors((current) =>
+              current[entry.key] === error ? current : { ...current, [entry.key]: error },
+            ),
+        };
+        const custom = renderParamField?.({ ...fieldProps, context: request?.context });
+        return (
+          <FieldContainer key={entry.key}>
+            {entry.key === titleParam && entry.type === "text" ? (
+              <Stack px="sm" py="2xs">
+                <Input
+                  aria-label={entry.label ?? translate("name")}
+                  placeholder={entry.label ?? translate("name")}
+                  value={String(values[entry.key] ?? "")}
+                  disabled={fieldProps.disabled}
+                  aria-invalid={Boolean(fieldErrors[entry.key])}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => setValue(entry.key, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.defaultPrevented &&
+                      !event.nativeEvent.isComposing &&
+                      isValid &&
+                      !submitting
+                    ) {
+                      event.preventDefault();
+                      void run();
+                    }
+                  }}
+                />
+              </Stack>
+            ) : (
+              (custom ?? <CommandParamField {...fieldProps} />)
+            )}
+            {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
+            {fieldErrors[entry.key] ? (
+              <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
+                {fieldErrors[entry.key]}
+              </Text>
+            ) : null}
+          </FieldContainer>
+        );
+      })}
+    </>
+  );
+  if (inline) {
+    return (
+      <Stack gap="sm" pb="md">
+        {fields}
+      </Stack>
+    );
+  }
+  return (
+    <CommandFormDialog
+      workbench={props.workbench}
+      request={request}
+      fields={fields}
+      error={error}
+      clearError={() => setError(undefined)}
+      unresolved={unresolved}
+      submitting={submitting}
+      isValid={isValid}
+      close={close}
+      run={run}
+      titleParam={titleParam}
+    />
+  );
+};

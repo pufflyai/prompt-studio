@@ -1,4 +1,4 @@
-import type { CommandOutcome } from "pstdio-api-contracts/extension-kernel";
+import type { CommandOutcome } from "pst-api-contracts/extension-kernel";
 
 export type CommandResponse<TResult = unknown> = {
   outcome: CommandOutcome<TResult>;

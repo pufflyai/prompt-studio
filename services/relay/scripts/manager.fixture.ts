@@ -1,4 +1,4 @@
-import { createManagerAuthentication } from "pstdio-account-manager";
+import { createManagerAuthentication } from "pst-account-manager";
 
 export const fixtureManagerConfig = (databaseUrl: string) => ({
   databaseUrl,

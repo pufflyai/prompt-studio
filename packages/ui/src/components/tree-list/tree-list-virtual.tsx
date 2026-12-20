@@ -1,14 +1,24 @@
 import { Box } from "@chakra-ui/react";
-import { Component, type ComponentProps, type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
+import { defaultRangeExtractor } from "@tanstack/react-virtual";
+import {
+  Component,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { TreeListProps } from "./tree-list";
-import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
 import { isActiveNode, type VirtualRow } from "./tree-list-model";
+import { TreeMovePreview } from "./tree-list-move-preview";
+import { type TreeListPreview, virtualTreePreview } from "./tree-list-preview";
 import { toSectionDragId } from "./tree-list-reorder";
 import { TreeListRow } from "./tree-list-row";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
-import { DropLine, SectionGap, SortableHost } from "./tree-list-sortable-host";
+import { SectionGap, SortableHost } from "./tree-list-sortable-host";
 import { useTreeListKeyboardNavigation } from "./use-tree-list-keyboard-navigation";
 
 const VIRTUAL_ROW_ESTIMATE = 32;
@@ -18,36 +28,24 @@ interface VirtualTreeListProps extends TreeListProps {
   rows: VirtualRow[];
   scrollRef: RefObject<HTMLDivElement | null>;
   sortable?: boolean;
-  indicator?: TreeListDropIndicator | null;
+  preview?: TreeListPreview;
+  draggedId?: string;
 }
 
 const VirtualRowContent = (props: {
   sortable: boolean;
   row: VirtualRow;
-  indicator: TreeListDropIndicator | null;
+  preview: TreeListPreview;
   children: ReactNode;
 }) => {
-  const { sortable, row, indicator, children } = props;
+  const { sortable, row, preview, children } = props;
   if (!sortable || row.kind === "group-header" || row.kind === "section-empty" || row.kind === "continuation")
     return children;
-  if (row.kind === "node" && row.level > 0)
-    return (
-      <Box position="relative" minW="0">
-        {children}
-        {indicator?.lineId === row.node.id ? <DropLine edge={indicator.edge} /> : null}
-      </Box>
-    );
+  if (row.kind === "node" && row.level > 0) return children;
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
   const disabled = row.kind === "node" ? row.node.canReorder === false : row.section.canReorder === false;
   return (
-    <SortableHost
-      id={id}
-      disabled={disabled}
-      indicator={indicator}
-      handle="self"
-      liftedBg="bg.hover"
-      highlighted={row.kind === "section-header" && indicator?.groupId === row.sectionId}
-    >
+    <SortableHost id={id} disabled={disabled} preview={preview} handle="self">
       {() => children}
     </SortableHost>
   );
@@ -55,12 +53,13 @@ const VirtualRowContent = (props: {
 
 interface VirtualContentProps extends ComponentProps<typeof TreeListRow> {
   sortable: boolean;
-  indicator: TreeListDropIndicator | null;
+  preview: TreeListPreview;
 }
 
 interface VirtualTreeListRowProps extends VirtualContentProps {
   index: number;
   start: number;
+  offset: number;
   measure: (element: HTMLDivElement | null) => void;
   resize: (index: number, size: number) => void;
   padding: TreeListProps["nodeGap"];
@@ -84,7 +83,7 @@ const contentChanged = (current: VirtualContentProps, next: VirtualContentProps)
   !shallow(current.row, next.row) ||
   rowStateChanged(current, next) ||
   current.sortable !== next.sortable ||
-  current.indicator !== next.indicator ||
+  current.preview !== next.preview ||
   current.nodeGap !== next.nodeGap ||
   current.rowVariant !== next.rowVariant ||
   current.linkComponent !== next.linkComponent ||
@@ -99,9 +98,9 @@ class VirtualRowBody extends Component<VirtualContentProps> {
   }
 
   render() {
-    const { sortable, indicator, ...content } = this.props;
+    const { sortable, preview, ...content } = this.props;
     return (
-      <VirtualRowContent sortable={sortable} row={content.row} indicator={indicator}>
+      <VirtualRowContent sortable={sortable} row={content.row} preview={preview}>
         <TreeListRow {...content} />
       </VirtualRowContent>
     );
@@ -139,6 +138,7 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
     return (
       current.index !== next.index ||
       current.start !== next.start ||
+      current.offset !== next.offset ||
       current.measure !== next.measure ||
       current.resize !== next.resize ||
       current.padding !== next.padding ||
@@ -149,24 +149,39 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
   }
 
   render() {
-    const { index, start, measure, resize, sortable, indicator, padding, sectionGap, nextSectionId, ...content } =
+    const { index, start, offset, measure, resize, sortable, preview, padding, sectionGap, nextSectionId, ...content } =
       this.props;
     const { row, onNavigate, onSectionContextMenu, onMoveNode } = content;
+    const highlighted = Boolean(preview?.groupId && preview.groupId === row.sectionId);
     return (
       <Box
         ref={this.measure}
         data-index={index}
         data-tree-list-row={row.kind}
+        data-tree-list-drop-group={highlighted ? "" : undefined}
+        data-drop-group={highlighted ? "" : undefined}
+        data-drop-first={(highlighted && row.kind === "section-header") || undefined}
+        data-drop-last={(highlighted && row.sectionId !== nextSectionId) || undefined}
+        css={
+          highlighted && preview
+            ? {
+                "--drop-top": row.kind === "section-header" ? `${preview.groupInsets.top}px` : undefined,
+                "--drop-bottom": row.sectionId !== nextSectionId ? `${preview.groupInsets.bottom}px` : undefined,
+              }
+            : undefined
+        }
+        layerStyle={highlighted ? "dropTarget" : undefined}
         position="absolute"
         top="0"
         left="0"
         w="full"
         pb={padding}
-        style={{ transform: `translateY(${start}px)` }}
+        pointerEvents={offset ? "none" : undefined}
+        style={{ transform: `translateY(${start + offset}px)` }}
       >
         <VirtualRowBody
           sortable={sortable}
-          indicator={indicator}
+          preview={preview}
           {...content}
           onRowFocus={this.focus}
           onNavigate={onNavigate && this.navigate}
@@ -176,7 +191,7 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
           onMoveNode={onMoveNode && this.move}
         />
         {sortable && row.sectionId !== nextSectionId ? (
-          <SectionGap sectionId={row.sectionId} nextSectionId={nextSectionId} gap={sectionGap} indicator={indicator} />
+          <SectionGap sectionId={row.sectionId} nextSectionId={nextSectionId} gap={sectionGap} />
         ) : null}
       </Box>
     );
@@ -186,7 +201,7 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
 export const VirtualTreeList = (props: VirtualTreeListProps) => {
   const selection = useContext(TreeListSelectionContext);
   const {
-    rows,
+    rows: originalRows,
     expandedNodeIds = [],
     activeNodeId,
     rowVariant = "tree",
@@ -199,17 +214,37 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     onMoveNode,
     scrollRef,
     sortable = false,
-    indicator = null,
+    preview = null,
     sectionGap = "0",
   } = props;
 
+  const { rows, offsets } = virtualTreePreview(originalRows, props.draggedId, preview);
+  const nativeDrag = useContext(TreeMovePreview);
+  const draggedId = props.draggedId ?? nativeDrag?.source;
+  const draggedIndex = draggedId
+    ? rows.findIndex((row) => {
+        if (row.kind === "node") return row.node.id === draggedId;
+        return row.kind === "section-header" && toSectionDragId(row.sectionId) === draggedId;
+      })
+    : -1;
   const { virtualizer, virtualItems, totalSize } = useVirtualizer({
     count: rows.length,
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (draggedIndex >= 0 && !indexes.includes(draggedIndex))
+        indexes.splice(draggedIndex < indexes[0] ? 0 : indexes.length, 0, draggedIndex);
+      return indexes;
+    },
     getScrollElement: () => scrollRef.current,
     estimateSize: () => VIRTUAL_ROW_ESTIMATE,
     overscan: VIRTUAL_ROW_OVERSCAN,
     getItemKey: (index) => rows[index]?.key ?? index,
   });
+  // Folding a lifted folder must not clamp the viewport before Escape can restore it.
+  const restingHeight = useRef(0);
+  useLayoutEffect(() => {
+    if (!draggedId) restingHeight.current = totalSize;
+  }, [draggedId, totalSize]);
   const keyboard = useTreeListKeyboardNavigation({
     rows,
     activeNodeId,
@@ -237,7 +272,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
       minW="0"
       maxW="full"
       position="relative"
-      style={{ height: totalSize }}
+      style={{ height: totalSize, minHeight: draggedId ? restingHeight.current : undefined }}
       onKeyDown={keyboard.handleKeyDown}
       onKeyDownCapture={keyboard.handleKeyDownCapture}
     >
@@ -256,9 +291,10 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
             resize={virtualizer.resizeItem}
             index={virtualItem.index}
             start={virtualItem.start}
+            offset={offsets.get(row.key) ?? 0}
             padding={!nextRow || (sortable && endsSection) ? "0" : rowGap}
             sortable={sortable}
-            indicator={indicator}
+            preview={preview}
             sectionGap={sectionGap}
             nextSectionId={nextRow?.sectionId}
             row={row}

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
+import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pst-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";

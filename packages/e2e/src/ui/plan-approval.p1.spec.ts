@@ -114,5 +114,4 @@ test("plan actions take over the composer and restore its draft without sending 
   expect(implemented.params_json?.planning).toBe(false);
   await expect(editor).toHaveText("Keep this unsent draft");
   await expect(page.getByText("draft-context.txt", { exact: true })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("draft-restored.png") });
 });

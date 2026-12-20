@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { InstallExtensionRequest } from "@pstdio/sdk/api";
-import { unpackExtension } from "pstdio-extensions/distribution";
-import { expandHomePath } from "pstdio-paths";
+import { unpackExtension } from "pst-extensions/distribution";
+import { expandHomePath } from "pst-paths";
 import { apiClient } from "../api-client";
 import { uploadExtensionSource } from "./upload-source";
 

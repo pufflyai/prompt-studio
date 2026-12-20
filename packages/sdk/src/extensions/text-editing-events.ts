@@ -1,4 +1,4 @@
-import type { TextEditingEvent, TextWireParticipant, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingEvent, TextWireParticipant, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { decodeTextBytes, textEditingError } from "./text-editing-codec";
 import type { TextEditingSnapshot } from "./text-editing-types";
