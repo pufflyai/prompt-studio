@@ -6,6 +6,7 @@ import {
   type KeychainProvider,
   probeKeychain,
 } from "./keychain-connection-secret-store";
+import { secretFileReason } from "./secret-store-policy";
 
 const migrateFiles = async (file: ConnectionSecretStore, keychain: ConnectionSecretStore) => {
   const verified: string[] = [];
@@ -29,13 +30,7 @@ export const createConnectionSecretStore = async (input: {
 }) => {
   const file = createFileConnectionSecretStore(input.storageRoot);
   if (!(input.experimental ?? isExperimentalSqliteEnabled())) return file;
-  const env = input.env ?? process.env;
-  const unsigned =
-    input.signedRuntime === false ||
-    (!input.provider && input.signedRuntime !== true && env.PSTDIO_SECRET_STORE !== "keychain");
-  let fixedReason: "configured_file" | "unsigned_runtime" | undefined;
-  if (env.PSTDIO_SECRET_STORE === "file") fixedReason = "configured_file";
-  else if (unsigned) fixedReason = "unsigned_runtime";
+  const fixedReason = secretFileReason(input);
   let mode: "file" | "keychain" = "file";
   let reason: "unsigned_runtime" | "configured_file" | "keychain_unavailable" | undefined = fixedReason;
   let active: ConnectionSecretStore = file;

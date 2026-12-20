@@ -5,6 +5,7 @@ import {
   type KeychainProvider,
   probeKeychain,
 } from "../../features/extensions/keychain-connection-secret-store";
+import { secretFileReason } from "../../features/extensions/secret-store-policy";
 import { createNativeIssuerFallback } from "./fallback";
 import { openNativeIssuerInventory } from "./inventory";
 import type { NativeFallbackReason } from "./types";
@@ -28,14 +29,9 @@ export const openNativeIssuerBackend = async (
   const provider = input.provider ?? Bun.secrets;
   const keychain = createKeychainConnectionSecretStore({ provider, metadata, purpose: "native-issuer" });
   const file = createNativeIssuerFallback(input.storageRoot);
-  const env = input.env ?? process.env;
-  const unsigned =
-    input.signedRuntime === false ||
-    (!input.provider && input.signedRuntime !== true && env.PSTDIO_SECRET_STORE !== "keychain");
-  let reason: NativeFallbackReason | undefined;
-  if (env.PSTDIO_SECRET_STORE === "file") reason = "configured_file";
-  else if (unsigned) reason = "unsigned_runtime";
-  else if (!(await probeKeychain(provider, metadata.state.homeId, "native-issuer"))) reason = "keychain_unavailable";
+  let reason: NativeFallbackReason | undefined = secretFileReason(input);
+  if (!reason && !(await probeKeychain(provider, metadata.state.homeId, "native-issuer")))
+    reason = "keychain_unavailable";
   operation.assertActive();
   if (reason) input.onFallback?.(reason);
   return {

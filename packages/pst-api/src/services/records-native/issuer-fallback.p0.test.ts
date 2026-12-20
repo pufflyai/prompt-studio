@@ -45,3 +45,34 @@ test("fallback retirement removes interrupted secret files only after durable re
     await fixture.close();
   }
 });
+
+test("an unsigned home never reads or retires previously protected issuers through the platform", async () => {
+  const fixture = await issuerFixture();
+  try {
+    const released = fixture.open();
+    const lease = await released.prepareAbsent(issuerScope);
+    const ref = lease.ref;
+    await fixture.publish(ref);
+    await released.markPublished(lease);
+    lease.release();
+    await released.close();
+    const previous = [...fixture.entries];
+    const unsigned = fixture.open({ signedRuntime: false });
+    expect((await unsigned.status()).reason).toBe("unsigned_runtime");
+    await expect(unsigned.prepareExisting(issuerScope, ref)).rejects.toMatchObject({ reason: "inaccessible" });
+    fixture.store.plan("commit", () => ({
+      batch: { stagedRemove: [{ owner: "native-issuer-ref", operation: ref.scopeId }] },
+      value: undefined,
+    }));
+    await fixture.store.durable();
+    const unreferenced = async () => ({ complete: true, refs: new Set<string>() });
+    expect((await unsigned.reconcile(unreferenced)).removed).toBe(0);
+    expect([...fixture.entries]).toEqual(previous);
+    await unsigned.close();
+    const restored = fixture.open();
+    expect((await restored.reconcile(unreferenced)).removed).toBe(1);
+    expect(fixture.entries.size).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+});

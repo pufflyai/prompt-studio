@@ -72,6 +72,7 @@ for (const { target, pkg, bin } of buildTargets) {
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
+    "--define", `PSTDIO_BUILD_DESKTOP_RELEASE=${process.env.PSTDIO_BUILD_DESKTOP_RELEASE === "1"}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,

@@ -54,7 +54,7 @@ test("a missing existing key stays unavailable without replacement or fallback i
     lease.release();
     await first.close();
     for (const key of fixture.entries.keys()) if (key.includes(ref.secretRef)) fixture.entries.delete(key);
-    const reopened = fixture.open({ env: { PSTDIO_SECRET_STORE: "file" } });
+    const reopened = fixture.open();
     await reopened.status();
     const before = fixture.writes.length;
     await expect(reopened.prepareExisting(issuerScope, ref)).rejects.toMatchObject({ reason: "missing" });

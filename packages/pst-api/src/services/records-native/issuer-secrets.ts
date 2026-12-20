@@ -113,6 +113,8 @@ export class NativeIssuerSecrets {
       const allocation = backend.inventory.entries.get(ref.secretRef);
       if (!allocation || JSON.stringify(allocation.ref) !== JSON.stringify(ref))
         throw new NativeIssuerUnavailable("missing");
+      if (allocation.mode === "keychain" && backend.mode !== "keychain")
+        throw new NativeIssuerUnavailable("inaccessible");
       let encoded: string | null;
       try {
         encoded = await backend.backend(allocation.mode).get(ref.secretRef);
@@ -164,7 +166,11 @@ export class NativeIssuerSecrets {
       for (const [ref, entry] of backend.inventory.entries) {
         signal.throwIfAborted();
         if (entry.ref.homeId !== backend.homeId || references.refs.has(ref) || activeRoots().has(ref)) continue;
-        if (entry.mode === "keychain" || backend.metadata.state.refs[ref]) await backend.keychain.delete(ref);
+        if (entry.mode === "keychain" || backend.metadata.state.refs[ref]) {
+          // Keep the journal until the protected backend can retire the entire generation.
+          if (backend.mode !== "keychain") continue;
+          await backend.keychain.delete(ref);
+        }
         signal.throwIfAborted();
         await backend.file.delete(ref);
         backend.inventory.entries.delete(ref);

@@ -45,8 +45,12 @@ The default desktop implementation uses the temporary file store documented in [
 The gated [SQLite design](../../adrs/0183-local-data-on-sqlite.md) adds an OS keychain provider using
 [Bun.secrets](https://bun.sh/docs/runtime/secrets). It probes write/read/delete before selection and
 uses mode-0600 files when the keychain is unavailable or the runtime is unsigned. The connections
-view reports file mode. An injected signed-runtime identity or explicit `PSTDIO_SECRET_STORE=keychain`
-selects the keychain attempt; `PSTDIO_SECRET_STORE=file` forces files. Credentials use service `pstdio`
+view reports file mode. Desktop release builds opt in to the probe at compile time. Packaging requires
+signing credentials on macOS and Windows and verifies the macOS runtime identity. Linux releases
+probe Secret Service. Plain Bun and development builds use files by default, including children
+that inherited desktop environment variables. An explicit `PSTDIO_SECRET_STORE=keychain` requests a
+probe and `PSTDIO_SECRET_STORE=file` forces files. Native issuer cleanup waits for protected storage
+to return before retiring keychain entries. Credentials use service `pstdio`
 and a persistent, home-scoped account prefix. Verified chunks fit Windows's 2,560-byte limit, and
 files are removed only after complete keychain readback. A mode-0600 inventory contains entry names,
 never secret bytes, because Bun cannot enumerate keychain entries. Cleanup touches only that home.
