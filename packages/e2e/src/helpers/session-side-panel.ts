@@ -13,7 +13,7 @@ export const switchSession = async (page: Page, title: string) => {
   await expect(
     picker
       .getByRole("option")
-      .filter({ hasText: ` · ${title}` })
+      .filter({ hasText: title })
       .first(),
   ).toBeVisible();
   await search.press("Enter");

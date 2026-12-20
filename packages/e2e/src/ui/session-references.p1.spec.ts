@@ -36,7 +36,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await editor.press("ControlOrMeta+a");
   await editor.press("Backspace");
   await editor.pressSequentially("Compare #Se");
-  const suggestion = page.getByRole("option", { name: /^(?:[a-z]+-[a-z]+ · )?Session A$/ });
+  const suggestion = page.getByRole("option", { name: "Session A", exact: true });
   await expect(suggestion).toBeVisible();
   const menu = page.locator("[data-reference-menu]");
   await expect(menu).toBeVisible();
@@ -54,17 +54,15 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await expect(suggestion).toBeEnabled();
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
   expect(await clearOfEditor()).toBe(true);
-  const label = (await suggestion.getAttribute("aria-label"))!;
-  const alias = label.includes(" · ") ? label.split(" · ")[0]! : "Session-A";
   await suggestion.click();
   await expect(editor).toBeFocused();
-  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText("#Session-A");
   await expect(editor.locator("[data-resource-reference] svg")).toBeVisible();
   await editor.press("ControlOrMeta+a");
   await editor.press("Backspace");
   await expect(editor).toHaveText("");
   await editor.press("ControlOrMeta+z");
-  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText("#Session-A");
   // The chosen identity survives a reload, even if a different owner later
   // offers the same shorthand.
   await expect
@@ -76,13 +74,13 @@ test("choosing a # reference keeps chat focus and links only after send", async 
               key.startsWith("pstdio-workbench:chat-draft:") &&
               JSON.parse(value).references?.[`${name}:0`]?.includes(`/session/${id}?`),
           ),
-        { name: alias.toLowerCase(), id: sessions[0]!.id },
+        { name: "session-a", id: sessions[0]!.id },
       ),
     )
     .toBe(true);
   expect(additions).toEqual([]);
   await page.reload();
-  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText("#Session-A");
   await editor.click();
   await editor.press("ControlOrMeta+End");
   await editor.pressSequentially(` <something> [something] and #${ticket.shorthand}`);
@@ -91,7 +89,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   expect(await clearOfEditor()).toBe(true);
   await editor.press("Enter");
   await expect(menu).toBeHidden();
-  await expect(editor.locator("[data-resource-reference]")).toHaveText([`#${alias}`, `#${ticket.shorthand}`]);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText(["#Session-A", `#${ticket.shorthand}`]);
   // Opening a picked ticket must leave the unsent draft and its links untouched.
   await editor.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).click();
   await expect(header.getByRole("tab", { name: /Restore keyboard focus/ })).toHaveAttribute("aria-selected", "true");
@@ -105,7 +103,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   ).toBeVisible();
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();
-  await expect(side.getByRole("button", { name: `#${alias}`, exact: true }).first()).toBeVisible();
+  await expect(side.getByRole("button", { name: "#Session-A", exact: true }).first()).toBeVisible();
 });
 
 test("the project compose page links a picked session to the new conversation", async ({ page, request }) => {
@@ -128,10 +126,10 @@ test("the project compose page links a picked session to the new conversation", 
   await editor.pressSequentially("Compare #Previous");
   const option = page
     .locator("[data-reference-menu]")
-    .getByRole("option", { name: /^(?:[a-z]+-[a-z]+ · )?Previous discussion$/ });
+    .getByRole("option", { name: "Previous discussion", exact: true });
   await expect(option).toBeVisible();
   await editor.press("Enter");
-  await expect(editor).toHaveText(/Compare #(?:Previous-discussion|[a-z]+-[a-z]+)/);
+  await expect(editor).toHaveText(/Compare #Previous-discussion/);
   const added = page.waitForRequest((req) => req.url().endsWith("/resource-anchors/add"));
   await editor.press("Enter");
   const { resource, anchors } = (await added).postDataJSON();
