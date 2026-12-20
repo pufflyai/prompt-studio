@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pst-api-contracts/extension-host";
@@ -173,8 +173,12 @@ test("keeps an explicit upgrade when old discovery is already registering a lega
 });
 
 test("notifies watchers when an enabled extension is reinstalled with identical bytes", async () => {
-  const source = await mkdtemp(join(tmpdir(), "extension-reinstall-"));
+  const root = await mkdtemp(join(tmpdir(), "extension-reinstall-"));
+  const source = join(root, "source");
+  const home = process.env.PSTDIO_HOME;
   try {
+    process.env.PSTDIO_HOME = join(root, "home");
+    await mkdir(source);
     makeExtension(source, { namespace: "watcher-reinstall" });
     const project = await projectService.create({ name: "Extension Project" });
     const changedSourcePaths: Array<string | undefined> = [];
@@ -203,7 +207,9 @@ test("notifies watchers when an enabled extension is reinstalled with identical 
     expect(second.installedSource.updated_at).toBe(first.installedSource.updated_at);
     expect(changedSourcePaths).toEqual([first.installedSource.source_path]);
   } finally {
-    await rm(source, { recursive: true, force: true });
+    if (home === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = home;
+    await rm(root, { recursive: true, force: true });
   }
 });
 
