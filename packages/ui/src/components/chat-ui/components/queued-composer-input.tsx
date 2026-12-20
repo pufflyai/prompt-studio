@@ -4,26 +4,14 @@ import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputEditor } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
 
-const queueHint = (canSteer: boolean) => {
-  if (!canSteer) {
-    return {
-      placeholder: (
-        <>
-          <PaletteShortcut binding="Enter" /> to queue
-        </>
-      ),
-      description: "Enter to queue",
-    };
-  }
-  return {
-    placeholder: (
-      <>
-        <PaletteShortcut binding="Enter" /> to steer, <PaletteShortcut binding="Mod+Enter" /> to queue
-      </>
-    ),
-    description: `Enter to steer, ${resolveShortcutDisplayPart("Mod").label}+Enter to queue`,
-  };
-};
+const queueHint = (canSteer: boolean) => ({
+  placeholder: (
+    <>
+      <PaletteShortcut binding={canSteer ? "Mod+Enter" : "Enter"} /> to queue
+    </>
+  ),
+  description: canSteer ? `${resolveShortcutDisplayPart("Mod").label}+Enter to queue` : "Enter to queue",
+});
 
 interface QueuedComposerInputProps extends ChatPanelComposerProps {
   editing: boolean;

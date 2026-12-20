@@ -62,8 +62,8 @@ test("without live input, Enter queues the message", () => {
   expect(renderQueue(true)).not.toContain(" to queue");
 });
 
-test("the accessible shortcut hint distinguishes live steering from queueing", () => {
+test("the composer names only the queue shortcut when live steering is available", () => {
   const html = renderQueue(false, "", false, () => {});
   const textbox = html.match(/<div[^>]*role="textbox"[^>]*>/)?.[0];
-  expect(textbox).toMatch(/aria-description="Enter to steer, (Command|Ctrl)\+Enter to queue"/);
+  expect(textbox).toMatch(/aria-description="(Command|Ctrl)\+Enter to queue"/);
 });
