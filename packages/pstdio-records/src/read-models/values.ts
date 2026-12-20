@@ -79,7 +79,8 @@ export const modelFieldValue = (
     const instant = typeof current === "string" ? Date.parse(current) : Number.NaN;
     current = Number.isFinite(instant) ? instant : undefined;
   } else if (recipe?.kind === "stringList") current = modelStringList(current, recipe);
-  else if (recipe?.kind === "selections") current = modelSelections(current, modelPath(value, recipe.selectionPath));
+  else if (recipe?.kind === "selections")
+    current = modelSelections(current, modelPath(value, recipe.selectionPath), recipe.mode);
   else if (recipe?.kind === "expression") {
     current = evaluateStorageExpression(recipe.expression, resolve, { value: current });
   } else if (recipe?.kind === "enum") current = enumValue(recipe, resolve, parameters);

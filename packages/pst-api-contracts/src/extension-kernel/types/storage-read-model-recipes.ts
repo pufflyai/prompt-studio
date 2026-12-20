@@ -67,7 +67,8 @@ export interface RecordModelField {
     | { kind: "timestamp" }
     | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
     | { kind: "stringList"; trim?: boolean; exclude?: readonly string[] }
-    | { kind: "selections"; selectionPath: readonly string[] }
+    /** Members are JSON strings [property] and [property, option] for indexed lookups. */
+    | { kind: "selections"; selectionPath: readonly string[]; mode?: "members" }
     | { kind: "expression"; expression: RecordModelExpression }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "first-known" | "known-array" | "rank" | "group" }
