@@ -4,7 +4,9 @@ import { ticketOrderPage } from "./ticket-order-model";
 const save = async (storage: ExtensionStorageApi, observed: string, edits: RecordEdit[]) => {
   if (!edits.length) return;
   const { records } = storage;
-  const result = await records.commit({ operationId: records.ids.create(), conditional: true, observed, edits });
+  // Different offline lists can include the same ticket. Keep the winning
+  // position on that ticket without discarding positions for unrelated cards.
+  const result = await records.commit({ operationId: records.ids.create(), observed, edits });
   if (result.state === "refused") throw new Error("Planner ticket order changed during migration. Retry the upgrade.");
 };
 
@@ -31,7 +33,7 @@ export const migrateTicketOrder = async (storage: ExtensionStorageApi, migration
 
 export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi) => {
   let page = await ticketOrderPage(storage, "unpositioned");
-  if (!page.rows.length) return;
+  if (!page.rows.length || !(await storage.records.canMigrate())) return;
   let last = (await ticketOrderPage(storage, "last", 0, 1)).rows[0]?.fields.position;
   while (page.rows.length) {
     const edits: RecordEdit[] = [];

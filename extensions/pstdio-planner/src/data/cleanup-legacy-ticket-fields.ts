@@ -14,7 +14,7 @@ export const cleanupLegacyTicketFields = async (storage: ExtensionStorageApi) =>
       const path = imported ? "/value" : "";
       return { id, kind: imported ? "tickets" : "ticket", unset: [`${path}/sortOrder`, `${path}/parallelizable`] };
     });
-    const result = await records.commit({ operationId: records.ids.create(), conditional: true, observed, edits });
+    const result = await records.commit({ operationId: records.ids.create(), observed, edits });
     if (result.state === "refused") throw new Error("Ticket changed during legacy field cleanup");
     if (rows.length < 100) return;
   }

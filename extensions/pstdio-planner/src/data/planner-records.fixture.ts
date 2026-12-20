@@ -8,20 +8,23 @@ import { laneModel } from "./ticket-lane-model";
 import { navigationModel, ticketColumnModel, ticketOrderModel } from "./ticket-order-model";
 import { suggestionModel } from "./ticket-suggestions";
 
+export const plannerSchema = {
+  readModels: [
+    suggestionModel,
+    attemptModel,
+    milestoneProgressModel,
+    laneModel,
+    boardModel,
+    ticketOrderModel,
+    ticketColumnModel,
+    navigationModel,
+    reviewModel,
+  ],
+  kinds: plannerKinds,
+};
 export const plannerRecords = (options: Omit<Parameters<typeof createMemoryRecords>[0], "kinds"> = {}) => {
   return createMemoryRecords({
-    readModels: [
-      suggestionModel,
-      attemptModel,
-      milestoneProgressModel,
-      laneModel,
-      boardModel,
-      ticketOrderModel,
-      ticketColumnModel,
-      navigationModel,
-      reviewModel,
-    ],
+    ...plannerSchema,
     ...options,
-    kinds: plannerKinds,
   });
 };

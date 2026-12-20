@@ -304,3 +304,16 @@ test("a replacement under an already summarized attempt ID gets its own activity
   expect(bodies).toContain("New no submitted revision");
   expect(await attempts.get("same")).toBeUndefined();
 });
+
+test("a private override leaves attempt history and obsolete settings to the published source", async () => {
+  const storage = plannerStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  const ticket = await createTicketCommand.run(ctx, { title: "Attempts" });
+  const attempts = legacyAttempts(storage);
+  await attempts.put("ws", { ticketId: ticket.id, workspaceShorthand: "WS-1", revisions: [] });
+  await legacySettings(storage).put("auto-build", { enabled: true });
+  storage.records.canMigrate = async () => false;
+  await migrateAttempts(ctx);
+  expect(await attempts.get("ws")).toBeDefined();
+  expect(await legacySettings(storage).get("auto-build")).toEqual({ enabled: true });
+});

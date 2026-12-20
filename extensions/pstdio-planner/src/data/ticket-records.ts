@@ -1,6 +1,7 @@
 import type { ExtensionStorageApi, JsonObject, RecordEdit, RecordView } from "@pstdio/sdk/extensions";
 import { migratePlannerStorage } from "./migrate-storage";
 import { storedTicketAtAddress, TICKETS_COLLECTION, ticketAddresses } from "./ticket-record-address";
+import { selectionEdit } from "./ticket-selection-edit";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
 import type { StoredTicket } from "./types";
 
@@ -56,11 +57,12 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     // A missing address has no row token. Observe before checking for competing creates.
     const at = record?.at ?? (await records.query({ kind: "ticket", where: { id }, limit: 1 })).at;
     if (!record && ((await read(id)) || (await deletions(storage, id)).some(Boolean))) return false;
+    const selection = previous && selectionEdit(previous.record, previous.stored, value);
     const result = await records.commit({
       operationId: records.ids.create(),
-      conditional: true,
+      conditional: !selection,
       observed: at,
-      edits: [{ kind: record?.kind ?? "ticket", id: record?.id ?? id, replace }],
+      edits: [selection ?? { kind: record?.kind ?? "ticket", id: record?.id ?? id, replace }],
     });
     return result.state !== "refused";
   };

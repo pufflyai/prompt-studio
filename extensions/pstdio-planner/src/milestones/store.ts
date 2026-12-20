@@ -1,5 +1,6 @@
 import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionContextBase, ExtensionStorageApi, RecordEdit } from "@pstdio/sdk/extensions";
+import { migratePlannerStorage } from "../data/migrate-storage";
 import { plannerSchemaChanged } from "../events";
 import type { Deadline, StoredPlan } from "./contracts";
 import { milestonesChanged } from "./contracts";
@@ -34,10 +35,14 @@ const save = async ({ records }: ExtensionStorageApi, edits: RecordEdit[], obser
 export const milestonePlacements = (storage: ExtensionStorageApi) => {
   const { records } = storage;
   return {
-    get: async (ticketId: string) =>
-      (await records.get(projectCollectionItemId(records.projectId, placementKind, ticketId)))?.value.value as
-        | MilestonePlacement
-        | undefined,
+    get: async (ticketId: string) => {
+      const row = await records.get(projectCollectionItemId(records.projectId, placementKind, ticketId));
+      if (row || !deferredPlans.has(storage)) return row?.value.value as MilestonePlacement | undefined;
+      const plan = await readPlan(storage);
+      const item = plan?.order.find((entry) => entry.ticketId === ticketId);
+      if (!item) return;
+      return { ticketId, deadlineId: plan?.deadlines.some((d) => d.id === item.deadlineId) ? item.deadlineId : null };
+    },
     put: async (ticketId: string, item: MilestonePlacement) => {
       if (ticketId !== item.ticketId) throw new Error("Milestone ticket identity changed");
       await save(storage, [placementEdit(records.projectId, item)]);
@@ -63,6 +68,10 @@ export function findDeadlineId(metadata: MilestoneMetadata, key: string) {
 export const deadlineOrNone = (metadata: MilestoneMetadata, key: string) =>
   key === "none" ? null : findDeadlineId(metadata, key);
 
+const deferredPlans = new WeakSet<ExtensionStorageApi>();
+const readPlan = async ({ records }: ExtensionStorageApi) =>
+  (await records.get(projectRecordId(records.projectId, "timeline.plan")))?.value as unknown as StoredPlan | undefined;
+
 // Keep the plan until the final save. A restart can skip every assignment already made.
 const importPlan = async (storage: ExtensionStorageApi) => {
   const { records } = storage;
@@ -70,6 +79,10 @@ const importPlan = async (storage: ExtensionStorageApi) => {
   const id = projectRecordId(projectId, "timeline.plan");
   const plan = await records.get(id);
   if (!plan) return;
+  if (!(await records.canMigrate())) {
+    deferredPlans.add(storage);
+    return;
+  }
   const legacy = plan.value as unknown as StoredPlan;
   const known = new Set(legacy.deadlines.map(({ id }) => id));
   const seen = new Set<string>();
@@ -110,7 +123,13 @@ const migrateMilestoneMetadata = (storage: ExtensionStorageApi) => {
 
 /** The old plan record is migration input only. */
 export const readMilestones = async (storage: ExtensionStorageApi) => {
+  await migratePlannerStorage({ storage });
   await migrateMilestoneMetadata(storage);
+  if (deferredPlans.has(storage)) {
+    const plan = await readPlan(storage);
+    if (plan && !(await storage.records.get(projectRecordId(storage.records.projectId, metadataKey))))
+      return { deadlines: plan.deadlines };
+  }
   return storedMilestones(storage);
 };
 

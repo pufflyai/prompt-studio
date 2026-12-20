@@ -85,3 +85,21 @@ test("an interrupted import keeps edits to migrated placements and existing meta
   expect((await milestonePlacements(storage).get("0"))?.deadlineId).toBeNull();
   expect((await milestonePlacements(storage).get("100"))?.deadlineId).toBe("r");
 });
+
+test("an override reads an old plan without taking the upgrade from the published extension", async () => {
+  const storage = plannerStorage();
+  const deadlines = [{ id: "release", date: "2030-01-01" }];
+  await seedPlan(storage, { deadlines, order: [{ ticketId: "old", deadlineId: "release" }] });
+  const overridden = {
+    ...storage,
+    records: { ...storage.records, canMigrate: async () => false, migrate: async () => {} },
+  };
+  const id = projectRecordId(storage.records.projectId, "timeline.plan");
+  expect((await readMilestones(overridden)).deadlines).toEqual(deadlines);
+  expect(await milestonePlacements(overridden).get("old")).toMatchObject({ deadlineId: "release" });
+  expect(await storage.records.get(id)).toBeDefined();
+  expect(await storage.records.count({ kind: "timeline.placements" })).toBe(0);
+  expect((await readMilestones(storage)).deadlines).toEqual(deadlines);
+  expect(await storage.records.get(id)).toBeUndefined();
+  expect(await milestonePlacements(overridden).get("old")).toMatchObject({ deadlineId: "release" });
+});

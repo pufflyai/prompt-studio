@@ -1,10 +1,16 @@
 import { afterEach } from "bun:test";
-import { plannerRecords } from "./planner-records.fixture";
+import { createMemoryRecordDevices } from "@pstdio/sdk/testing/bun";
+import { plannerRecords, plannerSchema } from "./planner-records.fixture";
 import { seedTicketIdentity } from "./ticket-context.fixture";
 import { ticketValue } from "./ticket-records";
 import type { Ticket } from "./types";
 
-const fixtures = new Set<ReturnType<typeof plannerRecords>>();
+const fixtures = new Set<{ close(): Promise<void> }>();
+export const plannerDevices = () => {
+  const pair = createMemoryRecordDevices(plannerSchema);
+  fixtures.add(pair);
+  return pair;
+};
 export const plannerStorage = (options: Parameters<typeof plannerRecords>[0] = {}) => {
   const fixture = plannerRecords(options);
   fixtures.add(fixture);

@@ -155,6 +155,7 @@ const removeObsolete = async (records: Records) => {
 
 export const migrateAttempts = (ctx: MigrationContext) =>
   withQueuedWriteGuard(ctx, "migrate-attempts", async () => {
+    if (!(await ctx.storage.records.canMigrate())) return;
     await migrateLegacyAttempts(ctx);
     await removeObsolete(ctx.storage.records);
   });
