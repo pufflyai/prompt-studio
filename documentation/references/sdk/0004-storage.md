@@ -2,6 +2,35 @@
 
 Save related records together and read the sync state of each save.
 
+## SQLite pilot for extension API 0.7 (unreleased)
+
+The pilot uses [Records](../../../packages/pst-api-contracts/src/extension-kernel/types/storage-items.ts).
+Declare `storage.kinds`, then use `ctx.storage.records.get(id)`, `query({ kind, limit })`
+and `commit({ operationId, edits })`. Each edit supplies its own `kind` and `id`.
+For a conditional edit, pass the read's `at` as `observed` with `conditional: true`.
+Check for a refused outcome before publishing a change.
+
+The offline upgrade preserves complete project addresses. Import these helpers
+from `@pstdio/sdk/data` when looking up existing records by key.
+
+| Previous address | ID for the Records API |
+| --- | --- |
+| Project key or `records.id(key)` | `projectRecordId(ctx.projectId, key)` |
+| Collection item | `projectCollectionItemId(ctx.projectId, collection, itemId)` |
+| Item moved to a project key | `projectRecordId(ctx.projectId, keyPrefix + itemId)` |
+
+An unmoved collection keeps the item under `record.value.value` alongside its
+`sortOrder`. A project key with an object payload exposes it as `record.value`.
+For a scalar or array, read `record.value.value`.
+
+The SQLite pilot stores verified collaborative text and attachment bytes in files.
+SQLite keeps references and structured metadata. The 256 KiB per record and
+4 MiB per commit budgets apply to structured data. A string without matching
+collaborative text state counts toward those budgets. See the [pilot setup](../../../packages/pst-db/README.md)
+and [Records tests](../extensions/0005-webview-and-storage-api.md#records-tests-07-unreleased).
+
+The remaining sections describe the earlier API through 0.6.
+
 ## Availability
 
 `ctx.storage.records`, `ctx.storage.assets`, `ctx.storage.migrate`, and `ctx.storage.readLegacy` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them. In 0.43.1, `get`, `set`, `delete`, and `collection` are the supported storage methods and are not deprecated.

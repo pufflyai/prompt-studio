@@ -7,4 +7,5 @@ export {
   stripFrontmatter,
   unquoteYamlScalar,
 } from "./frontmatter";
+export { projectCollectionItemId, projectRecordId } from "./project-record-ids";
 export { resolveByIdOrName, sameName } from "./resolve";

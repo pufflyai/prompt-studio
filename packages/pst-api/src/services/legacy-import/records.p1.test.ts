@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { projectCollectionItemId } from "@pstdio/sdk/data";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { createDb } from "pst-db";
 import { createSyncSpace } from "pst-sync/encryption";
@@ -19,7 +20,7 @@ const project = {
 };
 const id = JSON.stringify(["project", "p", "collection", "note", "abc"]);
 const owner = "example.notes";
-const address = `${owner}:${id}`;
+const address = `${owner}:${projectCollectionItemId("p", "note", "abc")}`;
 const fixture = async (home: string, joined: boolean, wrongSeed = false) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {

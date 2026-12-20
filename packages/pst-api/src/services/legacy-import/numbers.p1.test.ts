@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { projectRecordId } from "@pstdio/sdk/data";
 import { createDb, createExtensionResourceSequencesDBService, createExtensionStorageDBService } from "pst-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createSyncSpace } from "pst-sync/encryption";
@@ -74,6 +75,7 @@ test("the released allocator, scoped ticket keys, aliases and prefix floor survi
       expect(await api.identity({ ...owner, id })).toEqual(identity);
       for (const shorthand of ["N-1", "N-11"])
         expect(await api.findByShorthand({ ...owner, shorthand })).toEqual([identity!]);
+      expect(projectRecordId(owner.projectId, `ticket:${id}`)).toBe(key);
       expect(await api.resourceItem({ ...owner, id })).toEqual({ ownerId: owner.extensionId, kind: "task", id: key });
       expect(await api.identity({ ...owner, id: retired.id })).toBeNull();
       await expect(
