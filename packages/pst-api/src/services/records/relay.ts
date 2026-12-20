@@ -1,10 +1,15 @@
-import { LocalOrderer } from "pstdio-records";
+import { LocalOrderer, type Meta } from "pstdio-records";
 import { createRecordsAssetReferences, RelayTransport } from "pstdio-records-sync";
 import { createRecordsAssetTransport } from "../record-storage/asset-relay";
 import { createRawRecordAssetStore } from "../record-storage/raw-assets";
 import type { SpaceAssetsInput } from "./assets";
 import type { SpaceHandle } from "./service";
+import { awaitsRelay } from "./space-file";
 import type { RecordsConnectInput, RecordsOwner, RecordsSpaceConnection } from "./types";
+
+// A returning device already has a shared history even while waiting for
+// the first v2 state. Local settlement would replace the base needed at adoption.
+export const disconnectedOrderer = (meta: Meta) => (awaitsRelay(meta) ? null : new LocalOrderer());
 
 /** A binding is retired before a replacement can use this file or finish one of its receipts. */
 export const connectRecordsSpace = async (input: {
@@ -72,7 +77,7 @@ export const connectRecordsSpace = async (input: {
       handle.disposers.delete(disconnect);
       if (handle.connection === connection) {
         handle.connection = undefined;
-        handle.replica.orderer = handle.replica.meta().joined ? null : new LocalOrderer();
+        handle.replica.orderer = disconnectedOrderer(handle.replica.meta());
       }
       const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
       if (errors.length) throw new AggregateError(errors, "Records relay cleanup failed");

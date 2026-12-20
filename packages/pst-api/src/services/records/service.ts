@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createStorageMigration } from "pstdio-api-contracts";
 import type { Records } from "pstdio-api-contracts/extension-kernel";
 import type { Change, Store } from "pstdio-records";
-import { LocalOrderer, NativeEvidenceFiles, openStore, Replica } from "pstdio-records";
+import { NativeEvidenceFiles, openStore, Replica } from "pstdio-records";
 import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
@@ -28,7 +28,7 @@ import { createManagerReadModels } from "./model-manager-input";
 import { createManagerNativeEngines } from "./native-manager";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers } from "./project-observers";
-import { connectRecordsSpace } from "./relay";
+import { connectRecordsSpace, disconnectedOrderer } from "./relay";
 import { privateFile, segment, spaceFile } from "./space-file";
 import { createRecordSpaceRetirement } from "./space-retirement";
 import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpaceConnection } from "./types";
@@ -100,7 +100,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
           orderedPolicy: resourceNumberPolicy,
           nativeEvidence: nativeFiles,
         });
-        if (!store.meta().joined) replica.orderer = new LocalOrderer();
+        replica.orderer = disconnectedOrderer(store.meta());
         const handle: SpaceHandle = {
           store,
           replica,

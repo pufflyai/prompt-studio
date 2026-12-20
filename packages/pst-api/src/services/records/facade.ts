@@ -28,6 +28,7 @@ import {
 } from "./identity";
 import { assertQueryShape } from "./query-shape";
 import type { SpaceHandle } from "./service";
+import { awaitsRelay } from "./space-file";
 import type { RecordsOwner } from "./types";
 import { createRecordWatcher } from "./watch";
 
@@ -77,7 +78,8 @@ export const createOwnerRecords = (input: {
     const stored = space.store.outcome(id);
     if (!stored || stored.status === "unconfirmed") return undefined;
     if (stored.status === "authored") {
-      const state = !space.replica.online && space.store.meta().joined ? "offline" : "waiting-to-sync";
+      const meta = space.store.meta();
+      const state = !space.replica.online && awaitsRelay(meta) ? "offline" : "waiting-to-sync";
       return { operationId: operation, state } satisfies RecordOutcome;
     }
     const outcome = stored.detail as SaveOutcome;

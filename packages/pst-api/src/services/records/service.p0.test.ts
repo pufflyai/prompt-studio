@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
 import { openStore } from "pstdio-records";
+import { createSyncSpace } from "pstdio-sync/encryption";
 import { createAppRecordsServices } from "./service";
 
 const roots: string[] = [];
@@ -311,4 +312,62 @@ test("repairing a missing offline edit allows the same manager to reopen the pro
   renameSync(backup, documents);
   await retry.projectCreated("p");
   expect((await retry.forOwner(owner).get("draft"))?.value.body).toBe("unsynced");
+});
+
+test("converted projects keep edits pending before a relay connects and after a failed connection", async () => {
+  const { records, create, home } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  await records.registerKinds({ ...owner, kinds });
+  await records.close();
+  const path = join(home, "records", "p", "project.db");
+  const source = openStore({ path, schema: {} });
+  const legacy = {
+    state: "converted",
+    projectId: "p",
+    spaceOwner: null,
+    origin: "https://relay.example.invalid",
+    owners: [],
+  };
+  source.commit({ meta: { legacy } });
+  await source.durable();
+  source.close();
+  const next = create();
+  const notes = next.forOwner(owner);
+  const write = (id: string) =>
+    notes.commit({ operationId: id, edits: [{ id, kind: "note", replace: { title: id } }] });
+  expect(await write("before")).toMatchObject({ state: "offline" });
+  const syncSpace = await createSyncSpace({
+    projectId: "p",
+    spaceOwner: null,
+    keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+  });
+  const stop = new AbortController();
+  await expect(
+    next.connectSpace({
+      projectId: "p",
+      syncSpace,
+      origin: legacy.origin,
+      signal: stop.signal,
+      access: async () => {
+        stop.abort(new Error("offline"));
+        throw stop.signal.reason;
+      },
+    }),
+  ).rejects.toThrow();
+  expect(await write("after")).toMatchObject({ state: "offline" });
+  await next.close();
+  const reopened = create();
+  expect(await reopened.forOwner(owner).outcome("before")).toMatchObject({ state: "offline" });
+  expect((await reopened.forOwner(owner).get("after"))?.value.title).toBe("after");
+  await reopened.close();
+  const verified = openStore({ path, schema: {} });
+  try {
+    expect(verified.meta()).toMatchObject({ joined: false, legacy, appliedSeq: 0 });
+    expect(verified.pending().map(({ save, batch }) => [save.base, batch])).toEqual([
+      [0, null],
+      [0, null],
+    ]);
+  } finally {
+    verified.close();
+  }
 });

@@ -1,3 +1,4 @@
+import type { Meta } from "pstdio-records";
 import { requestHash } from "./identity";
 import type { RecordsSpace } from "./types";
 
@@ -16,3 +17,5 @@ export const spaceFile = (space?: RecordsSpace) => {
   if (space?.type === "local-unclaimed") return "local-unclaimed.db";
   return "project.db";
 };
+
+export const awaitsRelay = (meta: Meta) => meta.joined || meta.legacy?.state === "converted";
