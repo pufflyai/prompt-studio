@@ -343,7 +343,7 @@ The repository-owned `pst-scripts/testing` entry groups source-only test policy,
 PS-1476 adds three private packages: `pstdio-records` owns the local records
 engine, `pstdio-records-sync` owns its production relay transport, and
 `pstdio-legacy-import` isolates the temporary PGlite upgrade dependency. Phase 0
-has no runtime wiring. See [ADR 0183](../../adrs/0183-local-data-on-sqlite.md) and
+has no runtime wiring. See [ADR 0185](../../adrs/0185-local-data-on-sqlite.md) and
 [ADR 0184](../../adrs/0184-records-on-items-per-space.md). The normal package-check
 CI job discovers their build and lint scripts; test discovery will select their
 priority-labelled product tests as implementation arrives.

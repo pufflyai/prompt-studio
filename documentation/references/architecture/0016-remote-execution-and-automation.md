@@ -42,7 +42,7 @@ configuration's origin or the sole saved shared sign-in for that contribution.
 
 The default desktop implementation uses the temporary file store documented in [ADR 0034](../../adrs/0034-temporary-file-connection-secret-store.md). Hosted deployments should inject their deployment secret provider through the same interface.
 
-The gated [SQLite design](../../adrs/0183-local-data-on-sqlite.md) adds an OS keychain provider using
+The gated [SQLite design](../../adrs/0185-local-data-on-sqlite.md) adds an OS keychain provider using
 [Bun.secrets](https://bun.sh/docs/runtime/secrets). It probes write/read/delete before selection and
 uses mode-0600 files when the keychain is unavailable or the runtime is unsigned. The connections
 view reports file mode. Desktop release builds opt in to the probe at compile time. Packaging requires

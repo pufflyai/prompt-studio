@@ -11,7 +11,7 @@ and owners. [Core staging](../pst-db/README.md) checkpoints batches of up to
 1,000 rows in a separate SQLite database and preserves retired queue positions.
 These steps leave the original in place. The full app still requires legacy
 services and cannot safely switch to SQLite yet.
-See [ADR 0183](../../documentation/adrs/0183-local-data-on-sqlite.md).
+See [ADR 0185](../../documentation/adrs/0185-local-data-on-sqlite.md).
 
 The staged upgrade writes private `automation-runs.jsonl` and
 `activity-events.jsonl` files in its backup directory. The first file contains
