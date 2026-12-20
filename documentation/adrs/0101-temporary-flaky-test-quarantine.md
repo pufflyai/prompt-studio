@@ -153,3 +153,9 @@ Two more cases failed during Linux cloud review `0cc27b05-0447-46e5-9683-3c85bac
 - Cancellation left a follow-up pending after a 25 ms pause intended to let cancellation finish before insertion. The case passed in [1.79 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50045648619/job/154289652945) and [2.08 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50027819735/job/154229076017), then locally in 1.74 seconds. The pause does not establish completion order. Removing this case leaves a gap for late insertion during cancellation. Ordered queue preservation and both terminal transition cases remain.
 
 PS-1314 and PS-687 are archived. None of the 72 active Planner tickets owns these repairs. Restore each removed case with an active owner, a repair for the observed failure and first-attempt Linux evidence covering the original workload, assertions, deadlines and cleanup.
+
+### 2026-12-19 — Project setup log visibility
+
+Local Darwin arm64 review `run-mZi5Up` at `ef493748e1` found no extension start entry after setup entered the pending phase (4.14 s). The test read the file immediately while the logger writes asynchronously. The same test and logging path passed on [Windows in the earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50468506748/job/155730158845), [Linux in the next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952071841) and Darwin arm64 at `60c161f2d3` (5.42 s).
+
+PS-718 is archived and none of the 44 active Planner tickets owns the repair. Remove the pending setup case. This loses the checks for visibility during setup, matching completion spans and successful provisioning logs. Failed setup logging and restored workspace provisioning remain covered. Restore the case with an active owner, a reliable way to observe log delivery while setup is blocked, and first-attempt Darwin evidence for the original assertions and cleanup.
