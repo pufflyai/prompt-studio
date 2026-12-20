@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // Release tags and stable-line candidates can still use the original workspace layout.
 export const extensionApiFile = "packages/pst-api-contracts/src/extension-kernel/types/extension.ts";
-const paths = [extensionApiFile, "packages/pst-api-contracts/src/extension-kernel/types/extension.ts"];
+const paths = [extensionApiFile, "packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts"];
 
 export const candidateExtensionApiFile = (root: string) => {
   const file = paths.map((path) => join(root, path)).find(existsSync);
