@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import type { RecordKindDeclaration } from "pstdio-api-contracts/extension-kernel";
 import type { LegacyRecordOwner, LegacyRecordRow } from "pstdio-db";
 import {
   type Change,
@@ -15,10 +16,13 @@ import {
   valueAt,
   visible,
 } from "pstdio-records";
-import { type OrderedOperation, orderedBody } from "pstdio-sync/records";
+import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pstdio-sync/records";
 import { kindName, recordId } from "../records/identity";
 
-export type RecordOwner = LegacyRecordOwner & { installed: boolean };
+export type RecordOwner = LegacyRecordOwner & {
+  installed: boolean;
+  mappings: { kind: string; upgrade: NonNullable<RecordKindDeclaration["upgrade"]> }[];
+};
 const object = (value: Json): value is JsonObject =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const parseAddress = (id: string) => {
@@ -33,10 +37,15 @@ const parseAddress = (id: string) => {
 const address = (owner: RecordOwner, id: string) => {
   const ext = canonicalExtensionId(owner.extensionId);
   const [scope, project, type, name, key] = parseAddress(id);
+  const scoped = scope === "project" && project === owner.projectId;
   let kind = "legacy";
-  if (owner.installed && scope === "project" && project === owner.projectId) {
-    if (type === "collection" && key && name) kind = name;
-    if (type === "kv") kind = "setting";
+  if (owner.installed) {
+    if (scoped && type === "collection" && key && name) kind = name;
+    else if (scoped && type === "kv") kind = owner.mappings.find(({ upgrade }) => upgrade.kv)?.kind ?? "setting";
+    else
+      kind =
+        owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && id.startsWith(upgrade.prefix))?.kind ??
+        "legacy";
   }
   return { id: recordId(ext, id), kind: kindName(ext, kind) };
 };
@@ -87,10 +96,14 @@ const applyFields = (change: Change, edit: OrderedOperation["edits"][number]) =>
     }
   }
 };
+// Only the self-contained state enters the new wire format. Keep the original
+// seed and path with the change until replay has checked its provenance.
+const sources = new WeakMap<Change, OrderedTextChange[]>();
 const pendingChange = (owner: RecordOwner, edit: OrderedOperation["edits"][number]) => {
   const change: Change = address(owner, edit.recordId);
   if (edit.deleted) return { ...change, del: true as const };
   applyFields(change, edit);
+  if (edit.texts?.length) sources.set(change, edit.texts);
   for (const text of edit.texts ?? []) {
     const [channel, ...keys] = text.path;
     if (channel !== "value" || !keys.length) throw new Error("Invalid legacy text address");
@@ -112,24 +125,45 @@ export const pendingOperation = (owner: RecordOwner, operation: OrderedOperation
 
 // Convert deltas into self-contained drafts before writing pending pages. A
 // refused earlier operation can no longer strand its successor's insertions.
-const completeTexts = (id: string, canonical: RecordState | undefined, pending: Save[]) => {
+const completeTexts = async (id: string, row: LegacyRecordRow, canonical: RecordState | undefined, pending: Save[]) => {
   const states = { ...canonical?.texts };
   for (const save of pending) {
-    const change = save.changes.find((change) => change.id === id);
-    if (!change?.text) continue;
-    for (const [path, update] of Object.entries(change.text)) {
-      states[path] = mergeText([states[path], update]).state;
-      change.text[path] = states[path]!;
+    for (const change of save.changes) {
+      if (change.id !== id || !change.text) continue;
+      for (const text of sources.get(change) ?? []) {
+        const path = joinPath(...text.path.slice(1));
+        const { state } = mergeText([states[path], text.update]);
+        const { document } = await openOrderedText(
+          row.recordId,
+          row.canonical?.lifetime ?? "initial",
+          text.path,
+          row.canonical?.value ?? null,
+          { state, seed: text.seed, pending: [] },
+        );
+        try {
+          if (document.store.pendingStructs || document.store.pendingDs)
+            throw new Error("Incomplete legacy text history");
+          change.text[path] = states[path] = state;
+        } finally {
+          document.destroy();
+        }
+      }
+      sources.delete(change);
     }
   }
 };
 
-export const importRecord = (owner: RecordOwner, row: LegacyRecordRow, queue: Map<string, Save[]>, joined: boolean) => {
+export const importRecord = async (
+  owner: RecordOwner,
+  row: LegacyRecordRow,
+  queue: Map<string, Save[]>,
+  joined: boolean,
+) => {
   const { id, kind } = address(owner, row.recordId);
   const base = confirmed(row, id, kind);
   const pending = queue.get(id) ?? [];
   queue.delete(id);
-  completeTexts(id, base, pending);
+  if (pending.length) await completeTexts(id, row, base, pending);
   const record = visible(id, kind, base, pending);
   const expected = object(row.value) ? row.value : { value: row.value };
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))

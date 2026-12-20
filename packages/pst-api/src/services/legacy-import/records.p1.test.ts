@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
 import { createDb } from "pstdio-db";
 import { openStore, Replica } from "pstdio-records";
 import { createSyncSpace } from "pstdio-sync/encryption";
@@ -19,7 +20,7 @@ const project = {
 const id = JSON.stringify(["project", "p", "collection", "note", "abc"]);
 const owner = "example.notes";
 const address = `${owner}:${id}`;
-const fixture = async (home: string, joined: boolean) => {
+const fixture = async (home: string, joined: boolean, wrongSeed = false) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
     await db.pglite.exec(`
@@ -57,6 +58,7 @@ const fixture = async (home: string, joined: boolean) => {
       saved,
       replace: "shared local",
     });
+    if (wrongSeed) edit.seed = "a".repeat(64);
     const operation = await prepareOrderedOperation(
       {
         operationId: "unsent",
@@ -187,6 +189,74 @@ test("the verified cursor cannot advance from a newer bridge receipt or another 
     }
     await expect(stageSqliteRecords(other)).rejects.toThrow("verification");
     await expect(stageSqlitePreferences(other)).rejects.toThrow("records");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("the staged owner schema uses declared KV and prefix kinds in order, even after an interrupted import", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-kinds-"));
+  try {
+    await fixture(home, false);
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    const setting = JSON.stringify(["project", "p", "kv", "key"]);
+    try {
+      await db.pglite.query(
+        `UPDATE records SET record_id=CASE record_id
+       WHEN '["project","p","collection","note","2"]' THEN 'ticket:urgent:42'
+       WHEN '["project","p","collection","note","3"]' THEN $1 ELSE record_id END`,
+        [setting],
+      );
+    } finally {
+      await db.close();
+    }
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [] };
+    const ticket = { upgrade: { prefix: "ticket:" } };
+    const urgent = { upgrade: { prefix: "ticket:urgent:" } };
+    const config = { upgrade: { kv: true } } as const;
+    const run = (kinds: RecordKindDeclarations, stop = false) =>
+      stageSqliteRecords(
+        {
+          ...input,
+          declarations: [{ projectId: "p", extensionId: owner, kinds }],
+        },
+        ({ copied }) => {
+          if (stop && copied === 1001) throw new Error("interrupted");
+        },
+      );
+    await expect(run({ ticket, urgent, config }, true)).rejects.toThrow("interrupted");
+    const path = join(home, "upgrade/staged/records/p/project.db");
+    const check = (kind: string) => {
+      const store = openStore({ path, schema: {} });
+      try {
+        expect(store.get(`${owner}:ticket:urgent:42`)?.kind).toBe(`${owner}/${kind}`);
+        expect(store.schema[`${owner}/${kind}`]).toMatchObject({ indexes: [["id"]] });
+      } finally {
+        store.close();
+      }
+    };
+    check("ticket");
+    await run({ urgent, ticket, config });
+    check("urgent");
+    const store = openStore({ path, schema: {} });
+    try {
+      expect(store.get(`${owner}:${setting}`)?.kind).toBe(`${owner}/config`);
+      expect(store.get(address)?.kind).toBe(`${owner}/note`);
+    } finally {
+      store.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("a pending edit cannot silently change text history even if the visible text matches", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-seed-"));
+  try {
+    await fixture(home, false, true);
+    await expect(
+      stageSqliteRecords({ home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [] }),
+    ).rejects.toThrow("source identity");
   } finally {
     await rm(home, { recursive: true, force: true });
   }

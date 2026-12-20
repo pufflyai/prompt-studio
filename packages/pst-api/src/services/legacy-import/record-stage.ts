@@ -1,16 +1,23 @@
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId, extensionTransportName } from "pstdio-api-contracts/extension-host";
+import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
 import type { LegacyRecordSource, stageSqliteCore } from "pstdio-db";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
 import type { SyncSpace } from "pstdio-sync/encryption";
 import { serviceAddress } from "pstdio-sync/relay";
 import { requestHash } from "../records/identity";
+import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
 type Target = Parameters<NonNullable<Parameters<typeof stageSqliteCore>[2]>>[0];
-export type RecordInput = { home: string; deviceId: string; projects: Project[] };
+export type RecordInput = {
+  home: string;
+  deviceId: string;
+  projects: Project[];
+  declarations?: readonly { projectId: string; extensionId: string; kinds: RecordKindDeclarations }[];
+};
 export type RecordProgress = (page: { projectId: string; copied: number }) => void;
 
 const cursors = async (input: RecordInput, projectId: string, owners: RecordOwner[]) => {
@@ -40,15 +47,32 @@ export const recordPlan = async (target: Target, source: LegacyRecordSource, inp
       .all()
       .map((row) => canonicalExtensionId(row.extension_id)),
   );
+  const declarations = new Map<string, RecordKindDeclarations>();
+  for (const entry of input.declarations ?? []) {
+    if (entry.projectId !== projectId) continue;
+    const owner = canonicalExtensionId(entry.extensionId);
+    if (!installed.has(owner) || declarations.has(owner)) throw new Error("Unverified legacy kind declaration owner");
+    declarations.set(owner, structuredClone(entry.kinds));
+  }
   const owners = source.owners
     .filter((o) => o.projectId === projectId)
-    .map((o) => ({ ...o, installed: installed.has(canonicalExtensionId(o.extensionId)) }));
+    .map((o) => {
+      const ext = canonicalExtensionId(o.extensionId);
+      const kinds = declarations.get(ext) ?? {};
+      // Preserve declaration order in the checkpoint hash. The first matching prefix wins.
+      const mappings = Object.entries(kinds).flatMap(([kind, { upgrade }]) => (upgrade ? [{ kind, upgrade }] : []));
+      return { ...o, installed: installed.has(ext), mappings, schema: recordKindDeclarations(ext, kinds) };
+    });
+  // Legacy SQL guarantees unique (owner_id, record_id) pairs. Checking that
+  // stable names remain distinct avoids retaining every ID during the copy.
+  if (new Set(owners.map((o) => canonicalExtensionId(o.extensionId))).size !== owners.length)
+    throw new Error("Colliding legacy record owner");
   for (const owner of owners) {
     if (["pstdio", "core", "pstdio.personal-history", "pstdio.automation-runs"].includes(owner.extensionId))
       throw new Error("Legacy owner requires dedicated core conversion");
   }
   const relay = await cursors(input, projectId, owners);
-  const signature = requestHash([1, input.deviceId, owners, relay ?? null]);
+  const signature = requestHash([2, input.deviceId, owners, relay ?? null]);
   return { source, projectId, device: input.deviceId, owners, relay, signature };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
@@ -99,26 +123,28 @@ const verifyRelayCursor = (store: Store, plan: RecordPlan) => {
   return Number(legacy.rows);
 };
 
+const matchesInventory = (plan: RecordPlan, live: number, tombstones: number) =>
+  live === plan.owners.reduce((n, o) => n + o.live, 0) &&
+  tombstones === plan.owners.reduce((n, o) => n + o.tombstones, 0);
+
 export const stageRecords = async (store: Store, plan: RecordPlan, progress?: RecordProgress) => {
   const { projectId, relay } = plan;
   const owners = new Map(plan.owners.map((owner) => [owner.id, owner]));
+  for (const owner of owners.values()) store.registerKinds(owner.schema);
   const saves = await operations(plan, owners);
   const queue = pendingIndex(saves);
   const prefix = verifyRelayCursor(store, plan);
   let live = 0;
   let tombstones = 0;
-  const identities = new Set<string>();
   for await (const page of plan.source.pages(projectId)) {
     const copying = live + tombstones >= prefix;
-    const puts = page.map((row) => {
-      const record = importRecord(owners.get(row.ownerId)!, row, queue, !!relay);
-      if (identities.has(record.id) || (copying && store.get(record.id)))
-        throw new Error("Colliding legacy record address");
-      identities.add(record.id);
+    const puts = [];
+    for (const row of page) {
+      const record = await importRecord(owners.get(row.ownerId)!, row, queue, !!relay);
       if (record.vdeleted) tombstones++;
       else live++;
-      return record;
-    });
+      puts.push(record);
+    }
     const copied = live + tombstones;
     if (!copying && copied > prefix) throw new Error("Incomplete staged records page");
     if (copying) store.commit({ puts, meta: { legacy: { ...store.meta().legacy, ...relay, rows: copied } } });
@@ -129,12 +155,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
     }
     if (copying) progress?.({ projectId, copied });
   }
-  if (
-    queue.size ||
-    live + tombstones < prefix ||
-    live !== plan.owners.reduce((n, o) => n + o.live, 0) ||
-    tombstones !== plan.owners.reduce((n, o) => n + o.tombstones, 0)
-  )
+  if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
   stagePending(store, relay ? saves : []);
   return { live, tombstones, pending: relay ? saves.length : 0 };
