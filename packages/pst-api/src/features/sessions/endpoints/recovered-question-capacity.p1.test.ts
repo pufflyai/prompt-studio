@@ -1,14 +1,14 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("recovered question replies respect the workspace limit", async () => {
-  const app = await createTestApp({
+testWithApp("recovered question replies respect the workspace limit", async (openApp) => {
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("fake", {
         provider: {

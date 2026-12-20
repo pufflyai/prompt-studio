@@ -1,16 +1,16 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("cancelling a turn rejects active control questions and releases the owner", async () => {
+testWithApp("cancelling a turn rejects active control questions and releases the owner", async (openApp) => {
   const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const asking = Promise.withResolvers<void>();
-  const app = await createTestApp({
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("cancel-control", {
         provider: {

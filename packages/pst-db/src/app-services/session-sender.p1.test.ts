@@ -29,11 +29,13 @@ test("queued sender attribution follows reordered requests and survives a databa
       request_kind: "follow_up",
       sender_json: { type: "user", id: "person", name: "Alex" },
     });
-    expect((await queue.listPendingBySession(session.id))[0].sender_json).toEqual(sender);
+    const [first] = await queue.listPendingBySession(session.id);
+    expect(first.sender_json).toEqual(sender);
     await queue.movePending({ sessionId: session.id, queuePosition: next.queue_position, direction: "up", steps: 1 });
     await connection.close();
     connection = await createDb({ path: root });
     const saved = await createSessionQueueEntriesDBService(connection.db).listPendingBySession(session.id);
+    expect(saved.map((entry) => entry.revision)).toEqual([next.revision, first.revision]);
     expect(saved.map((entry) => [entry.prompt, entry.sender_json])).toEqual([
       ["Second", { type: "user", id: "person", name: "Alex" }],
       ["First", sender],

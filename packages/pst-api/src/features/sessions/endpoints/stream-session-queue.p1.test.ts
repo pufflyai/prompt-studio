@@ -1,12 +1,12 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
+import type { openTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStreamConnection } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { inertSessionChannelHooks } from "../session-store.test-utils";
 
 type QueuedMessagesEvent = { messages: { id: string }[] };
 
-const openQueueStream = async (live: boolean) => {
-  const handle = await createTestApp();
+const openQueueStream = async (handle: Awaited<ReturnType<typeof openTestApp>>, live: boolean) => {
   const project = await handle.deps.projectService.create({ name: "Queue changes" });
   const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Busy", agent: "test" });
   await handle.deps.sessionService.transitionStatus(session.id, "in_progress");
@@ -42,30 +42,32 @@ const openQueueStream = async (live: boolean) => {
   };
 };
 
-test.each([
+for (const [label, live] of [
   ["while it waits for a run", false],
   ["during a live run", true],
-])("the session stream publishes each queue change %s", async (_label, live) => {
-  const stream = await openQueueStream(live);
-  try {
-    expect((await stream.next()).event).toBe("ready");
-    if (live) expect((await stream.nextQueue()).messages).toEqual([]);
-    const saved = await stream.queue.create({
-      session_id: stream.sessionId,
-      request_kind: "follow_up",
-      prompt: "Wait",
-    });
-    const queuedId = `queued-prompt-${stream.sessionId}-${saved.queue_position}`;
-    expect((await stream.nextQueue()).messages.map((message) => message.id)).toEqual([queuedId]);
-    await stream.queue.removePending(saved.queue_position, saved.revision);
-    expect((await stream.nextQueue()).messages).toEqual([]);
-  } finally {
-    await stream.close();
-  }
-});
+] as const) {
+  testWithApp(`the session stream publishes each queue change ${label}`, async (openApp) => {
+    const stream = await openQueueStream(await openApp(), live);
+    try {
+      expect((await stream.next()).event).toBe("ready");
+      if (live) expect((await stream.nextQueue()).messages).toEqual([]);
+      const saved = await stream.queue.create({
+        session_id: stream.sessionId,
+        request_kind: "follow_up",
+        prompt: "Wait",
+      });
+      const queuedId = `queued-prompt-${stream.sessionId}-${saved.queue_position}`;
+      expect((await stream.nextQueue()).messages.map((message) => message.id)).toEqual([queuedId]);
+      await stream.queue.removePending(saved.queue_position, saved.revision);
+      expect((await stream.nextQueue()).messages).toEqual([]);
+    } finally {
+      await stream.close();
+    }
+  });
+}
 
-test("a stopped live stream ends while its saved follow-ups remain available", async () => {
-  const stream = await openQueueStream(true);
+testWithApp("a stopped live stream ends while its saved follow-ups remain available", async (openApp) => {
+  const stream = await openQueueStream(await openApp(), true);
   try {
     expect((await stream.next()).event).toBe("ready");
     await stream.nextQueue();
