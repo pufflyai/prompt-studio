@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { RecordEdit, RecordTextOperation } from "pstdio-api-contracts/extension-kernel";
 import type { Change, Json, JsonObject, RecordState } from "pstdio-records";
 import { applyVisible, joinPath, mergeText, splitPath, textEdit, valueAt, valueChange } from "pstdio-records";
@@ -15,12 +16,42 @@ const linkKey = (key: string, owner: string, encode: boolean, value?: Json) => {
   if (localReferenceTarget(value, id) || coreReferenceTarget(value, id, owner)) return key;
   return `${key.slice(0, index)}:${encode ? recordId(owner, id) : localId(owner, id)}`;
 };
-const refMap = (value: Json, owner: string, encode: boolean) => {
+// Foreign item addresses are host-authored. Preserve an already indexed link
+// on a read/replace round trip. Copying that value never grants authority.
+const foreignLinks = (row: RecordState | undefined, field: string, owner: string) => {
+  const links = object(row && !row.vdeleted ? valueAt(row.val, field) : undefined);
+  const external = new Map<string, Json>();
+  for (const [key, value] of Object.entries(links ?? {})) {
+    const index = key.indexOf(":");
+    if (index < 1 || !value) continue;
+    const target = key.slice(index + 1);
+    if (localReferenceTarget(value, target)) {
+      // The reverse direction was authorized by the session or workspace owner.
+      // An item edit may still toggle its own outgoing direction independently.
+      const details = object(value);
+      if (details?.fromTarget === true) external.set(key, details.item ?? null);
+    } else if (!target.startsWith(`${owner}:`)) external.set(key, value);
+  }
+  return external;
+};
+const refMap = (value: Json, owner: string, encode: boolean, previous?: Map<string, Json>) => {
   const map = object(value);
   if (!map) return value;
-  return Object.fromEntries(Object.entries(map).map(([key, entry]) => [linkKey(key, owner, encode, entry), entry]));
+  const result = new Map<string, Json>();
+  for (const [key, entry] of Object.entries(map)) {
+    const address = previous?.has(key) ? key : linkKey(key, owner, encode, entry);
+    if (result.has(address)) throw new Error("Ambiguous record reference address");
+    result.set(address, entry);
+  }
+  return Object.fromEntries(result);
 };
-export const rewriteRefs = (value: JsonObject, field: string | undefined, owner: string, encode: boolean) => {
+export const rewriteRefs = (
+  value: JsonObject,
+  field: string | undefined,
+  owner: string,
+  encode: boolean,
+  before?: RecordState,
+) => {
   const next = structuredClone(value);
   if (!field) return next;
   const path = parts(field);
@@ -31,7 +62,13 @@ export const rewriteRefs = (value: JsonObject, field: string | undefined, owner:
     node = child;
   }
   const key = path.at(-1)!;
-  if (node[key] !== undefined) node[key] = refMap(node[key], owner, encode);
+  if (node[key] !== undefined)
+    node[key] = refMap(
+      node[key],
+      owner,
+      encode,
+      encode && owner !== "core" ? foreignLinks(before, field, owner) : undefined,
+    );
   return next;
 };
 const rewritePointer = (
@@ -55,6 +92,7 @@ const rewritePointer = (
 };
 
 interface Preparation {
+  foreignChange?: boolean;
   handle: SpaceHandle;
   owner: string;
   current: Map<string, RecordState | undefined>;
@@ -93,7 +131,14 @@ const partialChange = (
         const same = definition.refs && JSON.stringify(splitPath(path)) === JSON.stringify(parts(definition.refs));
         return [
           rewritePointer(path, definition.refs, context.owner, before, value),
-          same ? refMap(value, context.owner, true) : value,
+          same
+            ? refMap(
+                value,
+                context.owner,
+                true,
+                context.owner !== "core" ? foreignLinks(before, definition.refs!, context.owner) : undefined,
+              )
+            : value,
         ];
       }),
     );
@@ -110,7 +155,7 @@ const compile = (context: Preparation, edit: RecordEdit, id: string, kind: strin
     return valueChange(
       id,
       kind,
-      rewriteRefs(edit.replace, context.handle.store.schema[kind]?.refs, context.owner, true),
+      rewriteRefs(edit.replace, context.handle.store.schema[kind]?.refs, context.owner, true, before),
       before,
       context.handle.store.schema,
       (path) => textState(context, id, path),
@@ -139,9 +184,14 @@ const advance = (context: Preparation, change: Change, before: RecordState | und
     deleted: before?.deleted ?? false,
     vdeleted: !!change.del || !!before?.vdeleted,
   };
+  const field = context.handle.store.schema[change.kind]?.refs;
+  if (field && context.owner !== "core" && !change.del) {
+    const previous = foreignLinks(before, field, context.owner);
+    if (!isDeepStrictEqual(previous, foreignLinks(next, field, context.owner))) context.foreignChange = true;
+  }
   context.current.set(change.id, next);
 };
-export const prepareEdits = (handle: SpaceHandle, owner: string, edits: RecordEdit[]) => {
+export const planEdits = (handle: SpaceHandle, owner: string, edits: RecordEdit[]) => {
   const context: Preparation = { handle, owner, current: new Map(), texts: new Map() };
   const changes: Change[] = [];
   for (const edit of edits) {
@@ -154,5 +204,13 @@ export const prepareEdits = (handle: SpaceHandle, owner: string, edits: RecordEd
     advance(context, change, before);
     changes.push(change);
   }
-  return changes;
+  return {
+    changes,
+    authorized() {
+      if (context.foreignChange) throw new Error("Only the host can change cross-owner item references");
+      return changes;
+    },
+  };
 };
+export const prepareEdits = (handle: SpaceHandle, owner: string, edits: RecordEdit[]) =>
+  planEdits(handle, owner, edits).authorized();

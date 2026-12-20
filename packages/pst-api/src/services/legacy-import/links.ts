@@ -33,7 +33,6 @@ const convert = (owners: Map<number, RecordOwner>, targets: Targets, projectId: 
   const other = reverse ? source : target;
   const id = itemId(targets, item);
   if (other.extensionId !== "pstdio") {
-    if (item.extensionId !== other.extensionId) throw new Error("Cross-owner legacy link needs a shared address");
     return {
       id,
       key: `${edge.role}:${itemId(targets, other)}`,

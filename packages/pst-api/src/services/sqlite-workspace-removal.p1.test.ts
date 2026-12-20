@@ -34,13 +34,7 @@ const linkedWorkspace = async (state: ReturnType<typeof createSqliteRecordsFixtu
         id: "note",
         kind: "note",
         set: {
-          "/links": {
-            [`context:workspace:${workspace.id}`]: {
-              localTarget: { type: "workspace", id: workspace.id },
-              fromItem: true,
-              fromTarget: true,
-            },
-          },
+          [`/links/context:workspace:${workspace.id}/fromItem`]: true,
         },
       },
     ],

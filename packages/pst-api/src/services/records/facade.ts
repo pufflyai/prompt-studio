@@ -11,7 +11,7 @@ import type {
 import type { RecordState, SaveOutcome } from "pstdio-records";
 import { assetsInEdits } from "./asset-references";
 import { authorChanges } from "./author";
-import { prepareEdits, rewriteRefs } from "./edits";
+import { planEdits, rewriteRefs } from "./edits";
 import { assertUnchangedRecordReferences } from "./file-references";
 import {
   decodeCursor,
@@ -128,7 +128,8 @@ export const createOwnerRecords = (input: {
       if (!Array.isArray(owned.edits)) throw new Error("Record edits must be an array");
       await input.assets.verifyComplete(assetsInEdits(owned.edits));
       signal?.throwIfAborted();
-      const changes = prepareEdits(space, ownerId, owned.edits);
+      const plan = planEdits(space, ownerId, owned.edits);
+      const { changes } = plan;
       if (input.owner.linksReadOnly) assertUnchangedRecordReferences(space.store, changes);
       const base = observedBase(owned.observed, key, space.store.meta());
       const admission = { fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
@@ -159,7 +160,8 @@ export const createOwnerRecords = (input: {
         await space.store.durable();
         return result(space, owned.operationId)!;
       }
-      authorChanges(space, changes, {
+      // A stale conditional edit reports the overlap without submitting its changes.
+      authorChanges(space, plan.authorized(), {
         id,
         conditional: owned.conditional,
         base,
