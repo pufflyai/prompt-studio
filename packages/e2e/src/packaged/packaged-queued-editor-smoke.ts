@@ -31,7 +31,7 @@ export const expectPackagedQueuedEditorCancellation = async (
       const delivery = page.waitForResponse(
         (response) => response.request().method() === "POST" && response.url().endsWith(`/sessions/${sessionId}/steer`),
       );
-      await editor.press("ControlOrMeta+Enter");
+      await editor.press("Enter");
       expect(await (await delivery).json()).toMatchObject({ status: "accepted" });
       await expect(
         page.getByRole("log").getByText("Send this into the active response", { exact: true }),

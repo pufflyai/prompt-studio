@@ -1,8 +1,29 @@
 import { Box, Button, Text } from "@chakra-ui/react";
-import { PaletteShortcut } from "@/components/command-palette/palette-shortcut";
+import { PaletteShortcut, resolveShortcutDisplayPart } from "@/components/command-palette/palette-shortcut";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputEditor } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
+
+const queueHint = (canSteer: boolean) => {
+  if (!canSteer) {
+    return {
+      placeholder: (
+        <>
+          <PaletteShortcut binding="Enter" /> to queue
+        </>
+      ),
+      description: "Enter to queue",
+    };
+  }
+  return {
+    placeholder: (
+      <>
+        <PaletteShortcut binding="Enter" /> to steer, <PaletteShortcut binding="Mod+Enter" /> to queue
+      </>
+    ),
+    description: `Enter to steer, ${resolveShortcutDisplayPart("Mod").label}+Enter to queue`,
+  };
+};
 
 interface QueuedComposerInputProps extends ChatPanelComposerProps {
   editing: boolean;
@@ -38,15 +59,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   const { editing, hasQueuedFollowUps } = props;
   const actionLabel = queuedComposer.createNew ? "Create new queue item" : "Update";
   const running = streaming && !editing;
-  // While a turn runs, Enter queues the message behind it, so the empty input names the shortcut.
   const canQueue = running && !readOnlyQueue && !submitDisabled && !inputDisabled;
-  const placeholder = canQueue ? (
-    <>
-      <PaletteShortcut binding="Enter" /> to queue
-    </>
-  ) : (
-    chatInputPlaceholder
-  );
+  const hint = canQueue ? queueHint(Boolean(props.onSubmitNow)) : undefined;
   return (
     <Box
       onKeyDown={(event) => {
@@ -69,8 +83,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
         replaceDraft={queuedComposer.replaceDraft}
         recentUserMessages={recentUserMessages}
-        placeholder={placeholder}
-        ariaDescription={canQueue ? "Enter to queue" : undefined}
+        placeholder={hint?.placeholder ?? chatInputPlaceholder}
+        ariaDescription={hint?.description}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
         streaming={running}
         onSubmit={queuedComposer.submit}
