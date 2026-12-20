@@ -17,7 +17,7 @@ export interface ModelField {
     | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "expression"; expression: StorageExpression }
-    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" }
+    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" | "project-collection-v1" }
     | { kind: "condition"; cases: readonly { when: ModelPredicate; value: Json }[]; otherwise: Json }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "group" | "rank" };
 }

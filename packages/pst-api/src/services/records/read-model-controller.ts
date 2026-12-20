@@ -106,7 +106,7 @@ export class RecordReadModelController {
     this.checkRevision({ runtime: snapshot.revision, inputs: {} });
     for (const bundle of snapshot.bundles) recordModelSourceLayouts(snapshot, bundle);
     const bundles = snapshot.bundles.map((bundle) =>
-      qualifyRecordModelDeclaration(this.owner.ownerId, this.space.store.schema, bundle),
+      qualifyRecordModelDeclaration(this.owner, this.space.store.schema, bundle),
     );
     for (const bundle of bundles) this.engine.validateDefinition(bundle);
     return this.engine.prepareCatalog(bundles);

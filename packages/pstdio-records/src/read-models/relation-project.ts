@@ -40,7 +40,7 @@ const pairTest = (node: ModelPredicate, fields: JsonObject, value: JsonObject, p
 
 export const modelPairSource = (relation: CompiledRelation, key: unknown, read: ModelSourceRead) => {
   if (!relation.canonical || typeof key !== "string") return null;
-  const source = read(relation.canonical.prefix + modelItemComponent(key));
+  const source = read(relation.canonical.prefix + modelItemComponent(key, relation.canonical.codec));
   return source && !source.vdel && source.kind === relation.canonical.kind ? source : null;
 };
 

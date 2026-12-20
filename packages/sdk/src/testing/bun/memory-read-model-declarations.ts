@@ -1,9 +1,11 @@
+import { projectCollectionPrefix } from "pst-api-contracts/extension-host";
 import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { ModelBundle, ReadModelEngine } from "pstdio-records";
 import { memoryModelError, validateMemoryModelSources } from "./memory-read-model-inputs";
 
 /** Qualify without dropping any public member; Core returns the closed, validated declaration. */
 export const initializeMemoryModelCatalog = (input: {
+  projectId: string;
   engine: ReadModelEngine;
   definitions: readonly RecordReadModelBundle[];
   publicBundles: Map<string, RecordReadModelBundle>;
@@ -19,7 +21,12 @@ export const initializeMemoryModelCatalog = (input: {
     for (const model of Object.values(qualified.models)) {
       model.kinds = model.kinds.map(input.kindName);
       for (const field of Object.values(model.fields))
-        if (field.derive?.kind === "itemKey") field.derive.prefix = input.qualified(field.derive.prefix);
+        if (field.derive?.kind === "itemKey")
+          field.derive.prefix = input.qualified(
+            field.derive.codec === "project-collection-v1"
+              ? projectCollectionPrefix(input.projectId, field.derive.prefix)
+              : field.derive.prefix,
+          );
     }
     const parsed = input.engine.validateDefinition(qualified);
     definitions.set(definition.id, definition);

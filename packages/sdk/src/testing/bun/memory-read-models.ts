@@ -60,6 +60,7 @@ class MemoryReadModels {
   private initialize() {
     if (this.initialized) return;
     initializeMemoryModelCatalog({
+      projectId: this.input.projectId,
       engine: this.engine,
       definitions: this.definitions,
       publicBundles: this.publicBundles,

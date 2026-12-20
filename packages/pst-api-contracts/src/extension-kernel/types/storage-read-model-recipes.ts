@@ -71,7 +71,7 @@ export interface RecordModelField {
     | { kind: "expression"; expression: RecordModelExpression }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "first-known" | "known-array" | "rank" | "group" }
-    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" }
+    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" | "project-collection-v1" }
     | {
         kind: "condition";
         cases: readonly { when: RecordModelPredicate; value: JsonValue }[];

@@ -50,3 +50,10 @@ export const recordFileGroup = (scope?: RecordFileScope) => {
     throw new Error("File scope requires a type and id");
   return { scopeType: scope.type, scopeId: scope.id };
 };
+
+/** A declaration names the collection. Only the bound host supplies its project. */
+export const projectCollectionPrefix = (projectId: string, collection: string) => {
+  if (typeof collection !== "string" || !collection || collection.includes("\0"))
+    throw new Error("Invalid collection name");
+  return `${JSON.stringify(["project", projectId, "collection", collection]).slice(0, -1)},`;
+};

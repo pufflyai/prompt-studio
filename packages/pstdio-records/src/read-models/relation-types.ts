@@ -1,4 +1,5 @@
 import type { Json, JsonObject } from "../core/types";
+import type { ItemCodec } from "./relation-keys";
 import type { CompiledModel, ModelParameter, ModelPlan, ModelPredicate } from "./types";
 
 export interface ModelRelation {
@@ -18,7 +19,7 @@ export interface CompiledRelation {
   target: CompiledModel;
   sourceField: string;
   targetField: string;
-  canonical?: { prefix: string; kind: string };
+  canonical?: { prefix: string; kind: string; codec: ItemCodec };
 }
 export type ModelRelatedTest = (
   predicate: Extract<ModelPredicate, { relation: string }>,

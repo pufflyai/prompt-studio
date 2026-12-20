@@ -73,7 +73,7 @@ export const modelFieldValue = (
   let current = modelPath(value, field.path ?? []);
   const recipe = field.derive;
   if (recipe?.kind === "condition") current = conditionValue(recipe, resolve, related);
-  else if (recipe?.kind === "itemKey") current = identity ? modelItemKey(identity.id, recipe.prefix) : undefined;
+  else if (recipe?.kind === "itemKey") current = identity ? modelItemKey(identity.id, recipe) : undefined;
   else if (recipe?.kind === "string") current = String(current);
   else if (recipe?.kind === "timestamp") {
     const instant = typeof current === "string" ? Date.parse(current) : Number.NaN;

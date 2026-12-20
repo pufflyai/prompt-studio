@@ -26,7 +26,7 @@ const repairTargets = (
   for (const [name, relation] of Object.entries(model.relations ?? {})) {
     if (!relation.canonical) continue;
     const keys = new Set(
-      records.map((record) => modelItemKey(record.id, relation.canonical!.prefix)).filter((key) => key !== undefined),
+      records.map((record) => modelItemKey(record.id, relation.canonical!)).filter((key) => key !== undefined),
     );
     for (const key of keys) {
       const sql = `SELECT item FROM ${modelTable(model.id)} WHERE ${modelValueSql("h", relation.sourceField)}=? ORDER BY item LIMIT 2`;
@@ -113,7 +113,7 @@ export const normalizeRelatedDirty = (
   if (readModelRow(model, item, statements) !== null) return false;
   for (const [name, relation] of Object.entries(model.relations ?? {}))
     if (relation.canonical) {
-      const key = modelItemKey(item, relation.canonical.prefix);
+      const key = modelItemKey(item, relation.canonical);
       if (key !== undefined) {
         queueModelRelation(statements, model.id, name, key);
         return true;

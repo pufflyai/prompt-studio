@@ -439,6 +439,11 @@ Use `projectRecordId(records.projectId, key)` for project keys and
 still have a collection address. A collection moved to a key prefix before the
 upgrade uses the project key at its destination.
 
+To join on an imported item ID, declare a string field with `role: "key"` and
+`derive: { kind: "itemKey", codec: "project-collection-v1", prefix: "reviews" }`.
+Here `reviews` is the collection name. The host checks the full storage address,
+including its owner and project. A copied ID inside the record does not affect the join.
+
 Before removing a record’s files, check `await records.deletion(id)`. A result of
 `"deleted"` confirms the permanent deletion. Wait for confirmation when the
 result is `"pending"`. A live or unknown ID returns `undefined`. A missing
