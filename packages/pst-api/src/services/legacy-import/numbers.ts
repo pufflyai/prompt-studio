@@ -1,11 +1,12 @@
 import type { Database } from "bun:sqlite";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { LegacyRecordSource } from "pstdio-db";
-import { checkLimits, emptyRecord, type RecordState } from "pstdio-records";
+import { checkLimits, emptyRecord, type RecordState, type Save } from "pstdio-records";
 import { numberId, parseNumber, parsePrefix, prefixId } from "../core-records/resource-numbers/model";
 import { storedLinks } from "../core-records/resource-numbers/ordered-policy";
 import { kindName, localId, recordId, requestHash } from "../records/identity";
 import { coreItemReference } from "../records/references";
+import { pendingNumberRecord } from "./pending-numbers";
 import { parseAddress, type RecordOwner, stamp } from "./record-values";
 
 export const prefixRecords = async (source: LegacyRecordSource, projectId: string) => {
@@ -17,7 +18,19 @@ export const prefixRecords = async (source: LegacyRecordSource, projectId: strin
     if (seen.has(name)) throw new Error("Conflicting legacy resource prefixes");
     seen.add(name);
     const record = emptyRecord(recordId("core", prefixId(row.prefix)), "core/resource-prefix");
-    record.val = parsePrefix({ ...row, extensionId, next: Number(row.next) });
+    const { prefix, resourceKind, firstPending, confirmed } = row;
+    record.val = parsePrefix({ prefix, resourceKind, extensionId, next: Number(row.next) });
+    if (firstPending !== null) {
+      const next = Number(firstPending);
+      if (!Number.isSafeInteger(next) || next <= Number(confirmed))
+        throw new Error("Inconsistent pending allocation range");
+      if (confirmed !== null || next > 1) {
+        record.canon = { ...record.val, next };
+        stamp(record);
+      } else record.canon = {};
+      checkLimits([record]);
+      return record;
+    }
     checkLimits([record]);
     return stamp(record);
   });
@@ -91,12 +104,17 @@ export async function* numberPages(
   source: LegacyRecordSource,
   projectId: string,
   targets: ReturnType<typeof numberTargets>,
+  queue: Map<string, Save[]>,
 ) {
   for await (const rows of source.pages(projectId, "numbers")) {
     const values = await source.numbers(projectId, rows);
     yield rows.map((row, index) => {
       const value = values[index]!;
-      return { record: numberRecord(value, targets.resolve(value), row.deleted), deleted: row.deleted };
+      const record = numberRecord(value, targets.resolve(value), row.deleted);
+      return {
+        record: row.canonical ? record : pendingNumberRecord(queue, row.recordId, row.value, record),
+        deleted: row.deleted,
+      };
     });
   }
 }

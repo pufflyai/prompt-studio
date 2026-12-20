@@ -7,6 +7,7 @@ import {
   orderedNumber,
   shownNumberAliases,
 } from "../services/extension-storage/ordered-number-values";
+import { isNumberRecord, numberValue } from "../services/extension-storage/resource-number-records";
 import type { LegacyRecordRow } from "./sqlite-upgrade-records";
 
 type Claim = {
@@ -33,12 +34,16 @@ export const legacyPrefixes = async (tx: Transaction, projectId: string) => {
     resourceKind: string | null;
     prefix: string;
     next: string;
+    firstPending: string | null;
+    confirmed: string | null;
   }>(
     `
-   WITH floors AS (SELECT prefix,max(value) AS high FROM resource_numbers WHERE project_id=$1 GROUP BY prefix),
+   WITH floors AS (SELECT prefix,max(value) AS high,
+      min(value) FILTER (WHERE NOT canonical AND current) AS "firstPending",
+      max(value) FILTER (WHERE canonical) AS confirmed FROM resource_numbers WHERE project_id=$1 GROUP BY prefix),
    registered AS (SELECT * FROM resource_prefixes WHERE project_id=$1)
    SELECT prefix,extension_id AS "extensionId",kind AS "resourceKind",
-      greatest(next_value, high+1) AS next
+      greatest(next_value, high+1) AS next, "firstPending", confirmed
    FROM registered FULL JOIN floors USING(prefix) ORDER BY prefix`,
     [projectId],
   );
@@ -60,11 +65,33 @@ export const legacyPrefixes = async (tx: Transaction, projectId: string) => {
   return rows;
 };
 
+const unpublished = (row: LegacyRecordRow, claims: Claim[]) => {
+  const record = { ...row, revision: "", exists: true, asset: null, shared: null };
+  if (row.asset || !isNumberRecord(record)) throw new Error("Missing canonical resource number");
+  const number = numberValue(record);
+  const [claim] = claims;
+  if (
+    claims.length !== 1 ||
+    !claim ||
+    claim.canonical ||
+    claim.canonical_current ||
+    !claim.current ||
+    claim.extension_id !== number.extensionId ||
+    claim.kind !== number.kind ||
+    claim.prefix !== number.prefix ||
+    Number(claim.value) !== number.value ||
+    claim.shorthand !== `${number.prefix}-${number.value}` ||
+    number.aliases.length
+  )
+    throw new Error("Unsupported pending number history");
+  return number;
+};
+
 const verifiedNumber = (row: LegacyRecordRow, claims: Claim[]) => {
   const canonical = row.canonical;
+  if (!canonical) return unpublished(row, claims);
   const value = orderedNumber(canonical, true);
   if (
-    !canonical ||
     !value ||
     canonical.deleted !== row.deleted ||
     row.asset ||

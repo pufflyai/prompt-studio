@@ -334,7 +334,7 @@ export class Replica {
   tryAdoptConvertedPeer(input: Adoption) {
     if (hasNativeTransitionState(this.store)) return false;
     const before = this.pendingList;
-    const plan = planConvertedPeer(this.store, input, this.device, before);
+    const plan = planConvertedPeer(this.store, input, this.device, before, this.opts.orderedPolicy);
     if (!plan) return false;
     this.store.commit(plan.batch);
     this.installAdoption(input, plan, before);

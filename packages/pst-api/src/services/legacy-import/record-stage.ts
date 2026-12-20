@@ -13,6 +13,7 @@ import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan, stageBoards } from "./boards";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { numberPages, numberTargets } from "./numbers";
+import { pendingAllocation, verifyPendingFloors } from "./pending-numbers";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
 type Project = Parameters<typeof createLegacyBridge>[0] & { space: SyncSpace };
@@ -53,7 +54,7 @@ const verifyOwners = (owners: RecordOwner[]) => {
   for (const owner of owners) {
     if (
       owner.extensionId === "pstdio" &&
-      !owner.pending &&
+      (!owner.pending || owner.joined) &&
       !owner.assetTransfers &&
       !owner.textFields &&
       !owner.nativeFields &&
@@ -138,7 +139,10 @@ const operations = async (plan: RecordPlan, owners: Map<number, RecordOwner>) =>
   for await (const { ownerId, operation } of plan.source.operations(plan.projectId)) {
     if (ids.has(operation.operationId)) throw new Error("Duplicate operation ID across legacy owners");
     ids.add(operation.operationId);
-    saves.push(pendingOperation(owners.get(ownerId)!, operation, plan.device));
+    const owner = owners.get(ownerId)!;
+    const save = pendingOperation(owner, operation, plan.device);
+    if (owner.extensionId === "pstdio") pendingAllocation(operation, save);
+    saves.push(save);
   }
   if (saves.length !== plan.owners.reduce((n, owner) => n + owner.pending, 0))
     throw new Error("Legacy operation count mismatch");
@@ -209,7 +213,7 @@ async function* convertedPages(
     }
     yield puts;
   }
-  if (plan.targets) yield* numberPages(plan.source, plan.projectId, plan.targets);
+  if (plan.targets) yield* numberPages(plan.source, plan.projectId, plan.targets, queue);
 }
 
 export const stageRecords = async (store: Store, plan: RecordPlan, progress?: RecordProgress) => {
@@ -218,6 +222,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   for (const owner of owners.values()) store.registerKinds(owner.schema);
   const saves = await operations(plan, owners);
   const queue = pendingIndex(saves);
+  verifyPendingFloors(plan.metadata, queue);
   const prefix = verifyRelayCursor(store, plan);
   stageMetadata(store, plan.metadata);
   await stageTransfers(store, plan);

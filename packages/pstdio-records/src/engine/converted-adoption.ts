@@ -5,6 +5,7 @@ import type { StoreReadView } from "../store/store";
 import { BUCKETS, type PendingEntry } from "../store/types";
 import { type Adoption, canonicalChange, planAdoption } from "./adoption";
 import { type DivergentBase, reconcilePending, verifiedBase } from "./converted-pending";
+import type { OrderedPolicy } from "./ordered-policy";
 import { canonicalOf, type PageRecord, pendingIndex } from "./state";
 
 const validFirstEpoch = (input: Adoption, device: string) => {
@@ -53,10 +54,30 @@ const adoptionTarget = (store: StoreReadView, input: Adoption, device: string) =
   return { meta, remote, localKinds };
 };
 
+const compatibleCreation = (
+  local: RecordState | undefined,
+  row: RecordState,
+  peer: PageRecord | undefined,
+  touched: ReturnType<typeof pendingIndex>,
+  policy?: OrderedPolicy,
+) =>
+  !local &&
+  peer &&
+  !peer.deleted &&
+  peer.kind === row.kind &&
+  !row.vdeleted &&
+  policy?.canAdoptPendingCreation?.({ row, peer, saves: touched.get(row.id) ?? [] });
+
 // A peer may also have records absent here. These are safe to import if no local row (including
 // a pending create) occupies their address. Compare canonical values, never optimistic
 // values or device-local positions. A matching rendered string alone cannot prove Yjs ancestry.
-const planConvertedBase = (store: StoreReadView, input: Adoption, device: string, pending: PendingEntry[]) => {
+const planConvertedBase = (
+  store: StoreReadView,
+  input: Adoption,
+  device: string,
+  pending: PendingEntry[],
+  policy?: OrderedPolicy,
+) => {
   const target = adoptionTarget(store, input, device);
   if (!target) return false;
   const { meta, remote, localKinds } = target;
@@ -86,14 +107,21 @@ const planConvertedBase = (store: StoreReadView, input: Adoption, device: string
       continue;
     }
     if (sameSharedBase(local, peer)) continue;
+    if (compatibleCreation(local, row, peer, touched, policy)) continue;
     if (!local || !peer || local.kind !== peer.kind || !verifiedBase(local)) return false;
     if (touched.has(local.id)) bases.set(local.id, { local, peer });
   }
   return { additions, recoverLocal, saveN, bases };
 };
 
-export const planConvertedPeer = (store: StoreReadView, input: Adoption, device: string, before: PendingEntry[]) => {
-  const converted = planConvertedBase(store, input, device, before);
+export const planConvertedPeer = (
+  store: StoreReadView,
+  input: Adoption,
+  device: string,
+  before: PendingEntry[],
+  policy?: OrderedPolicy,
+) => {
+  const converted = planConvertedBase(store, input, device, before, policy);
   if (!converted) return false;
   for (const { save, batch } of before) {
     if (batch !== null || save.device !== device) return false;

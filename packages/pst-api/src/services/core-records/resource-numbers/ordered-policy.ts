@@ -183,3 +183,44 @@ export const resourceNumberPolicy: OrderedPolicy = (context) => {
     };
   }
 };
+
+// A device can allocate its first number offline while another establishes the
+// same prefix. Only the derived counter may differ. The ordered rule above
+// assigns the next available value and retains the old shorthand as an alias.
+resourceNumberPolicy.canAdoptPendingCreation = ({ row, peer, saves }) => {
+  if (row.kind !== "core/resource-prefix" || !saves.length) return false;
+  try {
+    const local = parsePrefix(row.val);
+    const other = parsePrefix(peer.val);
+    if (
+      row.id !== prefixKey(local.prefix) ||
+      local.prefix !== other.prefix ||
+      local.extensionId !== other.extensionId ||
+      local.resourceKind !== other.resourceKind
+    )
+      return false;
+    return saves.every((save) => {
+      const floors = save.changes.filter((change) => change.id === row.id);
+      const numbers = save.changes.filter((change) => change.kind === "core/resource-number");
+      if (floors.length !== 1 || !numbers.length || save.changes.length !== numbers.length + 1) return false;
+      const floor = parsePrefix(applyVisible({}, floors[0]!, {}));
+      return (
+        floor.prefix === local.prefix &&
+        floor.extensionId === local.extensionId &&
+        floor.resourceKind === local.resourceKind &&
+        numbers.every((change) => {
+          const number = parseNumber(applyVisible({}, change, {}));
+          return (
+            number.prefix === local.prefix &&
+            number.extensionId === local.extensionId &&
+            number.resourceKind === local.resourceKind &&
+            change.id === recordId("core", numberId(number.extensionId, number.resourceKind, number.resourceId))
+          );
+        })
+      );
+    });
+  } catch (error) {
+    if (error instanceof InvalidNumberMetadataError) return false;
+    throw error;
+  }
+};
