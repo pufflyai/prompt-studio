@@ -69,6 +69,8 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   requestId?: string;
   /** The earlier message whose running request this message joined. That message posts the answer. */
   joinedId?: string;
+  /** The shared plan was already visible when this message joined the request. */
+  joinedAfterPlan?: true;
   supervisor?: boolean;
   /** A joined mention still needs a diagnostic if the owner chose silence. */
   quiet?: true;

@@ -573,9 +573,16 @@ test.each([
     } finally {
       await first.close();
     }
+    // Both a lost acknowledgement and a crash before the call leave intent on disk.
+    const markers = reactionMarkers(stateRoot, "T123", "U123");
+    expect(await markers.remember("C123", "1710000001.000003")).toBeTrue();
+    await markers.remember("C123", "1710000001.000004");
     const second = await open();
     try {
+      await second.react("add", "C123", "1710000001.000003");
+      await second.react("add", "C123", "1710000001.000004");
       await second.react("remove", "C123", "1710000001.000003");
+      await second.react("remove", "C123", "1710000001.000004");
       await second.react("remove", "C123", "1710000001.000002");
       await second.react("remove", "C123", "1710000001.000002");
     } finally {
@@ -584,6 +591,10 @@ test.each([
     expect(calls).toEqual([
       "/api/reactions.add 1710000001.000002",
       "/api/reactions.add 1710000001.000003",
+      "/api/reactions.add 1710000001.000003",
+      "/api/reactions.add 1710000001.000004",
+      "/api/reactions.remove 1710000001.000003",
+      "/api/reactions.remove 1710000001.000004",
       "/api/reactions.remove 1710000001.000002",
     ]);
   } finally {

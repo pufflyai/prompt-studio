@@ -273,7 +273,7 @@ export const openSlackOutbound = async ({
       ordered(channel, timestamp, async () => {
         const args = { channel, timestamp, name: "eyes" };
         if (action === "add") {
-          if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
+          if (shutdown.signal.aborted) return;
           return addEyes(reactionClient, args, markers, warn);
         }
         const removed = await removeEyes(

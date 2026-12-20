@@ -165,7 +165,7 @@ export const providerTransport = (
       threadTs: inbound.threadTs,
       messageTs: inbound.messageTs,
       botUserId: inbound.botUserId,
-      ...(inbound.supervisor && inbound.requestId ? { supervisor: true } : {}),
+      ...(inbound.supervisor && (inbound.requestId || inbound.status === "submitting") ? { supervisor: true } : {}),
     };
     const target = { teamId: running.teamId, generation: running.generation, channelId: event?.channelId ?? "" };
     tail = tail

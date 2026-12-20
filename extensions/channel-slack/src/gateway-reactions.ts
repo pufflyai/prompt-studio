@@ -99,3 +99,20 @@ export const retryCleanup = async (run: () => Promise<unknown>, signal: AbortSig
     }
   }
 };
+
+// Registration can lag the gateway. A terminal message has no later worker pass.
+export const recoverWorkingReaction = (
+  read: () => Promise<{ remove?: Inbound } | undefined>,
+  remove: (event: Inbound) => void,
+  signal: AbortSignal,
+  warn: () => void,
+) =>
+  retryCleanup(
+    async () => {
+      const result = await read();
+      if (!result) throw new Error("Reaction recovery unavailable.");
+      if (result.remove && !signal.aborted) remove(result.remove);
+    },
+    signal,
+    warn,
+  );

@@ -11,12 +11,15 @@ export const addEyes = async (
   markers: ReturnType<typeof reactionMarkers>,
   warn?: () => void,
 ) => {
-  if (!(await markers.remember(args.channel, args.timestamp, warn))) return;
+  // The marker proves intent, not that Slack received the add. Replay once per
+  // gateway lifetime. Only a fresh marker can encounter someone else's existing eyes.
+  const fresh = await markers.remember(args.channel, args.timestamp, warn);
+  if (!fresh && !(await markers.owns(args.channel, args.timestamp))) throw new Error("Invalid reaction marker.");
   try {
     await client.reactions.add(args);
   } catch (error) {
     const exists = platformError(error) === "already_reacted";
-    if (exists || postFailure(error).kind !== "uncertain" || platformError(error) === "message_not_found")
+    if ((fresh && (exists || postFailure(error).kind !== "uncertain")) || platformError(error) === "message_not_found")
       await markers.forget(args.channel, args.timestamp);
     if (!exists) throw error;
   }

@@ -1876,3 +1876,53 @@ test("an opening clears eyes for messages already joined to the Supervisor reque
   await drain();
   expect(cleared).toContain(inboundId(joined));
 });
+
+test("recovery restores a Supervisor submission interrupted before its request ID was saved", async () => {
+  const { ctx, storage, drain, state, inbound } = await setup();
+  await drain();
+  const submitting = await inbound();
+  await drain();
+  await save(storage, (await readInbound(storage, inboundId(root))).record, submitting!);
+  const writes: unknown[] = [];
+  Object.assign(ctx, slackRouter(ctx, writes).callbacks);
+  await drain();
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      operation: "restoreOwner",
+      event: expect.objectContaining({ supervisor: true, messageTs: root.messageTs }),
+    }),
+  );
+  expect((await inbound())?.requestId).toBe(requestId);
+  expect(state.prompts).toHaveLength(1);
+});
+
+test("recovery keeps eyes on a message that joined after the opening plan", async () => {
+  const { ctx, storage, state, drain } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const joined = { ...root, eventId: "Ev333", messageTs: "1710000003.000004" };
+  await acceptInbound(storage, joined);
+  await drain();
+  const execute = ctx.commands.execute;
+  ctx.commands.execute = (async (command, input) => {
+    if (command.id === "external-receipt")
+      return {
+        ok: true,
+        status: "success",
+        value: { contractVersion: 1, runId: "external-key", status: "submitted", target: state.receipt },
+      };
+    return execute(command, input);
+  }) as CommandContext["commands"]["execute"];
+  await drain();
+  expect((await readInbound(storage, inboundId(joined))).value?.joinedId).toBe(inboundId(root));
+  const removed: string[] = [];
+  await recoverReaction(
+    storage,
+    { teamId: root.teamId, generation: 1 },
+    root.appId,
+    { ...joined, version: 1, generation: 1, kind: "checkReaction" },
+    (event) => removed.push(event.id),
+  );
+  expect(removed).toEqual([]);
+});

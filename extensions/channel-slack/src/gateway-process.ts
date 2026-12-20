@@ -1,7 +1,7 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
 import { readGatewayIngress } from "./gateway-ingress";
 import { encodeGatewayFrame, gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
-import { gatewayReactions, reactionWarning } from "./gateway-reactions";
+import { gatewayReactions, reactionWarning, recoverWorkingReaction } from "./gateway-reactions";
 import { gatewayStatus } from "./gateway-status";
 import { gatewayRequests } from "./gateway-transport";
 import { slackAppTokenVariable } from "./slack-ingress";
@@ -114,19 +114,12 @@ export const runGateway = async (ctx: CommandContext, running: Connection, rootP
       return;
     }
     if (inboundAppId && frame && typeof frame === "object" && "kind" in frame && frame.kind === "checkReaction") {
-      const recover = async () => {
-        for (let attempt = 0; attempt < 10 && !controller.signal.aborted; attempt++) {
-          const result = await forward({ reaction: frame }).catch(() => undefined);
-          if (result) return result;
-          await Bun.sleep(500);
-        }
-        throw new Error("Reaction recovery unavailable.");
-      };
-      void recover()
-        .then((result) => {
-          if (result?.remove) reactions.remove(result.remove);
-        })
-        .catch(() => ctx.logger.warn("Slack reaction recovery failed."));
+      void recoverWorkingReaction(
+        () => forward({ reaction: frame }),
+        reactions.remove,
+        controller.signal,
+        () => ctx.logger.warn("Waiting for Slack reaction recovery."),
+      );
       return;
     }
     const ingress = inboundAppId && readGatewayIngress(frame, address);

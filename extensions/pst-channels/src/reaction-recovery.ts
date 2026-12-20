@@ -64,7 +64,7 @@ export async function workingEnded(storage: ExtensionStorageApi, event: Inbound,
   const terminal = (item: Inbound) => ["completed", "skipped", "failed", "uncertain"].includes(item.status);
   if (terminal(event)) return true;
   if (!event.requestId) return false;
-  if (includePlan) {
+  if (includePlan && !event.joinedAfterPlan) {
     const { value: plan } = await readDelivery(storage, planStepIds(event, event.requestId).plan);
     if (plan && planMayBeVisible(plan)) return true;
   }
