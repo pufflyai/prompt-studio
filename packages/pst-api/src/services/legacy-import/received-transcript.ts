@@ -8,6 +8,7 @@ import { createSessionLogFiles, historyNamespace } from "../personal-history/log
 import { sessionLogPublicationSchema } from "../personal-history/log-publication";
 import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import type { HistoryPlan, HistoryRow } from "./private-history";
+import { legacyTranscriptPages } from "./transcript-pages";
 
 const headSchema = z.object({
   sequence: z.number().int().safe().nonnegative(),
@@ -19,37 +20,48 @@ export const sessionHead = (row: HistoryRow) => {
   const sequence = head?.sequence ?? 0;
   if (publication && (publication.head > sequence || (publication.head > 0 && publication.format !== head?.format)))
     throw new Error("Unresolved private session publication");
-  if (sequence && !head?.format) throw new Error("Legacy session log requires page conversion");
-  if (Number(row.streamHead) !== sequence) throw new Error("Incomplete received session log");
+  if (Number(row.streamHead) !== (head?.format ? sequence : 0)) throw new Error("Incomplete received session log");
   return sequence;
 };
 const linesSchema = z.object({ lines: z.array(z.string()).min(1) });
 
+async function* pages(plan: HistoryPlan, row: HistoryRow, head: number) {
+  if (!Number(row.streamHead)) {
+    yield* legacyTranscriptPages(plan, row, head);
+    return;
+  }
+  const payloads = createSessionLogFiles(plan.storageRoot).payloads(historyNamespace(plan), row.id);
+  const decode = (bytes: Uint8Array) => payloads.decode<StorageLogEntry>(bytes);
+  const address = { ownerId: plan.owner.id, session: row.id, device: row.deviceId, head };
+  for await (const { value, pointer } of plan.source.receivedLog(address, decode)) {
+    yield {
+      lines: linesSchema.parse(value).lines,
+      load: async () => linesSchema.parse((await decode(pointer)).value).lines,
+    };
+  }
+}
+
 // Index only positions and payload pointers. A late correction can replace an
 // early message, so replay in message order after verifying the complete stream.
 async function* messages(plan: HistoryPlan, row: HistoryRow, head: number) {
-  const payloads = createSessionLogFiles(plan.storageRoot).payloads(historyNamespace(plan), row.id);
-  const positions = new Map<string, { index: number; pointer: Uint8Array; line: number }>();
+  type Load = () => Promise<string[]>;
+  const positions = new Map<string, { index: number; load: Load; line: number }>();
   const read = createLineReader();
-  const decode = (bytes: Uint8Array) => {
-    return payloads.decode<StorageLogEntry>(bytes);
-  };
-  const address = { ownerId: plan.owner.id, session: row.id, device: row.deviceId, head };
-  for await (const { value, pointer } of plan.source.receivedLog(address, decode)) {
-    for (const [line, text] of linesSchema.parse(value).lines.entries()) {
+  for await (const { lines, load } of pages(plan, row, head)) {
+    for (const [line, text] of lines.entries()) {
       const entry = read(text);
       if (!entry) throw new Error("Invalid received session message");
-      positions.set(entry.message.id, { index: entry.index, pointer, line });
+      positions.set(entry.message.id, { index: entry.index, load, line });
     }
   }
-  let current: Uint8Array | undefined;
+  let current: Load | undefined;
   let lines: string[] = [];
   let expected = 0;
   for (const position of [...positions.values()].sort((a, b) => a.index - b.index)) {
     if (position.index !== expected++) throw new Error("Incomplete received session messages");
-    if (current !== position.pointer) {
-      current = position.pointer;
-      lines = linesSchema.parse((await decode(current)).value).lines;
+    if (current !== position.load) {
+      current = position.load;
+      lines = await current();
     }
     yield (JSON.parse(lines[position.line]!) as { m: string }).m;
   }

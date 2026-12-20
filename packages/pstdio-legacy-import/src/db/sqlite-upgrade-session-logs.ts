@@ -18,7 +18,10 @@ export const checkSessionMarkers = async (tx: Transaction, ownerId: number) => {
    OR m.value->>'created_at' IS DISTINCT FROM r.value->>'created_at'
    OR NOT EXISTS (SELECT 1 FROM history_rows w WHERE (w.owner_id,w.kind,w.device_id,w.record_id)=
    (m.owner_id,'workspaces',m.device_id,m.value->>'workspace_id') AND w.value IS NOT NULL)))
- ELSE m.value->>'id' IS DISTINCT FROM m.record_id END) LIMIT 1`,
+ ELSE m.value->>'id' IS DISTINCT FROM m.record_id OR
+ (m.kind='heads' AND m.value->>'format' IS NULL AND EXISTS (
+ SELECT 1 FROM history_rows other WHERE other.owner_id=m.owner_id AND other.kind='sessions'
+ AND other.record_id=m.record_id AND other.device_id<>m.device_id AND other.value IS NOT NULL)) END) LIMIT 1`,
     [ownerId],
   );
   if (result.rows[0]?.kind === "workspace_sessions") throw new Error("Private workspace membership mismatch");

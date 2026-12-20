@@ -42,7 +42,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v4", group, device, storageRoot]),
+      signature: requestHash(["private-history-v5", group, device, storageRoot]),
     };
   });
 };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, createExtensionStorageDBService } from "pst-db";
@@ -23,7 +23,7 @@ const message = (id: string, text: string) => ({
 });
 const latest = message("a", "🦊東京".repeat(165000));
 const second = message("b", "next");
-const seed = async (home: string, head: number) => {
+const seed = async (home: string, head: number, legacy = false) => {
   const storageRoot = join(home, "storage");
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
@@ -41,27 +41,35 @@ const seed = async (home: string, head: number) => {
     });
     await history.readRecords("sessions");
     const namespace = historyNamespace(principal);
-    const stream = await service.logs.stream(
-      history.owner,
-      { name: "session", scope: "s", stream: "peer", writer: "device" },
-      files.payloads(namespace, "s"),
-    );
-    const entry = (id: string, lines: string[]) => ({
-      id,
-      writerId: "peer",
-      createdAt: new Date().toISOString(),
-      value: { lines },
-    });
-    await stream.receive(
-      [
-        {
-          sequence: 1,
-          entries: [entry("initial", [...messageEntries(0, message("a", "first")), ...messageEntries(1, second)])],
-        },
-        { sequence: 2, entries: [entry("edit", messageEntries(0, latest))] },
-      ],
-      2,
-    );
+    if (legacy) {
+      await files.savePage(namespace, "s", 1, [
+        ...messageEntries(0, message("a", "first")),
+        ...messageEntries(1, second),
+      ]);
+      await files.savePage(namespace, "s", 2, messageEntries(0, latest));
+    } else {
+      const stream = await service.logs.stream(
+        history.owner,
+        { name: "session", scope: "s", stream: "peer", writer: "device" },
+        files.payloads(namespace, "s"),
+      );
+      const entry = (id: string, lines: string[]) => ({
+        id,
+        writerId: "peer",
+        createdAt: new Date().toISOString(),
+        value: { lines },
+      });
+      await stream.receive(
+        [
+          {
+            sequence: 1,
+            entries: [entry("initial", [...messageEntries(0, message("a", "first")), ...messageEntries(1, second)])],
+          },
+          { sequence: 2, entries: [entry("edit", messageEntries(0, latest))] },
+        ],
+        2,
+      );
+    }
     const { rows } = await db.pglite.query<{ row: Record<string, unknown> }>(
       "select row_to_json(s) as row from sessions s where id='s'",
     );
@@ -73,8 +81,8 @@ const seed = async (home: string, head: number) => {
     };
     for (const [kind, value] of [
       ["sessions", session],
-      ["heads", { id: "s", sequence: head, format: "append-log-v1" }],
-      ["publications", { id: "s", head, version: "complete", format: "append-log-v1" }],
+      ["heads", { id: "s", sequence: head, format: legacy ? undefined : "append-log-v1" }],
+      ["publications", { id: "s", head, version: "complete", format: legacy ? undefined : "append-log-v1" }],
     ] as const) {
       await db.pglite.query(
         `INSERT INTO history_rows(owner_id,device_id,kind,record_id,value) SELECT id,'peer',$1,'s',$2::jsonb FROM owners WHERE extension_id=$3`,
@@ -88,7 +96,9 @@ const seed = async (home: string, head: number) => {
       "select convert_from(entry,'UTF8') as id from log_entries where entry_id='edit'",
     );
     return {
-      payload: join(storageRoot, "personal-history", namespace, "s.payloads", `${pointer.rows[0]!.id}.json`),
+      payload: legacy
+        ? join(storageRoot, "personal-history", namespace, "s.pages", "0000000000000001.json")
+        : join(storageRoot, "personal-history", namespace, "s.payloads", `${pointer.rows[0]!.id}.json`),
       input: { home, deviceId, projects: [], release: "0.53.0", startedAt: 95 },
     };
   } finally {
@@ -129,6 +139,32 @@ test("published session heads cannot outrun the received log", async () => {
   try {
     const { input } = await seed(home, 3);
     await expect(stageSqliteRecords(input)).rejects.toThrow("Incomplete received session log");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("pre-append pages retain late edits and cannot be substituted with external files", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ps-history-pages-"));
+  try {
+    const { input, payload } = await seed(home, 2, true);
+    await stageSqliteRecords(input);
+    expect((await stageSqliteRecords(input)).privateHistory).toEqual({ items: 1, pending: 0 });
+    const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(userId));
+    try {
+      const transcript = transcriptSchema.parse(
+        store.get(`core:${historyItemId("session", "peer", "s")}`)?.val.transcript,
+      );
+      expect(transcript.byteLength).toBe(Buffer.byteLength(JSON.stringify([latest, second])));
+      expect(transcript.chunks).toHaveLength(2);
+    } finally {
+      store.close();
+    }
+    const external = join(home, "moved");
+    await rename(payload, external);
+    await expect(stageSqliteRecords(input)).rejects.toThrow("Incomplete legacy transcript pages");
+    await symlink(external, payload);
+    await expect(stageSqliteRecords(input)).rejects.toThrow("Invalid legacy transcript page");
   } finally {
     await rm(home, { recursive: true, force: true });
   }
