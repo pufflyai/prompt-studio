@@ -20,7 +20,7 @@ const result = (row: CorePreferenceRow, extensionId: string) => ({
   project_id: row.projectId,
   updated_at: row.updatedAt,
 });
-export const createSqlitePreferencesAppService = (db: SqliteDbClient, core: CorePreferences) => {
+export const createSqlitePreferenceOwnerResolver = (db: SqliteDbClient) => {
   const owners = createSqliteExtensionOwners(db);
   const projectOwner = async (input: PreferenceOwner, extensionId: string) => {
     let scopeId = input.scope_id;
@@ -56,6 +56,11 @@ export const createSqlitePreferencesAppService = (db: SqliteDbClient, core: Core
       ...(input.project_id && { projectId: input.project_id }),
     };
   };
+  return resolve;
+};
+
+export const createSqlitePreferencesAppService = (db: SqliteDbClient, core: CorePreferences) => {
+  const resolve = createSqlitePreferenceOwnerResolver(db);
   const keyFor = async (input: PreferenceKey) => {
     const owner = await resolve(input);
     return owner ? ({ ...owner, key: input.key } satisfies CorePreferenceKey) : null;

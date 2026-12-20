@@ -2,6 +2,12 @@ import type { Database } from "bun:sqlite";
 import type { Transaction } from "@electric-sql/pglite";
 import { stageLegacyHistory } from "./sqlite-upgrade-history";
 import { withPlannedClone } from "./sqlite-upgrade-plan";
+import {
+  devicePreferenceAddress,
+  devicePreferenceFilter,
+  type LegacyPreferenceSource,
+  legacyPreferenceSource,
+} from "./sqlite-upgrade-preferences";
 
 // Include admission receipts added since the plan, so a replay cannot submit work twice.
 const tables = [
@@ -71,7 +77,7 @@ const layout = async (tx: Transaction, db: Database, table: Table) => {
     .filter((f) => f.pk)
     .sort((a, b) => a.pk - b.pk)
     .map((f) => quote(f.name));
-  const filter = table === "device_preferences" ? "WHERE sync='device' OR project_id IS NULL OR scope='global'" : "";
+  const filter = table === "device_preferences" ? `WHERE ${devicePreferenceFilter}` : "";
   const select = columns.map((c) => `${projection(c)} AS ${quote(c.name)}`).join(",");
   const sql = `SELECT ${select} FROM public."${source(table)}" ${filter} ORDER BY ${keys.join(",")}`;
   return { sql, names, keys, columns };
@@ -110,7 +116,7 @@ const copyTable = async (
     if (!copying && offset + rows.length > cursor.copied) throw fail();
     db.transaction(() => {
       for (const row of rows) {
-        const input = values(row, columns);
+        const input = values(table === "device_preferences" ? devicePreferenceAddress(row) : row, columns);
         if (copying) insert.run(...input);
         // Also re-verify the committed prefix on restart. Never repair damaged output
         // by replacing a parent row and cascading away the child's committed prefix.
@@ -148,7 +154,7 @@ const checkpoints = (db: Database, plan: Plan) =>
     for (const table of tables) {
       const digest = plan.inventory.tables.find((t) => t.name === source(table));
       if (!digest) throw new Error(`Missing upgrade table ${table}`);
-      const signature = JSON.stringify(digest);
+      const signature = JSON.stringify(table === "device_preferences" ? [2, digest] : digest);
       const previous = storedCursor(db, table);
       if (!previous && db.query(`SELECT 1 FROM "${table}" LIMIT 1`).get())
         throw new Error("Unrecognized SQLite upgrade data");
@@ -188,11 +194,11 @@ const preserveQueueSequence = async (tx: Transaction, db: Database) => {
 
 export const copyLegacyCore = (
   input: Parameters<typeof withPlannedClone>[0],
-  open: () => Target,
+  open: () => Target & { stagePreferences?: (source: LegacyPreferenceSource) => Promise<void> },
   progress?: (p: Progress) => void,
 ) =>
   withPlannedClone(input, async (plan, engine, backup) => {
-    const { sqlite, close } = open();
+    const { sqlite, close, stagePreferences } = open();
     try {
       const cursors = checkpoints(sqlite, plan);
       const verified = await engine.transaction(async (tx) => {
@@ -206,6 +212,7 @@ export const copyLegacyCore = (
         }
         await preserveQueueSequence(tx, sqlite);
         const history = await stageLegacyHistory(tx, sqlite, backup);
+        await stagePreferences?.(legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature));
         return { counts, fingerprints, history };
       });
       if (

@@ -96,6 +96,8 @@ export class Store {
   query = (query: WindowQuery) => this.idx.query(query);
   refs = (id: string, dir: "out" | "in", limit?: number, role?: string, owner?: string) =>
     this.idx.refs(id, dir, limit, role, owner);
+  /** Physical rows, including tombstones and pending deletes, for offline import verification. */
+  storedCount = () => this.idx.db.query<{ n: number }, []>("SELECT count(*) AS n FROM items").get()!.n;
   count = (kind?: string) => this.idx.count(kind);
   countMatching = (query: CountQuery) => this.idx.countMatching(query);
   referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);

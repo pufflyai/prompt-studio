@@ -20,7 +20,7 @@ import { createOwnerRecords } from "./facade";
 import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
 import { readHostReferences } from "./host-references";
-import { assertOwner, ownerKey, requestHash } from "./identity";
+import { assertOwner, ownerKey } from "./identity";
 import { createRecordKindService, recordKindDeclarations } from "./kind-declarations";
 import { drainRecordSpaces, serializeRecordWork } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
@@ -29,8 +29,9 @@ import { createManagerNativeEngines } from "./native-manager";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers } from "./project-observers";
 import { connectRecordsSpace } from "./relay";
+import { privateFile, segment, spaceFile } from "./space-file";
 import { createRecordSpaceRetirement } from "./space-retirement";
-import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpace, RecordsSpaceConnection } from "./types";
+import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpaceConnection } from "./types";
 
 export interface SpaceHandle {
   store: Store;
@@ -42,21 +43,6 @@ export interface SpaceHandle {
   assets?: SpaceAssetBinding;
   connection?: RecordsSpaceConnection;
 }
-const segment = (value: string) => {
-  if (!value || value === "." || value === ".." || /[/\\\0]/.test(value))
-    throw new Error("Invalid records space identity");
-  return value;
-};
-const privateFile = (userId: string) => {
-  if (typeof userId !== "string" || !userId || userId.includes("\0")) throw new Error("Invalid private records owner");
-  // The opaque identity includes manager origin and account; it is never a pathname segment.
-  return `private-${requestHash(userId)}.db`;
-};
-const spaceFile = (space?: RecordsSpace) => {
-  if (space?.type === "private") return privateFile(space.userId);
-  if (space?.type === "local-unclaimed") return "local-unclaimed.db";
-  return "project.db";
-};
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
   const nativeFiles = new NativeEvidenceFiles(input.storageRoot);

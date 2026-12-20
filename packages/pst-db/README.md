@@ -50,3 +50,11 @@ expressions, so this equivalent schema expression keeps generation valid.
 This is the Phase 3 core boundary in [ADR 0183](../../documentation/adrs/0183-local-data-on-sqlite.md).
 Existing API P0/P1 tests remain legacy tests. SQLite core tests do not establish
 full app, desktop startup, memory, or existing-home upgrade qualification.
+
+The API's offline `stageSqlitePreferences` step runs the core copy and reads
+project preferences under the same legacy lock. Global and device values stay in
+`app.db`. Team values become local-only `core/preference` items in the staged
+project file. Personal project values require a verified account and go to its
+private file. A resume verifies the account binding and every previously committed
+item. Missing manifests, conflicting canonical addresses or changed owners stop
+the import. This step never sets the converted marker or starts sync.
