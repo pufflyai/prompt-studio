@@ -32,13 +32,21 @@ const preferenceId = (ctx: CommandContext, name: string) =>
 const readPreference = async (ctx: CommandContext, name: string) =>
   (await ctx.storage.records.get(preferenceId(ctx, name)))?.value.value as TemplatePreference | undefined;
 
+const storedTemplate = (ctx: CommandContext, row?: { id: string; kind: string; value: JsonObject }) => {
+  if (!row) return;
+  const item = row.value.value as unknown as StoredTemplate | undefined;
+  if (row.kind !== "templates" || (item && (typeof item.name !== "string" || row.id !== templateId(ctx, item.name))))
+    throw new Error("Stored template name does not match its collection address");
+  return item;
+};
+
 const loadTemplates = async (ctx: CommandContext) => {
   const overrides = new Map<string, StoredTemplate>();
   let after: string | undefined;
   do {
     const page = await ctx.storage.records.query({ kind: "templates", limit: 100, after });
     for (const row of page.rows) {
-      const item = row.value.value as unknown as StoredTemplate | undefined;
+      const item = storedTemplate(ctx, row);
       if (item) overrides.set(item.name, item);
     }
     after = page.next ?? undefined;
@@ -50,7 +58,7 @@ const editTemplate = async (ctx: CommandContext, name: string) => {
   const { records, files } = ctx.storage;
   const id = templateId(ctx, name);
   const page = await records.query({ kind: "templates", where: { id }, limit: 1 });
-  const previous = page.rows[0]?.value.value as unknown as StoredTemplate | undefined;
+  const previous = storedTemplate(ctx, page.rows[0]);
   return async (next?: StoredTemplate) => {
     // A reset must leave the name reusable. Records tombstones are permanent.
     const replace: JsonObject = next ? { value: { ...next } } : { reset: true };
@@ -127,7 +135,7 @@ export const readOwnedTemplate = async (ctx: CommandContext, name: string): Prom
     ctx.storage.records.get(templateId(ctx, name)),
     readPreference(ctx, name),
   ]);
-  const stored = row?.value.value as unknown as StoredTemplate | undefined;
+  const stored = storedTemplate(ctx, row);
   if (preference?.enabled === false) return null;
   if (stored?.deleted) return null;
   if (stored?.blobId) {
