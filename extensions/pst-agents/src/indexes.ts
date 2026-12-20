@@ -35,7 +35,7 @@ export const runIndex = {
     harness: { path: ["harness"], type: "string" },
     model: { path: ["model"], type: "string" },
   },
-  equality: ["agentId", "identityRevision", "memoryRevision", "sessionId", "threadId", "id"],
+  equality: ["agentId", "identityRevision", "memoryRevision", "sessionId", "requestId", "threadId", "id"],
   orderBy: [
     { field: "createdAt", direction: "desc" },
     { field: "id", direction: "desc" },
@@ -128,3 +128,13 @@ export const learningIndex = {
   ],
 } satisfies StorageRecordIndex;
 export const learningPolicyKey = (agentId: string) => `learning-policy:${agentId}`;
+export const postIndex = {
+  name: "activity-posts",
+  keyPrefix: "activity-posts:",
+  fields: {
+    key: { path: [], type: "string", derive: { kind: "collectionKey" } },
+    agentId: { path: ["agentId"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "key", direction: "asc" }],
+} satisfies StorageRecordIndex;

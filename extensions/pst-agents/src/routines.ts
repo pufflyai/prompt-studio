@@ -3,7 +3,7 @@ import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
-import { notifyChannel } from "./routine-report";
+import { retainRoutineReply } from "./routine-report";
 import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
 import { stageRoutine } from "./stage-routine";
@@ -231,11 +231,7 @@ function routineProgress(
   };
 }
 
-async function settleOccurrence(
-  ctx: CommandContext,
-  saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>,
-  worker: boolean,
-) {
+async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>) {
   if (!saved.occurrence.runId) throw new Error("The submitted occurrence has no request receipt.");
   const run = await refreshRun(ctx, saved.occurrence.runId);
   if (!isTerminalRequest(run)) return;
@@ -247,37 +243,23 @@ async function settleOccurrence(
   else if (run.requestStatus === "cancelled") status = "cancelled";
   let reason: string = run.exitCause ?? "unknown_terminal";
   if (success) {
-    const canNotify =
-      current.routine.enabled && current.agent.enabled && current.routine.revision === saved.occurrence.revision;
-    const notification = await notifyChannel(ctx, saved.occurrence, run, worker, edits, canNotify).catch(() => {
-      if (canNotify) return worker ? "retry" : "defer";
-    });
+    const notification = await retainRoutineReply(ctx, run, edits).catch(() => "retry");
     // Active occurrences are picked up by the next minute's scheduled worker.
-    if (notification === "defer") return;
+
     if (notification === "retry") {
       const attempts = saved.occurrence.notificationAttempts ?? 0;
       if (attempts < 3) {
         await updateOccurrence(ctx, saved, { notificationAttempts: attempts + 1 }, edits);
         return;
       }
-      reason = "channel_unavailable";
-    } else if (notification) reason = notification;
+      reason = "reply_unavailable";
+    }
   }
   edits.push(routineProgress(current, run, success, saved.occurrence.checkpointCandidate));
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
-const dispatchWorkers = new Set([
-  "pstdio.agents.command.routines.dispatch",
-  "pstdio.agents.command.routines.dispatch-batch",
-]);
-
-export async function reconcileRoutine(ctx: CommandContext, id: string, dispatch = false) {
-  const subject = ctx.invocation.authority?.subject;
-  // A legacy scheduler can settle a run but cannot authorize a channel send.
-  const worker =
-    dispatch &&
-    (subject ? subject.kind === "automation" && dispatchWorkers.has(subject.commandRef) : ctx.source === "automation");
+export async function reconcileRoutine(ctx: CommandContext, id: string, _dispatch = false) {
   let current = await loadRoutine(ctx, id);
   if (!current.routine.activeOccurrenceId) return current.routine;
   let saved = await loadOccurrence(ctx, current.routine.activeOccurrenceId);
@@ -287,7 +269,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string, dispatch
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (saved.occurrence.status === "submitted") {
-    await settleOccurrence(ctx, saved, worker);
+    await settleOccurrence(ctx, saved);
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (["checking", "ready", "submitted"].includes(saved.occurrence.status)) return current.routine;

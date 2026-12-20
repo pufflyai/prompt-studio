@@ -58,6 +58,7 @@ import {
 } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
@@ -239,7 +240,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         ...(await routineAdmissionGuard(ctx, run)),
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
-        prompt: await loadTask(ctx.storage, saved),
+        prompt: planOpening + (await loadTask(ctx.storage, saved)),
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
       if (run.threadId) {

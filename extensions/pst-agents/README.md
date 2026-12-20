@@ -14,7 +14,7 @@ Expand **Supervisor** in the project navigation panel. Open **Activity** to star
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. You can start a conversation or reply to another one while Supervisor is still working: each conversation runs in its own session, and replies to a busy conversation wait in its queue. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
-Each new session starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. Agents load it through normal instruction discovery. A local `CLAUDE.md` imports the same file for Claude Code. The task is submitted verbatim, and the extension only writes inside its own folder.
+Each new session starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. Agents load it through normal instruction discovery. A local `CLAUDE.md` imports the same file for Claude Code. Supervisor asks the agent to describe its plan before using tools, then includes the saved task unchanged. The extension only writes inside its own folder.
 
 Use the switch below the Activity composer to turn Supervisor on or off. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
@@ -100,7 +100,9 @@ Each check keeps work moving without waiting to be asked. Supervisor starts read
 
 Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
-Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
+Activity shows the opening before the first tool call, any posts, then the final reply. A single reply appears once. During a run, use `pst pstdio.agents activity post --message "Started the review"` to add an update. Use `pst pstdio.channels post --message "Can I proceed?"` for questions and alerts on an [approved Slack source](../pst-channels/README.md#supervisor-alerts). Activity shows the channel once Slack delivery is confirmed. Use the same `--key` to retry a post.
+
+Existing routines keep their saved prompts. Replace any instruction to return Activity and channel JSON with a request for plain text and an explicit Slack post when needed. Older saved replies stay visible.
 
 In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Supervisor checks that the project is local before submitting each batch of up to 99 occurrences. A batch already submitted can finish after sync starts. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
 
@@ -128,7 +130,7 @@ Each routine uses one session for up to eight runs, including the first. The nin
 
 Use `--cadence every-four-hours` with `routines create` or `routines configure` for checks at 00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 UTC. Keep the saved time and time zone when editing an interval routine.
 
-Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
+Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. Supervisor adds a short opening instruction before the saved prompt and uses the agent’s separately frozen Instructions and approved memory.
 
 Pause stops future scheduled tasks. Supervisor Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
 

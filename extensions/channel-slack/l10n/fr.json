@@ -1,4 +1,5 @@
 {
+  "sources.postTargets": "Destinations autorisées",
   "settings.editConnection": "Modifier la connexion",
   "settings.cancelEdit": "Annuler la modification",
   "settings.mentions": "Mentions uniquement",

@@ -239,7 +239,12 @@ const validateMembers = (channelId: string, senderIds: string, allowEveryone = f
   return allowed;
 };
 
-type SourceSettings = { allowEveryone: boolean; channelName?: string; options?: Record<string, string | boolean> };
+type SourceSettings = {
+  postTargets?: string[];
+  allowEveryone: boolean;
+  channelName?: string;
+  options?: Record<string, string | boolean>;
+};
 export const configureSource = async (ctx: CommandContext, input: SourceConfig, source?: SourceSettings) => {
   const {
     channelId,
@@ -285,6 +290,7 @@ export const configureSource = async (ctx: CommandContext, input: SourceConfig, 
     appId: connection.inboundAppId,
     channelId,
     senderIds: allowed,
+    ...(source?.postTargets?.length ? { postTargets: source.postTargets } : {}),
     ...(source?.allowEveryone ? { allowEveryone: true } : {}),
     ...(source?.channelName ? { channelName: source?.channelName } : {}),
     workspaceId: connection.workspaceId,

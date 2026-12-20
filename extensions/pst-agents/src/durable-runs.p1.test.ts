@@ -1,16 +1,16 @@
 import { expect, setSystemTime, test } from "bun:test";
 import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
+import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsStop } from "./history-commands";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
-import { show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
-import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
+import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { replyTarget } from "./run-thread";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
+import { planOpening } from "./supervisor-defaults";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
   const f = await routineFixture();
@@ -31,7 +31,7 @@ test("Activity admission returns its receipt without navigating away from a late
   await held.promise;
   release.resolve();
   expect(await pending).toMatchObject({ status: "submitted", requestId: "r1" });
-  expect(f.inputs[0]?.prompt).toBe(prompt);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + prompt);
   expect(opened).toEqual([]);
 });
 
@@ -165,7 +165,7 @@ test("retry recovers the stored task and reuses the run folder after a lost requ
   const recovered = await retrySavedRun(f.ctx, saved.id, "manual");
   expect(recovered).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(observed).toEqual([saved.contextWorkspaceId!, saved.contextWorkspaceId!]);
-  expect(f.inputs[0]?.prompt).toBe("  Keep these words.  ");
+  expect(f.inputs[0]?.prompt).toBe(`${planOpening}  Keep these words.  `);
   expect(f.workspaces).toHaveLength(1);
 });
 
@@ -289,7 +289,7 @@ test("Activity shows each turn's final reply when the host has no saved-history 
     };
   };
   const { items } = await activityList.run(ctx, { agentId: agent.id });
-  expect(items.find((item) => item.id === first.id)?.answer).toEqual({
+  expect(items.find((item) => item.id === first.id)?.answer).toMatchObject({
     text: "First result",
     createdAt: 123,
     truncated: false,
@@ -460,16 +460,10 @@ test("Activity consults saved history when the conversation snapshot predates th
   expect(items[0]?.answer?.text).toBe("All done");
 });
 
-const checkDelivery = async (choice: string) => {
-  const messages = {
-    "already paused": "Needs approval.",
-    paused: "Needs approval.",
-    legacy: "Choose a time.",
-    short: "Please choose a release window.",
-    multibyte: "朝".repeat(1500),
-    "pending link": "Should I prioritize the release?",
-  };
-  const channel = messages[choice as keyof typeof messages] ?? null;
+test.each([
+  true,
+  false,
+])("routine Activity retains the opening with or without a final reply (%s)", async (hasFinal) => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const routine = await createRoutine(ctx, {
@@ -482,175 +476,34 @@ const checkDelivery = async (choice: string) => {
   await dispatchOccurrence(ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
   const [receipt] = receipts.values();
   receipt!.exitCause = "completed";
-  const sent: unknown[] = [];
-  let pendingLink = choice === "pending link";
-  let overloaded = choice === "multibyte";
-  ctx.commands.execute = (async (_ref, { params }) => {
-    if (pendingLink) {
-      pendingLink = false;
-      return { ok: true, status: "success", value: { queued: false, retry: true } };
-    }
-    if (overloaded) {
-      overloaded = false;
-      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "Retry" };
-    }
-    sent.push(params);
-    return { ok: true, status: "success", value: { queued: true } };
-  }) as typeof ctx.commands.execute;
-  const activity = channel ? "Which release window works?" : "All clear.";
-  receipt!.status = "completed";
-  receipt!.assistantMessageIds = ["answer"];
   const session = (await ctx.sessions.get(receipt!.sessionId))!;
-  const worker = {
-    ...ctx,
-    invocation: {
-      ...ctx.invocation,
-      authority: {
-        version: 1 as const,
-        projectId: ctx.projectId,
-        deviceId: "device",
-        subject: {
-          kind: "automation" as const,
-          deviceId: "device",
-          commandRef: "pstdio.agents.command.routines.dispatch-batch",
-          runId: "run",
-        },
-      },
-    },
-  };
-  ctx.sessions.getConversation = async () => ({ session, messages: [] });
-  ctx.sessions.history.read = async ({ sessionId }) => ({
-    items: [
-      {
-        sessionId,
-        messageId: "answer",
-        role: "assistant",
-        excerpt: `Working...\n${JSON.stringify({ activity, channel })}`,
-        truncated: false,
-      },
-    ],
-    nextCursor: null,
-    coverage: "complete",
-    unavailable: [],
-    scannedBytes: 120,
-  });
-  const stale = await activityList.run(ctx, { agentId: agent.id });
-  expect(stale.items[0]?.answer).toBeNull();
-  expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(true);
-  const busy = async () =>
-    (await routinesList.run(ctx, { agentId: agent.id })).items.find((item) => item.id === routine.id)?.active;
-  expect(await busy()).toBe(true);
-  for (const custom of [
-    '[{"activity":"Build passed","channel":"stable"}]',
-    '{"activity":"Deploy","failed":2}',
-    '{"failed":0}',
-    'Build passed. Release metadata {"channel":"stable","build":42}',
-    '{"channel":"stable","build":42}',
-  ]) {
-    ctx.sessions.getConversation = async () => ({
-      session,
-      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: custom }] }],
-    });
-    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(custom);
-  }
-  for (const oversized of [
-    { activity: "x".repeat(33000), channel: null },
-    { channel: "x".repeat(33000), activity },
-  ]) {
-    ctx.sessions.getConversation = async () => ({
-      session,
-      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: JSON.stringify(oversized) }] }],
-    });
-    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer).toBeNull();
-  }
-  for (const invalid of ["", "a".repeat(3001), 42]) {
-    const text = JSON.stringify({ source: "routine", activity, channel: invalid });
-    ctx.sessions.getConversation = async () => ({
-      session,
-      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text }] }],
-    });
-    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
-  }
-  expect(await show.run(ctx, { routineId: routine.id })).toMatchObject({
-    agentEnabled: true,
-    revision: routine.revision,
-  });
-  const report = JSON.stringify({ activity, channel });
-  const chunks = choice === "multibyte" ? [report.slice(0, 15), report.slice(15, -5), report.slice(-5)] : [report];
+  const text = JSON.stringify({ activity: "I checked", channel: "not a command" });
+  receipt!.status = "running";
+  receipt!.assistantMessageIds = ["plan"];
   ctx.sessions.getConversation = async () => ({
     session,
-    messages: [{ id: "answer", role: "assistant", parts: chunks.map((text) => ({ type: "text" as const, text })) }],
+    messages: [
+      { role: "assistant", id: "plan", parts: [{ type: "text", text: "Checking…" }] },
+      {
+        role: "assistant",
+        id: "answer",
+        parts: hasFinal ? [{ type: "text", text }] : [{ type: "tool", tool: "shell" }],
+      },
+    ],
   });
-  if (choice === "short") {
-    const read = ctx.sessions.getConversation;
-    ctx.sessions.getConversation = async (id) => {
-      await Bun.sleep(1650);
-      return read(id);
-    };
-  }
-  const { items } = await activityList.run(ctx, { agentId: agent.id });
-  expect(items[0]).toMatchObject({
+  const read = async () => (await activityList.run(ctx, { agentId: agent.id })).items[0];
+  expect(await read()).toMatchObject({ opening: { text: "Checking…" }, answer: null });
+  receipt!.status = "completed";
+  receipt!.assistantMessageIds.push("answer");
+  expect((await reconcileRoutine(ctx, routine.id, true)).active).toBe(false);
+  ctx.sessions.getConversation = async () => ({ session, messages: [] });
+  expect(await read()).toMatchObject({
     isAutomated: true,
     markdown: "",
-    actor: { name: agent.name },
-    answer: { text: activity },
-    canReply: true,
+    opening: { text: "Checking…" },
+    answer: hasFinal ? { text } : null,
   });
-  if (choice !== "short") {
-    if (channel) expect((await reconcileRoutine(ctx, routine.id, true)).active).toBe(true);
-    for (let i = 0; i < 5; i++) await reconcileRoutine(ctx, routine.id);
-    expect(await busy()).toBe(Boolean(channel));
-  }
-  expect(sent).toHaveLength(0);
-  if (choice === "legacy") {
-    const legacy = {
-      ...ctx,
-      source: "automation" as const,
-      invocation: { ...ctx.invocation, source: "automation" as const, authority: undefined },
-    };
-    expect((await reconcileRoutine(legacy, routine.id, true)).active).toBe(false);
-    expect(sent).toHaveLength(0);
-    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
-    return;
-  }
-  if (choice === "already paused") await pauseRoutine(ctx, routine.id, routine.revision, false);
-  if (choice === "paused") {
-    const read = ctx.sessions.getConversation;
-    ctx.sessions.getConversation = async (id) => {
-      await pauseRoutine(ctx, routine.id, routine.revision, false);
-      return read(id);
-    };
-  }
-  await reconcileRoutine(worker, routine.id, true);
-  if (choice === "multibyte") {
-    const read = ctx.sessions.getConversation;
-    ctx.sessions.getConversation = async () => ({ session, messages: [] });
-    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
-    ctx.sessions.getConversation = read;
-  }
-  expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(false);
-  expect(await busy()).toBe(false);
-  ctx.sessions.getConversation = async () => ({ session, messages: [] });
-  const settled = await activityList.run(ctx, { agentId: agent.id });
-  expect(settled.items[0]?.answer?.text).toBe(activity);
-  if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
-  ctx.sessions.submissions.get = async () => {
-    throw new Error("temporarily unavailable");
-  };
-  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
-  expect(sent).toEqual(
-    channel && !choice.endsWith("paused")
-      ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
-      : [],
-  );
-};
-
-// The short case waits 1.65 s for each of two conversation reads before checking delivery.
-test("Activity and delivery respect the model's short choice", () => checkDelivery("short"), 15_000);
-test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already paused"])(
-  "Activity and delivery respect the model's %s choice",
-  checkDelivery,
-);
+});
 
 test("rapid Activity replies queue in order while other threads start beside them", async () => {
   const { ctx, agent, inputs, receipts } = await routineFixture();
@@ -674,7 +527,7 @@ test("rapid Activity replies queue in order while other threads start beside the
     activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key, threadId });
   const [second, third] = await Promise.all([reply("second"), reply("third")]);
   expect(inputs.slice(2).map(({ prompt, target }) => [prompt, target])).toEqual(
-    ["second", "third"].map((prompt) => [prompt, { kind: "existing", sessionId: first.sessionId! }]),
+    ["second", "third"].map((prompt) => [planOpening + prompt, { kind: "existing", sessionId: first.sessionId! }]),
   );
   expect(second.requestId).not.toBe(third.requestId);
   expect((await reply("second")).requestId).toBe(second.requestId);
@@ -853,11 +706,11 @@ test("interrupting a saved reply leaves recovery available without replaying it 
   await expect(activitySubmit.run(later, { agentId, threadId, key: "later", prompt: "Next reply" })).rejects.toThrow(
     "unconfirmed",
   );
-  expect(inputs.map((i) => i.prompt)).toEqual(["Start"]);
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start"].map((text) => planOpening + text));
   const { items } = await activityList.run(ctx, { agentId, threadId });
   const reply = items.find((item) => item.needsResolution)!;
   expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
-  expect(inputs.map((i) => i.prompt)).toEqual(["Start", "First reply"]);
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start", "First reply"].map((text) => planOpening + text));
 });
 
 test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
@@ -1241,6 +1094,96 @@ test("a failed Activity notification preserves an accepted reply", async () => {
   expect(receipts.size).toBe(2);
 });
 
+test("Activity posts and Slack mirrors stay on the calling request and retry once", async () => {
+  const { activityPost, postingRun, mirrorPost } = await import("./activity-post");
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "post-run", prompt: "check" });
+  const { sessionId, requestId, deviceId, projectId } = receipts.get(run.admissionKey!)!;
+  const subject = { kind: "session-request" as const, sessionId, requestId, deviceId };
+  const task = {
+    ...ctx,
+    invocation: { ...ctx.invocation, authority: { version: 1 as const, projectId, deviceId, subject } },
+  };
+  expect(await postingRun.run(task, {})).toMatchObject({ agentId: agent.id, runId: run.id });
+  await expect(activityPost.run(ctx, { message: "no" })).rejects.toThrow();
+  const input = { message: "Checking", key: "check" };
+  let refreshed = false;
+  const emit = ctx.events.emit;
+  task.events.emit = async () => {
+    throw new Error("offline");
+  };
+  await expect(activityPost.run(task, input)).rejects.toThrow("offline");
+  task.events.emit = async (...args) => {
+    refreshed = true;
+    return emit(...args);
+  };
+  await activityPost.run(task, input);
+  expect(refreshed).toBe(true);
+  task.events.emit = emit;
+  await expect(activityPost.run(task, { ...input, message: "different" })).rejects.toThrow();
+  const event = {
+    agentId: agent.id,
+    sessionId,
+    requestId,
+    deviceId,
+    postId: "post-1",
+    channelName: "#eng",
+    text: "Ready?",
+    createdAt: Date.now() + 1,
+  };
+  await mirrorPost.run({ ...ctx, eventId: "posted", deliveryId: "delivery" }, event);
+  await mirrorPost.run({ ...ctx, eventId: "posted", deliveryId: "delivery" }, event);
+  await mirrorPost.run(
+    { ...ctx, eventId: "posted", deliveryId: "earlier" },
+    { ...event, createdAt: 1, postId: "post-0", text: "Earlier" },
+  );
+  const page = await activityList.run(ctx, { agentId: agent.id });
+  expect(page.items[0]?.posts).toMatchObject([
+    { text: "Earlier" },
+    { text: "Checking", sentTo: { kind: "activity" } },
+    { text: "Ready?", sentTo: { kind: "slack", channel: "#eng" } },
+  ]);
+});
+
+test.each(["reasoning", "step-finish"] as const)("Activity separates opening from the final after %s", async (type) => {
+  const { finalAnswer } = await import("./activity-details");
+  const boundary = type === "reasoning" ? { type, text: "private" } : { type };
+  const answer = finalAnswer([
+    { role: "assistant", id: "a", parts: [{ type: "text", text: "Plan." }, boundary, { type: "text", text: "Done." }] },
+  ]);
+  expect(answer).toMatchObject({ opening: { text: "Plan." }, text: "Done." });
+});
+
+test.each([
+  true,
+  false,
+])("a tool-ending Activity turn keeps the plan without inventing a final reply (standalone %s)", async (standalone) => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "plan", prompt: "check" });
+  const receipt = receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  receipt.assistantMessageIds = ["plan"];
+  const session = (await ctx.sessions.get(receipt.sessionId))!;
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      {
+        role: "assistant",
+        id: "plan",
+        parts: [{ type: "text", text: "Plan." }, ...(standalone ? [] : [{ type: "tool" as const, tool: "shell" }])],
+      },
+      ...(standalone ? [{ role: "tool" as const, id: "tool", parts: [] }] : []),
+    ],
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]).toMatchObject({
+    opening: { text: "Plan." },
+    answer: null,
+  });
+});
+
 test("an older reply cannot overtake a newer turn behind another conversation", async () => {
   const { ctx, agent } = await routineFixture();
   const agentId = agent.id;
@@ -1252,4 +1195,51 @@ test("an older reply cannot overtake a newer turn behind another conversation", 
   const current = { ...agent, activeRunId: other.id };
   await expect(replyTarget(ctx, current, older, root.id)).rejects.toThrow("unavailable");
   expect(await replyTarget(ctx, current, newer, root.id)).toMatchObject({ sessionId: root.sessionId });
+});
+
+test("Slack mirrors retry disabled linked sessions", async () => {
+  const { mirrorPost, readPosts } = await import("./activity-post");
+  const { agentKey, saveRecords } = await import("./storage");
+  const { ctx, agent } = await routineFixture();
+  const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
+  const event = {
+    sessionId: "linked",
+    requestId: "request",
+    deviceId: agent.deviceId,
+    postId: "slack",
+    channelName: "#eng",
+    text: "Hello",
+    createdAt: 1,
+  };
+  ctx.sessions.query = async () => ({ items: [{ id: event.sessionId }], nextCursor: null }) as never;
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
+  const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": false } }]);
+  await expect(mirrorPost.run(hook, event)).rejects.toThrow();
+  expect(await read()).toBeUndefined();
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": true } }]);
+  await mirrorPost.run(hook, event);
+  expect(await read()).toHaveLength(1);
+});
+
+test("late Slack mirrors cannot recreate Activity during or after deletion", async () => {
+  const { mirrorPost, readPosts } = await import("./activity-post");
+  const { agentKey, saveRecords } = await import("./storage");
+  const { ctx, agent } = await routineFixture();
+  const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
+  const event = {
+    sessionId: "linked",
+    requestId: "request",
+    deviceId: agent.deviceId,
+    channelName: "#eng",
+    text: "Hello",
+    createdAt: 1,
+  };
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
+  const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/deleting": true } }]);
+  await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "late" });
+  await saveRecords(ctx.storage, [{ recordId, deleted: true }]);
+  await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "missing" });
+  expect(await read()).toBeUndefined();
 });
