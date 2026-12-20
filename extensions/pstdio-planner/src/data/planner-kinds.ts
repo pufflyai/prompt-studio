@@ -1,4 +1,9 @@
+import { legacyCollections } from "./attempt-model";
 export const plannerKinds = {
+  ...Object.fromEntries(legacyCollections.map((name) => [name, {}])),
+  "planner-attempts": { indexes: [{ equality: ["/value/ticketId"] }] },
+  "attempt-checkpoint": {},
+  "legacy-auto-build": { upgrade: { prefix: '["auto-build-supervisor",' } },
   setting: { upgrade: { kv: true } },
   ticket: { text: ["/content", "/title"], upgrade: { prefix: "ticket:" } },
   tickets: { text: ["/value/content", "/value/title"] },

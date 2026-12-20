@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
-import { legacyAttemptIndexes } from "./migrate-attempts";
+
 import { migratePlannerStorage } from "./migrate-storage";
 
 import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
@@ -14,12 +14,7 @@ const probe: StorageRecordIndex = {
   fields: { id: { path: ["id"], type: "string" } },
 };
 // defineIndexes replaces the owner's declaration. Every entry point must install the same set.
-const indexes = () => [
-  // The attempts migration pages through and deletes legacy records with these.
-  ...legacyAttemptIndexes,
-  ticketViewIndex,
-  probe,
-];
+const indexes = () => [ticketViewIndex, probe];
 // Keep declarations identical for all handles for this owner. Native rows retain the
 // count index used by large boards; mixed views favor a live legacy ticket on collision.
 export const nativeTicketViewIndex = "ticket-view-native";

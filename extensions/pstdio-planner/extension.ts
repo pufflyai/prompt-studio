@@ -20,6 +20,7 @@ import {
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
+import { attemptModel } from "./src/data/attempt-model";
 import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
 import { boardModel } from "./src/data/board-model";
 import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
@@ -53,7 +54,15 @@ export default defineExtension({
   boardLanes: [parentLane],
   storage: {
     kinds: { ...plannerKinds, view: savedViewsKind },
-    readModels: [milestoneProgressModel, laneModel, boardModel, ticketOrderModel, ticketColumnModel, reviewModel],
+    readModels: [
+      attemptModel,
+      milestoneProgressModel,
+      laneModel,
+      boardModel,
+      ticketOrderModel,
+      ticketColumnModel,
+      reviewModel,
+    ],
   },
   textSources: [ticketText],
   settings: {

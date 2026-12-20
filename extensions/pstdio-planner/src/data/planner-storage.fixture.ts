@@ -1,5 +1,6 @@
 import { afterEach } from "bun:test";
 import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { attemptModel } from "./attempt-model";
 import { boardModel } from "./board-model";
 import { milestoneProgressModel } from "./milestone-progress";
 import { plannerKinds } from "./planner-kinds";
@@ -10,7 +11,15 @@ import { ticketColumnModel, ticketOrderModel } from "./ticket-order-model";
 const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
 export const plannerStorage = (options: Omit<Parameters<typeof createMemoryRecords>[0], "kinds"> = {}) => {
   const fixture = createMemoryRecords({
-    readModels: [milestoneProgressModel, laneModel, boardModel, ticketOrderModel, ticketColumnModel, reviewModel],
+    readModels: [
+      attemptModel,
+      milestoneProgressModel,
+      laneModel,
+      boardModel,
+      ticketOrderModel,
+      ticketColumnModel,
+      reviewModel,
+    ],
     ...options,
     kinds: plannerKinds,
   });
