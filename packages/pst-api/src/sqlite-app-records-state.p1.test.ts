@@ -1,16 +1,23 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSqliteDatabase } from "pst-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { EventBus } from "./features/sync/event-bus";
+import { createNotificationService } from "./services/notification-service";
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
 import { expectRejection } from "./test-utils/expect-rejection";
 
-const fixture = () => {
+const fixture = (convertedAt?: number) => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-app-records-"));
   const connection = openSqliteDatabase({ home, experimental: true });
+  if (convertedAt !== undefined) {
+    const { meta, projects } = createSqliteCoreServices(connection.db);
+    projects.create({ id: "p", name: "Project" });
+    meta.set("converted", true);
+    meta.set("upgrade.convertedAt", convertedAt);
+  }
   const eventBus = new EventBus();
   let shared: ReturnType<typeof createPersonalIdentity> | undefined;
   let accountId: string | null = "alice";
@@ -56,9 +63,11 @@ const fixture = () => {
     eventBus,
     changed: () => {},
   });
-  state.local.projects.create({ id: "p", name: "Project" });
+  if (convertedAt === undefined) state.local.projects.create({ id: "p", name: "Project" });
   return {
     state,
+    home,
+    eventBus,
     identity,
     get watches() {
       return watches;
@@ -358,3 +367,43 @@ test("only the last local provider may remove linked items and project preferenc
     await f.close();
   }
 });
+
+for (const mode of ["fresh", "active", "expired"])
+  test(`the rollback journal records one admitted save in the conversion window, home=${mode}`, async () => {
+    const now = Date.now();
+    const f = fixture(mode === "fresh" ? undefined : now - (mode === "expired" ? 31 : 1) * 86400000);
+    try {
+      const owner = { projectId: "p", ownerId: "example.bot" };
+      const { manager, local } = f.state;
+      await manager.records.registerKinds({ ...owner, kinds: { note: {} } });
+      const records = manager.records.forOwner(owner);
+      const commit = { operationId: "one", edits: [{ id: "b", kind: "note", replace: { title: "after upgrade" } }] };
+      await records.commit(commit);
+      await records.commit(commit);
+      const path = join(f.home, "upgrade/since-upgrade.jsonl");
+      const notices = local.notifications.list({ projectId: "p" });
+      expect(notices.length).toBe(mode === "active" ? 1 : 0);
+      if (mode === "active") {
+        const saved = readFileSync(path, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+        expect(saved).toHaveLength(1);
+        expect(saved[0].space).toBe("p/project.db");
+        expect(saved[0].save.changes[0].id).toBe("example.bot:b");
+        const service = createNotificationService({
+          eventBus: f.eventBus,
+          notificationsDb: f.state.app.notificationsDBService,
+        });
+        const notice = notices[0]!;
+        await service.setStatus("p", notice.id, { status: "read" });
+        expect(existsSync(path)).toBe(true);
+        await service.setStatus("p", notice.id, { status: "dismissed" });
+        expect(existsSync(path)).toBe(false);
+        await records.commit({ operationId: "two", edits: [{ id: "b", kind: "note", delete: true }] });
+      }
+      expect(existsSync(path)).toBe(false);
+    } finally {
+      await f.close();
+    }
+  });

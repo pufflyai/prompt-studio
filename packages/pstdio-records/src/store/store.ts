@@ -13,6 +13,7 @@ import type { ReferenceTargetQuery } from "./ref-query";
 import { retireLocalOwner } from "./retire-owner";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
+import type { createUpgradeJournal } from "./upgrade-journal";
 
 export interface StoreOptions {
   /** Explicit space file. With dir alone, the file is dir/state.db. */
@@ -21,6 +22,7 @@ export interface StoreOptions {
   schema: Schema;
   /** Same-tick commits share one fsync. Call durable() before reporting a save. */
   groupCommit?: boolean;
+  upgradeJournal?: ReturnType<typeof createUpgradeJournal>;
 }
 
 interface CommitGroup {
@@ -215,7 +217,7 @@ export class Store {
     const batch = preserveNativeTerminals(this.readView(), plan.batch, mode === "reset");
     if (mode === "reset") this.idx.clearRecords();
     this.idx.apply(batch);
-    return plan.value;
+    return { value: plan.value, localSave: batch.localSave };
   }
 
   /** Final reads, pure planning and one SQL mutation share this synchronous rollback boundary. */
@@ -224,12 +226,12 @@ export class Store {
     if (mode !== "commit" && mode !== "reset") throw new Error("Invalid Store planning mode");
     this.planning = true;
     try {
-      if (!this.opts.groupCommit) return this.planImmediate(mode, build);
+      if (!this.opts.groupCommit || this.opts.upgradeJournal?.enabled) return this.planImmediate(mode, build);
       const created = !this.group;
       if (created) this.beginGroup();
       this.idx.db.exec("SAVEPOINT records_commit");
       try {
-        const value = this.applyPlan(mode, build);
+        const { value } = this.applyPlan(mode, build);
         this.idx.db.exec("RELEASE records_commit");
         return value;
       } catch (error) {
@@ -250,9 +252,11 @@ export class Store {
   private planImmediate<T>(mode: "commit" | "reset", build: (read: StoreReadView) => StorePlan<T>) {
     this.idx.db.exec("BEGIN IMMEDIATE");
     try {
-      const value = this.applyPlan(mode, build);
+      const { value, localSave } = this.applyPlan(mode, build);
+      const publish = localSave && this.opts.upgradeJournal?.prepare(this.idx.db, this.path, localSave);
       try {
         this.idx.db.exec("COMMIT");
+        publish?.();
         this.idx.documents.maintain();
       } catch (error) {
         this.failure = error;
@@ -260,7 +264,7 @@ export class Store {
       }
       return value;
     } catch (error) {
-      this.idx.db.exec("ROLLBACK");
+      if (this.idx.db.inTransaction) this.idx.db.exec("ROLLBACK");
       throw error;
     }
   }

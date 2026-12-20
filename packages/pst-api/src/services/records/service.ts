@@ -87,10 +87,10 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       owner.signal?.throwIfAborted();
       if (!project || project.deleted_at) throw new Error("Records project not found");
       assertProject(owner);
-      const file = spaceFile(owner.space);
-      const path = join(input.home, "records", segment(owner.projectId), file);
+      const path = join(input.home, "records", segment(owner.projectId), spaceFile(owner.space));
       const store = openStore({
         path,
+        upgradeJournal: input.upgradeJournal,
         schema: recordKindDeclarations("core", coreKinds),
       });
       try {

@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import type { Dirent } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,11 +19,26 @@ export interface FileArea {
   files: number;
 }
 
+interface SqliteFile {
+  path: string;
+  bytes: number;
+  wal: number;
+  documents: number;
+  kinds: { kind: string; live: number; deleted: number }[];
+}
+
 export interface StorageReport {
   generatedAt: string;
   durationMs: number;
   home: string;
-  database: { path: string; totalBytes: number; walBytes: number; tables: TableSize[]; documents: DocumentGroup[] };
+  database: {
+    path: string;
+    totalBytes: number;
+    walBytes: number;
+    tables: TableSize[];
+    documents: DocumentGroup[];
+    sqlite?: SqliteFile[];
+  };
   files: FileArea[];
   /** Areas left out because measuring them would walk dependency trees. */
   skipped: string[];
@@ -104,21 +120,81 @@ const measureAreas = async (home: string, projectRoot: string | null) => {
   return { areas: areas.sort((a, b) => b.bytes - a.bytes), skipped };
 };
 
-export const buildStorageReport = async (projectRoot: string | null): Promise<StorageReport> => {
-  const started = performance.now();
-  const home = pstdioHome();
+const fileInfo = (path: string) =>
+  lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return undefined;
+  });
+
+const databaseBytes = async (path: string) => {
+  const info = await fileInfo(path);
+  if (!info) return 0;
+  if (!info.isFile() || info.nlink !== 1) throw new Error("Expected a regular SQLite file");
+  return info.size;
+};
+
+const measureSqlite = async (home: string) => {
+  const sqlite: SqliteFile[] = [];
+  const add = async (name: string) => {
+    const path = join(home, name);
+    const bytes = await databaseBytes(path);
+    if (!bytes) return;
+    const wal = await databaseBytes(`${path}-wal`);
+    const entry: SqliteFile = { path: name, bytes, wal, documents: 0, kinds: [] };
+    if (name !== "app.db") {
+      await databaseBytes(`${path}-shm`);
+      await databaseBytes(`${path}-journal`);
+      const db = new Database(path, { readonly: true });
+      try {
+        entry.kinds = db
+          .query<SqliteFile["kinds"][number], []>(`SELECT kind, COUNT(*) FILTER (WHERE vdel=0) AS live,
+ COUNT(*) FILTER (WHERE vdel<>0) AS deleted FROM items GROUP BY kind ORDER BY kind`)
+          .all();
+      } finally {
+        db.close();
+      }
+      entry.documents = (await measure(`${path}.documents`)).bytes;
+    }
+    sqlite.push(entry);
+  };
+  await add("app.db");
+  const root = join(home, "records");
+  if ((await fileInfo(root))?.isDirectory()) {
+    for (const project of await childDirectories(root)) {
+      const entries = await readdir(join(root, project.name), { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isFile() && /^(project|local-unclaimed|private-[0-9a-f]{64})\.db$/.test(entry.name))
+          await add(join("records", project.name, entry.name));
+      }
+    }
+  }
+  const walBytes = sqlite.reduce((sum, file) => sum + file.wal, 0);
+  const totalBytes = sqlite.reduce((sum, file) => sum + file.bytes, walBytes);
+  return { path: join(home, "app.db"), totalBytes, walBytes, tables: [], documents: [], sqlite };
+};
+
+const measureLegacy = async (home: string) => {
   const dataDir = process.env.PSTDIO_DB_PATH?.trim() || join(home, "pstdio.db");
   const databaseDir = await findDatabaseDirectory(dataDir);
   const { tables, byOid } = await readTableSizes(databaseDir);
   const documents = await readDocumentGroups(dataDir, databaseDir, byOid);
   const database = await measure(dataDir);
   const wal = await measure(join(dataDir, "pg_wal"));
+  return { path: dataDir, totalBytes: database.bytes, walBytes: wal.bytes, tables, documents };
+};
+
+export const buildStorageReport = async (projectRoot: string | null): Promise<StorageReport> => {
+  const started = performance.now();
+  const home = pstdioHome();
+  const database = (await fileInfo(join(home, ".pstdio-sqlite-home-v1")))?.isDirectory()
+    ? await measureSqlite(home)
+    : await measureLegacy(home);
   const { areas, skipped } = await measureAreas(home, projectRoot);
   return {
     generatedAt: new Date().toISOString(),
     durationMs: Math.round(performance.now() - started),
     home,
-    database: { path: dataDir, totalBytes: database.bytes, walBytes: wal.bytes, tables, documents },
+    database,
     files: areas,
     skipped,
   };

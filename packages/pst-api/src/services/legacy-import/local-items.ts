@@ -7,7 +7,7 @@ import { skillKind, skillPages } from "./skills";
 
 export const localKinds = (plan: RecordPlan) => [
   "core/preference",
-  ...plan.documents.map((d) => d.kind),
+  ...plan.documents.flatMap((d) => [d.kind, d.artifactKind]),
   ...new Set(plan.boards.map((b) => b.fullKind)),
   ...(plan.skillCount ? [skillKind] : []),
 ];

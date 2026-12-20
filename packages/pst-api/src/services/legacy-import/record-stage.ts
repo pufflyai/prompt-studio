@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { resourceActivityOwnerId } from "pst-api-contracts";
 import { canonicalExtensionId, extensionTransportName } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
-import type { LegacyRecordSource, stageSqliteCore } from "pst-db";
+import type { LegacyRecordRow, LegacyRecordSource, stageSqliteCore } from "pst-db";
 import { resolvePstStatePath } from "pst-paths";
 import type { SyncSpace } from "pst-sync/encryption";
 import { serviceAddress } from "pst-sync/relay";
@@ -11,7 +11,7 @@ import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
 import { deviceAutomationsOwnerId } from "../core-records/automations";
 import type { createPromotedFileStage } from "../record-storage/promoted-files";
-import { operationId, requestHash } from "../records/identity";
+import { operationId, recordId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { verifyActivity } from "./activity";
@@ -133,7 +133,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    18,
+    19,
     references?.digest ?? null,
     source.projectionDigest ?? null,
     documents,
@@ -169,6 +169,7 @@ export const recordPlan = async (
       : undefined;
   stageDeviceLinks(target.home, projectId, signature, links?.deviceLinks);
   return {
+    artifactBindings: new Map<string, { generation: string; file: string }>(),
     promoteFile: promoted.plan(storageRoot, projectId),
     documents,
     links,
@@ -270,6 +271,14 @@ const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof importRecord>>
   }
 };
 
+const rememberArtifactBinding = (plan: RecordPlan, owner: RecordOwner, row: LegacyRecordRow) => {
+  if (row.native?.artifact) {
+    const { key, generation } = row.native.artifact;
+    const id = recordId(canonicalExtensionId(owner.extensionId), `document:${key}`);
+    if (plan.artifactBindings.has(id)) throw new Error("Multiple live files refer to one legacy artifact editor");
+    plan.artifactBindings.set(id, { generation, file: row.recordId });
+  }
+};
 async function* convertedPages(
   store: Store,
   plan: RecordPlan,
@@ -285,6 +294,7 @@ async function* convertedPages(
     for (const row of page) {
       const owner = owners.get(row.ownerId)!;
       fields += row.native?.fields.length ?? 0;
+      rememberArtifactBinding(plan, owner, row);
       await verifyAssets(owner.extensionId, row);
       const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, store, plan.links);
       if (!record.vdeleted && row.recordId.startsWith('["blob-file",'))

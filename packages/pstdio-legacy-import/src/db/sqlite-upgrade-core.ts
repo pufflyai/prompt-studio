@@ -211,18 +211,18 @@ const preserveQueueSequence = async (tx: Transaction, db: Database) => {
 export const copyLegacyCore = (
   input: Parameters<typeof withPlannedClone>[0],
   open: () => Target & {
-    afterVerification?: () => void;
+    afterVerification?: (history: Awaited<ReturnType<typeof stageLegacyHistory>>) => void;
     stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void>;
   },
   progress?: (p: Progress) => void,
 ) =>
-  withPlannedClone(input, async (plan, engine, backup, files) => {
+  withPlannedClone(input, async (plan, engine, backup, files, recovery) => {
     const { sqlite, close, stageSpaces, afterVerification } = open();
     try {
       const cursors = checkpoints(sqlite, plan, input.startedAt);
       const verified = await engine.transaction(async (tx) => {
         await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
-        const records = legacyRecordSource(tx, plan.inventory, files);
+        const records = legacyRecordSource(tx, plan.inventory, files, recovery);
         const counts: Partial<Record<Table, number>> = {};
         const fingerprints: Partial<Record<Table, string>> = {};
         for (const table of tables) {
@@ -247,7 +247,7 @@ export const copyLegacyCore = (
         sqlite.query("PRAGMA quick_check").values()[0]?.[0] !== "ok"
       )
         throw new Error("SQLite core integrity check failed");
-      afterVerification?.();
+      afterVerification?.(verified.history);
       // Make the main database self-contained before a later step can move it.
       const writes = Number(sqlite.query("SELECT total_changes()").values()[0]![0]);
       const [busy] = sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0]!;

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectCollectionItemId } from "@pstdio/sdk/data";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
-import { createDb } from "pst-db";
+import { createDb, createExtensionStorageDBService } from "pst-db";
 import { createSyncSpace } from "pst-sync/encryption";
 import { openOrderedText, prepareOrderedOperation, prepareOrderedText } from "pst-sync/records";
 import { openStore, Replica } from "pstdio-records";
@@ -286,12 +286,14 @@ test("relay verification never authorizes only the understood part of the clone"
     const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
     const source = await createDb({ path: join(home, "pstdio.db") });
     try {
-      await source.pglite.exec("INSERT INTO recovery_points(project_id,hours,captured_at) VALUES ('p',1,now())");
+      await source.pglite.exec(
+        "CREATE TABLE future_state (id text PRIMARY KEY); INSERT INTO future_state VALUES ('unknown')",
+      );
     } finally {
       await source.close();
     }
     await stageSqliteRecords(input);
-    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("recovery_points");
+    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("future_state");
     const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
     try {
       expect(store.meta().legacy?.state).toBeUndefined();
@@ -435,6 +437,63 @@ test("joined personal preferences require the exact account and a verified indep
       store.close();
     }
     await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("converted space");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("legacy recovery files stay in the rollback copy and require verification before relay cutover", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-recovery-"));
+  try {
+    await fixture(home, true);
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
+    const source = await createDb({ path: join(home, "pstdio.db") });
+    let reference: string;
+    try {
+      const svc = createExtensionStorageDBService(source.db);
+      await source.pglite.exec("UPDATE owners SET live_count=1000 WHERE extension_id='example.notes'");
+      await (await svc.open({ owner: { workbenchId: "p", extensionId: owner } })).setDataVersion("notes", 1);
+      await svc.recovery.capture("p", new Date("2026-11-22T10:00:00.000Z"));
+      const rows = await source.pglite.query<{ sha256: string }>(
+        "SELECT sha256 FROM recovery_point_owners WHERE hours=24",
+      );
+      expect(rows.rows).toHaveLength(1);
+      reference = join("pstdio.db-recovery", "p-70", "24", `${rows.rows[0]!.sha256}.json.gz`);
+      await svc.flushStatistics();
+    } finally {
+      await source.close();
+    }
+    const original = await readFile(join(home, reference));
+    await stageSqliteRecords(input);
+    const snapshot = join(home, "backups/sqlite-upgrade-129/work", reference);
+    expect(await readFile(snapshot)).toEqual(original);
+    await writeFile(snapshot, Buffer.alloc(original.length));
+    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("recovery file is damaged");
+    await writeFile(snapshot, original);
+    await prepareSqliteRelayCutover(input);
+    expect(await readFile(join(home, reference))).toEqual(original);
+    const previous = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      const svc = createExtensionStorageDBService(previous.db);
+      const points = await svc.recovery.list("p");
+      expect(points.map((point) => point.hours)).toEqual([1, 12, 24]);
+      const records = (await svc.open({ owner: { workbenchId: "p", extensionId: owner } })).records;
+      const key = projectCollectionItemId("p", "note", "2");
+      const before = (await records.read(key)).value;
+      expect(before).toEqual({ z: 2, a: true });
+      await records.commit({ operationId: "after-staging", edits: [{ recordId: key, replace: { z: 3 } }] });
+      expect((await records.read(key)).value).toEqual({ z: 3 });
+      await svc.recovery.restore("p", points[2]!);
+      expect((await records.read(key)).value).toEqual(before);
+      await svc.flushStatistics();
+    } finally {
+      await previous.close();
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }

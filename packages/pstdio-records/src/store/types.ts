@@ -69,6 +69,8 @@ export interface StagedEntry {
 }
 
 export interface CommitBatch {
+  /** Authored here, never a received or replayed batch. */
+  localSave?: Save;
   clearBuckets?: number[];
   recoverLocal?: Save[];
   puts?: RecordState[];

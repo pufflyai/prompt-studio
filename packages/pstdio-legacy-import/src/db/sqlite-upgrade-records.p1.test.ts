@@ -32,9 +32,9 @@ test("the locked clone verifies compacted tombstones in both retained pages and 
     }
     const input = { home, startedAt: 129, release: "0.53.0" };
     const read = () =>
-      withPlannedClone(input, async ({ inventory }, engine, _backup, files) =>
+      withPlannedClone(input, async ({ inventory }, engine, _backup, files, recovery) =>
         engine.transaction(async (tx) => {
-          const source = legacyRecordSource(tx, inventory, files);
+          const source = legacyRecordSource(tx, inventory, files, recovery);
           const saved = [];
           for await (const page of source.pages("p"))
             for (const row of page) saved.push([row.recordId, row.canonical?.deleted]);

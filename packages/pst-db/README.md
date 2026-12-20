@@ -8,8 +8,9 @@ inside that directory. The API refuses existing legacy data. Removing the
 flag does not convert an experimental home back to PGlite. Use the original
 home with the flag unset to return to the released runtime.
 
-The pilot supports Records-backed extension text fields. Standalone file
-projections and first-party extension migration are still in progress.
+The pilot supports declared collaborative text fields and projects editor
+changes into extension files and mounted documents. Pair the pilot host with
+the matching extension builds. Released extensions may use the older API.
 Use a disposable home and local test projects for qualification.
 
 The isolated experimental core is available through `pst-db/sqlite`.
@@ -36,6 +37,29 @@ and the following tables in foreign-key order. An inconsistent staged row
 stops conversion. No step promotes the staged database or changes the live
 engine. Record conversion, external assets, secret migration and whole-home
 verification must complete before a switch can be safe.
+
+The qualification tests use the five distinct SQL journals shipped from
+0.46.0 through 0.53.0. On Bun 1.4.4 on macOS ARM64, staging 100,000
+synthetic notifications took 3.0–3.8 seconds across those journals.
+A second verification wrote no rows. The 0.46.0 test also kills the process
+at 25,000, 50,000 and 75,000 rows and compares the resumed fingerprints
+with an uninterrupted conversion. These measurements cover core staging
+only. Old recovery points remain available in the original PGlite home.
+Relay preparation checks the compressed snapshot lengths and SHA-256 hashes
+on the private copy.
+
+### Rollback after conversion
+
+Only an app marked `converted` starts the temporary rollback log. Fresh
+SQLite homes and offline staging skip it. The app writes local record saves to
+`upgrade/since-upgrade.jsonl` for 30 days or until the device's rollback
+notice is dismissed. It uses immediate commits during this period. A pending
+file holds the edit until SQLite commits its checksum and the log append is
+flushed. On restart a matching checksum finishes an interrupted append.
+Reading the notice leaves the log intact. Dismissing it deletes the log.
+The log contains potentially private edits across projects, including text
+updates. Keep it local. It can assist manual recovery of record edits.
+It cannot replay sessions, notifications or other app database changes.
 
 The generated baseline has the ten retained core tables and `projections`,
 `device_preferences`, `schedule_cursors`, and `meta`. It also includes the
@@ -66,3 +90,35 @@ project file. Personal project values require a verified account and go to its
 private file. A resume verifies the account binding and every previously committed
 item. Missing manifests, conflicting canonical addresses or changed owners stop
 the import. This step never sets the converted marker or starts sync.
+
+## Local qualification measurements
+
+Five paired runs on macOS arm64 with Bun 1.4.4 compared the packaged CLI at
+`59a7c3caf4` (PGlite) and `6554add71e` (SQLite pilot with the matching extensions).
+The table gives medians. Each pair used fresh homes, alternating launch order.
+Both processes served the same API with Home, Session Browser, Onboarding and
+Skills enabled. The harness checked all four IDs in the project's UI metadata
+before recording success. It stopped each host and reopened the same project.
+
+| Measurement | PGlite | SQLite |
+| --- | ---: | ---: |
+| Launch to first authenticated project list | 249 ms | 93 ms |
+| Create request alone | 854 ms | 877 ms |
+| Launch through first project and extension metadata | 1,114 ms | 969 ms |
+| Process tree RSS two seconds later | 868 MiB | 549 MiB |
+| Relaunch to project list | 197 ms | 92 ms |
+| Relaunch through extension metadata | 239 ms | 133 ms |
+| Process tree RSS two seconds after reopening | 656 MiB | 441 MiB |
+
+The create request overlapped background startup work. Its median rose by
+23 ms. The total time from launch through the first project's metadata fell
+by 145 ms. This sample excludes desktop rendering, Planner and existing-home
+conversion. A desktop run and a representative pre-existing home are still
+needed for release qualification.
+
+A separate synthetic read probe at `2975be7aff` used 100,000 rows of highly
+repetitive structured data. Across 200 indexed windows of 50 rows, the median
+was 0.174 ms in the SQLite store and 1.160 ms with indexed PGlite SQL. The
+corresponding database sizes were 835 MB and 147 MB. The data compresses well
+and the probe does not estimate the footprint of a workspace with file-backed
+text. Measure disk use on a representative home before switching providers.

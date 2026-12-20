@@ -322,7 +322,13 @@ export const importRecord = async (
   if (owner.extensionId === deviceAutomationsOwnerId) verifyAssignment(row.recordId, record, base);
   if (kind.endsWith(`/${artifactRecordKind}`)) {
     registerArtifact(store, kind);
-    record = coreOwnerRecord(artifactMapping(id, kind, row.recordId), record, base, pending, stamp);
+    record = coreOwnerRecord(
+      artifactMapping(id, kind, row.recordId, row.native?.artifact?.key),
+      record,
+      base,
+      pending,
+      stamp,
+    );
   }
   const principal = owner.privateReader;
   if (principal)

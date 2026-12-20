@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { copyLegacyCore, type LegacyPreferenceSource, type LegacyRecordSource } from "pstdio-legacy-import";
+import { stageUpgradeNotifications } from "./../sqlite-services/upgrade-notifications";
 import { openSqliteDatabase } from "./connection.sqlite";
 import { stageOwnership } from "./stage-ownership";
 
@@ -34,7 +35,10 @@ export const stageSqliteCore = (
       const target = openSqliteDatabase({ home, experimental: true });
       return {
         ...target,
-        afterVerification: () => afterVerification?.(target),
+        afterVerification: (history) => {
+          stageUpgradeNotifications(target.db, history.interrupted);
+          afterVerification?.(target);
+        },
         async stageSpaces(source: LegacyPreferenceSource, records: LegacyRecordSource) {
           await stageOwnership(target, records);
           await stageSpaces?.(target, source, records);

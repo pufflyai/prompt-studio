@@ -41,3 +41,5 @@ export { createSqliteCoreServices } from "./sqlite-services/core-services";
 export type { HistoryCapture, HistoryChange } from "./sqlite-services/history-changes";
 export type { HistorySourceOwner } from "./sqlite-services/history-ownership";
 export { createSqliteScheduleCursorsService } from "./sqlite-services/local-state";
+
+export { deliverUpgradeNotifications } from "./sqlite-services/upgrade-notifications";
