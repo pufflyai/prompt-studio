@@ -7,6 +7,7 @@ export const plannerKinds = {
   "planner-review-requests": { text: ["/value/instructions"] },
   "planner-review-request-outcomes": {},
   "timeline.placements": { indexes: [{ equality: ["/value/deadlineId"] }] },
+  "ticket-cleanup": { indexes: [{ equality: ["/reference"] }] },
   templates: {},
   "template-preferences": {},
   "ticket-statuses": {},

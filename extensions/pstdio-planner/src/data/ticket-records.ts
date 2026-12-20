@@ -1,4 +1,4 @@
-import type { ExtensionStorageApi, JsonObject, RecordView } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, JsonObject, RecordEdit, RecordView } from "@pstdio/sdk/extensions";
 import { migratePlannerStorage } from "./migrate-storage";
 import { storedTicketAtAddress, TICKETS_COLLECTION, ticketAddresses } from "./ticket-record-address";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
@@ -21,11 +21,13 @@ const liveTickets = async (storage: ExtensionStorageApi, id: string) => {
 const deletions = async (storage: ExtensionStorageApi, id: string) =>
   Promise.all(ticketAddresses(storage, id).map((address) => storage.records.deletion(address)));
 
-export const isDeletedTicket = async (storage: ExtensionStorageApi, id: string, _legacyRecordId?: string) => {
+export const ticketDeletionState = async (storage: ExtensionStorageApi, id: string) => {
   const states = await deletions(storage, id);
-  if (!states.includes("deleted") || states.includes("pending")) return false;
-  return !(await liveTickets(storage, id)).length;
+  if (states.includes("pending")) return "pending";
+  if (states.includes("deleted") && !(await liveTickets(storage, id)).length) return "deleted";
 };
+export const isDeletedTicket = async (storage: ExtensionStorageApi, id: string, _legacyRecordId?: string) =>
+  (await ticketDeletionState(storage, id)) === "deleted";
 
 export const ticketValue = (ticket: StoredTicket, previous?: StoredTicketRecord) =>
   JSON.parse(JSON.stringify(writeTicketTags(ticketRecord(ticket), previous))) as JsonObject;
@@ -71,16 +73,19 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     }
     throw new Error(`Ticket ${id} kept changing while saving`);
   };
-  const remove = async (id: string, beforeCommit?: (recordId: string) => Promise<void>) => {
+  const remove = async (id: string, beforeCommit?: (recordId: string) => Promise<RecordEdit> | Promise<void>) => {
     let active = await liveTickets(storage, id);
-    if (active.length) await beforeCommit?.(active[0]!.record.id);
+    const cleanup = active.length ? await beforeCommit?.(active[0]!.record.id) : undefined;
     for (let attempt = 0; attempt < 5; attempt++) {
       if (!active.length) return isDeletedTicket(storage, id);
       const result = await records.commit({
         operationId: records.ids.create(),
         conditional: true,
         observed: active[0]!.record.at,
-        edits: active.map(({ record }) => ({ id: record.id, kind: record.kind, delete: true as const })),
+        edits: [
+          ...active.map(({ record }) => ({ id: record.id, kind: record.kind, delete: true as const })),
+          ...(cleanup ? [cleanup] : []),
+        ],
       });
       if (result.state !== "refused") return true;
       active = await liveTickets(storage, id);
