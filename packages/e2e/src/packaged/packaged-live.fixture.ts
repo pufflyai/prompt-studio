@@ -1,6 +1,7 @@
-import { type LiveClientMessage, liveClientMessageSchema, liveProtocolVersion } from "pst-sync-contracts";
+import { type LiveClientMessage, type LiveProtocolVersion, liveClientMessageSchema } from "pst-sync-contracts";
 
 export interface PeerLiveData {
+  protocolVersion: LiveProtocolVersion;
   discovery: Set<string | null>;
   deviceId: string;
   projectId: string;
@@ -52,7 +53,7 @@ export const createPeerLive = () => {
     handlers: {
       open(socket: Bun.ServerWebSocket<PeerLiveData>) {
         sockets.add(socket);
-        socket.send(JSON.stringify({ type: "ready", protocolVersion: liveProtocolVersion }));
+        socket.send(JSON.stringify({ type: "ready", protocolVersion: socket.data.protocolVersion }));
       },
       message(socket: Bun.ServerWebSocket<PeerLiveData>, data: string | Buffer) {
         const message = liveClientMessageSchema.parse(JSON.parse(String(data)));

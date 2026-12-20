@@ -25,6 +25,7 @@ export const buildBinary = () => {
   rmSync(EXTRACTED_FILES_ROOT, { recursive: true, force: true });
   execSync("bun run --cwd scripts build:host", {
     cwd: REPO_ROOT,
+    env: { ...process.env, ...(process.env.E2E_SQLITE === "1" ? { PSTDIO_EXPERIMENTAL_SQLITE: "1" } : {}) },
     stdio: "inherit",
     timeout: 300_000,
   });

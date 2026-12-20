@@ -123,7 +123,10 @@ export const startPackagedServe = async (
 ) => {
   signal?.throwIfAborted();
   stagePackagedPackageCache(tempRoot);
-  const descriptorPath = join(tempRoot, "runtime.json");
+  // Keep the pilot database separate from the runner's shared package cache and fixture files.
+  const pilot = process.env.E2E_SQLITE === "1" && !env.PSTDIO_EXPERIMENTAL_SQLITE && !env.PSTDIO_HOME;
+  const home = env.PSTDIO_HOME ?? (pilot ? join(tempRoot, "sqlite-home") : tempRoot);
+  const descriptorPath = join(home, "runtime.json");
   const {
     PSTDIO_EXTENSION_SOURCE_ROOT: _sourceRoot,
     PSTDIO_EXTENSION_RELEASE_REF: _releaseRef,
@@ -138,10 +141,11 @@ export const startPackagedServe = async (
       env: {
         ...runtimeEnv,
         HOME: tempRoot,
-        PSTDIO_HOME: tempRoot,
-        PSTDIO_DB_PATH: join(tempRoot, "db.sqlite"),
+        PSTDIO_HOME: home,
+        ...(pilot ? { PSTDIO_EXPERIMENTAL_SQLITE: "1", PSTDIO_ACCOUNT_FILE: join(home, "native-account.json") } : {}),
+        PSTDIO_DB_PATH: join(home, pilot ? "pstdio.db" : "db.sqlite"),
         PSTDIO_DEFAULT_EXTENSIONS: "[]",
-        PSTDIO_STORAGE_PATH: join(tempRoot, "storage"),
+        PSTDIO_STORAGE_PATH: join(home, "storage"),
         // Retain setup/shutdown phases after the fixture removes its disposable home.
         PSTDIO_LOG_PATH: join(
           import.meta.dirname,
