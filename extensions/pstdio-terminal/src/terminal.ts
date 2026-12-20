@@ -1,3 +1,4 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import {
   defineCommand,
   definePlacement,
@@ -62,9 +63,14 @@ export const terminal = defineView({
 
 const openInWorkspace = async (ctx: ExtensionContextBase & { resource?: ResourceRef }, workspaceId?: string) => {
   const workspace = await selectTerminalWorkspace(ctx, { workspaceId, resource: ctx.resource });
-  const identity = await ctx.resources.allocate({ kind: terminalResource.id });
+  const { records } = ctx.storage;
+  const identity = await ctx.resources.allocate({
+    operationId: records.ids.create(),
+    kind: terminalResource.id,
+    record: { kind: "terminal", value: { workspaceId: workspace.id } },
+  });
   const index = identity.shorthand.match(/\d+$/)?.[0] ?? identity.shorthand;
-  const resource: ResourceRef = {
+  const resource = {
     type: terminalResource.id,
     id: identity.id,
     shorthand: identity.shorthand,
@@ -74,7 +80,13 @@ const openInWorkspace = async (ctx: ExtensionContextBase & { resource?: Resource
     icon: "square-terminal",
     metadata: { workspaceId: workspace.id },
   };
-  await ctx.storage.set(`last-terminal:${workspace.id}`, resource);
+  const result = await records.commit({
+    operationId: records.ids.create(),
+    edits: [
+      { kind: "lastTerminal", id: projectRecordId(ctx.projectId, `last-terminal:${workspace.id}`), replace: resource },
+    ],
+  });
+  if (result.state === "refused") throw new Error("Could not save this workspace’s terminal.");
   ctx.navigation.open({ kind: "panel", panel: terminalPlacement.ref, resource, open: "pin" });
   return resource;
 };

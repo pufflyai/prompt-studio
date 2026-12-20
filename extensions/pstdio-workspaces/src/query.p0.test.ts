@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountDevice, ExtensionWorkspace } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { queryWorkspaces } from "./query";
 import { workspacesView } from "./views";
 
@@ -104,4 +105,14 @@ test("device groups stay separate when the device list is unavailable", async ()
   const { rows } = await query(undefined, workspaces);
   const grouping = workspacesView.body.defaultSettings?.columnGrouping ?? "";
   expect(rows.map((row) => row.attributes[grouping])).toEqual([localDevice.id, ...olderMacs]);
+});
+
+test("every workspace list can load its saved views from the declared Records kind", () => {
+  const lists = extension.views?.filter((view) => view.body.kind === "resourceList") ?? [];
+  expect(lists.map((view) => view.id)).toContain("workspaces");
+  for (const { body } of lists) {
+    if (body.kind !== "resourceList") throw new Error("Expected workspace list");
+    expect(body.views?.kind).toBe("view");
+    expect(extension.storage?.kinds.view).toBeDefined();
+  }
 });

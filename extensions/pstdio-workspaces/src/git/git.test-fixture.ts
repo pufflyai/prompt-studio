@@ -2,7 +2,8 @@ import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionWorkspace, ProcessRunInput } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workspaceStorage } from "../workspace-storage.test-fixture";
 
 export const gitFixture = async (commit = true) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "git-workspaces-")));
@@ -38,7 +39,7 @@ export const gitFixture = async (commit = true) => {
     home: ExtensionWorkspace | null = { id: "home", isDefault: true, rootPath: root, executionKind: "local" },
   ) =>
     makeCommandContext({
-      storage: createMemoryStorage(),
+      storage: workspaceStorage(),
       params: {},
       overrides: {
         workspaces: { getDefault: async () => home },

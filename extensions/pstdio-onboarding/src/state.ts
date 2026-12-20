@@ -1,3 +1,4 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import {
@@ -14,9 +15,13 @@ const progressSchema = onboardingStateSchema.omit({ hidden: true, completed: tru
 });
 
 const progress = async (ctx: ExtensionContextBase) => {
-  const { records } = ctx.storage.scope({ type: "project" });
-  const record = await records.read(records.id("setup"));
-  return record.value ? progressSchema.parse(record.value) : undefined;
+  const page = await ctx.storage.records.query({
+    kind: "setup",
+    where: { id: projectRecordId(ctx.projectId, "setup") },
+    limit: 1,
+  });
+  const record = page.rows[0];
+  return { saved: record ? progressSchema.parse(record.value) : undefined, observed: page.at };
 };
 
 const applyChoices = async (ctx: ExtensionContextBase, current: OnboardingState, request: UpdateOnboarding) => {
@@ -39,40 +44,47 @@ const applyChoices = async (ctx: ExtensionContextBase, current: OnboardingState,
 };
 
 export const createSetupState = () => {
-  const status = async (ctx: ExtensionContextBase) => (await progress(ctx))?.status ?? "new";
+  const status = async (ctx: ExtensionContextBase) => (await progress(ctx)).saved?.status ?? "new";
   const load = async (ctx: ExtensionContextBase) => {
-    const saved = await progress(ctx);
+    const { saved, observed } = await progress(ctx);
     const current = onboardingStateSchema.parse({
       ...(saved ?? initial),
       completed: saved?.status === "completed" || saved?.status === "skipped",
       hidden: (await ctx.settings.get("hidden")) ?? false,
     });
-    return { current, started: !!saved, resumeWork: saved?.status === "started" && saved.harnesses !== null };
+    return { current, observed, started: !!saved, resumeWork: saved?.status === "started" && saved.harnesses !== null };
   };
   const read = async (ctx: ExtensionContextBase) => (await load(ctx)).current;
   let pending: Promise<unknown> = Promise.resolve();
   const update = (ctx: ExtensionContextBase, request: UpdateOnboarding) => {
     const operation = pending.then(async () => {
-      const { current, started } = await load(ctx);
+      const { current, started, observed } = await load(ctx);
       if (request.step === "start" && started) return current;
       if (request.step === "visibility") {
         await ctx.settings.set("hidden", request.hidden);
         return { ...current, hidden: request.hidden };
       }
       const state = await applyChoices(ctx, current, request);
-      const storage = ctx.storage.scope({ type: "project" });
+      const { records } = ctx.storage;
       let result = "started";
       if (request.step === "complete") result = "completed";
       if (request.step === "skip") result = "skipped";
-      await storage.records.commit({
-        operationId: storage.ids.create(),
+      const outcome = await records.commit({
+        operationId: records.ids.create(),
+        conditional: true,
+        observed,
         edits: [
           {
-            recordId: storage.records.id("setup"),
+            kind: "setup",
+            id: projectRecordId(ctx.projectId, "setup"),
             replace: { status: result, harnesses: state.harnesses, workAreas: state.workAreas },
           },
         ],
       });
+      if (outcome.state === "refused") {
+        if (request.step === "start") return read(ctx);
+        throw new Error("Onboarding choices changed. Review them and try again.");
+      }
       return state;
     });
     pending = operation.catch(() => {});

@@ -67,6 +67,7 @@ export const relatedResourcesView = defineView({
   icon: "link",
   body: {
     kind: "resourceList",
+    views: { kind: "view" },
     refreshEvents: [
       viewDataEvents.resourceAnchorsChanged,
       viewDataEvents.resourcesChanged,
