@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
+import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
 import { openStore, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
@@ -195,4 +195,65 @@ test("durable descriptor ingest failures propagate on inline and HTTP without qu
   expect(input.replica.meta().appliedSeq).toBe(0);
   expect(input.replica.meta().quarantined).toEqual([]);
   expect(input.replica.store.count()).toBe(0);
+});
+
+test("catch-up counts a referenced batch toward the durable tail and never charges its retry twice", async () => {
+  const { input, batch, envelope } = await setup();
+  const blob = await sealBlob(input.space, encode(batch));
+  const update = await envelope({ blobId: blob.blobId });
+  const relay = {
+    ...input.relay,
+    blobs: { put: async () => {}, get: async () => blob.bytes },
+    read: async () => ({ status: "updates" as const, state: null, lastSequence: 1, updates: [update], more: false }),
+  };
+  const { bytesRead } = await readRemote({ ...input, relay });
+  expect(bytesRead).toBeGreaterThanOrEqual(blob.bytes.byteLength + Buffer.from(update.payload, "base64").length);
+  expect((await readRemote({ ...input, relay })).bytesRead).toBe(0);
+});
+
+test("a complete replica repairs an authenticated state missing a batch at the same head even after compacting", async () => {
+  const { input, batch, envelope } = await setup();
+  const update = await envelope(batch);
+  const summary = { format: 2, epoch: 0, upToSeq: 1, devices: {} };
+  const state = await sealState(input.space, input.documentId, {
+    baseStateId: null,
+    through: 1,
+    state: encode({ ...summary, upToPos: 0, pages: {} }),
+    summary: encode(summary),
+    blobIds: [],
+  });
+  let head = {
+    ...state,
+    byteLength: Buffer.from(state.payload, "base64").length,
+    createdAt: update.createdAt,
+    deviceId: "other",
+  };
+  let published = 0;
+  const relay: import("pst-sync/relay").DocumentRelay = {
+    ...input.relay,
+    blobs: {
+      put: async () => {},
+      get: async () => {
+        throw new Error("unexpected page download");
+      },
+    },
+    read: async () => ({ status: "updates", state: head, lastSequence: 1, updates: [], more: false }),
+    replace: async (next) => {
+      expect(next.baseStateId).toBe(head.stateId);
+      expect(next.through).toBe(1);
+      expect(next.blobIds.length).toBeGreaterThan(0);
+      published++;
+      head = { ...head, ...next, byteLength: Buffer.from(next.payload, "base64").length };
+      return true;
+    },
+  };
+  await applyInlineUpdate(input, update);
+  input.replica.store.commit({ meta: { manifestUpTo: 1, joined: true } });
+  await expect(readRemote({ ...input, relay, readOnly: true })).rejects.toThrow("diverged");
+  expect(published).toBe(0);
+  await readRemote({ ...input, relay });
+  expect(published).toBe(1);
+  expect(input.replica.store.get("item")?.val.value).toBe("accepted");
+  await readRemote({ ...input, relay });
+  expect(published).toBe(1);
 });

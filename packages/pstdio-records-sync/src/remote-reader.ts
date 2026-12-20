@@ -25,11 +25,11 @@ const openBatch = async (input: StateInput, update: StoredUpdate) => {
 };
 const readBatch = async (input: StateInput, update: StoredUpdate) => {
   const value = await openBatch(input, update);
-  if (value.type === "batch") return value.batch;
+  if (value.type === "batch") return { ...value.batch, blobBytes: 0 };
   // Fetch and provider failures retry this sequence, outside invalid authenticated wire classification.
   const encrypted = await withObjectSlot(input.origin, input.signal, () => input.relay.blobs!.get(value.blobId));
   const bytes = await openSealed(input, () => openBlob(input.space, value.blobId, encrypted));
-  return decodeBatch(bytes, update.sequence, input.signal);
+  return { ...(await decodeBatch(bytes, update.sequence, input.signal)), blobBytes: encrypted.byteLength };
 };
 
 const knownState = (meta: Meta) => meta.relayStateId !== null || meta.manifest !== null || meta.epoch > 0;
@@ -56,6 +56,34 @@ const joinObservedStream = async (input: StateInput, result: ReadResult) => {
   await input.replica.store.durable();
 };
 
+// Only a complete replica at the same ordered head can prove the summary dropped
+// a device batch. An earlier state can legitimately be missing batches in its tail.
+const repairMissingBatches = async (
+  input: StateInput,
+  result: ReadResult,
+  meta: Meta,
+  summary: ReturnType<typeof summarySchema.parse>,
+) => {
+  const state = result.state;
+  if (meta.joined && meta.appliedSeq > result.lastSequence && summary.epoch === meta.epoch)
+    throw new Error("Relay canonical head moved backward");
+  if (
+    !state ||
+    !meta.joined ||
+    meta.quarantined.length ||
+    summary.epoch !== meta.epoch ||
+    state.through !== meta.appliedSeq ||
+    result.lastSequence !== meta.appliedSeq ||
+    meta.appliedSeq === 0
+  )
+    return false;
+  const missing = Object.entries(meta.devices).some(([device, n]) => (summary.devices[device] ?? 0) < n);
+  if (!missing) return false;
+  if (input.readOnly || Object.entries(summary.devices).some(([device, n]) => (meta.devices[device] ?? 0) < n))
+    throw new Error("Relay canonical batch history diverged");
+  await publishLatestState(input, state.stateId, "repair");
+  return true;
+};
 const alignState = async (input: StateInput, result: ReadResult) => {
   const { replica } = input;
   const meta = replica.meta();
@@ -75,11 +103,11 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   if (!result.state) return false;
   const summary = summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)));
   if (summary.upToSeq !== result.state.through) throw new Error("State summary position mismatch");
-  if (meta.joined && meta.appliedSeq > result.lastSequence && summary.epoch === meta.epoch)
-    throw new Error("Relay canonical head moved backward");
+
   // The join-intent marker can survive an interrupted initial download. Only a
   // previously accepted canonical position/epoch can be rebased as an old stream.
   const refound = meta.joined && (meta.epoch > 0 || meta.appliedSeq > 0) && summary.epoch !== meta.epoch;
+  if (await repairMissingBatches(input, result, meta, summary)) return true;
   const repairsQuarantine = meta.quarantined.some((sequence) => sequence <= result.state!.through);
   // A founded state can contain every record at sequence zero. A fresh replica at
   // zero still needs that epoch's pages before it can consider itself caught up.
@@ -102,7 +130,7 @@ const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch) => {
   input.signal.throwIfAborted();
   input.replica.applyBatches([batch], "remote", { joined: true });
 };
-const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<typeof readBatch>>) => {
+const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<typeof decodeBatch>>) => {
   input.signal.throwIfAborted();
   if (!batch.assets.length) return;
   if (!input.assets) throw new Error("Records asset transport is unavailable");
@@ -114,12 +142,12 @@ const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<ty
 
 const durableBytes = async (input: StateInput, update: StoredUpdate) => {
   await input.replica.store.durable();
-  return (update.payload.length * 3) / 4;
+  return Buffer.byteLength(update.payload, "base64");
 };
 
 /** Optional live bytes never quarantine or advance a cursor until they fully decode. */
 export const applyInlineUpdate = async (input: StateInput, update: StoredUpdate) => {
-  let batch: Awaited<ReturnType<typeof readBatch>>;
+  let batch: Awaited<ReturnType<typeof decodeBatch>>;
   try {
     const value = await openBatch(input, update);
     if (value.type === "blob") return undefined;
@@ -159,7 +187,7 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
   }
   await ingestBatchAssets(input, batch);
   applyOrderedUpdate(input, batch);
-  return durableBytes(input, update);
+  return batch.blobBytes + (await durableBytes(input, update));
 };
 
 /** Drain a contiguous relay tail; adopt complete states before crossing a pruned gap. */
