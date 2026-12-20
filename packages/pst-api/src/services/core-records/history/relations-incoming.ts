@@ -4,11 +4,14 @@ import type { SpaceHandle } from "../../records/service";
 import type { RecordsOwner } from "../../records/types";
 import type { LocalKind } from "../links-types";
 import type { HistoryLinkOwnership } from "./relations-owner";
+import { projectReference } from "./relations-project";
 import { historyAddress, historyLinksIn, historyRoles, historySourceIn, historyTarget } from "./relations-state";
 import type { HistoryLinkBinding, HistoryLinkSource, HistoryRelationInput } from "./relations-types";
 
 export const createHistoryIncoming = (input: HistoryRelationInput, ownership: HistoryLinkOwnership) => {
-  const namespaces = async (target: HistoryLinkSource, exact?: HistorySourceOwner) => {
+  type Target = HistoryLinkSource | { projectId: string };
+  const targetAddress = (target: Target) => ("kind" in target ? historyAddress(target) : projectReference.target);
+  const namespaces = async (target: Target, exact?: HistorySourceOwner) => {
     const scope = await ownership.namespaces(target, exact);
     const handles: { owner: RecordsOwner; handle: SpaceHandle }[] = [];
     for (const owner of [scope.privateSpace, scope.localSpace]) {
@@ -42,7 +45,7 @@ export const createHistoryIncoming = (input: HistoryRelationInput, ownership: Hi
   };
   type Candidate = { owner: RecordsOwner; roles: Set<string> };
   type PageOptions = {
-    target: HistoryLinkSource;
+    target: Target;
     limit: number;
     after?: string;
     kind?: LocalKind;
@@ -50,7 +53,7 @@ export const createHistoryIncoming = (input: HistoryRelationInput, ownership: Hi
     cleanup?: boolean;
   };
   const collect = (scope: Awaited<ReturnType<typeof namespaces>>, options: PageOptions) => {
-    const address = historyAddress(options.target);
+    const address = targetAddress(options.target);
     const candidates = new Map<string, Map<SpaceHandle, Candidate>>();
     let more = false;
     for (const { owner, handle } of scope.handles) {
@@ -78,7 +81,7 @@ export const createHistoryIncoming = (input: HistoryRelationInput, ownership: Hi
   };
   const keysFor = (row: NonNullable<HistoryLinkBinding["row"]>, candidate: Candidate, options: PageOptions) => {
     const links = historyLinksIn(row.val);
-    const address = historyAddress(options.target);
+    const address = targetAddress(options.target);
     return [...candidate.roles]
       .map((role) => `${role}:${address}`)
       .filter((key) => {
@@ -142,7 +145,15 @@ export const createHistoryIncoming = (input: HistoryRelationInput, ownership: Hi
       page: (options: Omit<PageOptions, "target" | "exactOwner">) => page({ ...options, target }, scope),
     };
   };
-  return { forTarget };
+  const forProject = async (projectId: string) => {
+    const target = { projectId };
+    const scope = await namespaces(target);
+    return {
+      key: scope.key,
+      page: (options: Pick<PageOptions, "limit" | "after" | "kind">) => page({ ...options, target }, scope),
+    };
+  };
+  return { forTarget, forProject };
 };
 
 export type HistoryIncoming = ReturnType<typeof createHistoryIncoming>;

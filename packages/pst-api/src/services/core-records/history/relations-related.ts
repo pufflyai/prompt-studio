@@ -1,11 +1,17 @@
 import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../../records/identity";
-import { linkObject } from "../links-state";
-import type { LocalKind } from "../links-types";
+import { linkFlags, linkObject } from "../links-state";
+import { isProjectResource, type LocalKind } from "../links-types";
 import type { HistoryIncoming } from "./relations-incoming";
 import { historyAddress, historyLinksIn, historyTarget } from "./relations-state";
 import type { HistoryLinkSource, HistoryRelationInput } from "./relations-types";
 
+type RelatedOptions = {
+  limit: number;
+  after?: string;
+  signal?: AbortSignal;
+  direction?: "outgoing" | "incoming" | "both";
+};
 const decode = (key: string, token?: string) => {
   if (!token) return undefined;
   let value: unknown;
@@ -39,15 +45,30 @@ export const createRelatedHistory = (input: HistoryRelationInput, incoming: Hist
       if (binding.source.deviceId === input.deviceId) rows.set(historyAddress(binding.source), binding.source.entityId);
     return { rows, scanned: page.scanned, more: page.next !== null };
   };
-  return async (
-    kind: LocalKind,
-    projectId: string,
-    anchor: ResourceRef,
-    options: { limit: number; after?: string; signal?: AbortSignal; direction?: "outgoing" | "incoming" | "both" },
-  ) => {
+  const projectIds = async (kind: LocalKind, projectId: string, anchor: ResourceRef, options: RelatedOptions) => {
+    if (anchor.id !== projectId || anchor.device) return { ids: [], next: null };
+    const scope = await incoming.forProject(projectId);
+    const direction = options.direction ?? "outgoing";
+    const key = requestHash([projectId, kind, "project", direction, scope.key]);
+    const page = await scope.page({ kind, limit: options.limit, after: decode(key, options.after) });
+    options.signal?.throwIfAborted();
+    const ids = page.rows.flatMap(({ binding, keys }) => {
+      if (binding.source.deviceId !== input.deviceId) return [];
+      const links = historyLinksIn(binding.row!.val);
+      return keys.some((k) => {
+        const flags = linkFlags(links[k]);
+        return (direction !== "incoming" && flags.fromItem) || (direction !== "outgoing" && flags.fromTarget);
+      })
+        ? [binding.source.entityId]
+        : [];
+    });
+    return { ids, next: page.next ? Buffer.from(JSON.stringify([1, key, page.next])).toString("base64url") : null };
+  };
+  return async (kind: LocalKind, projectId: string, anchor: ResourceRef, options: RelatedOptions) => {
     if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 200)
       throw new Error("History reference page accepts 1 to 200 rows");
     options.signal?.throwIfAborted();
+    if (isProjectResource(anchor)) return projectIds(kind, projectId, anchor, options);
     const target: HistoryLinkSource = {
       projectId,
       kind: anchor.type as LocalKind,

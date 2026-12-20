@@ -35,7 +35,7 @@ const hasLegacyServices = (
   !!handle.deps.boardViewsService &&
   "create" in handle.deps.activityEventsService;
 
-export const createTestApp = async (options: TestAppOptions = {}) => {
+export const openTestApp = async (options: TestAppOptions = {}) => {
   const tempRoot = options.storageRoot === undefined ? mkdtempSync(join(tmpdir(), "pstdio-api-test-app-")) : undefined;
   const harnessRegistry = options.harnessRegistry;
   try {
@@ -61,10 +61,6 @@ export const createTestApp = async (options: TestAppOptions = {}) => {
         connectionSecretStore: options.connectionSecretStore,
       },
     );
-    if (!hasLegacyServices(handle)) {
-      await handle.close();
-      throw new Error("This test fixture requires the legacy app services");
-    }
     const closeApp = handle.close;
 
     return {
@@ -81,4 +77,13 @@ export const createTestApp = async (options: TestAppOptions = {}) => {
     if (tempRoot) rmSync(tempRoot, { recursive: true, force: true });
     throw error;
   }
+};
+
+export const createTestApp = async (options: TestAppOptions = {}) => {
+  const handle = await openTestApp(options);
+  if (!hasLegacyServices(handle)) {
+    await handle.close();
+    throw new Error("This test fixture requires the legacy app services");
+  }
+  return handle;
 };

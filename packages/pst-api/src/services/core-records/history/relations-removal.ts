@@ -1,5 +1,6 @@
 import type { HistorySourceOwner } from "pst-db/sqlite";
 import { authorChanges } from "../../records/author";
+import { linkFlags } from "../links-state";
 import type { LocalLinkChange, LocalResource } from "../links-types";
 import { historyItemId } from "./identity";
 import type { HistoryIncoming } from "./relations-incoming";
@@ -64,6 +65,17 @@ export const createHistoryRemoval = (
     authorChanges(bound.handle, changes, { actor: "core.history.remove" });
     await bound.handle.store.durable();
   };
+  const collectChanges = (bound: HistoryLinkBinding, resource: LocalResource, changes: LocalLinkChange[]) => {
+    for (const [key, value] of Object.entries(historyLinksIn(bound.row?.val ?? {}))) {
+      const target = historyTarget(resource.projectId, key, value);
+      if (!target) continue;
+      if (linkFlags(value).fromItem) changes.push({ source: resource, target });
+      if (target.type === "project" && linkFlags(value).fromTarget) {
+        const { role, ...project } = target;
+        changes.push({ source: project, target: { ...resource, role } });
+      }
+    }
+  };
   const removeResource = async (resource: LocalResource) => {
     const source = localHistorySource(input.deviceId, resource);
     const claim = ownership.claimed(source);
@@ -74,10 +86,7 @@ export const createHistoryRemoval = (
       : undefined;
     for (const bound of [local, privateBinding]) {
       if (!bound) continue;
-      for (const [key, value] of Object.entries(historyLinksIn(bound.row?.val ?? {}))) {
-        const target = historyTarget(source.projectId, key, value);
-        if (target) changes.push({ source: resource, target });
-      }
+      collectChanges(bound, resource, changes);
       await retire(bound);
     }
     return changes;

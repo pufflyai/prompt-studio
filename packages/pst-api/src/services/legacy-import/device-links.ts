@@ -13,8 +13,10 @@ import {
   storageLimits,
 } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
+import { projectEndpoint, projectReference } from "../core-records/history/relations-project";
 import { historyAddress, historyDescriptor, historyTarget } from "../core-records/history/relations-state";
 import type { HistoryLinkSource } from "../core-records/history/relations-types";
+import { isLocalResource, isProjectResource } from "../core-records/links-types";
 import { requestHash } from "../records/identity";
 import { coreItemReference } from "../records/references";
 import { segment, spaceFile } from "../records/space-file";
@@ -33,7 +35,50 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
   );
   const insert = db.query("INSERT INTO temp.import_device_links VALUES (?,?,?,?)");
   let count = 0;
+  const previous = db.query<{ detail: string }, [string, string]>(
+    "SELECT detail FROM temp.import_device_links WHERE id=? AND key=?",
+  );
+  const addProject = (from: ResourceAnchor, to: ResourceAnchor, details: unknown) => {
+    const reverse = isProjectResource(from);
+    const project = reverse ? from : to;
+    const local = reverse ? to : from;
+    if (
+      project.id !== projectId ||
+      !isLocalResource(local) ||
+      from.device ||
+      to.device ||
+      !to.role ||
+      projectRow(db, local)?.project_id !== projectId
+    )
+      throw new Error("Unresolved legacy project link");
+    const id = historyAddress({ kind: local.type, deviceId, entityId: local.id, projectId });
+    const key = `${to.role}:${projectReference.target}`;
+    const direction = reverse ? "fromTarget" : "fromItem";
+    const prior = previous.get(id, key);
+    const old = prior && JSON.parse(prior.detail);
+    if (old?.[direction]) throw new Error("Duplicate legacy project link");
+    const value = {
+      ...old,
+      ...projectReference.details,
+      target: projectEndpoint(projectId),
+      [direction]: true,
+      legacy: { ...old?.legacy, [direction]: details },
+    };
+    if (!historyTarget(projectId, key, value)) throw new Error("Invalid project link reference");
+    if (prior)
+      db.run("UPDATE temp.import_device_links SET detail=? WHERE id=? AND key=?", [JSON.stringify(value), id, key]);
+    else {
+      insert.run(
+        id,
+        key,
+        JSON.stringify({ kind: local.type, deviceId, entityId: local.id, projectId }),
+        JSON.stringify(value),
+      );
+      count++;
+    }
+  };
   const add = (from: ResourceAnchor, to: ResourceAnchor, details: unknown) => {
+    if (isProjectResource(from) || isProjectResource(to)) return addProject(from, to, details);
     if (
       (from.type !== "session" && from.type !== "workspace") ||
       (to.type !== "session" && to.type !== "workspace") ||

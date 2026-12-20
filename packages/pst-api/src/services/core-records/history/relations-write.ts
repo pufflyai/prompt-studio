@@ -5,9 +5,10 @@ import type { JsonObject } from "pstdio-records";
 import { joinPath } from "pstdio-records";
 import { authorChanges } from "../../records/author";
 import { coreItemReference } from "../../records/references";
-import { isLocalResource, type LocalLinkChange, type LocalResource } from "../links-types";
+import { isLocalResource, isProjectResource, type LocalLinkChange, type LocalResource } from "../links-types";
 import { historyItemId } from "./identity";
 import type { HistoryLinkOwnership } from "./relations-owner";
+import { changeProjectAnchor } from "./relations-project";
 import { historyAddress, historyLinksIn } from "./relations-state";
 import { type HistoryLinkBinding, type HistoryRelationInput, localHistorySource } from "./relations-types";
 
@@ -53,12 +54,14 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
     links: JsonObject,
     raw: ResourceRef,
     operation: "add" | "remove" | "upsert",
+    reverse = false,
   ) => {
     const anchor = resourceAnchorSchema.parse(raw);
     const role = anchor.role ?? "context";
-    if (!isLocalResource(anchor)) throw new Error("History relations require a session or workspace target");
     if (anchor.projectId && anchor.projectId !== resource.projectId)
       throw new Error("Resource belongs to another project");
+    if (isProjectResource(anchor)) return changeProjectAnchor(resource, links, anchor, operation, reverse);
+    if (!isLocalResource(anchor) || reverse) throw new Error("Invalid private history target");
     const target = { ...anchor, projectId: resource.projectId, extensionId: "pstdio" };
     const targetDeviceId = target.device?.id ?? input.deviceId;
     const reference = coreItemReference(
@@ -92,6 +95,7 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
     resource: LocalResource,
     anchors: ResourceAnchor[] | ResourceRef[],
     operation: "add" | "remove" | "upsert",
+    reverse = false,
   ) => {
     const source = localHistorySource(input.deviceId, resource);
     const existing = await ownership.resolve(source);
@@ -100,12 +104,16 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
     if (!bound) throw new Error("History source is unavailable");
     await ownership.ensureDescriptor(bound);
     const links = structuredClone(historyLinksIn(bound.row?.val ?? {}));
-    const changes: LocalLinkChange[] = anchors.flatMap((raw) => applyAnchor(resource, links, raw, operation));
+    const changes: LocalLinkChange[] = anchors.flatMap<LocalLinkChange>((raw) =>
+      applyAnchor(resource, links, raw, operation, reverse),
+    );
     if (changes.length) await writeHistoryLinks(bound, links);
     return changes;
   };
   return {
     admit,
+    fromProject: (resource: LocalResource, anchor: ResourceAnchor, operation: "remove" | "upsert") =>
+      mutate(resource, [anchor], operation, true),
     upsert: (resource: LocalResource, anchors: ResourceAnchor[]) => mutate(resource, anchors, "upsert"),
     add: (resource: LocalResource, anchors: ResourceAnchor[]) => mutate(resource, anchors, "add"),
     remove: (resource: LocalResource, anchors: ResourceRef[]) => mutate(resource, anchors, "remove"),

@@ -17,6 +17,9 @@ export interface CoreResourceLinks extends LocalResourceLinks {
   /** Callback must remain synchronous: final app SQL runs in the indexed check's JS turn. */
   runWithFileReferences<T>(projectId: string, fileId: string, run: (used: boolean) => T): Promise<T>;
 }
+export const isProjectResource = (resource: ResourceRef) =>
+  resource.extensionId === "pstdio" && resource.type === "project";
+export const isHistoryAnchor = (resource: ResourceRef) => isLocalResource(resource) || isProjectResource(resource);
 export const isLocalResource = (resource: ResourceRef): resource is ResourceRef & { type: LocalKind } =>
   (!resource.extensionId || resource.extensionId === "pstdio") &&
   (resource.type === "session" || resource.type === "workspace");

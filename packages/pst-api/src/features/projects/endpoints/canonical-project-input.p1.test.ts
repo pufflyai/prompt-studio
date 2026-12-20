@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { testWithApp } from "../../../test-utils/test-with-app";
 
-test("projects accept camelCase create and update fields with legacy response aliases", async () => {
+testWithApp("projects accept camelCase create and update fields with legacy response aliases", async (openApp) => {
   const root = mkdtempSync(join(tmpdir(), "project-input-"));
-  const { app, close } = await createTestApp();
+  const { app, close } = await openApp();
   const headers = { "content-type": "application/json" };
   try {
     const response = await app.request("/v1/projects", {

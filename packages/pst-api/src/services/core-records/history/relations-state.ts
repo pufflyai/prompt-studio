@@ -5,6 +5,7 @@ import { recordId } from "../../records/identity";
 import { coreReferenceTarget } from "../../records/references";
 import { linkObject } from "../links-state";
 import { historyItemId } from "./identity";
+import { projectReference } from "./relations-project";
 import type { HistoryLinkSource } from "./relations-types";
 
 export const historyAddress = (source: HistoryLinkSource) =>
@@ -57,6 +58,18 @@ export const historyTarget = (projectId: string, key: string, value: unknown) =>
   const address = key.slice(separator + 1);
   const marker = coreReferenceTarget(entry, address, "core");
   const deviceId = entry?.targetDeviceId;
+  if (
+    target.type === "project" &&
+    target.extensionId === "pstdio" &&
+    target.id === projectId &&
+    target.projectId === projectId &&
+    !target.device &&
+    deviceId === undefined &&
+    address === projectReference.target &&
+    marker?.kind === "project" &&
+    marker.ownerId === "core"
+  )
+    return { ...target, projectId, role: key.slice(0, separator) as ResourceAnchor["role"] };
   if (
     target.extensionId !== "pstdio" ||
     (target.type !== "session" && target.type !== "workspace") ||

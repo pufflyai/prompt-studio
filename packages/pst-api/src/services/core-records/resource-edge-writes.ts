@@ -4,7 +4,13 @@ import type { Change, Json } from "pstdio-records";
 import { authorChanges } from "../records/author";
 import type { SpaceHandle } from "../records/service";
 import { itemLinks, linkFlags, linkObject, linkPointer } from "./links-state";
-import { isLocalResource, type LocalResource } from "./links-types";
+import {
+  isHistoryAnchor,
+  isLocalResource,
+  isProjectResource,
+  type LocalLinkChange,
+  type LocalResource,
+} from "./links-types";
 import { logicalEdges, type ResourceEdge, resourceAddress, resourceKey, roles } from "./resource-edge-reader";
 import type { EdgeInput } from "./resource-edges";
 
@@ -95,6 +101,10 @@ const plan = (handle: SpaceHandle, changes: Map<string, Change>, entry: Pair, re
 const deviceKey = (target: ResourceAnchor, deviceId: string) =>
   JSON.stringify([resourceKey(target), target.device?.id ?? deviceId]);
 const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target[]) => {
+  for (const endpoint of [source, ...targets]) {
+    if (isProjectResource(endpoint) && (endpoint.id !== source.projectId || endpoint.device))
+      throw new Error("Invalid history project anchor");
+  }
   const device = isLocalResource(source);
   if (device) input.history.requireDeviceSource(source);
   const selected = [
@@ -105,10 +115,12 @@ const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target
       ]),
     ).values(),
   ];
-  const local = selected.filter((target) => device && isLocalResource(target));
-  const shared = selected.filter((target) => !device || !isLocalResource(target));
+  const privateTarget = (target: Target) =>
+    device ? isHistoryAnchor(target) : isProjectResource(source) && isLocalResource(target);
+  const local = selected.filter(privateTarget);
+  const shared = selected.filter((target) => !privateTarget(target));
   const handle = await input.open(source.projectId);
-  const anchors = local.length ? await input.history.readDeviceAnchors(source, false) : [];
+  const anchors = device && local.length ? await input.history.readDeviceAnchors(source, false) : [];
   const keys = new Set(local.map((target) => deviceKey(target, input.deviceId)));
   const privateEdges: ResourceEdge[] = anchors
     .filter((anchor) => keys.has(deviceKey(anchor, input.deviceId)))
@@ -116,6 +128,15 @@ const snapshot = async (input: EdgeInput, source: LocalResource, targets: Target
       source,
       target: { ...anchor, extensionId: "pstdio", projectId: source.projectId, role: anchor.role ?? "context" },
     }));
+  if (isProjectResource(source)) {
+    for (const target of local) {
+      input.history.requireDeviceSource(target);
+      for (const anchor of await input.history.readDeviceAnchors(target, true)) {
+        if (isProjectResource(anchor))
+          privateEdges.push({ source, target: { ...publicEndpoint(target), role: anchor.role ?? "context" } });
+      }
+    }
+  }
   await handle.store.durable();
   return { handle, local, privateEdges, shared };
 };
@@ -130,6 +151,23 @@ export const createEdgeWrites = (input: EdgeInput) => {
       const pairs = batch.shared.map((target) => pair(batch.handle, source, target));
       return action({ ...batch, pairs, current: [...batch.privateEdges, ...pairs.flatMap((entry) => entry.current)] });
     });
+  };
+  const applyPrivate = async (source: LocalResource, pending: Target[], operation: "add" | "remove") => {
+    const added: LocalLinkChange[] = [];
+    if (isProjectResource(source)) {
+      for (const target of pending) {
+        added.push(
+          ...(await input.history.fromProject(
+            publicEndpoint(target),
+            { ...source, role: target.role },
+            operation === "remove" ? "remove" : "upsert",
+          )),
+        );
+      }
+      return added;
+    }
+    const mutate = operation === "remove" ? input.history.links.remove : input.history.upsertDeviceAnchors;
+    return pending.length ? await mutate(source, pending) : [];
   };
   const apply = async (source: LocalResource, batch: Batch, operation: "add" | "remove", preserve = false) => {
     const { handle, pairs, local, privateEdges } = batch;
@@ -146,8 +184,7 @@ export const createEdgeWrites = (input: EdgeInput) => {
       authorChanges(handle, [...changes.values()], { actor: "core.links", conditional: true });
       await handle.store.durable();
     }
-    const mutate = operation === "remove" ? input.history.links.remove : input.history.upsertDeviceAnchors;
-    const changed = pending.length ? await mutate(source, pending) : [];
+    const changed = await applyPrivate(source, pending, operation);
     return operation === "remove" ? batch.current : [...added, ...changed];
   };
   return {

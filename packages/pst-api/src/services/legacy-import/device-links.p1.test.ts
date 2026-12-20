@@ -12,6 +12,7 @@ test("local session links stay off the project stream and move to the first auth
   const home = await mkdtemp(join(tmpdir(), "ps-device-links-"));
   try {
     const db = await createDb({ path: join(home, "pstdio.db") });
+    const project = { projectId: "p", extensionId: "pstdio", type: "project", id: "p" };
     const source = { projectId: "p", extensionId: "pstdio", id: "s", type: "session", label: "Session" };
     const workspace = {
       projectId: "p",
@@ -25,7 +26,10 @@ test("local session links stay off the project stream and move to the first auth
       await db.pglite.exec(`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','PS',now(),now());
  INSERT INTO workspaces(id,name,project_id,workspace_shorthand,created_at,updated_at) VALUES ('w','Work','p','WS-1',now(),now());
  INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ('s','Session','p',now(),now())`);
-      await createResourceLinksDBService(db.db).add(source, [{ ...workspace, role: "source" }]);
+      const links = createResourceLinksDBService(db.db);
+      await links.add(source, [{ ...workspace, role: "source" }]);
+      await links.add(workspace, [project]);
+      await links.add(project, [workspace]);
     } finally {
       await db.close();
     }
@@ -51,6 +55,7 @@ test("local session links stay off the project stream and move to the first auth
       expect(await app.core.links.readAnchors("session", "p", "s")).toMatchObject([{ ...workspace, role: "source" }]);
       expect((await app.core.links.relatedLocalIds("session", "p", workspace, { limit: 1 })).ids).toEqual(["s"]);
       expect(local.history.owner("session", "s")).toBeNull();
+      expect((await app.core.resourceEdges.list({ resource: project, direction: "both" })).items).toHaveLength(2);
       const device = app.records.forOwner({ ...core, space: { type: "local-unclaimed" } });
       expect((await device.get(id))?.value.localSource).toMatchObject({
         kind: "session",
@@ -61,6 +66,11 @@ test("local session links stay off the project stream and move to the first auth
       await app.core.history.reconcile("p");
       expect(local.history.owner("session", "s")).toEqual({ projectId: "p", owner });
       expect(await device.get(id)).toBeUndefined();
+      for (const direction of ["incoming", "outgoing"] as const) {
+        expect((await app.core.links.relatedLocalIds("workspace", "p", project, { limit: 1, direction })).ids).toEqual([
+          "w",
+        ]);
+      }
       const claimed = app.records.forOwner({ ...core, space: { type: "private", userId: historyOwnerKey(owner) } });
       expect((await claimed.get(id))?.value.links).toMatchObject({
         [`source:core:${historyItemId("workspace", "device", "w")}`]: { target: workspace, fromItem: true },

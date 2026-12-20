@@ -1,6 +1,7 @@
 import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { HistorySourceOwner } from "pst-db/sqlite";
-import { anchorKey, linkObject } from "../links-state";
+import type { Json } from "pstdio-records";
+import { anchorKey, linkFlags, linkObject } from "../links-state";
 import { historyBindingDevice } from "./relations-device";
 import type { HistoryIncoming } from "./relations-incoming";
 import type { HistoryLinkOwnership } from "./relations-owner";
@@ -27,6 +28,17 @@ export const historySourceResource = (
   };
 };
 
+const requestedDirection = (
+  target: ResourceAnchor,
+  value: Json,
+  options: { incomingOnly?: boolean; includeIncoming?: boolean },
+) => {
+  if (target.type !== "project") return !options.incomingOnly;
+  const flags = linkFlags(value);
+  return (
+    (!options.incomingOnly && flags.fromItem) || ((options.incomingOnly || options.includeIncoming) && flags.fromTarget)
+  );
+};
 export const createHistoryLinkReads = (
   input: HistoryRelationInput,
   ownership: HistoryLinkOwnership,
@@ -63,10 +75,27 @@ export const createHistoryLinkReads = (
     options.signal?.throwIfAborted();
     const anchors = new Map<string, ResourceAnchor>();
     const reader = await incoming.forTarget(source, owner);
-    const direct = options.incomingOnly ? undefined : await reader.direct();
-    for (const [key, value] of Object.entries(historyLinksIn(direct?.row?.val ?? {}))) {
+    const direct = await reader.direct();
+    if (direct) collectDirect(source, direct, options, anchors, owner);
+    if (options.includeIncoming || options.incomingOnly) await readIncoming(reader, anchors, options.signal, owner);
+    options.signal?.throwIfAborted();
+    return [...anchors.values()];
+  };
+  const collectDirect = (
+    source: HistoryLinkSource,
+    direct: HistoryLinkBinding,
+    options: { incomingOnly?: boolean; includeIncoming?: boolean },
+    anchors: Map<string, ResourceAnchor>,
+    owner?: HistorySourceOwner,
+  ) => {
+    for (const [key, value] of Object.entries(historyLinksIn(direct.row?.val ?? {}))) {
       const target = historyTarget(source.projectId, key, value);
-      if (!target || !direct) continue;
+      if (!target) continue;
+      if (!requestedDirection(target, value, options)) continue;
+      if (target.type === "project") {
+        anchors.set(anchorKey(target), target);
+        continue;
+      }
       const deviceId = linkObject(value)?.targetDeviceId;
       if (typeof deviceId !== "string") continue;
       const { device: _storedDevice, ...resource } = target;
@@ -74,9 +103,6 @@ export const createHistoryLinkReads = (
       const anchor = { ...resource, ...((owner || deviceId !== input.deviceId) && { device }) };
       anchors.set(anchorKey(anchor), anchor);
     }
-    if (options.includeIncoming || options.incomingOnly) await readIncoming(reader, anchors, options.signal, owner);
-    options.signal?.throwIfAborted();
-    return [...anchors.values()];
   };
   return { read };
 };

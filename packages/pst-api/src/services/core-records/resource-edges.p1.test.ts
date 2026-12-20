@@ -155,3 +155,36 @@ test("device relations support incoming anchors without entering shared related-
     await f.close();
   }
 });
+
+test("project anchors stay private and preserve both directions and roles across restart", async () => {
+  const f = await setup();
+  const project = { type: "project", extensionId: "pstdio", id: projectId, projectId };
+  try {
+    f.local.sessions.create({ project_id: projectId, id: "s", title: "secret" });
+    await f.core.resourceEdges.add(session, [project]);
+    await f.core.resourceEdges.add(project, [session]);
+    await f.restart();
+    const links = f.core.resourceEdges;
+    const outgoing = { source: project, target: { ...session, role: "context" } } as const;
+    const incoming = { source: session, target: { ...project, role: "context" } } as const;
+    expect((await links.list({ resource: project })).items).toEqual([outgoing]);
+    expect((await links.list({ resource: session, direction: "incoming" })).items).toEqual([outgoing]);
+    expect((await links.list({ resource: project, direction: "incoming" })).items).toEqual([incoming]);
+    expect((await links.related({ resources: [project], direction: "both" })).items).toEqual([]);
+    await links.add(project, [{ ...session, role: "primary" }]);
+    expect(await links.removeValidated(project, [session], [outgoing])).toBeNull();
+    expect(await links.find(session, [project])).toEqual([incoming]);
+    const current = await links.find(project, [session]);
+    expect(current).toEqual([{ source: project, target: { ...session, role: "primary" } }]);
+    await links.removeValidated(project, [session], current);
+    expect((await links.list({ resource: project, direction: "both" })).items).toEqual([incoming]);
+    await expect(links.add({ ...project, id: "wrong" }, [session])).rejects.toThrow("project");
+    await expect(
+      links.add(project, [{ ...session, device: { ownerId: "other", name: "B", id: "B" } }]),
+    ).rejects.toThrow("device");
+    await links.removeResource(session);
+    expect((await links.list({ resource: project, direction: "both" })).items).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});

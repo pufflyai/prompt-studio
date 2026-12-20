@@ -3,7 +3,13 @@ import type { SpaceHandle } from "../records/service";
 import { readSharedAnchors, relatedSharedLocalIds } from "./links-read";
 import { removeSharedResource } from "./links-removal";
 import { anchorKey } from "./links-state";
-import { type CoreResourceLinks, isLocalResource, type LocalResource, type PrivateHistoryLinks } from "./links-types";
+import {
+  type CoreResourceLinks,
+  isHistoryAnchor,
+  isLocalResource,
+  type LocalResource,
+  type PrivateHistoryLinks,
+} from "./links-types";
 import { mutateSharedLinks } from "./links-write";
 import type { createProjectLinkAdmission } from "./project-link-admission";
 
@@ -32,8 +38,8 @@ export const createCoreResourceLinks = (input: {
     for (const anchor of anchors)
       if (anchor.projectId && anchor.projectId !== resource.projectId)
         throw new Error("Resource belongs to another project");
-    const local = anchors.filter(isLocalResource);
-    const shared = anchors.filter((anchor) => !isLocalResource(anchor));
+    const local = anchors.filter(isHistoryAnchor);
+    const shared = anchors.filter((anchor) => !isHistoryAnchor(anchor));
     if (local.length && !input.history) throw new Error("Private history links are not configured");
     return admission.run(resource.projectId, async () => {
       const history = local.length ? await input.history![operation](resource, local) : [];
@@ -65,7 +71,7 @@ export const createCoreResourceLinks = (input: {
     relatedLocalIds: (kind, projectId, anchor, options) =>
       admission.run(projectId, async () => {
         if (anchor.projectId && anchor.projectId !== projectId) return { ids: [], next: null };
-        if (isLocalResource(anchor)) {
+        if (isHistoryAnchor(anchor)) {
           if (!input.history) throw new Error("Private history links are not configured");
           return input.history.relatedLocalIds(kind, projectId, anchor, options);
         }

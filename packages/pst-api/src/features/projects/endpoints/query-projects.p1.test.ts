@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
+import { testWithApp } from "../../../test-utils/test-with-app";
 
-test("project queries page past fifty and preserve legacy field aliases", async () => {
-  const { app, deps, close } = await createTestApp();
+testWithApp("project queries page past fifty and preserve legacy field aliases", async (openApp) => {
+  const { app, deps, close } = await openApp();
   try {
     for (let index = 0; index < 52; index++) await deps.projectService.create({ name: `Project ${index}` });
     const response = await app.request("/v1/projects/query");

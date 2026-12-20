@@ -95,8 +95,8 @@ export const createHistoryLinkOwnership = (input: HistoryRelationInput) => {
     bound.row = bound.handle.store.get(historyAddress(bound.source));
     return bound;
   };
-  const namespaces = async (source: HistoryLinkSource, exact?: HistorySourceOwner) => {
-    const claim = source.deviceId === input.deviceId ? claimed(source) : undefined;
+  const namespaces = async (source: HistoryLinkSource | { projectId: string }, exact?: HistorySourceOwner) => {
+    const claim = "deviceId" in source && source.deviceId === input.deviceId ? claimed(source) : undefined;
     let owner = exact ?? claim?.owner;
     if (!owner) {
       const active = await input.privateOwner?.();
