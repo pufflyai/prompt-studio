@@ -1,11 +1,9 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage as createIdStorage } from "@pstdio/sdk/testing";
 import { createFolder, moveNote } from "./folders";
+import { noteStorage } from "./note-storage.fixture";
 import { createNote } from "./notes";
 import { createNotesMount } from "./test-mount";
 import { notesTree } from "./tree";
-
-const coreIds = createIdStorage().ids;
 
 test("builds notes and folders from one listing without probing missing sidecars", async () => {
   const mount = createNotesMount();
@@ -49,7 +47,7 @@ test("builds notes and folders from one listing without probing missing sidecars
 
 test("lists notes from a local project workspace without repository context", async () => {
   const mount = createNotesMount();
-  const note = await createNote(mount, coreIds.create(), "Folder notes");
+  const note = await createNote(mount, noteStorage().records.ids.create(), "Folder notes");
   const groups = await notesTree.body.body({
     extensionId: "pstdio.notes",
     projectId: "notes-project",
@@ -112,7 +110,7 @@ test("unavailable files do not load a note mount", async () => {
 
 test("read-only files remain readable without offering note mutations", async () => {
   const mount = createNotesMount();
-  const note = await createNote(mount, coreIds.create(), "Read-only note");
+  const note = await createNote(mount, noteStorage().records.ids.create(), "Read-only note");
   const groups = await notesTree.body.body({
     artifacts: { mount: () => mount },
     workspaces: {

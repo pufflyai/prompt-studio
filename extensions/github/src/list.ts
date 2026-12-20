@@ -1,4 +1,5 @@
 import { defineCommand, type ExtensionContextBase, l10n, type ResourceRef } from "@pstdio/sdk/extensions";
+import { catalogIds } from "./catalog";
 import { githubJson } from "./github-process";
 import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./identity";
 import { cachedIndicator, prIndicator, runIndicator, withStatuses } from "./status";
@@ -86,7 +87,7 @@ const section = async (
       });
     }
   }
-  for (const item of await ctx.storage.collection<GithubIdentity>(source.name).list()) add(item.id);
+  for await (const id of catalogIds(ctx.storage, source.name)) add(id);
   return [...rows.values()];
 };
 

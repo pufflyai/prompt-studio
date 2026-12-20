@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage as createIdStorage } from "@pstdio/sdk/testing";
+import { noteStorage } from "./note-storage.fixture";
 import { createNote, renameNote, writeNote } from "./notes";
 import { noteResources } from "./resources";
 import { createNotesMount } from "./test-mount";
 
-const coreIds = createIdStorage().ids;
-
 test("searches existing notes by title and content and opens their resource page", async () => {
   const mount = createNotesMount();
-  const note = await createNote(mount, coreIds.create());
+  const note = await createNote(mount, noteStorage().records.ids.create());
   await writeNote(mount, note.id, "# Research plan\nDiscuss sidebar accessibility");
   const ctx = {
     extensionId: "pstdio.notes",
