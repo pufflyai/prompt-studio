@@ -1,6 +1,4 @@
 import { Box, HStack, Progress, Stack, Text } from "@chakra-ui/react";
-import { EmptyState } from "@pstdio/ui";
-import { Gauge } from "lucide-react";
 import { useId } from "react";
 import { formatPercent, formatProjection, formatResetIn, quotaBar } from "../format";
 import { quotaSeries } from "../quota-history";
@@ -12,8 +10,6 @@ import { QuotaIcon } from "./quota-icon";
 interface QuotaListProps {
   providers: ProviderQuotas[];
   dashboard: boolean;
-  collapsed: string[];
-  onToggleSection(id: string): void;
   now: number;
 }
 
@@ -79,28 +75,12 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
   );
 };
 
-interface ProviderSectionProps {
-  provider: ProviderQuotas;
-  dashboard: boolean;
-  expanded: boolean;
-  onToggleSection(id: string): void;
-  now: number;
-}
+export const hasReadings = (provider: ProviderQuotas) => provider.status === "available" && provider.limits.length > 0;
 
-const ProviderSection = (props: ProviderSectionProps) => {
-  const { provider, dashboard, expanded, onToggleSection, now } = props;
+const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; now: number }) => {
+  const { provider, dashboard, now } = props;
   const t = useT();
-  const readingsId = useId();
   const nameId = useId();
-  const available = provider.status === "available" && provider.limits.length > 0;
-  const heading = (
-    <>
-      <QuotaIcon name={provider.icon ?? "terminal"} />
-      <Text as="span" textAlign="start" minW="0" truncate id={nameId} textStyle="paragraph/M/medium" flex="1">
-        {provider.label}
-      </Text>
-    </>
-  );
   return (
     <Stack
       as="li"
@@ -113,50 +93,39 @@ const ProviderSection = (props: ProviderSectionProps) => {
       borderRadius={dashboard ? "xs" : undefined}
       borderColor="border.subtle"
     >
-      {dashboard ? (
-        <HStack gap="xs">{heading}</HStack>
-      ) : (
-        <HStack asChild gap="xs" cursor="pointer" color="fg" _hover={{ color: "fg.muted" }}>
-          <button
-            type="button"
-            aria-label={t("details.toggleSection", "Quotas for {{provider}}", { provider: provider.label })}
-            aria-expanded={expanded}
-            aria-controls={readingsId}
-            onClick={() => onToggleSection(provider.id)}
-          >
-            {heading}
-          </button>
-        </HStack>
-      )}
+      <HStack gap="xs">
+        <QuotaIcon name={provider.icon ?? "terminal"} />
+        <Text minW="0" truncate id={nameId} textStyle="paragraph/M/medium">
+          {provider.label}
+        </Text>
+      </HStack>
       <Stack
-        id={readingsId}
         gap="md"
         minW="0"
-        hidden={!expanded}
         display={dashboard ? "grid" : "flex"}
         gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
       >
-        {expanded &&
-          (available ? (
-            provider.limits.map((limit) => (
-              <Limit key={limit.id} limit={limit} provider={provider} detailed={dashboard} now={now} />
-            ))
-          ) : (
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
-              {provider.message ?? t("details.noData", "No quota data for this sign-in.")}
-            </Text>
-          ))}
+        {hasReadings(provider) ? (
+          provider.limits.map((limit) => (
+            <Limit key={limit.id} limit={limit} provider={provider} detailed={dashboard} now={now} />
+          ))
+        ) : (
+          <Text
+            textStyle="paragraph/S/regular"
+            color="fg.muted"
+            title={provider.message}
+            aria-description={provider.message}
+          >
+            {t("details.noData", "No quota data available.")}
+          </Text>
+        )}
       </Stack>
     </Stack>
   );
 };
 
 export const QuotaList = (props: QuotaListProps) => {
-  const { providers, dashboard, collapsed, onToggleSection, now } = props;
-  const t = useT();
-  if (!providers.length) {
-    return <EmptyState icon={<Gauge />} title={t("details.noHarness", "No enabled harnesses report quotas")} />;
-  }
+  const { providers, dashboard, now } = props;
   return (
     <Stack
       as="ul"
@@ -170,14 +139,7 @@ export const QuotaList = (props: QuotaListProps) => {
       divideColor="border.subtle"
     >
       {providers.map((provider) => (
-        <ProviderSection
-          key={provider.id}
-          provider={provider}
-          dashboard={dashboard}
-          expanded={dashboard || !collapsed.includes(provider.id)}
-          onToggleSection={onToggleSection}
-          now={now}
-        />
+        <ProviderSection key={provider.id} provider={provider} dashboard={dashboard} now={now} />
       ))}
     </Stack>
   );

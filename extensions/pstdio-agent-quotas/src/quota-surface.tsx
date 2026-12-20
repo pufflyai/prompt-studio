@@ -1,8 +1,8 @@
 import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
-import { ChartLine, X } from "lucide-react";
+import { EmptyState, ScrollArea } from "@pstdio/ui";
+import { ChartLine, Gauge, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { QuotaList } from "./components/quota-list";
+import { hasReadings, QuotaList } from "./components/quota-list";
 import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
 
@@ -19,7 +19,10 @@ interface QuotaSurfaceProps {
 
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
   const { providers, current, dashboard, onDashboardChange, unavailable = false, error, onDismissError, now } = props;
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const canGraph = providers?.some(hasReadings) ?? false;
+  useLayoutEffect(() => {
+    if (dashboard && !canGraph) onDashboardChange(false);
+  }, [dashboard, canGraph, onDashboardChange]);
   const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [naturalHeight, setNaturalHeight] = useState<number>();
@@ -43,9 +46,6 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
       ? [currentReport, ...providers.filter((provider) => provider.id !== currentReport.id)]
       : providers;
   const reading = providers === undefined && !unavailable && !error;
-  const toggleSection = (id: string) => {
-    setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
-  };
   return (
     <Box maxW="100vw" minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
       <Stack gap="0" minH="0" maxH="100dvh" overflow="clip">
@@ -53,7 +53,7 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
           <Text as="h2" textStyle="paragraph/M/medium" flex="1">
             {t("views.details", "Agent quotas")}
           </Text>
-          {(dashboard || !!allProviders?.length) && (
+          {canGraph && (
             <IconButton
               aria-label={
                 dashboard ? t("details.collapse", "Show compact quotas") : t("details.expand", "Show quota dashboard")
@@ -83,20 +83,19 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
                 </Button>
               </HStack>
             )}
-            {providers === undefined && !error && (
+            {reading && (
               <Text role="status" textStyle="paragraph/S/regular" color="fg.muted" pb="md">
-                {reading
-                  ? t("details.reading", "Reading quotas…")
-                  : t("details.unavailable", "Quota readings unavailable.")}
+                {t("details.reading", "Reading quotas…")}
               </Text>
             )}
-            {allProviders && (
-              <QuotaList
-                providers={allProviders}
-                dashboard={dashboard}
-                collapsed={collapsed}
-                onToggleSection={toggleSection}
-                now={now}
+            {!!allProviders?.length && (
+              <QuotaList providers={allProviders} dashboard={dashboard && canGraph} now={now} />
+            )}
+            {!allProviders?.length && !reading && !error && (
+              <EmptyState
+                icon={<Gauge />}
+                title={t("details.noData", "No quota data available.")}
+                description={allProviders ? t("details.noHarness", "No enabled harnesses report quotas") : undefined}
               />
             )}
           </Stack>

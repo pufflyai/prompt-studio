@@ -31,14 +31,15 @@ const renderPopover = (
     </ChakraProvider>,
   );
 
-test("all readings open expanded with the current harness first and the rest in catalog order", () => {
+test("all readings stay visible with the current harness first and the rest in catalog order", () => {
   const markup = renderPopover(providers[1]);
   expect(markup.match(/aria-valuenow="\d+"/g)).toEqual([
     'aria-valuenow="51"',
     'aria-valuenow="50"',
     'aria-valuenow="52"',
   ]);
-  expect(markup.match(/aria-expanded="true"/g)).toHaveLength(3);
+  expect(markup).not.toMatch(/<[^>]+ aria-expanded=/);
+  expect(markup.match(/<button/g)).toHaveLength(1);
   expect(markup).toContain('aria-label="Show quota dashboard"');
   expect(markup).not.toContain("chevron");
   expect(markup).not.toContain("Expand dashboard");
@@ -88,4 +89,27 @@ test("dismissing a failed read waits for a successful overview before reporting 
 
   expect(renderPopover(undefined, false, { providers: [] })).not.toContain('role="status"');
   expect(renderPopover()).toContain('role="progressbar"');
+});
+
+test("without readings the graph toggle stays hidden even for enabled harnesses", () => {
+  const empty: ProviderQuotas[] = [
+    { ...providers[0]!, limits: [] },
+    { ...providers[1]!, status: "unsupported", limits: [], message: "Unsupported" },
+    { ...providers[2]!, status: "unavailable", message: "Not signed in" },
+  ];
+  for (const dashboard of [false, true]) {
+    const markup = renderPopover(providers[0], dashboard, { providers: empty });
+    expect(markup).not.toContain("aria-pressed");
+    expect(markup.match(/No quota data available\./g)).toHaveLength(3);
+    expect(markup).not.toContain("quota history");
+    expect(renderPopover(undefined, dashboard, { providers: [] })).not.toContain("aria-pressed");
+    expect(renderPopover(undefined, dashboard, {})).not.toContain("aria-pressed");
+  }
+});
+
+test("zero remaining is a reading and keeps the graph toggle available", () => {
+  const exhausted = { ...providers[0]!, limits: [{ id: "weekly", label: "Weekly", remainingPercent: 0 }] };
+  const markup = renderPopover(undefined, false, { providers: [exhausted] });
+  expect(markup).toContain('aria-valuenow="0"');
+  expect(markup).toContain('aria-label="Show quota dashboard"');
 });

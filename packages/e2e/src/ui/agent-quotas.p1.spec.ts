@@ -64,7 +64,7 @@ const quotaReports = (now: number) => [
   },
 ];
 
-test("all harness readings stay reachable in one scrolling viewport through collapse and refresh", async ({
+test("all harness readings stay reachable in one scrolling viewport through view changes and refresh", async ({
   page,
   request,
 }) => {
@@ -110,12 +110,10 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   const collapse = frame.getByRole("button", { name: "Show compact quotas" });
   await expect(expand).toHaveAttribute("aria-pressed", "false");
   await expect(expand).toHaveText("");
-  const section = codex.getByRole("button", { name: "Quotas for Codex" });
-  await section.press("Enter");
-  await expect(section).toHaveAttribute("aria-expanded", "false");
-  await expect(reading).toHaveCount(0);
-  await expect(reviewLimit).toHaveCount(0);
-  await expect(otherReading).toBeVisible();
+  await expect(frame.getByRole("list").getByRole("button")).toHaveCount(0);
+  await codex.getByText("Codex", { exact: true }).click();
+  await expect(reading).toBeVisible();
+  await expect(reviewLimit).toBeVisible();
 
   const width = () => popover.evaluate((element) => element.clientWidth);
   const compactWidth = await width();
@@ -204,12 +202,9 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await collapse.click();
   await expect(expand).toHaveAttribute("aria-pressed", "false");
   await expect.poll(width).toBe(compactWidth);
-  await expect(section).toHaveAttribute("aria-expanded", "false");
-  await codex.getByText("Codex", { exact: true }).click();
-  await expect(reading).toBeVisible();
-  await expect(reviewLimit).toBeVisible();
-  await claude.getByRole("button", { name: "Quotas for Claude Code" }).click();
-  await expect(otherReading).toHaveCount(0);
+  await claude.getByText("Claude Code", { exact: true }).click();
+  await expect(otherReading).toBeVisible();
+  await expect(frame.getByRole("progressbar")).toHaveCount(6);
 
   await page.clock.fastForward(30_000);
   providers[0]!.limits[0]!.remainingPercent = 24;
@@ -331,4 +326,51 @@ test("switching sessions keeps the last quota reading until the widget can fit t
   const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true }).frameLocator("iframe");
   await expect(popover.getByRole("listitem").first()).toHaveAccessibleName("OpenCode");
   await expect(popover.getByRole("listitem", { name: "Claude Code" })).toBeVisible();
+});
+
+test("the dashboard is available only while at least one harness has a reading", async ({ page, request }) => {
+  const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Empty quotas" }) });
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  const providers = quotaReports(Date.now());
+  const empty = providers.map((provider) => ({
+    ...provider,
+    status: "unavailable",
+    limits: [],
+    message: `${provider.label} unavailable`,
+  }));
+  let readings: ((typeof empty)[number] | (typeof providers)[number])[] = empty;
+  await page.route("**/extensions/commands/pstdio.agent-quotas.command.quotas/execute", (route) =>
+    route.fulfill({ json: { outcome: { ok: true, value: readings } } }),
+  );
+  await page.clock.install();
+  await page.goto(`/projects/${id}`);
+  const popover = page.locator('[role="dialog"][aria-label="Agent quotas"]');
+  const frame = popover.frameLocator("iframe");
+  await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
+  const message = frame.getByText("No quota data available.", { exact: true });
+  await expect(message).toHaveCount(2);
+  await expect(frame.getByRole("button")).toHaveCount(0);
+  const width = () => popover.evaluate((element) => element.clientWidth);
+  const compactWidth = await width();
+
+  readings = [providers[0]!, empty[1]!];
+  await page.clock.fastForward(60_000);
+  await frame.getByRole("button", { name: "Show quota dashboard" }).click();
+  await expect.poll(width).toBeGreaterThan(compactWidth);
+  await expect(message).toHaveCount(1);
+  await frame.getByText("Codex", { exact: true }).click();
+  await expect(frame.getByLabel(/quota history/)).toHaveCount(2);
+
+  readings = empty;
+  await page.clock.fastForward(60_000);
+  await expect(message).toHaveCount(2);
+  await expect(frame.getByRole("button")).toHaveCount(0);
+  await expect.poll(width).toBe(compactWidth);
+
+  readings = [];
+  await page.clock.fastForward(60_000);
+  await expect(frame.getByText("No enabled harnesses report quotas")).toBeVisible();
+  await expect(message).toHaveCount(1);
+  await expect(frame.getByRole("button")).toHaveCount(0);
 });

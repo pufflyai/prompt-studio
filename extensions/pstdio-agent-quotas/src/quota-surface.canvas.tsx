@@ -91,11 +91,12 @@ const providers: ProviderQuotas[] = [
 
 interface PreviewProps {
   dashboard?: boolean;
-  state: "readings" | "empty" | "loading";
+  state: "readings" | "unavailable" | "empty" | "loading";
 }
 
 const Preview = (props: PreviewProps) => {
   const { state } = props;
+  const unavailable = providers.map((provider) => ({ ...provider, status: "unavailable" as const, limits: [] }));
   const [dashboard, setDashboard] = useState(props.dashboard ?? false);
   return (
     <ChakraProvider value={psTheme}>
@@ -105,7 +106,7 @@ const Preview = (props: PreviewProps) => {
           onDashboardChange={setDashboard}
           now={now}
           current={state === "readings" ? providers[1] : undefined}
-          providers={{ loading: undefined, empty: [], readings: providers }[state]}
+          providers={{ loading: undefined, empty: [], unavailable, readings: providers }[state]}
           onDismissError={() => {}}
         />
       </Box>
@@ -117,10 +118,14 @@ export default { title: "Extensions/Agent quotas", component: Preview } satisfie
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "All harnesses expanded",
-  description: "Over-limit readings show projected usage. Use the graph icon to see the dashboard.",
+  description:
+    "Harness names are static. All limits stay visible. The graph icon appears only when a harness has readings.",
   args: { state: "readings" },
   controls: {
-    state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },
+    state: {
+      type: "select",
+      options: ["readings", "unavailable", "empty", "loading"].map((value) => ({ value, label: value })),
+    },
   },
 };
 
@@ -129,4 +134,10 @@ export const Dashboard: CanvasFrame<PreviewProps> = {
   description:
     "One row per harness. The orange forecast starts at the current balance. A ring marks where it crosses the dashed limit.",
   args: { state: "readings", dashboard: true },
+};
+
+export const Unavailable: CanvasFrame<PreviewProps> = {
+  name: "No quota readings",
+  description: "All enabled harnesses stay listed with the same empty message and no dashboard control.",
+  args: { state: "unavailable" },
 };

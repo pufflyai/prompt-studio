@@ -48,7 +48,6 @@ const ScopedQuotaView = ({ client, propsStore, mount }: QuotaViewProps) => {
 
   return (
     <QuotaSurface
-      key={visible ? "open" : "closed"}
       dashboard={dashboard}
       onDashboardChange={setDashboard}
       current={status.status?.selected}

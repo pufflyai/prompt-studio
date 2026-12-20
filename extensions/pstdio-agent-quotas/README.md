@@ -1,10 +1,12 @@
 # Agent Quotas
 
-Click **Agent quotas** in the status bar to see remaining allowances and reset times for every enabled harness that reports quotas. Each time you open the popover, all sections start expanded. The harness the status bar follows comes first, followed by the others in catalog order.
+Click **Agent quotas** in the status bar to see remaining allowances and reset times for every enabled harness that reports quotas. All limits stay visible under their harness name. The harness the status bar follows comes first, followed by the others in catalog order.
 
-Click a harness name to hide or show all its limits together. Each bar fills to the remaining allowance. Diagonal stripes mark the part you’re projected to use before reset. If you’re likely to run out early, the fill turns red and a message shows the projected total, for example “On track for 110% usage”. Hover over a reading for the projected total. Without a forecast, the fill stays solid.
+Each bar fills to the remaining allowance. Diagonal stripes mark the part you’re projected to use before reset. If you’re likely to run out early, the fill turns red and a message shows the projected total, for example “On track for 110% usage”. Hover over a reading for the projected total. Without a forecast, the fill stays solid.
 
-Use the graph icon to switch between the compact list and the dashboard. The dashboard always shows one full-width row per harness with all its limits visible. Each graph labels the current balance and projected usage at their respective points. A dashed line marks 100%. A hollow circle marks where the forecast crosses that limit before reset. Hover or use the keyboard to inspect readings. Switching back restores your compact row choices.
+Harnesses without readings show “No quota data available.” Hover over that message for any details from the harness. If no harness has readings, the popover stays compact and hides the graph icon.
+
+Use the graph icon to switch between the compact list and the dashboard. The dashboard always shows one full-width row per harness with all its limits visible. Each graph labels the current balance and projected usage at their respective points. A dashed line marks 100%. A hollow circle marks where the forecast crosses that limit before reset. Hover or use the keyboard to inspect readings. The forecast line and its endpoint are orange, even when projected usage exceeds the limit.
 
 The status bar shows the icon of the harness it follows: the harness for the active saved session. Away from a session, it follows the saved project preference or the first enabled harness. Agent Quotas supports Claude Code, Codex, GitHub Copilot, OpenCode, and Pi when they report usage.
 
