@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { project_extensions as instances, installed_extension_sources as sources } from "../db/schemas.sqlite";
 import { parseProjectExtensionId, projectExtensionId } from "./instance-row";

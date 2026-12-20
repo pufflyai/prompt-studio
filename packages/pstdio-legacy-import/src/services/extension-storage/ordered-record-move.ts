@@ -1,5 +1,5 @@
-import type { StorageObserver, StorageOwner } from "pstdio-sync";
-import { type OrderedMoveInput, prepareOrderedMove } from "pstdio-sync/records";
+import type { StorageObserver, StorageOwner } from "pst-sync";
+import { type OrderedMoveInput, prepareOrderedMove } from "pst-sync/records";
 import type { DbClient } from "../../db/connection.pglite";
 import { type OrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { rememberOrderedTextGeneration } from "./ordered-native-recovery";

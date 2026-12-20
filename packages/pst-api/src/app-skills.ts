@@ -1,4 +1,4 @@
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { createRecordsSkillService } from "./services/records-skills/catalog";
 import type { RecordsSkillsInput } from "./services/records-skills/types";
 import { createSkillService, type SkillServiceDeps } from "./services/skill-service";

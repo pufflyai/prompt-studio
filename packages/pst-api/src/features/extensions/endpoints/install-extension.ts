@@ -3,7 +3,7 @@ import {
   installExtensionRequestSchema,
   installExtensionResponseSchema,
   uploadExtensionRequestSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { extensionInstallFailure } from "../extension-install-failure";
 import type { ProjectExtensionLifecycleRouteDeps } from "../project-extension-lifecycle";

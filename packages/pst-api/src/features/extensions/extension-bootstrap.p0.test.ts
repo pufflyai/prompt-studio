@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { packExtensionSource } from "pstdio-extensions/distribution";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { packExtensionSource } from "pst-extensions/distribution";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { prepareNamedSource } from "./extension-source-checkout";
 

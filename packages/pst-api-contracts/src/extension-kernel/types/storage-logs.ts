@@ -1,4 +1,4 @@
-import type { Json, StorageLogEntry, StorageLogPage, StorageLogRead } from "pstdio-sync-contracts";
+import type { Json, StorageLogEntry, StorageLogPage, StorageLogRead } from "pst-sync-contracts";
 import type { StorageScope } from "./storage";
 import type { RecordKindDeclarations } from "./storage-items";
 import type { RecordReadModelBundle } from "./storage-read-models";
@@ -9,7 +9,7 @@ export type {
   StorageLogPage,
   StorageLogRead,
   StorageTextDeclaration,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 export interface ExtensionStorageDeclaration {
   /** The records API declares kinds before contributions execute. */
   kinds?: RecordKindDeclarations;

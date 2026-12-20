@@ -1,4 +1,4 @@
-import type { SkillDetails } from "pstdio-api-contracts";
+import type { SkillDetails } from "pst-api-contracts";
 
 type Skill = Pick<SkillDetails, "name" | "description" | "enabled" | "deletedAt"> &
   Partial<Pick<SkillDetails, "files">>;

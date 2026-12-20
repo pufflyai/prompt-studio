@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { openBlob, openState } from "pst-sync/encryption";
+import { createDocumentRelay, createLiveConnection } from "pst-sync/relay";
 import { BUCKETS, bucketOf } from "pstdio-records";
 import { decode, decodePagePayload, manifestSchema } from "pstdio-records-sync/testing";
-import { openBlob, openState } from "pstdio-sync/encryption";
-import { createDocumentRelay, createLiveConnection } from "pstdio-sync/relay";
 import { assetRelayFixture } from "./asset-relay.fixture";
 import { managerAssetFixture } from "./manager-assets.fixture";
 

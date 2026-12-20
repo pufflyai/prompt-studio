@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@electric-sql/pglite";
-import { fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
+import { fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
 import { decodeLogValue } from "../services/extension-storage/ordered-log-sql";
 import { validateEntry } from "../services/extension-storage/ordered-log-writes";
 import type { storage_personal_history } from "./schemas/storage-personal-history";

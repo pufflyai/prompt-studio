@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PackageAssetDescriptor } from "@pstdio/sdk/extensions";
-import { resolvePackageAssetPath } from "pstdio-extensions";
+import { resolvePackageAssetPath } from "pst-extensions";
 import { loadExtensionSource } from "./extension-runtime";
 import { installExtensionSource } from "./install-extension-source";
 import { makeExtension } from "./install-extension-source-test-fixtures";

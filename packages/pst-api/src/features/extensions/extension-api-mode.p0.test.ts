@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { stopExtensionPreparation } from "pstdio-extensions";
-import { releaseBundleHost } from "pstdio-extensions/distribution";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { stopExtensionPreparation } from "pst-extensions";
+import { releaseBundleHost } from "pst-extensions/distribution";
 import { checkExtensionSource, hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 import {
   exportPreparedReleaseBundle,

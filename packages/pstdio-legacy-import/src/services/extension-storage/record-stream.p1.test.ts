@@ -7,13 +7,13 @@ import {
   sealState,
   sealUpdate,
   UnreadableSyncData,
-} from "pstdio-sync/encryption";
+} from "pst-sync/encryption";
 import {
   editResourceDocument,
   prepareOrderedOperation,
   readDocumentRecord,
   recordTextBindingUpdate,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import {
   createRecordStreamSync,
   decodeRecordFrame,
@@ -21,8 +21,8 @@ import {
   encodeRecordFrame,
   type RecordStreamStore,
   type SyncFailure,
-} from "pstdio-sync/relay";
-import type { UpdateEnvelope } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import type { UpdateEnvelope } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
 import { projects, owners as storage_ordered_owners } from "../../db/schemas.pg";

@@ -1,4 +1,4 @@
-import type { createActivityEventsDBService, notifications } from "pstdio-db";
+import type { createActivityEventsDBService, notifications } from "pst-db";
 
 type NotificationRow = typeof notifications.$inferSelect;
 

@@ -1,6 +1,6 @@
 import { savedViewPurpose, savedViewSettingsId } from "@pstdio/sdk/extensions";
-import { type BoardView, boardViewSchema, WORKSPACES_COLLECTION_ID } from "pstdio-api-contracts";
-import type { RecordView } from "pstdio-api-contracts/extension-kernel";
+import { type BoardView, boardViewSchema, WORKSPACES_COLLECTION_ID } from "pst-api-contracts";
+import type { RecordView } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import type { RecordsService } from "../../services/records/types";
 import { recordViewAddress } from "./record-view-address";

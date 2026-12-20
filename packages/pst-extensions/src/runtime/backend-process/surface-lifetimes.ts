@@ -1,4 +1,4 @@
-import { createStorageMigration } from "pstdio-api-contracts";
+import { createStorageMigration } from "pst-api-contracts";
 import type { HandleMember, SurfaceStep } from "./surface";
 
 // Register immediately, but close gates local delivery before the remote close can make its round trip.

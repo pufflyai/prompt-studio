@@ -1,1 +1,1 @@
-export { createDecimalSum } from "pstdio-sync-contracts";
+export { createDecimalSum } from "pst-sync-contracts";

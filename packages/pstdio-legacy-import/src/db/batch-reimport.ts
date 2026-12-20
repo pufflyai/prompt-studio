@@ -3,7 +3,7 @@ import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { PGlite, PGliteOptions, Transaction } from "@electric-sql/pglite";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { relativeEmbeddedFileName } from "pstdio-paths";
+import { relativeEmbeddedFileName } from "pst-paths";
 import {
   batchBackup,
   batchPayload,

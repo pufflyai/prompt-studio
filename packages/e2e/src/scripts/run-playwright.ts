@@ -18,7 +18,7 @@ export const buildPlaywrightEnv = (
   const cleanEnv = { ...env };
 
   for (const key of Object.keys(cleanEnv)) {
-    if (key.startsWith("PSTDIO_")) delete cleanEnv[key];
+    if (/^PST(?:DIO)?_/i.test(key)) delete cleanEnv[key];
   }
 
   return {

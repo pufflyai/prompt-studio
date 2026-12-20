@@ -62,7 +62,7 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
-test("stores harness state under the active pstdio home and isolates extensions", async () => {
+test("stores harness state under the active pst home and isolates extensions", async () => {
   const home = mkdtempSync(join(tmpdir(), "pstdio-harness-state-"));
   roots.push(home);
   const first = createHarnessStateApi("pstdio.first", { env: { PSTDIO_HOME: home } });

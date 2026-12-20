@@ -1,6 +1,6 @@
 import { createHash, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
-import type { AutomationRunError } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { AutomationRunError } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { fireExtensionEventAsync } from "../extensions/extension-event-runtime";
@@ -12,7 +12,7 @@ export const MAX_INPUT_BYTES = 64 * 1024;
 const MAX_RESULT_BYTES = 64 * 1024;
 const MAX_ERROR_BYTES = 8 * 1024;
 export const DEFAULT_RUNS_PER_MINUTE = 60;
-export { RUN_RETENTION_MS } from "pstdio-api-contracts";
+export { RUN_RETENTION_MS } from "pst-api-contracts";
 export const DEFAULT_SHUTDOWN_GRACE_MS = 5_000;
 export const automationTextEncoder = new TextEncoder();
 

@@ -1,4 +1,4 @@
-import type { AssetOwner } from "pstdio-api-contracts";
+import type { AssetOwner } from "pst-api-contracts";
 import { AssetTransferError } from "./asset-transfer-errors";
 
 interface OperationQueue {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { recoverMessageSenders } from "./recover-message-senders";
 
 const sender = { type: "session" as const, id: "source", name: "Release checks" };

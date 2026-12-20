@@ -114,7 +114,7 @@ const deduplicateViews = (files: Record<string, Uint8Array>) => {
 export const packExtensionReleaseBundle = async (
   input: Omit<BundleManifest, "format" | "host" | "assets">,
   files: Record<string, Uint8Array>,
-  extensionApiMode?: import("pstdio-api-contracts/extension-host").ExtensionApiMode,
+  extensionApiMode?: import("pst-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   const { archive, assets } = deduplicateViews(files);
   const manifest: BundleManifest = {
@@ -142,7 +142,7 @@ export const unpackExtensionReleaseBundle = async (
   descriptor: ExtensionReleaseBundle,
   extension: { id: string; version: string; sha256: string },
   destination: string,
-  extensionApiMode?: import("pstdio-api-contracts/extension-host").ExtensionApiMode,
+  extensionApiMode?: import("pst-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   extensionReleaseBundleSchema.parse(descriptor);
   if (!compatibleReleaseHost(descriptor.host, releaseBundleHost(extensionApiMode)))

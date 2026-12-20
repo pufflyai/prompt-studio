@@ -1,4 +1,4 @@
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import { authorChanges } from "../../records/author";
 import type { LocalLinkChange, LocalResource } from "../links-types";
 import { historyItemId } from "./identity";

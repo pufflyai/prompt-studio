@@ -5,7 +5,7 @@ import type {
   RecordModelPredicate,
   RecordReadModelBundle,
   RecordReadModelPlan,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 const field = (field: string): RecordModelExpression => ({ field });
 const literal = (literal: JsonValue): RecordModelExpression => ({ literal });

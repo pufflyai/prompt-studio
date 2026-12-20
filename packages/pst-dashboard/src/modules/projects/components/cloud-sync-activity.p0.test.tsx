@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
-import type { ProjectSyncSource } from "pstdio-api-contracts";
+import type { ProjectSyncSource } from "pst-api-contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { CloudSyncActivity } from "./cloud-sync-activity";

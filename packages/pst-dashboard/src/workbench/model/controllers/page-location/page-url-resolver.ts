@@ -1,6 +1,6 @@
 import type { PageLocation, PageParams, PageRef } from "@pstdio/sdk/extensions";
-import { isWorkbenchProjectUrl, parseWorkbenchPageUrl } from "pstdio-api-contracts";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { isWorkbenchProjectUrl, parseWorkbenchPageUrl } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import {
   normalizeDirectWorkbenchPageLocation,

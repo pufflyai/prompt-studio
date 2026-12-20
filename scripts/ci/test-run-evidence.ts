@@ -38,7 +38,7 @@ const hasNativeCases = (run: PlannedRun) =>
   ["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner) ||
   (run.runner === "integration" &&
     isIsolatedIntegrationOwner(run.owner, run.files) &&
-    run.owner !== "pstdio-account-manager");
+    run.owner !== "pst-account-manager");
 export const collectRunEvidence = (
   root: string,
   directory: string,

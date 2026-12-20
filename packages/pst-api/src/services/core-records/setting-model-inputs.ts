@@ -1,5 +1,5 @@
-import type { createSqliteExtensionSettingsAppService } from "pstdio-db/sqlite";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { createSqliteExtensionSettingsAppService } from "pst-db/sqlite";
+import { jsonSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { settingDefinitionFor, settingOwnerFor } from "../../features/extensions/extension-settings-service";
 import { ownerKey, requestHash } from "../records/identity";

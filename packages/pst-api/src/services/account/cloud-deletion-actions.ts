@@ -1,5 +1,5 @@
-import type { DeleteCloudProjectInput, ProjectCopyAccount, ProjectCopyDevice } from "pstdio-api-contracts";
-import { accountScopedPath, identitySchema, projectDeletionStatusSchema } from "pstdio-sync-contracts";
+import type { DeleteCloudProjectInput, ProjectCopyAccount, ProjectCopyDevice } from "pst-api-contracts";
+import { accountScopedPath, identitySchema, projectDeletionStatusSchema } from "pst-sync-contracts";
 import { requireProjectCopyAccount } from "./local-project-removal";
 import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";

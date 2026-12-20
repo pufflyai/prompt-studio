@@ -1,6 +1,6 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import type { createWorkspacesDBService } from "pstdio-db";
-import type { createSqliteWorkspacesAppService } from "pstdio-db/sqlite";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import type { createWorkspacesDBService } from "pst-db";
+import type { createSqliteWorkspacesAppService } from "pst-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import { catalogProviderId } from "../features/workspaces/workspace-provider-identity";
 import { apiLogger } from "../lib/logger";
@@ -216,4 +216,4 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   };
 };
 
-import type { WorkspaceQuery } from "pstdio-api-contracts";
+import type { WorkspaceQuery } from "pst-api-contracts";

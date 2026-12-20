@@ -1,9 +1,9 @@
 # pstdio-legacy-import
 
 Temporary owner of the supported PGlite runtime, PostgreSQL schemas, services,
-assets, and released upgrade chain. `pstdio-db` forwards its existing root and
+assets, and released upgrade chain. `pst-db` forwards its existing root and
 `test-fixtures` exports here until the records/core-kind transition exists.
-The dependency points from `pstdio-db` to this package, never back.
+The dependency points from `pst-db` to this package, never back.
 
 The supported runtime still opens existing homes in PGlite. Phase 5 can clone
 a locked home, run the released upgrades on that clone and inventory its tables

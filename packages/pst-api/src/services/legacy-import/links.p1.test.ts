@@ -7,8 +7,8 @@ import {
   createExtensionResourceSequencesDBService,
   createExtensionStorageDBService,
   createResourceLinksDBService,
-} from "pstdio-db";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+} from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 import { stageSqliteRecords } from "./preferences";
 

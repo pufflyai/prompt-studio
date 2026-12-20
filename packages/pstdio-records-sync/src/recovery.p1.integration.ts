@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { statSync } from "node:fs";
+import { sealUpdate } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
+import { syncDocumentFormatHeader, syncPath, syncProtocolHeader } from "pst-sync-contracts";
 import { bucketOf } from "pstdio-records";
-import { sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
-import { syncDocumentFormatHeader, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
 import { openCluster, recordsFixture, until } from "./relay.fixture";
 import { encode } from "./wire";
 

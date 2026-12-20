@@ -3,7 +3,7 @@ import {
   WorkspaceNameConflictError,
   WorkspaceNameValidationError,
   WorkspaceNotRenameableError,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { notFoundResponseSchema, renameWorkspaceBodySchema, workspaceResponseSchema } from "../dto";

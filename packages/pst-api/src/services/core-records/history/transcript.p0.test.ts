@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AssetReference, ExtensionAssetsApi } from "pstdio-api-contracts/extension-kernel";
+import type { AssetReference, ExtensionAssetsApi } from "pst-api-contracts/extension-kernel";
 import { readTranscript, stageTranscript, transcriptChunkBytes } from "./transcript";
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");

@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { acceptPreparedRevision, preparedRevisionState, readAcceptedRevision } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { acceptPreparedRevision, preparedRevisionState, readAcceptedRevision } from "pst-extensions";
 import type { ManagedWebviewBuildIdentity, ManagedWebviewBuildResult } from "./extension-webview-build-attempt";
 import type { createWebviewBuildBackoff } from "./extension-webview-build-backoff";
 import type { createBuildReporters } from "./extension-webview-build-reporters";

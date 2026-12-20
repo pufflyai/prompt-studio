@@ -1,10 +1,10 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type {
   CommandRunnerEnvironment,
   HostCommandRunnerEnvironment,
   InvocationScope,
   ScopedHostApis,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { runWorkspaceProvisioning } from "../../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "../deps";
 import { findFreePort } from "../extension-process-api";

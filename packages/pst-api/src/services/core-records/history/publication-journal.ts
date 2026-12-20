@@ -1,4 +1,4 @@
-import type { createSqliteCoreServices, HistoryChange, HistorySourceOwner } from "pstdio-db/sqlite";
+import type { createSqliteCoreServices, HistoryChange, HistorySourceOwner } from "pst-db/sqlite";
 import type { PrivateRecordOwner } from "../preferences-store";
 import type { HistoryJournal } from "./publisher";
 

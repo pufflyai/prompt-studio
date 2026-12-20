@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { RecordsStorageApi } from "pstdio-api-contracts/extension-kernel";
-import type { InvocationScope } from "pstdio-extensions";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { RecordsStorageApi } from "pst-api-contracts/extension-kernel";
+import type { InvocationScope } from "pst-extensions";
 import type { RecordsService } from "../../../services/records/types";
 import { createScopedRecordModelReads } from "./record-model-reads";
 

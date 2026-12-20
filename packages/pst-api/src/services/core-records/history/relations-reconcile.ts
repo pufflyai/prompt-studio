@@ -1,4 +1,4 @@
-import type { HistoryChange, HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistoryChange, HistorySourceOwner } from "pst-db/sqlite";
 import type { Cursor } from "pstdio-records";
 import type { PrivateRecordOwner } from "../preferences-store";
 import type { createHistoryHandoff } from "./relations-handoff";

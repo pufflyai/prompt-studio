@@ -7,7 +7,7 @@ import type {
   StorageRecordQueries,
   StorageResolution,
   StorageSaveOutcome,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 export type {
   SharedEdit as SharedStorageEdit,
@@ -35,7 +35,7 @@ export type {
   StorageSelection,
   StorageStatisticResult,
   ViewDateFormat,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 /** One extension's shared content within the current workbench. All methods use complete record addresses. */
 export interface ExtensionRecordsApi extends StorageRecordQueries {

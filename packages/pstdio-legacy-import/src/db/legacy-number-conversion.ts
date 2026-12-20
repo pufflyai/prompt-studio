@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, resourceNumbersDocumentId } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, resourceNumbersDocumentId } from "pst-sync/records";
 import { runDocumentTransaction } from "../services/extension-storage/document-persistence";
 import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
 import { storageOwnerKey } from "../services/extension-storage/storage-owner-key";

@@ -1,5 +1,5 @@
-import type { ExtensionHostCapabilities, ExtensionsCheckResponse } from "pstdio-api-contracts";
-import { dashboardExtensionHostCapabilities } from "pstdio-extensions";
+import type { ExtensionHostCapabilities, ExtensionsCheckResponse } from "pst-api-contracts";
+import { dashboardExtensionHostCapabilities } from "pst-extensions";
 
 export const emptyCheck = (
   extensionsRoot: string,

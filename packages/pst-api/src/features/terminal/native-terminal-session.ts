@@ -1,7 +1,7 @@
 import { getCommandValue } from "@pstdio/sdk/extensions";
-import type { TerminalSessionHandle, TerminalViewOpenRequest } from "pstdio-api-contracts";
-import { extensionResourceRefSchema } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { TerminalSessionHandle, TerminalViewOpenRequest } from "pst-api-contracts";
+import { extensionResourceRefSchema } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { z } from "zod";
 import { resolveLocalWorkspaceTarget } from "../extensions/command-environment/workspace-target";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

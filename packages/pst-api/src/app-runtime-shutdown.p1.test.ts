@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { drainLogWrites } from "pstdio-logging";
+import { drainLogWrites } from "pst-logging";
 import { createApp } from "./app";
 import { createAppCloser, createRuntimeRouteDeps } from "./app-runtime";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";

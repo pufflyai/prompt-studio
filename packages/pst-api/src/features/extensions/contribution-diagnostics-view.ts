@@ -1,6 +1,6 @@
 import { isAbsolute, relative } from "node:path";
-import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
-import type { ExtensionRuntime } from "pstdio-extensions";
+import type { ExtensionsCheckResponse } from "pst-api-contracts";
+import type { ExtensionRuntime } from "pst-extensions";
 import { addDiagnostic } from "./extension-diagnostics";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { resolveEnabledSourceForRecord } from "./project-extension-runtime-snapshot";

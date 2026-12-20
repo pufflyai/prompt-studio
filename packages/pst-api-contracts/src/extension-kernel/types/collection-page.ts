@@ -1,4 +1,4 @@
-import type { StorageStatisticResult } from "pstdio-sync-contracts";
+import type { StorageStatisticResult } from "pst-sync-contracts";
 import type { JsonValue } from "./json";
 
 /** Largest page the host requests from a paged table or board provider. */

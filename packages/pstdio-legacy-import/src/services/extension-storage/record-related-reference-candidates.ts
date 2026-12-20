@@ -5,7 +5,7 @@ import {
   type StorageRecordIndex,
   type StorageRelatedSelection,
   storageExpressionInfo,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { queryExpressionBudget } from "./query-expression-sql";
 import { expressionArray, expressionFoldedBytes, expressionString } from "./query-expression-values";
 import { recordFieldSql, recordScopeSql } from "./record-query-sql";

@@ -1,4 +1,4 @@
-import type { JsonObject, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { ReadModelEngine, Schema } from "pstdio-records";
 import { requestHash } from "./identity";
 import { qualifyRecordModelDeclaration } from "./read-model-declarations";

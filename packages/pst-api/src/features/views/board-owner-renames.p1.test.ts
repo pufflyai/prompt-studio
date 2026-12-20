@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionUserDataDBService } from "pstdio-db";
+import { createDb, createExtensionUserDataDBService } from "pst-db";
 import { createAppDatabaseServices } from "../../app-database";
 import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";

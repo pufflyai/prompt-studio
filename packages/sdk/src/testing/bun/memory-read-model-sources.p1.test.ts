@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs/promises";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { modelSettingOwner } from "./memory-model-settings.fixture";
 import { noteModels, noteOptions, seedNotes, statusModels } from "./memory-read-models.fixture";
 import { createMemoryRecords } from "./memory-records";

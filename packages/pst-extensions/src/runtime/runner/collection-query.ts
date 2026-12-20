@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pstdio-api-contracts/extension-host";
+import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pst-api-contracts/extension-host";
 
 export type CollectionQueryPolicy = { mode: "paged" | "static"; maxRows?: number };
 const boundedRead = (): never => {

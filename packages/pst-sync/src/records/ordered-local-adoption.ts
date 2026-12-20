@@ -1,4 +1,4 @@
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { decodeBytes } from "../shared";
 import { readTextDocumentSeed, saveTextDocument } from "../text";

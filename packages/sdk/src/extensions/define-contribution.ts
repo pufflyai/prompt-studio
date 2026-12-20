@@ -34,8 +34,8 @@ import type {
   ViewContribution,
   ViewMenuContribution,
   WorkspaceTypeProvider,
-} from "pstdio-api-contracts/extension-kernel";
-import { defineSlot, validatePageParamDefinitions } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
+import { defineSlot, validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
 
 const defineContribution =
   <Kind extends ContributionKind>(_kind: Kind) =>

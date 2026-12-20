@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { acceptPreparedRevision, prepareExtensionRevision } from "pst-extensions";
 import { assignDeviceAutomation, openDeviceAutomations } from "../device-automations";
 import { createDeviceAutomationFixture } from "../device-automations.fixture";
 import { openAutomationRuns } from "../extension-schedule-admission/runs";

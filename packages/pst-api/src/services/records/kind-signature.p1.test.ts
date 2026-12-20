@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "./service";
 
 test("kind signatures check the admitted schema without opening a space or reading records", async () => {

@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { defineCommand } from "@pstdio/sdk/extensions";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createSqliteProjectsAppService } from "pstdio-db/sqlite";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { createSqliteProjectsAppService } from "pst-db/sqlite";
 import { ReadModelEngine } from "pstdio-records";
 import { createAppRecordsBindings } from "../../../app-records-bindings";
 import type { AppBindings } from "../../../types";

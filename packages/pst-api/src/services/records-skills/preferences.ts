@@ -1,5 +1,5 @@
-import type { Skill } from "pstdio-api-contracts";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { Skill } from "pst-api-contracts";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import type { RecordsSkillsInput } from "./types";
 
 type PreferenceSkill = Pick<Skill, "id" | "project_id" | "extension_id" | "key">;

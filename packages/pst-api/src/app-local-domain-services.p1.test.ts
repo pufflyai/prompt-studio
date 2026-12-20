@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSqliteDatabase } from "pstdio-db/sqlite";
+import { openSqliteDatabase } from "pst-db/sqlite";
 import { createAppLocalDomainServices } from "./app-local-domain-services";
 import { EventBus } from "./features/sync/event-bus";
 import { createRecordsBoardSync } from "./features/views/records-board-sync";

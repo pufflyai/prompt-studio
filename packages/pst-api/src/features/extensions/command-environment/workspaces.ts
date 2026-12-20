@@ -1,11 +1,11 @@
-import { workspaceQuerySchema } from "pstdio-api-contracts";
-import { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
+import { workspaceQuerySchema } from "pst-api-contracts";
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type {
   CreateExtensionWorkspaceInput,
   ExtensionWorkspaceCreateInput,
   WorkspaceProviderRef,
-} from "pstdio-api-contracts/extension-kernel";
-import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pst-extensions";
 import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/personal-history/queries";
 import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";

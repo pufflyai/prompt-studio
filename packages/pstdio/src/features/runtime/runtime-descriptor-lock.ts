@@ -1,4 +1,4 @@
-import { acquireFileMutationLock } from "pstdio-paths";
+import { acquireFileMutationLock } from "pst-paths";
 
 export const acquireRuntimeDescriptorLock = (descriptorPath: string) =>
   acquireFileMutationLock(descriptorPath, "runtime descriptor");

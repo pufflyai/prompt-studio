@@ -2,7 +2,7 @@ import { Button, HStack, Icon, Popover, Portal, Stack, Text } from "@chakra-ui/r
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { CopyButton } from "@pstdio/ui";
 import { ArrowUpCircle, CircleAlert, TriangleAlert } from "lucide-react";
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 

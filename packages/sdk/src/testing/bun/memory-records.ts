@@ -1,12 +1,12 @@
-import { createStorageId, createStorageMigration } from "pstdio-api-contracts";
-import { type RecordsContextData, recordsContextData } from "pstdio-api-contracts/extension-host";
+import { createStorageId, createStorageMigration } from "pst-api-contracts";
+import { type RecordsContextData, recordsContextData } from "pst-api-contracts/extension-host";
 import type {
   RecordKindDeclarations,
   RecordOutcome,
   RecordReadModelBundle,
   Records,
   RecordsStorageApi,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { between, LocalOrderer, openStore, Replica, type SaveOutcome } from "pstdio-records";
 import { LocalObservations } from "pstdio-records/local-observations";
 import { assertQueryShape } from "pstdio-records/query-shape";

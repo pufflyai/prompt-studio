@@ -1,5 +1,5 @@
 import { bigint, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 
 export const assetUploads = pgTable(
   "relay_asset_uploads",

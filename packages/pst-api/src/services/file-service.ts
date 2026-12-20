@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { createFilesDBService } from "pstdio-db";
-import type { createFilesStorageService } from "pstdio-storage";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { createFilesDBService } from "pst-db";
+import type { createFilesStorageService } from "pst-storage";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import type { createProjectWork } from "./project-work";

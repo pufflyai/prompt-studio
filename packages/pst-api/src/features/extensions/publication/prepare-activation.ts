@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { Asset } from "pstdio-sync-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { Asset } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../deps";
-import { resolvePstdioHome } from "../install-extension-source";
+import { resolvePstHome } from "../install-extension-source";
 import { openPublishedAssets, type Publication } from "./catalog";
 import { preparePublishedExtension } from "./prepare";
 import { publishedRevisionOf, publishedSourceBaseline, sourceMatchesPublication } from "./source";
@@ -102,7 +102,7 @@ export const preparePublicationActivation = async (
   const prepared = await preparePublishedExtension({
     extensionApiMode: deps.extensionApiMode,
     bytes,
-    root: join(resolvePstdioHome({ env: process.env }), "cache", "published-extensions"),
+    root: join(resolvePstHome({ env: process.env }), "cache", "published-extensions"),
     extensionId: publication.extensionId,
     signal,
   });

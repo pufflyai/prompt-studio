@@ -1,4 +1,4 @@
-import type { AccountSignInProvider, CloudDeploymentSelection, CloudDeploymentStatus } from "pstdio-api-contracts";
+import type { AccountSignInProvider, CloudDeploymentSelection, CloudDeploymentStatus } from "pst-api-contracts";
 import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
 import { managerOriginSchema, managerRequest } from "./manager-client";

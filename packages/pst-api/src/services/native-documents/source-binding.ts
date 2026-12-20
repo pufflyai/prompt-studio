@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { createNativeSourceKey, type NativeDocumentSource } from "pstdio-api-contracts";
+import { createNativeSourceKey, type NativeDocumentSource } from "pst-api-contracts";
 import {
   canonicalStoragePath,
   historicalContributionId,
   historicalStoragePath,
-} from "pstdio-api-contracts/extension-host";
-import { canonicalRuntimeId, createWorkspaceFilesMount, normalizeMountRelativePath } from "pstdio-extensions";
-import { type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
-import { storageRecordId } from "pstdio-sync/records";
-import { hasTextSourceImport, importTextSource, readTextDocumentSeed } from "pstdio-sync/text";
+} from "pst-api-contracts/extension-host";
+import { canonicalRuntimeId, createWorkspaceFilesMount, normalizeMountRelativePath } from "pst-extensions";
+import { type StorageOwner, StorageRevisionChangedError } from "pst-sync";
+import { storageRecordId } from "pst-sync/records";
+import { hasTextSourceImport, importTextSource, readTextDocumentSeed } from "pst-sync/text";
 import { resolveWorkspaceFilesPath } from "../../features/extensions/command-environment/workspace-files";
 import { WorkspaceTargetUnavailableError } from "../../features/extensions/command-environment/workspace-target";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";

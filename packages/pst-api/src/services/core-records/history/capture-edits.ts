@@ -1,6 +1,6 @@
-import type { ExtensionAssetsApi, RecordEdit } from "pstdio-api-contracts/extension-kernel";
-import type { HistoryCapture } from "pstdio-db/sqlite";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { ExtensionAssetsApi, RecordEdit } from "pst-api-contracts/extension-kernel";
+import type { HistoryCapture } from "pst-db/sqlite";
+import { jsonSchema } from "pst-sync-contracts";
 import { sharedQueue } from "../../personal-history/queue-snapshot";
 import { historyIdentity, historyItemId } from "./identity";
 import { historyQueueSchema, historySessionSchema, historyWorkspaceSchema } from "./kinds";

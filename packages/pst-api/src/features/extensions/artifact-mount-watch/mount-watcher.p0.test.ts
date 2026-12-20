@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import { existsSync, watch as fsWatch, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createArtifactMount, resolveArtifactMountRoot, type WatchDirectory } from "pstdio-extensions";
+import { createArtifactMount, resolveArtifactMountRoot, type WatchDirectory } from "pst-extensions";
 import { watchArtifactMount } from "./mount-watcher";
 import { createArtifactMountWriteLedger } from "./write-ledger";
 

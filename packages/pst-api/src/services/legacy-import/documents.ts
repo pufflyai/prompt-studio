@@ -1,6 +1,6 @@
-import { nativeTextTargetSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LegacyRecordSource } from "pstdio-db";
+import { nativeTextTargetSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, type Store } from "pstdio-records";
 import { kindName, recordId } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";

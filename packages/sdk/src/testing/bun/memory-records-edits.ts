@@ -3,7 +3,7 @@ import type {
   RecordKindDeclaration,
   RecordKindDeclarations,
   RecordTextOperation,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import {
   applyVisible,
   type Change,

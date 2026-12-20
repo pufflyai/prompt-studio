@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import type { StateEnvelope, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { StateEnvelope, StateInfo, StoredUpdate } from "pst-sync-contracts";
 import type { createPeerLive } from "./packaged-live.fixture";
 import {
   documentKey,

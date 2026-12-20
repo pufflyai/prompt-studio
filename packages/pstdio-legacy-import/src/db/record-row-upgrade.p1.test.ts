@@ -8,8 +8,8 @@ import {
   orderedProjection,
   prepareOrderedOperation,
   projectOrderedOperation,
-} from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
 import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
 import { prepareOrderedAdmission, rebaseOrderedProjection } from "../services/extension-storage/ordered-rebase";

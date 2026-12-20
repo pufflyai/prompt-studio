@@ -1,5 +1,5 @@
-import { serviceAddress } from "pstdio-sync/relay";
-import { identitySchema, projectDeletionStatusSchema } from "pstdio-sync-contracts";
+import { serviceAddress } from "pst-sync/relay";
+import { identitySchema, projectDeletionStatusSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
 import type { ScopedDeviceLogin } from "./native-store";

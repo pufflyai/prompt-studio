@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "hono";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import type { AppBindings } from "../../types";
 
 /** Route patterns retain the request owner without copying URLs, resource IDs or query strings. */

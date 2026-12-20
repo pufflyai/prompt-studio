@@ -1,5 +1,5 @@
 import type { Transaction } from "@electric-sql/pglite";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 
 export const devicePreferenceFilter = "sync='device' OR project_id IS NULL OR scope='global'";
 

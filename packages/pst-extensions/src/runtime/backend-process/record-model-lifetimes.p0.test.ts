@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { extensionContextApi, recordsContextData, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordModelReadAt, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import { extensionContextApi, recordsContextData, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordModelReadAt, RecordReadModels } from "pst-api-contracts/extension-kernel";
 import { extensionContextSurface } from "./context-surface";
 import { createFunctionTable, importValue } from "./remote-values";
 import { createSurfaceFacade, resolveSurfaceCall } from "./surface";

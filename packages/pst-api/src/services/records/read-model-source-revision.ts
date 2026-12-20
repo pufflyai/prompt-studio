@@ -1,4 +1,4 @@
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "./identity";
 import { recordModelError } from "./read-model-inputs";
 import { boundRecordModelOwner } from "./read-model-types";

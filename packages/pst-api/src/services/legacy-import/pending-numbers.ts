@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { OrderedOperation } from "pst-sync/records";
 import { applyVisible, flatten, type Json, type RecordState, type Save, visible } from "pstdio-records";
-import type { OrderedOperation } from "pstdio-sync/records";
 import { parsePrefix, prefixId } from "../core-records/resource-numbers/model";
 import { recordId } from "../records/identity";
 

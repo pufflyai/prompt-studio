@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { AppBindings } from "../../types";
 
 export const RUNTIME_TOKEN = "runtime-test-token";

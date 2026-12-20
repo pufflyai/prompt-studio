@@ -1,4 +1,4 @@
-import type { SessionMessageSender } from "pstdio-api-contracts";
+import type { SessionMessageSender } from "pst-api-contracts";
 import { submittedMessageSender } from "./submitted-message-identity";
 
 export const prepareSubmittedSender = async (

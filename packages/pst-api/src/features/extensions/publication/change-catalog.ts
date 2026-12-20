@@ -1,4 +1,4 @@
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import { apiLogger } from "../../../lib/logger";
 import type { ExtensionsRouteDeps } from "../deps";
 import { activatePublishedSet } from "./activate";

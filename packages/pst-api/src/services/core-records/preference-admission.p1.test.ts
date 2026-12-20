@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 
 test("an async descendant of a completed preference admission queues behind the current owner", async () => {

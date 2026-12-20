@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-extensions",
+  "name": "pst-extensions",
   "private": true,
   "type": "module",
   "nx": {
@@ -41,19 +41,19 @@
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
-    "test": "bun ../../scripts/test.ts --scope pstdio-extensions",
+    "test": "bun ../../scripts/test.ts --scope pst-extensions",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --conditions=source --coverage"
   },
   "dependencies": {
     "@pstdio/sdk": "workspace:*",
     "@tanstack/hotkeys": "0.30.0",
     "fflate": "0.8.3",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-diagnostics": "workspace:*",
-    "pstdio-paths": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-diagnostics": "workspace:*",
+    "pst-paths": "workspace:*",
     "pstdio-records": "workspace:*",
-    "pstdio-sync-contracts": "workspace:*",
-    "pstdio-theme": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
+    "pst-theme": "workspace:*",
     "rimless": "0.8.3",
     "tar-stream": "3.2.2",
     "zod": "^4.1.12"

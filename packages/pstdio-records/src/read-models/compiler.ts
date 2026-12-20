@@ -1,4 +1,4 @@
-import { jsonSchema } from "pstdio-sync-contracts";
+import { jsonSchema } from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ownerOf } from "../store/registry";
 import {

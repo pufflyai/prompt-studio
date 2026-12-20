@@ -1,10 +1,10 @@
-import type { WebviewHostCapability, WebviewScopedDeclarableCapability } from "pstdio-api-contracts";
+import type { WebviewHostCapability, WebviewScopedDeclarableCapability } from "pst-api-contracts";
 import {
   WEBVIEW_DECLARABLE_CAPABILITIES,
   WEBVIEW_HOST_CAPABILITIES,
   WEBVIEW_HOST_CAPABILITY_VERSION,
   WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { isValidContract } from "../../contract-identity";
 import type { HostCapabilityRequest } from "./index";
 
@@ -17,7 +17,7 @@ export {
   type WebviewDeclarableCapability,
   type WebviewHostCapability,
   type WebviewScopedDeclarableCapability,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export type WebviewCapabilityDiagnosticCode =
   | "undeclared_webview_capability"

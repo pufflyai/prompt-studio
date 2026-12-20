@@ -29,7 +29,7 @@ import {
   createWorkspaceSessionsDBService,
   createWorkspacesDBService,
   type DbClient,
-} from "pstdio-db";
+} from "pst-db";
 import type { EventBus } from "./features/sync/event-bus";
 import { publishBoardOwnerRename } from "./features/views/board-owner-renames";
 import { legacyCloudOwners } from "./services/legacy-cloud-owners";

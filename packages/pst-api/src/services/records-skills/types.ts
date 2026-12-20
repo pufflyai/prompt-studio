@@ -1,4 +1,4 @@
-import type { ExtensionDiagnostic } from "pstdio-api-contracts";
+import type { ExtensionDiagnostic } from "pst-api-contracts";
 import type { ProjectExtensionRuntimeCatalog } from "../../features/extensions/project-extension-runtime-catalog";
 import type { ProjectExtensionRuntimeSnapshot } from "../../features/extensions/project-extension-runtime-snapshot";
 import type { EventBus } from "../../features/sync/event-bus";

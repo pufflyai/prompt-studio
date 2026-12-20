@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { coreOwnerId, projectInfoDocumentId } from "pstdio-sync/records";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import { createLiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { startCoreDocumentSync } from "./core-documents";

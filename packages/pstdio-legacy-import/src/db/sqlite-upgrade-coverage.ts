@@ -1,5 +1,5 @@
 import type { Transaction } from "@electric-sql/pglite";
-import { coreOwnerId, projectInfoDocumentId } from "pstdio-sync/records";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 
 // Staging can be exercised incrementally. An eligible relay candidate must

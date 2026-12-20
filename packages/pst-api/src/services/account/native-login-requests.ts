@@ -1,4 +1,4 @@
-import type { AccountSignInProvider } from "pstdio-api-contracts";
+import type { AccountSignInProvider } from "pst-api-contracts";
 import { startNativeLogin } from "./native-login";
 
 /** One device account owner serializes sign-in changes across all of its clients and extensions. */

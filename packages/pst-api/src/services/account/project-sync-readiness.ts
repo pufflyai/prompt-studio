@@ -1,4 +1,4 @@
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 
 export const initialProjectSyncStatus = async (_projectId: string) => ({
   state: "first-download-incomplete" as const,

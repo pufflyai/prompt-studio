@@ -1,5 +1,5 @@
+import { type Asset, assetReferenceSchema, assetSchema } from "pst-sync-contracts";
 import type { AssetByteDomain, InternalAssetMetadata, StagedEntry, Store } from "pstdio-records";
-import { type Asset, assetReferenceSchema, assetSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { assetKey, assetMetadataEntry, readAssetMetadata } from "./asset-metadata";
 import type { CipherTransfer, RecordsAssetReferences, ScopedAssetDescriptor } from "./asset-types";

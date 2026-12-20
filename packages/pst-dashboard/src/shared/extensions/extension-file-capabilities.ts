@@ -3,7 +3,7 @@ import type {
   WebviewFilesDeleteParams,
   WebviewFilesListParams,
   WebviewFilesUploadParams,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
 import { downloadExtensionFile } from "./download-extension-file";
 import { saveExtensionFile } from "./save-extension-file";

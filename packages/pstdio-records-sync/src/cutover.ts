@@ -1,5 +1,5 @@
-import { cutoverProject, serviceAddress } from "pstdio-sync/relay";
-import { type CutoverResult, sequenceSchema, syncIdSchema } from "pstdio-sync-contracts";
+import { cutoverProject, serviceAddress } from "pst-sync/relay";
+import { type CutoverResult, sequenceSchema, syncIdSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { adoptLatestState, publishLatestState, type StateInput } from "./latest-state";
 

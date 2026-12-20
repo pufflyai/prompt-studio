@@ -1,4 +1,4 @@
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-read";
 import type { DeviceLogin } from "./native-store";
 import { recoveringProjectSyncStatus } from "./project-sync-readiness";

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { CorePreferenceKey, CorePreferenceSync, CorePreferences } from "pstdio-db/sqlite";
+import type { CorePreferenceKey, CorePreferenceSync, CorePreferences } from "pst-db/sqlite";
 import { assertOwner, requestHash } from "../records/identity";
 import type { SpaceHandle } from "../records/service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "../records/types";

@@ -1,13 +1,13 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 import {
   createFileMount,
   createReadBoundary,
   type ExtensionStorageOwner,
   extensionFilesPath,
   migrateExtensionFiles,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import type { FileAccess } from "./workspace-files";
 
 const ignoreEntry = (owner: ExtensionStorageOwner) => `${extensionFilesPath(owner).slice(".pstdio".length)}/`;

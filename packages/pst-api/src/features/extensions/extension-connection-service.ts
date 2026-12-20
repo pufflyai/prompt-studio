@@ -1,6 +1,6 @@
-import type { ConfigureExtensionConnectionInput, DeleteExtensionConnectionInput } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { ExtensionConnectionsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ConfigureExtensionConnectionInput, DeleteExtensionConnectionInput } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { ExtensionConnectionsApi } from "pst-api-contracts/extension-kernel";
 import { createOAuthGrants } from "./connection-oauth/grants";
 import { createMcpToolCaller } from "./connection-oauth/mcp";
 import type { ConnectionSecretStore } from "./connection-secret-store";

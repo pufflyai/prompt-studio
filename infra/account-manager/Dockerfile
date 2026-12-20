@@ -5,13 +5,13 @@ COPY patches patches
 COPY packages/canvas/package.json ./packages/canvas/package.json
 COPY services/telemetry/package.json ./services/telemetry/package.json
 COPY services/account-manager/package.json ./services/account-manager/package.json
-COPY packages/pstdio-logging/package.json ./packages/pstdio-logging/package.json
+COPY packages/pst-logging/package.json ./packages/pst-logging/package.json
 COPY packages/pst-paths/package.json ./packages/pst-paths/package.json
 COPY packages/pst-sync-contracts/package.json ./packages/pst-sync-contracts/package.json
-RUN bun install --frozen-lockfile --production --filter pstdio-account-manager
+RUN bun install --frozen-lockfile --production --filter pst-account-manager
 COPY services/account-manager/src ./services/account-manager/src
 COPY services/telemetry/src ./services/telemetry/src
-COPY packages/pstdio-logging/src ./packages/pstdio-logging/src
+COPY packages/pst-logging/src ./packages/pst-logging/src
 COPY packages/pst-paths/src ./packages/pst-paths/src
 COPY packages/pst-sync-contracts/src ./packages/pst-sync-contracts/src
 COPY services/account-manager/scripts/database-migration.ts ./services/account-manager/database-migration.ts

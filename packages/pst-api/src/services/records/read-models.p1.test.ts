@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { RecordModelWindow } from "pstdio-api-contracts/extension-kernel";
+import type { RecordModelWindow } from "pst-api-contracts/extension-kernel";
 import { hostTaskModel, readModelHostFixture } from "./read-models.fixture";
 
 const opened: Awaited<ReturnType<typeof readModelHostFixture>>[] = [];

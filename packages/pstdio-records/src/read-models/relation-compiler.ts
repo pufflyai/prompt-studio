@@ -1,4 +1,4 @@
-import { validateStorageExpression, validateStorageExpressionResult } from "pstdio-sync-contracts";
+import { validateStorageExpression, validateStorageExpressionResult } from "pst-sync-contracts";
 import { modelName } from "./admission";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";

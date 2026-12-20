@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision, readPackageManifestMetadata, withRequestedPreparation } from "pstdio-extensions";
-import { starterExtensionIds } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision, readPackageManifestMetadata, withRequestedPreparation } from "pst-extensions";
+import { starterExtensionIds } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {
   defaultInstalledPath,
@@ -201,7 +201,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
                 sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, deps.releaseRef, env),
               ),
             );
-        const extensionsRoot = join(resolvePstdioHome({ env }), "extensions");
+        const extensionsRoot = join(resolvePstHome({ env }), "extensions");
         // Missing-only requests inspect disk after startup's queued source refresh finishes.
         // Project sync discovers installed sources and keeps their recorded Git origin.
         const needsInstall = await Promise.all(
@@ -294,7 +294,7 @@ export const installRepoDefaultExtensions = async (input: InstallRepoDefaultExte
     }
   };
 
-  const userExtensionsRoot = join(resolvePstdioHome({ env: input.env }), "extensions");
+  const userExtensionsRoot = join(resolvePstHome({ env: input.env }), "extensions");
   const defaultExtensions = input.defaultExtensions.filter(
     (entry) => !isInstalledUserExtension(entry, userExtensionsRoot),
   );

@@ -1,6 +1,6 @@
-import type { AssetReference } from "pstdio-api-contracts";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { AssetReference } from "pst-api-contracts";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import type { Publication } from "../../features/extensions/publication/types";
 import type { RecordsService } from "../records/types";
 

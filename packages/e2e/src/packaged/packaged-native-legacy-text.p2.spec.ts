@@ -2,7 +2,7 @@ import type { ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { writePublicTextExtensions } from "../helpers/public-text-extension";

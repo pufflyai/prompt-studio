@@ -17,18 +17,18 @@ const checkDashboard = (
     writeFileSync(file, content);
   };
   try {
-    const dev = DEVELOPMENT_ONLY_WORKSPACE_DEPS["pstdio-dashboard"];
+    const dev = DEVELOPMENT_ONLY_WORKSPACE_DEPS["pst-dashboard"];
     write("package.json", JSON.stringify({ workspaces: [dashboard] }));
     write("bun.lock", JSON.stringify({ packages: {} }));
     write(
       `${dashboard}/package.json`,
       JSON.stringify({
-        name: "pstdio-dashboard",
+        name: "pst-dashboard",
         private: true,
         exports,
         devDependencies: Object.fromEntries(dev.map((name) => [name, "workspace:*"])),
         dependencies: Object.fromEntries(
-          ALLOWED_WORKSPACE_DEPS["pstdio-dashboard"]
+          ALLOWED_WORKSPACE_DEPS["pst-dashboard"]
             .filter((name) => !dev.includes(name))
             .map((name) => [name, "workspace:*"]),
         ),
@@ -156,10 +156,10 @@ test("dashboard modules reach Workbench through its public entry points", () => 
 test("dashboard production source cannot depend on the cross-package test facade", () => {
   const file = "workbench/model/selection.ts";
   const errors = checkDashboard({
-    [file]: 'import "pstdio-dashboard/testing";\nimport "../../testing";',
+    [file]: 'import "pst-dashboard/testing";\nimport "../../testing";',
   });
   expect(errors).toHaveLength(2);
-  for (const specifier of ["pstdio-dashboard/testing", "../../testing"]) {
+  for (const specifier of ["pst-dashboard/testing", "../../testing"]) {
     expect(errors).toContain(
       `${dashboard}/src/${file}: keep the dashboard test entry point out of source ("${specifier}")`,
     );

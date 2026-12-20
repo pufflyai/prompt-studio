@@ -3,7 +3,7 @@ import type {
   RecordKindDeclarations,
   RecordOutcome,
   Records,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { Replica } from "pstdio-records";
 import type { LocalObservations } from "pstdio-records/local-observations";
 import { compileMemoryRecordEdits } from "./memory-records-edits";

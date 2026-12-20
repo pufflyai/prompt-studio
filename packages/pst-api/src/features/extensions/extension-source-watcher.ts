@@ -1,16 +1,16 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision, subscribePreparationEvents, withBackgroundPreparation } from "pstdio-extensions";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision, subscribePreparationEvents, withBackgroundPreparation } from "pst-extensions";
 import {
   createExtensionSourceWatcher as createLocalWatcher,
   type CreateExtensionSourceWatcherInput as LocalWatcherInput,
-} from "pstdio-extensions/authoring";
-import { withPreparationContinuation } from "pstdio-extensions/preparation-client";
+} from "pst-extensions/authoring";
+import { withPreparationContinuation } from "pst-extensions/preparation-client";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { ExtensionWatchProcess } from "./extension-watch-process";
 import { createPreparationWatchRefresh } from "./preparation-watch-refresh";
 import type { WatchUpdate } from "./preparation-watchers";
 
-export type { ExtensionSourceWatcher } from "pstdio-extensions/authoring";
+export type { ExtensionSourceWatcher } from "pst-extensions/authoring";
 
 type InstalledSourceRegistration = Awaited<ReturnType<LocalWatcherInput["listInstalledSources"]>>[number] & {
   source_hash?: string | null;

@@ -1,4 +1,4 @@
-import { resolvePstdioHome } from "pstdio-paths";
+import { reservedRuntimeTokens, resolvePstHome } from "pst-paths";
 import { isReservedProcessEnvironmentName } from "./process-environment-declaration";
 
 const SAFE_HOST_VARIABLES = [
@@ -93,6 +93,24 @@ export class ProcessEnvironmentUnavailableError extends Error {
   readonly code = "process_environment_unavailable";
 }
 
+// Prompt Studio's own credentials, such as PSTDIO_API_TOKEN. Other PSTDIO_ names are settings
+// extensions read, such as PSTDIO_HOME, PSTDIO_SESSION_ID and PSTDIO_TEST_MODE.
+const PSTDIO_CREDENTIAL = /^PSTDIO_.*(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)/;
+
+// Legacy manifests could declare provider variables with these names. An explicit grant
+// still works, but never forward a mirrored host secret or an ambiguous pair.
+const conflictsWithHostToken = (host: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform) => {
+  const upper = name.toUpperCase();
+  if (!reservedRuntimeTokens.includes(upper)) return false;
+  const original = upper.replace(/^PST_/, "PSTDIO_");
+  const entries = Object.entries(host);
+  const value = entries.find(([key]) => normalizeName(key, platform) === normalizeName(name, platform))?.[1];
+  return entries.some(([key, secret]) => {
+    const canonical = key.toUpperCase();
+    return secret !== undefined && (canonical === original || (secret === value && PSTDIO_CREDENTIAL.test(canonical)));
+  });
+};
+
 /**
  * The environment for a child an extension starts: runtime-safe host variables, the extension's
  * explicit `env`, and the host values named in `fromHost`. Callers authorize `fromHost` first;
@@ -106,7 +124,7 @@ export const createExtensionProcessEnvironment = (
 ) => {
   const requested = new Set(fromHost.map((name) => normalizeName(name, platform)));
   for (const name of fromHost) {
-    if (isReservedProcessEnvironmentName(name))
+    if (isReservedProcessEnvironmentName(name, true) || conflictsWithHostToken(hostEnv, name, platform))
       throw new Error(`envFromHost cannot include ${name}: the name is reserved for Prompt Studio.`);
   }
   for (const name of Object.keys(explicitEnv)) {
@@ -134,10 +152,6 @@ export const createExtensionInstallEnvironment = (
 // The packaged CLI would run as plain Bun with this set and never reach its worker entry.
 const RUNTIME_LAUNCH_NAMES = ["BUN_BE_BUN"];
 
-// Prompt Studio's own credentials, such as PSTDIO_API_TOKEN. Other PSTDIO_ names are settings
-// extensions read, such as PSTDIO_HOME, PSTDIO_SESSION_ID and PSTDIO_TEST_MODE.
-const PSTDIO_CREDENTIAL = /^PSTDIO_.*(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)/;
-
 const isWorkerExcluded = (name: string) => {
   const upper = name.toUpperCase();
   if (upper.startsWith("PSTDIO_")) return PSTDIO_CREDENTIAL.test(upper);
@@ -157,6 +171,6 @@ export const createBackendWorkerEnvironment = (hostEnv: NodeJS.ProcessEnv = proc
     env[name] = value;
   }
   // Workers start in an empty temporary cwd, so resolve the runtime home before spawning them.
-  if (env.PSTDIO_HOME !== undefined) env.PSTDIO_HOME = resolvePstdioHome({ env });
+  if (env.PSTDIO_HOME !== undefined) env.PSTDIO_HOME = resolvePstHome({ env });
   return env;
 };

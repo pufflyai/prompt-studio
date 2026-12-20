@@ -8,7 +8,7 @@ import {
   packExtension,
   readExtensionPackage,
   releaseBundleHost,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact";
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { verifyPublishedExtension } from "../verify/verify-published-extensions";

@@ -1,5 +1,5 @@
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import type { LocalResourceLinks } from "pstdio-db/sqlite";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
+import type { LocalResourceLinks } from "pst-db/sqlite";
 
 export type LocalKind = Parameters<LocalResourceLinks["readAnchors"]>[0];
 export type LocalResource = Parameters<LocalResourceLinks["add"]>[0];

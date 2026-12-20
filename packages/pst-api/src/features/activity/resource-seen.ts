@@ -1,4 +1,4 @@
-import type { ChangeHead } from "pstdio-api-contracts";
+import type { ChangeHead } from "pst-api-contracts";
 import {
   highestSeen as highest,
   seenRecordId as recordId,

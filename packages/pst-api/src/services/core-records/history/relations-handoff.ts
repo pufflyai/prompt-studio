@@ -1,4 +1,4 @@
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import { ownerKey } from "../../records/identity";
 import { historyIdentity, historyItemId } from "./identity";
 import type { HistoryLinkOwnership } from "./relations-owner";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateEnvelope } from "pstdio-sync-contracts";
+import type { ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateEnvelope } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { createSyncId, createSyncSpace, openState, openUpdate, sealState, sealUpdate } from "../encryption/index";
 import { type DocumentStore, memoryDocumentState } from "../shared/document-types";

@@ -1,5 +1,5 @@
-import type { UpdateQueuedFollowUpInput } from "pstdio-api-contracts";
-import { sessionMessageSenderSchema } from "pstdio-api-contracts";
+import type { UpdateQueuedFollowUpInput } from "pst-api-contracts";
+import { sessionMessageSenderSchema } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { HarnessParamError, resolveHarnessRunParams } from "./harness-params";
 import { resolveSessionAttachments } from "./session-attachments";

@@ -1,4 +1,4 @@
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import { ownerKey } from "../../records/identity";
 import type { SpaceHandle } from "../../records/service";
 import type { RecordsOwner } from "../../records/types";

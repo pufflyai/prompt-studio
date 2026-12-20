@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { accountEvents } from "pstdio-api-contracts/extension-kernel";
+import { accountEvents } from "pst-api-contracts/extension-kernel";
 import type { AppConfig } from "../../app-config";
 import type { RouteDeps } from "../../features/deps";
 import { fireExtensionEventAsync } from "../../features/extensions/extension-event-runtime";

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
+import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps, ExtensionWebviewMetadataDeps } from "../deps";
 import { assembleWorkbenchMetadata } from "../workbench-metadata-assembly";

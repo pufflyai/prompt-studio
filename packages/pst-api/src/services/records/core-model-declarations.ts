@@ -1,4 +1,4 @@
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { coreKinds } from "../core-records/kinds";
 import { coreReadModelCatalog } from "../core-records/read-model-catalog";
 import { ownerKey, requestHash } from "./identity";

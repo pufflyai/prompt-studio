@@ -1,4 +1,4 @@
-import { cutoverResultSchema, recordsSyncProtocolVersion, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import { cutoverResultSchema, recordsSyncProtocolVersion, syncPath, syncProtocolHeader } from "pst-sync-contracts";
 import type { DocumentRelay } from "./document-sync-types";
 import { fetchWithBackoff, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";

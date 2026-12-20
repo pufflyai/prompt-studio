@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { projectCompositionSchema } from "pstdio-api-contracts";
+import { projectCompositionSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ProjectsRouteDeps } from "../deps";
 import { announceProjectCompositionChange, readProjectComposition } from "../project-composition";

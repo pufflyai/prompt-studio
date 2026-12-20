@@ -1,5 +1,5 @@
-import { createTransportFixture, startRelay } from "pstdio-relay/testing";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createTransportFixture, startRelay } from "pst-relay/testing";
+import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordsAssetTransport } from "./asset-relay";
 import { rawAssetFixture } from "./raw-assets.fixture";
 

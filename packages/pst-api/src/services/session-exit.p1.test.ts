@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createActivityEventsDBService, createDb, createProjectsDBService, createSessionsDBService } from "pstdio-db";
+import { createActivityEventsDBService, createDb, createProjectsDBService, createSessionsDBService } from "pst-db";
 import { readSessionExit } from "./session-exit";
 
 test("execution exits retain actual stop causes and cannot describe a newer run", async () => {

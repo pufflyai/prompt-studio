@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace, openLive } from "pstdio-sync/encryption";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { createSyncSpace, openLive } from "pst-sync/encryption";
+import { createLiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { inertSessionChannelHooks } from "../../features/sessions/session-store.test-utils";
 import { createTestApp } from "../../test-utils/create-test-app";

@@ -1,6 +1,6 @@
-import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pstdio-api-contracts/extension-host";
-import type { JsonValue } from "pstdio-api-contracts/extension-kernel";
-import { findDocumentReplacements } from "pstdio-sync/records";
+import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pst-api-contracts/extension-host";
+import type { JsonValue } from "pst-api-contracts/extension-kernel";
+import { findDocumentReplacements } from "pst-sync/records";
 import { createMemoryStorageDevice, type MemoryStorageOptions } from "./memory-storage";
 import { admitMemoryOperations } from "./ordered-memory-records";
 

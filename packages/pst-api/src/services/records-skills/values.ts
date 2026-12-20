@@ -1,5 +1,5 @@
 import { assertSafePathSegment } from "@pstdio/sdk/data";
-import { assetReferenceSchema } from "pstdio-api-contracts";
+import { assetReferenceSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { ExtensionCatalogAssetError } from "../extension-asset-catalog";
 

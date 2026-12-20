@@ -1,4 +1,4 @@
-import { jsonSchema } from "pstdio-sync-contracts";
+import { jsonSchema } from "pst-sync-contracts";
 import type { OrderedAdmission, OrderedDecision, OrderedRecord } from "../records";
 import { validateOrderedNativeOperation, verifyOrderedAdmission, verifyOrderedRecord } from "../records";
 import { type OrderedIndexReference, readOrderedIndexReference } from "./ordered-receipt-index-blobs";

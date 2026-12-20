@@ -1,5 +1,5 @@
 import { and, eq, ne } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { installed_extension_sources, project_extensions } from "../../db/schemas.pg";
 import { parseProjectExtensionId, projectExtensionWhere } from "../extension-instances/project-extension-row";

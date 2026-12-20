@@ -1,5 +1,5 @@
 import type { CommandOutcome, EventDeliveryResult, Struct } from "@pstdio/sdk/extensions";
-import type { HostEventContext } from "pstdio-api-contracts/extension-host";
+import type { HostEventContext } from "pst-api-contracts/extension-host";
 import type { ExtensionRuntime } from "../../types/runtime";
 import { createContextFactory, createExecuteBuilder, type RunnerState } from "./context";
 import { createEventDispatcher } from "./dispatch";

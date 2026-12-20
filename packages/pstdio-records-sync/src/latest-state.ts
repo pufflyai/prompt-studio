@@ -1,7 +1,7 @@
+import { openState, type SyncSpace, sealBlob, sealState } from "pst-sync/encryption";
+import { DocumentBlobsMissing, type DocumentRelay } from "pst-sync/relay";
+import type { StateInfo } from "pst-sync-contracts";
 import { BUCKETS, type PageRecord, type Replica } from "pstdio-records";
-import { openState, type SyncSpace, sealBlob, sealState } from "pstdio-sync/encryption";
-import { DocumentBlobsMissing, type DocumentRelay } from "pstdio-sync/relay";
-import type { StateInfo } from "pstdio-sync-contracts";
 import {
   allPageRoots,
   downloadPage,

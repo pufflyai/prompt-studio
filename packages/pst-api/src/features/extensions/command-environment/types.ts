@@ -1,5 +1,5 @@
-import type { ExtensionProjectContext } from "pstdio-api-contracts/extension-kernel";
-import type { RuntimeArtifactMount, RuntimeExtensionSettingRecord } from "pstdio-extensions";
+import type { ExtensionProjectContext } from "pst-api-contracts/extension-kernel";
+import type { RuntimeArtifactMount, RuntimeExtensionSettingRecord } from "pst-extensions";
 import type { runWorkspaceProvisioning } from "../../workspaces/provision-coordinator";
 import type { deleteProviderBackedWorkspace } from "../../workspaces/workspace-provider-lifecycle";
 import type { fireExtensionEventAsync } from "../extension-event-runtime";
@@ -17,7 +17,7 @@ export const findEnabledSource = (enabledSources: EnabledSource[], extensionId: 
   enabledSources.find(({ installedSource }) => installedSource.extension_id === extensionId);
 
 export type CommandEnvironmentInput = {
-  invocationAuthority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+  invocationAuthority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
   artifactMounts?: RuntimeArtifactMount[];
   extensionId: string;
   eventId?: string;
@@ -30,5 +30,5 @@ export type CommandEnvironmentInput = {
   settings?: RuntimeExtensionSettingRecord[];
   workspaceDir?: string;
   workspaceId?: string;
-  workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
+  workbenchOrigin?: import("pst-api-contracts").WorkbenchOrigin;
 };

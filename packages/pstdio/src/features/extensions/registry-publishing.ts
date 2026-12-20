@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstHome } from "pst-paths";
 import { resolveApiUrl } from "../api-url";
 import { ensureApi } from "../ensure-api";
 
@@ -22,7 +22,7 @@ export const registryAddress = (value: string) => {
 export const credentialFile = (registry: string, namespace: string) => {
   if (!/^[a-z][a-z0-9-]*$/.test(namespace)) throw new Error("Invalid publisher namespace");
   return join(
-    resolvePstdioHome(),
+    resolvePstHome(),
     "credentials",
     "publishers",
     createHash("sha256").update(registryAddress(registry)).digest("hex"),

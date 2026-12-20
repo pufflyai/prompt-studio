@@ -2,15 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessContext, HarnessDetectionResult, HarnessSession } from "pstdio-api-contracts/extension-kernel";
+import type { HarnessContext, HarnessDetectionResult, HarnessSession } from "pst-api-contracts/extension-kernel";
 import {
   backendWorkerCommand,
   createExtensionProcessEnvironment,
   HANDLER_MARKER,
   type RuntimeHarnessRecord,
   startBackendWorker,
-} from "pstdio-extensions";
-import { isProcessAlive } from "pstdio-paths";
+} from "pst-extensions";
+import { isProcessAlive } from "pst-paths";
 import { createHarnessRegistryService } from "./harness-registry-service";
 import { createTestHarnessRecord } from "./test-harness-registry";
 

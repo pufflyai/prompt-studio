@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedRecord } from "pst-sync/records";
 import type { DbClient } from "../../db/connection.pglite";
 import { owners } from "../../db/schemas.pg";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

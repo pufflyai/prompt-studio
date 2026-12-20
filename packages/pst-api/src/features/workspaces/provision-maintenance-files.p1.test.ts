@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createWorkspaceFilesMount } from "pstdio-extensions";
+import { createWorkspaceFilesMount } from "pst-extensions";
 import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { provisionProjectWorkspaces } from "./provision-coordinator";

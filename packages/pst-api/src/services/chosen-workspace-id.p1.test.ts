@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSqliteWorkspacesAppService } from "pstdio-db/sqlite";
+import { createSqliteWorkspacesAppService } from "pst-db/sqlite";
 import { EventBus } from "../features/sync/event-bus";
 import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 import { CreationIdConflict } from "./creation-id";

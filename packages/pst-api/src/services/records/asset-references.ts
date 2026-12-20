@@ -1,5 +1,5 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import type { AssetReference, RecordEdit } from "pstdio-api-contracts/extension-kernel";
+import { assetReferenceSchema } from "pst-api-contracts";
+import type { AssetReference, RecordEdit } from "pst-api-contracts/extension-kernel";
 import { splitPath, unflatten } from "pstdio-records";
 
 /** Referenced bytes must be complete before any record in the atomic group is admitted. */

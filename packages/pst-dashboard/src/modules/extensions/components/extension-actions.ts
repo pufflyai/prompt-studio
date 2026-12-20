@@ -1,6 +1,6 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
-import type { InstallTarget } from "pstdio-api-contracts";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import type { InstallTarget } from "pst-api-contracts";
+import { extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
 import {

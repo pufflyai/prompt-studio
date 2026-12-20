@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect as expectEventually } from "@playwright/test";
 import { createClient } from "@pstdio/sdk/client";
 import { createTextEditingClient } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import * as Y from "yjs";
 
 export const writeNativeMarkdownExtension = (root: string) => {

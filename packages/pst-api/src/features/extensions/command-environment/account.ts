@@ -1,5 +1,5 @@
-import type { ExtensionAccountApi } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary } from "pstdio-extensions";
+import type { ExtensionAccountApi } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary } from "pst-extensions";
 import { AccountRequestError, accountUnavailableMessage } from "../../../services/account/native-account";
 import type { ExtensionsRouteDeps } from "../deps";
 

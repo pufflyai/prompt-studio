@@ -1,4 +1,4 @@
-import type { BoardView, BoardViews } from "pstdio-api-contracts";
+import type { BoardView, BoardViews } from "pst-api-contracts";
 import { BoardViewError } from "./view-rules";
 
 interface ViewOwner {

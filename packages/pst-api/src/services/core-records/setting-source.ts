@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { createSqliteExtensionSettingsAppService } from "pstdio-db/sqlite";
-import { extensionSettingRow } from "pstdio-db/sqlite";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { createSqliteExtensionSettingsAppService } from "pst-db/sqlite";
+import { extensionSettingRow } from "pst-db/sqlite";
 import type { JsonObject } from "pstdio-records";
 import {
   type ExtensionSettingsContext,

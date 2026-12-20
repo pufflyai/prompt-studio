@@ -1,5 +1,5 @@
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type SqliteDbClient } from "pstdio-db/sqlite";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type SqliteDbClient } from "pst-db/sqlite";
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import type { createPersonalIdentity } from "./services/personal-history/identity";

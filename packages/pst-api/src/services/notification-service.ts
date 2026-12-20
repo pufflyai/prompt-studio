@@ -10,8 +10,8 @@ import type {
   ResourceRef,
   SetNotificationStatusInput,
   UpdateNotificationInput,
-} from "pstdio-api-contracts";
-import type { createNotificationsDBService, notifications } from "pstdio-db";
+} from "pst-api-contracts";
+import type { createNotificationsDBService, notifications } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 
 type NotificationRow = typeof notifications.$inferSelect;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { TerminalWebSocketClientMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketClientMessage } from "pst-api-contracts";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { createWorkbench } from "@/workbench/public/index";

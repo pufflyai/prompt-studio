@@ -1,7 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { CommandOutcomeError, type ResourceRef } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
-import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
+import { declaredCreateCommandIds } from "pst-extensions/workbench";
 import type { WorkbenchCore } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../model/workbench-queries";

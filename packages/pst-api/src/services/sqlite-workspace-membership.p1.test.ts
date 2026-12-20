@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSqliteWorkspaceSessionsAppService } from "pstdio-db/sqlite";
+import { createSqliteWorkspaceSessionsAppService } from "pst-db/sqlite";
 import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 
 test("workspace membership uses its live local FK and real Records enrichment without altering session metadata", async () => {

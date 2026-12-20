@@ -1,13 +1,13 @@
 import { existsSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision } from "pstdio-extensions";
-import { readPublishedWebview } from "pstdio-extensions/prepared-cache";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision } from "pst-extensions";
+import { readPublishedWebview } from "pst-extensions/prepared-cache";
 import type { createExtensionService } from "../../services/extension-service";
 import { publishAcceptedWebviews } from "./accepted-webview-output";
 import { readWebviewBuildSignature } from "./extension-webview-build-cache";
 import { classifyWebviewEntry, resolveManagedWebviewPaths, resolveWebviewSourceEntry } from "./extension-webviews";
-import { resolvePstdioHome } from "./install-extension-source";
+import { resolvePstHome } from "./install-extension-source";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { webviewFailures } from "./webview-failures";
 
@@ -100,7 +100,7 @@ const safeResolve = (root: string, requestedPath: string) => {
   return resolvedPath;
 };
 
-const defaultWebviewCacheRoot = () => join(resolvePstdioHome({ env: process.env }), "cache", "extension-webviews");
+const defaultWebviewCacheRoot = () => join(resolvePstHome({ env: process.env }), "cache", "extension-webviews");
 
 export const resolveWebviewAssetFile = async (
   deps: ExtensionWebviewAssetDeps,

@@ -1,4 +1,4 @@
-import type { LocalRemovalPreflight, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { LocalRemovalPreflight, ProjectSyncStatus } from "pst-api-contracts";
 
 export type LocalCleanupSummary = Pick<
   LocalRemovalPreflight,

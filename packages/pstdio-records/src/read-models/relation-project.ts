@@ -1,4 +1,4 @@
-import { evaluateStorageExpression } from "pstdio-sync-contracts";
+import { evaluateStorageExpression } from "pst-sync-contracts";
 import type { JsonObject } from "../core/types";
 import { visibleJson } from "../store/document-storage";
 import { ReadModelError } from "./errors";

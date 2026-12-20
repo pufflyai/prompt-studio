@@ -2,10 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createSyncSpace } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { StateEnvelope, StateInfo } from "pst-sync-contracts";
 import { bucketOf, openStore, Replica } from "pstdio-records";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { StateEnvelope, StateInfo } from "pstdio-sync-contracts";
 import { adoptLatestState, publishLatestState } from "./latest-state";
 
 const children: ReturnType<typeof Bun.spawn>[] = [];
@@ -27,7 +27,7 @@ test("killing a state uploader preserves dirty canonical pages for a later devic
   const input = { projectId: "project", spaceOwner: null, keys };
   const source = `
     import { bucketOf, openStore, Replica, LocalOrderer } from "pstdio-records";
-    import { createSyncSpace } from "pstdio-sync/encryption";
+    import { createSyncSpace } from "pst-sync/encryption";
     import { publishLatestState } from ${JSON.stringify(new URL("./latest-state.ts", import.meta.url).href)};
     const schema = ${JSON.stringify(schema)};
     const store = openStore({ path: ${JSON.stringify(path)}, schema });

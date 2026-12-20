@@ -1,5 +1,5 @@
-import type { createProjectsDBService } from "pstdio-db";
-import type { createSqliteProjectsAppService } from "pstdio-db/sqlite";
+import type { createProjectsDBService } from "pst-db";
+import type { createSqliteProjectsAppService } from "pst-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import { createProjectWork } from "./project-work";
 import type { createSyncService } from "./sync-service";

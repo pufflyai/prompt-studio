@@ -7,25 +7,23 @@ export interface TestPackage {
   scripts: Record<string, string>;
 }
 const isolatedOwners = new Set([
-  "pstdio-account-manager",
-  "pstdio-relay",
-  "pstdio-relay-monitoring",
-  "pstdio-psx",
+  "pst-account-manager",
+  "pst-relay",
+  "pst-relay-monitoring",
+  "pst-psx",
   "pstdio-records-sync",
 ]);
 export const isIsolatedIntegrationOwner = (owner: string, files: readonly string[] = []) =>
   isolatedOwners.has(owner) ||
-  (owner === "pstdio-api" &&
-    files.length > 0 &&
-    files.every((file) => file.startsWith("packages/pst-api/src/services/")));
+  (owner === "pst-api" && files.length > 0 && files.every((file) => file.startsWith("packages/pst-api/src/services/")));
 
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {
   const flags = ["--silent"];
-  if (["pstdio-dashboard", "@pstdio/ui", "pstdio"].includes(owner)) flags.push("--conditions", "production");
-  if (owner === "pstdio-extensions") flags.push("--conditions", "source");
-  if (owner === "pstdio-dashboard") flags.push("--tsconfig-override", "tsconfig.app.json");
-  if (owner === "pstdio-wt") flags.push("--timeout", "30000");
+  if (["pst-dashboard", "@pstdio/ui", "pstdio"].includes(owner)) flags.push("--conditions", "production");
+  if (owner === "pst-extensions") flags.push("--conditions", "source");
+  if (owner === "pst-dashboard") flags.push("--tsconfig-override", "tsconfig.app.json");
+  if (owner === "pst-wt") flags.push("--timeout", "30000");
   return flags;
 };
 

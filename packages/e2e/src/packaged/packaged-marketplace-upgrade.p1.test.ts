@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect as expectPage } from "@playwright/test";
-import type { ListProjectExtensionsResponse } from "pstdio-api-contracts";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { packExtension } from "pstdio-extensions/distribution";
-import { extensionSourceGit as runGit } from "pstdio-scripts/testing";
+import type { ListProjectExtensionsResponse } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { packExtension } from "pst-extensions/distribution";
+import { extensionSourceGit as runGit } from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";

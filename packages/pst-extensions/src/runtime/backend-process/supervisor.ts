@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { finishRuntimeOperation, startRuntimeOperation } from "pstdio-diagnostics";
-import { createWindowsProcessJob } from "pstdio-paths/windows-process-job";
+import { finishRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
+import { createWindowsProcessJob } from "pst-paths/windows-process-job";
 import { createCommandRejection } from "../runner/command-rejection";
 import { createHostCalls } from "./host-calls";
 import {
@@ -303,9 +303,7 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
       groupAnchorReply?.(null);
       groupAnchorReply = undefined;
     });
-    void stopping.catch((error) =>
-      console.warn("[pstdio-extensions] Could not stop the extension backend tree", error),
-    );
+    void stopping.catch((error) => console.warn("[pst-extensions] Could not stop the extension backend tree", error));
     return stopping;
   };
 

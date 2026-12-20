@@ -5,7 +5,7 @@ import {
   canonicalInstallName,
   historicalExtensionId,
   matchesExtensionInstallName,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { installed_extension_sources } from "../db/schemas.sqlite";
 

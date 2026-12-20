@@ -1,4 +1,4 @@
-import type { Page, PageQuery, Skill } from "pstdio-api-contracts";
+import type { Page, PageQuery, Skill } from "pst-api-contracts";
 import type { createRecordsSkillService } from "./records-skills/catalog";
 import type { createSkillService } from "./skill-service";
 

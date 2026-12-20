@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
+import { createSyncSpace, sealBlob, sealState } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { StateInfo } from "pst-sync-contracts";
 import { bucketOf, LocalOrderer, openStore, Replica } from "pstdio-records";
-import { createSyncSpace, sealBlob, sealState } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { StateInfo } from "pstdio-sync-contracts";
 import { readAssetMetadata } from "./asset-metadata";
 import type { RecordsAssetTransport, ScopedAssetDescriptor } from "./asset-types";
 import { adoptLatestState, publishLatestState } from "./latest-state";

@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { compareLocaleQueryText, formatViewDate } from "pstdio-sync-contracts";
+import { compareLocaleQueryText, formatViewDate } from "pst-sync-contracts";
 import type { JsonObject } from "../core/types";
 import { dateProfileDefinition, localeProfileDefinition } from "./profile-definitions.fixture";
 import { profileFixture } from "./profiles.fixture";

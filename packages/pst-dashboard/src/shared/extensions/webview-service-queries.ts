@@ -1,6 +1,6 @@
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import type { WebviewAccountQuery, WebviewPerformanceQuery } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewAccountQuery, WebviewPerformanceQuery } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { dashboardQueryAuthority, getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
 import type { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";

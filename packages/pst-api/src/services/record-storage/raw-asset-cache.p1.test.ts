@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { assetBytePaths } from "pstdio-storage/testing";
+import { assetBytePaths } from "pst-storage/testing";
 import { createSpaceAssetTransfers } from "../records/assets";
 import { requestHash } from "../records/identity";
 import { cipherAssetByteOwner } from "./asset-identity";

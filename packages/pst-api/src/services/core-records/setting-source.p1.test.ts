@@ -2,11 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  createSqliteCoreServices,
-  createSqliteExtensionSettingsAppService,
-  openSqliteDatabase,
-} from "pstdio-db/sqlite";
+import { createSqliteCoreServices, createSqliteExtensionSettingsAppService, openSqliteDatabase } from "pst-db/sqlite";
 import { createExtensionSettingsService } from "../../features/extensions/extension-settings-service";
 import { EventBus } from "../../features/sync/event-bus";
 import { expectRejection } from "../../test-utils/expect-rejection";

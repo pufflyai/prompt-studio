@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId, historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LegacyRecordRow } from "pstdio-db";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LegacyRecordRow } from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
+import { orderedBody } from "pst-sync/records";
 import type { Json, JsonObject, Store } from "pstdio-records";
-import { createAssetBytesStorage } from "pstdio-storage";
-import { orderedBody } from "pstdio-sync/records";
 import type { RecordPlan } from "./record-stage";
 
 export const withAsset = (value: JsonObject, asset: Json) => {

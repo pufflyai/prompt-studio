@@ -3,7 +3,7 @@ import {
   createReadBoundary,
   type RuntimeExtensionSettingRecord,
   toSettingDefinitionRecord,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createSettingsApi = (

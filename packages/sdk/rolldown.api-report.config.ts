@@ -23,9 +23,11 @@ export default entries.map((entry) =>
       !id.startsWith(".") &&
       !isAbsolute(id) &&
       !id.startsWith("@/") &&
-      !id.startsWith("pstdio-api-contracts") &&
+      !id.startsWith("pst-api-contracts") &&
+      !id.startsWith("pst-sync-contracts") &&
+      !id.startsWith("pst-api-contracts") &&
       !id.startsWith("pstdio-records") &&
-      !id.startsWith("pstdio-sync-contracts"),
+      !id.startsWith("pst-sync-contracts"),
     treeshake: { moduleSideEffects: "no-external" },
     plugins: [dts({ cwd: sdk, emitDtsOnly: true, tsconfig })],
     output: { dir: output, format: "es" },

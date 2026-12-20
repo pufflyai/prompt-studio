@@ -1,10 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionHostCapabilities, ExtensionHostCompatibility } from "pstdio-api-contracts";
+import type { ExtensionHostCapabilities, ExtensionHostCompatibility } from "pst-api-contracts";
 import type { ExtensionRuntime, NormalizedExtension } from "../types/runtime";
 import { collectConventionDiagnostics } from "./conventions";
-import { pstdioExtensionsRoot, pstdioHomeRoot } from "./discovery";
+import { pstExtensionsRoot, pstHomeRoot } from "./discovery";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "./host-capabilities";
 import { type LoadExtensionRuntimeInput, loadExtensionRuntime } from "./runtime";
 
@@ -37,9 +37,9 @@ const listInstalledDirs = (root: string) => {
 };
 
 export const checkExtensions = async (input: CheckExtensionsInput = {}): Promise<CheckExtensionsResult> => {
-  const homeRoot = input.homeRoot ?? pstdioHomeRoot();
+  const homeRoot = input.homeRoot ?? pstHomeRoot();
   const extensionsRoot =
-    input.extensionsRoot ?? (input.homeRoot ? join(input.homeRoot, "extensions") : pstdioExtensionsRoot());
+    input.extensionsRoot ?? (input.homeRoot ? join(input.homeRoot, "extensions") : pstExtensionsRoot());
   const extensionsRootExists = existsSync(extensionsRoot);
 
   const runtime = await loadExtensionRuntime({
@@ -111,7 +111,7 @@ const formatExtensionSection = (ext: NormalizedExtension, runtime: ExtensionRunt
       items: runtime.commands.filter((cmd) => cmd.extensionId === ext.id),
       renderItem: (cmd) => {
         const out = [`    ${cmd.id}`];
-        if (cmd.cli) out.push(`      CLI: pstdio ${cmd.cli.pathKey}`);
+        if (cmd.cli) out.push(`      CLI: pst ${cmd.cli.pathKey}`);
         return out;
       },
     }),

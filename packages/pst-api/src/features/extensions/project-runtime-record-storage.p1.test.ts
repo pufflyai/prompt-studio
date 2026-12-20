@@ -3,16 +3,16 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineCommand } from "@pstdio/sdk/extensions";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
   createSqliteCoreServices,
   createSqliteProjectsAppService,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
-import type { LoadedExtensionSource } from "pstdio-extensions";
-import { stopExtensionPreparation } from "pstdio-extensions";
+} from "pst-db/sqlite";
+import type { LoadedExtensionSource } from "pst-extensions";
+import { stopExtensionPreparation } from "pst-extensions";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 
 const workflow = {

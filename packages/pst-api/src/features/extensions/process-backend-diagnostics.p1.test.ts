@@ -2,8 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { closeBackendWorkers } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { closeBackendWorkers } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { installExtensionSource, toExtensionEnableInput } from "./install-extension-source";
 

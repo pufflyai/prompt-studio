@@ -1,4 +1,4 @@
-import type { StorageIndexField } from "pstdio-sync-contracts";
+import type { StorageIndexField } from "pst-sync-contracts";
 
 export const formatCachePrefix = "@pstdio/query-format/";
 export const formatDatabasePrefix = "storage_format_";

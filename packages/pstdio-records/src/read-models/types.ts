@@ -1,4 +1,4 @@
-import type { StorageExpression } from "pstdio-sync-contracts";
+import type { StorageExpression } from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import type { ProfileWitness } from "./profile-layout";
 import type { CompiledRelation, ModelRelatedTest, ModelRelation, ModelRowIdentity } from "./relation-types";

@@ -1,7 +1,7 @@
 import { open } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { PGlite } from "@electric-sql/pglite";
-import type { OrderedRecord } from "pstdio-sync/records";
+import type { OrderedRecord } from "pst-sync/records";
 import { canonicalRecordFromRow, orderedRecordMetadata } from "../services/extension-storage/ordered-record-row";
 import { encodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 

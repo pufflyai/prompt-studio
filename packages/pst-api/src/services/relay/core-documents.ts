@@ -1,11 +1,11 @@
-import { coreOwnerId, projectInfoDocumentId } from "pstdio-sync/records";
-import type { LiveConnection } from "pstdio-sync/relay";
+import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import type { LiveConnection } from "pst-sync/relay";
 import {
   createDocumentRelay,
   createDocumentRelayConnection,
   createDocumentSync,
   createLiveConnection,
-} from "pstdio-sync/relay";
+} from "pst-sync/relay";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";

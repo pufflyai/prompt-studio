@@ -1,12 +1,12 @@
-import type { StoragePredicate, StorageRecordQueries, StorageRecordQuery } from "pstdio-api-contracts/extension-host";
+import type { StoragePredicate, StorageRecordQueries, StorageRecordQuery } from "pst-api-contracts/extension-host";
 import {
   type CollectionPage,
   type CollectionPageGroup,
   type CollectionPageRequest,
   DEFAULT_COLLECTION_PAGE_SIZE,
   storageLimits,
-} from "pstdio-api-contracts/extension-kernel";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+} from "pst-api-contracts/extension-kernel";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 
 export interface CollectionPageSelection {
   index: string;

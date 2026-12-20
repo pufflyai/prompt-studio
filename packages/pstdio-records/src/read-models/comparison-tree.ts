@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { compareLocaleQueryText } from "pstdio-sync-contracts";
+import { compareLocaleQueryText } from "pst-sync-contracts";
 import { between } from "../core/positions";
 import type { ComparisonState, DictionaryNode } from "./comparison-state";
 import { DictionaryUnavailable } from "./comparison-state";

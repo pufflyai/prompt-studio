@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installBuiltSdk } from "./installed-sdk";
 
 /** Real SDK and extension modules exercise both the packaged and browser paths. */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { type HostExtensionDefinition, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type HostExtensionDefinition, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { normalizeExtensionSources } from "../normalize";
 
 const normalize = (contribution: unknown, kinds: unknown = { skill: { indexes: [{ equality: ["name"] }] } }) =>

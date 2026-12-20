@@ -1,4 +1,4 @@
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import {
   approvalIdentity,
   type CheckedSource,

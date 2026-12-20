@@ -1,5 +1,5 @@
 import { releaseExtensionApi } from "../release/extension-runtime-hosts";
-import { createRegistryClient, starterExtensionIds, type EmbeddedRegistrySeed } from "pstdio-extensions/distribution";
+import { createRegistryClient, starterExtensionIds, type EmbeddedRegistrySeed } from "pst-extensions/distribution";
 
 
 /** Record the exact identities installed by this host's starter selection. */

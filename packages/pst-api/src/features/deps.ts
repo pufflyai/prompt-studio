@@ -1,5 +1,5 @@
-import type { ExtensionApiMode, ExtensionStoragePositionsApi } from "pstdio-api-contracts/extension-host";
-import type { ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionApiMode, ExtensionStoragePositionsApi } from "pst-api-contracts/extension-host";
+import type { ExtensionTerminalApi } from "pst-api-contracts/extension-kernel";
 import type {
   createActivityEventsDBService,
   createBoardViewsDBService,
@@ -13,7 +13,7 @@ import type {
   createSessionQueueEntriesDBService,
   createSessionsDBService,
   createWebviewPreferencesDBService,
-} from "pstdio-db";
+} from "pst-db";
 import type { createNativeAccount } from "../services/account/native-account";
 import type { createAssetTransferService } from "../services/asset-transfer-service";
 import type { createCoreResourceActivity } from "../services/core-records/activity";

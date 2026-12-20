@@ -1,14 +1,14 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   isPreparationHost,
   type PreparedExtensionRevision,
   preparedRevisionState,
   readAcceptedRevision,
-} from "pstdio-extensions";
-import { releaseBundleViews } from "pstdio-extensions/distribution";
-import { readPublishedWebview } from "pstdio-extensions/prepared-cache";
+} from "pst-extensions";
+import { releaseBundleViews } from "pst-extensions/distribution";
+import { readPublishedWebview } from "pst-extensions/prepared-cache";
 import { runExtensionPreparation } from "./extension-preparation";
 import { isWebviewPublished } from "./extension-webview-build-attempt";
 import {

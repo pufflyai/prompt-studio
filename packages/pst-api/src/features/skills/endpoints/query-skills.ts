@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { pageQuerySchema } from "pstdio-api-contracts";
+import { pageQuerySchema } from "pst-api-contracts";
 import { ExtensionCatalogAssetError } from "../../../services/extension-asset-catalog";
 import type { AppRouteHandler } from "../../../types";
 import type { SkillsRouteDeps } from "../deps";

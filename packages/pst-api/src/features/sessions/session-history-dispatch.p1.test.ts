@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { HarnessExit, SessionMessage } from "pstdio-api-contracts";
-import type { HarnessProvider } from "pstdio-api-contracts/extension-kernel";
+import type { HarnessExit, SessionMessage } from "pst-api-contracts";
+import type { HarnessProvider } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { getSessionMessages } from "./get-session-messages";

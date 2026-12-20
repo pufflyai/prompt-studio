@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import type { OrderedIndexBlobs } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import type { OrderedIndexBlobs } from "pst-sync/relay";
 import type { IndexNodeFiles } from "./index-node-files";
 import { createOrderedManifestCache } from "./ordered-receipts-blobs";
 

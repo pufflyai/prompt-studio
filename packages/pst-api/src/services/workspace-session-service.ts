@@ -1,5 +1,5 @@
-import type { createWorkspaceSessionsDBService } from "pstdio-db";
-import type { createSqliteWorkspaceSessionsAppService } from "pstdio-db/sqlite";
+import type { createWorkspaceSessionsDBService } from "pst-db";
+import type { createSqliteWorkspaceSessionsAppService } from "pst-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createWorkspaceMaintenance } from "./workspace-maintenance";
 

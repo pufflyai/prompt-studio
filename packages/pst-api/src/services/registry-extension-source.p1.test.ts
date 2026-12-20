@@ -2,14 +2,14 @@ import { afterEach, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision } from "pst-extensions";
 import {
   packExtension,
   packExtensionReleaseBundle,
   type RegistryRelease,
   registrySourceRef,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";

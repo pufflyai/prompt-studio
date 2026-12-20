@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createDb,
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { createProcessEnvironmentPermissions } from "../features/extensions/process-environment/permissions";
 import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";

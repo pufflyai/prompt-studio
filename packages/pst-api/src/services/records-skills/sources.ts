@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
-import { remapPackageAssets } from "pstdio-extensions";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
+import { remapPackageAssets } from "pst-extensions";
 import { resolveEnabledSourceForRecord } from "../../features/extensions/project-extension-runtime-snapshot";
 import { isRecord } from "../extension-asset-catalog";
 import { toExtensionSkill } from "../skill-catalog";

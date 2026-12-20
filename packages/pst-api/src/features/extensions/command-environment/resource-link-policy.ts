@@ -1,6 +1,6 @@
-import { canonicalExtensionId, legacyResourceOwner } from "pstdio-api-contracts/extension-host";
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary } from "pstdio-extensions";
+import { canonicalExtensionId, legacyResourceOwner } from "pst-api-contracts/extension-host";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { runAnchorValidator } from "./anchor-validator";
 

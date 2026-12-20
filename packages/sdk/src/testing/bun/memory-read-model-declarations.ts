@@ -1,4 +1,4 @@
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { ModelBundle, ReadModelEngine } from "pstdio-records";
 import { memoryModelError, validateMemoryModelSources } from "./memory-read-model-inputs";
 

@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { queuedSteeringResultSchema, steerQueuedFollowUpInputSchema } from "pstdio-api-contracts";
+import { queuedSteeringResultSchema, steerQueuedFollowUpInputSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { steerQueuedFollowUp } from "../queued-steering";

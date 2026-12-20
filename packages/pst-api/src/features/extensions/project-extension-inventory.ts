@@ -1,4 +1,4 @@
-import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
+import { extensionUpgradeConcurrency } from "pst-extensions/preparation-client";
 import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
 import type { ExtensionCatalog } from "./extension-catalog";

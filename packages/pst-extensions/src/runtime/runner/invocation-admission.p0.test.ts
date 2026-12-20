@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import { MAX_CONCURRENT_INVOCATIONS_PER_EXTENSION } from "./invocation-admission";
 import { makeRunner } from "./runner.test-fixture";
 

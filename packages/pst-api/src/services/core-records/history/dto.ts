@@ -1,4 +1,4 @@
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import type { HistoryLinkReader } from "./relations-types";
 
 export interface HistoryDtoSource {

@@ -1,12 +1,12 @@
 import { eq, getTableColumns, sql } from "drizzle-orm";
-import { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { sessions, workspaces } from "../db/schemas.pg";
 import { resourceLinkRows } from "./resource-link-rows";
 import { createResourceLinksDBService, writeResourceLinks } from "./resource-links";
 
-export { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
+export { legacyResourceOwner } from "pst-api-contracts/extension-host";
 
 export const hostResourceRef = (kind: "workspace" | "session", row: { id: string; project_id: string | null }) => {
   if (!row.project_id) throw new Error("Resource has no project.");

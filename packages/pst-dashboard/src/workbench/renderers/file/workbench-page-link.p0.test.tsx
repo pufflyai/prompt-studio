@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pst-api-contracts";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, type RegisteredFileRendererContribution } from "../../model";
 import { createMemoryWorkbenchPageLocationBrowser } from "../../model/controllers/page-location/page-location-memory";

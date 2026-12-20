@@ -1,7 +1,7 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { AssetReference, AssetTransfer } from "pstdio-api-contracts/extension-kernel";
-import { AssetIntegrityError, createAssetBytesStorage } from "pstdio-storage";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { AssetReference, AssetTransfer } from "pst-api-contracts/extension-kernel";
+import { AssetIntegrityError, createAssetBytesStorage } from "pst-storage";
 import { AssetTransferError } from "../asset-transfer-errors";
 import type { SpaceAssetsInput } from "../records/assets";
 import { requestHash } from "../records/identity";

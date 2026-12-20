@@ -13,17 +13,17 @@ Lifecycle automation, commands, command middleware, schedules, templates, and sk
 The runtime boundary is:
 
 - `@pstdio/sdk/extensions` owns the public extension authoring contract.
-- `pstdio-extensions` owns extension loading and command/event execution.
-- `pstdio-api` owns host command implementations that need database, session,
+- `pst-extensions` owns extension loading and command/event execution.
+- `pst-api` owns host command implementations that need database, session,
   workspace, or worktree services. Planner ticket behavior belongs to the
   planner extension.
 - `pstdio` owns CLI workflows and calls API/SDK surfaces rather than loading automation modules directly.
-- `pstdio-wt` keeps Git plumbing separate from product automation and accepts injected lifecycle callbacks where needed.
+- `pst-wt` keeps Git plumbing separate from product automation and accepts injected lifecycle callbacks where needed.
 
 ## Goals
 
 - Keep extensions as the single automation surface.
-- Keep host-specific behavior inside `pstdio-api`, where service dependencies already exist.
+- Keep host-specific behavior inside `pst-api`, where service dependencies already exist.
 - Avoid repo-local runtime loading from project configuration folders.
 - Keep the SDK focused on typed authoring contracts and the HTTP client.
 - Keep worktree Git plumbing independent of product automation.
@@ -40,9 +40,9 @@ Owns the public extension contract:
 - extension context types
 - contribution types for templates, skills, and other declarative assets
 
-The SDK should not depend on server implementation details. When extension authors need host behavior, the contract should expose a typed context API or host command shape that `pstdio-api` implements.
+The SDK should not depend on server implementation details. When extension authors need host behavior, the contract should expose a typed context API or host command shape that `pst-api` implements.
 
-### `pstdio-extensions`
+### `pst-extensions`
 
 Owns extension runtime mechanics:
 
@@ -54,7 +54,7 @@ Owns extension runtime mechanics:
 
 The runner receives host capabilities through `CommandRunnerEnvironment`. Missing host capabilities should fail clearly at runtime instead of silently emulating behavior.
 
-### `pstdio-api`
+### `pst-api`
 
 Owns host-backed behavior:
 
@@ -70,7 +70,7 @@ API routes should fire extension events at durable lifecycle boundaries after th
 
 Owns CLI workflows. The CLI can install/enable extensions and call the API, but it should not load project-local automation modules itself.
 
-### `pstdio-wt`
+### `pst-wt`
 
 Owns Git worktree plumbing only. Product lifecycle behavior is injected by callers or handled by API extension events after the worktree operation completes.
 
@@ -85,23 +85,23 @@ Runtime startup prepares default sources and applies forced local source updates
 ```text
 @pstdio/sdk/extensions
   <- extension packages
-  <- pstdio-extensions
+  <- pst-extensions
 
-pstdio-extensions
-  <- pstdio-api
+pst-extensions
+  <- pst-api
 
-pstdio-api
+pst-api
   <- pstdio
-  <- pstdio-dashboard
+  <- pst-dashboard
 
-pstdio-wt
-  <- pstdio-api / pstdio through injected callbacks only
+pst-wt
+  <- pst-api / pstdio through injected callbacks only
 ```
 
 Rules:
 
 - Extension packages import authoring types from `@pstdio/sdk/extensions`.
-- Runtime packages execute extensions through `pstdio-extensions`.
+- Runtime packages execute extensions through `pst-extensions`.
 - Host commands and context APIs are implemented where the owning services live.
 - Project repos are data/config roots, not automation module roots.
 

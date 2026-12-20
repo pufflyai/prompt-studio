@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { nativeFileContentSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import { nativeFileContentSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalRuntimeId } from "pst-extensions";
 import { textFailure } from "./errors";
 import type { TextConnection, TextEditingDeps, TextGrant } from "./types";
 

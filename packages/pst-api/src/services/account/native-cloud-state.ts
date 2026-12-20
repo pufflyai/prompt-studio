@@ -1,4 +1,4 @@
-import type { TeamAccount } from "pstdio-sync-contracts";
+import type { TeamAccount } from "pst-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import type { RelayWorkbench } from "../relay/runtime";
 import { matchesManagerLogin, type readManagerAccount } from "./manager-account";

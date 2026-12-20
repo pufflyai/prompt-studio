@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { usesShortManifest } from "pst-api-contracts/extension-host";
 import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { type ExtensionApiOptions, getExtensionApiVersionError } from "./extension-api-admission";
@@ -13,6 +14,7 @@ export {
 
 import { createDiagnostic } from "./diagnostics";
 import { readExtensionPack } from "./extension-pack";
+import { manifestFields } from "./manifest-fields";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
@@ -96,17 +98,19 @@ const validateSemver = (diagnostics: ExtensionDiagnostic[], packagePath: string,
   return false;
 };
 
-const validatePstdioMetadata = (
+export const validateMetadata = (
   diagnostics: ExtensionDiagnostic[],
   packagePath: string,
   value: unknown,
+  key: string,
+  legacy: boolean,
 ): PackageManifest["pstdio"] | null => {
   if (value === undefined) return undefined;
   if (!isStringRecord(value)) {
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: "pstdio must be an object",
+        message: `${key} must be an object`,
         sourcePath: packagePath,
       }),
     );
@@ -118,7 +122,7 @@ const validatePstdioMetadata = (
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: `pstdio.scope "${String(scope)}" must be "user" or "repo"`,
+        message: `${key}.scope "${String(scope)}" must be "user" or "repo"`,
         sourcePath: packagePath,
       }),
     );
@@ -130,7 +134,7 @@ const validatePstdioMetadata = (
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: "pstdio.runtimeCli must be an executable name without a path or arguments",
+        message: `${key}.runtimeCli must be an executable name without a path or arguments`,
         sourcePath: packagePath,
       }),
     );
@@ -142,7 +146,7 @@ const validatePstdioMetadata = (
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: "pstdio.desktopNotifications must be a boolean",
+        message: `${key}.desktopNotifications must be a boolean`,
         sourcePath: packagePath,
       }),
     );
@@ -154,7 +158,7 @@ const validatePstdioMetadata = (
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: "pstdio.projectFiles.tracked must be a boolean",
+        message: `${key}.projectFiles.tracked must be a boolean`,
         sourcePath: packagePath,
       }),
     );
@@ -164,12 +168,14 @@ const validatePstdioMetadata = (
   // Every backend runs in its worker. `backendRuntime` chose that before it became the only
   // runtime, so packages that still carry it load unchanged.
   const processEnvironment =
-    value.processEnvironment === undefined ? undefined : parseProcessEnvironmentDeclaration(value.processEnvironment);
+    value.processEnvironment === undefined
+      ? undefined
+      : parseProcessEnvironmentDeclaration(value.processEnvironment, { legacy });
   if (processEnvironment?.error) {
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_invalid_value",
-        message: processEnvironment.error,
+        message: processEnvironment.error.replace(/^pstdio\./, `${key}.`),
         sourcePath: packagePath,
       }),
     );
@@ -240,9 +246,18 @@ export const readPackageManifestMetadata = (
   const version = raw.version;
   const publisher = raw.publisher;
   const main = raw.main;
-  const engines = isStringRecord(raw.engines) ? raw.engines : undefined;
-  const enginesPstdio = engines?.pstdio;
-  const pstdio = validatePstdioMetadata(diagnostics, packagePath, raw.pstdio);
+  const { engine: enginesPstdio, metadata, key, error } = manifestFields(raw);
+  if (error) {
+    diagnostics.push(
+      createDiagnostic({
+        code: "extension_manifest_invalid_value",
+        message: error,
+        sourcePath: packagePath,
+      }),
+    );
+    return { manifest: null, entryPath: null, diagnostics };
+  }
+  const pstdio = validateMetadata(diagnostics, packagePath, metadata, key, !usesShortManifest(raw));
 
   const hasName = requireField(diagnostics, packagePath, "name", name);
   const hasVersion = requireField(diagnostics, packagePath, "version", version);

@@ -1,5 +1,5 @@
-import type { RecordModelReadOptions, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
-import type { InvocationScope } from "pstdio-extensions";
+import type { RecordModelReadOptions, RecordReadModels } from "pst-api-contracts/extension-kernel";
+import type { InvocationScope } from "pst-extensions";
 
 /** Invocation-owned reads drain independently of admitted writes that retain ctx.signal. */
 export const createScopedRecordModelReads = (models: RecordReadModels, scope: InvocationScope) => {

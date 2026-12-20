@@ -1,6 +1,6 @@
-import { canonicalStoragePath, historicalStoragePath } from "pstdio-api-contracts/extension-host";
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary, createWorkspaceFilesMount } from "pstdio-extensions";
+import { canonicalStoragePath, historicalStoragePath } from "pst-api-contracts/extension-host";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary, createWorkspaceFilesMount } from "pst-extensions";
 import { createObservedFileMount } from "../../../services/shared-files/observed-file-mount";
 import type { ExtensionsRouteDeps } from "../deps";
 import {

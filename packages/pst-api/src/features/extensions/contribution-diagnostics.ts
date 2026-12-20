@@ -1,4 +1,4 @@
-import type { ExtensionDiagnostic } from "pstdio-api-contracts";
+import type { ExtensionDiagnostic } from "pst-api-contracts";
 
 export interface ContributionDiagnosticReport {
   projectId: string;

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { importAssetChunk } from "pstdio-storage";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import { importAssetChunk } from "pst-storage";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import { z } from "zod";
 import { type HistoryTranscript, transcriptChunkBytes } from "../core-records/history/transcript";
 import { createLineReader } from "../personal-history/log-entries";

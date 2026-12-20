@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 const writePackagedChoiceSource = (root: string, name: string) => {

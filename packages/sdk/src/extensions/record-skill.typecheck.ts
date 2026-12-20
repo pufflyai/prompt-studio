@@ -1,4 +1,4 @@
-import { packageAsset } from "pstdio-api-contracts/extension-kernel";
+import { packageAsset } from "pst-api-contracts/extension-kernel";
 import { defineSkill } from "./define-contribution";
 import { defineExtension } from "./define-extension";
 

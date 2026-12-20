@@ -3,7 +3,7 @@ import {
   recordStreamSummarySchema,
   type StateInfo,
   type StoredUpdate,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import * as Y from "yjs";
 import { openBlob, openState, openSummary, openUpdate, type SyncSpace, UnreadableSyncData } from "../encryption";
 import { decodeBytes } from "../shared";

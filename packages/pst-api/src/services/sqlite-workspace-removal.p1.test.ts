@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { createSqliteWorkspacesAppService } from "pstdio-db/sqlite";
+import { createSqliteWorkspacesAppService } from "pst-db/sqlite";
 import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 
 const services = (state: ReturnType<typeof createSqliteRecordsFixture>) => {

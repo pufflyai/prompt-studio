@@ -1,5 +1,5 @@
 import type { ViewFilterGroup, ViewFilterRule, KanbanRendererRow as WireRow } from "@pstdio/sdk/extensions";
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import type { KanbanRendererQueryState, ResourceRef } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";

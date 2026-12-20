@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createPreparationScope,
   readAcceptedRevision,
   withBackgroundPreparation,
   withRequestedPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";

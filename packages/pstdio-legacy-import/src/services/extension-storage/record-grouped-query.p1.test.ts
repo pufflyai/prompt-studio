@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { aggregateRecordQuery } from "./record-aggregate-query";

@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision } from "pst-extensions";
 import { matchingReleaseRevision } from "./accepted-webview-output";
 import { addDiagnostic, hasBlockingErrors } from "./extension-diagnostics";
 

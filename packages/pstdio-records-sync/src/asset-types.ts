@@ -1,5 +1,5 @@
+import type { Asset, AssetReference } from "pst-sync-contracts";
 import type { AssetByteDomain } from "pstdio-records";
-import type { Asset, AssetReference } from "pstdio-sync-contracts";
 
 export interface AssetUse {
   ownerId: string;

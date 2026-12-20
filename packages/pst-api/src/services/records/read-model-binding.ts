@@ -1,4 +1,4 @@
-import type { JsonObject, RecordModelBinding, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, RecordModelBinding, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { ReadModelEngine } from "pstdio-records";
 import type { RecordModelInputCaptureContext } from "./read-model-input-context";
 import type { RecordModelInputSnapshot } from "./read-model-inputs";

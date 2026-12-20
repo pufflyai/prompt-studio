@@ -1,4 +1,4 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { Change, Json } from "pstdio-records";
 import { authorChanges } from "../records/author";
 import type { SpaceHandle } from "../records/service";

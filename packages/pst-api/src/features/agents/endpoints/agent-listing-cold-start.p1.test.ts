@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { disableExtensionPreparationTimeout } from "../../extensions/extension-request-timeout";
 import { installExtensionSource } from "../../extensions/install-extension-source";

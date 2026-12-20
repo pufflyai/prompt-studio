@@ -1,6 +1,6 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { JsonObject, Records, RecordView } from "pstdio-api-contracts/extension-kernel";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { JsonObject, Records, RecordView } from "pst-api-contracts/extension-kernel";
 import { packageMetadataSchema, selectionSchema } from "../../features/extensions/publication/types";
 import { requestHash } from "../records/identity";
 import type { PublishedExtensionChoice } from "./published-extension-types";

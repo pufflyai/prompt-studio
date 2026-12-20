@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { assetBytePaths } from "pstdio-storage/testing";
+import { assetBytePaths } from "pst-storage/testing";
 import { createSpaceAssetTransfers } from "../records/assets";
 import { requestHash } from "../records/identity";
 import { internalAssetByteOwner } from "./asset-identity";

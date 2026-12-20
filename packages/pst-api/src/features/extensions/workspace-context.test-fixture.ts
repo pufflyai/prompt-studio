@@ -1,9 +1,9 @@
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalExtensionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createMemoryDocumentStore, type StorageOwner } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { canonicalExtensionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { createMemoryDocumentStore, type StorageOwner } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
 import { createProjectWork } from "../../services/project-work";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createTestLocalAccount } from "../../test-utils/create-test-local-account";

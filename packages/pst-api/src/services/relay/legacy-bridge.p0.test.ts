@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDocumentRelay, ProjectUpgradedError } from "pstdio-sync/relay";
+import { createDocumentRelay, ProjectUpgradedError } from "pst-sync/relay";
 import { createLegacyBridge } from "./legacy-bridge";
 
 test("a refusal freezes sibling writers across restarts but keeps verified private heads separate", async () => {

@@ -1,4 +1,4 @@
-import type { Json, StorageRecord, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { Json, StorageRecord, StorageRecordIndex } from "pst-sync-contracts";
 import { indexedRecordMatches, indexedRecordValue } from "./record-query-collection";
 import { queryField, typedFieldValue } from "./record-query-field";
 

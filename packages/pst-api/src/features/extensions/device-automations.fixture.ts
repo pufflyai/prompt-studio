@@ -1,10 +1,10 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { StorageOwner } from "pstdio-sync";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { StorageOwner } from "pst-sync";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createDocumentStorage } from "pst-sync/records";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
 import { EventBus } from "../sync/event-bus";

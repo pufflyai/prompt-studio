@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createAppSkillService } from "./app-skills";
 import { listSkillsHandler, listSkillsRoute } from "./features/skills/endpoints/list-skills";
 import { querySkillsHandler, querySkillsRoute } from "./features/skills/endpoints/query-skills";

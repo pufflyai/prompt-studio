@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { maxSharedQueueRequests } from "pstdio-api-contracts";
+import { maxSharedQueueRequests } from "pst-api-contracts";
 import { files, session_queue_entries, sessions, workspaces } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
 import type { HistoryChange } from "./history-changes";

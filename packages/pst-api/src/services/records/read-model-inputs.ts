@@ -1,5 +1,5 @@
-import type { JsonObject, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { JsonObject, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { jsonSchema } from "pst-sync-contracts";
 import type { RecordModelInputCaptureContext } from "./read-model-input-context";
 import type { RecordsOwner } from "./types";
 

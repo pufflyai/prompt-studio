@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import { extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin } from "../ui-server";
 

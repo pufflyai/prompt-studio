@@ -1,5 +1,5 @@
 import { isMainThread } from "node:worker_threads";
-import { finishRuntimeOperation, startRuntimeOperation } from "pstdio-diagnostics";
+import { finishRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
 import { readPreparationBackendDefinition } from "../preparation-command";
 import { readAcceptedRevision } from "../prepared-revision";
 import { createBackendWorkerEnvironment } from "../process-environment";

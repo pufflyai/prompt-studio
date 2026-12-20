@@ -1,9 +1,9 @@
-import { createSyncSpace, openBlob, sealBlob } from "pstdio-sync/encryption";
+import { createSyncSpace, openBlob, sealBlob } from "pst-sync/encryption";
 import {
   type ManagedPackageDescriptor,
   managedPackageDescriptorSchema,
   managedPackageMaxBytes,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { extensionPackageMediaType } from "../../features/extensions/publication/media-type";
 
 const digest = (bytes: Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createThemeTokens, type UiCoreGeometry } from "pstdio-theme";
+import { createThemeTokens, type UiCoreGeometry } from "pst-theme";
 import { themeGeometryTokens } from "./geometry";
 
 const squareTheme: UiCoreGeometry = {

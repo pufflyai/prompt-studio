@@ -1,5 +1,5 @@
-import type { ResourceActivityEntry } from "pstdio-api-contracts";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceActivityEntry } from "pst-api-contracts";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { activityHash, activityJson } from "./activity-values";
 
 const fields = ["resolved", "sessionId", "handoffError"] as const;

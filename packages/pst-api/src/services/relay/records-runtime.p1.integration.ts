@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { createTransportFixture, startRelay } from "pst-relay/testing";
+import { createLiveConnection } from "pst-sync/relay";
 import { openStore } from "pstdio-records";
-import { createTransportFixture, startRelay } from "pstdio-relay/testing";
-import { createLiveConnection } from "pstdio-sync/relay";
 import { EventBus } from "../../features/sync/event-bus";
 import { createCoreProjectInfo } from "../core-records/project-info";
 import { managerAssetFixture } from "../record-storage/manager-assets.fixture";

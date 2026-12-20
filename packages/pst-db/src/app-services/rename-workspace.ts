@@ -4,7 +4,7 @@ import {
   WorkspaceNameValidationError,
   WorkspaceNotRenameableError,
   workspaceNameMaxLength,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { workspaces } from "../db/schemas.sqlite";
 import { workspaceColumns } from "./local-columns";

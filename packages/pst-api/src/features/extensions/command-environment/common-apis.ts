@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
-import type { ExtensionManagementApi } from "pstdio-api-contracts/extension-kernel";
-import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionManagementApi } from "pst-api-contracts/extension-kernel";
+import { workspaceEvents } from "pst-api-contracts/extension-kernel";
 import {
   createReadBoundary,
   createWorkspaceFilesMount,
   type InvocationScope,
   type ScopedHostApis,
-} from "pstdio-extensions";
-import { resolvePstdioHome } from "pstdio-paths";
+} from "pst-extensions";
+import { resolvePstHome } from "pst-paths";
 import { apiLogger } from "../../../lib/logger";
 import { enqueueCatalogExtensions } from "../catalog-installation";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -31,7 +31,7 @@ const workspaceSyncStateRoot = (input: { projectId: string; workspaceDir: string
   const key = createHash("sha256")
     .update(JSON.stringify([input.projectId, input.workspaceId ?? null, resolve(input.workspaceDir)]))
     .digest("hex");
-  return join(resolvePstdioHome({ env: process.env }), "state", "workspace-files", key);
+  return join(resolvePstHome({ env: process.env }), "state", "workspace-files", key);
 };
 
 // syncDir cannot return what it kept, so the host log is where a user finds files that stopped updating.

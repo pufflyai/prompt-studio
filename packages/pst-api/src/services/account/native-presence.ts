@@ -1,4 +1,4 @@
-import { devicePresenceIntervalMs } from "pstdio-sync-contracts";
+import { devicePresenceIntervalMs } from "pst-sync-contracts";
 import { ManagerRequestDenied, managerRequest } from "./manager-client";
 
 import { type DeviceLogin, matchesDeviceLogin } from "./native-store";

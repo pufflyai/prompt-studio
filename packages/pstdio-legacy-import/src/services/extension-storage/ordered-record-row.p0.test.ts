@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { type OrderedRecord, observeOrderedRecord } from "pstdio-sync/records";
-import { canonicalJson } from "pstdio-sync-contracts";
+import { type OrderedRecord, observeOrderedRecord } from "pst-sync/records";
+import { canonicalJson } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { canonicalRecordFromRow, stableRecordColumns } from "./ordered-record-row";
 import { encodeOrderedJson } from "./ordered-sql";

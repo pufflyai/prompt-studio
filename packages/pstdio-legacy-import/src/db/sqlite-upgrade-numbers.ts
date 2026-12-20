@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@electric-sql/pglite";
-import { orderedBody } from "pstdio-sync/records";
+import { orderedBody } from "pst-sync/records";
 import {
   numberAlias,
   numberHistory,

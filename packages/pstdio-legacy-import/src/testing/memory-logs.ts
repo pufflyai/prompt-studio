@@ -1,6 +1,6 @@
-import type { ExtensionLogApi, StorageLogDefinition } from "pstdio-api-contracts/extension-host";
-import type { LogReceivedBatch } from "pstdio-sync/logs";
-import { createLogCollection, createMemoryLogStore, type LogDirectoryEntry } from "pstdio-sync/logs";
+import type { ExtensionLogApi, StorageLogDefinition } from "pst-api-contracts/extension-host";
+import type { LogReceivedBatch } from "pst-sync/logs";
+import { createLogCollection, createMemoryLogStore, type LogDirectoryEntry } from "pst-sync/logs";
 
 export interface MemoryLogPeer {
   directory(): LogDirectoryEntry[];

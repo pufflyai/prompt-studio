@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RegistryRelease } from "pstdio-extensions/distribution";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { RegistryRelease } from "pst-extensions/distribution";
 import { copyExtensionSource } from "./copy-extension-source";
 import { hashExtensionSource } from "./extension-runtime";
 import { trackPreparationStage } from "./preparation-stages";

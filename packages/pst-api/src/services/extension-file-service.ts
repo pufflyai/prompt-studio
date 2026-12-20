@@ -3,10 +3,10 @@ import type {
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
-import { NativeSourcePendingError } from "pstdio-sync";
-import { initialRecordRevision, nativeTextAssetKey, storageRecordId } from "pstdio-sync/records";
+} from "pst-db";
+import type { StorageOwner } from "pst-sync";
+import { NativeSourcePendingError } from "pst-sync";
+import { initialRecordRevision, nativeTextAssetKey, storageRecordId } from "pst-sync/records";
 import { z } from "zod";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
 import type { createAssetTransferService } from "./asset-transfer-service";

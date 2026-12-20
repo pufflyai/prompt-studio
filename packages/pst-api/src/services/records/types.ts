@@ -3,8 +3,8 @@ import type {
   RecordKindDeclarations,
   RecordReadModels,
   Records,
-} from "pstdio-api-contracts/extension-kernel";
-import type { createSqliteCoreServices, LocalResourceLinks } from "pstdio-db/sqlite";
+} from "pst-api-contracts/extension-kernel";
+import type { createSqliteCoreServices, LocalResourceLinks } from "pst-db/sqlite";
 import type { ChangeEvent } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";

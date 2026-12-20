@@ -1,4 +1,4 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSource } from "./extension-runtime";
 
 export const combinedWorkspacesSource = async (

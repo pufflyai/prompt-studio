@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { loadExtensionPackage, readAcceptedRevision } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { loadExtensionPackage, readAcceptedRevision } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import type { AppBindings } from "../../types";

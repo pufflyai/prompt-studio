@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { isUpdateChannel, type UpdateChannel } from "pstdio-paths";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
+import { isUpdateChannel, type UpdateChannel } from "pst-paths";
 import type {
   DesktopProjectTabsState,
   DesktopStartupAppearance,

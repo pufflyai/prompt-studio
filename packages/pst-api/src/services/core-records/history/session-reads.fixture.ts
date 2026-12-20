@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import { historyItemId } from "./identity";
 import { historyQueueSchema, historySessionSchema } from "./kinds";
 import { createHistoryPublisher } from "./publisher";

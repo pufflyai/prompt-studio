@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createDeviceAutomationRoutes } from "../device-automation-routes";
 import type { DeviceAutomation } from "../device-automations";
 import { createLatestScheduleJournal } from "./latest-schedule-journal";

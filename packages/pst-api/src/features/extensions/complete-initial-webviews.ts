@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createPreparationScope,
   preparedRevisionState,
   readAcceptedRevision,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { matchingReleaseRevision } from "./accepted-webview-output";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createBuildReporters } from "./extension-webview-build-reporters";

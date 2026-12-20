@@ -1,5 +1,5 @@
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import { anchorKey, linkObject } from "../links-state";
 import { historyBindingDevice } from "./relations-device";
 import type { HistoryIncoming } from "./relations-incoming";

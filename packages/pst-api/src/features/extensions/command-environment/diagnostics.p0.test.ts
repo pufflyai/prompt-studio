@@ -2,13 +2,13 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createInvocationScope,
   prepareExtensionRevision,
   stopExtensionPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createDiagnosticsApi, isVerifiedSource } from "./diagnostics";
 

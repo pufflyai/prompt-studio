@@ -1,1 +1,1 @@
-export { createMemoryActivity } from "pstdio-api-contracts/testing";
+export { createMemoryActivity } from "pst-api-contracts/testing";

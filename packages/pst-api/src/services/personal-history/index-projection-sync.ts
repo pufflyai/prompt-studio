@@ -1,10 +1,10 @@
-import type { PersonalIndexAccepted } from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
-import { openState, type SyncSpace, sealState } from "pstdio-sync/encryption";
-import { createLogTransfers, type LogStreamStore } from "pstdio-sync/logs";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import { createBridgeDownload, type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
-import type { StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { PersonalIndexAccepted } from "pst-db";
+import type { StorageOwner } from "pst-sync";
+import { openState, type SyncSpace, sealState } from "pst-sync/encryption";
+import { createLogTransfers, type LogStreamStore } from "pst-sync/logs";
+import type { DocumentRelay } from "pst-sync/relay";
+import { createBridgeDownload, type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
+import type { StateInfo, StoredUpdate } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { readPersonalIndexDelta } from "./index-entry";
 import { readIndexProjection, writeIndexProjection } from "./index-projection-pages";

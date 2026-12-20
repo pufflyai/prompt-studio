@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { withBackgroundPreparation } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { withBackgroundPreparation } from "pst-extensions";
 import { createWebviewBuildReconciler } from "./accepted-webview-build-outcome";
 import {
   createWebviewUsage,

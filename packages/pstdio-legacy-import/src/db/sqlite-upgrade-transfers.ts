@@ -1,5 +1,5 @@
 import type { Transaction } from "@electric-sql/pglite";
-import type { AssetReference } from "pstdio-api-contracts";
+import type { AssetReference } from "pst-api-contracts";
 
 interface Transfer {
   ownerId: number;

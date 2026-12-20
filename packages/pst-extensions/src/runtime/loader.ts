@@ -4,7 +4,7 @@ import {
   type ExtensionApiMode,
   type HostExtensionDefinition,
   recordsExtensionApi,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import { remapPackageAssets } from "../artifacts/remap-package-assets";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { loadBackendDefinition } from "./backend-process/backend-workers";

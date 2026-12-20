@@ -1,5 +1,5 @@
-import { createStorageId, createStorageMigration } from "pstdio-api-contracts";
-import { type RecordsContextData, recordsContextData } from "pstdio-api-contracts/extension-host";
+import { createStorageId, createStorageMigration } from "pst-api-contracts";
+import { type RecordsContextData, recordsContextData } from "pst-api-contracts/extension-host";
 import type {
   ExtensionAssetsApi,
   RecordCommit,
@@ -7,7 +7,7 @@ import type {
   Records,
   RecordView,
   RecordWindowQuery,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { RecordState, SaveOutcome } from "pstdio-records";
 import { assetsInEdits } from "./asset-references";
 import { authorChanges } from "./author";

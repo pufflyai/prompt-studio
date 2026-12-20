@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { writeExtension, writeManagedBuildOutput } from "./test-utils/webview-build-fixture";

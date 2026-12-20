@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { CommandRunnerEnvironment } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { CommandRunnerEnvironment } from "pst-extensions";
 import { createCommandEnvironment } from "../features/extensions/command-environment";
 import { createTestExtensionProcessOwners } from "./create-test-extension-process-owners";
 import { createTestLocalAccount } from "./create-test-local-account";

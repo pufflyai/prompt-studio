@@ -15,7 +15,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "pstdio-sync-contracts": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "yjs": "^13.6.29"
   },
   "devDependencies": {

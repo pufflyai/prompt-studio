@@ -1,4 +1,4 @@
-import { isWorkbenchProjectUrl } from "pstdio-api-contracts";
+import { isWorkbenchProjectUrl } from "pst-api-contracts";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";

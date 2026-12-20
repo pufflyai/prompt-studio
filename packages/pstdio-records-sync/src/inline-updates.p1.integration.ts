@@ -2,11 +2,11 @@ import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
 import { Client } from "pg";
-import { startRelay } from "pstdio-relay/testing";
-import { sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
-import type { LiveServerMessage } from "pstdio-sync-contracts";
-import { inlineUpdateMaxBytes, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import { startRelay } from "pst-relay/testing";
+import { sealUpdate } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
+import type { LiveServerMessage } from "pst-sync-contracts";
+import { inlineUpdateMaxBytes, syncPath, syncProtocolHeader } from "pst-sync-contracts";
 import { openCluster, recordsFixture, until } from "./relay.fixture";
 import { encode } from "./wire";
 

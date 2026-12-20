@@ -11,7 +11,7 @@ import {
   syncProtocolHeader,
   syncProtocolVersion,
   updateResultSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { SyncSpace } from "../encryption";
 import {
   DocumentBlobMissing,

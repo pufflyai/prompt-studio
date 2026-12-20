@@ -3,7 +3,7 @@ import {
   type SlowFrame,
   type SlowFrameReport,
   type SlowFrameSource,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 import { type SlowFrameEntry, toSlowFrame } from "./slow-frame-attribution";
 
 // Batching keeps a busy renderer to at most one report per second.

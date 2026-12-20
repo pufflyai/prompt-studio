@@ -1,5 +1,5 @@
 import { Box, Center, Text } from "@chakra-ui/react";
-import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { ExtensionWebviewFrame } from "@/shared/extensions/components/extension-webview-frame";

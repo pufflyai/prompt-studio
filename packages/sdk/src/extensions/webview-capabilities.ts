@@ -1,10 +1,10 @@
-import type { ContractRef, WebviewCapabilityDeclaration } from "pstdio-api-contracts/extension-kernel";
-import { contractRefId, artifactMountId as hostArtifactMountId } from "pstdio-api-contracts/extension-kernel";
+import type { ContractRef, WebviewCapabilityDeclaration } from "pst-api-contracts/extension-kernel";
+import { contractRefId, artifactMountId as hostArtifactMountId } from "pst-api-contracts/extension-kernel";
 
 /** An artifact mount reference: the contribution, its ref, or the mount's local id. */
 export type ArtifactMountKey = string | { id: string };
 
-/** @deprecated Host-only. Hosts import `artifactMountId` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `artifactMountId` from `pst-api-contracts`. */
 export const artifactMountId = hostArtifactMountId;
 
 /**

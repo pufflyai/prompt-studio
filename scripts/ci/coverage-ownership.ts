@@ -49,16 +49,16 @@ const desktopReasons: Record<string, string> = {
 };
 const coreOwners = [
   "@pstdio/sdk",
-  "pstdio-api-contracts",
-  "pstdio-db",
+  "pst-api-contracts",
+  "pst-db",
   "pstdio-legacy-import",
-  "pstdio-extensions",
-  "pstdio-paths",
-  "pstdio-wt",
+  "pst-extensions",
+  "pst-paths",
+  "pst-wt",
   "@pstdio/desktop",
-  "pstdio-dashboard",
+  "pst-dashboard",
   "@pstdio/ui",
-  "pstdio-api",
+  "pst-api",
   "pstdio",
 ];
 
@@ -92,9 +92,9 @@ export const integrationCoverage = (file: string) => {
   }
   const owners = [...coreOwners];
   if (/(?:^|-)(?:planner|board)(?:-|$)/.test(name)) owners.push("pstdio-planner");
-  if (/notes|document|text/.test(name)) owners.push("pstdio-notes", "pstdio-storage");
+  if (/notes|document|text/.test(name)) owners.push("pstdio-notes", "pst-storage");
   if (/cloud|sync|account|login|device|remote/.test(name))
-    owners.push("pstdio-cloud", "pstdio-relay", "pstdio-account-manager");
+    owners.push("pstdio-cloud", "pst-relay", "pst-account-manager");
   if (/session|chat|harness|codex|claude/.test(name))
     owners.push("pstdio-session-browser", "harness-codex", "harness-claude-code");
   if (/canvas|artifact/.test(name)) owners.push("ui-canvas", "pstdio-artifacts");

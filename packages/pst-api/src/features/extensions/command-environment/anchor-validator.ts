@@ -1,5 +1,5 @@
-import type { JsonObject, ResourceAnchorValidationInput, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { createCommandRunner } from "pstdio-extensions";
+import type { JsonObject, ResourceAnchorValidationInput, ResourceRef } from "pst-api-contracts/extension-kernel";
+import { createCommandRunner } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveCommandWorkspaceDir } from "../execute-project-extension-command";
 import { createExtensionLogger, logCommandFailure } from "../extension-logger";

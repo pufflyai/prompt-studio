@@ -1,14 +1,14 @@
-import { extensionTransportName } from "pstdio-api-contracts/extension-host";
-import type { StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
+import { extensionTransportName } from "pst-api-contracts/extension-host";
+import type { StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
 import {
   createLogStreamSync,
   type LogDirectoryEntry,
   type LogRemote,
   type LogStreamStore,
   RetainedLogHistoryError,
-} from "pstdio-sync/logs";
-import type { DocumentRelay, SubscribeDocument } from "pstdio-sync/relay";
+} from "pst-sync/logs";
+import type { DocumentRelay, SubscribeDocument } from "pst-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 type Entry = { documentId: string; remote: LogRemote; tail: Promise<unknown>; error?: unknown };

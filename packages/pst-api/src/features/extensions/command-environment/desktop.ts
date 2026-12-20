@@ -1,5 +1,5 @@
-import { desktopMessageSchema, desktopSignalTable } from "pstdio-api-contracts";
-import type { ExtensionContextBase, NavigationTargetPage, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import { desktopMessageSchema, desktopSignalTable } from "pst-api-contracts";
+import type { ExtensionContextBase, NavigationTargetPage, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveResourceRecords } from "./resource-resolution";
 import type { EnabledSource } from "./types";

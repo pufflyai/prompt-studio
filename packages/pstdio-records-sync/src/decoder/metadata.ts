@@ -1,4 +1,4 @@
-import { maxBlobReferences } from "pstdio-sync-contracts";
+import { maxBlobReferences } from "pst-sync-contracts";
 import type { Token } from "stream-json/core/parser.js";
 import type { AssetUse, ScopedAssetDescriptor } from "../asset-types";
 import { assetUseKey, cipherMediaType, scopedAssetDescriptorSchema } from "../asset-wire";

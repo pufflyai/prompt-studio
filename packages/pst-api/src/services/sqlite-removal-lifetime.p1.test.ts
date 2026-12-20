@@ -1,12 +1,8 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import {
-  closeSqliteAppOperations,
-  createSqliteFilesAppService,
-  createSqliteSessionsAppService,
-} from "pstdio-db/sqlite";
-import { createFilesStorageService } from "pstdio-storage";
+import { closeSqliteAppOperations, createSqliteFilesAppService, createSqliteSessionsAppService } from "pst-db/sqlite";
+import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 import { createFileService } from "./file-service";

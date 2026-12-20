@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pstdio-sync/records";
-import { createDocumentSync } from "pstdio-sync/relay";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createSyncSpace } from "pst-sync/encryption";
+import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
+import { createDocumentSync } from "pst-sync/relay";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createResourceNumberSync } from "./resource-number-sync";
 import { numberRelayFixture } from "./resource-number-sync.fixture";

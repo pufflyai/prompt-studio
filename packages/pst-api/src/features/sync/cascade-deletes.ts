@@ -1,7 +1,7 @@
 import { eq, getTableColumns, inArray } from "drizzle-orm";
 import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
-import { boardDefaultSyncRow } from "pstdio-api-contracts";
-import { createBoardViewsDBService, type DbClient, sessions } from "pstdio-db";
+import { boardDefaultSyncRow } from "pst-api-contracts";
+import { createBoardViewsDBService, type DbClient, sessions } from "pst-db";
 import { PHYSICAL_SYNCED_TABLES, tableMap } from "./get-full-state";
 
 type SyncedTable = keyof typeof tableMap;

@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
-import { resourceAnchorSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LegacyRecordSource } from "pstdio-db";
+import { resourceAnchorSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LegacyRecordSource } from "pst-db";
 import type { JsonObject, Store } from "pstdio-records";
 import { linkedAddress } from "../core-records/links-state";
 import { recordId } from "../records/identity";

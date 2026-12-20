@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { contributionRefId, sessionBrowser, workbenchPages, workbenchPanels } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { markHostContext } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { markHostContext } from "pst-extensions";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { createWorkbench } from "@/workbench/public/index";
 import { createSessionsModule } from "./module";
@@ -127,8 +127,8 @@ test("New session never borrows a routed device for an explicit workspace or ano
 
 const productionProvider = async () => {
   const { resolve } = await import("node:path");
-  const { loadExtensionSources, normalizeExtensionSources } = await import("pstdio-extensions");
-  const { createWorkbenchExtensionMetadata } = await import("pstdio-extensions/workbench");
+  const { loadExtensionSources, normalizeExtensionSources } = await import("pst-extensions");
+  const { createWorkbenchExtensionMetadata } = await import("pst-extensions/workbench");
   const loaded = await loadExtensionSources({
     extensionApiMode: legacyExtensionApi,
     extensionPackages: [

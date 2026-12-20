@@ -27,7 +27,7 @@ import {
   type LocalResourceLinks,
   type SqliteDbClient,
   type SubmissionCheck,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { createSqliteHistoryNotifications } from "./sqlite-app-history-notifications";
 
 /** Local execution metadata and adapters to the actual Records owners. */

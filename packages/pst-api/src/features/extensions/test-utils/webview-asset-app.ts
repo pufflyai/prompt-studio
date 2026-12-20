@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { loadExtensionSources } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { loadExtensionSources } from "pst-extensions";
 import { createExtensionWebviewAccess } from "../extension-webview-access";
 import { createExtensionWebviewAssetRoutes } from "../extension-webview-asset-routes";
 import { createProjectExtensionRuntimeCatalog } from "../project-extension-runtime-catalog";

@@ -52,7 +52,7 @@ export const createCiTestPlan = (
     add(
       `package-${row.shard}`,
       select(
-        row.packages.filter((owner) => !["pstdio-api", "pstdio-db", "pstdio-legacy-import"].includes(owner)),
+        row.packages.filter((owner) => !["pst-api", "pst-db", "pstdio-legacy-import"].includes(owner)),
         "P0",
         "bun",
       ),
@@ -146,7 +146,7 @@ const windowsRequests = (scope: Scope, tests: string[], packages: TestPackage[])
           files: run.files,
           extra: {
             target: { platform: "win32", arch: "x64" },
-            windowsAllowance: !["pstdio-wt", "pstdio-api"].includes(run.owner),
+            windowsAllowance: !["pst-wt", "pst-api"].includes(run.owner),
           },
         });
   return requests;

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createHarnessSessionResources } from "pstdio-api-runtime-host";
+import { createHarnessSessionResources } from "pst-api-runtime-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStreamConnection } from "../../../test-utils/session-stream";
 import {

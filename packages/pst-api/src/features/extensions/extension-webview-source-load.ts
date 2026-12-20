@@ -1,4 +1,4 @@
-import { inspectExtensionLoadKey } from "pstdio-extensions";
+import { inspectExtensionLoadKey } from "pst-extensions";
 import type { LoadedExtension, LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createWebviewBuildBackoff } from "./extension-webview-build-backoff";
 import type { InstalledSourceWithManifest } from "./extension-webview-build-runner";

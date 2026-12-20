@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import { checkLimits, emptyRecord, type JsonObject, recordBytes, type Store, storageLimits } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
 import { historyAddress, historyDescriptor, historyTarget } from "../core-records/history/relations-state";

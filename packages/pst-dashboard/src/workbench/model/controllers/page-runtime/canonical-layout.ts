@@ -1,5 +1,5 @@
 import type { PageLocation, ViewLocation } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   createDefaultWorkbenchLayout,
   type WorkbenchLayout,

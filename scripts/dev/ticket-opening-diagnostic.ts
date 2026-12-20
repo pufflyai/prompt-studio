@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { StorageRecordIndex } from "pstdio-api-contracts/extension-host";
+import type { StorageRecordIndex } from "pst-api-contracts/extension-host";
 
 const workspace = process.argv[4];
 const source = process.argv[2];

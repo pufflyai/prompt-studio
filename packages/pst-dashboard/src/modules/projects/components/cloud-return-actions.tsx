@@ -1,7 +1,7 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
-import type { ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";

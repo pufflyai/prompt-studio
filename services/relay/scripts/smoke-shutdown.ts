@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { Client } from "pg";
-import type { createAccountManager } from "pstdio-account-manager";
-import { type Scope, syncPath, syncProtocolHeader, syncProtocolVersion } from "pstdio-sync-contracts";
+import type { createAccountManager } from "pst-account-manager";
+import { type Scope, syncPath, syncProtocolHeader, syncProtocolVersion } from "pst-sync-contracts";
 import { renewFixtureAccess } from "./manager.fixture";
 
 export const checkBuiltShutdown = async (manager: ReturnType<typeof createAccountManager>, scope: Scope) => {

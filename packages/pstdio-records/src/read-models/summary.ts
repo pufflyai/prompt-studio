@@ -1,6 +1,6 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { createDecimalSum } from "pstdio-sync-contracts";
+import { createDecimalSum } from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { modelWhereSql } from "./predicate";

@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { ResourceIdentity } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { ResourceIdentity } from "pst-api-contracts/extension-kernel";
 import { recordId } from "../../records/identity";
 import type { SpaceHandle } from "../../records/service";
 import {

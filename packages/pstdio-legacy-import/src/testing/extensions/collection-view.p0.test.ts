@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageRecordIndex } from "pstdio-api-contracts/extension-host";
+import type { StorageRecordIndex } from "pst-api-contracts/extension-host";
 import { makeLegacyCommandContext as makeCommandContext } from "../legacy-command-context";
 import { createMemoryStorage } from "../memory-storage";
 import { collectionTableQuery, collectionViewQuery } from "./collection-view";

@@ -1,5 +1,5 @@
 import { setImmediate } from "node:timers/promises";
-import type { createSqliteCoreServices, HistoryChange } from "pstdio-db/sqlite";
+import type { createSqliteCoreServices, HistoryChange } from "pst-db/sqlite";
 import { type createProjectWork, ProjectRemovalInProgress } from "../../project-work";
 import type { RecordsService } from "../../records/types";
 import type { PrivateRecordOwner } from "../preferences-store";

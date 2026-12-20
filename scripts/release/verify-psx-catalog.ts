@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pstdio-extensions/distribution";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pst-extensions/distribution";
 import { extensionReleaseTargets } from "./extension-release-targets";
 import { releaseExtensionApi, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 

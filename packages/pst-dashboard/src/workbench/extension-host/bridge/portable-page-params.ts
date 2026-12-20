@@ -1,5 +1,5 @@
 import type { WebviewPageParamsUpdateParams } from "@pstdio/sdk/extensions";
-import { normalizePageParams } from "pstdio-api-contracts";
+import { normalizePageParams } from "pst-api-contracts";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { portablePagePanel } from "../../model/controllers/page-runtime/portable-page-panel";
 import { currentViewerSource } from "../../model/controllers/resource-viewers/viewer-source";

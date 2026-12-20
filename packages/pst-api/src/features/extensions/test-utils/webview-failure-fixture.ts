@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { createDb, createInstalledExtensionSourcesDBService } from "pst-db";
 import { reportWebviewBuildFailure, reportWebviewBuildSuccess } from "../../../services/extension-reload";
 import { loadExtensionSource } from "../extension-runtime";
 import { findWebviewBuildError } from "../extension-webview-assets";

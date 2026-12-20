@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { JsonObject, JsonValue } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, JsonValue } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { project_extensions as instances, installed_extension_sources as sources } from "../db/schemas.sqlite";
 import type { CorePreferenceAdmission, CorePreferenceRow } from "./core-preferences";

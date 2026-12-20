@@ -1,4 +1,4 @@
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import type { NormalizedExtension } from "../../types/runtime";
 import { isRecord } from "./accumulator";
 

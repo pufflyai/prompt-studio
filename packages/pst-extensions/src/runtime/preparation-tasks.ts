@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { fingerprintExtensionSource, hashExtensionSource } from "../authoring/hash-extension-source";
 import { discoverExtensionPackages } from "./discovery";
 import type { ExtensionApiProvider } from "./package-manifest";

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import { openClosedDocumentStorage, readClosedDocumentText } from "pstdio-db/test-fixtures";
+import { openClosedDocumentStorage, readClosedDocumentText } from "pst-db/test-fixtures";
+import type { StackApi } from "pst-scripts/testing";
 import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
-import type { StackApi } from "pstdio-scripts/testing";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";
 import type { ProjectUpgradeInput } from "./project-upgrade-fixture";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { activityAttachmentSchema, assetReferenceSchema } from "pstdio-api-contracts";
-import type { ExtensionAssetsApi, Records, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import { activityAttachmentSchema, assetReferenceSchema } from "pst-api-contracts";
+import type { ExtensionAssetsApi, Records, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { ActivityAttachmentInput, ActivityInput } from "./activity-types";
 import { activityAccepted, activityAttachmentId, activityHash, activityJson, activityScope } from "./activity-values";
 

@@ -1,5 +1,5 @@
-import type { RecordKindDeclarations, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { jsonSchema } from "pst-sync-contracts";
 
 const object = (input: unknown, label: string) => {
   if (!input || typeof input !== "object" || Array.isArray(input))

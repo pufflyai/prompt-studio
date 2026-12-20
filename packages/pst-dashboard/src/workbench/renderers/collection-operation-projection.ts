@@ -1,6 +1,6 @@
 import type { ControlValueMap, KanbanRendererMove, ResourceRef } from "@pstdio/sdk/extensions";
 import { applyKanbanMove } from "@pstdio/ui/kanban-renderer";
-import { controlValueSchema } from "pstdio-api-contracts";
+import { controlValueSchema } from "pst-api-contracts";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { DataTableRendererRow, KanbanRendererRow } from "../model";
 import { classifyApiWrite } from "../model/registries/mutations/operation-failures";

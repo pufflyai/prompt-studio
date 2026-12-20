@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import type { HistorySourceOwner } from "pst-db/sqlite";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 
 /** Exact legacy account namespace. Manager base paths remain distinct. */
 export const historyOwnerKey = (owner: HistorySourceOwner) => {

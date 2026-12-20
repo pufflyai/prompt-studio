@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { normalizeMountRelativePath } from "pstdio-extensions";
+import { normalizeMountRelativePath } from "pst-extensions";
 import { z } from "zod";
 import { assertOwner } from "../records/identity";
 import type { RecordsOwner } from "../records/types";

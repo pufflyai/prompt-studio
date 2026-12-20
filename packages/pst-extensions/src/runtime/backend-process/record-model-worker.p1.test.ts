@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extensionContextApi, recordsContextData, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { extensionContextApi, recordsContextData, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";

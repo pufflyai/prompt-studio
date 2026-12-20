@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { defaultLocalWorkspaceCapabilities, type WorkspaceCapabilities } from "pstdio-api-contracts";
+import { defaultLocalWorkspaceCapabilities, type WorkspaceCapabilities } from "pst-api-contracts";
 import { files } from "./files";
 import { isoTimestamp } from "./iso-timestamp";
 import { projects } from "./projects";
@@ -27,7 +27,7 @@ export {
   defaultLocalWorkspaceCapabilities,
   folderWorkspaceCapabilities,
   type WorkspaceCapabilities,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export type WorkspaceProviderError = {
   code: string;

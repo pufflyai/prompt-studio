@@ -1,5 +1,5 @@
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
-import type { createSqliteCoreServices, HistorySourceOwner } from "pstdio-db/sqlite";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
+import type { createSqliteCoreServices, HistorySourceOwner } from "pst-db/sqlite";
 import type { RecordState } from "pstdio-records";
 import type { SpaceHandle } from "../../records/service";
 import type { RecordsOwner, RecordsService } from "../../records/types";

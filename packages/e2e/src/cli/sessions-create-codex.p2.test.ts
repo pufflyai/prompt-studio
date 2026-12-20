@@ -71,7 +71,7 @@ afterEach(() => {
   cleanupDirs(dirs);
 });
 
-describe("pstdio sessions create with mocked Codex", () => {
+describe("pst sessions create with mocked Codex", () => {
   test(
     "uploads an attachment and sends Codex a local attachment manifest",
     async () => {

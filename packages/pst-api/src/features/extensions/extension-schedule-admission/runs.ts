@@ -1,4 +1,4 @@
-import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
+import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import { type DeviceAutomation, scheduleIdentity } from "../device-automations";
 import { createLatestScheduleJournal } from "./latest-schedule-journal";
 import { automationRunId } from "./occurrence";

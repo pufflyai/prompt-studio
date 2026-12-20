@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createDb,
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { toProjectExtensionInstance } from "../features/extensions/project-extension-instance";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";

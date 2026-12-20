@@ -1,5 +1,5 @@
 import { installWebviewKeyboardRelay } from "@pstdio/sdk/extensions/keyboard";
-import type { WebviewHostProps, WebviewKeyboardShortcut } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostProps, WebviewKeyboardShortcut } from "pst-api-contracts/extension-kernel";
 import { guest } from "rimless";
 import type { HostApi, HostEventMessage, InitMessage, PropsUpdateMessage, ThemeUpdateMessage } from "../contract";
 import { clipClientErrorText, sizesToContentHeight } from "../contract";

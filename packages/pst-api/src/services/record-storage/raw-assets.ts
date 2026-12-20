@@ -1,10 +1,10 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import { createAssetBytesStorage } from "pst-storage";
+import type { AssetStore } from "pst-sync";
+import type { Asset } from "pst-sync-contracts";
 import type { AssetByteDomain } from "pstdio-records";
 import type { RecordsAssetReferences } from "pstdio-records-sync";
-import { createAssetBytesStorage } from "pstdio-storage";
-import type { AssetStore } from "pstdio-sync";
-import type { Asset } from "pstdio-sync-contracts";
 import { openAssetTransferSource } from "../asset-transfer-source";
 import type { SpaceAssetsInput } from "../records/assets";
 import { assertOwner, requestHash } from "../records/identity";

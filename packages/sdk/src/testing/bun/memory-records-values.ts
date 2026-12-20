@@ -1,7 +1,7 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import type { AssetReference, RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import { assetReferenceSchema } from "pst-api-contracts";
+import type { AssetReference, RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
+import { canonicalJson } from "pst-sync-contracts";
 import type { Json, Schema } from "pstdio-records";
-import { canonicalJson } from "pstdio-sync-contracts";
 
 export const memoryFingerprint = (value: unknown) =>
   new Bun.CryptoHasher("sha256").update(canonicalJson(value as Json)).digest("hex");

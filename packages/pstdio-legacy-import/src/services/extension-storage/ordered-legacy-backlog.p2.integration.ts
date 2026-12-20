@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findBudgetFailures, legacyConversionMacrotaskBudget } from "pstdio-benchmarks";
+import { findBudgetFailures, legacyConversionMacrotaskBudget } from "pst-benchmarks";
 
 const root = mkdtempSync(join(tmpdir(), "legacy-backlog-benchmark-"));
 const fixture = join(import.meta.dir, "ordered-legacy-backlog.fixture.ts");

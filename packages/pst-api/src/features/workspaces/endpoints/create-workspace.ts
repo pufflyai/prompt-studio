@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { CreationIdConflict } from "../../../services/creation-id";
 import type { AppRouteHandler } from "../../../types";
 import { deviceCommandResponse, remoteCreationDevice } from "../../account/device-command-response";

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { resolveDefaultLogPath } from "pstdio-logging";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { resolveDefaultLogPath } from "pst-logging";
 
 import { installFixture } from "./install-extension.fixture";
 

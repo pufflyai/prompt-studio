@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { extensionContextApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordsResourcesApi } from "pstdio-api-contracts/extension-kernel";
+import { extensionContextApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordsResourcesApi } from "pst-api-contracts/extension-kernel";
 import { createMemoryRecords } from "./bun";
 import { commandParamsFor, makeCommandContext } from "./command-context";
 

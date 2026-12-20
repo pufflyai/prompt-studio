@@ -16,8 +16,8 @@ import type {
   HostExtensionDefinition,
   HostExtensionHandler,
   HostWorkspaceTypeProvider,
-} from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclarations, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-host";
+import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type {
   RuntimeActivityItemRecord,
   RuntimeCommandPaletteResourceRecord,

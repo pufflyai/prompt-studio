@@ -1,6 +1,6 @@
 # Relay development
 
-The private `pstdio-relay` workspace under `services/relay/` serves the blind sync
+The private `pst-relay` workspace under `services/relay/` serves the blind sync
 protocol from [0014 · RB 9.A.1](../../requirement-book/book.json).
 It stores encrypted updates, latest states and blobs under `/sync/`, and forwards
 transient live messages. It cannot read their contents. The
@@ -122,7 +122,7 @@ unique Compose project name and removes only its own containers and volumes.
 ## Runtime image and deployment
 
 ```sh
-docker build -f infra/relay/Dockerfile -t pstdio-relay:local .
+docker build -f infra/relay/Dockerfile -t pst-relay:local .
 ```
 
 The final image contains Bun, built service/storage libraries and migrations. It

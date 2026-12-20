@@ -1,6 +1,6 @@
 import type { TerminalHostEvent, TerminalSessionOperation, TerminalSessionResult } from "@pstdio/sdk/api";
-import type { HostCapability } from "pstdio-extensions/bridge/contract";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { HostCapability } from "pst-extensions/bridge/contract";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchTerminalController } from "../../model";
 import { captureTerminalBindingStop } from "../../model/controllers/terminal/terminal-binding-stops";
 

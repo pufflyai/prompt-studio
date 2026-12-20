@@ -1,4 +1,4 @@
-import { canonicalExtensionId, type ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { z } from "zod";
 import { apiLogger } from "../../lib/logger";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";

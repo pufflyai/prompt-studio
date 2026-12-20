@@ -1,9 +1,9 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { createStoragePositions } from "pstdio-api-contracts";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { ensureStorageRoot } from "pstdio-storage";
+import { createStoragePositions } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { ensureStorageRoot } from "pst-storage";
 import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { createAppDatabaseServices, type openAppDatabase, upgradeAppStorage } from "./app-database";
 import { createAppPersonalHistory, createAppSettingsService, createCoreDomainServices } from "./app-domain-services";

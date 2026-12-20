@@ -1,5 +1,5 @@
-import { sessionSchema, workspaceSchema } from "pstdio-api-contracts";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import { sessionSchema, workspaceSchema } from "pst-api-contracts";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { sharedQueueRecordSchema } from "../../personal-history/queue-snapshot";
 import { transcriptSchema } from "./transcript";

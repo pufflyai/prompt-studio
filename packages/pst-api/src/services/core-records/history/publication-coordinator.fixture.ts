@@ -1,4 +1,4 @@
-import type { AssetReference, Records } from "pstdio-api-contracts/extension-kernel";
+import type { AssetReference, Records } from "pst-api-contracts/extension-kernel";
 import { EventBus } from "../../../features/sync/event-bus";
 import { createPersonalIdentity } from "../../personal-history/identity";
 import { createProjectWork } from "../../project-work";

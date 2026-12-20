@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { readAcceptedRevision, retainExtensionPreparation, stopUnownedExtensionPreparation } from "pstdio-extensions";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
+import { readAcceptedRevision, retainExtensionPreparation, stopUnownedExtensionPreparation } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
@@ -18,7 +18,7 @@ import { type CreateExtensionSourceWatcherInput, createExtensionSourceWatcher } 
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createHoistedDependencyWatcher } from "./hoisted-dependency-watcher";
-import { EXTENSION_INSTALLING_MARKER, resolvePstdioHome } from "./install-extension-source";
+import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
 import { installedSourceIssue } from "./live-source-health";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { listRepoExtensionRoots, readyRepoExtensionFolder } from "./repo-extension-roots";
@@ -76,7 +76,7 @@ const userRoot = (input: InstalledExtensionRuntimeInput, userHome: string, userE
 export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntimeInput) => {
   const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const { watchProcess, stopPreparation } = createInstalledPreparationOwner();
-  const userHome = resolvePstdioHome({ env: process.env });
+  const userHome = resolvePstHome({ env: process.env });
   const userExtensionsRoot = join(userHome, "extensions");
   const createRootWatcher = input.createRootWatcher ?? createExtensionRootWatcher;
   const createSourceWatcher = input.createSourceWatcher ?? createExtensionSourceWatcher;

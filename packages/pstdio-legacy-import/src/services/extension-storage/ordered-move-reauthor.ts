@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, like } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   forwardDisplacedSave,
   type OrderedDecision,
@@ -7,7 +7,7 @@ import {
   type OrderedSkip,
   planCatchUpMoves,
   prepareCatchUpMoves,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import { records as current } from "../../db/schemas.pg";
 import type { OrderedJournal } from "./ordered-journal";
 import { rememberMoveOrigins, takeMoveOrigins } from "./ordered-move-lineage";

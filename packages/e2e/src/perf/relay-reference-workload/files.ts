@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { AssetStore } from "pstdio-sync";
-import type { Asset } from "pstdio-sync-contracts";
+import type { AssetStore } from "pst-sync";
+import type { Asset } from "pst-sync-contracts";
 
 /** Disk-backed, digest-checked fixture assets. Each device owns a separate directory. */
 export const createFiles = async (directory: string) => {

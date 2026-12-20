@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../../records/service";
 import { historyOwnerKey } from "./identity";
 import { historyKinds } from "./kinds";

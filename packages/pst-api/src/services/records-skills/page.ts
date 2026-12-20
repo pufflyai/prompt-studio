@@ -1,6 +1,6 @@
-import { type ExtensionDiagnostic, pageLimit, type Skill } from "pstdio-api-contracts";
-import type { ExtensionAssetsApi, Records } from "pstdio-api-contracts/extension-kernel";
-import { AssetIntegrityError } from "pstdio-storage";
+import { type ExtensionDiagnostic, pageLimit, type Skill } from "pst-api-contracts";
+import type { ExtensionAssetsApi, Records } from "pst-api-contracts/extension-kernel";
+import { AssetIntegrityError } from "pst-storage";
 import { type RecordSkillSource, readRecordSkill } from "./read";
 import { InvalidRecordSkill, parseRecordSkill, StaleRecordSkill } from "./values";
 
@@ -11,7 +11,7 @@ export interface RecordSkillBinding {
   nameOrderBy?: string;
   signal?: AbortSignal;
   isCurrent(): Promise<boolean>;
-  include?(row: import("pstdio-api-contracts/extension-kernel").RecordView): Promise<boolean>;
+  include?(row: import("pst-api-contracts/extension-kernel").RecordView): Promise<boolean>;
 }
 class DuplicateSkillName extends InvalidRecordSkill {}
 

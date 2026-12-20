@@ -1,1 +1,1 @@
-export { type PageQuery, pageBoundary, pageLimit, queryPage } from "pstdio-api-contracts";
+export { type PageQuery, pageBoundary, pageLimit, queryPage } from "pst-api-contracts";

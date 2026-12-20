@@ -1,5 +1,5 @@
-import { canonicalExtensionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { canonicalExtensionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { createRegistryClient, parseRegistrySourceRef } from "pst-extensions/distribution";
 import { bundledStarter } from "../features/extensions/extension-bootstrap";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
 import { isRetiredExtension } from "../features/extensions/retired-extensions";

@@ -10,7 +10,7 @@ import {
   createSqliteFilesAppService,
   createSqliteSessionsAppService,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 
 const fixture = () => {

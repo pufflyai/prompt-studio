@@ -1,4 +1,4 @@
-import type { Records, RecordWindowQuery } from "pstdio-api-contracts/extension-kernel";
+import type { Records, RecordWindowQuery } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import { kindName, requestHash } from "./identity";
 import type { SpaceHandle } from "./service";

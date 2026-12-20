@@ -1,4 +1,4 @@
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import type { CorePreferenceAdmission } from "./core-preferences";
 import { createInstancePreferenceStore, type instancePreferenceResult } from "./instance-preferences";

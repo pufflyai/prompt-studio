@@ -1,4 +1,4 @@
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { type DocumentHistory, deterministicAuthors, documentHistory } from "../shared";
 import { migrationAuthor } from "./document-author";

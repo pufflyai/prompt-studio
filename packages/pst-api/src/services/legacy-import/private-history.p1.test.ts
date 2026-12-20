@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, createExtensionStorageDBService } from "pstdio-db";
+import { createDb, createExtensionStorageDBService } from "pst-db";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";

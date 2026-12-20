@@ -1,4 +1,4 @@
-import { createDataMigrationRunner } from "pstdio-api-contracts";
+import { createDataMigrationRunner } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { dataMigrationContext } from "./data-migration-context";
 import type { createDocumentStorageDBService } from "./document-storage";

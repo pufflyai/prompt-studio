@@ -1,8 +1,8 @@
 import { basename, dirname, join, resolve } from "node:path";
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
 import type { createExtensionUpgradeService } from "../services/extension-upgrade-service";
@@ -41,7 +41,7 @@ export async function upgrade049Tools(
       return;
     if (!service.releaseRef) throw new Error("A release source is required to upgrade historical tools");
     const parent = dirname(resolve(source.source_path));
-    const global = join(resolvePstdioHome({ env: process.env }), "extensions");
+    const global = join(resolvePstHome({ env: process.env }), "extensions");
     if (parent !== global && (basename(parent) !== "extensions" || basename(dirname(parent)) !== ".pstdio")) return;
     if (!source.source_hash || (await hashExtensionSourceAsync(source.source_path)) !== source.source_hash) return;
     const result = await service.upgradeInstalled(source, parent === global ? undefined : dirname(dirname(parent)));

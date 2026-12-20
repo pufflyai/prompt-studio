@@ -18,7 +18,7 @@ const entries = [
 
 const tsconfig = resolve(import.meta.dirname, "tsconfig.build.json");
 
-// Bundles one self-contained .d.ts per entry. `pstdio-api-contracts` is private and `@/` is a source alias
+// Bundles one self-contained .d.ts per entry. `pst-api-contracts` is private and `@/` is a source alias
 // that tsc can write into inferred types, so both must be inlined rather than left as imports.
 export default defineConfig({
   input: Object.fromEntries(
@@ -29,9 +29,9 @@ export default defineConfig({
     !id.startsWith(".") &&
     !isAbsolute(id) &&
     !id.startsWith("@/") &&
-    !id.startsWith("pstdio-api-contracts") &&
+    !id.startsWith("pst-api-contracts") &&
     !id.startsWith("pstdio-records") &&
-    !id.startsWith("pstdio-sync-contracts"),
+    !id.startsWith("pst-sync-contracts"),
   // Type files have no runtime, so imports kept only for side effects (such as CSS) must not survive.
   treeshake: { moduleSideEffects: "no-external" },
   plugins: [dts({ emitDtsOnly: true, tsconfig })],

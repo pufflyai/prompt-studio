@@ -1,6 +1,6 @@
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { jsonSchema } from "pst-sync-contracts";
 import type { ModelBundle, Schema } from "pstdio-records";
-import { jsonSchema } from "pstdio-sync-contracts";
 import { kindName, recordId } from "./identity";
 import { recordModelError } from "./read-model-inputs";
 import type { RecordModelDeclarationSnapshot } from "./read-model-types";

@@ -1,5 +1,5 @@
 import { savedViewsKind } from "@pstdio/sdk/extensions";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { historyKinds } from "./history/kinds";
 import { resourceNumberKinds } from "./resource-numbers/kinds";
 

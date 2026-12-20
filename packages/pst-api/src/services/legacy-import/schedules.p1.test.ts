@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, createExtensionStorageDBService } from "pstdio-db";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createDb, createExtensionStorageDBService } from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { stageSqliteRecords } from "./preferences";
 
 const scheduledFor = "2026-01-01T14:00:00.000Z";

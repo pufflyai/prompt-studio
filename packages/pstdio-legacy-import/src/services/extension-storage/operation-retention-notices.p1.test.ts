@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { prepareOrderedOperation } from "pstdio-sync/records";
+import { prepareOrderedOperation } from "pst-sync/records";
 import { createOperationRetentionFixture } from "./operation-retention.fixture";
 import { withOrderedOwner } from "./ordered-journal";
 import { readOrderedMarker } from "./ordered-native-metadata";

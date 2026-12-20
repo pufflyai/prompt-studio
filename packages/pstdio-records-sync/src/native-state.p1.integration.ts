@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
+import { startRelay } from "pst-relay/testing";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
 import { openStore, Replica } from "pstdio-records";
-import { startRelay } from "pstdio-relay/testing";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
 import { publishLatestState } from "./latest-state";
 import { nativeStateFixture } from "./native-state.fixture";
 import { recordsFixture } from "./relay.fixture";

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace, openBlob } from "pstdio-sync/encryption";
-import { createLogStreamSync } from "pstdio-sync/logs";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import { createSyncSpace, openBlob } from "pst-sync/encryption";
+import { createLogStreamSync } from "pst-sync/logs";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
 import { projects, storage_log_entries } from "../../db/schemas.pg";

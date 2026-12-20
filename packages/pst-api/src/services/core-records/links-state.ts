@@ -1,5 +1,5 @@
-import { resourceAnchorSchema } from "pstdio-api-contracts";
-import type { ResourceAnchor, ResourceRef, ResourceRole } from "pstdio-api-contracts/extension-kernel";
+import { resourceAnchorSchema } from "pst-api-contracts";
+import type { ResourceAnchor, ResourceRef, ResourceRole } from "pst-api-contracts/extension-kernel";
 import type { Json, JsonObject, RecordState } from "pstdio-records";
 import { joinPath, splitPath, valueAt } from "pstdio-records";
 import { localId, recordId } from "../records/identity";

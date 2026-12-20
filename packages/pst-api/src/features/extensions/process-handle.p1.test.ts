@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ProcessEvent } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessEvent } from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { spawnProcessHandle } from "./process-handle";
 

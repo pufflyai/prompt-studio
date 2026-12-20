@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessContext } from "pstdio-api-contracts/extension-kernel";
-import { createHarnessRegistry } from "pstdio-api-runtime-host";
+import type { HarnessContext } from "pst-api-contracts/extension-kernel";
+import { createHarnessRegistry } from "pst-api-runtime-host";
 import {
   type BackendWorker,
   backendWorkerCommand,
@@ -11,7 +11,7 @@ import {
   HANDLER_MARKER,
   recordBackendStop,
   startBackendWorker,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createHarnessRegistryLifecycle } from "./harness-registry-lifecycle";
 import { createTestHarnessRecord } from "./test-harness-registry";
 

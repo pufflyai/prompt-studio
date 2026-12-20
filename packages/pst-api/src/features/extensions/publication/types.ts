@@ -1,4 +1,4 @@
-import { identitySchema, publishedExtensionsId } from "pstdio-sync-contracts";
+import { identitySchema, publishedExtensionsId } from "pst-sync-contracts";
 import { z } from "zod";
 
 export { publishedExtensionsId };

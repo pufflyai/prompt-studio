@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { stageSqliteCore } from "pstdio-db";
+import type { stageSqliteCore } from "pst-db";
 import { type Meta, openStore } from "pstdio-records";
 import { coreKinds } from "../core-records/kinds";
 import { requestHash } from "../records/identity";

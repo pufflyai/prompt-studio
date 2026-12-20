@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { PublishedExtensionChoice } from "../../../services/core-records/published-extension-types";
 import { createRecordAssets } from "../command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../deps";

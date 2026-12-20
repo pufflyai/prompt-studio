@@ -1,4 +1,4 @@
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import type { PendingQueueEntry } from "./session-scheduler-internals";
 import { deliveryRequestPosition, submittedMessageSender } from "./submitted-message-identity";
 

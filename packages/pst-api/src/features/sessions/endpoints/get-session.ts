@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { extensionSessionSchema } from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
+import { extensionSessionSchema } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import type { HistorySessionReads } from "../../../services/personal-history/session-reads";
 import { readSessionExit } from "../../../services/session-exit";
 import type { AppRouteHandler } from "../../../types";

@@ -1,5 +1,5 @@
-import type { PersonalIndexDelta } from "pstdio-db";
-import type { Json } from "pstdio-sync-contracts";
+import type { PersonalIndexDelta } from "pst-db";
+import type { Json } from "pst-sync-contracts";
 
 export const personalIndexKinds = ["sessions", "workspaces", "workspace_sessions", "queues"] as const;
 export const readPersonalIndexDelta = (value: Json, writerId: string, accountId: string) => {

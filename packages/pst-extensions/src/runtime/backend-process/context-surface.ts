@@ -1,11 +1,11 @@
-import { storagePositionsDevice } from "pstdio-api-contracts";
+import { storagePositionsDevice } from "pst-api-contracts";
 import {
   type ExtensionApiMode,
   extensionContextApi,
   type LegacyExtensionStorageApi,
   type RecordsContextData,
   recordsContextData,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import { isNavigationScoped } from "../runner/host-context";
 import { serviceSurfaces } from "./service-surfaces";
 import type { BackendSurface } from "./surface";

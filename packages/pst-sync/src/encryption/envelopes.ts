@@ -1,4 +1,4 @@
-import type { StateEnvelope, UpdateEnvelope } from "pstdio-sync-contracts";
+import type { StateEnvelope, UpdateEnvelope } from "pst-sync-contracts";
 import { decodeBytes, encodeBytes } from "../shared";
 import { open, seal } from "./sealing";
 import { createSyncId, type SyncSpace } from "./space";

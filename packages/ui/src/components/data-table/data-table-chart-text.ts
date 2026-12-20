@@ -1,5 +1,5 @@
 import type { DataTableRendererChartOptions } from "@pstdio/sdk/extensions";
-import { readDataTableChartValue } from "pstdio-api-contracts/collections";
+import { readDataTableChartValue } from "pst-api-contracts/collections";
 
 const number = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
 export const formatDataTableChartValue = (value: number, unit?: string) =>

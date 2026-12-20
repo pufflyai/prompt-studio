@@ -12,7 +12,7 @@ import {
   workspaceListItemSchema,
   workspaceSchema,
   writeWorkspaceFileInputSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export const workspaceResponseSchema = workspaceSchema.extend(extensionWorkspaceFields);
 export const workspaceListItemResponseSchema = workspaceListItemSchema.extend(extensionWorkspaceFields);

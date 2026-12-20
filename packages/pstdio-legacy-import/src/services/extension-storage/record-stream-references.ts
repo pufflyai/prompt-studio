@@ -1,5 +1,5 @@
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
-import { type AssetReference, assetReferenceSchema } from "pstdio-sync-contracts";
+import type { DocumentStore, StorageOwner } from "pst-sync";
+import { type AssetReference, assetReferenceSchema } from "pst-sync-contracts";
 import type { createProjectionStatistics } from "./projection-statistics";
 import type { NumberChange } from "./resource-number-repair";
 

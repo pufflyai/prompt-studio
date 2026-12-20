@@ -1,5 +1,5 @@
 import type { Context, Next } from "hono";
-import { deviceCommandInputLimit } from "pstdio-sync-contracts";
+import { deviceCommandInputLimit } from "pst-sync-contracts";
 import type { AppBindings } from "../../types";
 
 export const enforceDeviceCommandBodyLimit = async (c: Context<AppBindings>, next: Next) => {

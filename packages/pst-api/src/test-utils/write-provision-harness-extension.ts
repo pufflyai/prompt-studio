@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 // Mirrors the bundled harness extensions: a harness plus a `workspace.provision` hook that
 // syncs the project skill catalog into the agent dir. Lets app-level tests exercise the real

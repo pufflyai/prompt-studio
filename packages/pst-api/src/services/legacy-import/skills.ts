@@ -1,6 +1,6 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { importTextFileAsset } from "pst-storage";
 import { checkLimits, emptyRecord, type JsonObject, type Store } from "pstdio-records";
-import { importTextFileAsset } from "pstdio-storage";
 import { recordId } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { parseRecordSkill } from "../records-skills/values";

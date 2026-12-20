@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
+import type { NativeTextTarget } from "pst-api-contracts";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { observeNativeDocument } from "../../features/native-documents/observe";
 import { createNativeDocumentService } from "./documents";
 

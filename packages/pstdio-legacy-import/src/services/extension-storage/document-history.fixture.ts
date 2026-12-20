@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { attachDatabaseAuthority } from "../../db/database-authority";

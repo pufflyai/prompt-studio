@@ -1,5 +1,5 @@
-import type { FollowUpInput, HarnessParams } from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
+import type { FollowUpInput, HarnessParams } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import type { SessionsRouteDeps } from "./deps";
 import { buildFollowUpPrompt } from "./follow-up-prompt";
 import { resolveHarnessRunParams } from "./harness-params";
@@ -39,7 +39,7 @@ export const sendSessionFollowUp = async (
   options: {
     signal?: AbortSignal;
     submission?: Parameters<SessionsRouteDeps["sessionService"]["insertEntryForActive"]>[0]["submission"];
-    workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
+    workbenchOrigin?: import("pst-api-contracts").WorkbenchOrigin;
     expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
   } = {},
 ) => {

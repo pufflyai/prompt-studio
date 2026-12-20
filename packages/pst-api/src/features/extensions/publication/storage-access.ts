@@ -1,4 +1,4 @@
-import type { CommandRunnerEnvironment } from "pstdio-extensions";
+import type { CommandRunnerEnvironment } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { cachedManagedPublicationAsset, readEffectivePublicationSelection } from "./effective-set";
 import { publishedRevisionOf, publishedSourceBaseline, sourceMatchesPublication } from "./source";

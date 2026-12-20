@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDocumentRelay } from "pst-sync/relay";
 import { LocalOrderer } from "pstdio-records";
-import { createDocumentRelay } from "pstdio-sync/relay";
 import { prepareConvertedSpace } from "./cutover";
 import { openCluster, recordsFixture } from "./relay.fixture";
 

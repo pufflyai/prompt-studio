@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { hostTaskModel, readModelHostFixture } from "./read-models.fixture";
 
 const input = { bundle: "tasks", parameters: { statuses: ["todo", "done"] } };

@@ -1,4 +1,4 @@
-import { projectCompositionSchema } from "pstdio-api-contracts";
+import { projectCompositionSchema } from "pst-api-contracts";
 import defaults from "../../../files/default-project-composition.json";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 

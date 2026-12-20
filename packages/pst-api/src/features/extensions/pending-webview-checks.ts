@@ -1,4 +1,4 @@
-import { createPreparationScope } from "pstdio-extensions";
+import { createPreparationScope } from "pst-extensions";
 
 export type CheckOwner = { scope: ReturnType<typeof createPreparationScope>; settled: boolean };
 type PendingCheck = { completion: Promise<void>; owners: CheckOwner[] };

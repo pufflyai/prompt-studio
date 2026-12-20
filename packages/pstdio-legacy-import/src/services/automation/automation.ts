@@ -17,7 +17,7 @@ import { createExtensionAutomationDBService } from "./extension-automation";
 
 const nowTimestamp = () => new Date().toISOString();
 
-export { RUN_RETENTION_MS } from "pstdio-api-contracts";
+export { RUN_RETENTION_MS } from "pst-api-contracts";
 
 const terminalStatuses = new Set<AutomationRunStatus>(["succeeded", "failed", "cancelled", "rejected"]);
 const MAX_EVENT_PAYLOAD_BYTES = 16 * 1024;

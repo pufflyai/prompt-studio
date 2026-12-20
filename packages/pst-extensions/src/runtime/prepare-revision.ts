@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { withFileMutationLock } from "pstdio-paths";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { withFileMutationLock } from "pst-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
 import { type ExtensionApiProvider, readPackageManifest, unavailableManifestLoadKey } from "./package-manifest";

@@ -11,21 +11,16 @@ import {
 import { rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { threadId } from "node:worker_threads";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   isPreparationHost,
   type PreparedExtensionRevision,
   preparedRevisionState,
   readAcceptedRevision,
   readPackageManifestMetadata,
-} from "pstdio-extensions";
-import { hashExtensionSource } from "pstdio-extensions/authoring";
-import {
-  currentFileMutationWorker,
-  isFileMutationOwnerAlive,
-  resolvePstdioHome,
-  withFileMutationLock,
-} from "pstdio-paths";
+} from "pst-extensions";
+import { hashExtensionSource } from "pst-extensions/authoring";
+import { currentFileMutationWorker, isFileMutationOwnerAlive, resolvePstHome, withFileMutationLock } from "pst-paths";
 import { apiLogger, setupLogger } from "../../lib/logger";
 import { runExtensionPreparation } from "./extension-preparation";
 import { assertExtensionUpgradeWorkingTree } from "./extension-upgrade-baseline";
@@ -88,7 +83,7 @@ export const assertPreparedInstallOwned = async (transaction: ExtensionInstallTr
   if (!ownsTarget(intent)) throw new Error("A newer installation replaced this prepared extension.");
 };
 export const retainPreparedInstall = (input: Omit<InstallationIntent, "owner">): ExtensionInstallTransaction => {
-  const root = join(resolvePstdioHome(), "cache", "extension-installations");
+  const root = join(resolvePstHome(), "cache", "extension-installations");
   mkdirSync(root, { recursive: true });
   const intentPath = join(root, `${crypto.randomUUID()}.json`);
   writeIntent(intentPath, { ...input, owner: { pid: process.pid, threadId, worker: currentFileMutationWorker() } });
@@ -271,7 +266,7 @@ const recoverInstall = async (intentPath: string, disposing: boolean) => {
   }
 };
 export const recoverPreparedInstalls = async (disposing = false) => {
-  const root = join(resolvePstdioHome(), "cache", "extension-installations");
+  const root = join(resolvePstHome(), "cache", "extension-installations");
   if (!existsSync(root)) return;
   const completed = join(root, "completed");
   if (existsSync(completed))

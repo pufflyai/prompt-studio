@@ -1,4 +1,4 @@
-export { evaluateStorageExpression, formatViewDate } from "pstdio-sync-contracts";
+export { evaluateStorageExpression, formatViewDate } from "pst-sync-contracts";
 export { assertSafePathSegment, createDraftLayout, requireRepoFiles } from "./draft-layout";
 export {
   applyFrontmatter,

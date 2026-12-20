@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { extensionOAuthStatusSchema, startExtensionOAuthResponseSchema } from "pstdio-api-contracts";
+import { extensionOAuthStatusSchema, startExtensionOAuthResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { expectedProjectAccountQuery, readExpectedAccount } from "../../account/read-identity";
 import { OAUTH_CALLBACK_PATH } from "../connection-oauth/consent";

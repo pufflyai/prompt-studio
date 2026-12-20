@@ -1,12 +1,12 @@
 import type {
   LegacyExtensionStorageApi as ExtensionStorageApi,
   StorageAggregateQuery,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import type {
   CollectionPageStatistic,
   DataTableRendererColumn,
   DataTableRendererSettings,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { type CollectionViewSelection, collectionViewSelection } from "../data/collection-view";
 
 export const readCollectionTableStatistics = async (

@@ -1,4 +1,4 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { LoadedExtension } from "./extension-runtime";
 import { inspectWebviewSource } from "./extension-webview-source-inspection";
 

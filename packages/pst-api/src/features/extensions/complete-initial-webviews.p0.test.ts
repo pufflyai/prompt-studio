@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createPreparationScope,
   readAcceptedRevision,
   stopExtensionPreparation,
   withBackgroundPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createInitialWebviewCompletion } from "./complete-initial-webviews";
 import { loadExtensionSource } from "./extension-runtime";
 import { inspectWebviewLoadKey } from "./extension-webview-source-inspection";

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
+import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { createMemoryStorage } from "pstdio-legacy-import/testing";
-import type { Json, StoragePredicate, StorageRecordIndex } from "pstdio-sync-contracts";
 import { createProjectsDBService } from "../projects/projects";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";

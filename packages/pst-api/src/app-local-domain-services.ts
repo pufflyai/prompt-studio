@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
-import { createFilesStorageService } from "pstdio-storage";
+import { viewDataEvents } from "pst-api-contracts/extension-kernel";
+import { createFilesStorageService } from "pst-storage";
 import { createExtensionSettingsService } from "./features/extensions/extension-settings-service";
 import type { EventBus } from "./features/sync/event-bus";
 import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";

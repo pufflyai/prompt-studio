@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import type { ResourceAnchor, ResourceRef, ResourceRole } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef, ResourceRole } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { resource_links as edges } from "../db/schemas/resource-links";
 import { ensureStorageOwner, storageOwnerKey } from "./extension-storage/storage-owner-key";

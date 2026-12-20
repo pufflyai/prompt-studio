@@ -1,8 +1,8 @@
-import { resourceAnchorSchema } from "pstdio-api-contracts";
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import { resourceAnchorSchema } from "pst-api-contracts";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import { canonicalJson } from "pst-sync-contracts";
 import type { JsonObject } from "pstdio-records";
 import { joinPath } from "pstdio-records";
-import { canonicalJson } from "pstdio-sync-contracts";
 import { authorChanges } from "../../records/author";
 import { coreItemReference } from "../../records/references";
 import { isLocalResource, type LocalLinkChange, type LocalResource } from "../links-types";

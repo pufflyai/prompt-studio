@@ -2,9 +2,9 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay, DocumentBlobsMissing } from "pstdio-sync/relay";
-import type { Asset } from "pstdio-sync-contracts";
+import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
+import { createDocumentRelay, DocumentBlobsMissing } from "pst-sync/relay";
+import type { Asset } from "pst-sync-contracts";
 import { assetRelayFixture } from "./asset-relay.fixture";
 import { rawAssetFixture } from "./raw-assets.fixture";
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { registrySourceRef } from "pstdio-extensions/distribution";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { registrySourceRef } from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "./registry-extension-source";
 
 test("registry upgrades choose the latest release for their selected app API and keep the other line unavailable", async () => {

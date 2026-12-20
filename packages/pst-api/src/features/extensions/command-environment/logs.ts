@@ -1,5 +1,5 @@
-import type { ExtensionLogApi, ExtensionLogOptions, StorageLogEntry } from "pstdio-api-contracts/extension-host";
-import { createReadBoundary } from "pstdio-extensions";
+import type { ExtensionLogApi, ExtensionLogOptions, StorageLogEntry } from "pst-api-contracts/extension-host";
+import { createReadBoundary } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createExtensionLogApi = (

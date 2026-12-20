@@ -1,4 +1,4 @@
-import type { RecordKindDeclarations, Records, RecordView } from "pstdio-api-contracts/extension-kernel";
+import type { RecordKindDeclarations, Records, RecordView } from "pst-api-contracts/extension-kernel";
 import type { Cursor, RecordState, Store } from "pstdio-records";
 import type { LocalObservations } from "pstdio-records/local-observations";
 import { assertQueryShape } from "pstdio-records/query-shape";

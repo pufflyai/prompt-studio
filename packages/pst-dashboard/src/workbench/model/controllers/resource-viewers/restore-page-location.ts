@@ -1,4 +1,4 @@
-import type { PageLocation, ResourceConstraint, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { PageLocation, ResourceConstraint, ResourceRef } from "pst-api-contracts/extension-kernel";
 import { isWorkbenchModePanelAvailable } from "../../registries/modes/mode-layout";
 import { removeLocationResources } from "../../registries/pages/page-location-resource-removal";
 import { isSingleViewPage } from "../../registries/pages/page-main";

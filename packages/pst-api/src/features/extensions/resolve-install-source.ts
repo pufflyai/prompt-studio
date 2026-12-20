@@ -1,13 +1,13 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   registrySourceRef,
   releaseBundleHost,
   selectReleaseBundle,
   unpackExtension,
-} from "pstdio-extensions/distribution";
-import { expandHomePath } from "pstdio-paths";
+} from "pst-extensions/distribution";
+import { expandHomePath } from "pst-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
 import { hashExtensionSourceAsync } from "./extension-preparation";
 import { prepareNamedSource } from "./extension-source-checkout";
@@ -27,7 +27,7 @@ export const resolveRegistrySource = async (
   tempDir: string,
   purpose: "install" | "prefetch" = "install",
 ) => {
-  const { createRegistryClient } = await import("pstdio-extensions/distribution");
+  const { createRegistryClient } = await import("pst-extensions/distribution");
   const client = createRegistryClient(source.url);
   const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const release = source.release ?? (await client.latest(source.id, extensionApiMode.apiVersion, input.signal));

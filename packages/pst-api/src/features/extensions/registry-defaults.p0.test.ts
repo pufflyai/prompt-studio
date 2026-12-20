@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { stopExtensionPreparation } from "pstdio-extensions";
-import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pstdio-extensions/distribution";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { stopExtensionPreparation } from "pst-extensions";
+import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "../../services/registry-extension-source";
 import { installDefaultExtensions, installRepoDefaultExtensions } from "./default-extensions";
 

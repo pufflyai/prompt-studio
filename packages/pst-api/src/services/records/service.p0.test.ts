@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import { createSyncSpace } from "pst-sync/encryption";
 import { openStore } from "pstdio-records";
-import { createSyncSpace } from "pstdio-sync/encryption";
 import { createAppRecordsServices } from "./service";
 
 const roots: string[] = [];

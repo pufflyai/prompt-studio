@@ -3,17 +3,17 @@ import "./extension-preparation";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { isPreparationHost, type PreparationOptions } from "pstdio-extensions";
-import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pstdio-extensions/distribution";
-import { GitUnavailableError } from "pstdio-wt";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { isPreparationHost, type PreparationOptions } from "pst-extensions";
+import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pst-extensions/distribution";
+import { GitUnavailableError } from "pst-wt";
 import {
   ExtensionAlreadyInstalledError,
   ExtensionValidationFailedError,
   isLocalExtensionSource,
   prepareAndInstallExtensionSource,
   RepoScopedExtensionNeedsProjectFolderError,
-  resolvePstdioHome,
+  resolvePstHome,
 } from "./extension-install-preparation";
 import { extensionInstallSourceResources, type inspectExtensionInstallResources } from "./extension-install-resources";
 import { claimPreparedInstall } from "./extension-install-transaction";
@@ -31,7 +31,7 @@ export {
   isLocalExtensionSource,
   RepoScopedExtensionNeedsProjectFolderError,
   removePathBestEffort,
-  resolvePstdioHome,
+  resolvePstHome,
   toExtensionEnableInput,
 } from "./extension-install-preparation";
 export { createSharedNamedSourceCheckout } from "./extension-source-checkout";
@@ -76,7 +76,7 @@ export const installExtensionSource = async (
       );
     }
     signal?.throwIfAborted();
-    const home = resolvePstdioHome(input);
+    const home = resolvePstHome(input);
     const reservation = await runExtensionPreparation<ReturnType<typeof inspectExtensionInstallResources>>(
       "install.resources",
       data,

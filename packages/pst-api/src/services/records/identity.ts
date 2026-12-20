@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { RecordWindowQuery } from "pstdio-api-contracts/extension-kernel";
+import type { RecordWindowQuery } from "pst-api-contracts/extension-kernel";
+import { canonicalJson } from "pst-sync-contracts";
 import type { Cursor, Json, Meta } from "pstdio-records";
-import { canonicalJson } from "pstdio-sync-contracts";
 import type { RecordsOwner } from "./types";
 
 const localName = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;

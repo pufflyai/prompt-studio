@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import type { PreparationEvent } from "pstdio-extensions/preparation-client";
-import { isPackagedRuntime } from "pstdio-paths";
+import type { PreparationEvent } from "pst-extensions/preparation-client";
+import { isPackagedRuntime } from "pst-paths";
 import type { WatchUpdate } from "./preparation-watchers";
 
 export type WatchOperation =

@@ -1,4 +1,4 @@
-import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionHostCompatibility } from "pstdio-api-contracts";
+import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionHostCompatibility } from "pst-api-contracts";
 import type { ExtensionRuntime } from "../types/runtime";
 
 type CapabilityMap = ExtensionHostCapabilities["capabilities"];

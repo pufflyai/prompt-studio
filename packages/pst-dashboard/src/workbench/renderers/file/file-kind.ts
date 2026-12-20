@@ -1,1 +1,1 @@
-export { codeLanguageFor, type FileKind, pickFileKind } from "pstdio-api-contracts";
+export { codeLanguageFor, type FileKind, pickFileKind } from "pst-api-contracts";

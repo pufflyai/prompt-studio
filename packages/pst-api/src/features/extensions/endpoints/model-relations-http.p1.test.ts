@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { defineCommand } from "@pstdio/sdk/extensions";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import { createSqliteProjectsAppService } from "pstdio-db/sqlite";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { createSqliteProjectsAppService } from "pst-db/sqlite";
 import { createAppRecordsBindings } from "../../../app-records-bindings";
 import type { AppBindings } from "../../../types";
 import { recordRuntimeFixture } from "../project-runtime-record-models.fixture";

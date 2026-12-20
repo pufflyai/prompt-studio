@@ -3,7 +3,7 @@ import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extension
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
 import { type InputGroup, ParamEditor, type ParamValue, resolveParamEditorValues } from "@pstdio/ui/param-editor";
-import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
+import { controlValueSchema, controlValuesSchema } from "pst-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {

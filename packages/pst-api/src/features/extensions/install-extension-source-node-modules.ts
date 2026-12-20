@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import { cp, readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { mirrorNodeModules } from "pstdio-extensions";
+import { mirrorNodeModules } from "pst-extensions";
 
 const dependencyPath = (nodeModulesPath: string, dependencyName: string) =>
   dependencyName.startsWith("@")

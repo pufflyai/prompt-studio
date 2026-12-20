@@ -1,12 +1,12 @@
 import type { existsSync } from "node:fs";
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import type {
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
-import type { PreparedExtensionRevision } from "pstdio-extensions";
+} from "pst-db";
+import type { PreparedExtensionRevision } from "pst-extensions";
 import type { ExtensionInstallTransaction } from "../features/extensions/extension-install-transaction";
 import type {
   checkExtensionSource,

@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { projectEvents } from "pstdio-api-contracts/extension-kernel";
+import { projectEvents } from "pst-api-contracts/extension-kernel";
 
-import { closeBackendWorkers, withBackgroundPreparation } from "pstdio-extensions";
+import { closeBackendWorkers, withBackgroundPreparation } from "pst-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWatchService } from "./features/extensions/artifact-mount-watch/watch-service";
@@ -100,7 +100,7 @@ export const startAppDeadRowCleanup = async (
   isQuiet: () => boolean,
 ) => {
   if (database.path === ":memory:") return async () => {};
-  const { startDeadRowCleanup } = await import("pstdio-db");
+  const { startDeadRowCleanup } = await import("pst-db");
   return startDeadRowCleanup(
     database.pglite,
     database.cleanupRetiredRows,

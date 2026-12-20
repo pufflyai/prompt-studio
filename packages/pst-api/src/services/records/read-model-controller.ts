@@ -6,7 +6,7 @@ import type {
   RecordModelReadAt,
   RecordModelSelection,
   RecordReadModels,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { ReadModelEngine } from "pstdio-records";
 import { localId } from "./identity";
 import type { RecordModelBindingState as Binding, PreparedRecordModel as Prepared } from "./read-model-binding";

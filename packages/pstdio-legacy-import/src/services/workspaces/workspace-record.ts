@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import {
   defaultLocalWorkspaceCapabilities,

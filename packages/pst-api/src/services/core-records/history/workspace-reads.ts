@@ -1,4 +1,4 @@
-import type { RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModels } from "pst-api-contracts/extension-kernel";
 import { ReadModelEngine } from "pstdio-records";
 import type { createPersonalIdentity } from "../../personal-history/identity";
 import { personalWorkspaceSchema } from "../../personal-history/record-schemas";

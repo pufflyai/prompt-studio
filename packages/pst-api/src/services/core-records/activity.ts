@@ -4,8 +4,8 @@ import {
   type PublishResourceActivity,
   publishResourceActivitySchema,
   resourceActivityEntrySchema,
-} from "pstdio-api-contracts";
-import { type JsonObject, type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import { type JsonObject, type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import { localId, recordId } from "../records/identity";
 import { createActivityAttachments } from "./activity-attachments";
 import { activityEntryLinks } from "./activity-links";

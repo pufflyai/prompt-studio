@@ -1,5 +1,5 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import type { AssetReference } from "pstdio-api-contracts/extension-kernel";
+import { assetReferenceSchema } from "pst-api-contracts";
+import type { AssetReference } from "pst-api-contracts/extension-kernel";
 import type { RecordsAssetTransport } from "pstdio-records-sync";
 import type { SpaceAssetsInput } from "../records/assets";
 

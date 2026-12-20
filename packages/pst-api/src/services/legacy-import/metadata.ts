@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LegacyRecordSource } from "pstdio-db";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, flatten, type Store } from "pstdio-records";
 import { recordId } from "../records/identity";
 import { prefixRecords } from "./numbers";

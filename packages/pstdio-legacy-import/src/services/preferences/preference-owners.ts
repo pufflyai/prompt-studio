@@ -51,4 +51,4 @@ export const instancePreferenceOwner = async (db: Pick<DbClient, "select">, proj
   return { scope: "project" as const, scope_id: instanceId, extension_id: owner.extensionId };
 };
 
-export { harnessParamsPreferenceKey } from "pstdio-api-contracts";
+export { harnessParamsPreferenceKey } from "pst-api-contracts";

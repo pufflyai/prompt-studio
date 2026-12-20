@@ -1,5 +1,5 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import { createWorkbenchBreadcrumbController } from "./controllers/breadcrumbs/breadcrumb-registry";
 import { createWorkbenchCommandPaletteController } from "./controllers/command-palette/command-palette-controller";
 import { createPanelArrangement } from "./controllers/composition/panel-arrangement";

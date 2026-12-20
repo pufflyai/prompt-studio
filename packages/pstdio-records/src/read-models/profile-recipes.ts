@@ -1,4 +1,4 @@
-import { deriveMarkdownTitle, formatViewDate, validateViewDateFormat } from "pstdio-sync-contracts";
+import { deriveMarkdownTitle, formatViewDate, validateViewDateFormat } from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import type { ModelField, ModelInputDefinition } from "./types";

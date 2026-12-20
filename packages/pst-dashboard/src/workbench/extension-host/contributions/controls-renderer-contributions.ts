@@ -1,6 +1,6 @@
-import type { WorkbenchExtensionControlsRendererRecord } from "pstdio-api-contracts";
-import { controlsQueryResultSchema } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import type { WorkbenchExtensionControlsRendererRecord } from "pst-api-contracts";
+import { controlsQueryResultSchema } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import type { Disposable, ResourceRef } from "../../model";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";

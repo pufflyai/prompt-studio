@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
-import type { DocumentStore, StorageOwner } from "pstdio-sync";
+import type { DocumentStore, StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";
 import { records as current } from "../../db/schemas.pg";
@@ -83,7 +83,7 @@ export const createDocumentDirectory = (
         );
       for (const row of rows)
         for (const [key, source] of Object.entries(
-          decodeProjectionValue(row.sources as never) as unknown as import("pstdio-sync/records").NativeRecordSources,
+          decodeProjectionValue(row.sources as never) as unknown as import("pst-sync/records").NativeRecordSources,
         ))
           if ("field" in source) hidden.add(JSON.stringify(["native-markdown", key]));
       const markers = await db

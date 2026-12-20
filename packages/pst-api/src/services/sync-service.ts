@@ -1,4 +1,4 @@
-import type { DbClient } from "pstdio-db";
+import type { DbClient } from "pst-db";
 import type { PhysicalSyncedTable, SyncState } from "../features/sync/synced-tables";
 
 export { SYNCED_TABLES } from "../features/sync/synced-tables";

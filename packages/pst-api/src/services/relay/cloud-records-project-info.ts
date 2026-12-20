@@ -1,3 +1,4 @@
+import { createDocumentRelay } from "pst-sync/relay";
 import { openStore, Replica } from "pstdio-records";
 import {
   createRecordsAssetReferences,
@@ -5,7 +6,6 @@ import {
   readRemote,
   validateAssetDescriptors,
 } from "pstdio-records-sync";
-import { createDocumentRelay } from "pstdio-sync/relay";
 import type { RecordsService } from "../records/types";
 import { createNativeRelayAccess, fetchNativeSyncSpaces } from "./native-relay-access";
 import type { RelayWorkbench } from "./runtime";

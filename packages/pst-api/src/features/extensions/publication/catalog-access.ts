@@ -1,4 +1,4 @@
-import type { StorageRecord, TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { StorageRecord, TeamExtensionPolicy } from "pst-sync-contracts";
 import type { createCorePublishedExtensions } from "../../../services/core-records/published-extension";
 import type { PublishedExtensionChoice } from "../../../services/core-records/published-extension-types";
 import type { createPublicationCatalog } from "./catalog-store";

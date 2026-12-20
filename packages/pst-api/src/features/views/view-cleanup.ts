@@ -3,8 +3,8 @@ import {
   type BoardViewSettings,
   type KanbanViewSettings,
   normalizeBooleanViewRule,
-} from "pstdio-api-contracts";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+} from "pst-api-contracts";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import {
   type DataTableRendererSettings,
   VIEW_FILTER_CONDITIONS,
@@ -12,7 +12,7 @@ import {
   type ViewFilterGroup,
   type ViewFilterRule,
   type ViewSort,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { idsFor } from "./view-rules";
 
 type BoardDefaults =

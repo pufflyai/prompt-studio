@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSqliteDatabase } from "pstdio-db/sqlite";
+import { openSqliteDatabase } from "pst-db/sqlite";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
 import { createAppLocalDomainServices } from "./app-local-domain-services";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";

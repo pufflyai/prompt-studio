@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
-import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { ExtensionDiagnosticsApi } from "pstdio-api-contracts/extension-kernel";
-import { prepareBackendDiagnosticCapture } from "pstdio-diagnostics";
-import { type InvocationScope, readAcceptedRevision } from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { ExtensionDiagnosticsApi } from "pst-api-contracts/extension-kernel";
+import { prepareBackendDiagnosticCapture } from "pst-diagnostics";
+import { type InvocationScope, readAcceptedRevision } from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
 
 export type DiagnosticsSource = { sourcePath: string; revisionId?: string };
 

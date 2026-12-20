@@ -1,13 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
   createSqliteProjectsAppService,
   createSqliteWorkspacesAppService,
-} from "pstdio-db/sqlite";
-import { stopExtensionPreparation } from "pstdio-extensions";
+} from "pst-db/sqlite";
+import { stopExtensionPreparation } from "pst-extensions";
 import { createProjectExtensionRuntimeCatalog } from "../../features/extensions/project-extension-runtime-catalog";
 import { createSqliteRecordsFixture } from "../../test-utils/sqlite-records.fixture";
 import { createRecordsSkillService } from "./catalog";

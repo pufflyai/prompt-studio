@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   inspectExtensionLoadKey,
@@ -9,7 +9,7 @@ import {
   normalizeExtensionSources,
   type PreparedExtensionRevision,
   readAcceptedRevision,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { hashExtensionSourceAsync } from "./extension-preparation";
 import { preparePrebuiltHarnessRuntime } from "./prebuilt-harness-runtime";
 import type { EnabledExtensionSource } from "./project-extension-runtime-snapshot";

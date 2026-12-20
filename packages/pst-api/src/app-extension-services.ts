@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import type { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import type { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import type {
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
+} from "pst-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
 import { createAppExtensionRuntime } from "./app-extension-runtime";

@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { createExtensionInstallEnvironment } from "pstdio-extensions";
-import { runPreparationCommand } from "pstdio-extensions/preparation-command";
-import { resolvePstdioHome } from "pstdio-paths";
+import { createExtensionInstallEnvironment } from "pst-extensions";
+import { runPreparationCommand } from "pst-extensions/preparation-command";
+import { resolvePstHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { isPackagedRuntime, resolveManagedBunCommand } from "./extension-bun-runner";
 import { ExtensionValidationFailedError } from "./extension-install-errors";
@@ -96,7 +96,7 @@ export const shouldInstallDependencies = (targetPath: string) => {
 };
 
 // Prompt Studio installs extension dependencies with bun only: a packaged build runs the bundled bun
-// (the compiled pstdio binary), and from-source runs bun on PATH. Extensions never choose a package
+// (the compiled pst binary), and from-source runs bun on PATH. Extensions never choose a package
 // manager — bun installs npm-published packages fine and reuses the warm bun cache.
 //
 // Installing never runs package code. `--ignore-scripts` skips lifecycle scripts of the package and
@@ -113,7 +113,7 @@ export const installDependencies = async (targetPath: string, input: DependencyI
   const command = packaged
     ? resolveManagedBunCommand({
         args,
-        bunCacheDir: input.bunCacheDir ?? join(resolvePstdioHome(input), "cache", "extension-bun-install"),
+        bunCacheDir: input.bunCacheDir ?? join(resolvePstHome(input), "cache", "extension-bun-install"),
         env,
         isPackaged: true,
         processExecPath: input.processExecPath ?? process.execPath,

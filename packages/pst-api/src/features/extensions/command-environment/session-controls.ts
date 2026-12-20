@@ -1,6 +1,6 @@
-import { approvalInputSchema, moveQueuedFollowUpInputSchema, sessionStatusSchema } from "pstdio-api-contracts";
-import type { LegacyExtensionSessionsApi } from "pstdio-api-contracts/extension-host";
-import type { ExtensionSessionControlsApi } from "pstdio-api-contracts/extension-kernel";
+import { approvalInputSchema, moveQueuedFollowUpInputSchema, sessionStatusSchema } from "pst-api-contracts";
+import type { LegacyExtensionSessionsApi } from "pst-api-contracts/extension-host";
+import type { ExtensionSessionControlsApi } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { buildDiff, emitActivityEvent, listActivityEvents } from "../../activity/activity-events";
 import { toExtensionSession } from "../../sessions/extension-session";

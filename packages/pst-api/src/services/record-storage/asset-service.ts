@@ -1,6 +1,6 @@
-import { type AssetOwner, type AssetReference, assetOwnerSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { createAssetBytesStorage } from "pstdio-storage";
+import { type AssetOwner, type AssetReference, assetOwnerSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { createAssetBytesStorage } from "pst-storage";
 import type { createProjectWork } from "../project-work";
 import type { RecordsService } from "../records/types";
 import type { AssetStagingSource, RecordAssetTransfers } from "./asset-types";

@@ -1,10 +1,10 @@
-import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import type { Argv } from "yargs";
 import { requestRuntimeShutdown, waitForRuntimeExit } from "@/features/runtime/runtime-client";
 import { discoverRuntime } from "@/features/runtime/runtime-descriptor";
 
 export const command = "close";
-export const describe = "Gracefully stop the shared pstdio runtime";
+export const describe = "Gracefully stop the shared pst runtime";
 
 export const builder = (yargs: Argv) =>
   yargs.option("force", {
@@ -16,7 +16,7 @@ export const builder = (yargs: Argv) =>
 type CloseDeps = {
   discoverRuntime: typeof discoverRuntime;
   requestShutdown: typeof requestRuntimeShutdown;
-  resolveDescriptorPath: typeof resolvePstdioRuntimeDescriptorPath;
+  resolveDescriptorPath: typeof resolvePstRuntimeDescriptorPath;
   waitForExit: typeof waitForRuntimeExit;
   log: (message: string) => void;
   error: (message: string) => void;
@@ -26,7 +26,7 @@ type CloseDeps = {
 const defaultDeps: CloseDeps = {
   discoverRuntime,
   requestShutdown: requestRuntimeShutdown,
-  resolveDescriptorPath: resolvePstdioRuntimeDescriptorPath,
+  resolveDescriptorPath: resolvePstRuntimeDescriptorPath,
   waitForExit: waitForRuntimeExit,
   log: (message) => process.stdout.write(`${message}\n`),
   error: (message) => process.stderr.write(`${message}\n`),

@@ -1,15 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import {
-  type LegacyPreference,
-  type LegacyPreferenceSource,
-  type LegacyRecordSource,
-  stageSqliteCore,
-} from "pstdio-db";
-import { createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pstdio-db/sqlite";
+import { type LegacyPreference, type LegacyPreferenceSource, type LegacyRecordSource, stageSqliteCore } from "pst-db";
+import { createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pst-db/sqlite";
+import { jsonSchema } from "pst-sync-contracts";
 import { emptyRecord, flatten, recordBytes, type Store, storageLimits } from "pstdio-records";
-import { jsonSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";

@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { canonicalExtensionId, extensionTransportName } from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
-import type { LegacyRecordSource, stageSqliteCore } from "pstdio-db";
+import { canonicalExtensionId, extensionTransportName } from "pst-api-contracts/extension-host";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
+import type { LegacyRecordSource, stageSqliteCore } from "pst-db";
+import type { SyncSpace } from "pst-sync/encryption";
+import { serviceAddress } from "pst-sync/relay";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { serviceAddress } from "pstdio-sync/relay";
 import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";

@@ -10,7 +10,7 @@ import type {
   RecordModelSelection,
   RecordReadModelBundle,
   RecordReadModels,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { type ModelBundle, ReadModelEngine } from "pstdio-records";
 import { ownMemoryReadModelApi } from "./memory-read-model-api";
 import { initializeMemoryModelCatalog } from "./memory-read-model-declarations";

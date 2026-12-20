@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { type session_queue_entries, sessions } from "../db/schemas.sqlite";
 import { sessionColumns } from "./local-columns";

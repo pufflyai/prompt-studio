@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { ChangeHead } from "pstdio-api-contracts";
-import { resourceKey } from "pstdio-api-contracts/extension-kernel";
+import type { ChangeHead } from "pst-api-contracts";
+import { resourceKey } from "pst-api-contracts/extension-kernel";
 import { joinPath } from "pstdio-records";
 import type { AppRecordsInput, RecordsService } from "../records/types";
 import { historyOwnerKey } from "./history/identity";

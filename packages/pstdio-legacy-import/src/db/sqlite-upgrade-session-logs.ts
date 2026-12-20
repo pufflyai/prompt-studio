@@ -1,5 +1,5 @@
 import type { Transaction } from "@electric-sql/pglite";
-import { fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
+import { fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
 import { validateEntry } from "../services/extension-storage/ordered-log-writes";
 
 // These are projections of a session in the new store. Verify their source

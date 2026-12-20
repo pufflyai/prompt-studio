@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { assetReferenceSchema, resourceActivityEntrySchema } from "pstdio-api-contracts";
-import { type JsonObject, type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import { assetReferenceSchema, resourceActivityEntrySchema } from "pst-api-contracts";
+import { type JsonObject, type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 
 export const activityJson = (value: unknown) => JSON.parse(JSON.stringify(value)) as JsonObject;
 export const activityHash = (value: unknown) =>

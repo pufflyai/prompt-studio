@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { skillCatalogFixture } from "../../services/records-skills/catalog.fixture";
 import type { AppBindings } from "../../types";
 import { runtimeContributionDiagnostics } from "./contribution-diagnostics-view";

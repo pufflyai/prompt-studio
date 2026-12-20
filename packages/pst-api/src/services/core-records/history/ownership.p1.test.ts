@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import { historyFixture } from "./history.fixture";
 
 const alice: HistorySourceOwner = { managerOrigin: "https://manager.example/team/a", accountId: "user-a" };

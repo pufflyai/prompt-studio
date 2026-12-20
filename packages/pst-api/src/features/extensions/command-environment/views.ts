@@ -1,6 +1,6 @@
-import { boardViewCreateSchema, boardViewUpdateSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { ExtensionViewsApi, ViewRef } from "pstdio-api-contracts/extension-kernel";
+import { boardViewCreateSchema, boardViewUpdateSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { ExtensionViewsApi, ViewRef } from "pst-api-contracts/extension-kernel";
 import { createBoardViewsService } from "../../views/board-views-service";
 import { BoardViewError } from "../../views/view-rules";
 import type { ExtensionsRouteDeps } from "../deps";

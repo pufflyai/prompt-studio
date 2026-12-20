@@ -1,10 +1,10 @@
 import { and } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { coreOwnerId, type OrderedAdmission } from "pstdio-sync/records";
-import type { DocumentRelay, RecordFrame, RecordStreamCursor, RecordStreamStore } from "pstdio-sync/relay";
-import { createOrderedReceiptIndex, type OrderedIndexReference } from "pstdio-sync/relay";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import { coreOwnerId, type OrderedAdmission } from "pst-sync/records";
+import type { DocumentRelay, RecordFrame, RecordStreamCursor, RecordStreamStore } from "pst-sync/relay";
+import { createOrderedReceiptIndex, type OrderedIndexReference } from "pst-sync/relay";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_ordered_records as canonical } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

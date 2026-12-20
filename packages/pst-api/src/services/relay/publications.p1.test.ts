@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { createLiveConnection } from "pst-sync/relay";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { startPublishedExtensions } from "./publications";
 

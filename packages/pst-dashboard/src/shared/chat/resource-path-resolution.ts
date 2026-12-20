@@ -6,7 +6,7 @@ import {
   type PageRef,
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
-import { extensionResourceRefSchema, qualifyNavigationTarget } from "pstdio-api-contracts";
+import { extensionResourceRefSchema, qualifyNavigationTarget } from "pst-api-contracts";
 
 interface ResourcePathKind {
   id: string;

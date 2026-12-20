@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as SDK from "@pstdio/sdk/extensions";
-import { EMPTY_VIEW_FILTER } from "pstdio-api-contracts";
-import type { Records, ViewRef } from "pstdio-api-contracts/extension-kernel";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { EMPTY_VIEW_FILTER } from "pst-api-contracts";
+import type { Records, ViewRef } from "pst-api-contracts/extension-kernel";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../../services/records/service";
 
 const board: ViewRef = { kind: "view", id: "tickets" };

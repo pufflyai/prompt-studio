@@ -1,4 +1,4 @@
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { historySessionModel } from "./history/session-model";
 import { historyWorkspaceModel } from "./history/workspace-model";
 

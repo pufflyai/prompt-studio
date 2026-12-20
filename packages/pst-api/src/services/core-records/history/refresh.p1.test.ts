@@ -7,7 +7,7 @@ import {
   createSqliteSessionsAppService,
   createSqliteWorkspacesAppService,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { EventBus } from "../../../features/sync/event-bus";
 import { coreItemReference } from "../../records/references";
 import { createAppRecordsServices } from "../../records/service";

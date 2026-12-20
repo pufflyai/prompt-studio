@@ -1,4 +1,4 @@
-import type { RecordModelSelection, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordModelSelection, RecordReadModels } from "pst-api-contracts/extension-kernel";
 import type { RecordReadModelController } from "./read-model-controller";
 import { recordModelStale } from "./read-model-inputs";
 import type { RecordReadModelManagerInput } from "./read-model-types";

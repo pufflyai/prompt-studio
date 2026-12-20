@@ -1,4 +1,4 @@
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import { sessionLogVersion } from "../../../services/personal-history/log-publication";
 import type { SessionsRouteDeps } from "../deps";
 import type { SessionEventSink } from "../session-stream-connections";

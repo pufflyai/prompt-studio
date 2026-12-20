@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { folderWorkspaceCapabilities } from "pstdio-db";
-import { git } from "pstdio-wt";
+import { folderWorkspaceCapabilities } from "pst-db";
+import { git } from "pst-wt";
 import type { AppBindings } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { resolveWorkspaceEntryHandler, resolveWorkspaceEntryRoute } from "./resolve-workspace-entry";

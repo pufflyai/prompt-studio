@@ -1,5 +1,5 @@
 import { MIMEType } from "node:util";
-import { maxSessionAttachmentBytes, sessionAttachmentMimeType } from "pstdio-api-contracts/session-attachment-types";
+import { maxSessionAttachmentBytes, sessionAttachmentMimeType } from "pst-api-contracts/session-attachment-types";
 import type { SessionsRouteDeps } from "./deps";
 import { SESSION_ATTACHMENT_FILE_KIND, toSessionAttachment } from "./session-attachments";
 

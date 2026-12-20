@@ -7,7 +7,7 @@ import {
   createSqliteExtensionSettingsAppService,
   createSqliteExtensionSkillPreferencesAppService,
   createSqliteWebviewPreferencesAppService,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 
 test("project settings keep their canonical owner and creation identity when a local provider changes", async () => {

@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, not, or, sql } from "drizzle-orm";
-import { LastBoardViewError } from "pstdio-api-contracts";
+import { LastBoardViewError } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { board_views } from "../../db/schemas.pg";
 import { type PageQuery, pageBoundary, pageLimit, queryPage } from "../query-page";
@@ -17,7 +17,7 @@ type ViewsTransaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 const scopeWhere = (_table: typeof board_views, scope: BoardScope) => boardScopeWhere(scope);
 const viewWhere = (projectId: string, id: string) => and(eq(board_views.project_id, projectId), eq(board_views.id, id));
 
-export { LastBoardViewError } from "pstdio-api-contracts";
+export { LastBoardViewError } from "pst-api-contracts";
 
 export const createBoardViewsDBService = (db: DbClient) => {
   const list = (scope: BoardScope) =>

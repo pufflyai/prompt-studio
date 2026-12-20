@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ExtensionSessionUsage } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionSessionUsage } from "pst-api-contracts/extension-kernel";
 import { sessionStatusEnum } from "./enums";
 import { files } from "./files";
 import { isoTimestamp } from "./iso-timestamp";
@@ -13,7 +13,7 @@ type HarnessParamsJson = Record<string, string | boolean>;
 export const sessions = sqliteTable(
   "sessions",
   {
-    change_positions: jsonText("change_positions").$type<import("pstdio-api-contracts").SessionChangePositions>(),
+    change_positions: jsonText("change_positions").$type<import("pst-api-contracts").SessionChangePositions>(),
     usage_json: jsonText("usage_json").$type<ExtensionSessionUsage>(),
     id: text("id").primaryKey(),
     workspace_id: text("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),

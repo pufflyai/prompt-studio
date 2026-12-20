@@ -1,10 +1,10 @@
-import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pstdio-api-contracts/extension-host";
+import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pst-api-contracts/extension-host";
 import {
   type LegacyCommandContext as CommandContext,
   extensionContextApi,
   legacyExtensionApi,
-} from "pstdio-api-contracts/extension-host";
-import { createCommandContextDefaults } from "pstdio-api-contracts/testing";
+} from "pst-api-contracts/extension-host";
+import { createCommandContextDefaults } from "pst-api-contracts/testing";
 import { connectMemoryQueryResources } from "./memory-query-resources";
 import { createMemoryResourceLinks } from "./memory-resource-links";
 import { createMemoryResources } from "./memory-resources";

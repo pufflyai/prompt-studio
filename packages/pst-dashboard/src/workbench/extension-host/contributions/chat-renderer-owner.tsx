@@ -1,7 +1,7 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
 import { type ChatRendererAction, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
-import type { ChatRendererActionResult } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import type { ChatRendererActionResult } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { type ComponentType, createElement } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchPanelRenderInput } from "../../model";
 import {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { channel } from "node:diagnostics_channel";
 import { identifier, raw, sql } from "@electric-sql/pglite/template";
-import { runtimeOperationChannel, withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { runtimeOperationChannel, withRuntimeOperationOrigin } from "pst-diagnostics";
 import { openPglite } from "./open-pglite";
 
 test("database evidence retains callers and execution sizes without SQL or parameters", async () => {

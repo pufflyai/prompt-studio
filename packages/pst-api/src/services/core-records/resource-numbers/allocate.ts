@@ -1,11 +1,11 @@
-import { createStorageMigration } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { createStorageMigration } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type {
   ExtensionAssetsApi,
   ResourceAllocateInput,
   ResourceAllocateManyInput,
   ResourceRecordInput,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { assetsIn } from "../../records/asset-references";
 import { authorChanges } from "../../records/author";
 import { prepareEdits } from "../../records/edits";

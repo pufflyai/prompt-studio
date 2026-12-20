@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
-import type { HarnessExit, HarnessSession } from "pstdio-api-contracts";
+import type { HarnessExit, HarnessSession } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import {
   createTestHarnessRecord,

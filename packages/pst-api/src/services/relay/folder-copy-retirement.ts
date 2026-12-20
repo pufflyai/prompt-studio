@@ -3,7 +3,7 @@ import {
   createDocumentRelayConnection,
   type LiveConnection,
   retireRelayDocument,
-} from "pstdio-sync/relay";
+} from "pst-sync/relay";
 import { apiLogger } from "../../lib/logger";
 import { legacyBridge } from "./legacy-bridge";
 import { fetchNativeSyncSpaces } from "./native-relay-access";

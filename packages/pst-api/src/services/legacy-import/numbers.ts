@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LegacyRecordSource } from "pstdio-db";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, type RecordState, type Save } from "pstdio-records";
 import { numberId, parseNumber, parsePrefix, prefixId } from "../core-records/resource-numbers/model";
 import { storedLinks } from "../core-records/resource-numbers/ordered-policy";

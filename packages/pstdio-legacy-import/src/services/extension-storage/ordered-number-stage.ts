@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedOperation, type OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedOperation, type OrderedRecord } from "pst-sync/records";
 import { repairOrderedNumbers } from "./ordered-number-repair";
 import { stageMapUndo } from "./ordered-number-stage-undo";
 import { numberAliasIntent, numberHistory, orderedNumber, retainNumberHistory } from "./ordered-number-values";

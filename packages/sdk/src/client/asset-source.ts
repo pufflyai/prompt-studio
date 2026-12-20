@@ -1,1 +1,1 @@
-export { hashAssetSource } from "pstdio-api-contracts";
+export { hashAssetSource } from "pst-api-contracts";

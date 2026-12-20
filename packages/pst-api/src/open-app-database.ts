@@ -1,4 +1,4 @@
-import { requireSupportedAppDatabaseProvider } from "pstdio-db/provider";
+import { requireSupportedAppDatabaseProvider } from "pst-db/provider";
 import type { AppLifecycle } from "./app-contracts";
 
 export const openAppDatabase = async (

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { createReadBoundary } from "pstdio-extensions";
+import { createReadBoundary } from "pst-extensions";
 import type { HistoryWorkspaceReads } from "../../../services/personal-history/workspace-reads";
 import type { AppRouteHandler } from "../../../types";
 import { projectQueryFields, projectQueryMessage, validProjectQuery } from "../../project-query";

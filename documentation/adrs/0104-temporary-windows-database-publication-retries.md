@@ -16,7 +16,7 @@ Microsoft documents the [directory rename restrictions](https://learn.microsoft.
 
 ## Temporary workaround
 
-Isolate a bounded retry in `pstdio-db/src/db/rename-pglite-home.ts`. On Windows, retry only `EPERM`, `EACCES`, and `EBUSY` from database directory publication or restoration. Wait 10, 20, 40, 80, and 160 milliseconds between attempts, for at most 310 milliseconds of added waiting. A successful first attempt adds no waiting. Other errors and other platforms fail immediately.
+Isolate a bounded retry in `pst-db/src/db/rename-pglite-home.ts`. On Windows, retry only `EPERM`, `EACCES`, and `EBUSY` from database directory publication or restoration. Wait 10, 20, 40, 80, and 160 milliseconds between attempts, for at most 310 milliseconds of added waiting. A successful first attempt adds no waiting. Other errors and other platforms fail immediately.
 
 Keep the existing external lock, staging ownership, candidate verification, atomic rename steps, and interruption recovery. Check cancellation before each attempt. A final failure preserves the original error and existing recovery files. Do not retry an entire upgrade, suppress a failed publication, or change any test deadline or performance budget.
 

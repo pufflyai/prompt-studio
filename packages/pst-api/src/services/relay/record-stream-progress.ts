@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import type { createDocumentSync, RecordStreamStore } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import type { createDocumentSync, RecordStreamStore } from "pst-sync/relay";
 import { apiLogger } from "../../lib/logger";
 import type { documentProgress } from "./document-progress";
 import type { createSourceActivity } from "./source-activity";

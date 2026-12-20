@@ -1,10 +1,10 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import { openSqliteDatabase } from "pstdio-db/sqlite";
-import { type LoadedExtensionSource, stopExtensionPreparation } from "pstdio-extensions";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { openSqliteDatabase } from "pst-db/sqlite";
+import { type LoadedExtensionSource, stopExtensionPreparation } from "pst-extensions";
 import { Store } from "pstdio-records";
 import { createPersonalIdentity } from "../../services/personal-history/identity";
 import { createSqliteAppRecordsState } from "../../sqlite-app-records-state";

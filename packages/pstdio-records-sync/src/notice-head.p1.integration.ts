@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
-import { createLiveConnection } from "pstdio-sync/relay";
+import { createLiveConnection } from "pst-sync/relay";
 import { openCluster, recordsFixture, until } from "./relay.fixture";
 import { RelayTransport } from "./relay-transport";
 

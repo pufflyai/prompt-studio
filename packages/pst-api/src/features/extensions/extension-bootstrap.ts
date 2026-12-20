@@ -1,11 +1,11 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import {
   createRegistryClient,
   ExtensionRegistryError,
   embeddedRegistrySeed,
   starterExtensionIds,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 
 declare const PSTDIO_BUILD_EXTENSION_BOOTSTRAP:
   | { registry: string; releases: Record<string, { version: string; sha256: string }> }

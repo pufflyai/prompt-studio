@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
-import { assetReferenceSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclaration } from "pstdio-api-contracts/extension-kernel";
-import type { LegacyRecordOwner, LegacyRecordRow } from "pstdio-db";
+import { assetReferenceSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { RecordKindDeclaration } from "pst-api-contracts/extension-kernel";
+import type { LegacyRecordOwner, LegacyRecordRow } from "pst-db";
+import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pst-sync/records";
 import {
   applyVisible,
   type Change,
@@ -20,7 +21,6 @@ import {
   valueAt,
   visible,
 } from "pstdio-records";
-import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pstdio-sync/records";
 import { kindName, recordId, requestHash } from "../records/identity";
 import { withAsset } from "./assets";
 import type { stageLinks } from "./links";

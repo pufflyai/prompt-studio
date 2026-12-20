@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeExtensionWithDependency = (root: string, apiVersions = `^${legacyExtensionApi.apiVersion}`) => {
   const extDir = join(root, "extensions", "dep-ext");

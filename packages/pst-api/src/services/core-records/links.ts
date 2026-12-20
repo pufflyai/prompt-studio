@@ -1,4 +1,4 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { SpaceHandle } from "../records/service";
 import { readSharedAnchors, relatedSharedLocalIds } from "./links-read";
 import { removeSharedResource } from "./links-removal";

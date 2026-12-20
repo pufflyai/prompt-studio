@@ -1,4 +1,4 @@
-import { syncIdSchema } from "pstdio-sync-contracts";
+import { syncIdSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 const counter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);

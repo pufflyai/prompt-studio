@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { createInvocationScope } from "pstdio-extensions";
+import { createInvocationScope } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceProviderProcess } from "./workspace-provider-process";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import { normalizeExtensionSources } from "pst-extensions";
 import { createAutomationService } from "./automation-service";
 
 const commandId = "example.tool.command.create";

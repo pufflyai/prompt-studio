@@ -3,7 +3,7 @@ import {
   type HostExtensionDefinition,
   type LegacyExtensionDefinition,
   legacyExtensionApi,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import { createMemoryResources, createMemoryStorage } from "pstdio-legacy-import/testing";
 import type { ExtensionRuntime } from "../../types/runtime";
 import { normalizeExtensionSources } from "../normalize";

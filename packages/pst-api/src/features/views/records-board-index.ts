@@ -1,6 +1,6 @@
 import { savedViewPurpose } from "@pstdio/sdk/extensions";
-import { boardViewSchema, type PageQuery, pageLimit } from "pstdio-api-contracts";
-import type { RecordView } from "pstdio-api-contracts/extension-kernel";
+import { boardViewSchema, type PageQuery, pageLimit } from "pst-api-contracts";
+import type { RecordView } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../../services/records/identity";
 import type { RecordsService } from "../../services/records/types";
 import { nativeView, parseRecordViewAddress } from "./record-view-address";

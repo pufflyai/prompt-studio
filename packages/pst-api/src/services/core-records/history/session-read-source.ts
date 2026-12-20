@@ -1,4 +1,4 @@
-import type { RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModels } from "pst-api-contracts/extension-kernel";
 import { sharedQueueResponse } from "../../personal-history/queue-snapshot";
 import { personalSessionSchema } from "../../personal-history/record-schemas";
 import { historyRecordDto } from "./dto";

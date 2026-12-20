@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { normalizeStorageDeclaration } from "./storage";
 
 test("storage declarations normalize plain log names and preserve only explicit text fields", () => {

@@ -1,4 +1,4 @@
-import type { Records } from "pstdio-api-contracts/extension-kernel";
+import type { Records } from "pst-api-contracts/extension-kernel";
 import { between } from "pstdio-records";
 import type { LocalRecordServices, RecordsOwner } from "./types";
 

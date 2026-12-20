@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
+import { createSyncSpace, sealState } from "pst-sync/encryption";
+import { DocumentBlobsMissing, type DocumentRelay } from "pst-sync/relay";
+import type { StateEnvelope, StateInfo } from "pst-sync-contracts";
 import { bucketOf, LocalOrderer, openStore, Replica } from "pstdio-records";
-import { createSyncSpace, sealState } from "pstdio-sync/encryption";
-import { DocumentBlobsMissing, type DocumentRelay } from "pstdio-sync/relay";
-import type { StateEnvelope, StateInfo } from "pstdio-sync-contracts";
 import { flatBlobIds } from "./asset-pages";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport, ScopedAssetDescriptor } from "./asset-types";

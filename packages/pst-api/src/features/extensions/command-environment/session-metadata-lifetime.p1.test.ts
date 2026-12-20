@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { HarnessProvider } from "pstdio-api-contracts/extension-kernel";
-import { createInvocationScope } from "pstdio-extensions";
+import type { HarnessProvider } from "pst-api-contracts/extension-kernel";
+import { createInvocationScope } from "pst-extensions";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import {
   createTestHarnessRecord,

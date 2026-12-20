@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { releaseExtensionApi } from "../release/extension-runtime-hosts";
-import { createRegistryClient, selectReleaseBundle, starterExtensionIds, workspaceStarters, packExtensionSource, releaseBundleHost, type EmbeddedRegistrySeed, type RegistryRelease } from "pstdio-extensions/distribution";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds, workspaceStarters, packExtensionSource, releaseBundleHost, type EmbeddedRegistrySeed, type RegistryRelease } from "pst-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
 
 /** Release artifacts contain the same published packages and native runtimes as a PSX install. */

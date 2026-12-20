@@ -1,4 +1,4 @@
-import { normalizeMessageResults, type SessionMessage } from "pstdio-api-contracts";
+import { normalizeMessageResults, type SessionMessage } from "pst-api-contracts";
 import type { createPersonalIdentity } from "./identity";
 
 /** History follows accepted principals; other identity revision invalidations keep live readers. */

@@ -1,11 +1,11 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
-import type { SessionMessageSender } from "pstdio-api-contracts";
+import type { SessionMessageSender } from "pst-api-contracts";
 import {
   type WorkbenchContext,
   type WorkbenchOrigin,
   workbenchContextSchema,
   workbenchOriginSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppBindings } from "../../types";
 import { readDeviceCommandResult } from "../account/device-command-response";
 import type { SessionsRouteDeps } from "./deps";

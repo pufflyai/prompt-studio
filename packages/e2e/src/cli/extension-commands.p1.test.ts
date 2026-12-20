@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { cleanupDirs, createGitRepo, createTempDir, runPstdio } from "./helpers";
 import { type ApiInstance, startApi } from "./start-api";
 import { SETUP_TIMEOUT, TEST_TIMEOUT } from "./timeouts";
@@ -30,7 +30,7 @@ afterEach(() => {
 const run = (args: string, cwd: string) =>
   runPstdio(args, cwd, { PSTDIO_API_URL: api.url, PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_HOME: cliHome });
 
-describe("pstdio extension commands", () => {
+describe("pst extension commands", () => {
   test(
     "routes namespace commands through API-owned command execution",
     () => {
@@ -56,13 +56,13 @@ describe("pstdio extension commands", () => {
       run(`extensions add ${source} --skip-install`, repo);
 
       const rootHelp = run("--help", repo);
-      expect(rootHelp).toContain("pstdio pstdio.workbench-fixture");
+      expect(rootHelp).toContain("pst pstdio.workbench-fixture");
 
       const namespaceHelp = run("pstdio.workbench-fixture --help", repo);
       // Namespace help mirrors the yargs command-group layout: scriptName-prefixed
       // paths under a Commands section, plus an Options section.
       expect(namespaceHelp).toContain("Commands:");
-      expect(namespaceHelp).toContain("pstdio pstdio.workbench-fixture counter bump");
+      expect(namespaceHelp).toContain("pst pstdio.workbench-fixture counter bump");
       expect(namespaceHelp).toContain("Options:");
 
       const commandHelp = run("pstdio.workbench-fixture counter bump --help", repo);

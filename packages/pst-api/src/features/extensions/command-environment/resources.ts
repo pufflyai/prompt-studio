@@ -1,7 +1,7 @@
-import type { LegacyExtensionResourcesApi as ExtensionResourcesApi } from "pstdio-api-contracts/extension-host";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { LinkedResourceResolution, ResourceRef, ResourceResolution } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary, resourceChangeProviders } from "pstdio-extensions";
+import type { LegacyExtensionResourcesApi as ExtensionResourcesApi } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { LinkedResourceResolution, ResourceRef, ResourceResolution } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary, resourceChangeProviders } from "pst-extensions";
 import { issueReceipt } from "../../activity/change-receipt";
 import { admitChangeResource } from "../../activity/change-resource";
 import { seenOwnerId } from "../../activity/resource-seen";

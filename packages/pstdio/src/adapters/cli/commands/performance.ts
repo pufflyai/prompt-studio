@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import { readPerformanceRecordings } from "pstdio-diagnostics";
-import { resolvePstdioPerformanceEndpoint } from "pstdio-paths";
+import { readPerformanceRecordings } from "pst-diagnostics";
+import { resolvePstPerformanceEndpoint } from "pst-paths";
 import type { Argv } from "yargs";
 import { readPerformanceEndpoint } from "@/features/performance";
 
@@ -28,7 +28,7 @@ type Deps = {
 
 const defaultDeps: Deps = {
   log: console.log,
-  resolveEndpoint: () => resolvePstdioPerformanceEndpoint(),
+  resolveEndpoint: () => resolvePstPerformanceEndpoint(),
 };
 
 // Another local program could own the endpoint path, so print only what looks

@@ -1,4 +1,4 @@
-import type { createProjectInfoDBService } from "pstdio-db";
+import type { createProjectInfoDBService } from "pst-db";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 /** Legacy document methods never become part of the Records app service port. */

@@ -1,5 +1,5 @@
-import { nativePresenceLimits } from "pstdio-api-contracts";
-import type { TextEditingEvent } from "pstdio-api-contracts/extension-kernel";
+import { nativePresenceLimits } from "pst-api-contracts";
+import type { TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import { textError, textFailure } from "../../services/text-editing/errors";
 import { textEventBufferKey } from "../../services/text-editing/events";
 import type { createTextEditingService } from "../../services/text-editing/service";

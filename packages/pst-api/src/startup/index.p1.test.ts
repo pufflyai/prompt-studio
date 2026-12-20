@@ -170,8 +170,8 @@ describe("startup default extensions", () => {
   });
 
   test("installs configured default extensions during startup", async () => {
-    const pstdioHome = join(tempRoot, "home-defaults");
-    process.env.PSTDIO_HOME = pstdioHome;
+    const pstHome = join(tempRoot, "home-defaults");
+    process.env.PSTDIO_HOME = pstHome;
     const source = prepareSourceRefreshFixture(join(tempRoot, "default-source"));
     process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: "startup-fixture" }]);
 
@@ -180,10 +180,10 @@ describe("startup default extensions", () => {
       storageRoot: join(tempRoot, "storage-defaults"),
     });
 
-    await waitFor(() => existsSync(join(pstdioHome, "extensions/startup-fixture")));
+    await waitFor(() => existsSync(join(pstHome, "extensions/startup-fixture")));
     await close();
 
-    expect(existsSync(join(pstdioHome, "extensions/startup-fixture"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions/startup-fixture"))).toBe(true);
   }, 40_000);
 
   test("tracks default extension preparation without blocking runtime readiness", async () => {

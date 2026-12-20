@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
-import { serviceAddress } from "pstdio-sync/relay";
-import { identitySchema } from "pstdio-sync-contracts";
+import { serviceAddress } from "pst-sync/relay";
+import { identitySchema } from "pst-sync-contracts";
 
 // An expectation selects no remote target. It must match the native owner's existing identity.
 const origin = z

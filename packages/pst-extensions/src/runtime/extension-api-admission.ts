@@ -1,5 +1,5 @@
-import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { parseExtensionApiDeclaration, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { parseExtensionApiDeclaration, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 
 /**
  * Who compared `engines.pstdio` with `EXTENSION_API_VERSION`: the host that loads the

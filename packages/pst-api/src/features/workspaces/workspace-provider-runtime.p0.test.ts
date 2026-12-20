@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { isLegacyExtensionContext, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { isLegacyExtensionContext, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import type { ProcessEnvironmentSource } from "../extensions/process-environment/permissions";
 import { defaultWorkspaceProviderRuntime, runWorkspaceProviderOperation } from "./workspace-provider-runtime";

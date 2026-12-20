@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
-import type { TerminalSessionRequest } from "pstdio-api-contracts";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
+import type { TerminalSessionRequest } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { acceptPreparedRevision, prepareExtensionRevision } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createWorkspaceContextFixture } from "../extensions/workspace-context.test-fixture";
 import { nativeTerminalAttachmentKey, openNativeTerminalSession } from "./native-terminal-session";

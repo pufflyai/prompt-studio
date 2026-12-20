@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { and, isNotNull, isNull, sql } from "drizzle-orm";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createRecordStreamSync } from "pstdio-sync/relay";
-import type { Json } from "pstdio-sync-contracts";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createRecordStreamSync } from "pst-sync/relay";
+import type { Json } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { storage_ordered_operations as operations, projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";

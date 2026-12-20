@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
-import { documents as storage_documents } from "pstdio-db";
-import { NativeSourcePendingError } from "pstdio-sync";
-import { storageRecordId } from "pstdio-sync/records";
+import { documents as storage_documents } from "pst-db";
+import { NativeSourcePendingError } from "pst-sync";
+import { storageRecordId } from "pst-sync/records";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionFileService } from "./extension-file-service";
 import { blobFilesFixture } from "./shared-files/blob-files.fixture";

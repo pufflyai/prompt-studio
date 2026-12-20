@@ -1,11 +1,11 @@
 import { resolve } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
 import { assertExtensionUpgradeWorkingTree } from "../features/extensions/extension-upgrade-baseline";
 import {
   type InstallExtensionSourceInput,
   type InstalledExtensionSource,
-  resolvePstdioHome,
+  resolvePstHome,
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
 import {
@@ -73,7 +73,7 @@ export const createExtensionUpgradeReviewService = (input: {
     resolvePublishedInput,
     extensionUpgradeDestination,
   } = input;
-  const reviewHome = () => deps.home ?? resolvePstdioHome({ env: process.env });
+  const reviewHome = () => deps.home ?? resolvePstHome({ env: process.env });
   const getReviewSource = async (projectId: string, existing: ExistingInstance): Promise<ExtensionReviewSource> => {
     const local = await separateLocalProvider(projectId, existing);
     if (local)

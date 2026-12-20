@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
-import type { AccountSignInProvider } from "pstdio-api-contracts";
-import { identitySchema } from "pstdio-sync-contracts";
+import type { AccountSignInProvider } from "pst-api-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { RouteDeps } from "../../features/deps";
 import { managerRequest } from "./manager-client";

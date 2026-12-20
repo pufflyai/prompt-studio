@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { resolvePstdioStatePath } from "pstdio-paths";
+import { resolvePstStatePath } from "pst-paths";
 import type { RelayWorkbench } from "./runtime";
 
 const key = (...parts: (string | null)[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 type Project = Pick<RelayWorkbench, "relayOrigin" | "managerOrigin" | "accountId" | "workbenchId">;
 
 // The directory's existence freezes all v1 writers. Only a verified, applied head earns a receipt.
-export const createLegacyBridge = (project: Project, root = resolvePstdioStatePath()) => {
+export const createLegacyBridge = (project: Project, root = resolvePstStatePath()) => {
   const scope = key(project.relayOrigin, project.managerOrigin, project.accountId, project.workbenchId);
   const directory = join(root, "sync-upgrades", scope);
   const path = (owner: string | null, id: string) => join(directory, `${key(owner, id)}.json`);

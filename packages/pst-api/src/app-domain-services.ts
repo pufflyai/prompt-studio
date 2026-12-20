@@ -1,6 +1,6 @@
-import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { resourceEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
-import { createAssetBytesStorage } from "pstdio-storage";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import { resourceEvents, workspaceEvents } from "pst-api-contracts/extension-kernel";
+import { createAssetBytesStorage } from "pst-storage";
 import type { createAppDatabaseServices } from "./app-database";
 import { createAppLocalDomainServices } from "./app-local-domain-services";
 import type { RouteDeps } from "./features/deps";

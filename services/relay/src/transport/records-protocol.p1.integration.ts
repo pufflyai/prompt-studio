@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createDocumentRelay, cutoverProject, ProjectUpgradedError } from "pstdio-sync/relay";
-import { syncBlobReferencesFeature, syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import { createDocumentRelay, cutoverProject, ProjectUpgradedError } from "pst-sync/relay";
+import { syncBlobReferencesFeature, syncPath, syncProtocolHeader } from "pst-sync-contracts";
 import { startRelay } from "../service";
 import { createTransportFixture } from "./integration-fixture";
 

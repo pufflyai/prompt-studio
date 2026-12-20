@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-db",
+  "name": "pst-db",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -25,19 +25,19 @@
     "typecheck": "bun check -p ./tsconfig.json",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
-    "test": "bun ../../scripts/test.ts --scope pstdio-db",
+    "test": "bun ../../scripts/test.ts --scope pst-db",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --coverage"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
     "pstdio-legacy-import": "workspace:*",
-    "pstdio-api-contracts": "workspace:*"
+    "pst-api-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
     "drizzle-kit": "^0.31.9",
     "typescript": "6.0.2",
-    "pstdio-benchmarks": "workspace:*",
+    "pst-benchmarks": "workspace:*",
     "storage-scale-fixture": "workspace:*"
   }
 }

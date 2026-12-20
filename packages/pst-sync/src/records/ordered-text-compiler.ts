@@ -1,4 +1,4 @@
-import type { Json, SharedEdit, StorageGroup, StorageTextDeclaration } from "pstdio-sync-contracts";
+import type { Json, SharedEdit, StorageGroup, StorageTextDeclaration } from "pst-sync-contracts";
 import type { Doc } from "yjs";
 import { editTextDocument } from "../text";
 import { type applyJsonChanges, jsonPointer, parseJsonPointer, pathsOverlap } from "./ordered-json";

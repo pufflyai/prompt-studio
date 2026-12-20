@@ -1,4 +1,4 @@
-import type { InstallTarget } from "pstdio-api-contracts";
+import type { InstallTarget } from "pst-api-contracts";
 import { type RuntimeDescriptor, runtimeAuthorization } from "./packaged-serve-helpers";
 
 export const reviewExtensionReplacement = async (

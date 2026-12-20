@@ -1,12 +1,12 @@
-import { listWorkspaceFilesInputSchema, renameWorkspaceInputSchema } from "pstdio-api-contracts";
-import type { ExtensionWorkspacesApi } from "pstdio-api-contracts/extension-kernel";
+import { listWorkspaceFilesInputSchema, renameWorkspaceInputSchema } from "pst-api-contracts";
+import type { ExtensionWorkspacesApi } from "pst-api-contracts/extension-kernel";
 import {
   createFileMount,
   createReadBoundary,
   createWorkspaceFilesMount,
   normalizeMountRelativePath,
-} from "pstdio-extensions";
-import { getWorktreeDiffFile, getWorktreeDiffSummary, getWorktreeDiffSummaryFiles, git } from "pstdio-wt";
+} from "pst-extensions";
+import { getWorktreeDiffFile, getWorktreeDiffSummary, getWorktreeDiffSummaryFiles, git } from "pst-wt";
 import { z } from "zod";
 import { createObservedFileMount, observeWorkspaceFileBytes } from "../../../services/shared-files/observed-file-mount";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";

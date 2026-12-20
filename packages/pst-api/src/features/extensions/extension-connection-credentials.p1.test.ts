@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createDb,
-  createExtensionConnectionsDBService,
-  createProjectsDBService,
-  preferences,
-  projects,
-} from "pstdio-db";
+import { createDb, createExtensionConnectionsDBService, createProjectsDBService, preferences, projects } from "pst-db";
 import { createMemoryConnectionSecretStore } from "./connection-secret-store";
 import { createExtensionConnectionService, type ExtensionConnectionServiceDeps } from "./extension-connection-service";
 import { contribution } from "./extension-connection-service.test-fixture";
@@ -201,7 +195,7 @@ test("an expired project sign-in does not silently switch to a device account", 
       secret: "project-canary",
       credentialScope: "project",
     });
-    const { credentials } = await import("pstdio-db");
+    const { credentials } = await import("pst-db");
     const scoped = await createExtensionConnectionsDBService(f.db).credentials.get({
       projectId: "second",
       extensionId: "example.shared-credential",
@@ -227,7 +221,7 @@ test("uninstall cleanup discovers scoped credentials after project configuration
       createInstalledExtensionSourcesDBService,
       createExtensionInstancesDBService,
       createExtensionUserDataDBService,
-    } = await import("pstdio-db");
+    } = await import("pst-db");
     const source = await createInstalledExtensionSourcesDBService(f.db).register({
       install_name: "shared-credential",
       extension_id: "example.shared-credential",

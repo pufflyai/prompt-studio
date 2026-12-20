@@ -1,4 +1,4 @@
-import type { WebviewKeyboardEventParams } from "pstdio-api-contracts";
+import type { WebviewKeyboardEventParams } from "pst-api-contracts";
 
 /** Guest dialogs and editors handle Escape before the host presentation does. */
 export const installEscapeForwarder = (

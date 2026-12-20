@@ -3,8 +3,8 @@ import type {
   ProjectExtensionInstance,
   UploadExtensionRequest,
   WorkbenchExtensionAutomationRecord,
-} from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+} from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import type { RouteDeps } from "../deps";

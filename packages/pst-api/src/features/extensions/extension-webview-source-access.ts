@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { inspectExtensionLoadKey } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { inspectExtensionLoadKey } from "pst-extensions";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import { findCurrentBuildSource, type ManagedWebviewBuildIdentity } from "./extension-webview-build-attempt";
 import type { createWebviewBuildBackoff } from "./extension-webview-build-backoff";

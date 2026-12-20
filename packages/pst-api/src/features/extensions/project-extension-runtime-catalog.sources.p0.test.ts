@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import * as extensions from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import * as extensions from "pst-extensions";
 import {
   acceptPreparedRevision,
   loadExtensionSources,
   prepareExtensionRevision,
   stopExtensionPreparation,
-} from "pstdio-extensions";
-import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
-import { acquireFileMutationLock, isProcessAlive } from "pstdio-paths";
+} from "pst-extensions";
+import { preparedCacheRoot } from "pst-extensions/prepared-cache";
+import { acquireFileMutationLock, isProcessAlive } from "pst-paths";
 import { EventBus } from "../sync/event-bus";
 import { subscribeExtensionEnablementInvalidation } from "./extension-enablement-invalidation";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";

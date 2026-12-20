@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createRegistryClient,
   type ExtensionCatalog,
   type ExtensionCatalogEntry,
   ExtensionRegistryUnavailableError,
   parseExtensionCatalog,
-} from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+} from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { currentPackDetails, isRetiredExtension } from "./retired-extensions";
 
 const catalogEntry = (
@@ -36,7 +36,7 @@ const readRegistryCatalog = (registry: string, mode: ExtensionApiMode = legacyEx
   const active = inflight.get(key);
   if (active) return active;
   const load = (async () => {
-    const directory = join(resolvePstdioHome(), "cache", "registry-catalog");
+    const directory = join(resolvePstHome(), "cache", "registry-catalog");
     const path = join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
     const client = createRegistryClient(registry);
     try {

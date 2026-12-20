@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";

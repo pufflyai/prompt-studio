@@ -1,4 +1,4 @@
-import type { QuestionResponse } from "pstdio-api-contracts";
+import type { QuestionResponse } from "pst-api-contracts";
 import { QuestionReplyRejectedError } from "./live-question-reply";
 import type { ActiveSession } from "./session-store";
 

@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
-import type { SavedExtensionSignIn } from "pstdio-api-contracts";
+import type { SavedExtensionSignIn } from "pst-api-contracts";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { credentials } from "../db/schemas.sqlite";
 import { createSqliteCredentialsService, type SqliteCredentialKey } from "../sqlite-services/credentials";

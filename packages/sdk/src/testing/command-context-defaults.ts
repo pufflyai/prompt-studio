@@ -1,1 +1,1 @@
-export { createCommandContextDefaults } from "pstdio-api-contracts/testing";
+export { createCommandContextDefaults } from "pst-api-contracts/testing";

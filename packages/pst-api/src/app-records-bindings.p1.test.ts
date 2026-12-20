@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createAppRecordsBindings } from "./app-records-bindings";
 import { openPublishedCatalog } from "./features/extensions/publication/catalog";
 import { listPublishedChoices, readPublishedChoice } from "./features/extensions/publication/catalog-access";

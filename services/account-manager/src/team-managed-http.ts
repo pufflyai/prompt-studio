@@ -4,7 +4,7 @@ import {
   managedExtensionRemovalSchema,
   managedPackageMaxBytes,
   managedPackageUploadSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { z } from "zod";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { DeviceAccessDenied } from "./renewal-errors";

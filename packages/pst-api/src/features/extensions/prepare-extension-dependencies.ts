@@ -2,7 +2,7 @@ import { existsSync, symlinkSync, unlinkSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { installedDependencyHash } from "./hash-extension-dependency-inputs";
 import { installDependencies, shouldInstallDependencies } from "./install-extension-dependencies";
 import {

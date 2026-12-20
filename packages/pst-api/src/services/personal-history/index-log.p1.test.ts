@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
+import { createSyncSpace } from "pst-sync/encryption";
 import { numberRelayFixture } from "../relay/resource-number-sync.fixture";
 import { transferPersonalIndex } from "./index-transfer.fixture";
 import { createPersonalHistoryStore, legacyPersonalHistoryOwner } from "./store";

@@ -1,5 +1,5 @@
-import { extensionContextApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { CommandContext, RecordsResourcesApi, RecordsStorageApi } from "pstdio-api-contracts/extension-kernel";
+import { extensionContextApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { CommandContext, RecordsResourcesApi, RecordsStorageApi } from "pst-api-contracts/extension-kernel";
 import { createCommandContextDefaults } from "./command-context-defaults";
 
 type ContextNamespace =

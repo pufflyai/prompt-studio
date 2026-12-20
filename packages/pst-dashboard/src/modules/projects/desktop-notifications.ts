@@ -1,4 +1,4 @@
-import type { DesktopNotificationBridge, DesktopSignal } from "pstdio-api-contracts";
+import type { DesktopNotificationBridge, DesktopSignal } from "pst-api-contracts";
 import i18n from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { getCollection, getRuntimeCollections } from "@/lib/sync/collections";

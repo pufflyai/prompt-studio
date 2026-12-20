@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installExtensionSource } from "./install-extension-source";
 
 const writeExtension = (dir: string) => {
@@ -41,11 +41,11 @@ const writeWorkspaceSdk = (workspaceRoot: string) => {
 const sdkExtensionsImport = JSON.stringify("@pstdio/sdk/extensions");
 
 let root: string;
-let pstdioHome: string;
+let pstHome: string;
 
 beforeEach(() => {
   root = join(tmpdir(), `pstdio-extension-install-deps-test-${crypto.randomUUID()}`);
-  pstdioHome = join(root, "home");
+  pstHome = join(root, "home");
   mkdirSync(root, { recursive: true });
 });
 
@@ -82,7 +82,7 @@ export default defineExtension({
     const result = await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -110,7 +110,7 @@ export default defineExtension({});
     const result = await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -127,11 +127,11 @@ export default defineExtension({});
     await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
-    const target = join(pstdioHome, "extensions", "source-extension");
+    const target = join(pstHome, "extensions", "source-extension");
     mkdirSync(join(target, "node_modules", "@pstdio"), { recursive: true });
 
     const runCommand = mock(async (_file: string, _args: readonly string[], options: { cwd: string }) => {
@@ -143,7 +143,7 @@ export default defineExtension({});
     await installExtensionSource({
       source,
       existsOk: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });

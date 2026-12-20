@@ -1,8 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 
 const readRequirements = async (path: string) => {

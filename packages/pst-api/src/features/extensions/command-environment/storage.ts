@@ -1,5 +1,5 @@
-import { createStorageId, createStorageMigration } from "pstdio-api-contracts";
-import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pstdio-extensions";
+import { createStorageId, createStorageMigration } from "pst-api-contracts";
+import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pst-extensions";
 import { apiLogger } from "../../../lib/logger";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createPublicationStorageAccess, guardPublicationStorage } from "../publication/storage-access";

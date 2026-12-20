@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { type PreparedExtensionRevision, readAcceptedRevision } from "pstdio-extensions";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type PreparedExtensionRevision, readAcceptedRevision } from "pst-extensions";
 import type { LoadedExtension } from "./extension-runtime";
 
 const loadedByPath = new Map<string, { key: string; loaded: LoadedExtension }>();

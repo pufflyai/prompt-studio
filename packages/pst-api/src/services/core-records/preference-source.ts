@@ -1,4 +1,4 @@
-import type { CorePreferenceKey, CorePreferenceRow } from "pstdio-db/sqlite";
+import type { CorePreferenceKey, CorePreferenceRow } from "pst-db/sqlite";
 import { type JsonObject, ReadModelEngine } from "pstdio-records";
 import type { createPersonalIdentity } from "../personal-history/identity";
 import { readPersonalPrincipal } from "../personal-history/principal";

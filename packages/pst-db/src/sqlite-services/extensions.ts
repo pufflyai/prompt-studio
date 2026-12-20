@@ -1,5 +1,5 @@
 import { and, eq, gte, lt } from "drizzle-orm";
-import { canonicalExtensionId, canonicalInstallName } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, canonicalInstallName } from "pst-api-contracts/extension-host";
 import { project_extensions as instances, installed_extension_sources as sources } from "../db/schemas.sqlite";
 import { type CoreClient, now } from "./client";
 

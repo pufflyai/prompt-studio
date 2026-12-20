@@ -1,4 +1,4 @@
-import { type PageQuery, pageLimit, type Skill } from "pstdio-api-contracts";
+import { type PageQuery, pageLimit, type Skill } from "pst-api-contracts";
 import type { SkillReadService } from "../skill-read-service";
 import { readSkillCursor, skillCursor } from "./cursor";
 import { createSkillLifecycle } from "./lifecycle";

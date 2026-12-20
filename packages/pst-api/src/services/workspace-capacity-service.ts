@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname } from "node:path";
-import { updateWorkspaceCapacityInputSchema } from "pstdio-api-contracts";
+import { updateWorkspaceCapacityInputSchema } from "pst-api-contracts";
 
 export const createWorkspaceCapacityService = (deps: {
   path: string;

@@ -1,14 +1,14 @@
-# pstdio-db
+# pst-db
 
 The supported root export temporarily forwards to `pstdio-legacy-import`.
 Existing homes continue using that runtime. The full API refuses
 `PSTDIO_EXPERIMENTAL_SQLITE=1` until the Phase 4 records and core-kind services
 replace its legacy table callers.
 
-`pstdio-db/sqlite` exposes the isolated experimental core:
+`pst-db/sqlite` exposes the isolated experimental core:
 
 ```ts
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 const connection = openSqliteDatabase({ home: "/temporary/empty-home", experimental: true });
 const services = createSqliteCoreServices(connection.db);
 services.projects.create({ name: "Example" });

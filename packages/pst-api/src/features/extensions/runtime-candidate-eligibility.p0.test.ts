@@ -8,8 +8,8 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { readAcceptedRevision, stopExtensionPreparation } from "pstdio-extensions";
+} from "pst-db";
+import { readAcceptedRevision, stopExtensionPreparation } from "pst-extensions";
 import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";

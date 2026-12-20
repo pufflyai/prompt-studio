@@ -1,4 +1,4 @@
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import { NativeSourceRecoveryError } from "../shared";
 import { textDocumentKeys } from "./text-document-keys";

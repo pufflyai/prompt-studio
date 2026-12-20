@@ -1,4 +1,4 @@
-import type { createSqliteSyncState } from "pstdio-db/sqlite";
+import type { createSqliteSyncState } from "pst-db/sqlite";
 import type { SyncState } from "../features/sync/synced-tables";
 import type { createRecordsBoardSync } from "../features/views/records-board-sync";
 import { createSyncService, type SyncServiceDeps } from "./sync-service";

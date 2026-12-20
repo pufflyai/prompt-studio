@@ -1,4 +1,4 @@
-import type { JsonPatch, SessionMessage, SessionQueuedMessagesResponse } from "pstdio-api-contracts";
+import type { JsonPatch, SessionMessage, SessionQueuedMessagesResponse } from "pst-api-contracts";
 import { sessionLogger } from "../../../lib/logger";
 import type { SessionsRouteDeps } from "../deps";
 import { pendingQueuedRequests } from "../pending-queued-requests";

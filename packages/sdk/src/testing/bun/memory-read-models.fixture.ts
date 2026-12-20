@@ -1,4 +1,4 @@
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { createMemoryRecords } from "./memory-records";
 
 export const noteModels = {

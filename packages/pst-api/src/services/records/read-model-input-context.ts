@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, JsonValue } from "pst-api-contracts/extension-kernel";
 import type { ExtensionSettingsContext } from "../../features/extensions/extension-settings-service";
 
 export interface RecordModelSourceRef {

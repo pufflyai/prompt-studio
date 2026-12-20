@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type Browser, chromium } from "@playwright/test";
-import type { QueuedFollowUpRequest } from "pstdio-api-contracts";
+import type { QueuedFollowUpRequest } from "pst-api-contracts";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { expectPackagedQueuedEditRecovery } from "./packaged-queued-edit-recovery-smoke";
 import { expectPackagedQueuedEditorCancellation } from "./packaged-queued-editor-smoke";

@@ -1,5 +1,5 @@
-import type { WebviewHostCapabilityParams, WebviewResourceActionChoice } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewHostCapabilityParams, WebviewResourceActionChoice } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { batchWorkbenchChanges, type Disposable, type WorkbenchCommandExecutionContext } from "../../model";
 import { placementIdentityKey } from "../../model/registries/layout/placement-reconciliation";
 import { resolveResourceActionMenu } from "../../shell/menus/resource-action-menu";

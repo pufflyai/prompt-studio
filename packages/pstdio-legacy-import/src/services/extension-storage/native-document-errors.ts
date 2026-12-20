@@ -1,1 +1,1 @@
-export { NativeDocumentRoomError } from "pstdio-api-contracts";
+export { NativeDocumentRoomError } from "pst-api-contracts";

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import type { KernelProcessReading } from "pstdio-diagnostics";
+import type { KernelProcessReading } from "pst-diagnostics";
 import { bunExec } from "../bun-exec";
 
 export const createProcessObserver = (input: { executable: string; args?: string[] }) => {

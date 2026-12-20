@@ -1,6 +1,6 @@
+import { openBlob, openSummary, openUpdate, UnreadableSyncData } from "pst-sync/encryption";
+import type { ReadResult, StoredUpdate } from "pst-sync-contracts";
 import { InvalidRecordUpdateError, type Meta, type OrderedBatch } from "pstdio-records";
-import { openBlob, openSummary, openUpdate, UnreadableSyncData } from "pstdio-sync/encryption";
-import type { ReadResult, StoredUpdate } from "pstdio-sync-contracts";
 import { collectBatchAssetUses } from "./asset-wire";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
 import { adoptLatestState, publishLatestState, type StateInput } from "./latest-state";

@@ -2,9 +2,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
+import { createTransportFixture, startRelay } from "pst-relay/testing";
+import { createSyncSpace } from "pst-sync/encryption";
 import { openStore, Replica, type Schema } from "pstdio-records";
-import { createTransportFixture, startRelay } from "pstdio-relay/testing";
-import { createSyncSpace } from "pstdio-sync/encryption";
 import { RelayTransport } from "./relay-transport";
 
 export const schema = {

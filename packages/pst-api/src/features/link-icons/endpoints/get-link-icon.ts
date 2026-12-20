@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { linkIconSchema } from "pstdio-api-contracts";
+import { linkIconSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { LinkIconFetcher } from "../link-icon-fetcher";
 

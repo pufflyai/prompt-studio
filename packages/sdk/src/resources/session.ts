@@ -1,1 +1,1 @@
-export type { Session, SessionStatus } from "pstdio-api-contracts";
+export type { Session, SessionStatus } from "pst-api-contracts";

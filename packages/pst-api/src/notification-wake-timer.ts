@@ -1,4 +1,4 @@
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { apiLogger } from "./lib/logger";
 import type { createNotificationService } from "./services/notification-service";
 export const startNotificationWakeTimer = (notificationService: ReturnType<typeof createNotificationService>) => {

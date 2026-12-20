@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contributionPreviewRows } from "pstdio-api-contracts";
-import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { type ExtensionDiagnostic, loadExtensionPackage, normalizeExtensionSources } from "pstdio-extensions";
-import { packageSha256, readContributionPreview } from "pstdio-extensions/distribution";
+import { contributionPreviewRows } from "pst-api-contracts";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionDiagnostic, loadExtensionPackage, normalizeExtensionSources } from "pst-extensions";
+import { packageSha256, readContributionPreview } from "pst-extensions/distribution";
 import { installExtensionSource } from "./install-extension-source";
 import { exportPreparedReleaseBundle } from "./prepared-release-bundle";
 import { assembleReleaseExtensionMetadata } from "./workbench-metadata-assembly";

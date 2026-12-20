@@ -3,15 +3,15 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStorageMigration } from "pstdio-api-contracts";
+import { createStorageMigration } from "pst-api-contracts";
 import {
   type LegacyExtensionContextBase as ExtensionContextBase,
   legacyExtensionApi,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 
 const EXTENSION_API_VERSION = legacyExtensionApi.apiVersion;
 
-import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pstdio-extensions";
+import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { validatePreparedInstall } from "./extension-install-candidate";
 

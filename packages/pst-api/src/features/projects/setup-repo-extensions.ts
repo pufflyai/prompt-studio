@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { z } from "zod";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {

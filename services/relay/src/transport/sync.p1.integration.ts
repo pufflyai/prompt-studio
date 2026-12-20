@@ -6,9 +6,9 @@ import {
   deviceProfile,
   fixtureMicrosoftClient,
   oauthBrowserCookie,
-} from "pstdio-account-manager/testing";
-import { openState, openUpdate, sealState, sealUpdate, UnreadableSyncData } from "pstdio-sync/encryption";
-import { fetchSyncSpaces } from "pstdio-sync/relay";
+} from "pst-account-manager/testing";
+import { openState, openUpdate, sealState, sealUpdate, UnreadableSyncData } from "pst-sync/encryption";
+import { fetchSyncSpaces } from "pst-sync/relay";
 import {
   createdTeamInviteCodeSchema,
   type LiveServerMessage,
@@ -27,7 +27,7 @@ import {
   teamAccountSchema,
   teamOwnershipOfferSchema,
   updateResultSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { z } from "zod";
 import { defaultRelayLimits } from "../limits";
 import { startRelay } from "../service";
@@ -394,7 +394,7 @@ test("two devices exchange encrypted updates with keys from the account manager"
 });
 
 test("capability negotiation uploads a manifest graph and retains its children through a root update", async () => {
-  const { createDocumentRelay } = await import("pstdio-sync/relay");
+  const { createDocumentRelay } = await import("pst-sync/relay");
   const relay = await open();
   try {
     const projectId = relay.context.scope.workbenchId;

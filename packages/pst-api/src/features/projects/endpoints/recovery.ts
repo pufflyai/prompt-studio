@@ -4,7 +4,7 @@ import {
   RecoveryPointError,
   restoreProjectResultSchema,
   restoreProjectSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { createRecordAssets } from "../../extensions/command-environment/record-assets";
 import type { ProjectsRouteDeps } from "../deps";

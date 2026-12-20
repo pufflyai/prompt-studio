@@ -1,4 +1,4 @@
-import type { RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModels } from "pst-api-contracts/extension-kernel";
 
 type Open = (args: unknown[]) => Promise<unknown>;
 type Prepared = Awaited<ReturnType<RecordReadModels["prepare"]>>;

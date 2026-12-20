@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createInvocationScope,
   type HostCommandRunnerEnvironment,
   type RecordsCommandRunnerEnvironment,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createAppRecordsBindings } from "../../../app-records-bindings";
 import { createSqliteRecordsFixture } from "../../../test-utils/sqlite-records.fixture";
 import { createWorkspaceContextFixture } from "../workspace-context.test-fixture";

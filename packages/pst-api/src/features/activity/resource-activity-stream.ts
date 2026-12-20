@@ -1,4 +1,4 @@
-import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
+import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 import { resourceActivityAccess } from "./resource-activity-access";

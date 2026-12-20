@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
-import type { LegacyRecordSource } from "pstdio-db";
-import { createSqliteCoreServices } from "pstdio-db/sqlite";
+import type { LegacyRecordSource } from "pst-db";
+import { createSqliteCoreServices } from "pst-db/sqlite";
+import { importFileRanges } from "pst-storage";
+import { jsonSchema } from "pst-sync-contracts";
 import {
   checkLimits,
   emptyRecord,
@@ -11,8 +13,6 @@ import {
   type Store,
   visible,
 } from "pstdio-records";
-import { importFileRanges } from "pstdio-storage";
-import { jsonSchema } from "pstdio-sync-contracts";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { historyQueueSchema, historySessionSchema, historyWorkspaceSchema } from "../core-records/history/kinds";
 import { transcriptChunkBytes } from "../core-records/history/transcript";

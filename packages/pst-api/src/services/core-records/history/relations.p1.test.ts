@@ -9,7 +9,7 @@ import {
   createSqliteWorkspacesAppService,
   type HistorySourceOwner,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { coreItemReference } from "../../records/references";
 import { createAppRecordsServices } from "../../records/service";
 import { historyItemId, historyOwnerKey } from "./identity";

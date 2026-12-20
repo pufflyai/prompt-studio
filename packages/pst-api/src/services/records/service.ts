@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { createStorageMigration } from "pstdio-api-contracts";
-import type { Records } from "pstdio-api-contracts/extension-kernel";
+import { createStorageMigration } from "pst-api-contracts";
+import type { Records } from "pst-api-contracts/extension-kernel";
+import { createAssetBytesStorage } from "pst-storage";
 import type { Change, Store } from "pstdio-records";
 import { NativeEvidenceFiles, openStore, Replica } from "pstdio-records";
-import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
 import { createPreferenceUsage } from "../core-records/preference-usage";

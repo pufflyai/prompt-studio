@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import type { JsonObject } from "../core/types";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";

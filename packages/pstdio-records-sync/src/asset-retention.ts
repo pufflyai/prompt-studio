@@ -1,5 +1,5 @@
+import { assetSchema } from "pst-sync-contracts";
 import type { InternalAssetMetadata, StagedEntry, Store } from "pstdio-records";
-import { assetSchema } from "pstdio-sync-contracts";
 import { assetKey, assetMetadataEntry, internalAssetOwner, readAssetMetadata } from "./asset-metadata";
 import type { RecordAssetCacheCleanup, ScopedAssetDescriptor } from "./asset-types";
 import { assetUseKey, batchAssetUses, pageAssetUses, scopedAssetDescriptorSchema } from "./asset-wire";

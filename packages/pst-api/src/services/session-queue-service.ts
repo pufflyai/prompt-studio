@@ -1,5 +1,5 @@
-import type { createSessionQueueEntriesDBService } from "pstdio-db";
-import type { createSessionQueueEntriesDBService as createSqliteQueue } from "pstdio-db/sqlite";
+import type { createSessionQueueEntriesDBService } from "pst-db";
+import type { createSessionQueueEntriesDBService as createSqliteQueue } from "pst-db/sqlite";
 
 type LegacyQueue = ReturnType<typeof createSessionQueueEntriesDBService>;
 type Queue = ReturnType<typeof createSqliteQueue>;

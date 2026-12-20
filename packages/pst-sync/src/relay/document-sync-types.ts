@@ -1,4 +1,4 @@
-import type { ReadResult, StateEnvelope, StateInfo, UpdateEnvelope, UpdateResult } from "pstdio-sync-contracts";
+import type { ReadResult, StateEnvelope, StateInfo, UpdateEnvelope, UpdateResult } from "pst-sync-contracts";
 import type { Doc } from "yjs";
 import type { SyncSpace } from "../encryption";
 import type { AssetStore, DocumentStore, StorageOwner } from "../shared";

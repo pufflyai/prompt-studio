@@ -1,10 +1,4 @@
-import {
-  canonicalJson,
-  fingerprint,
-  type Json,
-  type StorageLogEntry,
-  type StorageLogRead,
-} from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, type Json, type StorageLogEntry, type StorageLogRead } from "pst-sync-contracts";
 import type { LogDelivery, LogReceivedBatch, LogStreamStore } from "./log-types";
 import { planMemoryLog } from "./memory-log-plan";
 

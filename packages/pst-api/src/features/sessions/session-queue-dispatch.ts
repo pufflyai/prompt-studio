@@ -1,4 +1,4 @@
-import type { HarnessAttachment, QuestionResponse } from "pstdio-api-contracts";
+import type { HarnessAttachment, QuestionResponse } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { WorkspaceSessionNotReadyError } from "./harness-workspace-readiness";
 import { resolveSessionAttachments } from "./session-attachments";

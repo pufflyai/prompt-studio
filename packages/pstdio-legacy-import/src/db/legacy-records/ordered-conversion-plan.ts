@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
 import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";
 import {

@@ -1,5 +1,5 @@
+import { type Asset, assetSchema } from "pst-sync-contracts";
 import type { InternalAssetMetadata, StagedEntry, Store } from "pstdio-records";
-import { type Asset, assetSchema } from "pstdio-sync-contracts";
 
 export const assetKey = (asset: Asset) => {
   const value = assetSchema.parse(asset);

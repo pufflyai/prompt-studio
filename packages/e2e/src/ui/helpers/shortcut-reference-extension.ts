@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { APIRequestContext } from "@playwright/test";
-import type { EnableInstalledExtensionResponse } from "pstdio-api-contracts";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import type { EnableInstalledExtensionResponse } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 export const installShortcutReferenceExtension = async (
   request: APIRequestContext,

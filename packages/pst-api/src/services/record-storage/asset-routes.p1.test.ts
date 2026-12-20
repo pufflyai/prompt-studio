@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
-import { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db/sqlite";
+import { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pst-db/sqlite";
 import { createAssetRoutes } from "../../features/assets/routes";
 import { createProjectWork } from "../project-work";
 import { createRecordAssetTransferService } from "./asset-service";

@@ -1,5 +1,5 @@
-import type { ReportFailure } from "pstdio-service-telemetry";
-import { identitySchema, managedExtensionHostHeader, managedExtensionHostVersion } from "pstdio-sync-contracts";
+import type { ReportFailure } from "pst-service-telemetry";
+import { identitySchema, managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
 import { z } from "zod";
 import { deviceHttp } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";

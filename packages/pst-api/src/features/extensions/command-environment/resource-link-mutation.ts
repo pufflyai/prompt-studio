@@ -1,4 +1,4 @@
-import type { ScopedHostApis } from "pstdio-extensions";
+import type { ScopedHostApis } from "pst-extensions";
 
 const rejectLinkMutation = async (): Promise<never> => {
   throw new Error("Anchor validators cannot mutate resource links.");

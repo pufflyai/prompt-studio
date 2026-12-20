@@ -1,5 +1,5 @@
-import type { ActivityAuthor, PublishResourceActivity, ResourceActivityEntry } from "pstdio-api-contracts";
-import { type JsonObject, type Records, type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
+import type { ActivityAuthor, PublishResourceActivity, ResourceActivityEntry } from "pst-api-contracts";
+import { type JsonObject, type Records, type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import { readActivityAttachmentMetadata } from "./activity-attachments";
 import { activityAttachmentId, activityEntry, activityEntryId } from "./activity-values";
 

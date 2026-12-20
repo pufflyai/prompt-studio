@@ -4,8 +4,8 @@ import {
   type JsonObject,
   type QueryChangeEnvelope,
   type Struct,
-} from "pstdio-api-contracts/extension-kernel";
-import { createCommandRunner } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createCommandRunner } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { WorkspaceMergeSnapshot } from "../workspaces/workspace-merge-receipts";
 import { createCommandEnvironment } from "./command-environment";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import { jsonPointer } from "./ordered-json";
 import {
   applyOrderedNativeOperation,

@@ -1,4 +1,4 @@
-import { createDbInWorker, waitForDatabaseWorkersIdle } from "pstdio-db";
+import { createDbInWorker, waitForDatabaseWorkersIdle } from "pst-db";
 import type { AppLifecycle } from "./app-contracts";
 import { registerDatabaseWorkerIdleWaiter } from "./database-worker-idle";
 import { apiLogger } from "./lib/logger";

@@ -1,4 +1,4 @@
-import type { ReadResult, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
+import type { ReadResult, StateInfo, StoredUpdate } from "pst-sync-contracts";
 import { sealBlob, sealState, sealUpdate } from "../encryption";
 import { latestStateLimits } from "./document-sync";
 import { createBridgeDownload } from "./project-upgrade";

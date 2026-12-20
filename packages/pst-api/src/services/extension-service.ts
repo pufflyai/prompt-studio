@@ -19,7 +19,7 @@ export { ExtensionNameConflictError, ProjectNotFoundError } from "./extension-se
 
 import { existsSync } from "node:fs";
 import { dirname, relative } from "node:path";
-import { pstdioExtensionsRoot, withRequestedPreparation } from "pstdio-extensions";
+import { pstExtensionsRoot, withRequestedPreparation } from "pst-extensions";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
 import type { LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
 import { activatePublishedExtensions } from "./activate-published-extension";
@@ -180,7 +180,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
       await assertProjectExists(input.projectId);
       const { installedSource, created } = await registerSource(input, notify, "discovery");
       // The user's existing installation outlives the last project that used it.
-      const preserveSource = !created && relative(pstdioExtensionsRoot(), dirname(installedSource.source_path)) === "";
+      const preserveSource = !created && relative(pstExtensionsRoot(), dirname(installedSource.source_path)) === "";
       return attachUnlessRemoved(deps, input.projectId, installedSource, attachProjectInstance, preserveSource);
     });
 

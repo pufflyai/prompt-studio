@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
-import type { ManagedPackageDescriptor } from "pstdio-sync-contracts";
+import type { ManagedPackageDescriptor } from "pst-sync-contracts";
 import { teams } from "./schema";
 
 // Only metadata, encryption keys and object references live here; package bytes stay in object storage.

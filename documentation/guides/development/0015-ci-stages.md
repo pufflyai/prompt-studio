@@ -39,7 +39,7 @@ From the repository root:
 
 ```sh
 bun test:p0                         # all P0 tests on this machine
-bun test:p1 --scope pstdio-api      # one workspace (name or folder; comma-separated for several)
+bun test:p1 --scope pst-api      # one workspace (name or folder; comma-separated for several)
 bun test:p1 --runner component      # one kind of runner
 bun test:p2 --list                  # print the plan without building or running
 ```

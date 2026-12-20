@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { RecordsResourcesApi } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { RecordsResourcesApi } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../deps";
 import { allocationPrefix, createResourceCommonApi, readOwnedKind } from "./resources";
 

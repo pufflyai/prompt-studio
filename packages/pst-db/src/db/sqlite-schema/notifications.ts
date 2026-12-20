@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { NotificationPriority, NotificationStatus } from "pstdio-api-contracts";
+import type { NotificationPriority, NotificationStatus } from "pst-api-contracts";
 import { isoTimestamp } from "./iso-timestamp";
 import { projects } from "./projects";
 import { jsonText } from "./types";

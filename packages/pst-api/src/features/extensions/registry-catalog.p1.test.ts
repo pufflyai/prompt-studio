@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { resolveCatalogIcon } from "./catalog-icon";
 import { loadRegistryCatalog } from "./registry-catalog";
 

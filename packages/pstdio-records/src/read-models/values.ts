@@ -4,7 +4,7 @@ import {
   evaluateStorageExpression,
   validateStorageExpression,
   validateStorageExpressionResult,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { modelSelections, modelStringList, validateArrayRecipe } from "./array-recipes";
 import { ReadModelError } from "./errors";

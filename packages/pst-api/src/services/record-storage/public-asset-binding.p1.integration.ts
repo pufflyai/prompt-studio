@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { createDocumentRelay, createLiveConnection } from "pstdio-sync/relay";
+import { createDocumentRelay, createLiveConnection } from "pst-sync/relay";
 import { createSpaceAssetTransfers } from "../records/assets";
 import { assetRelayFixture } from "./asset-relay.fixture";
 import { managerAssetFixture } from "./manager-assets.fixture";

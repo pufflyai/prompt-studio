@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { extensionFileRendererRecordSchema } from "pstdio-api-contracts";
+import { extensionFileRendererRecordSchema } from "pst-api-contracts";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { registerWorkbenchExtensionFileRenderers } from "./file-renderer-contributions";
 import { metadata } from "./tree-renderer-contributions.fixture";

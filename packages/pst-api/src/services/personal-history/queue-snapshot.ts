@@ -1,9 +1,9 @@
-import { maxSharedQueueRequests, type SessionMessage, type SessionQueuedMessagesResponse } from "pstdio-api-contracts";
+import { maxSharedQueueRequests, type SessionMessage, type SessionQueuedMessagesResponse } from "pst-api-contracts";
 import { z } from "zod";
 
 // Each session's queue is its own index record, so saving messages never re-sends it. The index is
 // synced whole: other devices get a preview of each queued message, enough for its two-line row.
-export { maxSharedQueueRequests } from "pstdio-api-contracts";
+export { maxSharedQueueRequests } from "pst-api-contracts";
 export const maxSharedQueuePrompt = 500;
 
 const sharedRequestSchema = z.object({

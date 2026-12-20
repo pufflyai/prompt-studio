@@ -607,7 +607,7 @@
       ".tmp' -> '",
       "extension-storage/index-node-files.ts:154:26",
       "extension-storage/ordered-receipts-blobs.ts:62:21",
-      "pstdio-sync/src/logs/log-transfer.ts:80:23"
+      "pst-sync/src/logs/log-transfer.ts:80:23"
     ]
   },
   {

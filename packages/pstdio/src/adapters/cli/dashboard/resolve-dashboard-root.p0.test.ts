@@ -52,5 +52,5 @@ test("throws with an instruction an installed user can act on", () => {
   mkdirSync(startDir, { recursive: true });
 
   expect(() => resolveDashboardRoot(startDir, join(base, "dist", "index.js"))).toThrow("Dashboard assets not found");
-  expect(() => resolveDashboardRoot(startDir, join(base, "dist", "index.js"))).toThrow("Reinstall pstdio");
+  expect(() => resolveDashboardRoot(startDir, join(base, "dist", "index.js"))).toThrow("Reinstall the CLI");
 });

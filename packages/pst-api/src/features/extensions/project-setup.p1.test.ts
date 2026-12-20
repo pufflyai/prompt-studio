@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { packageAsset, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { packageAsset, viewDataEvents } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { writeExtension } from "./default-extensions-test-fixtures";

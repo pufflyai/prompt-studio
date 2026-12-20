@@ -1,4 +1,4 @@
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { Change, RefRow } from "pstdio-records";
 import { authorChanges } from "../records/author";
 import { localId } from "../records/identity";
@@ -70,4 +70,4 @@ export const removeSharedResource = async (handle: SpaceHandle, resource: LocalR
   return events;
 };
 
-import { resourceAnchorSchema } from "pstdio-api-contracts";
+import { resourceAnchorSchema } from "pst-api-contracts";

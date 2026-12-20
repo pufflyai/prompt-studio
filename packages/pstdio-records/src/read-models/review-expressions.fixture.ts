@@ -1,4 +1,4 @@
-import type { StorageExpression as Expression } from "pstdio-sync-contracts";
+import type { StorageExpression as Expression } from "pst-sync-contracts";
 
 export const literal = (literal: string | number | boolean | null): Expression => ({ literal });
 export const get = (get: Expression, key: string | Expression): Expression => ({ get, key });

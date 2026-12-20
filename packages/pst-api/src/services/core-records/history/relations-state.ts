@@ -1,5 +1,5 @@
-import { resourceAnchorSchema } from "pstdio-api-contracts";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import { resourceAnchorSchema } from "pst-api-contracts";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { JsonObject, RecordState } from "pstdio-records";
 import { recordId } from "../../records/identity";
 import { coreReferenceTarget } from "../../records/references";

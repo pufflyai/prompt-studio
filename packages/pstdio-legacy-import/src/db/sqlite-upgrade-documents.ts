@@ -1,7 +1,7 @@
 import type { Transaction } from "@electric-sql/pglite";
-import { isEmptyDocument } from "pstdio-sync";
-import { type OrderedRecord, openOrderedText, orderedBody, parseJsonPointer } from "pstdio-sync/records";
-import { readTextDocumentSeed } from "pstdio-sync/text";
+import { isEmptyDocument } from "pst-sync";
+import { type OrderedRecord, openOrderedText, orderedBody, parseJsonPointer } from "pst-sync/records";
+import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
 import { loadFileDocument, readFileDocumentState } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";

@@ -1,4 +1,4 @@
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import { openPublishedAssets, openPublishedCatalog, type PublishedCatalogDeps } from "./catalog";
 import { readPublishedPackage } from "./catalog-access";
 import { packageFilesMatch, packExtension } from "./package";

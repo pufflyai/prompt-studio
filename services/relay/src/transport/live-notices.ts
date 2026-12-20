@@ -3,7 +3,7 @@ import {
   type LiveProtocolVersion,
   type LiveServerMessage,
   type StoredUpdate,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import type { DocumentChange } from "../storage/documents";
 import { liveKey } from "./live-calls";

@@ -1,7 +1,7 @@
 import { basename, dirname, resolve } from "node:path";
-import { type ExtensionApiMode, isReviewedInstallName, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision, readPackageManifestMetadata } from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { type ExtensionApiMode, isReviewedInstallName, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision, readPackageManifestMetadata } from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-preparation";
 import {
   assertExtensionUpgradeWorkingTree,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { LegacyExtensionStorageApi } from "pstdio-api-contracts/extension-host";
-import type { ExtensionAccountApi } from "pstdio-api-contracts/extension-kernel";
+import type { LegacyExtensionStorageApi } from "pst-api-contracts/extension-host";
+import type { ExtensionAccountApi } from "pst-api-contracts/extension-kernel";
 import { makeRunner } from "../runner/runner.test-fixture";
 import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";

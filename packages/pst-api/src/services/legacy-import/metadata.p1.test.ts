@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, createExtensionStorageDBService, createProjectInfoDBService } from "pstdio-db";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createDb, createExtensionStorageDBService, createProjectInfoDBService } from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 import { stageSqliteRecords } from "./preferences";
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chatRendererStreamFrames } from "pstdio-api-contracts";
+import { chatRendererStreamFrames } from "pst-api-contracts";
 import { createChatSession } from "./chat-session";
 
 const message = (text: string) => ({ id: text, role: "assistant" as const, parts: [{ type: "text" as const, text }] });

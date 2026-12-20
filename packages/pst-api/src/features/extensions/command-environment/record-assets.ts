@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
-import { UnreadableSyncData } from "pstdio-sync/encryption";
+import type { AssetOwner, AssetReference } from "pst-api-contracts";
+import { UnreadableSyncData } from "pst-sync/encryption";
 import { AssetTransferError, type createAssetTransferService } from "../../../services/asset-transfer-service";
 
 export const createRecordAssets = (

@@ -3,9 +3,9 @@ import { type NavigationTarget, sessionBrowserId } from "@pstdio/sdk/extensions"
 import {
   type LegacyExtensionContextBase as ExtensionContextBase,
   legacyExtensionApi,
-} from "pstdio-api-contracts/extension-host";
-import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pstdio-extensions";
-import { createWorkbenchExtensionMetadata } from "pstdio-extensions/workbench";
+} from "pst-api-contracts/extension-host";
+import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pst-extensions";
+import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
 import { createMemoryStorage, makeLegacyCommandContext as makeCommandContext } from "pstdio-legacy-import/testing";
 import { buildDashboardWorkbenchWhenExpression } from "@/shared/extensions/workbench-extension-contributions";
 import { registerWorkbenchExtensionContributions } from "@/workbench/public/extensions";

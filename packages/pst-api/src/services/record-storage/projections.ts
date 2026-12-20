@@ -1,4 +1,4 @@
-import type { createSqliteCoreServices } from "pstdio-db/sqlite";
+import type { createSqliteCoreServices } from "pst-db/sqlite";
 import type { createProjectWork } from "../project-work";
 import {
   encodeProjectionCheckpoint,

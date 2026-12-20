@@ -1,5 +1,5 @@
-import type { DeviceCommand } from "pstdio-api-contracts";
-import { identitySchema, type Json } from "pstdio-sync-contracts";
+import type { DeviceCommand } from "pst-api-contracts";
+import { identitySchema, type Json } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
 import { AccountRequestError } from "./account-errors";

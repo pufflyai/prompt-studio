@@ -1,4 +1,4 @@
-export { createMemoryActivity, createMemoryRepoFiles } from "pstdio-api-contracts/testing";
+export { createMemoryActivity, createMemoryRepoFiles } from "pst-api-contracts/testing";
 export { readCollectionPage } from "./data/collection-page";
 export { createCollectionRecordsIfAbsent } from "./data/collection-records";
 export {

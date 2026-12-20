@@ -1,4 +1,4 @@
-import { HarnessDisposedError, type HarnessHandle } from "pstdio-api-runtime-host";
+import { HarnessDisposedError, type HarnessHandle } from "pst-api-runtime-host";
 import type { HarnessRegistryService, HarnessScopeOptions } from "./harness-registry-service";
 
 // Retry only reads rejected by host retirement. Native mutations are never replayed.

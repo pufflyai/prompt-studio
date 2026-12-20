@@ -1,4 +1,4 @@
-import type { SubmissionCheck } from "pstdio-db/sqlite";
+import type { SubmissionCheck } from "pst-db/sqlite";
 import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
 import { createHistoryRelations } from "../core-records/history/relations";

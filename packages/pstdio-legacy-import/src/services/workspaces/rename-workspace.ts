@@ -4,7 +4,7 @@ import {
   WorkspaceNameValidationError,
   WorkspaceNotRenameableError,
   workspaceNameMaxLength,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { workspaces } from "../../db/schemas.pg";
 import { workspaceColumns } from "../legacy-resource-links";
@@ -14,7 +14,7 @@ export {
   WorkspaceNameValidationError,
   WorkspaceNotRenameableError,
   workspaceNameMaxLength,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export const normalizeWorkspaceName = (name: string) => {
   const trimmed = name.trim();

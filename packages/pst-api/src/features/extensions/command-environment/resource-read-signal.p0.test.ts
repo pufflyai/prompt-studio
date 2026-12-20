@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createInvocationScope } from "pstdio-extensions";
+import { createInvocationScope } from "pst-extensions";
 import { resourceReadSignal } from "./resource-read-signal";
 
 test("scope close gates presentation reads before awaiting later resource cleanup", async () => {

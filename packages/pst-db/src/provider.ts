@@ -10,7 +10,7 @@ export const requireSupportedAppDatabaseProvider = (environment: Record<string, 
   const provider = selectDatabaseProvider(environment);
   if (provider === "sqlite")
     throw new Error(
-      "sqlite_api_integration_pending: the experimental SQLite core is available through pstdio-db/sqlite; the full app requires the Phase 4 records integration.",
+      "sqlite_api_integration_pending: the experimental SQLite core is available through pst-db/sqlite; the full app requires the Phase 4 records integration.",
     );
   return provider;
 };

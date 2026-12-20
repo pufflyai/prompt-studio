@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { createDocumentRelay, cutoverProject, ProjectUpgradedError } from "pstdio-sync/relay";
-import { syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
+import { createDocumentRelay, cutoverProject, ProjectUpgradedError } from "pst-sync/relay";
+import { syncPath, syncProtocolHeader } from "pst-sync-contracts";
 import { createRelayAssets } from "../assets/assets";
 import { defaultRelayLimits } from "../limits";
 import { migrateRelayStorage } from "../storage/database";

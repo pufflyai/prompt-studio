@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { DEFAULT_DATA_TABLE_SETTINGS, savedViewsKind, views } from "@pstdio/sdk/extensions";
-import { EMPTY_VIEW_FILTER } from "pstdio-api-contracts";
+import { EMPTY_VIEW_FILTER } from "pst-api-contracts";
 import { EventBus } from "../features/sync/event-bus";
 import { SYNCED_TABLES } from "../features/sync/synced-tables";
 import { createRecordsBoardSync } from "../features/views/records-board-sync";

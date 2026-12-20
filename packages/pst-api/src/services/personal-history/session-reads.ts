@@ -1,4 +1,4 @@
-import type { SessionQueuedMessagesResponse } from "pstdio-api-contracts";
+import type { SessionQueuedMessagesResponse } from "pst-api-contracts";
 import type { z } from "zod";
 import type { personalSessionSchema } from "./record-schemas";
 

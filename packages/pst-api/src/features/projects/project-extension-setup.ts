@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import type { ExtensionSetupWarning } from "pstdio-api-contracts";
-import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
-import { resolvePstdioHome } from "pstdio-paths";
+import type { ExtensionSetupWarning } from "pst-api-contracts";
+import { matchesExtensionInstallName } from "pst-api-contracts/extension-host";
+import { resolvePstHome } from "pst-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { adoptWorkspacesTool } from "../extensions/adopt-workspaces-tool";
@@ -87,7 +87,7 @@ const canAdoptDefault = async (
   registry?: string,
 ) => {
   // Restored repo folders have a separate, restricted discovery pass.
-  if (restored && dirname(resolve(source.source_path)) !== join(resolvePstdioHome(), "extensions")) return false;
+  if (restored && dirname(resolve(source.source_path)) !== join(resolvePstHome(), "extensions")) return false;
   const candidate = { extensionId: source.extension_id, installName: source.install_name };
   const selected = names.find(({ name }) => matchesExtensionInstallName(candidate, name));
   if (!selected) return false;

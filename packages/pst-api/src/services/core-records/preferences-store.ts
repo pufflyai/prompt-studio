@@ -1,5 +1,5 @@
-import type { CorePreferenceKey, CorePreferenceRow, CorePreferenceSync, HistorySourceOwner } from "pstdio-db/sqlite";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { CorePreferenceKey, CorePreferenceRow, CorePreferenceSync, HistorySourceOwner } from "pst-db/sqlite";
+import { jsonSchema } from "pst-sync-contracts";
 import { recordId } from "../records/identity";
 import type { SpaceHandle } from "../records/service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "../records/types";

@@ -1,4 +1,4 @@
-import { type SyncRoute, syncBlobReferencesFeature, syncRoute } from "pstdio-sync-contracts";
+import { type SyncRoute, syncBlobReferencesFeature, syncRoute } from "pst-sync-contracts";
 import { numberRelayFixture } from "./resource-number-sync.fixture";
 
 export const sessionsSyncFixture = () => {

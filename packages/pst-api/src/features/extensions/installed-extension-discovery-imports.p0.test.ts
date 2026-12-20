@@ -2,13 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   prepareExtensionRevision,
   readExtensionLoadCount,
   stopExtensionPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { loadAcceptedExtensionSource } from "./accepted-extension-source";
 import { writeExtension } from "./default-extensions-test-fixtures";
 import { loadExtensionSource } from "./extension-runtime";

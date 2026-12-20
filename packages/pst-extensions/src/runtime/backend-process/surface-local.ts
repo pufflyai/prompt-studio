@@ -1,4 +1,4 @@
-import { createStorageId, createStorageMigration, createStoragePositions } from "pstdio-api-contracts";
+import { createStorageId, createStorageMigration, createStoragePositions } from "pst-api-contracts";
 import { between } from "pstdio-records/positions";
 import { createCommandRejection } from "../runner/command-rejection";
 import type { BackendSurface } from "./surface";

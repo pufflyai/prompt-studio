@@ -1,6 +1,6 @@
 import type { Transaction } from "@electric-sql/pglite";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
-import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pstdio-sync/records";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
+import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pst-sync/records";
 import { loadFileDocument } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import type { documents } from "./schemas/documents";

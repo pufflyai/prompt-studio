@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ProcessEnvironmentUnavailableError } from "pstdio-extensions";
+import { ProcessEnvironmentUnavailableError } from "pst-extensions";
 import type { ProcessEnvironmentGrant } from "./grant-file";
 
 export interface CredentialStore {

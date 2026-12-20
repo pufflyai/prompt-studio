@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
-import type { WorkspaceFileEntry } from "pstdio-api-contracts";
-import { requireGitExecutable } from "pstdio-wt";
+import type { WorkspaceFileEntry } from "pst-api-contracts";
+import { requireGitExecutable } from "pst-wt";
 import { hasGitDiscoveryContext } from "./workspace-git-discovery";
 
 const checkIgnored = (root: string, paths: string[], signal?: AbortSignal) => {

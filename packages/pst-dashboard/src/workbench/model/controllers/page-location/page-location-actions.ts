@@ -1,5 +1,5 @@
 import type { NavigationTargetPage, PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
-import { isWorkbenchProjectUrl, normalizePageParams } from "pstdio-api-contracts";
+import { isWorkbenchProjectUrl, normalizePageParams } from "pst-api-contracts";
 import type { WorkbenchStore } from "../../shared/store/workbench-store";
 import type { createWorkbenchEvent } from "../../shared/workbench-event";
 import { eligibleDefaultPage } from "./default-page";

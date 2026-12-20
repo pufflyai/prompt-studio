@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createRelayAccess, fetchSyncSpaces } from "pstdio-sync/relay";
-import { managedExtensionHostHeader, managedExtensionHostVersion } from "pstdio-sync-contracts";
+import { createRelayAccess, fetchSyncSpaces } from "pst-sync/relay";
+import { managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
 import { managerRequest } from "../account/manager-client";
 import { createNativeRelayAccess, fetchNativeSyncSpaces } from "./native-relay-access";
 

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import type { OrderedRecord } from "pst-sync/records";
 import { jsonBatches } from "./json-batches";
 import type { OrderedJournal } from "./ordered-journal";
 import { orderedNumber } from "./ordered-number-values";

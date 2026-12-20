@@ -38,4 +38,4 @@ export const createApp = async (input: CreateAppInput, dependencies?: AppDepende
     throw error;
   }
 };
-export { bundledSchemaVersion } from "pstdio-db";
+export { bundledSchemaVersion } from "pst-db";

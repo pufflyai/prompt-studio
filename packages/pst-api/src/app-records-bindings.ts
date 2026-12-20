@@ -1,4 +1,4 @@
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { RouteDeps } from "./features/deps";
 import type { PublishedExtensionInput } from "./services/core-records/published-extension-types";
 import { coreItemReference } from "./services/records/references";

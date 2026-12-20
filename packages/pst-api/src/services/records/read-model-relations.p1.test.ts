@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { readModelHostFixture } from "./read-models.fixture";
 
 const component = (value: string) =>

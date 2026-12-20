@@ -1,5 +1,5 @@
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
-import { canonicalJson } from "pstdio-sync-contracts";
+import type { HistorySourceOwner } from "pst-db/sqlite";
+import { canonicalJson } from "pst-sync-contracts";
 import { ownerKey } from "../../records/identity";
 import type { RecordsOwner } from "../../records/types";
 import { historyIdentity, historyItemId, historyOwnerKey } from "./identity";

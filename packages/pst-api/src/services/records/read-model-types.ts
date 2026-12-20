@@ -1,4 +1,4 @@
-import type { JsonObject, RecordReadModelBundle, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, RecordReadModelBundle, RecordReadModels } from "pst-api-contracts/extension-kernel";
 import type { ExtensionSettingsContext } from "../../features/extensions/extension-settings-service";
 import type { RecordModelInputPort } from "./read-model-inputs";
 import type { SpaceHandle } from "./service";

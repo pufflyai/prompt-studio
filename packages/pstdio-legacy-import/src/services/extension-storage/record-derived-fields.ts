@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { indexedRecordValue, typedFieldValue } from "pstdio-sync/records";
-import { canonicalJson, type Json, type StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { indexedRecordValue, typedFieldValue } from "pst-sync/records";
+import { canonicalJson, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { records as current } from "../../db/schemas.pg";
 import { recordIndexRows as indexes } from "./record-index-rows";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { WorkspaceNameConflictError, WorkspaceNotRenameableError } from "pstdio-api-contracts";
+import { WorkspaceNameConflictError, WorkspaceNotRenameableError } from "pst-api-contracts";
 import { openSqliteDatabase } from "../db/connection.sqlite";
 import { workspaces } from "../db/schemas.sqlite";
 import { createSqliteCoreServices } from "../sqlite-services/core-services";

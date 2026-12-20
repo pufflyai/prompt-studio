@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { createApp } from "pstdio-api/app";
-import { createNativeSourceKey } from "pstdio-api-contracts";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { createApp } from "pst-api/app";
+import { createNativeSourceKey } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import * as Y from "yjs";
 
 type DelayedSubscription = { id: string; release: Promise<void> };

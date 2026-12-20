@@ -1,7 +1,7 @@
 import { link, mkdir, open, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedIndexReference, readOrderedIndexReference } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { DbClient } from "../../db/connection.pglite";
 import { flushDirectory } from "../../db/pglite-home-recovery";
 import { renameWithWindowsSharing } from "../../db/rename-with-windows-sharing";

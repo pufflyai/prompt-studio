@@ -1,8 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import {
-  extensionProcessEnvironmentPermissionSchema,
-  grantExtensionProcessEnvironmentSchema,
-} from "pstdio-api-contracts";
+import { extensionProcessEnvironmentPermissionSchema, grantExtensionProcessEnvironmentSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import type { CredentialEdit } from "../process-environment/credential-scope";

@@ -1,4 +1,4 @@
-import type { JsonValue } from "pstdio-api-contracts/extension-kernel";
+import type { JsonValue } from "pst-api-contracts/extension-kernel";
 export type CorePreferenceSync = "device" | "team" | "personal";
 export interface CorePreferenceKey {
   scope: string;

@@ -1,4 +1,4 @@
-import { type AccountSignInError, accountSignInProviderSchema } from "pstdio-sync-contracts";
+import { type AccountSignInError, accountSignInProviderSchema } from "pst-sync-contracts";
 import type { createManagerAuthentication } from "./manager-authentication";
 
 // Only the native process listening on IPv4 loopback receives the short-lived, single-use code.

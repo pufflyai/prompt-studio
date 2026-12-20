@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { WebviewResourceActionChoice } from "pstdio-api-contracts/extension-kernel";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewResourceActionChoice } from "pst-api-contracts/extension-kernel";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import {
   createResourceViewerFixture,
   viewerResource,

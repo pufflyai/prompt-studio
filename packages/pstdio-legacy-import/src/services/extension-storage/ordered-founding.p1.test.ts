@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createRecordStreamSync } from "pstdio-sync/relay";
-import type { StateEnvelope } from "pstdio-sync-contracts";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createRecordStreamSync } from "pst-sync/relay";
+import type { StateEnvelope } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { projects, storage_ordered_operations } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";

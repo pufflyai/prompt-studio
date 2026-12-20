@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { defaultRelayLimits } from "pst-relay";
+import { createLiveConnection } from "pst-sync/relay";
 import { LocalOrderer } from "pstdio-records";
-import { defaultRelayLimits } from "pstdio-relay";
-import { createLiveConnection } from "pstdio-sync/relay";
 import { openCluster, recordsFixture } from "./relay.fixture";
 
 const fixture = recordsFixture();

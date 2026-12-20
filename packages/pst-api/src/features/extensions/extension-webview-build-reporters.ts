@@ -1,4 +1,4 @@
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import type { ExpectedWebviewBuildSource } from "../../services/extension-reload";
 import type { LoadedExtension } from "./extension-runtime";
 import type { ManagedWebviewBuildResult } from "./extension-webview-build-attempt";

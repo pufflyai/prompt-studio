@@ -1,5 +1,5 @@
-import type { CreateSessionInput, WorkbenchOrigin } from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
+import type { CreateSessionInput, WorkbenchOrigin } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import { emitActivityEvent } from "../activity/activity-events";
 import { ProjectFolderMissingError } from "../projects/project-folder-missing";
 import type { SessionsRouteDeps } from "./deps";

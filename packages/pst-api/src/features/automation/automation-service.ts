@@ -1,6 +1,6 @@
-import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pstdio-api-contracts";
-import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pst-api-contracts";
+import { isExperimentalSqliteEnabled } from "pst-db/provider";
+import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../../services/project-work";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";

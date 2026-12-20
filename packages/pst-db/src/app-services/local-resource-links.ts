@@ -1,4 +1,4 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 
 export type LocalResourceKind = "session" | "workspace";
 export type LocalResource = ResourceRef & { projectId: string; extensionId: string };

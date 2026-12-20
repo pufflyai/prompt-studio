@@ -1,7 +1,7 @@
 import type { CommandExecuteRequest, CommandExecutionResult } from "@pstdio/sdk/api";
 import type { NativeDocumentsClient, TextEditingTransportClient } from "@pstdio/sdk/client";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type {
   Disposable,
   FileRendererContent,

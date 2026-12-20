@@ -8,7 +8,7 @@ import {
   createSqliteWorkspacesAppService,
   type HistorySourceOwner,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { resolveHostResource } from "../../../features/extensions/command-environment/resource-resolution";
 import { createAppRecordsServices } from "../../records/service";
 

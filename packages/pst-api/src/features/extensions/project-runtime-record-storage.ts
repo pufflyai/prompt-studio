@@ -1,7 +1,7 @@
-import { extensionSettingDefinitionRecordSchema } from "pstdio-api-contracts";
-import type { RecordKindDeclarations, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import { type ExtensionRuntime, toSettingDefinitionRecord } from "pstdio-extensions";
-import { jsonSchema } from "pstdio-sync-contracts";
+import { extensionSettingDefinitionRecordSchema } from "pst-api-contracts";
+import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { type ExtensionRuntime, toSettingDefinitionRecord } from "pst-extensions";
+import { jsonSchema } from "pst-sync-contracts";
 import { requestHash } from "../../services/records/identity";
 import type { ExtensionSettingsContext } from "./extension-settings-service";
 import { type EnabledExtensionSource, resolveEnabledSourceForRecord } from "./project-extension-runtime-snapshot";

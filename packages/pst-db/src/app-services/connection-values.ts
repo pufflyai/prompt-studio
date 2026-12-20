@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import type { ExtensionConnectionCheck } from "../db/sqlite-schema/credentials";
 import { type CredentialKey, globalCredentialKey } from "./credentials";
 

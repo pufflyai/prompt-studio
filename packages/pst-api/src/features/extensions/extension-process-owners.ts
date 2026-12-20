@@ -1,4 +1,4 @@
-import { createProcessOwner, type ProcessOwner } from "pstdio-extensions";
+import { createProcessOwner, type ProcessOwner } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import {
   type ProcessEnvironmentSource,

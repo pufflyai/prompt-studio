@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { commandSourceSchema, type Notification, navigationTargetSchema } from "pstdio-api-contracts";
+import { commandSourceSchema, type Notification, navigationTargetSchema } from "pst-api-contracts";
 
 export const notificationKindSchema = z.enum([
   "needs_review",

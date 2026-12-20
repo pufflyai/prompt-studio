@@ -25,7 +25,7 @@ export const startRemoteSessionBrowserFixture = () => {
   const child = spawn("bun", ["--conditions=source", script, provider], {
     stdio: ["pipe", "pipe", "pipe"],
     env: {
-      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("PSTDIO_"))),
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PST(?:DIO)?_/i.test(key))),
       E2E_EXTENSION_SOURCES: JSON.stringify(sources),
     },
   });

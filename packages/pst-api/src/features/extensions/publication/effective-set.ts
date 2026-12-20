@@ -1,4 +1,4 @@
-import type { Asset, TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { Asset, TeamExtensionPolicy } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../deps";
 import { openPublishedAssets, openPublishedCatalog, type PublishedCatalogDeps, publicationSchema } from "./catalog";
 import { readPublishedChoice } from "./catalog-access";

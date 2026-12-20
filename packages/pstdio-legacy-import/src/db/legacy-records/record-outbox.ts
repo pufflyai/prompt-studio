@@ -1,7 +1,7 @@
 import { and, asc, eq, lte } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { decodeRecordFrame, encodeRecordFrame, type RecordBytes } from "pstdio-sync/relay";
-import type { Asset, StorageRecord } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { decodeRecordFrame, encodeRecordFrame, type RecordBytes } from "pst-sync/relay";
+import type { Asset, StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../connection.pglite";
 import { storage_record_outbox, storage_record_sync } from "../legacy-records-schema";

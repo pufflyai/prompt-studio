@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   jsonPointer,
   type OrderedAdmission,
@@ -6,10 +6,10 @@ import {
   type OrderedRecord,
   prepareOrderedLocalAdoption,
   projectBoundedOrderedOperation,
-} from "pstdio-sync/records";
-import type { createOrderedReceiptIndex, OrderedIndexReference } from "pstdio-sync/relay";
-import { decodeOrderedEntry, type OrderedStreamEntry, type RecordStreamCursor } from "pstdio-sync/relay";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
+import { decodeOrderedEntry, type OrderedStreamEntry, type RecordStreamCursor } from "pst-sync/relay";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { storage_ordered_records as canonical, records as current, owners as projections } from "../../db/schemas.pg";
 import { dirtyOrderedReceipts } from "./ordered-checkpoint";
 import { checkpointCanonicalRecords } from "./ordered-checkpoint-records";

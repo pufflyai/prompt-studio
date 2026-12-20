@@ -1,4 +1,4 @@
-import { resolveSelectedValues } from "pstdio-sync-contracts";
+import { resolveSelectedValues } from "pst-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import type { ModelField } from "./types";

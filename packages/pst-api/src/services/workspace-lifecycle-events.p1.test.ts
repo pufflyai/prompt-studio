@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb, createProjectsDBService, createSessionsDBService, createWorkspacesDBService } from "pstdio-db";
+import { createDb, createProjectsDBService, createSessionsDBService, createWorkspacesDBService } from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { createWorkspaceService } from "./workspace-service";
 

@@ -1,4 +1,4 @@
-import type { RecordCommit, Records, ViewRef } from "pstdio-api-contracts/extension-kernel";
+import type { RecordCommit, Records, ViewRef } from "pst-api-contracts/extension-kernel";
 import { SavedViewError, type SavedViewsOptions, savedView, savedViewSettingsId } from "./saved-view-records";
 
 export const createRemoveOrphanedView =

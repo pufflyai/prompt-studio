@@ -89,7 +89,7 @@ const stopChildren = async (children: ChildProcess[]) => {
   await Promise.all(exits);
 };
 
-describe("pstdio serve", () => {
+describe("pst serve", () => {
   let child: ChildProcess | null = null;
 
   afterEach(async () => {

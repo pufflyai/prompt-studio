@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pstdio-api-contracts";
+import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pst-api-contracts";
 import { CreationIdConflict } from "../../../services/creation-id";
 import type { AppRouteHandler } from "../../../types";
 import {

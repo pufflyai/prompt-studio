@@ -1,5 +1,5 @@
 import type { DeleteCloudProjectInput, ProjectCopyDevice, RemoveLocalProjectInput } from "@pstdio/sdk/client";
-import { readNativeCloudProjectCatalog } from "pstdio-api-contracts";
+import { readNativeCloudProjectCatalog } from "pst-api-contracts";
 import { apiClient } from "@/features/api-client";
 
 export const readCloudCopyDevice = async () => (await apiClient().account.status()).login;

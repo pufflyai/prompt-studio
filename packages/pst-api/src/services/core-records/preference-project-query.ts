@@ -1,4 +1,4 @@
-import type { CorePreferenceRow, CorePreferenceSync } from "pstdio-db/sqlite";
+import type { CorePreferenceRow, CorePreferenceSync } from "pst-db/sqlite";
 import type { Cursor } from "pstdio-records";
 import { requestHash } from "../records/identity";
 import type { SpaceHandle } from "../records/service";

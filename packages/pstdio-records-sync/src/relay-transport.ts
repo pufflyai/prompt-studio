@@ -1,13 +1,13 @@
-import type { Orderer, Replica, Save } from "pstdio-records";
-import { type SyncSpace, sealBlob, sealUpdate } from "pstdio-sync/encryption";
+import { type SyncSpace, sealBlob, sealUpdate } from "pst-sync/encryption";
 import {
   createDocumentRelay,
   createDocumentRelayConnection,
   DocumentBlobsMissing,
   type DocumentRelay,
   type LiveConnection,
-} from "pstdio-sync/relay";
-import { inlineUpdateMaxBytes, type StateInfo, type StoredUpdate } from "pstdio-sync-contracts";
+} from "pst-sync/relay";
+import { inlineUpdateMaxBytes, type StateInfo, type StoredUpdate } from "pst-sync-contracts";
+import type { Orderer, Replica, Save } from "pstdio-records";
 import { flatBlobIds } from "./asset-pages";
 import type { RecordsAssetTransport } from "./asset-types";
 import { batchAssetUses, validateAssetDescriptors } from "./asset-wire";

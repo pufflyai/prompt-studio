@@ -3,7 +3,7 @@ import {
   combineQueuedFollowUpsInputSchema,
   type UpdateQueuedFollowUpInput,
   updateQueuedFollowUpInputSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { queuedRequest, validateQueuedRequestEdit } from "./queued-request";
 import { resolveSessionAttachments, withResolvedSubmittingSessionAttachments } from "./session-attachments";

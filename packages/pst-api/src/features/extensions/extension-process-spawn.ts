@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import type { ProcessHandle, ProcessRunInput, ProcessSpawnInput } from "pstdio-api-contracts/extension-kernel";
-import { createProcessHandleProxy, type ProcessOwner, processError } from "pstdio-extensions";
+import type { ProcessHandle, ProcessRunInput, ProcessSpawnInput } from "pst-api-contracts/extension-kernel";
+import { createProcessHandleProxy, type ProcessOwner, processError } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { watchLease } from "./extension-process-lifetime";
 import type { ProcessTarget } from "./extension-targets";

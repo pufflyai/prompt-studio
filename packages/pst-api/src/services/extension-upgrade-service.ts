@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 import type { ExtensionRelease } from "../app-config";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";

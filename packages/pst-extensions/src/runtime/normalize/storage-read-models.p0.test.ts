@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { normalizeStorageDeclaration } from "./storage";
 
 const bundle = () =>

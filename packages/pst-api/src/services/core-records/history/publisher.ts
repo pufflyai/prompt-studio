@@ -1,5 +1,5 @@
-import type { HistoryCapture, HistoryChange, HistorySourceOwner } from "pstdio-db/sqlite";
-import { jsonSchema } from "pstdio-sync-contracts";
+import type { HistoryCapture, HistoryChange, HistorySourceOwner } from "pst-db/sqlite";
+import { jsonSchema } from "pst-sync-contracts";
 import type { RecordsService } from "../../records/types";
 import { prepareHistoryEdits } from "./capture-edits";
 import { historyIdentity, historyOwnerKey } from "./identity";

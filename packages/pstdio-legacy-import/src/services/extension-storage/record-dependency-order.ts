@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageRecordIndex, StorageRecordQuery } from "pstdio-sync-contracts";
+import type { StorageRecordIndex, StorageRecordQuery } from "pst-sync-contracts";
 import { expressionArray } from "./query-expression-values";
 import { projectionKey } from "./record-projection-codec";
 import { pageOrderSql } from "./record-query-page";

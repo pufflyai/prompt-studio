@@ -1,4 +1,6 @@
-import { assetReferenceSchema } from "pstdio-api-contracts";
+import { assetReferenceSchema } from "pst-api-contracts";
+import type { SyncSpace } from "pst-sync/encryption";
+import { createDocumentRelay } from "pst-sync/relay";
 import {
   type AssetUse,
   assetUseKey,
@@ -7,8 +9,6 @@ import {
   type ScopedAssetDescriptor,
   validateAssetDescriptors,
 } from "pstdio-records-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
 import { assertOwner } from "../records/identity";
 import { createAssetRelayTransfers } from "./asset-relay-transfer";
 import type { RawRecordAssetStore } from "./raw-assets";

@@ -1,4 +1,4 @@
-import type { StorageLogRead } from "pstdio-sync-contracts";
+import type { StorageLogRead } from "pst-sync-contracts";
 import { createBridgeDownload } from "../relay";
 import { decodeBytes } from "../shared";
 import { ensureLogHistory, publishLogCheckpoint } from "./log-checkpoint";

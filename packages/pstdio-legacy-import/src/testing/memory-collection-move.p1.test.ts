@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pstdio-api-contracts/extension-host";
+import type { LegacyExtensionStorageApi as ExtensionStorageApi } from "pst-api-contracts/extension-host";
 import { createMemoryStorage } from "./memory-storage";
 import { createMemoryStorageDevices } from "./memory-storage-devices";
 

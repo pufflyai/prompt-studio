@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import type { AppBindings } from "../../../types";
@@ -34,11 +34,11 @@ const writeExtensionFixture = (dir: string) => {
   writeFileSync(join(dir, "extension.ts"), `export default {};`);
 };
 
-const restoreExtensionEnv = (previous: { defaultExtensions: string | undefined; pstdioHome: string | undefined }) => {
-  if (previous.pstdioHome === undefined) {
+const restoreExtensionEnv = (previous: { defaultExtensions: string | undefined; pstHome: string | undefined }) => {
+  if (previous.pstHome === undefined) {
     delete process.env.PSTDIO_HOME;
   } else {
-    process.env.PSTDIO_HOME = previous.pstdioHome;
+    process.env.PSTDIO_HOME = previous.pstHome;
   }
   if (previous.defaultExtensions === undefined) {
     delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
@@ -122,7 +122,7 @@ describe("POST /v1/projects", () => {
     const missingExtension = join(isolatedRoot, "missing-extension");
     const previous = {
       defaultExtensions: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-      pstdioHome: process.env.PSTDIO_HOME,
+      pstHome: process.env.PSTDIO_HOME,
     };
     process.env.PSTDIO_HOME = join(isolatedRoot, "home");
     process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
@@ -183,7 +183,7 @@ describe("POST /v1/projects", () => {
     const homePath = join(isolatedRoot, "home");
     const previous = {
       defaultExtensions: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-      pstdioHome: process.env.PSTDIO_HOME,
+      pstHome: process.env.PSTDIO_HOME,
     };
     writeExtensionFixture(sourcePath);
 

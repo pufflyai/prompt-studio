@@ -7,7 +7,7 @@ import {
   createSqliteExtensionSettingsAppService,
   createSqliteWebviewPreferencesAppService,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 
 const fixture = () => {

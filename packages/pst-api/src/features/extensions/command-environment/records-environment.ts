@@ -1,10 +1,10 @@
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import type {
   CommandRunnerEnvironment,
   InvocationScope,
   RecordsCommandRunnerEnvironment,
   RecordsScopedHostApis,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createResourceActivityApi } from "../../activity/resource-activity-api";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createPublicationStorageAccess } from "../publication/storage-access";

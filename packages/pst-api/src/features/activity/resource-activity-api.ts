@@ -4,14 +4,14 @@ import {
   publishResourceActivitySchema,
   type ResourceActivityAttachment,
   type ResourceActivityImport,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import {
   type ActivityAuthor,
   type ResourceActivityApi,
   type ResourceRef,
   resourceKey,
-} from "pstdio-api-contracts/extension-kernel";
-import { initialRecordRevision } from "pstdio-sync/records";
+} from "pst-api-contracts/extension-kernel";
+import { initialRecordRevision } from "pst-sync/records";
 import { createRecordAssets } from "../extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { type ActivityOperation, resourceActivityAccess, runActivityOwnerCommand } from "./resource-activity-access";
@@ -254,6 +254,6 @@ export const createResourceActivityApi = (
     importEntry(
       resource: ResourceRef,
       input: ResourceActivityImport,
-    ): Promise<import("pstdio-api-contracts").ResourceActivityEntry>;
+    ): Promise<import("pst-api-contracts").ResourceActivityEntry>;
   };
 };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageComputedField, StorageExpression } from "pstdio-sync-contracts";
+import type { StorageComputedField, StorageExpression } from "pst-sync-contracts";
 import { validateRelatedQueryFields } from "./record-query-options";
 
 test("computed expression work is bounded across cases and related indexes", () => {

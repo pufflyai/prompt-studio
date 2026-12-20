@@ -1,5 +1,5 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { resourceLinkFallback, resourceLinkTarget } from "pstdio-api-contracts/extension-kernel";
+import { resourceLinkFallback, resourceLinkTarget } from "pst-api-contracts/extension-kernel";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";

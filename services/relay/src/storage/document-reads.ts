@@ -1,5 +1,5 @@
 import { and, asc, count, eq, gt } from "drizzle-orm";
-import type { ReadResult, StateInfo } from "pstdio-sync-contracts";
+import type { ReadResult, StateInfo } from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import { assertProjectActive, rejection } from "./accounts";
 import type { connectRelay, RelayTransaction } from "./database";

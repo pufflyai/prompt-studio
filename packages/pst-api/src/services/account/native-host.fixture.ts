@@ -1,11 +1,6 @@
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-  createDb,
-  createEnvironmentDBService,
-  createExtensionStorageDBService,
-  createProjectsDBService,
-} from "pstdio-db";
+import { createDb, createEnvironmentDBService, createExtensionStorageDBService, createProjectsDBService } from "pst-db";
 import { createAccountRoutes } from "../../features/account/routes";
 import type { RelayWorkbench } from "../relay/runtime";
 import { createNativeAccount, nativeAccountFile } from "./native-account";

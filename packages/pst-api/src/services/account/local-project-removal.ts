@@ -5,7 +5,7 @@ import type {
   ProjectSyncStatus,
   RemoveLocalProjectInput,
   RemoveLocalProjectResult,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { type LocalCleanupSummary, localRemovalPreflight } from "./local-removal-preflight";
 import { AccountRequestError } from "./native-account";
 import { matchesDeviceAccount } from "./native-device-read";

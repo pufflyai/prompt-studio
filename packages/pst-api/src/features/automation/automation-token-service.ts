@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { IssueAutomationTokenInput } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { IssueAutomationTokenInput } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import {
   type AutomationPolicyDeps,

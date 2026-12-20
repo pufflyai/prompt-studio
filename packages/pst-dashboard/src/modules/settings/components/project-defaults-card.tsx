@@ -1,7 +1,7 @@
 import { Box, Stack } from "@chakra-ui/react";
 import { SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { filterHarnessParamValues, HarnessParamEditor, type HarnessParamValues } from "@pstdio/ui/param-editor";
-import { findAgentModel } from "pstdio-api-contracts/agent-model-params";
+import { findAgentModel } from "pst-api-contracts/agent-model-params";
 import { useTranslation } from "react-i18next";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
 import { useAgentModels } from "@/shared/agents/use-agent-models";

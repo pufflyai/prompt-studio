@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { RecordEdit, RecordTextOperation } from "pstdio-api-contracts/extension-kernel";
+import type { RecordEdit, RecordTextOperation } from "pst-api-contracts/extension-kernel";
 import type { Change, Json, JsonObject, RecordState } from "pstdio-records";
 import { applyVisible, joinPath, mergeText, splitPath, textEdit, valueAt, valueChange } from "pstdio-records";
 import { kindName, localId, recordId } from "./identity";

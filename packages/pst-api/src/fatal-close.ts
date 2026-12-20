@@ -1,4 +1,4 @@
-import { drainLogWrites } from "pstdio-logging";
+import { drainLogWrites } from "pst-logging";
 import { waitForAppDatabaseWorkersIdle } from "./database-worker-idle";
 import { apiLogger } from "./lib/logger";
 

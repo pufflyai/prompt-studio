@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
-import type { AssetReference, ExtensionAssetsApi } from "pstdio-api-contracts/extension-kernel";
-import { assetSchema } from "pstdio-sync-contracts";
+import type { AssetReference, ExtensionAssetsApi } from "pst-api-contracts/extension-kernel";
+import { assetSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { historyIdentity } from "./identity";
 

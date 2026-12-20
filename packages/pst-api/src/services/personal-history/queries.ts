@@ -1,6 +1,6 @@
-import type { WorkspaceQuery } from "pstdio-api-contracts";
-import { pageLimit, queryPage } from "pstdio-api-contracts";
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceQuery } from "pst-api-contracts";
+import { pageLimit, queryPage } from "pst-api-contracts";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { RouteDeps } from "../../features/deps";
 
 type SessionReads = Pick<RouteDeps, "sessionService" | "personalHistoryService">;

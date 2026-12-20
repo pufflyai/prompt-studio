@@ -2,15 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import {
   createExtensionInstancesDBService,
   createSqliteCoreServices,
   createSqliteExtensionSettingsAppService,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
-import { normalizeExtensionSources } from "pstdio-extensions";
+} from "pst-db/sqlite";
+import { normalizeExtensionSources } from "pst-extensions";
 import { ownRuntimeRecordStorage } from "../../features/extensions/project-runtime-record-storage";
 import { EventBus } from "../../features/sync/event-bus";
 import { expectRejection } from "../../test-utils/expect-rejection";

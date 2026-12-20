@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { EXTENSION_HOST_LOG_PREFIX } from "pstdio-extensions/bridge/diagnostics";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { EXTENSION_HOST_LOG_PREFIX } from "pst-extensions/bridge/diagnostics";
 
 export const writeSmokeExtension = (
   root: string,

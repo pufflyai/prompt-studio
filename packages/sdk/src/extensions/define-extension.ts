@@ -4,7 +4,7 @@ import type {
   ImplementedContract,
   ParamObjectSchema,
   ParamsOf,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 type SettingValue<TProperty> = TProperty extends { type: "boolean" }
   ? boolean

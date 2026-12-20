@@ -1,5 +1,5 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { JsonValue } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { JsonValue } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import type { CorePreferenceAdmission, CorePreferenceRow, CorePreferenceSync } from "./core-preferences";
 import { createSqliteExtensionOwners } from "./extension-owner";

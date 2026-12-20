@@ -1,4 +1,4 @@
-import type { RecordModelExpression, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordModelExpression, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 
 const field = (field: string): RecordModelExpression => ({ field });
 const operation = (

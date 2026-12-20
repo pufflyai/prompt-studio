@@ -1,4 +1,4 @@
-import type { RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModels } from "pst-api-contracts/extension-kernel";
 
 /** Preserve the caller's exact request before the fixture's first asynchronous admission. */
 export const ownMemoryReadModelApi = (target: RecordReadModels): RecordReadModels => ({

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join, relative } from "node:path";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstHome } from "pst-paths";
 import {
   inspectManagedWebviewBuildInputs,
   missingWebviewDependenciesError,
@@ -73,7 +73,7 @@ export const inspectSinglePreparedWebviewInputs = async (input: Input, signal?: 
     selected.dependencyNodeModules &&
     selected.dependencyNodeModules !== join(input.packagePath, "node_modules")
   ) {
-    const root = join(resolvePstdioHome(), "cache", "prepared-webviews", `inspection-${crypto.randomUUID()}`);
+    const root = join(resolvePstHome(), "cache", "prepared-webviews", `inspection-${crypto.randomUUID()}`);
     const stage = trackPreparationStage([root]);
     try {
       return (await inspectPreparedWebviewInputs([input], root, signal, [selected], false)).signatures[0]!;

@@ -3,12 +3,12 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb } from "pstdio-db";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createDb } from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import { createAssetBytesStorage } from "pst-storage";
+import { createSyncSpace } from "pst-sync/encryption";
+import { prepareOrderedOperation } from "pst-sync/records";
 import { openStore } from "pstdio-records";
-import { createAssetBytesStorage } from "pstdio-storage";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { prepareOrderedOperation } from "pstdio-sync/records";
 import { createAppRecordsServices } from "../records/service";
 import { stageSqliteRecords } from "./preferences";
 

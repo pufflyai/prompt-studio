@@ -1,4 +1,4 @@
-import type { createAutomationDBService } from "pstdio-db";
+import type { createAutomationDBService } from "pst-db";
 
 type DurableAutomationStorage = ReturnType<typeof createAutomationDBService>;
 type RunMethod =

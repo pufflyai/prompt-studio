@@ -5,7 +5,7 @@ import type {
   CommandSource,
   JsonObject,
 } from "@pstdio/sdk/extensions";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { approvedLaneParams, boardLaneResult, validateExtensionInvocation } from "./board-lane-invocation";

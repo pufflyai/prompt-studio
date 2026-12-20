@@ -1,4 +1,4 @@
-import { pageResourceStorageKey, validatePageParamDefinitions } from "pstdio-api-contracts";
+import { pageResourceStorageKey, validatePageParamDefinitions } from "pst-api-contracts";
 import { canonicalRegistryId } from "../../shared/contributions/identity-aliases";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { contextualResourceRef } from "../../shared/contributions/resource-identity";

@@ -1,4 +1,4 @@
-import type { HarnessAuthenticationPrompt, HarnessAuthenticationQuestion } from "pstdio-api-contracts";
+import type { HarnessAuthenticationPrompt, HarnessAuthenticationQuestion } from "pst-api-contracts";
 import { useEffect, useRef, useState } from "react";
 import { getApiClient } from "@/lib/api";
 import { HarnessBrowserProgress } from "./harness-browser-progress";

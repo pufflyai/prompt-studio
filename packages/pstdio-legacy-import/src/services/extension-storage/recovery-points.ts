@@ -1,8 +1,8 @@
 import { statfs } from "node:fs/promises";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { RecoveryPointError } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { AssetStore, StorageOwner } from "pstdio-sync";
+import { RecoveryPointError } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { AssetStore, StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
 import { assertStorageProjectAdmitted } from "../../db/storage-admission";
@@ -22,7 +22,7 @@ import { createOwnerRestore, type SavedOwner } from "./recovery-restore";
 import { dueRecoveryHours, planRecoverySlots, type RecoveryHours } from "./recovery-slots";
 import { ensureStorageOwner } from "./storage-owner-key";
 
-export { RecoveryPointError } from "pstdio-api-contracts";
+export { RecoveryPointError } from "pst-api-contracts";
 
 type Reader = Pick<DbClient, "select">;
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];

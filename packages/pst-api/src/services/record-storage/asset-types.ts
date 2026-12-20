@@ -1,4 +1,4 @@
-import type { AssetReference, AssetTransfer } from "pstdio-api-contracts/extension-kernel";
+import type { AssetReference, AssetTransfer } from "pst-api-contracts/extension-kernel";
 
 /** Host IPC can stream a Blob without copying its entire body into the runtime process. */
 export type AssetStagingSource = Pick<Blob, "size" | "type" | "stream"> & {

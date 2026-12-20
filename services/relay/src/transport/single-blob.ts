@@ -1,4 +1,4 @@
-import { fingerprintSchema } from "pstdio-sync-contracts";
+import { fingerprintSchema } from "pst-sync-contracts";
 import { rejection, type SyncCaller } from "../storage/accounts";
 import type { BlobAddress } from "../storage/blobs";
 import type { RelayOwners } from "./owners";

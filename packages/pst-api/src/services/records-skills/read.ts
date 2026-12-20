@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { Skill, SkillFile } from "pstdio-api-contracts";
-import type { AssetReference, ExtensionAssetsApi, Records, RecordView } from "pstdio-api-contracts/extension-kernel";
-import { canonicalJson } from "pstdio-sync-contracts";
+import type { Skill, SkillFile } from "pst-api-contracts";
+import type { AssetReference, ExtensionAssetsApi, Records, RecordView } from "pst-api-contracts/extension-kernel";
+import { canonicalJson } from "pst-sync-contracts";
 import { InvalidRecordSkill, parseRecordSkill, StaleRecordSkill } from "./values";
 
 export interface RecordSkillSource {

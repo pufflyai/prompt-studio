@@ -1,6 +1,6 @@
-import { resolveCollectionIndexes } from "pstdio-api-contracts";
-import type { createMemoryAssets } from "pstdio-api-contracts/testing";
-import { createMemoryDocumentStore, type DocumentStore } from "pstdio-sync";
+import { resolveCollectionIndexes } from "pst-api-contracts";
+import type { createMemoryAssets } from "pst-api-contracts/testing";
+import { createMemoryDocumentStore, type DocumentStore } from "pst-sync";
 import {
   commitCurrentBatch,
   createDocumentStorage,
@@ -9,8 +9,8 @@ import {
   type OrderedRecord,
   scopeRecordStorage,
   storageRecordId,
-} from "pstdio-sync/records";
-import type { StorageCurrentGroup, StorageRecordIndex, StorageTextDeclaration } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import type { StorageCurrentGroup, StorageRecordIndex, StorageTextDeclaration } from "pst-sync-contracts";
 import { readMemoryQueryIdentity } from "./memory-query-resources";
 import { createOrderedMemoryRecords, type OrderedMemoryState } from "./ordered-memory-records";
 
@@ -63,7 +63,7 @@ export const createMemoryRecordOwner = (
   const metadata = createDocumentStorage({ owner, store });
   const locked = {
     ...ordered,
-    conflicts: async () => [] as import("pstdio-sync-contracts").StorageConflict[],
+    conflicts: async () => [] as import("pst-sync-contracts").StorageConflict[],
     inspect: async () => {
       throw new Error("Records merge automatically; there are no conflicts to inspect");
     },

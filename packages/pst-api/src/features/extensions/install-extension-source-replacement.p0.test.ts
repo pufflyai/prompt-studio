@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { registrySourceRef } from "pstdio-extensions/distribution";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { registrySourceRef } from "pst-extensions/distribution";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { installExtensionSource, removePathBestEffort } from "./install-extension-source";
@@ -13,7 +13,7 @@ const ownedCopyInstallArgs = ["install", "--frozen-lockfile", "--ignore-scripts"
 const sourceCheckoutInstallArgs = ["install", "--frozen-lockfile", "--ignore-scripts"];
 
 let root: string;
-let pstdioHome: string;
+let pstHome: string;
 let source: string;
 let target: string;
 
@@ -43,9 +43,9 @@ const writeExistingInstall = () => {
 
 beforeEach(() => {
   root = join(tmpdir(), `pstdio-extension-replacement-test-${crypto.randomUUID()}`);
-  pstdioHome = join(root, "home");
+  pstHome = join(root, "home");
   source = join(root, "source-extension");
-  target = join(pstdioHome, "extensions", "source-extension");
+  target = join(pstHome, "extensions", "source-extension");
   writeExtension();
 });
 
@@ -73,7 +73,7 @@ describe("installExtensionSource replacement", () => {
           source,
           installName: "source-extension",
           existsOk: true,
-          env: { PSTDIO_HOME: pstdioHome },
+          env: { PSTDIO_HOME: pstHome },
           runCommand,
         }),
       ),
@@ -108,7 +108,7 @@ describe("installExtensionSource replacement", () => {
       source,
       force: true,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -131,7 +131,7 @@ describe("installExtensionSource replacement", () => {
       reuseInstalledDependencies: true,
       source,
       repoPath,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -154,7 +154,7 @@ describe("installExtensionSource replacement", () => {
     await installExtensionSource({
       source,
       force: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });
@@ -173,7 +173,7 @@ describe("installExtensionSource replacement", () => {
       source,
       force: true,
       reuseInstalledDependencies: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });
@@ -202,7 +202,7 @@ describe("installExtensionSource replacement", () => {
       upgradeFromVersion: previous.version,
       force: true,
       reuseInstalledDependencies: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       runCommand,
     });
 
@@ -226,7 +226,7 @@ describe("installExtensionSource replacement", () => {
       force: true,
       reuseInstalledDependencies: true,
       source,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });
@@ -242,7 +242,7 @@ describe("installExtensionSource replacement", () => {
       installExtensionSource({
         source,
         force: true,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
         homedir: () => "/unused",
         runCommand: mock(async () => ({ exitCode: 1, stderr: "registry unavailable", stdout: "" })),
       }),
@@ -250,7 +250,7 @@ describe("installExtensionSource replacement", () => {
 
     expect(readFileSync(join(target, "extension.ts"), "utf8")).toContain("old: true");
     expect(readFileSync(join(target, "old.txt"), "utf8")).toBe("old");
-    expect(readdirSync(pstdioHome).filter((name) => name.startsWith(".extension-install-"))).toEqual([]);
+    expect(readdirSync(pstHome).filter((name) => name.startsWith(".extension-install-"))).toEqual([]);
   });
 
   test("does not publish a new source when dependency installation fails", async () => {
@@ -259,7 +259,7 @@ describe("installExtensionSource replacement", () => {
     await expectRejection(
       installExtensionSource({
         source,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
         homedir: () => "/unused",
         runCommand,
       }),
@@ -267,7 +267,7 @@ describe("installExtensionSource replacement", () => {
 
     expect(existsSync(join(target, "extension.ts"))).toBe(false);
     expect(runCommand).toHaveBeenCalledWith("bun", ownedCopyInstallArgs, {
-      cwd: expect.stringContaining(join(pstdioHome, ".extension-install-")),
+      cwd: expect.stringContaining(join(pstHome, ".extension-install-")),
       env: {},
     });
   });
@@ -290,7 +290,7 @@ test("a reviewed PSX release cannot inherit locally modified dependencies", asyn
     },
     force: true,
     reuseInstalledDependencies: true,
-    env: { PSTDIO_HOME: pstdioHome },
+    env: { PSTDIO_HOME: pstHome },
     runCommand: async (_file, _args, { cwd }) => {
       mkdirSync(join(cwd, "node_modules", "example"), { recursive: true });
       writeFileSync(join(cwd, "node_modules", "example", "index.js"), "clean");

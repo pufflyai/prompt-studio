@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
+import { openBlob, type SyncSpace, sealBlob, UnreadableSyncData } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { Asset } from "pst-sync-contracts";
 import type { RecordsAssetReferences, ScopedAssetDescriptor } from "pstdio-records-sync";
 import { withObjectSlot } from "pstdio-records-sync";
-import { openBlob, type SyncSpace, sealBlob, UnreadableSyncData } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { Asset } from "pstdio-sync-contracts";
 import { MissingRecordAssetBytes } from "./asset-identity";
 import type { RawRecordAssetStore } from "./raw-assets";
 

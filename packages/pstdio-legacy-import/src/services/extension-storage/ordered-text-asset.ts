@@ -1,7 +1,7 @@
-import { type StorageObserver, type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
-import { nativeTextAssetKey } from "pstdio-sync/records";
-import { readTextDocumentSeed, saveTextDocument } from "pstdio-sync/text";
-import type { StorageGroup } from "pstdio-sync-contracts";
+import { type StorageObserver, type StorageOwner, StorageRevisionChangedError } from "pst-sync";
+import { nativeTextAssetKey } from "pst-sync/records";
+import { readTextDocumentSeed, saveTextDocument } from "pst-sync/text";
+import type { StorageGroup } from "pst-sync-contracts";
 import { runDocumentTransaction } from "./document-persistence";
 import { nativeDocumentId, refreshNativeRecordText } from "./native-record-projection";
 import type { OrderedTransaction } from "./ordered-sql";

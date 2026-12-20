@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { marketplaceExtensionMetadataSchema } from "pstdio-api-contracts";
-import { createRegistryClient } from "pstdio-extensions/distribution";
+import { marketplaceExtensionMetadataSchema } from "pst-api-contracts";
+import { createRegistryClient } from "pst-extensions/distribution";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { selectExtensionCatalogEntry } from "../extension-catalog";

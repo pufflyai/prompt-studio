@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { currentRuntimeOperationOrigin, withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { currentRuntimeOperationOrigin, withRuntimeOperationOrigin } from "pst-diagnostics";
 import { openPglite } from "./open-pglite";
 
 test("an extension's write burst leaves core queries and the event loop responsive", async () => {

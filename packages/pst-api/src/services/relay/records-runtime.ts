@@ -1,4 +1,4 @@
-import type { LiveConnection } from "pstdio-sync/relay";
+import type { LiveConnection } from "pst-sync/relay";
 import { AccountRequestError } from "../account/native-account";
 import type { ContinueProjectSync } from "../account/native-account-commands";
 import { createDeviceCommandCaller } from "./device-command-call";

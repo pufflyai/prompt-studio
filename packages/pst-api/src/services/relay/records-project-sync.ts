@@ -1,4 +1,4 @@
-import { createDocumentRelayConnection, type LiveConnection } from "pstdio-sync/relay";
+import { createDocumentRelayConnection, type LiveConnection } from "pst-sync/relay";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import { historyOwnerKey } from "../core-records/history/identity";
 import { createCoreProjectInfo } from "../core-records/project-info";

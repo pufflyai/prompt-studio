@@ -1,4 +1,4 @@
-import type { CorePreferenceKey, CorePreferenceRow } from "pstdio-db/sqlite";
+import type { CorePreferenceKey, CorePreferenceRow } from "pst-db/sqlite";
 import { z } from "zod";
 import { requestHash } from "../records/identity";
 

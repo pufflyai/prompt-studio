@@ -1,4 +1,4 @@
-import type { SyncSpace } from "pstdio-sync/encryption";
+import type { SyncSpace } from "pst-sync/encryption";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 /** The same captured ownership decision gates durable logs and every transient preview. */

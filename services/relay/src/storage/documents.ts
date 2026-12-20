@@ -1,10 +1,5 @@
 import { and, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import {
-  inlineUpdateMaxBytes,
-  type StateEnvelope,
-  type StoredUpdate,
-  type UpdateEnvelope,
-} from "pstdio-sync-contracts";
+import { inlineUpdateMaxBytes, type StateEnvelope, type StoredUpdate, type UpdateEnvelope } from "pst-sync-contracts";
 import { reservationKey, reservationLock } from "../assets/object-reservations";
 import type { RelayLimits } from "../limits";
 import {

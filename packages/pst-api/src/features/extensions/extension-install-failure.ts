@@ -1,7 +1,7 @@
 import { basename, dirname } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pstdio-extensions/distribution";
-import { GitUnavailableError } from "pstdio-wt";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pst-extensions/distribution";
+import { GitUnavailableError } from "pst-wt";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../services/extension-service";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import { AlwaysEnabledExtensionError } from "./always-on-extensions";

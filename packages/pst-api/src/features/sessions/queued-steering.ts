@@ -1,4 +1,4 @@
-import { type SteerQueuedFollowUpInput, steerQueuedFollowUpInputSchema } from "pstdio-api-contracts";
+import { type SteerQueuedFollowUpInput, steerQueuedFollowUpInputSchema } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { hasQueuedSteeringEvidence } from "./queued-steering-evidence";
 import { captureQueuedSteering } from "./queued-steering-target";

@@ -1,5 +1,5 @@
-import type { OrderedTextDependency } from "pstdio-sync/records";
-import { textDocumentKeys } from "pstdio-sync/text";
+import type { OrderedTextDependency } from "pst-sync/records";
+import { textDocumentKeys } from "pst-sync/text";
 import type { Doc } from "yjs";
 
 const frontier = textDocumentKeys.orderedFrontier;

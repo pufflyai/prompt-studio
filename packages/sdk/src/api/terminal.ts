@@ -9,4 +9,4 @@ export type {
   TerminalSessionResult,
   TerminalViewBinding,
   TerminalViewOpenRequest,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";

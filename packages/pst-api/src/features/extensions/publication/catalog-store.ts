@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { GroupCommit } from "pstdio-sync/records";
-import type { Asset, StorageRecord, TeamExtensionPolicy } from "pstdio-sync-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { GroupCommit } from "pst-sync/records";
+import type { Asset, StorageRecord, TeamExtensionPolicy } from "pst-sync-contracts";
 import { canonicalPublicationRecords } from "./identity-records";
 import {
   assertOrdinaryExtensionChoices,

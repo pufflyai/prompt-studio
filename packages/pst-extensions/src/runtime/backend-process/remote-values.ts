@@ -8,7 +8,7 @@
  * data, so a host object's methods and internals never become callable by accident.
  */
 
-import type { JsonPatch } from "pstdio-api-contracts";
+import type { JsonPatch } from "pst-api-contracts";
 import {
   BLOB_MARKER,
   type BlobRef,

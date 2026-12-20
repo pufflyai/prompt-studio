@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordModelWindow, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordModelWindow, RecordReadModels } from "pst-api-contracts/extension-kernel";
 import {
   createInvocationScope,
   type HostCommandRunnerEnvironment,
   type RecordsCommandRunnerEnvironment,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { createAppRecordsBindings } from "../../../app-records-bindings";
 import { hostTaskModel, readModelHostFixture } from "../../../services/records/read-models.fixture";
 import { createWorkspaceContextFixture } from "../workspace-context.test-fixture";

@@ -1,4 +1,4 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../records/identity";
 import { localReferenceTarget } from "../records/references";
 import type { SpaceHandle } from "../records/service";

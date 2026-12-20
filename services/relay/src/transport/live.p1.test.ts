@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveServerMessage } from "pst-sync-contracts";
 import { defaultRelayLimits } from "../limits";
 import { createLiveHub } from "./live";
 

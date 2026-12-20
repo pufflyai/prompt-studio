@@ -1,4 +1,4 @@
-import type { ExtensionTerminalApi, TerminalEvent, TerminalSessionHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionTerminalApi, TerminalEvent, TerminalSessionHandle } from "pst-api-contracts/extension-kernel";
 
 // A terminal handle is synchronous; target lookup completes before the host opens its PTY.
 export const createWorkspaceTerminal = (

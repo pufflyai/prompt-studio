@@ -18,7 +18,7 @@ let app: OpenAPIHono<AppBindings>;
 let handle: AppHandle;
 let originalDefaultExtensions: string | undefined;
 let originalPstdioHome: string | undefined;
-let pstdioHome: string;
+let pstHome: string;
 let tempRoot: string;
 let counter = 0;
 
@@ -26,9 +26,9 @@ beforeAll(async () => {
   originalDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   originalPstdioHome = process.env.PSTDIO_HOME;
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-uninstall-project-extension-test-"));
-  pstdioHome = join(tempRoot, "pstdio-home");
+  pstHome = join(tempRoot, "pstdio-home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_HOME = pstdioHome;
+  process.env.PSTDIO_HOME = pstHome;
   handle = await createTestApp({
     databasePath: ":memory:",
     storageRoot: join(tempRoot, "storage"),
@@ -70,7 +70,7 @@ const seedEnabledInstance = async (projectId: string) => {
     displayName,
     installName,
     name,
-    root: pstdioHome,
+    root: pstHome,
     version: "1.0.0",
   });
 
@@ -103,7 +103,7 @@ const seedEnabledSkillInstance = async (projectId: string) => {
     displayName: `Uninstall Skill ${counter}`,
     installName,
     name: `test-uninstall-skill-${counter}`,
-    root: pstdioHome,
+    root: pstHome,
     skillKey: "lab",
     version: "1.0.0",
   });
@@ -126,7 +126,7 @@ const seedEnabledSkillInstance = async (projectId: string) => {
 // Enable a harness extension whose workspace.provision hook syncs skills into .claude/skills,
 // so provisioning materializes (and prunes) the agent dir like the real harness extensions.
 const enableProvisionHarness = async (projectId: string) => {
-  const sourcePath = writeProvisionHarnessExtension(pstdioHome, {
+  const sourcePath = writeProvisionHarnessExtension(pstHome, {
     installName: `provision-harness-${projectId}`,
     localId: "claude-code",
     skillsDir: ".claude/skills",
@@ -255,7 +255,7 @@ describe("DELETE /v1/projects/:projectId/extensions/:instanceId", () => {
     expect(list.extensions.find((entry: { id: string }) => entry.id === instanceId)).toBeUndefined();
 
     const restoredPath = createTestExtensionSource({
-      root: pstdioHome,
+      root: pstHome,
       installName,
       name,
       displayName,

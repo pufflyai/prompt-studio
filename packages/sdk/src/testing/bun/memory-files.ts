@@ -1,4 +1,4 @@
-import type { ExtensionBlobRef, ExtensionBlobsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionBlobRef, ExtensionBlobsApi } from "pst-api-contracts/extension-kernel";
 
 export const createMemoryFiles = () => {
   const files = new Map<string, { ref: ExtensionBlobRef; data: Uint8Array }>();

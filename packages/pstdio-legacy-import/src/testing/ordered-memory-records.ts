@@ -1,4 +1,4 @@
-import type { createMemoryAssets } from "pstdio-api-contracts/testing";
+import type { createMemoryAssets } from "pst-api-contracts/testing";
 import {
   applyBoundedOrderedOperation,
   compileOrderedGroup,
@@ -20,7 +20,7 @@ import {
   projectOrderedOperation,
   type StrandedOrigin,
   traceMoveDescendants,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import {
   assertStorageLimits,
   fingerprint,
@@ -28,7 +28,7 @@ import {
   type StorageGroup,
   type StorageSaveOutcome,
   type StorageTextDeclaration,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 export interface OrderedMemoryState {
   canonical: Map<string, OrderedRecord>;

@@ -1,4 +1,4 @@
-import type { Records } from "pstdio-api-contracts/extension-kernel";
+import type { Records } from "pst-api-contracts/extension-kernel";
 import type { Replica } from "pstdio-records";
 import { memoryFingerprint } from "./memory-records-values";
 

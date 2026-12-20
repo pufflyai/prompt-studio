@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { isProcessAlive } from "pstdio-paths";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { isProcessAlive } from "pst-paths";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { bundleEntry, bundleLimits } from "./bundle-entry";
 import { createPreparationClient } from "./preparation-client";

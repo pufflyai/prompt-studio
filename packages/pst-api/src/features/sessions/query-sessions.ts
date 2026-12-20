@@ -1,5 +1,5 @@
-import type { ExtensionSessionQuery } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary } from "pstdio-extensions";
+import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary } from "pst-extensions";
 import { queryReadableSessions } from "../../services/personal-history/queries";
 import type { HistoryWorkspaceReads } from "../../services/personal-history/workspace-reads";
 import type { SessionsRouteDeps } from "./deps";

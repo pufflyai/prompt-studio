@@ -25,8 +25,8 @@ import {
   type TeamMembershipReadResult,
   type TeamMembershipWrite,
   type TeamMembershipWriteResult,
-} from "pstdio-api-contracts";
-import type { ProjectPrivacyStatus } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { ProjectPrivacyStatus } from "pst-api-contracts/extension-kernel";
 import { verifyAccountLogin } from "../internal/account-login";
 import { PstdioApiError, type RequestFn } from "./request";
 
@@ -37,7 +37,7 @@ export type {
   CloudDeploymentSelection,
   CloudDeploymentStatus,
   DeviceLogin,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 type Ok = { ok: boolean };
 export type AccountReadIdentity = { accountId: string; managerOrigin: string };

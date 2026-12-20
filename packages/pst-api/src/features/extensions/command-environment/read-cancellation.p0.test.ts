@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts";
-import { createCommandRunner, normalizeExtensionSources } from "pstdio-extensions";
+import { EXTENSION_API_VERSION } from "pst-api-contracts";
+import { createCommandRunner, normalizeExtensionSources } from "pst-extensions";
 import { createTestCommandEnvironment } from "../../../test-utils/create-test-command-environment";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createResourcesApi } from "./resources";
@@ -103,7 +103,7 @@ test("a cancelled real command invocation cannot continue into later host reader
             id: "read",
             ref: { kind: "command", id: "read" },
             title: "Read",
-            async run(ctx: import("pstdio-api-contracts/extension-host").LegacyCommandContext) {
+            async run(ctx: import("pst-api-contracts/extension-host").LegacyCommandContext) {
               await ctx.workspaces.list();
               await ctx.sessions.query();
               await ctx.storage.get("key");

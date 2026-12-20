@@ -1,6 +1,6 @@
-import type { RecordCursor, RecordView, RecordWindowQuery } from "pstdio-api-contracts/extension-kernel";
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
-import { storageLimits } from "pstdio-sync-contracts";
+import type { RecordCursor, RecordView, RecordWindowQuery } from "pst-api-contracts/extension-kernel";
+import type { HistorySourceOwner } from "pst-db/sqlite";
+import { storageLimits } from "pst-sync-contracts";
 import type { z } from "zod";
 import type { RecordsService } from "../../records/types";
 import { type HistoryDtoSource, historyRecordDto } from "./dto";

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
-import type { BoardViewSettings } from "pstdio-api-contracts";
-import type { ViewFilterGroup, ViewSort } from "pstdio-api-contracts/extension-kernel";
+import type { BoardViewSettings } from "pst-api-contracts";
+import type { ViewFilterGroup, ViewSort } from "pst-api-contracts/extension-kernel";
 import { isoTimestamp } from "./iso-timestamp";
 import { projects } from "./projects";
 

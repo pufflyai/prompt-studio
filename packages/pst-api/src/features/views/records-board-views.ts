@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { type SavedViewBoard, type SavedViewDraft, views } from "@pstdio/sdk/extensions";
-import type { BoardField, BoardView, BoardViewCreate, BoardViewUpdate, PageQuery } from "pstdio-api-contracts";
-import { boardViewSchema, pageLimit } from "pstdio-api-contracts";
-import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import type { BoardField, BoardView, BoardViewCreate, BoardViewUpdate, PageQuery } from "pst-api-contracts";
+import { boardViewSchema, pageLimit } from "pst-api-contracts";
+import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { catalogPage } from "../../services/catalog-page";
 import type { RecordsService } from "../../services/records/types";
 import { localViewId, nativeView, nativeViews } from "./record-view-address";

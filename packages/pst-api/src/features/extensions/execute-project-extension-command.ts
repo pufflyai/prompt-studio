@@ -6,16 +6,16 @@ import {
   type JsonValue,
   queryChangeEnvelopeSchema,
   resolveCommandResourceParams,
-} from "pstdio-api-contracts";
-import { canonicalExtensionId, extensionReloadRequiredCode } from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts";
+import { canonicalExtensionId, extensionReloadRequiredCode } from "pst-api-contracts/extension-host";
 import {
   canonicalRuntimeId,
   createCommandRunner,
   createReadBoundary,
   type ExtensionRuntime,
   type RuntimeCommandRecord,
-} from "pstdio-extensions";
-import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
+} from "pst-extensions";
+import { declaredCreateCommandIds } from "pst-extensions/workbench";
 import { z } from "zod";
 import { withStorageObservation } from "../../services/shared-files/storage-observation";
 import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
@@ -140,7 +140,7 @@ const commandAuthority = (
   deps: ExtensionsRouteDeps,
   input: {
     projectId: string;
-    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+    authority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
     body: CommandExecuteBody;
   },
   requiresOwnerConfirmation?: boolean,
@@ -167,7 +167,7 @@ const executeCommand = async (
     projectId: string;
     commandId: string;
     body: CommandExecuteBody;
-    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+    authority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
     signal?: AbortSignal;
     runId?: string;
     authoritySignal?: AbortSignal;

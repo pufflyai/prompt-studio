@@ -1,5 +1,5 @@
-import { extensionResourceRefSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { extensionResourceRefSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   isNavigationTarget,
   type LinkedResourceResolution,
@@ -8,13 +8,13 @@ import {
   resourceKey,
   sessionStatusPresentation,
   workbenchPages,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import {
   canonicalNavigationOwners,
   createReadBoundary,
   type ExtensionRuntime,
   isRuntimeNavigationTargetAvailable,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { catalogProviderId, worktreeProviderId } from "../../workspaces/workspace-provider-identity";
 import type { ExtensionsRouteDeps } from "../deps";
 import { executeProjectExtensionCommand } from "../execute-project-extension-command";

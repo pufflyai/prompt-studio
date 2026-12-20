@@ -3,13 +3,13 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   configureExtensionPreparationWorker,
   stopExtensionPreparation,
   subscribePreparationEvents,
-} from "pstdio-extensions";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+} from "pst-extensions";
+import { createPreparationClient } from "pst-extensions/preparation-client";
 import { runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";

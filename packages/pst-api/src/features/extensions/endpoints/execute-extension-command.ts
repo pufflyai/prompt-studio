@@ -4,7 +4,7 @@ import {
   type CommandExecuteBody,
   commandExecuteBodySchema,
   createCommandExecutionResultSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import { resolveHttpCommandAuthority } from "../../invocation-authority/http";

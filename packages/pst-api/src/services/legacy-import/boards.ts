@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { savedViewPurpose, savedViewSettingsId, savedViewsKind } from "@pstdio/sdk/extensions";
-import { boardViewSchema, createStorageMigration, WORKSPACES_COLLECTION_ID } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
-import type { LegacyRecordSource } from "pstdio-db";
+import { boardViewSchema, createStorageMigration, WORKSPACES_COLLECTION_ID } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
+import type { LegacyRecordSource } from "pst-db";
 import { checkLimits, emptyRecord, flatten, type JsonObject, type Store } from "pstdio-records";
 import { kindName, recordId } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";

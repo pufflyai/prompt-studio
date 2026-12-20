@@ -1,4 +1,4 @@
-import type { RecordModelReadAt, RecordModelWindow, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordModelReadAt, RecordModelWindow, RecordReadModels } from "pst-api-contracts/extension-kernel";
 
 const stale = (error: unknown) =>
   !!error && typeof error === "object" && "code" in error && error.code === "model_read_stale";

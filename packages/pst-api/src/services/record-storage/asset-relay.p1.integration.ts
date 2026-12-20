@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { createDocumentRelay } from "pstdio-sync/relay";
-import type { Asset } from "pstdio-sync-contracts";
+import { createDocumentRelay } from "pst-sync/relay";
+import type { Asset } from "pst-sync-contracts";
 import { assetRelayFixture } from "./asset-relay.fixture";
 
 setDefaultTimeout(60_000);

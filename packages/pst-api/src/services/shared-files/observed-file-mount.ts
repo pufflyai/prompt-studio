@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { historicalStoragePath } from "pstdio-api-contracts/extension-host";
-import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
-import { normalizeMountRelativePath } from "pstdio-extensions";
+import { historicalStoragePath } from "pst-api-contracts/extension-host";
+import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
+import { normalizeMountRelativePath } from "pst-extensions";
 import { prepareNativeFileWrite } from "../native-documents/file-write-context";
 import { serializeFiles } from "./file-state";
 import {

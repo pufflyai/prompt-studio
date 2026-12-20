@@ -1,5 +1,5 @@
 import { getTableColumns, sql } from "drizzle-orm";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import { files, sessions, workspaces } from "../db/schemas.sqlite";
 
 // Links live in records files. The app adapter enriches these local rows through the link owner.

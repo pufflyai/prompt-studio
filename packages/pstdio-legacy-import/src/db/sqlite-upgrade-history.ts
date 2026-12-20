@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { link, lstat, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Transaction } from "@electric-sql/pglite";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import { flushDirectory } from "./pglite-home-recovery";
 

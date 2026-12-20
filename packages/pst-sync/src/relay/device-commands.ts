@@ -6,7 +6,7 @@ import {
   deviceCommandRequestSchema,
   type Json,
   jsonSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { openDeviceCall, type SyncSpace, sealDeviceCall } from "../encryption";
 import { decodeBytes, encodeBytes } from "../shared";
 import { createDeviceCommandAuthorization } from "./device-command-authorization";

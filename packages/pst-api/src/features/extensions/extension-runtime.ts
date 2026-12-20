@@ -2,13 +2,13 @@ import { runExtensionPreparation } from "./extension-preparation";
 import "./extension-preparation";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionsCheckResponse } from "pst-api-contracts";
 import {
   canonicalExtensionId,
   canonicalInstallName,
   type ExtensionApiMode,
   legacyExtensionApi,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   checkExtensionHostCompatibility,
@@ -23,8 +23,8 @@ import {
   readAcceptedRevision,
   readPackageManifestMetadata,
   remapPackageAssets,
-} from "pstdio-extensions";
-import { createWorkbenchExtensionMetadata } from "pstdio-extensions/workbench";
+} from "pst-extensions";
+import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
 import { loadAcceptedExtensionSource } from "./accepted-extension-source";
 import {
   toCheckArtifactMounts,
@@ -367,4 +367,4 @@ export const checkExtensionRoots = async (
   return checks;
 };
 
-export { formatExtensionsCheck } from "pstdio-extensions/authoring";
+export { formatExtensionsCheck } from "pst-extensions/authoring";

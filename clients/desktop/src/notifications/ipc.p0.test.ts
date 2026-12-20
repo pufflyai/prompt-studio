@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initialNotificationSettings } from "pstdio-api-contracts";
+import { initialNotificationSettings } from "pst-api-contracts";
 import { loadSettings } from "./ipc";
 
 test("only a missing device preference starts silent session alerts with no extension grants", () => {

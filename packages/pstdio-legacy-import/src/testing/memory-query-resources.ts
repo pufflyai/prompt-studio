@@ -1,7 +1,7 @@
 import type {
   LegacyExtensionResourcesApi as ExtensionResourcesApi,
   LegacyExtensionStorageApi as ExtensionStorageApi,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 
 const readers = new WeakMap<object, Pick<ExtensionResourcesApi, "identity">>();
 /** Connect fixture core resources to the storage query engine, including later identity changes. */

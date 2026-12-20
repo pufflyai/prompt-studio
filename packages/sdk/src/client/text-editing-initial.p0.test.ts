@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { TextEditingOpened } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingOpened } from "pst-api-contracts/extension-kernel";
 import type { RequestFn } from "./request";
 import { createTextTransportClient, type TextEditingConnection } from "./text-editing";
 import { createTextGuestMembers } from "./text-editing-members";

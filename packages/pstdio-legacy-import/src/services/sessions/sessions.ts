@@ -1,5 +1,5 @@
 import { and, count, eq, inArray } from "drizzle-orm";
-import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
-import type { HarnessStartInput } from "pstdio-api-contracts";
+import type { HarnessStartInput } from "pst-api-contracts";
 import {
   cleanupSessionAttachmentTestRoots,
   createIsolatedApp,

@@ -1,5 +1,5 @@
 import { createRequest } from "@pstdio/sdk/client";
-import type { CreateProjectInput } from "pstdio-api-contracts";
+import type { CreateProjectInput } from "pst-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";

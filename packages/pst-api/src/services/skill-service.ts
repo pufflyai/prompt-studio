@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import type { PageQuery, Skill, SkillFile } from "pstdio-api-contracts";
-import { pageBoundary, pageLimit, queryPage } from "pstdio-api-contracts";
-import type { createExtensionSkillPreferencesDBService, createSkillsDBService } from "pstdio-db";
+import type { PageQuery, Skill, SkillFile } from "pst-api-contracts";
+import { pageBoundary, pageLimit, queryPage } from "pst-api-contracts";
+import type { createExtensionSkillPreferencesDBService, createSkillsDBService } from "pst-db";
 import type { ProjectExtensionRuntimeCatalog } from "../features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createFileService } from "./file-service";

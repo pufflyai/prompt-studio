@@ -1,13 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
-import {
-  type GitHubInspection,
-  type GithubInstall,
-  type InspectGitHub,
-  inspectGitHubSchema,
-} from "pstdio-api-contracts";
-import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import { getExtensionApiVersionError, readPackageManifest, readPackageManifestMetadata } from "pstdio-extensions";
+import { type GitHubInspection, type GithubInstall, type InspectGitHub, inspectGitHubSchema } from "pst-api-contracts";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { getExtensionApiVersionError, readPackageManifest, readPackageManifestMetadata } from "pst-extensions";
 import { gitBytes, SourceError, tooLarge, withGitHubTree } from "./github-git";
 
 interface Entry {

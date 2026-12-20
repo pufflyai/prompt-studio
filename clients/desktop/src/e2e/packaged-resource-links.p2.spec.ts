@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
-import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
+import { defaultPageResourceCodec } from "pst-api-contracts/extension-kernel";
 import { test } from "../testing/packaged-fixture";
 import { allowPageClose } from "./lifecycle-actions";
 import {
@@ -61,7 +61,7 @@ const createSessionLink = async (app: PackagedApp, projectId: string) => {
   };
 };
 
-test("a startup link and a second launch open the requested conversations in the running workbench", async () => {
+test("startup and forwarded links open conversations through both pst and pstdio", async () => {
   test.setTimeout(90_000);
   const home = createPackagedHome();
   let app: PackagedApp | null = null;
@@ -81,6 +81,8 @@ test("a startup link and a second launch open the requested conversations in the
     await expect(app.page).toHaveURL(cold.matches);
     await forwardPackagedLink(home, warm.uri);
     await expect(app.page).toHaveURL(warm.matches);
+    await forwardPackagedLink(home, cold.uri.replace("pst:", "pstdio:"));
+    await expect(app.page).toHaveURL(cold.matches);
     expect(app.child.exitCode).toBeNull();
   } finally {
     await disposePackagedApp(app);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chatRendererStreamFrames } from "pstdio-api-contracts";
+import { chatRendererStreamFrames } from "pst-api-contracts";
 import { createChatSession } from "./chat-session";
 
 test("a fragmented snapshot reserves its field clock before a newer action completes", async () => {
@@ -152,7 +152,7 @@ test("an incomplete event owns a later rejected stream result without delaying i
       process.execPath,
       "-e",
       `
-        import { chatRendererStreamFrames } from "pstdio-api-contracts";
+        import { chatRendererStreamFrames } from "pst-api-contracts";
         import { createChatSession } from ${JSON.stringify(`${import.meta.dir}/chat-session.ts`)};
         const unhandled = [];
         process.on("unhandledRejection", (error) => unhandled.push(String(error)));

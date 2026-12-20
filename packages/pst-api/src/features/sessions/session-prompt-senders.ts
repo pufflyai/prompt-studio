@@ -1,4 +1,4 @@
-import type { JsonPatch, SessionMessage, SessionMessageSender } from "pstdio-api-contracts";
+import type { JsonPatch, SessionMessage, SessionMessageSender } from "pst-api-contracts";
 import { matchesSubmittedPrompt, submittedMessageText } from "./submitted-message-identity";
 
 const hasNativeRequest = (message: SessionMessage, requestId: string) =>

@@ -5,7 +5,7 @@ import {
   packExtension,
   type RegistryRelease,
   registryVersionSchema,
-} from "pstdio-extensions/distribution";
+} from "pst-extensions/distribution";
 import { currentCatalogMetadata, extensionReleaseTargets } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 

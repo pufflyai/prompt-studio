@@ -151,7 +151,7 @@ const defaultDeps = (): DispatchDeps => ({
 
 // Mirrors the yargs command-group layout (scriptName-prefixed paths, aligned
 // descriptions, an Options section) so an extension namespace reads the same as a
-// core group like `pstdio projects --help`.
+// core group like `pst projects --help`.
 export const renderNamespaceHelp = (namespace: string, table: ExtensionCommandTable) => {
   const routes = (table.byNamespace.get(namespace) ?? [])
     .flatMap((command) => (command.cliPath ? [{ command, path: command.cliPath }] : []))
@@ -160,12 +160,12 @@ export const renderNamespaceHelp = (namespace: string, table: ExtensionCommandTa
   if (routes.length === 0) return `No extension commands are enabled for namespace "${namespace}".`;
 
   const rows = routes.map((route) => ({
-    command: `pstdio ${route.path}`,
+    command: `pst ${route.path}`,
     description: displayString(route.command.description ?? route.command.title),
   }));
   const width = Math.max(...rows.map((row) => row.command.length));
 
-  const lines = [`pstdio ${namespace} [command]`, "", "Commands:"];
+  const lines = [`pst ${namespace} [command]`, "", "Commands:"];
   for (const row of rows) lines.push(`  ${row.command.padEnd(width)}  ${row.description}`.trimEnd());
   lines.push("", "Options:", "  --help  Show help  [boolean]");
   return lines.join("\n");
@@ -173,7 +173,7 @@ export const renderNamespaceHelp = (namespace: string, table: ExtensionCommandTa
 
 export const renderCommandHelp = (command: ExtensionCommandRecord) => {
   const lines = [
-    command.cliPath ?? command.id,
+    command.cliPath ? `pst ${command.cliPath}` : command.id,
     "",
     displayString(command.description ?? command.title),
     "",
@@ -198,7 +198,8 @@ export const renderCommandHelp = (command: ExtensionCommandRecord) => {
   }
 
   if (command.examples?.length) {
-    lines.push("", "Examples:", ...command.examples.map((example) => `  ${example}`));
+    // Previously installed extensions can still supply examples using the old launcher.
+    lines.push("", "Examples:", ...command.examples.map((example) => `  ${example.replace(/^pstdio(?=\s)/, "pst")}`));
   }
 
   return lines.join("\n");
@@ -228,7 +229,7 @@ const showNamespaceHelp = (parts: string[], table: ExtensionCommandTable, deps: 
   const help = renderNamespaceHelp(parts[0]!, table);
   const group = !parts[1] || [...table.byPath.keys()].some((candidate) => candidate.startsWith(`${path} `));
   if (!group) {
-    (deps.error ?? deps.log)(`Unknown command "pstdio ${path}".\n\n${help}`);
+    (deps.error ?? deps.log)(`Unknown command "pst ${path}".\n\n${help}`);
     return 1;
   }
   const commands = table.byNamespace.get(parts[0]!) ?? [];

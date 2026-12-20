@@ -1,6 +1,6 @@
-import type { StorageLogDefinition, StorageTextDeclaration } from "pstdio-api-contracts/extension-host";
-import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { RecordKindDeclaration, RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import type { StorageLogDefinition, StorageTextDeclaration } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { RecordKindDeclaration, RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { normalizeStorageReadModels } from "./storage-read-models";
 
 const object = (input: unknown, keys: string[]) => {

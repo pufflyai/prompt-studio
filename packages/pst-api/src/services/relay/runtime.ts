@@ -1,6 +1,6 @@
-import { projectInfoDocumentId } from "pstdio-sync/records";
-import type { LiveConnection } from "pstdio-sync/relay";
-import { ProjectUpgradedError } from "pstdio-sync/relay";
+import { projectInfoDocumentId } from "pst-sync/records";
+import type { LiveConnection } from "pst-sync/relay";
+import { ProjectUpgradedError } from "pst-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { seenOwnerId } from "../../features/activity/resource-seen";
 import { publishedExtensionsId } from "../../features/extensions/publication/catalog";

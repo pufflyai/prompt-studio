@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { createAutomationDBService, createDb, createProjectsDBService } from "pstdio-db";
-import { normalizeExtensionSources } from "pstdio-extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { createAutomationDBService, createDb, createProjectsDBService } from "pst-db";
+import { normalizeExtensionSources } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { digestTokenSecret, inputHash } from "./automation-policy";
 import { createAutomationService } from "./automation-service";

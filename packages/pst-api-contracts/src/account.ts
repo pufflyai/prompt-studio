@@ -1,4 +1,4 @@
-import type { AccountSignInError, TeamAccount } from "pstdio-sync-contracts";
+import type { AccountSignInError, TeamAccount } from "pst-sync-contracts";
 
 export {
   type AccountSignInError,
@@ -23,7 +23,7 @@ export {
   type TeamProjectAccess,
   teamMembershipReadSchema,
   teamMembershipWriteSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 export interface CloudDeploymentStatus {
   /** An explicit deployment setting. Null uses the host environment or hosted default. */

@@ -1,6 +1,6 @@
-import type { AssetReference } from "pstdio-api-contracts";
-import type { JsonObject, RecordEdit } from "pstdio-api-contracts/extension-kernel";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { AssetReference } from "pst-api-contracts";
+import type { JsonObject, RecordEdit } from "pst-api-contracts/extension-kernel";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import {
   assertOrdinaryExtensionChoices,
   ordinaryPublicationAllowed,

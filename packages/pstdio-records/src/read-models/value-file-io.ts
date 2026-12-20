@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, fstatSync, linkSync, lstatSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { canonicalJson, jsonSchema } from "pstdio-sync-contracts";
+import { canonicalJson, jsonSchema } from "pst-sync-contracts";
 import type { Json } from "../core/types";
 
 export interface ModelValueRef {

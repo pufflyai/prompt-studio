@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { StorageIndexField, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageIndexField, StorageRecordIndex } from "pst-sync-contracts";
 import { projectionKey, projectionStringTag } from "./record-projection-codec";
 export const sqlLiteral = (value: string) => sql.raw(`'${value.replaceAll("'", "''")}'`);
 export const column = (name: string, alias?: string) =>

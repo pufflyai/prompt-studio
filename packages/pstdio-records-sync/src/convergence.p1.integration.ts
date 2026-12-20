@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { openUpdate } from "pst-sync/encryption";
 import {
   between,
   type Change,
@@ -9,7 +10,6 @@ import {
   type SaveOutcome,
   textEdit,
 } from "pstdio-records";
-import { openUpdate } from "pstdio-sync/encryption";
 import { openCluster, recordsFixture } from "./relay.fixture";
 import { decodeBatch } from "./wire";
 

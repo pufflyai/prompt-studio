@@ -1,4 +1,4 @@
-import type { HistorySourceOwner } from "pstdio-db/sqlite";
+import type { HistorySourceOwner } from "pst-db/sqlite";
 import type { LocalKind, PrivateHistoryLinks } from "../links-types";
 import { createHistoryHandoff } from "./relations-handoff";
 import { createHistoryIncoming } from "./relations-incoming";

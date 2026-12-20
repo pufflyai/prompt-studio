@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, createSqliteSessionsAppService, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, createSqliteSessionsAppService, openSqliteDatabase } from "pst-db/sqlite";
 import { coreItemReference } from "../../records/references";
 import { createAppRecordsServices } from "../../records/service";
 import { historyItemId, historyOwnerKey } from "./identity";

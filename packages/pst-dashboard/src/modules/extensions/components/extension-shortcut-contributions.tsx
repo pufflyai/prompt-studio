@@ -1,6 +1,6 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, PaletteShortcut } from "@pstdio/ui";
-import type { PublicContributionRows } from "pstdio-api-contracts";
+import type { PublicContributionRows } from "pst-api-contracts";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import { getKeybindingSteps, type WorkbenchCore } from "@/workbench/public/index";

@@ -1,6 +1,6 @@
 import { Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
 import { List, Settings2, SquareKanban } from "lucide-react";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";

@@ -5,7 +5,7 @@ import {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { startRecoveryCapture } from "./recovery-capture";
 
 let connection: Awaited<ReturnType<typeof createDb>>;

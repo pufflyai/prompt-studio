@@ -1,5 +1,5 @@
 import { and, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { operations, owners } from "../../db/schemas.pg";
 import { withOrderedOwner } from "./ordered-journal";

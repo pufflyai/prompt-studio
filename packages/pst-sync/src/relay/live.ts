@@ -9,7 +9,7 @@ import {
   syncPath,
   syncProtocolHeader,
   syncProtocolVersion,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { createRelaySocket } from "./connection";
 import { serviceAddress, serviceUrl } from "./http";
 import { createLiveControls } from "./live-controls";

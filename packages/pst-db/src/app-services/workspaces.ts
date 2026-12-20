@@ -1,4 +1,4 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { withSqliteFile } from "./file-operations";
 import type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./local-resource-links";

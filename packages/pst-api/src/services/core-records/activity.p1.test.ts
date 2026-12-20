@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
+import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import { createSqliteRecordsFixture } from "../../test-utils/sqlite-records.fixture";
 import { coreItemReference } from "../records/references";
 import { createCoreResourceActivity } from "./activity";

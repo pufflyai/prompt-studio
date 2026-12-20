@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { createResourceViewerFixture } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";

@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
+import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import type { AppBindings } from "../../types";
 import type { ExtensionsRouteDeps } from "./deps";
 import { assignDeviceAutomation, deviceAutomationSchema, listDeviceAutomations } from "./device-automations";

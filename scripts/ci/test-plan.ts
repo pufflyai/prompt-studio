@@ -204,7 +204,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
           input.target.platform === "win32" &&
           run.runner === "bun" &&
           [
-            "pstdio-db",
+            "pst-db",
             "pstdio-legacy-import",
             "harness-codex",
             "harness-pi",

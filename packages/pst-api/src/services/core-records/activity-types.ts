@@ -1,5 +1,5 @@
-import type { ActivityAuthor, AssetReference, ResourceActivityEntry } from "pstdio-api-contracts";
-import type { JsonObject, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ActivityAuthor, AssetReference, ResourceActivityEntry } from "pst-api-contracts";
+import type { JsonObject, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { RecordsService } from "../records/types";
 
 export interface ActivityInput {

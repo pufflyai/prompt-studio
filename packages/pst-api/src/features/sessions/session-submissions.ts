@@ -3,10 +3,10 @@ import type {
   SessionSubmissionInput,
   SessionSubmissionReceipt,
   SessionSubmissionsApi,
-} from "pstdio-api-contracts/extension-kernel";
-import { SessionSubmissionPreconditionError } from "pstdio-db";
-import { SessionSubmissionPreconditionError as SqliteSubmissionPreconditionError } from "pstdio-db/sqlite";
-import { createReadBoundary } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { SessionSubmissionPreconditionError } from "pst-db";
+import { SessionSubmissionPreconditionError as SqliteSubmissionPreconditionError } from "pst-db/sqlite";
+import { createReadBoundary } from "pst-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";

@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import type { RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModels } from "pst-api-contracts/extension-kernel";
 import { sessionReadsFixture } from "./session-reads.fixture";
 
 type Fixture = Awaited<ReturnType<typeof sessionReadsFixture>>;

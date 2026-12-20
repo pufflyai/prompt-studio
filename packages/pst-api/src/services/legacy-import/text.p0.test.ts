@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { openOrderedText } from "pst-sync/records";
 import { emptyRecord, mergeText, openStore, Replica, textEdit } from "pstdio-records";
-import { openOrderedText } from "pstdio-sync/records";
 import * as Y from "yjs";
 
 const initial = async (id: string, body: string) => {

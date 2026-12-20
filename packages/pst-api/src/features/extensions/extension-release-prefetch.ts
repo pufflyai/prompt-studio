@@ -1,5 +1,5 @@
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { releaseBundleHost, selectReleaseBundle } from "pstdio-extensions/distribution";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { releaseBundleHost, selectReleaseBundle } from "pst-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { ExtensionReleasePrefetchTarget } from "./warm-extension-release";
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { sessionBrowser, sessionBrowserId } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSources } from "./loader";
 import { normalizeExtensionSources } from "./normalize";
 

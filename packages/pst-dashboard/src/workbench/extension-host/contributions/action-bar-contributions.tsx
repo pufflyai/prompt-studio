@@ -1,6 +1,6 @@
 import type { RendererContext } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import { WorkbenchActionBar } from "../../shell/action-bar/action-bar";
 import { executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";

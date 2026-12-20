@@ -1,4 +1,4 @@
-import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "./identity";
 import type { RecordModelSourceRef } from "./read-model-input-context";
 import { recordModelError } from "./read-model-inputs";

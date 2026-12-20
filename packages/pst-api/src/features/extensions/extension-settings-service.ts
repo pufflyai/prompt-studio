@@ -1,5 +1,5 @@
-import type { ExtensionSettingDefinitionRecord, ExtensionSettingValueRecord } from "pstdio-api-contracts";
-import type { createExtensionSettingsDBService, ExtensionSettingOwnerType } from "pstdio-db";
+import type { ExtensionSettingDefinitionRecord, ExtensionSettingValueRecord } from "pst-api-contracts";
+import type { createExtensionSettingsDBService, ExtensionSettingOwnerType } from "pst-db";
 
 export type ExtensionSettingsContext = {
   extensionId: string;

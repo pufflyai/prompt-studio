@@ -2,9 +2,9 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { historicalContributionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import * as extensions from "pstdio-extensions";
-import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
+import { historicalContributionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import * as extensions from "pst-extensions";
+import { acceptPreparedRevision, prepareExtensionRevision } from "pst-extensions";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import {

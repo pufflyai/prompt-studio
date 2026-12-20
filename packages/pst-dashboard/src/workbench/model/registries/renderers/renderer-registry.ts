@@ -1,5 +1,5 @@
 import type { QueryChangeEnvelope } from "@pstdio/sdk/extensions";
-import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
+import type { WebviewSizing } from "pst-extensions/bridge/contract";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { WorkbenchCore } from "../../workbench-core";
@@ -112,4 +112,4 @@ export const createWorkbenchRendererRegistry = (
   return registry;
 };
 
-import type { NativeDocumentTarget } from "pstdio-api-contracts";
+import type { NativeDocumentTarget } from "pst-api-contracts";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace } from "pst-sync/encryption";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { messageEntries } from "../personal-history/log-entries";
 import { createLogProgress } from "../personal-history/log-progress";

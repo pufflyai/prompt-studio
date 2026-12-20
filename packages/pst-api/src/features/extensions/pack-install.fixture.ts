@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { packExtensionSource } from "pstdio-extensions/distribution";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { packExtensionSource } from "pst-extensions/distribution";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 

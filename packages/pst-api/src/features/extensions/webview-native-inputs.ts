@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
-import { isPackagedRuntime, resolvePstdioHome } from "pstdio-paths";
+import { isPackagedRuntime, resolvePstHome } from "pst-paths";
 import { trackPreparationStage } from "./preparation-stages";
 import { extensionWebviewBuildOptions } from "./webview-build-options";
 import { createNativeWebviewIdentity, nativeWebviewContext } from "./webview-native-context";
@@ -23,7 +23,7 @@ const createBuild = (packagePath: string, entryPaths: string[], batch: boolean) 
   const root = realpathSync(mkdtempSync(join(tmpdir(), "pstdio-webview-input-build-")));
   // Managed preparation already owns a home. A standalone inspection must not
   // initialize one just to register its temporary compiler output.
-  const stage = existsSync(resolvePstdioHome()) ? trackPreparationStage([root]) : undefined;
+  const stage = existsSync(resolvePstHome()) ? trackPreparationStage([root]) : undefined;
   mkdirSync(join(root, "entries"));
   // One unsplit inspection entry avoids duplicate output and Bun's path-based split-entry IDs.
   const wrapper = join(root, "entries", "inspection.ts");

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { fingerprint, type Json, type StorageDateFormat, type StorageRecordIndex } from "pst-sync-contracts";
 import { createMemoryStorage } from "pstdio-legacy-import/testing";
-import { fingerprint, type Json, type StorageDateFormat, type StorageRecordIndex } from "pstdio-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { installDateFormatIndex } from "./record-date-format";

@@ -2,20 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createDb,
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
-import { EXTENSION_INSTALLING_MARKER, resolvePstdioHome } from "./install-extension-source";
+import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
 import { createInstalledExtensionRuntime, selectExistingSources } from "./installed-extension-runtime";
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -151,10 +151,10 @@ describe("createInstalledExtensionRuntime", () => {
     const roots = (await listExtensionRoots?.()) ?? [];
 
     expect(roots.map((root) => root.path)).toEqual([
-      join(resolvePstdioHome({ env: process.env }), "extensions"),
+      join(resolvePstHome({ env: process.env }), "extensions"),
       join("/repos/alpha", ".pstdio", "extensions"),
     ]);
-    expect(roots.map((root) => root.ownerRoot)).toEqual([resolvePstdioHome({ env: process.env }), "/repos/alpha"]);
+    expect(roots.map((root) => root.ownerRoot)).toEqual([resolvePstHome({ env: process.env }), "/repos/alpha"]);
 
     await runtime.dispose();
   });

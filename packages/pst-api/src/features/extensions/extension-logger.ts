@@ -1,4 +1,4 @@
-import type { ExtensionLoggerApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionLoggerApi } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 
 export const createExtensionLogger = (extensionId: string): ExtensionLoggerApi => ({

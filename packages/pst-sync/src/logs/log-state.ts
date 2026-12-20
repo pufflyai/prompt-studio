@@ -1,4 +1,4 @@
-import type { StateInfo } from "pstdio-sync-contracts";
+import type { StateInfo } from "pst-sync-contracts";
 import { openState, type SyncSpace } from "../encryption";
 import type { DocumentRelay } from "../relay";
 import { type OrderedIndexReference, readOrderedIndexReference } from "../relay";

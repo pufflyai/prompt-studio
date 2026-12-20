@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { nativeAccountFile } from "../../../services/account/native-account";
 import { createNativeStore } from "../../../services/account/native-store";
 import { createTestApp } from "../../../test-utils/create-test-app";

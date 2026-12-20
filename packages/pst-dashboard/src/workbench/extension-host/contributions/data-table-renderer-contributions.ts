@@ -1,6 +1,6 @@
 import type { CollectionPage, DataTableRendererSettings } from "@pstdio/sdk/extensions";
-import { dataTableBuiltInViews, type WorkbenchExtensionDataTableRendererRecord } from "pstdio-api-contracts";
-import { text } from "pstdio-extensions/workbench";
+import { dataTableBuiltInViews, type WorkbenchExtensionDataTableRendererRecord } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import { createElement } from "react";
 import type {
   CollectionViewsProvider,

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { SessionMessage } from "pstdio-api-contracts";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import type { SessionMessage } from "pst-api-contracts";
+import type { SyncSpace } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { getSessionHistory } from "../../features/sessions/session-history";
 import { createLivePublisher } from "./live-messages";

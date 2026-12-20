@@ -1,6 +1,6 @@
+import { openBlob } from "pst-sync/encryption";
+import { stateEnvelopeSchema } from "pst-sync-contracts";
 import type { Store } from "pstdio-records";
-import { openBlob } from "pstdio-sync/encryption";
-import { stateEnvelopeSchema } from "pstdio-sync-contracts";
 import { assetMetadataEntry, internalAssetOwner, readAssetMetadata } from "./asset-metadata";
 import type { ScopedAssetDescriptor } from "./asset-types";
 import {

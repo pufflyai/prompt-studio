@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import type { ExtensionRuntime } from "pstdio-extensions";
+import type { ExtensionRuntime } from "pst-extensions";
 import { readProjectComposition } from "../projects/project-composition";
 import { runtimeContributionDiagnostics } from "./contribution-diagnostics-view";
 import type { ExtensionsRouteDeps, ExtensionWebviewMetadataDeps } from "./deps";
 import { buildAutomationRecords } from "./extension-automations";
-import { resolvePstdioHome } from "./install-extension-source";
+import { resolvePstHome } from "./install-extension-source";
 import { buildWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 type SourceLike = {
@@ -66,7 +66,7 @@ export const assembleReleaseExtensionMetadata = (
   runtime: ExtensionRuntime,
   source: { extensionId: string; installName: string },
 ) => {
-  const webviewCacheRoot = join(resolvePstdioHome({ env: process.env }), "cache", "extension-webviews");
+  const webviewCacheRoot = join(resolvePstHome({ env: process.env }), "cache", "extension-webviews");
   return {
     ...buildWorkbenchExtensionMetadata({
       installNamesByExtensionId: new Map([[source.extensionId, source.installName]]),
@@ -97,7 +97,7 @@ export const assembleWorkbenchMetadata = async (
   const extensionInstanceIdsByExtensionId = new Map(
     sources.map(({ installedSource, instance }) => [installedSource.extension_id, instance.id]),
   );
-  const webviewCacheRoot = join(resolvePstdioHome({ env: process.env }), "cache", "extension-webviews");
+  const webviewCacheRoot = join(resolvePstHome({ env: process.env }), "cache", "extension-webviews");
   const automations = await buildAutomationRecords(deps, projectId, runtime, sources);
 
   const metadata = buildWorkbenchExtensionMetadata({

@@ -1,4 +1,4 @@
-import type { TerminalEvent, TerminalSessionHandle } from "pstdio-api-contracts";
+import type { TerminalEvent, TerminalSessionHandle } from "pst-api-contracts";
 
 /** Recent output replayed to a reattaching client, so it sees what ran while it was away. */
 const BACKLOG_LIMIT_BYTES = 256 * 1024;

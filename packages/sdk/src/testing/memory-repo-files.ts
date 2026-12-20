@@ -1,1 +1,1 @@
-export { createMemoryRepoFiles } from "pstdio-api-contracts/testing";
+export { createMemoryRepoFiles } from "pst-api-contracts/testing";

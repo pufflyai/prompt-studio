@@ -1,4 +1,4 @@
-import type { HarnessSession } from "pstdio-api-contracts";
+import type { HarnessSession } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "../sessions/deps";
 import type { ActiveSession } from "../sessions/session-store";
 import { submittedRequestId } from "../sessions/submitted-message-identity";

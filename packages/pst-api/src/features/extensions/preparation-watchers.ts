@@ -1,8 +1,8 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readAcceptedRevision } from "pstdio-extensions";
-import { createExtensionSourceWatcher, hashExtensionSource } from "pstdio-extensions/authoring";
-import type { PreparationEvent } from "pstdio-extensions/preparation-client";
-import { publishPreparationEvent } from "pstdio-extensions/preparation-server";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readAcceptedRevision } from "pst-extensions";
+import { createExtensionSourceWatcher, hashExtensionSource } from "pst-extensions/authoring";
+import type { PreparationEvent } from "pst-extensions/preparation-client";
+import { publishPreparationEvent } from "pst-extensions/preparation-server";
 import { createLocalExtensionRootWatcher } from "./extension-root-watcher";
 
 interface WatchState {

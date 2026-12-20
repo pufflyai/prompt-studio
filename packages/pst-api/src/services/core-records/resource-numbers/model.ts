@@ -1,4 +1,4 @@
-import type { ResourceIdentity } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceIdentity } from "pst-api-contracts/extension-kernel";
 import type { JsonObject } from "pstdio-records";
 import { requestHash } from "../../records/identity";
 import { coreItemReference } from "../../records/references";

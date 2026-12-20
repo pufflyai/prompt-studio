@@ -1,4 +1,4 @@
-import { fingerprint, type Json, jsonSchema } from "pstdio-sync-contracts";
+import { fingerprint, type Json, jsonSchema } from "pst-sync-contracts";
 import { type ObservedJson, parseJsonPointer, validateJsonChanges } from "./ordered-json";
 import type {
   OrderedAdmission,

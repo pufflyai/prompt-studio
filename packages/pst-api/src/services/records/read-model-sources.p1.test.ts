@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { access, readdir, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import type { JsonObject, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { hostTaskModel, readModelHostFixture } from "./read-models.fixture";
 
 const leaf = (name: "status" | "tag"): RecordReadModelBundle => ({

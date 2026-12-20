@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { draftHarnessCommandInputSchema } from "pstdio-api-contracts";
+import { draftHarnessCommandInputSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
 import type { SessionsRouteDeps } from "../deps";

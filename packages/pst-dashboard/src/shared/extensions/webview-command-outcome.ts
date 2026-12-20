@@ -1,5 +1,5 @@
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
-import { type ExtensionReloadTarget, extensionReloadRequiredCode } from "pstdio-api-contracts/extension-host";
+import { type ExtensionReloadTarget, extensionReloadRequiredCode } from "pst-api-contracts/extension-host";
 import { collectExtensionCommandNotifications } from "./command-outcome";
 
 interface CommandNotice {

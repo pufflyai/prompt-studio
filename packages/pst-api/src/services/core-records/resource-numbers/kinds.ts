@@ -1,4 +1,4 @@
-import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 
 export const resourceNumberKinds = {
   "resource-prefix": { indexes: [{ equality: ["prefix"] }, { equality: ["extensionId", "resourceKind"] }] },

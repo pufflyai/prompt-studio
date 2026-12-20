@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { openStore, Replica, type Save } from "pstdio-records";
 import { createAppRecordsServices } from "../../records/service";
 import { resourceNumberPolicy } from "./ordered-policy";

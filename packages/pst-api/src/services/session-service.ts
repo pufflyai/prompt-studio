@@ -1,6 +1,6 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import type { createSessionsDBService } from "pstdio-db";
-import type { createSqliteSessionsAppService } from "pstdio-db/sqlite";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import type { createSessionsDBService } from "pst-db";
+import type { createSqliteSessionsAppService } from "pst-db/sqlite";
 import { createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";

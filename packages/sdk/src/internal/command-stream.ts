@@ -1,5 +1,5 @@
-import type { CommandOutcome } from "pstdio-api-contracts/extension-kernel";
-import { serializeCommandError } from "pstdio-api-contracts/extension-kernel";
+import type { CommandOutcome } from "pst-api-contracts/extension-kernel";
+import { serializeCommandError } from "pst-api-contracts/extension-kernel";
 import { getCommandValue } from "../extensions/command-outcome";
 import type { CommandStream, CommandStreamOptions } from "../extensions/command-stream";
 import { createStreamBuffer, jsonBytes, streamError } from "./stream-buffer";

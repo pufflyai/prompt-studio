@@ -1,4 +1,4 @@
-import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { prepareRegistryPublication } from "../src/features/extensions/prepare-registry-publication";
 
 const [source, output, ...artifacts] = Bun.argv.slice(2);

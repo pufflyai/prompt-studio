@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSqliteSessionLocalService } from "pstdio-db/sqlite";
+import { createSqliteSessionLocalService } from "pst-db/sqlite";
 import { historyFixture } from "./core-records/history/history.fixture";
 
 test("an accepted active follow-up is journaled with its queue insertion and publishes after restart", async () => {

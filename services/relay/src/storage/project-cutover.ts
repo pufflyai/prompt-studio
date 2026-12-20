@@ -1,5 +1,5 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
-import type { CutoverResult } from "pstdio-sync-contracts";
+import type { CutoverResult } from "pst-sync-contracts";
 import { admitWrite } from "./accounts";
 import type { connectRelay } from "./database";
 import { retiredHeads, syncDocuments, syncProjects } from "./document-schema";

@@ -1,4 +1,4 @@
-import type { RecordModelBinding, RecordReadModels } from "pstdio-api-contracts/extension-kernel";
+import type { RecordModelBinding, RecordReadModels } from "pst-api-contracts/extension-kernel";
 import { ReadModelEngine } from "pstdio-records";
 import type { RecordReadModelController } from "./read-model-controller";
 import { ownRecordModelDeclarations } from "./read-model-declarations";

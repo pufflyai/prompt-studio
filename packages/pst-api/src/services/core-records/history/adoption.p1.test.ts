@@ -7,7 +7,7 @@ import {
   createSqliteWorkspacesAppService,
   type HistorySourceOwner,
   openSqliteDatabase,
-} from "pstdio-db/sqlite";
+} from "pst-db/sqlite";
 import { createAppRecordsServices } from "../../records/service";
 
 test("first sign-in adopts failed-preinsert descriptors and live journal sources", async () => {

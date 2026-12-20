@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq, ne } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { readTextDocumentSeed, saveTextDocument, seedTextDocument } from "pstdio-sync/text";
+import type { StorageOwner } from "pst-sync";
+import { readTextDocumentSeed, saveTextDocument, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import { documents as storage_documents } from "../../db/schemas.pg";
 import { readFileDocumentHead } from "./document-file-persistence";

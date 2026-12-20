@@ -6,7 +6,7 @@ import {
   kanbanLanePageSchema,
   kanbanLaneQuerySchema,
   type WorkbenchExtensionKanbanRendererRecord,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { ResourceRef } from "../../model";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { executeKanbanRendererCommand } from "./kanban-renderer-contribution-helpers";

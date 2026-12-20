@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { TextEditingEvent } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import { emitTextEvent } from "./events";
 
 test("a disconnected text observer retains failures and each distinct close barrier", () => {

@@ -1,5 +1,5 @@
-import type { BoardView } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { BoardView } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import type { RecordsService } from "../../services/records/types";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { createRecordsBoardViewsService, type RecordsBoard } from "./records-board-views";

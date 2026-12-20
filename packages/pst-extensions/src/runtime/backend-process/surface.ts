@@ -1,5 +1,5 @@
-import { createStorageMigration } from "pstdio-api-contracts";
-import { isNavigationTarget } from "pstdio-api-contracts/extension-kernel";
+import { createStorageMigration } from "pst-api-contracts";
+import { isNavigationTarget } from "pst-api-contracts/extension-kernel";
 import { exportAssetStageInput, importAssetStageInput } from "./asset-source";
 import { openIterator } from "./iterator-lifetime";
 import { prepareRecordModel, watchRecordModel } from "./record-model-lifetimes";

@@ -1,6 +1,6 @@
-import type { JsonObject, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
+import { jsonSchema } from "pst-sync-contracts";
 import type { ModelBundle, ReadModelEngine } from "pstdio-records";
-import { jsonSchema } from "pstdio-sync-contracts";
 import type { MemoryRecordModelInputs } from "./memory-read-model-input-types";
 
 export const memoryModelError = (code: string, detail = code) =>

@@ -1,4 +1,4 @@
-import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
+import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import { openConnectionSecretMetadata } from "./connection-secret-metadata";
 import { type ConnectionSecretStore, createFileConnectionSecretStore } from "./connection-secret-store";
 import {

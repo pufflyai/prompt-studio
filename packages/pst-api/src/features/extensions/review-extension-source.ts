@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
-import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { readPackageManifest } from "pstdio-extensions";
+import type { ExtensionUpgradeReviewResolution } from "pst-api-contracts";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { readPackageManifest } from "pst-extensions";
 import { copyExtensionSource } from "./copy-extension-source";
 import {
   assertExtensionUpgradeWorkingTree,

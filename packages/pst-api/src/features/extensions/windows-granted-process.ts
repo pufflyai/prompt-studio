@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
-import { isPackagedRuntime } from "pstdio-paths";
-import { createWindowsProcessJob } from "pstdio-paths/windows-process-job";
+import { isPackagedRuntime } from "pst-paths";
+import { createWindowsProcessJob } from "pst-paths/windows-process-job";
 import { apiLogger } from "../../lib/logger";
 import type { ResolvedProcessCommand } from "./process-command";
 import { exitedWithin } from "./process-group";

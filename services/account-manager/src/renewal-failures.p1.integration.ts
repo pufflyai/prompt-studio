@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { SQL } from "bun";
-import { createServiceTelemetry } from "pstdio-service-telemetry";
+import { createServiceTelemetry } from "pst-service-telemetry";
 import { connectDevice, createAuthorityFixture, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { createAuthenticationFixture } from "./manager-authentication.fixture";

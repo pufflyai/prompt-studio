@@ -285,7 +285,7 @@ describe("ensureApi fixed URL startup", () => {
     };
 
     await expect(ensureApi("http://localhost:3000", deps)).rejects.toThrow("API auto-start is disabled");
-    await expect(ensureApi("http://localhost:3000", deps)).rejects.toThrow("pstdio serve");
+    await expect(ensureApi("http://localhost:3000", deps)).rejects.toThrow("pst serve");
     await expect(ensureApi("http://localhost:3000", deps)).rejects.toThrow(logPath);
   });
 

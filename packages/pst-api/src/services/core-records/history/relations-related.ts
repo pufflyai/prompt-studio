@@ -1,4 +1,4 @@
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../../records/identity";
 import { linkObject } from "../links-state";
 import type { LocalKind } from "../links-types";

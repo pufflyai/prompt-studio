@@ -1,4 +1,4 @@
-import { type BoardView, boardViewCreateSchema, boardViewUpdateSchema } from "pstdio-api-contracts";
+import { type BoardView, boardViewCreateSchema, boardViewUpdateSchema } from "pst-api-contracts";
 import type {
   BoardViews,
   ExtensionViewsApi,
@@ -6,7 +6,7 @@ import type {
   RecordEdit,
   Records,
   ViewRef,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { createRemoveOrphanedView } from "./orphaned-saved-view";
 import {
   asViewJson,

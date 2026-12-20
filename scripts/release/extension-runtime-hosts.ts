@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import { releaseBundleHost } from "pstdio-extensions/distribution";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { releaseBundleHost } from "pst-extensions/distribution";
 
 // Source packaging, registry publication and verification must agree with the shipping app provider.
 export const releaseExtensionApi = legacyExtensionApi;

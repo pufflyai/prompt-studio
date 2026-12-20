@@ -2,14 +2,14 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
-import type { HarnessContext } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import type { HarnessContext } from "pst-api-contracts/extension-kernel";
 import {
   acceptPreparedRevision,
   prepareBackendHandler,
   prepareExtensionRevision,
   stopExtensionPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { installDefaultExtensions, installMissingDefaultExtensions } from "./default-extensions";
 import { exportPreparedReleaseBundle, importPreparedReleaseBundle } from "./prepared-release-bundle";
 import { createExtensionSourceCache } from "./project-extension-runtime-sources";

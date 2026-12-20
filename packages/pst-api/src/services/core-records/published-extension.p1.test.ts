@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import type { AssetReference } from "pstdio-api-contracts";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { AssetReference } from "pst-api-contracts";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import { createSqliteRecordsFixture } from "../../test-utils/sqlite-records.fixture";
 import { createCorePublishedExtensions } from "./published-extension";
 

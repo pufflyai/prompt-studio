@@ -5,7 +5,7 @@ import {
   type LiveServerMessage,
   liveClientMessageSchema,
   liveProtocolVersion,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import { relayDeviceKey } from "./authorization";
 import { createLiveAdmission } from "./live-admission";

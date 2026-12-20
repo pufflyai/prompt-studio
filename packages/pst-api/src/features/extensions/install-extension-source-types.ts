@@ -1,7 +1,7 @@
-import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
-import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
-import type { PreparedExtensionRevision } from "pstdio-extensions";
-import type { RegistryRelease } from "pstdio-extensions/distribution";
+import type { ExtensionsCheckResponse } from "pst-api-contracts";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
+import type { PreparedExtensionRevision } from "pst-extensions";
+import type { RegistryRelease } from "pst-extensions/distribution";
 import type { ExtensionInstallTransaction } from "./extension-install-transaction";
 import type { ExtensionMetadata } from "./extension-runtime";
 import type { CommandOptions, CommandResult } from "./install-extension-dependencies";

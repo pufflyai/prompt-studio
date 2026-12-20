@@ -3,8 +3,8 @@ import {
   combineQueuedFollowUpsInputSchema,
   pendingQueuedFollowUpsResponseSchema,
   queuedFollowUpUpdateResponseSchema,
-} from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
+} from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { pendingQueuedRequests } from "../pending-queued-requests";

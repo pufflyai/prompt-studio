@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 import { createProjectSyncEvents } from "./project-sync-events";
 
 test("a burst of owner notifications reads one current project status", async () => {

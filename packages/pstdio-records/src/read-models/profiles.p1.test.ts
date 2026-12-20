@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatViewDate } from "pstdio-sync-contracts";
+import { formatViewDate } from "pst-sync-contracts";
 import { profileFixture } from "./profiles.fixture";
 import type { ModelBundle } from "./types";
 

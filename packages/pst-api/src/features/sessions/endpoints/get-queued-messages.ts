@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { sessionQueuedMessagesResponseSchema } from "pstdio-api-contracts";
-import { createReadBoundary } from "pstdio-extensions";
+import { sessionQueuedMessagesResponseSchema } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";

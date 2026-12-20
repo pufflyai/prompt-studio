@@ -5,8 +5,8 @@ import {
   createStorageMigration,
   dataTableRendererSettingsSchema,
   kanbanViewSettingsSchema,
-} from "pstdio-api-contracts";
-import type { JsonObject, RecordKindDeclaration, RecordView, ViewRef } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { JsonObject, RecordKindDeclaration, RecordView, ViewRef } from "pst-api-contracts/extension-kernel";
 import type { z } from "zod";
 
 export const savedViewsKind = {

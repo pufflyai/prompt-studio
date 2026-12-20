@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { RESOURCE_ACTIONS_EVENTS_SCOPE } from "pstdio-api-contracts/extension-kernel";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { RESOURCE_ACTIONS_EVENTS_SCOPE } from "pst-api-contracts/extension-kernel";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench, resourceContextMenuPath } from "../../model";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 

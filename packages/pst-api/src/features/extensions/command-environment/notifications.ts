@@ -1,5 +1,5 @@
-import type { NotificationStatus } from "pstdio-api-contracts";
-import type { CommandRunnerEnvironment } from "pstdio-extensions";
+import type { NotificationStatus } from "pst-api-contracts";
+import type { CommandRunnerEnvironment } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createNotifyApi = (

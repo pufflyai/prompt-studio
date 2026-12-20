@@ -3,7 +3,7 @@ import type {
   WebviewCommandQueryDefinition,
   WebviewCommandQuerySeed,
   WebviewCommandQuerySnapshot,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { getWebviewCommandQueryContext } from "./webview-command-query-context";
 import { runQueryCallbacks } from "./webview-query-cleanup";
 import { getWebviewQuerySource } from "./webview-query-source";

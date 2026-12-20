@@ -1,5 +1,5 @@
 import { commandRefId, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
-import { relatedResourceOpeningSchema } from "pstdio-api-contracts";
+import { relatedResourceOpeningSchema } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { executeExtensionCommand } from "@/shared/extensions/api";

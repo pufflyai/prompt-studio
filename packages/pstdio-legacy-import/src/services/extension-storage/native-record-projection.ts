@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import { isEmptyDocument, type StorageOwner } from "pstdio-sync";
-import { type NativeRecordSources, setNativeFieldValue } from "pstdio-sync/records";
-import { readTextDocumentSeed } from "pstdio-sync/text";
-import { fingerprint, type Json, type StorageRecord } from "pstdio-sync-contracts";
+import { isEmptyDocument, type StorageOwner } from "pst-sync";
+import { type NativeRecordSources, setNativeFieldValue } from "pst-sync/records";
+import { readTextDocumentSeed } from "pst-sync/text";
+import { fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, owners as recordOwners, records } from "../../db/schemas.pg";

@@ -15,14 +15,14 @@
   "devDependencies": {
     "@types/bun": "1.4.4",
     "typescript": "6.0.2",
-    "pstdio-relay": "workspace:*",
+    "pst-relay": "workspace:*",
     "pg": "^8.20.0",
     "@types/pg": "^8.18.0"
   },
   "dependencies": {
     "pstdio-records": "workspace:*",
-    "pstdio-sync": "workspace:*",
-    "pstdio-sync-contracts": "workspace:*",
+    "pst-sync": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "stream-chain": "4.4.2",
     "stream-json": "3.9.0",
     "zod": "^4.3.6"

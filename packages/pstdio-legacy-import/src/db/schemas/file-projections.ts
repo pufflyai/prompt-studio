@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, foreignKey, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { ArtifactFileProjection } from "pstdio-api-contracts";
+import type { ArtifactFileProjection } from "pst-api-contracts";
 import { documents } from "./documents";
 import { owners } from "./owners";
 

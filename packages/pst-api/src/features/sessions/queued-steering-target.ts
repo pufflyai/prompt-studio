@@ -1,4 +1,4 @@
-import type { QueuedSteeringResult, SteerQueuedFollowUpInput } from "pstdio-api-contracts";
+import type { QueuedSteeringResult, SteerQueuedFollowUpInput } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 
 export const rejectQueuedSteering = (

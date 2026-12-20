@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import type { ExtensionConnectionSignInScope } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { JsonValue } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionConnectionSignInScope } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { JsonValue } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { projects } from "../db/schemas.sqlite";
 import type { ExtensionConnectionCheck } from "../db/sqlite-schema/credentials";
