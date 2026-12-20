@@ -1,5 +1,4 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
-import { milestoneIndexes } from "../milestones/indexes";
 import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
 import { plannerNavigationIndexes } from "./navigation-queries";
@@ -21,7 +20,6 @@ const indexes = () => [
   ...ticketSelectionIndexes,
   // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
-  ...milestoneIndexes,
   ticketViewIndex,
   probe,
 ];
