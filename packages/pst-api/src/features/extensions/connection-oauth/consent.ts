@@ -202,6 +202,7 @@ export const createOAuthConsent = (deps: {
       // A settings tab and a command can check the same grant concurrently.
       flow.device.nextPoll = Number.POSITIVE_INFINITY;
       await poll(flow, flow.device, flow.provider);
+      expire();
     }
     const active = pending.get(slot);
     if (active) return { status: "authorizing" as const, attemptId: active.device?.attemptId };

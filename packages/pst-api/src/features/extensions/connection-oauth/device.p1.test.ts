@@ -46,6 +46,10 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
       )
         return new Response(null, { status: 400 });
       polls++;
+      if (outcome === "expires_during_poll") {
+        now += 1000;
+        return Response.json({ error: "authorization_pending" });
+      }
       if (outcome === "malformed") return new Response("{");
       if (outcome) return Response.json({ error: outcome });
       return Response.json({
@@ -188,6 +192,10 @@ test("device sign-in keeps credentials in the host, respects polling and cancels
     await start();
     now += 5000;
     expect(await status()).toEqual({ status: "disconnected", authorizationFailed: true });
+    outcome = "expires_during_poll";
+    await start();
+    now += 899000;
+    expect(await status()).toEqual({ status: "disconnected" });
     verification = "https://another.example/verify";
     await expect(start()).rejects.toThrow();
     expect(await secretStore.listRefs()).toEqual([]);
