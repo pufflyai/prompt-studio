@@ -14,8 +14,11 @@ import { refreshProjectSkillsInRepos } from "../features/extensions/extension-sk
 import { syncRepoExtensionsForProjectFolder } from "../features/extensions/repo-extensions";
 import { resumeRestoredFolderSetup } from "../features/projects/project-folder";
 import { resolveOrphanedSessions } from "../features/sessions/startup";
-import { provisionProjectWorkspaces } from "../features/workspaces/provision-coordinator";
-import { reconcileProviderWorkspaces } from "../features/workspaces/workspace-provider-reconciliation";
+import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../features/workspaces/provision-coordinator";
+import {
+  reconcileProviderWorkspaces,
+  retryLocalWorkspaceResolutions,
+} from "../features/workspaces/workspace-provider-reconciliation";
 import { apiLogger } from "../lib/logger";
 import { traceSetupPhase } from "../lib/setup-phase";
 import { ProjectNotFoundError } from "../services/extension-service";
@@ -58,10 +61,12 @@ const recoverProjectWorkspaces = async <T>(
 
 const reconcileProjectWorkspaces = (deps: RouteDeps, projectIds: string[], signal?: AbortSignal) => {
   return Promise.allSettled(
-    projectIds.map(async (projectId) => {
-      if (signal?.aborted) return;
-      await reconcileProviderWorkspaces(deps, projectId, { signal, retryUntilReadyMs: 5_000 });
-    }),
+    // Providers can depend on the project folder. Its restore may outlast the provider retry window.
+    projectIds.map((projectId) =>
+      inProjectWorkspaceQueue(deps, projectId, () =>
+        reconcileProviderWorkspaces(deps, projectId, { signal, retryUntilReadyMs: 5_000 }),
+      ),
+    ),
   )
     .then((results) => {
       for (const [index, result] of results.entries()) {
@@ -82,6 +87,7 @@ const provisionRecoveredWorkspaces = (deps: RouteDeps, projectIds: string[], sig
       const restored = await resumeRestoredFolderSetup(deps, projectId);
       if (signal?.aborted) return;
       await provisionProjectWorkspaces(deps, projectId, undefined, { skipWorkspaceId: restored?.id });
+      if (!signal?.aborted) await retryLocalWorkspaceResolutions(deps, projectId, signal);
     }),
   ).then(() => undefined);
 
