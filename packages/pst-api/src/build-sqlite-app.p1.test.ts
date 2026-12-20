@@ -2,18 +2,18 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createApp } from "./app";
 import { resolveAppConfig } from "./app-config";
 import { productionAppDependencies } from "./app-extension-services";
-import { buildSqliteApp } from "./build-sqlite-app";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { folderProjectInput } from "./test-utils/folder-project-input";
 
-const open = (home: string) => {
+const open = (home: string, storage = join(home, "storage")) => {
   const config = resolveAppConfig({
-    env: { PSTDIO_DB_PATH: join(home, "pstdio.db"), PSTDIO_STORAGE_PATH: join(home, "storage") },
+    env: { PSTDIO_DB_PATH: join(home, "pstdio.db"), PSTDIO_STORAGE_PATH: storage },
   });
   config.extensions = { buildWebviews: false, release: null };
-  return buildSqliteApp(
+  return createApp(
     { config, host: { kind: "standalone", token: "test-local" } },
     {
       ...productionAppDependencies,
@@ -30,6 +30,20 @@ test("the opted-in SQLite API protects its routes, creates a folder project and 
   try {
     process.env.PSTDIO_HOME = home;
     process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
+    const external = mkdtempSync(join(tmpdir(), "sqlite-external-storage-"));
+    try {
+      const probe = await open(home, external).then(
+        async (app) => {
+          await app.close();
+          return "unexpected open";
+        },
+        (error) => error.message,
+      );
+      expect(probe).toContain("dedicated home");
+      expect(existsSync(join(home, "app.db"))).toBe(false);
+    } finally {
+      rmSync(external, { recursive: true, force: true });
+    }
     const first = await open(home);
     const device = first.deps.localDevice.deviceId;
     try {
@@ -48,6 +62,10 @@ test("the opted-in SQLite API protects its routes, creates a folder project and 
     } finally {
       await first.close();
     }
+    delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+    await expect(open(home)).rejects.toThrow("SQLite home");
+    expect(existsSync(join(home, "pstdio.db.lock.sqlite"))).toBe(false);
+    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
     const second = await open(home);
     try {
       await second.extensionsReady;

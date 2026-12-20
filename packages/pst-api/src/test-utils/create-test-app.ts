@@ -26,6 +26,15 @@ export interface TestAppOptions {
   connectionSecretStore?: ConnectionSecretStore;
 }
 
+const hasLegacyServices = (
+  handle: Awaited<ReturnType<typeof createApp>>,
+): handle is Awaited<ReturnType<typeof import("../app-services").buildApp>> =>
+  handle.deps.extensionApiMode.storage === "legacy" &&
+  !!handle.deps.extensionStorageService &&
+  !!handle.deps.extensionResourceSequencesService &&
+  !!handle.deps.boardViewsService &&
+  "create" in handle.deps.activityEventsService;
+
 export const createTestApp = async (options: TestAppOptions = {}) => {
   const tempRoot = options.storageRoot === undefined ? mkdtempSync(join(tmpdir(), "pstdio-api-test-app-")) : undefined;
   const harnessRegistry = options.harnessRegistry;
@@ -52,6 +61,10 @@ export const createTestApp = async (options: TestAppOptions = {}) => {
         connectionSecretStore: options.connectionSecretStore,
       },
     );
+    if (!hasLegacyServices(handle)) {
+      await handle.close();
+      throw new Error("This test fixture requires the legacy app services");
+    }
     const closeApp = handle.close;
 
     return {

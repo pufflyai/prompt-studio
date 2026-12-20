@@ -1,11 +1,18 @@
 # pst-db
 
 The supported root export temporarily forwards to `pstdio-legacy-import`.
-Existing homes continue using that runtime. The full API refuses
-`PSTDIO_EXPERIMENTAL_SQLITE=1` until the Phase 4 records and core-kind services
-replace its legacy table callers.
+The API uses PGlite by default. To try the SQLite API on Bun 1.4.4, set
+`PSTDIO_EXPERIMENTAL_SQLITE=1` and point `PSTDIO_HOME` at a new, empty
+directory. Keep the database, storage and account paths at their defaults
+inside that directory. The API refuses existing legacy data. Removing the
+flag does not convert an experimental home back to PGlite. Use the original
+home with the flag unset to return to the released runtime.
 
-`pst-db/sqlite` exposes the isolated experimental core:
+The pilot supports Records-backed extension text fields. Standalone file
+projections and first-party extension migration are still in progress.
+Use a disposable home and local test projects for qualification.
+
+The isolated experimental core is available through `pst-db/sqlite`.
 
 ```ts
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
@@ -48,8 +55,9 @@ credential unique expression uses `CASE` with the same null-to-empty mapping as
 expressions, so this equivalent schema expression keeps generation valid.
 
 This is the Phase 3 core boundary in [ADR 0185](../../documentation/adrs/0185-local-data-on-sqlite.md).
-Existing API P0/P1 tests remain legacy tests. SQLite core tests do not establish
-full app, desktop startup, memory, or existing-home upgrade qualification.
+The startup test exercises authenticated project creation and reopening through
+the SQLite API. The broader API suite still uses legacy fixtures. Desktop
+startup, memory and existing-home upgrades need separate qualification.
 
 The API's offline `stageSqlitePreferences` step runs the core copy and reads
 project preferences under the same legacy lock. Global and device values stay in

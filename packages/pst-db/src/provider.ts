@@ -4,13 +4,8 @@ export const isExperimentalSqliteEnabled = (environment: Record<string, string |
 export const selectDatabaseProvider = (environment: Record<string, string | undefined> = process.env) =>
   isExperimentalSqliteEnabled(environment) ? ("sqlite" as const) : ("legacy" as const);
 
-// The full API still needs the Phase 4 records and core-kind services. Keeping this boundary
-// explicit prevents an app with missing tables from being mistaken for a supported SQLite host.
-export const requireSupportedAppDatabaseProvider = (environment: Record<string, string | undefined> = process.env) => {
-  const provider = selectDatabaseProvider(environment);
-  if (provider === "sqlite")
-    throw new Error(
-      "sqlite_api_integration_pending: the experimental SQLite core is available through pst-db/sqlite; the full app requires the Phase 4 records integration.",
-    );
-  return provider;
+// A caller that specifically requests a legacy worker must not override provider selection.
+export const requireLegacyAppDatabaseProvider = (environment: Record<string, string | undefined> = process.env) => {
+  if (selectDatabaseProvider(environment) !== "legacy")
+    throw new Error("The legacy app database is disabled while experimental SQLite is selected.");
 };

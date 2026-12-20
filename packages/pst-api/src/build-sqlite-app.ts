@@ -1,6 +1,8 @@
-import { join } from "node:path";
+import { lstatSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { createStoragePositions } from "pst-api-contracts";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { resolvePstHome } from "pst-paths";
 import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
 import { createAppNativeDocuments } from "./app-native-documents";
@@ -23,10 +25,28 @@ import { startNotificationWakeTimer } from "./notification-wake-timer";
 import { openSqliteAppHost } from "./open-sqlite-app-host";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 
+// Extension discovery uses the process home. A database-only override must never
+// pair an empty experimental database with the released app's files and login.
+const requireDedicatedHome = (config: CreateAppInput["config"]) => {
+  const home = resolvePstHome();
+  const storage = join(home, "storage");
+  const account = join(home, "native-account.json");
+  if (
+    resolve(config.database.path) !== join(home, "pstdio.db") ||
+    resolve(config.storage.root) !== storage ||
+    (config.accountFile && resolve(config.accountFile) !== account) ||
+    [storage, account, join(home, "records")].some((path) =>
+      lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink(),
+    )
+  )
+    throw new Error("Experimental SQLite requires a dedicated home for its database, storage and account.");
+};
+
 export const buildSqliteApp = async (
   input: CreateAppInput,
   dependencies: AppDependencies = productionAppDependencies,
 ) => {
+  requireDedicatedHome(input.config);
   const { app, runtimeHost, storageRoot, requestQuietPeriod, eventBus } = createAppTransport(input);
   let deps!: RouteDeps;
   const getDeps = () => deps;

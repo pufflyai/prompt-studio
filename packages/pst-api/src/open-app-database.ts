@@ -1,4 +1,4 @@
-import { requireSupportedAppDatabaseProvider } from "pst-db/provider";
+import { requireLegacyAppDatabaseProvider } from "pst-db/provider";
 import type { AppLifecycle } from "./app-contracts";
 
 export const openAppDatabase = async (
@@ -7,7 +7,7 @@ export const openAppDatabase = async (
   storageRoot?: string,
   onReleasedUpgrade?: () => void,
 ) => {
-  requireSupportedAppDatabaseProvider();
+  requireLegacyAppDatabaseProvider();
   const { openLegacyAppDatabase } = await import("./open-legacy-app-database");
   return openLegacyAppDatabase(path, lifecycle, storageRoot, onReleasedUpgrade);
 };
