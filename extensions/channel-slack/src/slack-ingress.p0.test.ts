@@ -37,6 +37,13 @@ test("a trusted workspace event carries an exact sender, channel, message and th
   expect(readSlackMessage(root, install)).toMatchObject({ threadTs: root.event.ts, kind: "app_mention" });
 });
 
+test("oversized mentions retain authorization context without retaining the payload", () => {
+  const mention = (size: number) =>
+    readSlackMessage({ ...input, event: { ...input.event, type: "app_mention", text: "x".repeat(size) } }, install);
+  expect(mention(12000)?.text).toHaveLength(12000);
+  expect(mention(12001)).toMatchObject({ tooLong: true, text: "[too long]" });
+});
+
 test("a reply also sent to the channel keeps its thread and only the sender's own text", () => {
   const event = { ...input.event, subtype: "thread_broadcast", root: { text: "quoted update" } };
   expect(readSlackMessage({ ...input, event }, install)).toEqual(readSlackMessage(input, install));
@@ -242,6 +249,26 @@ test("the pinned Socket Mode SDK waits to send envelope acknowledgements on the 
   } finally {
     release();
     await close?.();
+    await server.stop(true);
+  }
+});
+
+test.each([
+  ["internal_error", "offline"],
+  ["invalid_auth", "credential_unavailable"],
+])("Socket Mode classifies %s during gateway startup", async (error, code) => {
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({ ok: false, error }) });
+  try {
+    await expect(
+      openSlackIngress({
+        apiUrl: new URL("api/", server.url).href,
+        token: "xapp-test-fixture",
+        installation: install,
+        disconnected: () => {},
+        ingest: async () => "ignored",
+      }),
+    ).rejects.toMatchObject({ code });
+  } finally {
     await server.stop(true);
   }
 });

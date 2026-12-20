@@ -1,5 +1,6 @@
 import {
   type AssetReference,
+  type ExtensionContextBase,
   type ExtensionStorageApi,
   eventRef,
   type StorageRecord,
@@ -19,6 +20,7 @@ export type Health =
   | "credential_unavailable"
   | "wrong_workspace"
   | "workspace_unavailable"
+  | "provider_unavailable"
   | "offline";
 
 export type Connection = {
@@ -33,6 +35,10 @@ export type Connection = {
   deliveryGeneration?: number;
   health: Health;
   runId: string | null;
+  providerWorker?: string;
+  installation?: string;
+  legacyRevoked?: boolean;
+  threads?: boolean;
   /** Disconnected so the owner can change tokens. Saving settings reconnects. */
   editing?: true;
 };
@@ -40,6 +46,8 @@ export type Connection = {
 export const connectionDeliveryGeneration = (connection: Connection) =>
   connection.deliveryGeneration ?? connection.generation;
 
+export const currentDelivery = (connection: Connection, generation?: number) =>
+  generation === undefined ? !connection.legacyRevoked : generation === connectionDeliveryGeneration(connection);
 export type Destination = {
   schema: 1;
   alias: string;
@@ -53,6 +61,12 @@ export type Destination = {
 export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
 
 export const channelIndexes: StorageRecordIndex[] = [
+  {
+    name: "providers",
+    keyPrefix: "provider/",
+    orderBy: [{ field: "teamId", direction: "asc" }],
+    fields: { teamId: { path: ["teamId"], type: "string" } },
+  },
   {
     name: "destinations",
     keyPrefix: "destination/",
@@ -72,6 +86,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
+      teamId: { path: ["target", "teamId"], type: "string" },
       destination: { path: ["destination"], type: "string" },
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
@@ -118,8 +133,9 @@ export const save = async (
 
 export const connectionKey = "slack-connection";
 
-export const readConnection = async (storage: ExtensionStorageApi) => {
-  const record = await storage.records.read(storage.records.id(connectionKey));
+export const readConnection = async (storage: ExtensionStorageApi, scope = "") => {
+  const key = scope.startsWith("@") ? `provider/${scope.slice(1).split("/")[0]}` : connectionKey;
+  const record = await storage.records.read(storage.records.id(key));
   return { record, value: schemaValue<Connection>(record) };
 };
 
@@ -154,6 +170,8 @@ export const prepareSourceAudience = async (
   if (saved.records.length) return;
   const first = await readDestination(storage, "default");
   let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
+  if (first.value && teamId.startsWith("@"))
+    alias = `channel-${Bun.CryptoHasher.hash("sha256", channelId, "hex").slice(0, 20)}`;
   let previous = alias === "default" ? first : await readDestination(storage, alias);
   // A user may have reassigned the original alias. Keep its existing audience.
   if (previous.value) {
@@ -279,7 +297,7 @@ export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: s
 export const readOutgoingText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
   const { value } = await readDelivery(storage, delivery.id);
   const text = await readDeliveryText(storage, delivery);
-  return value?.linksRewritten ? text : slackLinks(text);
+  return value?.target.teamId.startsWith("@") || value?.linksRewritten ? text : slackLinks(text);
 };
 
 export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
@@ -322,4 +340,15 @@ export const reconcileInterruptedDeliveries = async (
     if (await recoverDelivery(journal, delivery.id, delivery)) changed = true;
   }
   return changed;
+};
+
+export const connections = async (ctx: ExtensionContextBase) => {
+  const scopes = [""];
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.storage.records.query({ index: "providers", limit: 50, cursor });
+    for (const row of page.records) if (typeof row.fields.teamId === "string") scopes.push(row.fields.teamId);
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  return scopes;
 };

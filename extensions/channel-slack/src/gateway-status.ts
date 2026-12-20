@@ -1,9 +1,9 @@
 import { slackMessageId } from "./delivery";
 import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
 import { retryCleanup } from "./gateway-reactions";
-import type { Inbound } from "./inbound-store";
 import type { reactionMarkers } from "./reaction-markers";
 import { platformError, postFailure } from "./slack-errors";
+import type { Inbound } from "./status-event";
 
 export const gatewayStatus = (
   address: GatewayAddress,

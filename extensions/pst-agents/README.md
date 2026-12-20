@@ -169,7 +169,7 @@ are included only when the historical source proves them. Supervisor keeps no tr
 database or copy. Recall remains available while the agent is Off. This capability
 requires the separately released PS-1509 host/SDK prerequisite.
 
-This revision requires public extension API 0.6.6, G1 conditional submission admission,
+This revision requires extension API 0.6.8 for conditional steering, G1 conditional submission admission,
 bounded saved-history reads, host-owned instruction snapshots and a supporting native harness.
 Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing

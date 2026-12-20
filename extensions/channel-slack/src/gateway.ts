@@ -17,7 +17,7 @@ import { openSlackIngress } from "./slack-socket";
 
 const stateDirectory = () => {
   let root = realpathSync(process.cwd());
-  for (const component of [".pstdio", "extension-storage", "pstdio.channels", "gateway"]) {
+  for (const component of [".pstdio", "extension-storage", "pstdio.channel-slack", "gateway"]) {
     root = join(root, component);
     try {
       mkdirSync(root, { mode: 0o700 });

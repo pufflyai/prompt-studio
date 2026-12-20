@@ -2,18 +2,18 @@ import {
   type ControlsApplyInput,
   type ControlsQueryParams,
   type ControlsQueryResult,
-  defineSettingsPanel,
+  defineCommand,
   defineSettingsSection,
   defineView,
   eventRef,
   l10n,
-  workbenchSlots,
+  params,
 } from "@pstdio/sdk/extensions";
 import french from "../l10n/fr.json" with { type: "json" };
 import { newSlackConnection, onAssignedDevice } from "./connection";
 import { connect, disconnect, stale } from "./connection-edit";
 import { slackTokenVariable } from "./gateway-protocol";
-import { settingsActions, sourceSettings } from "./settings-actions";
+import { sourceSettings } from "./settings-actions";
 import { readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { type Connection, channelsChanged, type Health, readConnection } from "./store";
@@ -36,6 +36,9 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     ),
     workspace_unavailable: t(
       l10n("settings.unavailable", "Open the project folder on the device where you connected Slack."),
+    ),
+    provider_unavailable: t(
+      l10n("providers.unavailable", "Install and enable a compatible Slack for Channels extension."),
     ),
     offline: t(l10n("settings.offline", "Offline")),
   };
@@ -78,7 +81,7 @@ type SettingsResult = ControlsQueryResult & {
   credentialFields?: Record<string, string>;
   actionBindings: Awaited<ReturnType<typeof sourceSettings>>["actionBindings"];
 };
-const form = defineView({
+export const channelSettings = defineView({
   id: "settings",
   title: "Slack",
   icon: "Slack",
@@ -173,16 +176,26 @@ const form = defineView({
     },
   },
 });
-export const channelSettings = { ...form, body: { ...form.body, toolbarActions: settingsActions } };
 export const channelsSection = defineSettingsSection({
   id: "channels",
   title: l10n("views.title", "Channels"),
   order: 50,
   submenuIcon: "MessagesSquare",
 });
-export const settingsPanel = defineSettingsPanel({
-  id: "slack",
-  view: channelSettings.ref,
-  slot: workbenchSlots.projectSettings,
-  section: channelsSection.ref,
+
+export const settingsQuery = defineCommand({
+  id: "settings-query",
+  title: l10n("providers.query", "Read channel settings"),
+  params: { input: params.json({ required: true }) },
+  run(ctx, { input }) {
+    return channelSettings.body.query(ctx, input as ControlsQueryParams);
+  },
+});
+export const settingsApply = defineCommand({
+  id: "settings-apply",
+  title: l10n("providers.apply", "Apply channel settings"),
+  params: { input: params.json({ required: true }) },
+  run(ctx, { input }) {
+    return channelSettings.body.onApply(ctx, input as ControlsApplyInput);
+  },
 });
