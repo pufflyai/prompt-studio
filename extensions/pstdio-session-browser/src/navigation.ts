@@ -164,7 +164,9 @@ export const resolve = defineCommand({
         if (!isProjectSessionResource(ref, ctx.projectId)) return null;
         const session = await ctx.sessions.get(ref.id);
         if (!session || session.archived) return null;
-        const resource = { ...ref, ...sessionResource(session, ctx.projectId) };
+        // Older visits saved a session nickname as the shorthand.
+        const { shorthand: _shorthand, ...saved } = ref;
+        const resource = { ...saved, ...sessionResource(session, ctx.projectId) };
         return { resource, target: sessionTarget(resource) };
       }),
     );

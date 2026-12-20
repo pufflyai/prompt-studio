@@ -105,7 +105,7 @@ const available = (ctx: WorkbenchModuleContext, target: NavigationTarget): boole
 
 const resolveRecentResources = (projectId: string, refs: ResourceRef[], signal?: AbortSignal) => {
   // URLs and older saved visits can carry just an ID. Ask the same presentation
-  // provider as the session tabs for current nicknames and status in one batch.
+  // provider as the session tabs for current titles and status in one batch.
   const presentation = getCachedDashboardExtensionMetadata(projectId)?.resourcePresentations?.find(
     ({ resourceKind }) => resourceKind.id === "session" && resourceKind.extensionId === "pstdio",
   );
@@ -200,7 +200,7 @@ export const createRecentResourcesModule = (resolveRecent = resolveRecentResourc
           const items = await resolveRecent(projectId, refs, signal);
           if (projectId !== ctx.pages.store.getState().projectId) return [];
           return items.flatMap(({ resource, target }) => {
-            if (!target || !resource.label || (resource.type === "session" && !resource.shorthand)) return [];
+            if (!target || !resource.label) return [];
             const title = resource.label;
             const label =
               resource.shorthand && !title.startsWith(resource.shorthand) ? `${resource.shorthand} · ${title}` : title;

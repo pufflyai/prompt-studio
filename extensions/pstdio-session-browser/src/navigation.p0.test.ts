@@ -146,7 +146,9 @@ test("public resolution preserves canonical identity and omits explicit foreign 
   expect(await resolve.run(ctx, { resources: foreign })).toEqual([]);
   expect(reads).toEqual([]);
   const canonical = { type: "session", id: "s", extensionId: "pstdio", projectId: ctx.projectId };
-  expect(await resolve.run(ctx, { resources: [canonical] })).toMatchObject([{ resource: canonical }]);
+  const saved = await resolve.run(ctx, { resources: [{ ...canonical, shorthand: "quick-lime" }] });
+  expect(saved).toMatchObject([{ resource: { ...canonical, label: "Saved" } }]);
+  expect(saved).not.toHaveProperty("0.resource.shorthand");
   expect(await resolve.run(ctx, { resources: [{ type: "session", id: "s" }] })).toMatchObject([
     { resource: canonical },
   ]);
