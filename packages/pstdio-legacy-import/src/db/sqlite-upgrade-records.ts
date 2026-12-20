@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@electric-sql/pglite";
-import { verifyOrderedOperation, verifyOrderedRecord } from "pstdio-sync/records";
+import { orderedBody, verifyOrderedOperation, verifyOrderedRecord } from "pstdio-sync/records";
 import { readFileDocumentState } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import {
@@ -18,6 +19,7 @@ import {
 import type { documents } from "./schemas/documents";
 import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
 import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
+import { legacyDocumentGroups, legacyDocumentPages, legacyFields } from "./sqlite-upgrade-documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
@@ -60,9 +62,16 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
     if (canonical.recordId !== row.record_id) throw new Error("Legacy canonical identity mismatch");
     await verifyOrderedRecord(canonical);
   }
-  if (row.shared || Object.keys(row.native_sources as object).length)
+  const sources = decodeProjectionValue(row.native_sources as Row["value"]);
+  const bound = canonical && !canonical.deleted ? orderedBody(canonical).nativeSources : {};
+  if (row.shared || (!row.deleted && !isDeepStrictEqual(sources, bound)))
     throw new Error("Legacy record requires additional channel conversion");
+  const native =
+    canonical && !row.deleted && Object.keys(bound).length
+      ? await legacyFields(tx, files, projectId, row.owner_id, canonical)
+      : undefined;
   return {
+    native,
     ownerId: row.owner_id,
     recordId: row.record_id,
     canonical,
@@ -83,6 +92,16 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
   addresses: (projectId: string) => legacyAddresses(tx, projectId),
   links: (projectId: string) => legacyLinks(tx, projectId),
+  async fieldCount(projectId: string) {
+    const { rows } = await tx.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM documents d JOIN owners o ON o.id=d.owner_id
+      WHERE o.project_id=$1 AND d.kind='local' AND d.key LIKE '["ordered-native-field",%'`,
+      [projectId],
+    );
+    return rows[0]!.count;
+  },
+  documentGroups: (projectId: string) => legacyDocumentGroups(tx, projectId),
+  documentPages: (projectId: string, ownerId: number) => legacyDocumentPages(tx, files, projectId, ownerId),
   numberDigest: inventory.tables.find((t) => t.name === "resource_numbers"),
   numberProjects: () => legacyNumberProjects(tx),
   prefixes: (projectId: string) => legacyPrefixes(tx, projectId),

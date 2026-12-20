@@ -39,7 +39,14 @@ export const checkRelayCoverage = async (
   const invalid = await tx.query(
     `SELECT 1 FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
     (d.kind='local' AND d.key='records') OR
-    (d.kind='shared' AND d.key=$1 AND o.extension_id=$2)) LIMIT 1`,
+    (d.kind='shared' AND d.key=$1 AND o.extension_id=$2) OR
+    (d.kind IN ('local','shared') AND d.key LIKE '["native-markdown",%') OR
+    (d.kind='local' AND d.key LIKE '["ordered-native-field",%') OR
+    (d.kind='room' AND EXISTS (SELECT 1 FROM documents parent
+      WHERE parent.id=d.room_of AND parent.owner_id=d.owner_id AND parent.key LIKE '["native-markdown",%')) OR
+    (d.kind='local' AND d.key LIKE '["ordered-native-room",%' AND EXISTS (
+      SELECT 1 FROM documents room WHERE room.owner_id=d.owner_id AND room.kind='room'
+      AND room.key='["editor-room",' || substr(d.key,length('["ordered-native-room",')+1)))) LIMIT 1`,
     [projectInfoDocumentId, coreOwnerId],
   );
   if (invalid.rows.length) throw new Error("Unconverted legacy documents");

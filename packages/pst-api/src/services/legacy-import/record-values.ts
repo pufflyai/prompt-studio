@@ -21,7 +21,7 @@ import {
   visible,
 } from "pstdio-records";
 import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pstdio-sync/records";
-import { kindName, recordId } from "../records/identity";
+import { kindName, recordId, requestHash } from "../records/identity";
 import { withAsset } from "./assets";
 import type { stageLinks } from "./links";
 
@@ -75,7 +75,8 @@ const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
     return stamp(record);
   }
   const body = orderedBody(row.canonical);
-  if (body.shared || Object.keys(body.nativeSources).length) throw new Error("Unsupported legacy canonical channel");
+  if (body.shared || (!row.deleted && Object.keys(body.nativeSources).length && !row.native))
+    throw new Error("Unsupported legacy canonical channel");
   record.val = withAsset(object(body.value) ? body.value : { value: body.value }, body.asset);
   for (const [key, graph] of Object.entries(row.canonical.texts ?? {})) {
     if (!key.startsWith("/value/") || graph.pending.length) throw new Error("Unresolved legacy text history");
@@ -209,11 +210,28 @@ const attachLinks = (
   return visible(record.id, record.kind, base, pending)!;
 };
 
+const roomSave = ({ kind, id }: RecordState, row: LegacyRecordRow, schema: Schema, device: string) => {
+  if (!row.native) return;
+  const { fields, edits } = row.native;
+  if (fields.some((field) => !schema[kind]?.text?.includes(field)))
+    throw new Error("Undeclared legacy native text field");
+  if (!Object.keys(edits).length) return;
+  return {
+    id: `room:${requestHash([device, id, edits])}`,
+    device,
+    base: 0,
+    at: 0,
+    changes: [{ id, kind, text: edits }],
+  } satisfies Save;
+};
+
 export const importRecord = async (
   owner: RecordOwner,
   row: LegacyRecordRow,
   queue: Map<string, Save[]>,
   joined: boolean,
+  saves: Save[],
+  device: string,
   links?: Awaited<ReturnType<typeof stageLinks>>,
 ) => {
   const { id, kind } = address(owner, row.recordId);
@@ -225,6 +243,12 @@ export const importRecord = async (
   const expected = row.deleted ? {} : withAsset(object(row.value) ? row.value : { value: row.value }, row.asset);
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))
     throw new Error("Legacy visible record verification failed");
+  const room = roomSave(record, row, owner.schema, device);
+  if (room) {
+    saves.push(room);
+    pending.push(room);
+    record = visible(id, kind, base, pending)!;
+  }
   const entries = links?.entries(id);
   if (entries) record = attachLinks(record, base, pending, owner.schema[kind]?.refs, entries);
   checkLimits([record]);

@@ -1,11 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RecordState, Store } from "pstdio-records";
 import { boardPages } from "./boards";
+import { documentPages } from "./documents";
 import type { RecordPlan } from "./record-stage";
 import { skillKind, skillPages } from "./skills";
 
 export const localKinds = (plan: RecordPlan) => [
   "core/preference",
+  ...plan.documents.map((d) => d.kind),
   ...new Set(plan.boards.map((b) => b.fullKind)),
   ...(plan.skillCount ? [skillKind] : []),
 ];
@@ -28,5 +30,6 @@ export const stageLocalItems = async (store: Store, plan: RecordPlan) => {
   };
   for await (const page of boardPages(store, plan.source, plan.boards)) stage(page);
   for await (const page of skillPages(store, plan)) stage(page);
+  for await (const page of documentPages(store, plan)) stage(page);
   if (offset < prefix) throw new Error("Unexpected staged local items");
 };

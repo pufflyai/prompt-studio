@@ -11,6 +11,7 @@ import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan } from "./boards";
+import { documentPlan } from "./documents";
 import { stageLinks } from "./links";
 import { localKinds, stageLocalItems } from "./local-items";
 import { metadataRecords, stageMetadata } from "./metadata";
@@ -107,8 +108,10 @@ export const recordPlan = async (
     groups.filter((g) => g.projectId === projectId),
     declarations,
   );
+  const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    9,
+    10,
+    documents,
     skillCount,
     skillCount ? source.skillDigest : null,
     source.numberDigest ?? null,
@@ -133,6 +136,7 @@ export const recordPlan = async (
       ? await stageLinks(target.sqlite, source, projectId, new Map(owners.map((o) => [o.id, o])), targets)
       : undefined;
   return {
+    documents,
     links,
     targets,
     skillCount,
@@ -214,21 +218,26 @@ async function* convertedPages(
   plan: RecordPlan,
   owners: Map<number, RecordOwner>,
   queue: ReturnType<typeof pendingIndex>,
+  saves: Save[],
 ) {
   const reserved = new Set(localKinds(plan));
+  let fields = 0;
   const verifyAssets = legacyAssetVerifier(plan.storageRoot, plan.projectId);
   for await (const page of plan.source.pages(plan.projectId, "extensions")) {
     const puts = [];
     for (const row of page) {
       const owner = owners.get(row.ownerId)!;
+      fields += row.native?.fields.length ?? 0;
       await verifyAssets(owner.extensionId, row);
-      const record = await importRecord(owner, row, queue, !!plan.relay, plan.links);
+      const record = await importRecord(owner, row, queue, !!plan.relay, saves, plan.device, plan.links);
       if (reserved.has(record.kind)) throw new Error("Legacy record uses a reserved local kind");
       if (!plan.links) plan.targets?.index(owner, record);
       puts.push({ record, deleted: record.vdeleted });
     }
     yield puts;
   }
+  if (fields !== (await plan.source.fieldCount(plan.projectId)))
+    throw new Error("Unresolved legacy native field markers");
   if (plan.targets) yield* numberPages(plan.source, plan.projectId, plan.targets, queue);
 }
 
@@ -244,7 +253,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   await stageTransfers(store, plan);
   let live = 0;
   let tombstones = 0;
-  for await (const page of convertedPages(plan, owners, queue)) {
+  for await (const page of convertedPages(plan, owners, queue, saves)) {
     const copying = live + tombstones >= prefix;
     const puts = page.map(({ record, deleted }) => {
       if (deleted) tombstones++;
@@ -261,6 +270,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
     throw new Error("Staged record count mismatch");
   plan.links?.verify(store);
   await stageLocalItems(store, plan);
+  if (new Set(saves.map((s) => s.id)).size !== saves.length) throw new Error("Conflicting legacy room save");
   stagePending(store, relay ? saves : []);
   return { live, tombstones, pending: relay ? saves.length : 0 };
 };
