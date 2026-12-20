@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { e2eExtensions } from "../default-extensions";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { startPublicTextPeer } from "./packaged-public-text-peer.fixture";
@@ -40,11 +40,10 @@ export const createCloudAcceptanceFixture = async (
   );
   const source = join(root, "unrelated-extension");
   mkdirSync(source);
-  for (const name of [
-    "grouped-storage-extension.ts",
-    "cloud-acceptance-commands.ts",
-    "collection-observation-command.ts",
-  ])
+  const pilot = process.env.E2E_SQLITE === "1";
+  const api = pilot ? recordsExtensionApi : legacyExtensionApi;
+  const entry = pilot ? "records-acceptance-extension.ts" : "grouped-storage-extension.ts";
+  for (const name of pilot ? [entry] : [entry, "cloud-acceptance-commands.ts", "collection-observation-command.ts"])
     cpSync(join(import.meta.dirname, "fixtures", name), join(source, name));
   writeFileSync(
     join(source, "package.json"),
@@ -53,8 +52,8 @@ export const createCloudAcceptanceFixture = async (
       publisher: "example",
       version: "1.0.0",
       type: "module",
-      main: "./grouped-storage-extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      main: `./${entry}`,
+      engines: { pstdio: `^${api.apiVersion}` },
     }),
   );
   // The unrelated extension consumes the packed public SDK. It has no sync, merge or crypto code.
