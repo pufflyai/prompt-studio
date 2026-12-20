@@ -102,3 +102,51 @@ test("public Records keeps supplied point keys distinct from selected payload-pa
     await f.close();
   }
 });
+
+test("an imported outcome joins by its exact project collection address even when the copied ID is wrong", async () => {
+  const f = await readModelHostFixture({ admitInitial: false });
+  try {
+    const definition = structuredClone(bundle);
+    definition.models.outcomes!.fields.key!.derive = {
+      kind: "itemKey",
+      codec: "project-collection-v1",
+      prefix: "reviews",
+    };
+    await f.configure(f.owner, [definition]);
+    await f.records.registerKinds({ ...f.owner, kinds: { "review-request": {}, "review-outcome": {} } });
+    const records = f.records.forOwner(f.owner);
+    const key = '🤔"\\]';
+    const address = (project: string) => JSON.stringify(["project", project, "collection", "reviews", key]);
+    await records.commit({
+      operationId: "prepare",
+      edits: [
+        { kind: "review-request", id: "r", replace: { id: key } },
+        { kind: "review-outcome", id: address("other"), replace: { kind: "answered", requestId: key } },
+      ],
+    });
+    const read = async () => {
+      const models = records.readModels;
+      const prepared = await models.prepare({ bundle: bundle.id });
+      try {
+        const { selection } = await models.select({ binding: prepared.binding, plan: "page" });
+        return (await models.project({ selection })).rows[0]!.fields.answered;
+      } finally {
+        await prepared.close();
+      }
+    };
+    expect(await read()).toBe(0);
+    const id = address(records.projectId);
+    await records.commit({
+      operationId: "answer",
+      edits: [{ kind: "review-outcome", id, replace: { kind: "answered", requestId: "untrusted" } }],
+    });
+    expect(await read()).toBe(1);
+    await records.commit({
+      operationId: "cancel",
+      edits: [{ kind: "review-outcome", id, replace: { kind: "cancelled" } }],
+    });
+    expect(await read()).toBe(0);
+  } finally {
+    await f.close();
+  }
+});

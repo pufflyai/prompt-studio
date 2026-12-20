@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { projectCollectionItemId } from "../../data/project-record-ids";
 import { noteModels, noteOptions, seedNotes } from "./memory-read-models.fixture";
 import { createMemoryRecords } from "./memory-records";
 
@@ -181,6 +182,54 @@ test("model watch reports an ordinary plan error and settles ready and closed", 
     await prepared.close();
   } finally {
     await subscription?.close();
+    await f.close();
+  }
+});
+
+test("collection key projection rejects an alternate JSON spelling and another project", async () => {
+  const projectId = 'p"π';
+  const f = createMemoryRecords({
+    projectId,
+    kinds: { note: {} },
+    readModels: [
+      {
+        id: "lookup",
+        version: 1,
+        models: {
+          notes: {
+            kinds: ["note"],
+            fields: {
+              key: {
+                type: "string",
+                role: "key",
+                derive: { kind: "itemKey", prefix: "notes", codec: "project-collection-v1" },
+              },
+            },
+          },
+        },
+        plans: { list: { model: "notes", fields: ["key"], where: { field: "key", op: "notEmpty" }, orderBy: [] } },
+      },
+    ],
+  });
+  try {
+    const id = projectCollectionItemId(projectId, "notes", "😊");
+    await f.records.commit({
+      operationId: "import",
+      edits: [id, id.replace("😊", "\\ud83d\\ude0a"), projectCollectionItemId("other", "notes", "x")].map((id) => ({
+        id,
+        kind: "note",
+        replace: { key: "wrong" },
+      })),
+    });
+    const models = f.records.readModels;
+    const prepared = await models.prepare({ bundle: "lookup" });
+    try {
+      const { selection } = await models.select({ binding: prepared.binding, plan: "list" });
+      expect((await models.project({ selection })).rows).toEqual([{ id, fields: { key: "😊" } }]);
+    } finally {
+      await prepared.close();
+    }
+  } finally {
     await f.close();
   }
 });

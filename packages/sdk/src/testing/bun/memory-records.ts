@@ -98,6 +98,7 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
     ready,
   });
   const models = createMemoryRecordModels({
+    projectId,
     store,
     owner,
     definitions,

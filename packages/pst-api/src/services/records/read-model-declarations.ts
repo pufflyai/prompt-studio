@@ -1,3 +1,4 @@
+import { projectCollectionPrefix } from "pst-api-contracts/extension-host";
 import type { RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import { jsonSchema } from "pst-sync-contracts";
 import type { ModelBundle, Schema } from "pstdio-records";
@@ -30,7 +31,11 @@ export const ownRecordModelDeclarations = (captured: RecordModelDeclarationSnaps
   };
 };
 
-export const qualifyRecordModelDeclaration = (owner: string, schema: Schema, definition: RecordReadModelBundle) => {
+export const qualifyRecordModelDeclaration = (
+  { ownerId: owner, projectId }: { ownerId: string; projectId: string },
+  schema: Schema,
+  definition: RecordReadModelBundle,
+) => {
   const data = structuredClone(definition);
   jsonSchema.parse(data);
   for (const model of Object.values(data.models)) {
@@ -39,7 +44,13 @@ export const qualifyRecordModelDeclaration = (owner: string, schema: Schema, def
       if (!schema[kind]) throw recordModelError("model_input_invalid", `Undeclared source kind: ${kind}`);
     model.kinds = kinds;
     for (const field of Object.values(model.fields))
-      if (field.derive?.kind === "itemKey") field.derive.prefix = recordId(owner, field.derive.prefix);
+      if (field.derive?.kind === "itemKey")
+        field.derive.prefix = recordId(
+          owner,
+          field.derive.codec === "project-collection-v1"
+            ? projectCollectionPrefix(projectId, field.derive.prefix)
+            : field.derive.prefix,
+        );
   }
   // Preserve all members: Core explicitly refuses profiles it has not implemented.
   return data as unknown as ModelBundle;

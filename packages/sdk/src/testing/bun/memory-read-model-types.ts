@@ -4,6 +4,7 @@ import type { MemoryRecordModelInputs } from "./memory-read-model-input-types";
 import type { MemoryModelInputCapture } from "./memory-read-model-inputs";
 
 export interface MemoryReadModelsInput {
+  projectId: string;
   store: Store;
   owner: string;
   definitions: readonly RecordReadModelBundle[];

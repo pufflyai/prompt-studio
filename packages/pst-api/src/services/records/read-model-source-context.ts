@@ -92,7 +92,7 @@ export class RecordModelSourceContext {
     try {
       this.check(signal);
       binding = await engine.prepareRevision(
-        qualifyRecordModelDeclaration(owner.ownerId, this.input.schema(), layout.bundle),
+        qualifyRecordModelDeclaration(owner, this.input.schema(), layout.bundle),
         {},
         { signal, admit: false },
       );

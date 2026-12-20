@@ -63,7 +63,12 @@ const compileEdge = (
   const recipe = target.definition.fields[targetField].derive;
   if (recipe?.kind === "itemKey") {
     if (target.definition.kinds.length !== 1) invalid("A canonical target needs one declared kind");
-    return { target, sourceField, targetField, canonical: { prefix: recipe.prefix, kind: target.definition.kinds[0] } };
+    return {
+      target,
+      sourceField,
+      targetField,
+      canonical: { codec: recipe.codec, prefix: recipe.prefix, kind: target.definition.kinds[0] },
+    };
   }
   return { target, sourceField, targetField };
 };

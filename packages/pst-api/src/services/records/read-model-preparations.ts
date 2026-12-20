@@ -76,7 +76,7 @@ export class RecordModelPreparations {
       };
       this.input.checkRevision(revision);
       core = await engine.prepareRevision(
-        qualifyRecordModelDeclaration(owner.ownerId, this.input.schema(), definition),
+        qualifyRecordModelDeclaration(owner, this.input.schema(), definition),
         { parameters: inputs.parameters, at },
         { signal, admit },
       );
