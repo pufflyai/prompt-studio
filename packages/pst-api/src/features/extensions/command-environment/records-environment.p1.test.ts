@@ -229,3 +229,41 @@ test("cleanup can prove a ticket was deleted across restart without mistaking mi
     await f.close();
   }
 });
+
+test("session actions take their request from the invocation scope and never accept a caller-supplied target", async () => {
+  const f = await setup();
+  const scope = createInvocationScope({ logger: { info() {}, warn() {}, error() {} } });
+  try {
+    const recorded: unknown[] = [];
+    f.deps.activityEventsService = {
+      appendSessionEvent(event) {
+        recorded.push(event);
+      },
+      lastSessionExit: () => null,
+      recentSessionActions: () => [],
+    };
+    const env = requireRecords(f.environment());
+    const note = { kind: "moved", summary: "Moved a ticket", requestId: "foreign", sessionId: "foreign" };
+    await expect(env.sessions.actions!.record(note)).rejects.toThrow("verified");
+    const verified = env.withScope(scope, {
+      version: 1,
+      projectId: "project-1",
+      deviceId: "device",
+      subject: { kind: "session-request", sessionId: "local", requestId: "local:1", deviceId: "device" },
+    });
+    await verified.sessions.actions!.record(note);
+    expect(recorded).toEqual([
+      {
+        projectId: "project-1",
+        resourceId: "local",
+        resourceType: "session",
+        eventType: "session_action",
+        summary: "Moved a ticket",
+        payload: { kind: "moved", extensionId: "example.context", requestId: "local:1" },
+      },
+    ]);
+  } finally {
+    await scope.close();
+    await f.close();
+  }
+});

@@ -118,6 +118,7 @@ export const createCommandContextDefaults = <
       delete: unavailable,
     },
     sessions: {
+      actions: { record: unavailable, recent: async () => [] },
       history: { search: unavailable, read: unavailable },
       submissions: { submit: unavailable, get: async () => null },
       observeMetadata: async () => ({ close() {} }),

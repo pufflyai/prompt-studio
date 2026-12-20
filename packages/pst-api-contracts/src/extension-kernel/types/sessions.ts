@@ -183,6 +183,17 @@ export interface SessionSubmissionsApi {
 }
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
+  /** Available in the Records host. */
+  actions?: {
+    /** Append a private note to the verified request. The host supplies all identity fields. */
+    record(input: { kind: string; summary: string }): Promise<void>;
+    /** Newest 50 command notes in this project's local session log. */
+    recent(
+      sessionId: string,
+    ): Promise<
+      { id: string; extensionId: string; requestId: string; kind: string; summary: string; createdAt: string }[]
+    >;
+  };
   submissions: SessionSubmissionsApi;
   /** @deprecated Use submissions and history for ordinary reviews. This draft capability is unavailable. */
   restricted?: RestrictedSessionsApi;

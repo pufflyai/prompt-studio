@@ -322,3 +322,71 @@ test("the SQLite host retires native editor authority and reopens its recorded i
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("action summaries are bound to the verified session request and remain in its private log", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-actions-"));
+  const input = options(home);
+  try {
+    const first = await openSqliteAppHost(input);
+    try {
+      const { createSessionActions } = await import("./features/extensions/command-environment/session-actions");
+      await first.domain.projectService.create({ id: "p", name: "Team" });
+      const sessions = first.state.app.sessionsDBService;
+      for (const id of ["one", "other"])
+        await sessions.create({ id, project_id: "p", title: "test", agent: "example" });
+      const authority = {
+        version: 1,
+        projectId: "p",
+        deviceId: "device",
+        subject: { kind: "session-request", sessionId: "one", requestId: "req", deviceId: "device" },
+      } as const;
+      const options = { projectId: "p", extensionId: "pstdio.planner", events: first.domain.activityEventsService };
+      const action = {
+        kind: "ticket-change",
+        summary: "Moved a ticket",
+        requestId: "spoof",
+        sessionId: "other",
+        extensionId: "spoof",
+      };
+      for (const invalid of [
+        undefined,
+        { ...authority, projectId: "q" },
+        { ...authority, subject: null },
+        { ...authority, subject: { ...authority.subject, deviceId: "elsewhere" } },
+      ]) {
+        await expect(createSessionActions({ ...options, authority: invalid }).record(action)).rejects.toThrow(
+          "verified",
+        );
+      }
+      const api = createSessionActions({ ...options, authority });
+      for (let i = 0; i < 51; i++) await api.record({ ...action, summary: `Moved ${i}` });
+      expect(await api.recent("other")).toEqual([]);
+      const page = await api.recent("one");
+      expect(page).toHaveLength(50);
+      expect(page[0]).toMatchObject({
+        kind: "ticket-change",
+        summary: "Moved 50",
+        requestId: "req",
+        extensionId: "pstdio.planner",
+      });
+      expect(page.at(-1)?.summary).toBe("Moved 1");
+      expect(new Set(page.map((item) => item.id)).size).toBe(50);
+      await sessions.updateStatus("one", "completed");
+    } finally {
+      await first.close();
+    }
+    const second = await openSqliteAppHost(input);
+    try {
+      const events = second.domain.activityEventsService;
+      expect(events.recentSessionActions("q", "one")).toEqual([]);
+      expect(events.recentSessionActions("p", "one")[0]?.summary).toBe("Moved 50");
+      expect(events.lastSessionExit("p", "one")).toMatchObject({ cause: "completed" });
+      await second.state.app.sessionsDBService.remove("one", async () => {});
+      expect(events.recentSessionActions("p", "one")).toEqual([]);
+    } finally {
+      await second.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
