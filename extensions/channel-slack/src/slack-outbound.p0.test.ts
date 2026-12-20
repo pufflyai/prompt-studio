@@ -10,7 +10,7 @@ import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-react
 import { gatewayRequests, serveGatewayPost } from "./gateway-transport";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
-import { removeEyes } from "./slack-reactions";
+import { botReactions, removeEyes } from "./slack-reactions";
 
 // Delivered text arrives with its links rewritten; the transport posts it as is. A dashboard path left in
 // the text, such as one quoted in a code block that an earlier part opened, keeps its text.
@@ -888,5 +888,98 @@ test("bot reactions check permission, preserve deliberate eyes and report Slack 
   } finally {
     await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("deliberate eyes survive a restart and supersede rate-limited cleanup without holding replies", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-chosen-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = "1710000001.000002";
+  const calls: string[] = [];
+  const limited = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      calls.push(method);
+      if (method === "/api/reactions.remove")
+        return new Response("", { status: 429, headers: { "retry-after": "30" } });
+      if (method === "/api/chat.postMessage")
+        return Response.json({ ok: true, channel: "C123", ts: "1710000002.000003", message: { text: "Done" } });
+      if (calls.length > 1) return Response.json({ ok: false, error: "already_reacted" });
+      return Response.json({ ok: true });
+    },
+  });
+  const open = () =>
+    openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+  try {
+    const first = await open();
+    try {
+      await first.react("add", "C123", messageTs);
+      const cleanup = first.react("remove", "C123", messageTs, () => limited.resolve()).catch(() => undefined);
+      await limited.promise;
+      const { client } = gatewayClient(target, first);
+      const [reaction, reply] = await Promise.all([
+        client.reaction!({ target, messageTs, emoji: "eyes", action: "add", authorize: async () => true }),
+        first.post({ target, text: "Done", authorize: async () => true }),
+      ]);
+      expect(reaction.kind).toBe("delivered");
+      expect(reply.kind).toBe("delivered");
+      await first.close();
+      await cleanup;
+    } catch (error) {
+      await first.close();
+      throw error;
+    }
+    const next = await open();
+    try {
+      const count = calls.length;
+      await next.react("add", "C123", messageTs);
+      await next.react("remove", "C123", messageTs);
+      expect(calls).toHaveLength(count);
+    } finally {
+      await next.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("working eyes retry after Slack's delay only while the request is active", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-limit-"));
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const retried = Promise.withResolvers<void>();
+  const client = {
+    reactions: {
+      async add({ timestamp }: { timestamp: string }) {
+        calls.push(timestamp);
+        if (calls.length <= 2) throw { code: "RATE_LIMITED", retryAfter: 1 };
+        retried.resolve();
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, root, "T123", "U123", controller.signal, async () => undefined);
+  try {
+    const ended = "1710000001.000001";
+    const active = "1710000001.000002";
+    await transport.react("add", "C123", ended);
+    await transport.react("remove", "C123", ended);
+    await transport.react("add", "C123", active);
+    await retried.promise;
+    expect(calls).toEqual([ended, active, active]);
+  } finally {
+    controller.abort();
+    rmSync(root, { recursive: true, force: true });
   }
 });

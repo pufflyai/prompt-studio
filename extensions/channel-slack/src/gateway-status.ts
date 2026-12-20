@@ -47,6 +47,9 @@ export const gatewayStatus = (
   };
   return {
     workingIds: active,
+    handles(channel: string, ts: string) {
+      return Array.from(active.values()).some((event) => event.channelId === channel && event.messageTs === ts);
+    },
     fallback(frame: unknown, add: (event: Inbound) => void) {
       if (!matchesGateway(frame, address) || (frame.kind !== "statusFallback" && frame.kind !== "statusVerified"))
         return false;

@@ -17,7 +17,9 @@ import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
 import { openSlackIngress } from "./slack-socket";
 
 const requestLane = (frame: unknown) =>
-  frame && typeof frame === "object" && "kind" in frame && frame.kind === "reaction" ? "reaction" : "post";
+  frame && typeof frame === "object" && "kind" in frame && frame.kind === "reaction" && "correlationId" in frame
+    ? String(frame.correlationId)
+    : "post";
 
 const stateDirectory = () => {
   let root = realpathSync(process.cwd());

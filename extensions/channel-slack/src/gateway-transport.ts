@@ -1,7 +1,6 @@
 import {
   type DeliveryAuthorization,
   type DeliveryTransport,
-  emojiName,
   type MessageReaction,
   maxSlackFileBytes,
   type PostResult,
@@ -19,6 +18,7 @@ import {
   slackChannelId,
   slackUserId,
 } from "./gateway-protocol";
+import { serveReaction } from "./gateway-reactions";
 import { slackFileId, slackFileName } from "./slack-ingress";
 
 type FileMetadata = Extract<SlackFileResult, { kind: "file" }>;
@@ -138,7 +138,11 @@ export const gatewayRequests = (
         onTransportLost();
       };
       const download = operation.kind === "file" && operation.maxBytes !== undefined;
-      const timeout = setTimeout(fail, download ? fileDownloadTimeoutMs : receiptTimeoutMs);
+      const expire = () => {
+        if (operation.kind !== "reaction") return fail();
+        if (pending?.id === correlationId) pending.finish(uncertain);
+      };
+      const timeout = setTimeout(expire, download ? fileDownloadTimeoutMs : receiptTimeoutMs);
       const file =
         operation.kind === "file" ? { maxBytes: operation.maxBytes ?? 0, chunks: [], received: 0 } : undefined;
       pending = {
@@ -198,8 +202,10 @@ export const gatewayRequests = (
           });
       }
     },
-    async reaction({ target, authorize, action, emoji, messageTs }) {
-      const result = reactions.then(() => send(target, { kind: "reaction", action, emoji, messageTs }, authorize));
+    async reaction({ target, authorize, action, emoji, messageTs, protect }) {
+      const result = reactions.then(() =>
+        send(target, { kind: "reaction", action, emoji, messageTs, protect }, authorize),
+      );
       reactions = result.then(
         () => undefined,
         () => undefined,
@@ -282,25 +288,6 @@ const serveFile = async (
   return metadata;
 };
 
-const serveReaction = (
-  transport: DeliveryTransport,
-  target: SlackTarget,
-  value: Record<string, unknown>,
-  authorize?: () => Promise<DeliveryAuthorization>,
-): Promise<GatewayResult> => {
-  const { action, emoji, messageTs } = value;
-  if (
-    !target.threadTs ||
-    !authorize ||
-    (action !== "add" && action !== "remove") ||
-    typeof emoji !== "string" ||
-    !emojiName.test(emoji) ||
-    typeof messageTs !== "string" ||
-    !slackMessageId.test(messageTs)
-  )
-    throw new Error("Invalid Slack reaction.");
-  return transport.reaction?.({ target, action, emoji, messageTs, authorize }) ?? Promise.resolve({ kind: "rejected" });
-};
 const validOptionalId = (value: unknown, pattern: RegExp): value is string | undefined =>
   value === undefined || (typeof value === "string" && pattern.test(value));
 

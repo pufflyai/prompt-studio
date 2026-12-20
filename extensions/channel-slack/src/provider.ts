@@ -209,6 +209,7 @@ export const deliverSlack = defineCommand({
           target,
           action: r.action,
           emoji: r.emoji,
+          protect: working.handles(target.channelId, r.messageTs),
           messageTs: r.messageTs,
           authorize,
         });

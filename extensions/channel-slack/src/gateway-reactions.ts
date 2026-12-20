@@ -1,6 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { slackMessageId } from "./delivery";
+import {
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  emojiName,
+  type PostResult,
+  type SlackTarget,
+  slackMessageId,
+} from "./delivery";
 import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
 import type { Inbound } from "./status-event";
 
@@ -116,3 +123,26 @@ export const recoverWorkingReaction = (
     signal,
     warn,
   );
+
+export const serveReaction = (
+  transport: DeliveryTransport,
+  target: SlackTarget,
+  value: Record<string, unknown>,
+  authorize?: () => Promise<DeliveryAuthorization>,
+): Promise<PostResult> => {
+  const { action, emoji, messageTs } = value;
+  if (
+    !target.threadTs ||
+    !authorize ||
+    (action !== "add" && action !== "remove") ||
+    typeof emoji !== "string" ||
+    !emojiName.test(emoji) ||
+    typeof messageTs !== "string" ||
+    !slackMessageId.test(messageTs)
+  )
+    throw new Error("Invalid Slack reaction.");
+  return (
+    transport.reaction?.({ target, action, emoji, messageTs, authorize, protect: value.protect === true }) ??
+    Promise.resolve({ kind: "rejected" })
+  );
+};

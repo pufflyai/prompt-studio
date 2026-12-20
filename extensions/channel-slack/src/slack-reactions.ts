@@ -1,6 +1,7 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { WebClient } from "@slack/web-api";
 import { type DeliveryTransport, emojiName, type PostResult, slackMessageId } from "./delivery";
-import type { reactionMarkers } from "./reaction-markers";
+import { reactionMarkers } from "./reaction-markers";
 import { platformError, postFailure } from "./slack-errors";
 
 type EyesArgs = { channel: string; timestamp: string; name: string };
@@ -33,15 +34,18 @@ export const removeEyes = async (
   wait: (ms: number) => Promise<void>,
   owns: () => Promise<boolean>,
   warn?: () => void,
+  ordered = orderReactions(),
 ) => {
   let report = warn;
   const absenceDelays = [1000, 2000, 4000, 8000, 16000, 32000, 60000];
   let backoff = 1000;
   while (true) {
     try {
-      if (!(await owns())) return false;
-      await client.reactions.remove(args);
-      return true;
+      return await ordered(args.channel, args.timestamp, async () => {
+        if (!(await owns())) return false;
+        await client.reactions.remove(args);
+        return true;
+      });
     } catch (error) {
       const reason = platformError(error);
       if (reason === "message_not_found" || (reason === "no_reaction" && !absenceDelays.length)) return true;
@@ -75,19 +79,22 @@ export const orderReactions = () => {
   };
 };
 
-export function agentReactions(
+type CheckWrite = (
+  target: import("./delivery").SlackTarget,
+  authorize: () => Promise<import("./delivery").DeliveryAuthorization>,
+) => Promise<PostResult | undefined>;
+function agentReactions(
   client: WebClient,
   markers: ReturnType<typeof reactionMarkers>,
+  chosen: ReturnType<typeof reactionMarkers>,
   bot: string,
   ordered: ReturnType<typeof orderReactions>,
-  check: (
-    target: import("./delivery").SlackTarget,
-    authorize: () => Promise<import("./delivery").DeliveryAuthorization>,
-  ) => Promise<PostResult | undefined>,
+  check: CheckWrite,
 ) {
   const reaction: NonNullable<DeliveryTransport["reaction"]> = async ({
     target,
     emoji,
+    protect,
     action,
     messageTs,
     authorize,
@@ -104,7 +111,11 @@ export function agentReactions(
         const failure = reactionFailure(action, error);
         if (failure) return failure;
       }
-      if (emoji === "eyes") await markers.forget(args.channel, messageTs);
+      if (emoji === "eyes") {
+        // Keep the override through a restart, until the working request ends.
+        if (protect || (await markers.owns(args.channel, messageTs))) await chosen.remember(args.channel, messageTs);
+        await markers.forget(args.channel, messageTs);
+      }
       return { kind: "delivered", messageId: messageTs };
     };
     return emoji === "eyes" ? ordered(target.channelId, messageTs, run) : run();
@@ -118,4 +129,71 @@ function reactionFailure(action: "add" | "remove", error: unknown): PostResult |
   if (reason === "invalid_name" || reason === "message_not_found" || reason === "too_many_reactions")
     return { kind: "rejected" };
   return postFailure(error);
+}
+
+export function botReactions(
+  client: WebClient,
+  root: string,
+  team: string,
+  bot: string,
+  signal: AbortSignal,
+  check: CheckWrite,
+) {
+  const markers = reactionMarkers(root, team, bot);
+  const chosen = reactionMarkers(root, team, bot, "chosen");
+  const ordered = orderReactions();
+  const retries = new Map<string, ReturnType<typeof setTimeout>>();
+  signal.addEventListener(
+    "abort",
+    () => {
+      for (const timer of retries.values()) clearTimeout(timer);
+      retries.clear();
+    },
+    { once: true },
+  );
+  const add = async (args: EyesArgs, key: string, warn?: () => void): Promise<void> => {
+    if (signal.aborted || (await chosen.owns(args.channel, args.timestamp))) return;
+    try {
+      await addEyes(client, args, markers, warn);
+    } catch (error) {
+      const result = postFailure(error);
+      if (result.kind !== "rateLimited" || signal.aborted) throw error;
+      const timer = setTimeout(
+        () => {
+          void ordered(args.channel, args.timestamp, async () => {
+            if (retries.get(key) !== timer) return;
+            retries.delete(key);
+            await add(args, key, warn);
+          }).catch(() => warn?.());
+        },
+        Math.max(1000, result.retryAfterMs),
+      );
+      retries.set(key, timer);
+    }
+  };
+  return {
+    async recoverReactions(visit: (channel: string, ts: string) => void) {
+      await markers.recover(visit);
+      await chosen.recover(visit);
+    },
+    reaction: agentReactions(client, markers, chosen, bot, ordered, check),
+    async react(action: "add" | "remove", channel: string, timestamp: string, warn?: () => void) {
+      const key = `${channel}:${timestamp}`;
+      const args = { channel, timestamp, name: "eyes" };
+      if (action === "add") return ordered(channel, timestamp, () => add(args, key, warn));
+      // Serialize individual Slack calls, leaving retry waits open to deliberate overrides.
+      const owns = async () => {
+        clearTimeout(retries.get(key));
+        retries.delete(key);
+        if (await chosen.owns(channel, timestamp)) {
+          await markers.forget(channel, timestamp);
+          await chosen.forget(channel, timestamp);
+          return false;
+        }
+        return markers.owns(channel, timestamp);
+      };
+      const removed = await removeEyes(client, args, (ms) => sleep(ms, undefined, { signal }), owns, warn, ordered);
+      if (removed) await markers.forget(channel, timestamp);
+    },
+  };
 }

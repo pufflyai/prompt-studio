@@ -9,7 +9,15 @@ export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: 
     check: (correlationId: string) =>
       new Promise<DeliveryAuthorization>((resolve) => {
         if (closed) return resolve("pending");
-        pending.set(correlationId, resolve);
+        // An expired reaction may no longer have a parent waiting for its permission challenge.
+        const timer = setTimeout(() => {
+          pending.delete(correlationId);
+          resolve("pending");
+        }, 12000);
+        pending.set(correlationId, (permission) => {
+          clearTimeout(timer);
+          resolve(permission);
+        });
         write(encodeGatewayFrame({ version: 1 as const, ...address, kind: "checkWrite", correlationId }));
       }),
     receive(value: unknown) {
