@@ -1,5 +1,6 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "../build-mount";
+import { saveVersionName, versionName } from "../canvas-storage";
 import { parametersChanged } from "../events";
 import type { Values } from "./model";
 
@@ -55,7 +56,7 @@ const displayName = async (
   file: string,
   data: Record<string, unknown>,
 ) => {
-  const stored = await ctx.storage.collection<string>("parameter-version-names").get(source.path(file));
+  const stored = await versionName(ctx.storage, source.path(file));
   return stored ?? (source.key && typeof data.name === "string" ? data.name : file.replace(/\.json$/, ""));
 };
 const versions = defineCommand({
@@ -154,8 +155,7 @@ const save = defineCommand({
     const { source, file, data, values } = await checkedWrite(ctx, () => prepareSave(ctx, input));
     const saved = source.key ? { ...data, [source.key]: values } : values;
     await source.files.writeText(source.path(file), `${JSON.stringify(saved, null, 2)}\n`);
-    if (!source.key && input.name)
-      await ctx.storage.collection<string>("parameter-version-names").put(source.path(file), input.name.trim());
+    if (!source.key && input.name) await saveVersionName(ctx.storage, source.path(file), input.name.trim());
     await ctx.events.emit(parametersChanged, {});
     return { file, name: await displayName(ctx, source, file, data), values };
   },
@@ -173,8 +173,7 @@ const rename = defineCommand({
         source.path(input.file),
         `${JSON.stringify({ ...data, name: input.name.trim() }, null, 2)}\n`,
       );
-    else
-      await ctx.storage.collection<string>("parameter-version-names").put(source.path(input.file), input.name.trim());
+    else await saveVersionName(ctx.storage, source.path(input.file), input.name.trim());
     await ctx.events.emit(parametersChanged, {});
     return { file: input.file, name: input.name.trim() };
   },
@@ -188,7 +187,7 @@ const remove = defineCommand({
   async run(ctx, input) {
     const { source, file } = await checkedWrite(ctx, () => prepareDelete(ctx, input));
     await source.files.delete(source.path(file));
-    await ctx.storage.collection("parameter-version-names").delete(source.path(file));
+    await saveVersionName(ctx.storage, source.path(file));
     await ctx.events.emit(parametersChanged, {});
     return { file: source.file };
   },

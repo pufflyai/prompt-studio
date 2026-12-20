@@ -1,14 +1,10 @@
 import { expect, test } from "bun:test";
-import {
-  createMemoryRepoFiles,
-  createMemoryResources,
-  createMemoryStorage,
-  makeCommandArgs,
-} from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
+import { canvasStorage } from "../canvas-storage.fixture";
 import { studyCommands as commands } from "./study-commands";
 
 const fixture = async () => {
-  const storage = createMemoryStorage();
+  const storage = canvasStorage();
   const projectFiles = createMemoryRepoFiles();
   await commands["study.create"].run(
     ...makeCommandArgs({
@@ -29,9 +25,22 @@ test("creates a buildable study and deletes its files", async () => {
     ok: true,
     sources: expect.objectContaining({ "study.canvas.tsx": expect.any(String) }),
   });
+  const resources = new Set(["design/motion/studies/tabs/study.canvas.tsx"]);
   await commands["study.delete"].run(
-    ...makeCommandArgs({ ...context, overrides: { projectFiles: context.projectFiles }, params: { study: "tabs" } }),
+    ...makeCommandArgs({
+      ...context,
+      overrides: {
+        projectFiles: context.projectFiles,
+        resources: {
+          removed: async ({ id }) => {
+            resources.delete(id);
+          },
+        },
+      },
+      params: { study: "tabs" },
+    }),
   );
+  expect(resources.size).toBe(0);
   expect(await context.projectFiles.exists("design/motion/studies/tabs")).toBe(false);
   expect(
     await commands["study.list"].run(
@@ -63,7 +72,6 @@ test("notifies the host after study deletion so cached resources are removed", a
       overrides: {
         projectFiles: context.projectFiles,
         resources: {
-          ...createMemoryResources({}),
           removed: async (resource) => {
             expect(await context.projectFiles.exists("design/motion/studies/tabs")).toBe(false);
             removed.push(resource);
