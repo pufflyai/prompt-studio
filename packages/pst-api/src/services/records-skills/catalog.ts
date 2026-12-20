@@ -27,7 +27,7 @@ export const createRecordsSkillService = (input: RecordsSkillsInput) => {
   const service = {
     storage: "records" as const,
     list: (projectId: string) =>
-      lifecycle.run(projectId, async (context, signal) => {
+      lifecycle.list(projectId, async (context, signal) => {
         const items: Skill[] = [];
         // Explicit full-list consumers traverse bounded windows; query never performs this traversal.
         for (const unit of context.units) {

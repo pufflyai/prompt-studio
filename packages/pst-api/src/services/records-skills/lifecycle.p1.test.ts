@@ -177,3 +177,31 @@ test("closing the catalog aborts asset reads and drains owned change callbacks b
     await f.close();
   }
 });
+
+test("workspace provisioning restarts a full skill read if the runtime refreshes mid-stream", async () => {
+  const f = await skillCatalogFixture();
+  let paused: ReturnType<typeof pauseAssets> | undefined;
+  try {
+    const installed = await f.install("skills", ["records"]);
+    const asset = await f.state.records
+      .forAssets({ projectId: "p", ownerId: "example.skills" })
+      .stage({ operationId: "file", source: new Blob(["# Workspace skill"]) });
+    await installed.records.commit({
+      operationId: "seed",
+      edits: [{ id: "a", kind: "skill", replace: { ...skill("asset"), files: { "SKILL.md": { $asset: asset } } } }],
+    });
+    paused = pauseAssets(f);
+    const pending = f.service.list("p");
+    await paused.entered;
+    paused.restore();
+    f.catalog.invalidate({ projectId: "p", reason: "runtime_refresh" });
+    const items = await pending;
+    expect(paused.cancelled).toBe(true);
+    expect(items.map((item) => item.name)).toEqual(["asset"]);
+    expect(items[0]!.files[0]!.content).toBe("# Workspace skill");
+  } finally {
+    paused?.release();
+    paused?.restore();
+    await f.close();
+  }
+});
