@@ -14,6 +14,7 @@ import { createMemoryAssets } from "../memory-assets";
 import { createMemoryFiles } from "./memory-files";
 import type { MemoryRecordModelInputs } from "./memory-read-model-input-types";
 import { createMemoryRecordModels } from "./memory-read-models";
+import { pairDevices } from "./memory-record-devices";
 import { createMemoryRecordCommit } from "./memory-records-commit";
 import { createMemoryRecordReads } from "./memory-records-reads";
 import { memoryFingerprint, memorySchema } from "./memory-records-values";
@@ -37,7 +38,8 @@ export interface MemoryRecordsFixture {
 }
 
 /** Bun-only fixture: the production Replica over independent :memory: SQLite and LocalOrderer. */
-export const createMemoryRecords = (options: MemoryRecordsOptions) => {
+export const createMemoryRecords = (options: MemoryRecordsOptions) => openMemoryRecords(options, false).fixture;
+const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
   const kinds = structuredClone(options.kinds);
   const definitions = structuredClone(options.readModels ?? []);
   const owner = options.ownerId ?? "test.extension",
@@ -49,7 +51,8 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
   const schema = { ...memorySchema(owner, kinds), "core/migration": {} };
   const store = openStore({ path: ":memory:", schema });
   const replica = new Replica({ store, device, schema });
-  replica.orderer = new LocalOrderer();
+  if (joined) replica.markJoined();
+  else replica.orderer = new LocalOrderer();
   const assets = createMemoryAssets(),
     files = createMemoryFiles();
   let closed = false,
@@ -76,9 +79,15 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
     if (typeof id !== "string" || !id) throw new Error("Operation ID must be nonempty text");
     return `${device}:operation:${memoryFingerprint([owner, id])}`;
   };
+  const successfulOutcome = (operationId: string, result: SaveOutcome): RecordOutcome => {
+    if (!joined) return { operationId, state: "saved-locally" };
+    const dropped = result.dropped?.map((path) => ({ ...path, id: local(path.id) }));
+    return { operationId, state: "synced", ...(dropped?.length && { dropped }) };
+  };
   const outcome = (operationId: string) => {
     const stored = store.outcome(operation(operationId));
-    if (!stored || stored.status === "unconfirmed" || stored.status === "authored") return undefined;
+    if (!stored || stored.status === "unconfirmed") return undefined;
+    if (stored.status === "authored") return { operationId, state: "offline" } satisfies RecordOutcome;
     const result = stored.detail as SaveOutcome;
     return result.status === "refused"
       ? ({
@@ -86,7 +95,7 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
           state: "refused",
           conflicts: (result.conflicts ?? []).map((path) => ({ ...path, id: local(path.id) })),
         } satisfies RecordOutcome)
-      : ({ operationId, state: "saved-locally" } satisfies RecordOutcome);
+      : successfulOutcome(operationId, result);
   };
   const { qualified, local, observed, view, kindName, query, at } = createMemoryRecordReads({
     owner,
@@ -217,5 +226,12 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
       return closeJob;
     },
   };
-  return fixture;
+  return { fixture, replica, ready };
+};
+
+/** Two initially offline SQLite devices. merge orders the first device's pending
+ * saves before the second's. File and asset transfers are outside this fixture. */
+export const createMemoryRecordDevices = (options: Omit<MemoryRecordsOptions, "deviceId">) => {
+  const open = () => openMemoryRecords({ ...options, deviceId: crypto.randomUUID() }, true);
+  return pairDevices(open);
 };
