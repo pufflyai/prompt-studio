@@ -147,8 +147,11 @@ const replyPayload = async (ctx: CommandContext, event: Inbound, message?: strin
 const checkSize = async (ctx: CommandContext, path: string, remaining: number) => {
   if (!ctx.workspaceId) throw refused();
   const parent = path.split("/").slice(0, -1).join("/");
-  const { entries } = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent });
-  const file = entries.find((entry) => entry.path === path && entry.type === "file");
-  if (!file?.size || file.size > remaining)
-    throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
+  const { entries, truncated } = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent });
+  let size = entries.find((entry) => entry.path === path && entry.type === "file")?.size;
+  if (size === undefined && truncated) {
+    const matches = await ctx.workspaceFiles!.list(path);
+    size = matches.find((entry) => entry.path === path)?.size;
+  }
+  if (!size || size > remaining) throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
 };

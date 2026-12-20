@@ -816,7 +816,12 @@ test("shares the answer and screenshot together, rechecking permission before co
   let shared: FormData | undefined;
   const complete = async (req: Request) => {
     shared = await req.formData();
-    if (["blocked_file_type", "invalid_blocks"].includes(mode)) return Response.json({ ok: false, error: mode });
+    if (
+      ["blocked_file_type", "invalid_blocks", "posting_to_channel_denied", "slack_connect_blocked_file_type"].includes(
+        mode,
+      )
+    )
+      return Response.json({ ok: false, error: mode });
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
   const server = Bun.serve({
@@ -829,7 +834,7 @@ test("shares the answer and screenshot together, rechecking permission before co
       if (path === "/api/conversations.info")
         return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
       if (path === "/api/files.getUploadURLExternal") {
-        if (["missing_scope", "file_uploads_disabled", "internal_error"].includes(mode))
+        if (["missing_scope", "file_uploads_disabled", "file_upload_size_restricted", "internal_error"].includes(mode))
           return Response.json({ ok: false, error: mode });
         const fields = await req.formData();
         expect(fields.get("filename")).toBe("shot.png");
@@ -874,7 +879,15 @@ test("shares the answer and screenshot together, rechecking permission before co
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";
     expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 3000 });
-    for (mode of ["missing_scope", "file_uploads_disabled", "blocked_file_type", "invalid_blocks"])
+    for (mode of [
+      "missing_scope",
+      "file_uploads_disabled",
+      "file_upload_size_restricted",
+      "blocked_file_type",
+      "invalid_blocks",
+      "posting_to_channel_denied",
+      "slack_connect_blocked_file_type",
+    ])
       expect(await post()).toEqual({ kind: "rejected" });
     mode = "internal_error";
     expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 0 });

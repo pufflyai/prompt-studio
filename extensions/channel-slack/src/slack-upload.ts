@@ -1,7 +1,7 @@
 import type { WebClient } from "@slack/web-api";
 import type { ReplyFile } from "./contracts";
 import type { PostResult } from "./delivery";
-import { postFailure } from "./slack-errors";
+import { uploadFailure } from "./slack-errors";
 import { slackFileId } from "./slack-ingress";
 
 export const validUploads = (files: unknown): files is ReplyFile[] => {
@@ -61,18 +61,22 @@ export const uploadReply = async (
       files.push({ id, title: name });
     }
   } catch (error) {
-    const failure = postFailure(error);
+    const failure = uploadFailure(error);
     return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
   }
   const unavailable = await check();
   if (unavailable) return unavailable;
-  const result = await client.files.completeUploadExternal({
-    files: [files[0]!, ...files.slice(1)],
-    channel_id: channel,
-    thread_ts: thread,
-    blocks: [{ type: "markdown", text: comment }],
-  });
-  // Slack returns file IDs instead of a chat timestamp. Keep the first as the batch receipt.
-  if (!files.every(({ id }) => result.files?.some((file) => file.id === id))) return { kind: "uncertain" };
-  return { kind: "delivered", messageId: files[0]!.id };
+  try {
+    const result = await client.files.completeUploadExternal({
+      files: [files[0]!, ...files.slice(1)],
+      channel_id: channel,
+      thread_ts: thread,
+      blocks: [{ type: "markdown", text: comment }],
+    });
+    // Slack returns file IDs instead of a chat timestamp. Keep the first as the batch receipt.
+    if (!files.every(({ id }) => result.files?.some((file) => file.id === id))) return { kind: "uncertain" };
+    return { kind: "delivered", messageId: files[0]!.id };
+  } catch (error) {
+    return uploadFailure(error);
+  }
 };

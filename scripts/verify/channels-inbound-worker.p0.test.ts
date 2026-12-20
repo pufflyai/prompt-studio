@@ -1289,8 +1289,8 @@ test.each([
         listFiles: async () => ({
           workspace_id: binding.workspaceId,
           path: "shots",
-          truncated: false,
-          entries: ["screen.png", "extra.png", "large.png"].map((name) => ({
+          truncated: true,
+          entries: ["screen.png", "large.png"].map((name) => ({
             path: `shots/${name}`,
             name,
             type: "file" as const,
@@ -1300,6 +1300,7 @@ test.each([
       },
       workspaceFiles: {
         ...request.workspaceFiles!,
+        list: async (path?: string) => (path === "shots/extra.png" ? [{ path, size: bytes.length }] : []),
         readBytes: async () => {
           reads++;
           return bytes;
