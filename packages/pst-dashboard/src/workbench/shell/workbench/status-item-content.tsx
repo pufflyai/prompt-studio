@@ -1,5 +1,6 @@
 import { ScopedPopover as Popover, Portal, UiScopeActivity } from "@pstdio/ui";
-import type { ReactNode } from "react";
+import { PopoverWidthContext } from "pst-extensions/bridge/host";
+import { type ReactNode, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { ViewActivityContext } from "../shared/view-activity-context";
@@ -16,6 +17,7 @@ interface StatusItemPopoverProps {
 
 export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   const { workbench, placement, viewId, slot, open, onOpenChange, children } = props;
+  const [width, setWidth] = useState(0);
   const detail = {
     ...placement,
     widgetId: JSON.stringify(["status-popover", placement.widgetId]),
@@ -39,17 +41,19 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
       <Portal>
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
-          <Popover.Content aria-label={detail.title} hidden={false}>
+          <Popover.Content w={width ? `${width}px` : undefined} aria-label={detail.title} hidden={false}>
             <Popover.Body>
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>
-                  <WorkbenchWidgetHost
-                    workbench={workbench}
-                    region="main"
-                    statusBar
-                    placement={detail}
-                    sizing="bounded-height"
-                  />
+                  <PopoverWidthContext value={setWidth}>
+                    <WorkbenchWidgetHost
+                      workbench={workbench}
+                      region="main"
+                      statusBar
+                      placement={detail}
+                      sizing="bounded-height"
+                    />
+                  </PopoverWidthContext>
                 </UiScopeActivity>
               </ViewActivityContext>
             </Popover.Body>
