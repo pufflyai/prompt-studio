@@ -2,27 +2,25 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSqliteDatabase } from "pst-db/sqlite";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
-import { createAppLocalDomainServices } from "./app-local-domain-services";
 import { createExtensionBlobsApi } from "./features/extensions/command-environment/blobs";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { EventBus } from "./features/sync/event-bus";
-import { createRecordsBoardSync } from "./features/views/records-board-sync";
-import { createProjectWork } from "./services/project-work";
-import { createSqliteSyncService } from "./services/sqlite-sync-service";
-import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
+import { openSqliteAppDomain } from "./open-sqlite-app-domain";
 
 test("extension startup publishes a Records catalog from the SQLite registry without a legacy database", async () => {
   const home = mkdtempSync(join(tmpdir(), "local-domain-services-"));
-  const connection = openSqliteDatabase({ home, experimental: true });
   const eventBus = new EventBus();
   const storageRoot = join(home, "storage");
-  const state = createSqliteAppRecordsState({
-    db: connection.db,
+  let allowed = true;
+  const { state, domain, close } = await openSqliteAppDomain({
+    experimental: true,
+    workspaceHooks: {},
+    beforeFileWrite: async () => {
+      if (!allowed) throw new Error("Write refused");
+    },
     home,
     storageRoot,
-    deviceId: "device",
     eventBus,
     identity: () => undefined,
     cleanup: {
@@ -32,17 +30,10 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       onRepaired: () => {},
     },
   });
-  state.local.projects.create({ id: "p", name: "Project" });
-  const boards = createRecordsBoardSync({
-    records: state.manager.records,
-    eventBus,
-    projectIds: state.app.syncState.projectIds,
-  });
-
-  const work = createProjectWork();
   const previous = process.env.PSTDIO_HOME;
   process.env.PSTDIO_HOME = home;
   try {
+    await domain.projectService.create({ id: "p", name: "Project" });
     const folder = join(home, "fixture");
     mkdirSync(folder);
     writeFileSync(
@@ -66,14 +57,6 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       source_path: folder,
     });
     state.local.extensions.enable("p", installed.id);
-    const domain = createAppLocalDomainServices({
-      dbs: state.app,
-      syncService: createSqliteSyncService({ local: state.app.syncState, boards }),
-      eventBus,
-      storageRoot,
-      projectWork: work,
-      workspaceHooks: {},
-    });
     const unavailable = (): never => {
       throw new Error("Unexpected request outside extension startup");
     };
@@ -110,10 +93,7 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       await notes.commit({ operationId: "create", edits: [{ id: "one", kind: "note", replace: { body: "ready" } }] });
       expect((await notes.get("one"))?.value.body).toBe("ready");
       const active = state.app.extensionOwners.resolveActive("p", "example.notes")!;
-      let allowed = true;
-      const files = state.extensionFiles(domain.fileService, async () => {
-        if (!allowed) throw new Error("Write refused");
-      });
+      const files = domain.extensionFileService;
       const api = createExtensionBlobsApi(
         { extensionFileService: files },
         {
@@ -153,9 +133,7 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
   } finally {
     if (previous === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previous;
-    await boards.close();
-    await state.close();
-    connection.close();
+    await close();
     rmSync(home, { recursive: true, force: true });
   }
 });
