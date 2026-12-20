@@ -1,6 +1,6 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { Maximize2, Minimize2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { QuotaList } from "./components/quota-list";
 import type { ProviderQuotas } from "./shared";
@@ -8,8 +8,9 @@ import { useT } from "./translations";
 
 interface QuotaSurfaceProps {
   providers?: ProviderQuotas[];
+  dashboard: boolean;
+  onDashboardChange(expanded: boolean): void;
   current?: ProviderQuotas;
-  canShowAll?: boolean;
   pending?: boolean;
   error?: string;
   onDismissError(): void;
@@ -17,8 +18,8 @@ interface QuotaSurfaceProps {
 }
 
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
-  const { providers, current, canShowAll, pending, error, onDismissError, now } = props;
-  const [showAll, setShowAll] = useState(false);
+  const { providers, current, dashboard, onDashboardChange, pending, error, onDismissError, now } = props;
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const [detailedProvider, setDetailedProvider] = useState<string>();
   const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -38,34 +39,31 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
 
   const t = useT();
   const currentReport = providers?.find((provider) => provider.id === current?.id);
-  const active = currentReport ?? current;
   const allProviders =
     providers && currentReport
       ? [currentReport, ...providers.filter((provider) => provider.id !== currentReport.id)]
       : providers;
-  const quickProviders = active ? [active] : undefined;
-  const visibleProviders = showAll ? allProviders : quickProviders;
-  const reading = showAll ? providers === undefined : !active && pending;
+  const reading = providers === undefined && pending;
+  const toggleSection = (id: string) => {
+    setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
+  };
   return (
-    <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
+    <Box maxW="100vw" minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
       <Stack gap="0" minH="0" maxH="100dvh" overflow="clip">
         <HStack ref={header} p="md" pb="xs" flexShrink="0" gap="xs">
           <Text as="h2" textStyle="paragraph/M/medium" flex="1">
             {t("views.details", "Agent quotas")}
           </Text>
-          {(canShowAll || showAll) && (
+          {(dashboard || !!allProviders?.length) && (
             <Button
               size="xs"
               variant="ghost"
               aria-controls="quota-readings"
-              aria-expanded={showAll}
-              onClick={() => {
-                if (showAll && detailedProvider !== active?.id) setDetailedProvider(undefined);
-                setShowAll(!showAll);
-              }}
+              aria-pressed={dashboard}
+              onClick={() => onDashboardChange(!dashboard)}
             >
-              {showAll ? t("details.showCurrent", "Show current") : t("details.showAll", "Show all")}
-              {showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {dashboard ? t("details.collapse", "Collapse dashboard") : t("details.expand", "Expand dashboard")}
+              {dashboard ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
             </Button>
           )}
         </HStack>
@@ -89,9 +87,12 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
                 {t("details.reading", "Reading quotas…")}
               </Text>
             )}
-            {(visibleProviders || (!reading && !error)) && (
+            {(allProviders || (!reading && !error)) && (
               <QuotaList
-                providers={visibleProviders ?? []}
+                providers={allProviders ?? []}
+                dashboard={dashboard}
+                collapsed={collapsed}
+                onToggleSection={toggleSection}
                 detailedProvider={detailedProvider}
                 onToggleDetails={(id) => setDetailedProvider(detailedProvider === id ? undefined : id)}
                 now={now}

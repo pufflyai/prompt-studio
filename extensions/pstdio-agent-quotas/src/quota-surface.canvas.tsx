@@ -1,6 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { useState } from "react";
 import { QuotaSurface } from "./quota-surface";
 import type { ProviderQuotas } from "./shared";
 
@@ -27,7 +28,7 @@ const providers: ProviderQuotas[] = [
         label: "Weekly",
         remainingPercent: 72,
         windowMinutes: 10080,
-        resetsAt: "2026-11-16T00:00:00Z",
+        resetsAt: "2026-11-13T00:00:00Z",
         history: [
           { at: "2026-11-09T18:00:00Z", usedPercent: 7 },
           { at: "2026-11-10T06:00:00Z", usedPercent: 24 },
@@ -46,9 +47,16 @@ const providers: ProviderQuotas[] = [
       {
         id: "short",
         label: "5-hour window",
-        remainingPercent: 34,
+        remainingPercent: 18,
         windowMinutes: 300,
         resetsAt: "2026-11-10T14:00:00Z",
+      },
+      {
+        id: "weekly",
+        label: "Weekly",
+        remainingPercent: 54,
+        windowMinutes: 10080,
+        resetsAt: "2026-11-14T00:00:00Z",
       },
     ],
   },
@@ -65,31 +73,44 @@ const providers: ProviderQuotas[] = [
 ];
 
 interface PreviewProps {
+  dashboard?: boolean;
   state: "readings" | "empty" | "loading";
 }
 
-const Preview = ({ state }: PreviewProps) => (
-  <ChakraProvider value={psTheme}>
-    <Box w="performance-popover" bg="bg" borderWidth="1px" borderRadius="xs">
-      <QuotaSurface
-        now={now}
-        current={state === "readings" ? providers[1] : undefined}
-        canShowAll={state === "readings"}
-        pending={state === "loading"}
-        providers={{ loading: undefined, empty: [], readings: providers }[state]}
-        onDismissError={() => {}}
-      />
-    </Box>
-  </ChakraProvider>
-);
+const Preview = (props: PreviewProps) => {
+  const { state } = props;
+  const [dashboard, setDashboard] = useState(props.dashboard ?? false);
+  return (
+    <ChakraProvider value={psTheme}>
+      <Box w={dashboard ? "4xl" : "performance-popover"} maxW="full" bg="bg" borderWidth="1px" borderRadius="xs">
+        <QuotaSurface
+          dashboard={dashboard}
+          onDashboardChange={setDashboard}
+          now={now}
+          current={state === "readings" ? providers[1] : undefined}
+          pending={state === "loading"}
+          providers={{ loading: undefined, empty: [], readings: providers }[state]}
+          onDismissError={() => {}}
+        />
+      </Box>
+    </ChakraProvider>
+  );
+};
 
 export default { title: "Extensions/Agent quotas", component: Preview } satisfies CanvasMeta<typeof Preview>;
 
 export const Overview: CanvasFrame<PreviewProps> = {
-  name: "Popover overview and detailed view",
-  description: "Show all keeps Claude Code first. Use each harness’s chart button to switch between bars and plots.",
+  name: "All harnesses expanded",
+  description:
+    "Claude Code leads the list. Use a chevron to collapse a section or expand the popover to compare charts.",
   args: { state: "readings" },
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },
   },
+};
+
+export const Dashboard: CanvasFrame<PreviewProps> = {
+  name: "Quota dashboard",
+  description: "Compare harness histories and forecasts side by side. Collapse to return to the compact list.",
+  args: { state: "readings", dashboard: true },
 };

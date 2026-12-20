@@ -3,10 +3,23 @@ export const observeContentHeight = (
   mount: HTMLElement,
   report: (height: number) => void,
   sizing: "content-height" | "bounded-height",
+  reportWidth?: (width: number) => void,
 ) => {
   mount.style.height = "auto";
   let previous = -1;
+  let previousWidth = 0;
   const measure = () => {
+    // A popover can request a wider host. Never feed its viewport width back into layout.
+    if (sizing === "bounded-height" && reportWidth) {
+      const minWidth = mount.style.minWidth
+        ? mount.ownerDocument.defaultView?.getComputedStyle(mount).minWidth
+        : undefined;
+      const width = minWidth?.endsWith("px") ? Math.ceil(Number.parseFloat(minWidth)) : 0;
+      if (width !== previousWidth) {
+        previousWidth = width;
+        reportWidth(width);
+      }
+    }
     const height = Math.ceil(mount.getBoundingClientRect().height);
     if (height === previous) return;
     previous = height;

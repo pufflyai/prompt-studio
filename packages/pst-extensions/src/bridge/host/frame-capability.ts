@@ -32,8 +32,8 @@ export const frameSizeCallbacks = (
     () => visible.current,
   ),
   contentWidthChanged: frameDimensionChanged(
-    () => sizing.current === "content-width",
+    () => sizing.current === "content-width" || sizing.current === "bounded-height",
     width,
-    () => visible.current,
+    () => sizing.current === "bounded-height" || visible.current,
   ),
 });
