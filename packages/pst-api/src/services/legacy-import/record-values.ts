@@ -32,6 +32,7 @@ import { publicationMapping } from "./publications";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
+  privateReader?: string;
   schema: Schema;
   mappings: { kind: string; upgrade: NonNullable<RecordKindDeclaration["upgrade"]> }[];
 };
@@ -47,6 +48,10 @@ export const parseAddress = (id: string) => {
   return [];
 };
 export const address = (owner: RecordOwner, id: string) => {
+  if (owner.privateReader) {
+    if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid private seen identity");
+    return { id: recordId("core", `seen:${id}`), kind: "core/seen" };
+  }
   if (owner.extensionId === resourceActivityOwnerId) return activityAddress(id);
   const ext = canonicalExtensionId(owner.extensionId);
   const [scope, project, type, name, key] = parseAddress(id);
@@ -262,6 +267,30 @@ export const importRecord = async (
     record = coreOwnerRecord(publicationMapping(row.recordId), record, base, pending, stamp);
   if (owner.extensionId === resourceActivityOwnerId)
     record = coreOwnerRecord(activityMapping(owner.projectId, row.recordId, store), record, base, pending, stamp);
+  const principal = owner.privateReader;
+  if (principal)
+    record = coreOwnerRecord(
+      {
+        id,
+        kind,
+        immutable: false,
+        value(revisions, deleted) {
+          if (
+            deleted ||
+            !Object.keys(revisions).length ||
+            Object.entries(revisions).some(
+              ([device, n]) => !device || typeof n !== "string" || !/^(0|[1-9][0-9]{0,39})$/.test(n),
+            )
+          )
+            throw new Error("Invalid private seen revisions");
+          return { principal, revisions };
+        },
+      },
+      record,
+      base,
+      pending,
+      stamp,
+    );
   checkLimits([record]);
   if (joined || !pending.length) return record;
   const settled = emptyRecord(record.id, record.kind);

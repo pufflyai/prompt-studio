@@ -1,14 +1,15 @@
 import type { Transaction } from "@electric-sql/pglite";
 import type { resource_links } from "./schemas/resource-links";
+import { seenPrefix } from "./sqlite-upgrade-seen";
 
 type Address = { owner_id: number; record_id: string; deleted: boolean };
 export async function* legacyAddresses(tx: Transaction, projectId: string) {
   await tx.query(
     `DECLARE legacy_addresses NO SCROLL CURSOR FOR
     SELECT r.owner_id,r.record_id,r.deleted FROM records r JOIN owners o ON o.id=r.owner_id
-    WHERE o.project_id=$1 AND o.extension_id NOT IN ('pstdio','pstdio.automation-runs')
+    WHERE o.project_id=$1 AND o.extension_id NOT IN ('pstdio','pstdio.automation-runs') AND NOT starts_with(o.extension_id,$2)
     ORDER BY r.owner_id,r.record_id`,
-    [projectId],
+    [projectId, seenPrefix],
   );
   for (;;) {
     const { rows } = await tx.query<Address>("FETCH FORWARD 1000 FROM legacy_addresses");

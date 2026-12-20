@@ -9,6 +9,7 @@ import {
   legacyPreferenceSource,
 } from "./sqlite-upgrade-preferences";
 import { type LegacyRecordSource, legacyRecordSource } from "./sqlite-upgrade-records";
+import { anonymousSeenPages, seenIdentity } from "./sqlite-upgrade-seen";
 
 // Include admission receipts added since the plan, so a replay cannot submit work twice.
 const tables = [
@@ -95,11 +96,23 @@ const values = (row: Record<string, Value>, columns: Column[]) =>
     return value!;
   });
 
+async function* corePages(tx: Transaction, sql: string, extra?: ReturnType<typeof anonymousSeenPages>) {
+  await tx.exec(`DECLARE core_rows NO SCROLL CURSOR FOR ${sql}`);
+  for (;;) {
+    const { rows } = await tx.query<Record<string, Value>>("FETCH FORWARD 1000 FROM core_rows");
+    if (!rows.length) break;
+    yield rows;
+  }
+  await tx.exec("CLOSE core_rows");
+  if (extra) yield* extra;
+}
+
 const copyTable = async (
   tx: Transaction,
   db: Database,
   table: Table,
   cursor: Cursor,
+  extra: ReturnType<typeof anonymousSeenPages> | undefined,
   progress?: (p: Progress) => void,
 ) => {
   const { sql, names, keys, columns } = await layout(tx, db, table);
@@ -109,10 +122,7 @@ const copyTable = async (
   let offset = 0;
   let digest = 0n;
   const fail = () => new Error(`SQLite core verification failed for ${table}`);
-  await tx.exec(`DECLARE core_rows NO SCROLL CURSOR FOR ${sql}`);
-  for (;;) {
-    const { rows } = await tx.query<Record<string, Value>>("FETCH FORWARD 1000 FROM core_rows");
-    if (!rows.length) break;
+  for await (const rows of corePages(tx, sql, extra)) {
     const copying = offset >= cursor.copied;
     if (!copying && offset + rows.length > cursor.copied) throw fail();
     db.transaction(() => {
@@ -133,7 +143,6 @@ const copyTable = async (
     })();
     if (copying) progress?.({ table, copied: offset });
   }
-  await tx.exec("CLOSE core_rows");
   if (offset < cursor.copied || db.query(`SELECT count(*) FROM "${table}"`).values()[0]?.[0] !== offset) throw fail();
   return { count: offset, xxhash64: digest.toString(16).padStart(16, "0") };
 };
@@ -148,14 +157,20 @@ const storedCursor = (db: Database, table: Table) => {
   return cursor;
 };
 
-const checkpoints = (db: Database, plan: Plan) =>
+const sourceSignature = (plan: Plan, table: Table, startedAt: number) => {
+  const digest = plan.inventory.tables.find((t) => t.name === source(table));
+  if (!digest) throw new Error(`Missing upgrade table ${table}`);
+  if (table !== "device_preferences") return JSON.stringify(digest);
+  const anonymous = plan.inventory.owners.filter((owner) => seenIdentity(owner)?.reader === null);
+  return JSON.stringify([3, digest, anonymous, anonymous.length ? startedAt : null]);
+};
+
+const checkpoints = (db: Database, plan: Plan, startedAt: number) =>
   db.transaction(() => {
     const cursors = new Map<Table, Cursor>();
     const restart: Table[] = [];
     for (const table of tables) {
-      const digest = plan.inventory.tables.find((t) => t.name === source(table));
-      if (!digest) throw new Error(`Missing upgrade table ${table}`);
-      const signature = JSON.stringify(table === "device_preferences" ? [2, digest] : digest);
+      const signature = sourceSignature(plan, table, startedAt);
       const previous = storedCursor(db, table);
       if (!previous && db.query(`SELECT 1 FROM "${table}" LIMIT 1`).get())
         throw new Error("Unrecognized SQLite upgrade data");
@@ -204,22 +219,27 @@ export const copyLegacyCore = (
   withPlannedClone(input, async (plan, engine, backup, files) => {
     const { sqlite, close, stageSpaces, afterVerification } = open();
     try {
-      const cursors = checkpoints(sqlite, plan);
+      const cursors = checkpoints(sqlite, plan, input.startedAt);
       const verified = await engine.transaction(async (tx) => {
         await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
+        const records = legacyRecordSource(tx, plan.inventory, files);
         const counts: Partial<Record<Table, number>> = {};
         const fingerprints: Partial<Record<Table, string>> = {};
         for (const table of tables) {
-          const { count, xxhash64 } = await copyTable(tx, sqlite, table, cursors.get(table)!, progress);
+          const { count, xxhash64 } = await copyTable(
+            tx,
+            sqlite,
+            table,
+            cursors.get(table)!,
+            table === "device_preferences" ? anonymousSeenPages(records, input.startedAt) : undefined,
+            progress,
+          );
           counts[table] = count;
           fingerprints[table] = xxhash64;
         }
         await preserveQueueSequence(tx, sqlite);
         const history = await stageLegacyHistory(tx, sqlite, backup);
-        await stageSpaces?.(
-          legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature),
-          legacyRecordSource(tx, plan.inventory, files),
-        );
+        await stageSpaces?.(legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature), records);
         return { counts, fingerprints, history };
       });
       if (

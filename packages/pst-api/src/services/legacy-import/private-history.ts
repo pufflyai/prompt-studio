@@ -24,6 +24,7 @@ import { type PrivateLinks, privateLinks } from "./private-links";
 import { receivedTranscript, sessionHead } from "./received-transcript";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
+import { privateGroupsWithSeen, seenPages } from "./seen";
 
 export const privatePlans = async (
   source: LegacyRecordSource,
@@ -31,7 +32,7 @@ export const privatePlans = async (
   db: Parameters<typeof createSqliteCoreServices>[0],
   storageRoot: string,
 ) => {
-  const groups = await source.privateGroups(device);
+  const groups = await privateGroupsWithSeen(source, device);
   const local = createSqliteCoreServices(db);
   return groups.map((group) => {
     const userId = historyOwnerKey(group);
@@ -44,7 +45,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v6", group, device, storageRoot]),
+      signature: requestHash(["private-history-v7", group, device, storageRoot]),
     };
   });
 };
@@ -224,9 +225,7 @@ export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const ordered: OrderedSave[] = [];
   const references = await privateLinks(store, plan);
   let offset = 0;
-  for await (const page of plan.source.privatePages(plan.owner.id)) {
-    const puts = [];
-    for (const row of page) puts.push(await convert(plan, row, ordered, references));
+  const stage = (puts: Awaited<ReturnType<typeof convert>>[]) => {
     const rows = offset + puts.length;
     if (offset >= prefix) {
       if (new Set(puts.map((item) => item.id)).size !== puts.length || puts.some((item) => store.get(item.id)))
@@ -235,9 +234,24 @@ export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
     } else if (rows > prefix) throw new Error("Incomplete private history page");
     verifyPage(store, puts);
     offset = rows;
+  };
+  for await (const page of plan.source.privatePages(plan.owner.id)) {
+    const puts = [];
+    for (const row of page) puts.push(await convert(plan, row, ordered, references));
+    stage(puts);
   }
-  const saves = ordered.sort(bySequence).map((item) => item.save);
-  if (offset !== plan.count || offset < prefix || new Set(saves.map((save) => save.id)).size !== saves.length)
+  if (offset !== plan.count) throw new Error("Private history source count mismatch");
+  const seen: Save[] = [];
+  for await (const page of seenPages(store, plan, seen)) stage(page);
+  const saves = ordered
+    .sort(bySequence)
+    .map((item) => item.save)
+    .concat(seen);
+  if (
+    offset !== plan.count + (plan.seen?.live ?? 0) ||
+    offset < prefix ||
+    new Set(saves.map((save) => save.id)).size !== saves.length
+  )
     throw new Error("Private history count mismatch");
   stagePending(store, saves);
   return { items: offset, pending: saves.length };

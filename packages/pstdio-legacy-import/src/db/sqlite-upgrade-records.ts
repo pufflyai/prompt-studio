@@ -28,6 +28,7 @@ import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { privateGroups, privateIdentity, privatePages, privateReferences } from "./sqlite-upgrade-private";
 import { legacyProjections } from "./sqlite-upgrade-projections";
+import { seenIdentity, seenPrefix } from "./sqlite-upgrade-seen";
 import { receivedLog } from "./sqlite-upgrade-session-logs";
 import { legacySkillGroups, legacySkillPages } from "./sqlite-upgrade-skills";
 import { legacyTransfers } from "./sqlite-upgrade-transfers";
@@ -86,11 +87,24 @@ const decodeRow = async (tx: Transaction, files: Files, projectId: string, row: 
   };
 };
 
+type Subset = "numbers" | "extensions" | "activity" | { seen: number };
+const recordFilter = (projectId: string, subset?: Subset) => {
+  if (typeof subset === "object") return { filter: "AND o.id=$2", args: [projectId, subset.seen] };
+  if (subset === "extensions")
+    return {
+      filter: "AND o.extension_id<>'pstdio' AND o.extension_id<>$2 AND NOT starts_with(o.extension_id,$3)",
+      args: [projectId, resourceActivityOwnerId, seenPrefix],
+    };
+  if (subset === "activity") return { filter: "AND o.extension_id=$2", args: [projectId, resourceActivityOwnerId] };
+  return { filter: subset === "numbers" ? "AND o.extension_id='pstdio'" : "", args: [projectId] };
+};
+
 export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files: Files) => ({
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
+  seenOwners: inventory.owners.flatMap((owner) => seenIdentity(owner) ?? []),
   owners: inventory.owners.filter((o) => {
-    if (privateIdentity(o)) return false;
+    if (privateIdentity(o) || seenIdentity(o)) return false;
     if (o.extensionId === claimOwner) return false;
     if (o.extensionId !== "pstdio.automation-runs") return true;
     if (o.links) throw new Error("Unsupported automation history links");
@@ -131,13 +145,14 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   transfers: (projectId: string) => legacyTransfers(tx, projectId),
   projectInfo: (projectId: string) => legacyProjectInfo(tx, files, projectId),
   versions: (projectId: string) => legacyVersions(tx, files, projectId),
-  async *operations(projectId: string) {
+  async *operations(projectId: string, seen?: number) {
     await tx.query(
       `DECLARE legacy_ops NO SCROLL CURSOR FOR
       SELECT op.owner_id,op.operation_id,op.fingerprint,op.envelope
       FROM operations op JOIN owners o ON op.owner_id=o.id
-      WHERE o.project_id=$1 AND op.envelope IS NOT NULL AND op.settled_epoch IS NULL ORDER BY op.local_sequence`,
-      [projectId],
+      WHERE o.project_id=$1 AND op.envelope IS NOT NULL AND op.settled_epoch IS NULL
+      AND ${seen !== undefined ? "o.id=$2" : "NOT starts_with(o.extension_id,$2)"} ORDER BY op.local_sequence`,
+      [projectId, seen ?? seenPrefix],
     );
     for (;;) {
       const { rows } = await tx.query<Envelope>("FETCH FORWARD 32 FROM legacy_ops");
@@ -151,20 +166,15 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
     }
     await tx.exec("CLOSE legacy_ops");
   },
-  async *pages(projectId: string, subset?: "numbers" | "extensions" | "activity") {
-    const filters = {
-      numbers: "AND o.extension_id='pstdio'",
-      extensions: "AND o.extension_id<>'pstdio' AND o.extension_id<>$2",
-      activity: "AND o.extension_id=$2",
-    };
-
+  async *pages(projectId: string, subset?: Subset) {
+    const { filter, args } = recordFilter(projectId, subset);
     await tx.query(
       `DECLARE legacy_rows NO SCROLL CURSOR FOR
       SELECT r.owner_id,r.record_id,r.deleted,r.value,r.asset,r.shared,r.native_sources,r.record_lifetime,r.meta,r.base
       FROM records r JOIN owners o ON r.owner_id=o.id
       WHERE o.project_id=$1 AND o.extension_id<>'pstdio.automation-runs'
-        ${subset ? filters[subset] : ""} ORDER BY r.owner_id,r.record_id`,
-      subset === "extensions" || subset === "activity" ? [projectId, resourceActivityOwnerId] : [projectId],
+        ${filter} ORDER BY r.owner_id,r.record_id`,
+      args,
     );
     for (;;) {
       const { rows } = await tx.query<Row>("FETCH FORWARD 1000 FROM legacy_rows");
