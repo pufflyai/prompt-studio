@@ -6,7 +6,7 @@ import { createSessionQueueDrain } from "./session-queue-drain";
 export const prepareQueuedSessionRecovery = async (deps: SessionsRouteDeps) => {
   const [claimedEntries, pendingEntries] = await Promise.all([
     deps.sessionQueueEntriesService.listDispatchStarted(),
-    deps.sessionQueueEntriesService.listPending(),
+    deps.sessionQueueEntriesService.listPendingPositions(),
   ]);
   const queuePositions = new Set([...claimedEntries, ...pendingEntries].map((entry) => entry.queue_position));
   return async () => {
