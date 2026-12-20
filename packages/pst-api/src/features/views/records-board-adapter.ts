@@ -7,7 +7,7 @@ import { getBoards, resolveBoardFields } from "./resolve-board";
 import { cleanBoardView } from "./view-cleanup";
 import { validateBoardView } from "./view-rules";
 
-/** Metadata identifies the extension's declared storage kind; core adds no board persistence. */
+/** Only the native Workspaces board belongs to core. Extensions declare their own kinds. */
 export const createRecordsBoardViewsAdapter = (deps: ExtensionsRouteDeps, records: RecordsService) =>
   createRecordsBoardViewsService({
     records,
@@ -16,7 +16,8 @@ export const createRecordsBoardViewsAdapter = (deps: ExtensionsRouteDeps, record
     catalog: async (projectId) => {
       const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
       const boards = (await getBoards(deps, projectId)).flatMap((board): RecordsBoard[] => {
-        if (!board.extensionId || !("views" in board.body) || !board.body.views) return [];
+        const storageKind = board.extensionId === null ? "view" : "views" in board.body && board.body.views?.kind;
+        if (!storageKind) return [];
         let fields: ReturnType<typeof resolveBoardFields> | undefined;
         const getFields = () => (fields ??= resolveBoardFields(deps, board));
         return [
@@ -24,8 +25,8 @@ export const createRecordsBoardViewsAdapter = (deps: ExtensionsRouteDeps, record
             id: board.id,
             title: board.title,
             kind: board.kind,
-            extensionId: board.extensionId,
-            storageKind: board.body.views.kind,
+            extensionId: board.extensionId ?? "core",
+            storageKind,
             initialViews: board.startingViews,
             defaultViewId: board.body.defaultActiveViewId,
             fields: getFields,
@@ -43,7 +44,7 @@ export const createRecordsBoardViewsAdapter = (deps: ExtensionsRouteDeps, record
       });
       return {
         boards,
-        enabledOwners: snapshot.enabledSources.map((source) => source.installedSource.extension_id),
+        enabledOwners: ["core", ...snapshot.enabledSources.map((source) => source.installedSource.extension_id)],
       };
     },
   });

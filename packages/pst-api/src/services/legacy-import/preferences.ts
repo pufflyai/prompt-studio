@@ -18,6 +18,7 @@ import { assertOwner, recordId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { privateFile, segment } from "../records/space-file";
 
+import type { Boards } from "./boards";
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
 
 type Input = Parameters<typeof stageSqliteCore>[0] & { privateOwner?: HistorySourceOwner };
@@ -76,9 +77,10 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   const rows = legacy?.rows ?? 0;
   const pending = legacy?.pending ?? 0;
   const metadata = legacy?.metadata ?? legacy?.versions ?? 0;
+  const views = legacy?.views ?? 0;
   const transfers = store.stagedAssetKeys();
   if (transfers.length !== (legacy?.transfers ?? 0)) throw new Error("Invalid staged transfer checkpoint");
-  if (!plan && (rows || pending || metadata || transfers.length || legacy?.owners))
+  if (!plan && (views || rows || pending || metadata || transfers.length || legacy?.owners))
     throw new Error("Cannot replace staged records with a preference-only import");
   if (legacy?.state) throw new Error("Cannot restage a converted space");
   if (
@@ -95,7 +97,10 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
     rows < 0 ||
     store.pending().length !== pending ||
     store.count("core/migration") + store.count("core/project") !== metadata ||
-    store.storedCount() !== copied + rows + Number(metadata) ||
+    typeof views !== "number" ||
+    !Number.isSafeInteger(views) ||
+    views < 0 ||
+    store.storedCount() !== copied + rows + Number(metadata) + views ||
     store.count("core/preference") !== copied
   )
     throw new Error("Invalid staged preference checkpoint");
@@ -215,9 +220,9 @@ const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOw
   return { spaces, privateFile: state.privateFile };
 };
 
-const includeProjects = (groups: Group[], legacy: LegacyRecordSource) => {
+const includeProjects = (groups: Group[], legacy: LegacyRecordSource, boards: Boards) => {
   const team = new Set(groups.filter((g) => g.sync === "team").map((g) => g.projectId));
-  for (const { projectId } of legacy.owners) {
+  for (const { projectId } of [...legacy.owners, ...boards]) {
     if (!team.has(projectId)) groups.push({ projectId, sync: "team", count: 0 });
     team.add(projectId);
   }
@@ -229,13 +234,14 @@ const stageSpaces = async (input: Input, progress?: Progress, recordInput?: Reco
   let preferenceWrites = 0;
   const result = await stageSqliteCore(input, undefined, async (target, source, legacy) => {
     const groups = await source.groups();
-    if (recordInput) includeProjects(groups, legacy);
+    const boards = recordInput ? await legacy.boards() : [];
+    if (recordInput) includeProjects(groups, legacy, boards);
     const manifest = rememberGroups(target, groups, input.privateOwner);
     for (const group of manifest.spaces.values()) {
       const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
       const plan =
         recordInput && group.sync === "team"
-          ? await recordPlan(target, legacy, recordInput, group.projectId)
+          ? await recordPlan(target, legacy, recordInput, group.projectId, boards)
           : undefined;
       const staged = await stageGroup(
         target,

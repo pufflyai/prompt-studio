@@ -10,6 +10,7 @@ import { requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { legacyAssetVerifier, stageTransfers } from "./assets";
+import { type Boards, boardPlan, stageBoards } from "./boards";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
@@ -43,7 +44,13 @@ const cursors = async (input: RecordInput, projectId: string, owners: RecordOwne
   return { projectId, origin: serviceAddress(project.relayOrigin), spaceOwner: null, owners: streams };
 };
 
-export const recordPlan = async (target: Target, source: LegacyRecordSource, input: RecordInput, projectId: string) => {
+export const recordPlan = async (
+  target: Target,
+  source: LegacyRecordSource,
+  input: RecordInput,
+  projectId: string,
+  groups: Boards,
+) => {
   if (!input.deviceId) throw new Error("Missing import device ID");
   const installed = new Set(
     target.sqlite
@@ -80,8 +87,21 @@ export const recordPlan = async (target: Target, source: LegacyRecordSource, inp
   const relay = await cursors(input, projectId, owners);
   const metadata = await metadataRecords(source, projectId);
   const storageRoot = input.storageRoot ?? join(input.home, "storage");
-  const signature = requestHash([5, storageRoot, input.deviceId, owners, relay ?? null, metadata]);
-  return { source, projectId, storageRoot, device: input.deviceId, owners, relay, signature, metadata };
+  const boards = boardPlan(
+    groups.filter((g) => g.projectId === projectId),
+    declarations,
+  );
+  const signature = requestHash([
+    6,
+    boards,
+    boards.length ? (source.boardDigest ?? null) : null,
+    storageRoot,
+    input.deviceId,
+    owners,
+    relay ?? null,
+    metadata,
+  ]);
+  return { source, projectId, storageRoot, device: input.deviceId, boards, owners, relay, signature, metadata };
 };
 export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 
@@ -135,6 +155,14 @@ const matchesInventory = (plan: RecordPlan, live: number, tombstones: number) =>
   live === plan.owners.reduce((n, o) => n + o.live, 0) &&
   tombstones === plan.owners.reduce((n, o) => n + o.tombstones, 0);
 
+const verifyPage = (store: Store, puts: Awaited<ReturnType<typeof importRecord>>[]) => {
+  for (const { optimisticTexts: _, ...record } of puts) {
+    const read = store.get(record.id);
+    if (!isDeepStrictEqual(record, read) || JSON.stringify(record.val) !== JSON.stringify(read?.val))
+      throw new Error("Staged record verification failed");
+  }
+};
+
 export const stageRecords = async (store: Store, plan: RecordPlan, progress?: RecordProgress) => {
   const { projectId, relay } = plan;
   const owners = new Map(plan.owners.map((owner) => [owner.id, owner]));
@@ -144,6 +172,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const prefix = verifyRelayCursor(store, plan);
   stageMetadata(store, plan.metadata);
   await stageTransfers(store, plan);
+  const reserved = new Set(plan.boards.map((b) => b.fullKind));
   const verifyAssets = legacyAssetVerifier(plan.storageRoot, projectId);
   let live = 0;
   let tombstones = 0;
@@ -154,6 +183,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
       const owner = owners.get(row.ownerId)!;
       await verifyAssets(owner.extensionId, row);
       const record = await importRecord(owner, row, queue, !!relay);
+      if (reserved.has(record.kind)) throw new Error("Legacy record uses the saved-view kind");
       if (record.vdeleted) tombstones++;
       else live++;
       puts.push(record);
@@ -161,15 +191,12 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
     const copied = live + tombstones;
     if (!copying && copied > prefix) throw new Error("Incomplete staged records page");
     if (copying) store.commit({ puts, meta: { legacy: { ...store.meta().legacy, ...relay, rows: copied } } });
-    for (const { optimisticTexts: _, ...record } of puts) {
-      const read = store.get(record.id);
-      if (!isDeepStrictEqual(record, read) || JSON.stringify(record.val) !== JSON.stringify(read?.val))
-        throw new Error("Staged record verification failed");
-    }
+    verifyPage(store, puts);
     if (copying) progress?.({ projectId, copied });
   }
   if (queue.size || live + tombstones < prefix || !matchesInventory(plan, live, tombstones))
     throw new Error("Staged record count mismatch");
+  await stageBoards(store, plan.source, plan.boards);
   stagePending(store, relay ? saves : []);
   return { live, tombstones, pending: relay ? saves.length : 0 };
 };

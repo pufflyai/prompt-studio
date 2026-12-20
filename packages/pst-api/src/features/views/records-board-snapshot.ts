@@ -1,5 +1,5 @@
 import { savedViewPurpose, savedViewSettingsId } from "@pstdio/sdk/extensions";
-import { type BoardView, boardViewSchema } from "pstdio-api-contracts";
+import { type BoardView, boardViewSchema, WORKSPACES_COLLECTION_ID } from "pstdio-api-contracts";
 import type { RecordView } from "pstdio-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import type { RecordsService } from "../../services/records/types";
@@ -14,7 +14,11 @@ export const readRecordsBoardSnapshot = async (records: RecordsService, source: 
   const bound = records.forOwner({ projectId, ownerId });
   const settings = new Map<string, string | undefined>();
   const boards = new Map<string, { view: BoardView; position: string }[]>();
-  const localBoard = (id: string) => id.startsWith(`${ownerId}.view.`) && id.length > ownerId.length + 6;
+  const native = ownerId === "core";
+  const localBoard = (id: string) =>
+    native
+      ? kind === "view" && id === WORKSPACES_COLLECTION_ID
+      : id.startsWith(`${ownerId}.view.`) && id.length > ownerId.length + 6;
   const accept = (row: RecordView, type: "settings" | "view") => {
     const boardId = row.value.boardId;
     if (typeof boardId !== "string" || !localBoard(boardId)) return;
@@ -57,9 +61,9 @@ export const readRecordsBoardSnapshot = async (records: RecordsService, source: 
     );
     const common = {
       project_id: projectId,
-      extension_instance_id: ownerId,
-      board_id: boardId.slice(ownerId.length + 6),
-      storage_kind: kind,
+      extension_instance_id: native ? null : ownerId,
+      board_id: native ? boardId : boardId.slice(ownerId.length + 6),
+      ...(!native && { storage_kind: kind }),
     };
     const selected = settings.get(boardId);
     const chosen = entries.find(({ view }) => view.id === selected) ?? entries[0]!;

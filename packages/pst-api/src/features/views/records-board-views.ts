@@ -51,7 +51,7 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
     id: board.id,
     title: board.title,
     kind: board.kind,
-    extensionId: board.extensionId,
+    extensionId: board.extensionId === "core" ? null : board.extensionId,
     fields: await board.fields(),
   });
   const clean = async (projectId: string, board: RecordsBoard, view: BoardView, observed: string) => {

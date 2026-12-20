@@ -1,3 +1,4 @@
+import { savedViewsKind } from "@pstdio/sdk/extensions";
 import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
 import { historyKinds } from "./history/kinds";
 import { resourceNumberKinds } from "./resource-numbers/kinds";
@@ -6,6 +7,7 @@ import { resourceNumberKinds } from "./resource-numbers/kinds";
 export const coreKinds = {
   ...historyKinds,
   project: {},
+  view: savedViewsKind,
   seen: {},
   migration: { indexes: [{ equality: ["owner"] }] },
   preference: {

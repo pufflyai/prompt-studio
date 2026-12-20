@@ -16,6 +16,7 @@ import {
   validateRetainedRecord,
 } from "../services/extension-storage/retained-records";
 import type { documents } from "./schemas/documents";
+import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyTransfers } from "./sqlite-upgrade-transfers";
@@ -71,6 +72,9 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
   owners: inventory.owners.filter((o) => o.extensionId !== "pstdio.automation-runs"),
+  boardDigest: inventory.tables.find((t) => t.name === "board_views"),
+  boards: () => legacyBoards(tx),
+  viewPages: (board: Parameters<typeof legacyViewPages>[1]) => legacyViewPages(tx, board),
   transfers: (projectId: string) => legacyTransfers(tx, projectId),
   projectInfo: (projectId: string) => legacyProjectInfo(tx, files, projectId),
   versions: (projectId: string) => legacyVersions(tx, files, projectId),
