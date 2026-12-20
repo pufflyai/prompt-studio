@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { act } from "./actions";
 import { commandIntent } from "./command-intent";
 import { harnessConfirmationId } from "./harness-confirmation";
 import { nativeAction } from "./native-actions";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 const mode = {
   id: "plan",
@@ -23,7 +24,7 @@ const renderer = { rendererId: "conversation", resource: { type: "session", id: 
 const values = { harness: { harnessId: "agent", model: "B", params: { thinking: "low" } } };
 const context = () =>
   makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: { sessions: { getHarnessCommands: async () => state } },
   });
@@ -84,10 +85,10 @@ test("account commands never pass through ordinary native operations", async () 
 });
 
 test("tagged native input invokes the public operation once, keeps saved request settings and stores recovery outside records", async () => {
-  const { nativeSubmissionIndex, readNativeSubmissions } = await import("./native-submission");
+  const { readNativeSubmissions } = await import("./native-submission");
   const { withCommandIntent } = await import("./command-intent");
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {
@@ -134,8 +135,8 @@ test("tagged native input invokes the public operation once, keeps saved request
 });
 
 test("hiding a submitted reference keeps its record and refuses another session's record", async () => {
-  const { nativeSubmissionIndex, readNativeSubmissions, saveNativeSubmission } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const { readNativeSubmissions, saveNativeSubmission } = await import("./native-submission");
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "Objective", attachments: [], values };
   const recordId = await saveNativeSubmission(
     ctx,
@@ -153,11 +154,10 @@ test("hiding a submitted reference keeps its record and refuses another session'
 });
 
 test("a completed idle native operation keeps its result through refresh until the next request", async () => {
-  const { nativeSubmissionIndex } = await import("./native-submission");
   const { nativePresentation } = await import("./native-presentation");
   let requestStarted = "before";
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {

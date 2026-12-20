@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { listSessionLinks } from "./linked-resources";
+import { sessionStorage } from "./session-storage.test-fixture";
+
+const outgoing = (source: ResourceRef, ...targets: ResourceRef[]) => targets.map((target) => ({ source, target }));
 
 test("sessions show incoming and outgoing ticket links once and hide empty groups", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const session = { type: "session", extensionId: "pstdio", id: "session", projectId: ctx.projectId };
   const ticket = {
     type: "ticket",
@@ -19,7 +23,12 @@ test("sessions show incoming and outgoing ticket links once and hide empty group
     }));
   const read = () => listSessionLinks(ctx, { renderer: { rendererId: "links", resource: session } });
   expect(await read()).toEqual([]);
-  await ctx.resources.addAnchors(ticket, [session]);
+  const items = outgoing(ticket, session);
+  ctx.resources.queryAnchors = async (input) => {
+    expect(input.resource).toMatchObject(session);
+    expect(input.direction).toBe("both");
+    return { items, nextCursor: null };
+  };
   expect((await read()).map((section) => section.id)).toEqual(["resource-type:ticket"]);
   expect((await read())[0].nodes[0].target).toMatchObject({ resource: ticket });
   const expected = {
@@ -30,16 +39,16 @@ test("sessions show incoming and outgoing ticket links once and hide empty group
     open: "preview" as const,
   };
   expect((await read())[0].nodes[0].target).toEqual(expected);
-  await ctx.resources.addAnchors(session, [ticket]);
+  items.push(...outgoing(session, ticket));
   expect((await read())[0].nodes).toHaveLength(1);
-  await ctx.resources.removeAnchors(ticket, [session]);
+  items.shift();
   expect((await read())[0].nodes).toHaveLength(1);
-  await ctx.resources.removeAnchors(session, [ticket]);
+  items.pop();
   expect(await read()).toEqual([]);
 });
 
 test("session links group by type across directions and providers, including unfamiliar kinds", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const ref = (type: string, id: string, extensionId = "pstdio.github") => ({
     type,
     id,
@@ -52,17 +61,22 @@ test("session links group by type across directions and providers, including unf
   const run = ref("ci-run", "test");
   const pr = ref("pull-request", "change");
   const build = ref("release-build", "mac", "tools");
-  await ctx.resources.addAnchors(ticket, [session]);
-  await ctx.resources.addAnchors(run, [session]);
-  await ctx.resources.addAnchors(session, [
-    run,
-    pr,
-    ref("ci-run", "lint"),
-    ticket,
-    build,
-    ref("release-build", "linux", "other"),
-    ref("design-file", "spec", "tools"),
-  ]);
+  ctx.resources.queryAnchors = async ({ cursor }) =>
+    cursor
+      ? {
+          items: outgoing(
+            session,
+            run,
+            pr,
+            ref("ci-run", "lint"),
+            ticket,
+            build,
+            ref("release-build", "linux", "other"),
+            ref("design-file", "spec", "tools"),
+          ),
+          nextCursor: null,
+        }
+      : { items: [...outgoing(ticket, session), ...outgoing(run, session)], nextCursor: "outgoing" };
   ctx.resources.resolveMany = async (refs) => refs.map((resource) => ({ resource }));
   const sections = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource: session } });
   expect(sections.map((s) => s.nodes.map((node) => node.resource?.id).sort()).sort()).toEqual([
@@ -80,10 +94,13 @@ test("session links group by type across directions and providers, including unf
 });
 
 test("links keep saved labels when a provider only offers a configured opener or is unavailable", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const source = { type: "draft", extensionId: "studio", id: "s", projectId: ctx.projectId };
   const doc = { type: "design-file", id: "d", label: "Design", extensionId: "tools", projectId: ctx.projectId };
-  await ctx.resources.addAnchors(source, [doc, { ...doc, id: "e", label: "Unavailable design" }]);
+  ctx.resources.queryAnchors = async () => ({
+    items: outgoing(source, doc, { ...doc, id: "e", label: "Unavailable design" }),
+    nextCursor: null,
+  });
   ctx.resources.resolveMany = async () => [];
   ctx.resources.resolveOpenings = async () => [
     {
@@ -100,10 +117,10 @@ test("links keep saved labels when a provider only offers a configured opener or
 });
 
 test("links keep all steps of a configured opener ahead of the owner's destination", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const source = { type: "session", extensionId: "pstdio", id: "s", projectId: ctx.projectId };
   const item = { type: "build", id: "d", extensionId: "tools", projectId: ctx.projectId };
-  await ctx.resources.addAnchors(source, [item]);
+  ctx.resources.queryAnchors = async () => ({ items: outgoing(source, item), nextCursor: null });
   const page = { kind: "page", page: { kind: "page", extensionId: "tools", id: "board" } } as const;
   const detail = { ...page, resource: item, page: { ...page.page, id: "detail" } };
   ctx.resources.resolveMany = async () => [{ resource: item, target: detail }];
@@ -115,7 +132,7 @@ test("links keep all steps of a configured opener ahead of the owner's destinati
 });
 
 test("new session drafts show no links without querying anchors", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   ctx.resources.queryAnchors = async () => {
     throw new Error('Unknown host resource kind "session-draft".');
   };
@@ -124,10 +141,10 @@ test("new session drafts show no links without querying anchors", async () => {
 });
 
 test("an extension's own session-draft record keeps its saved links", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const resource = { type: "session-draft", extensionId: "studio", id: "s", projectId: ctx.projectId };
   const doc = { type: "design-file", id: "d", label: "Design", extensionId: "tools", projectId: ctx.projectId };
-  await ctx.resources.addAnchors(resource, [doc]);
+  ctx.resources.queryAnchors = async () => ({ items: outgoing(resource, doc), nextCursor: null });
   const sections = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource } });
   expect(sections[0]?.nodes[0]?.resource).toMatchObject(doc);
 });

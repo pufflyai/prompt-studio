@@ -26,7 +26,6 @@ import { copySessionId } from "./src/copy-session-id";
 import { copySessionNickname } from "./src/copy-session-nickname";
 import { quotaHistory, quotas } from "./src/legacy-quotas";
 import { listSessionLinks } from "./src/linked-resources";
-import { nativeSubmissionIndex } from "./src/native-submission";
 import {
   archive,
   create,
@@ -41,7 +40,8 @@ import {
 } from "./src/navigation";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
-import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
+import { sessionKinds } from "./src/session-kinds";
+import { pinSession, sessionPinsChanged } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
 import { conversationTab } from "./src/tab";
 import { watch } from "./src/watch";
@@ -169,7 +169,7 @@ export default defineExtension({
     "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
   },
-  storageIndexes: [nativeSubmissionIndex, sessionPinsIndex],
+  storage: { kinds: sessionKinds },
   hooks: [quotaRestartHook],
   commands: [
     askAgent,

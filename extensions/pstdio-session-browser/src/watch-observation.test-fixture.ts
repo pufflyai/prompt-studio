@@ -1,6 +1,6 @@
 import type { ChatRendererStreamEvent, CommandContext, SessionMetadataChange } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { nativeSubmissionIndex } from "./native-submission";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 // Let pending stream writes finish even when the recovery timer uses a fake clock.
 export const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -60,7 +60,7 @@ export const createWatchObservationFixture = () => {
       });
     },
   };
-  const storage = createMemoryStorage({ indexes: [nativeSubmissionIndex] });
+  const storage = sessionStorage();
   const ctx = makeCommandContext({
     storage: {
       ...storage,

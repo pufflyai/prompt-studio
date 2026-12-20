@@ -23,15 +23,16 @@ export const quotaHistory = defineCommand({
   title: l10n("quotas.history", "Read saved Sessions quota history"),
   async run(ctx) {
     const cutoff = Date.now() - 8 * 24 * 60 * 60 * 1000;
-    return (await ctx.storage.records.list()).flatMap(({ value }) =>
-      value &&
-      typeof value === "object" &&
-      !Array.isArray(value) &&
-      value.kind === "quota-sample" &&
-      typeof value.at === "string" &&
-      Date.parse(value.at) >= cutoff
-        ? [value]
-        : [],
-    );
+    let after: string | undefined;
+    const samples = [];
+    do {
+      const page = await ctx.storage.records.query({ kind: "quota", limit: 100, after });
+      for (const { value } of page.rows) {
+        if (value.kind === "quota-sample" && typeof value.at === "string" && Date.parse(value.at) >= cutoff)
+          samples.push(value);
+      }
+      after = page.next ?? undefined;
+    } while (after);
+    return samples;
   },
 });
