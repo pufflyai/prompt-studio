@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
 import { deleteResource, renameResource, resolvePath, resolveResource, resolveResources } from "./artifact-actions";
+import { artifactStorage } from "./artifact-storage.fixture";
 import { commands } from "./commands";
 import { artifact as artifactKind } from "./resource-kinds";
 
 const fixture = async () => {
-  const storage = createMemoryStorage();
+  const storage = artifactStorage();
   const files = createMemoryRepoFiles();
   const snapshots = createMemoryRepoFiles();
   await files.writeText("page.html", "<title>Original report</title>");
@@ -13,6 +14,7 @@ const fixture = async () => {
     storage,
     params: {},
     overrides: {
+      resources: { removed: async () => {} },
       projectFiles: files,
       artifacts: { mount: () => snapshots },
     },
