@@ -159,3 +159,23 @@ PS-1314 and PS-687 are archived. None of the 72 active Planner tickets owns thes
 Local Darwin arm64 review `run-mZi5Up` at `ef493748e1` found no extension start entry after setup entered the pending phase (4.14 s). The test read the file immediately while the logger writes asynchronously. The same test and logging path passed on [Windows in the earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50468506748/job/155730158845), [Linux in the next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952071841) and Darwin arm64 at `60c161f2d3` (5.42 s).
 
 PS-718 is archived and none of the 44 active Planner tickets owns the repair. Remove the pending setup case. This loses the checks for visibility during setup, matching completion spans and successful provisioning logs. Failed setup logging and restored workspace provisioning remain covered. Restore the case with an active owner, a reliable way to observe log delivery while setup is blocked, and first-attempt Darwin evidence for the original assertions and cleanup.
+
+### 2026-12-20 — Notes edits on disk
+
+In local Darwin arm64 Chromium run `1797732988590-95739` on the sources from `2a9b584567`, the open note still showed “Original text” 15 seconds after a single external save. The trace does not establish where the update stopped. The same test passed in [8.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50563243072/job/156023189280) and [10.9 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952071958). The test, Notes mount and open document refresh code were unchanged. [PR #3165](https://github.com/pufflyai/prompt-studio/pull/3165) also records a macOS pass.
+
+PS-554 is archived and none of the 48 unarchived Planner tickets owns this repair. Remove only the external edit journey. This loses browser coverage for refreshing the open body and breadcrumb and discovering a new note folder without reloading. Restore it with an active owner, a fix for the missed refresh and first-attempt Darwin and Linux evidence covering the single save, both document updates, new tree entry, unchanged page time origin, original deadlines and cleanup.
+
+### 2026-12-20 — Terminal input during startup
+
+Local Darwin arm64 Chromium run `1797732988590-95739` opened five terminals and confirmed focus, but the terminal showed only the prompt after the 15-second wait for the typed marker. The same test passed in [10.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50563243072/job/156023189328) and [12.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952072023). The test, terminal and Secondary Panel code were unchanged. The log does not show where the input was lost.
+
+PS-165 and PS-157 are archived. None of the 48 unarchived Planner tickets owns the repair. Remove the rapid startup case and its dedicated focus diagnostics. The adjacent case still checks terminal selection and tab restoration. Restore the rapid startup case with an active owner, a fix for the missing input and first-attempt Darwin and Linux evidence for five rapid opens, immediate focused input, the visible marker, no page errors, original deadlines and cleanup.
+
+### 2026-12-20 — Restoring Sidenav rows to empty slots
+
+The empty-slot journey passed in [16.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50563243072/job/156023189319) and [21.8 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/50540020806/job/155952072003). The earlier run predates live reorder previews. The later run used the same test and drag code as local Darwin arm64 Chromium run `1797732988590-95739`. The intervening level animation does not run during same-level reordering.
+
+Locally, Search moved but the drop zone remained for 15 seconds. Waiting for the final pointer move to paint passed in isolation in 10 seconds, then Search stayed first for 15 seconds in review `run-wQ0tmG` at `c003cf39c2`. Neither result identifies why the drag failed.
+
+PS-439 is archived. None of the 48 unarchived Planner tickets owns the repair. Remove the empty-slot case, including the experimental wait. Visibility and customization checks remain. Restore it with an active owner, a fix for both drag outcomes and first-attempt Darwin and Linux evidence covering the empty header and footer, scrolling under a held pointer, row placement, original deadlines and cleanup.
