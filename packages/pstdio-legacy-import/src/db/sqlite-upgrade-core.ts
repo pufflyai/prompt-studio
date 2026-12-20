@@ -8,6 +8,7 @@ import {
   type LegacyPreferenceSource,
   legacyPreferenceSource,
 } from "./sqlite-upgrade-preferences";
+import { type LegacyRecordSource, legacyRecordSource } from "./sqlite-upgrade-records";
 
 // Include admission receipts added since the plan, so a replay cannot submit work twice.
 const tables = [
@@ -194,11 +195,11 @@ const preserveQueueSequence = async (tx: Transaction, db: Database) => {
 
 export const copyLegacyCore = (
   input: Parameters<typeof withPlannedClone>[0],
-  open: () => Target & { stagePreferences?: (source: LegacyPreferenceSource) => Promise<void> },
+  open: () => Target & { stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void> },
   progress?: (p: Progress) => void,
 ) =>
   withPlannedClone(input, async (plan, engine, backup) => {
-    const { sqlite, close, stagePreferences } = open();
+    const { sqlite, close, stageSpaces } = open();
     try {
       const cursors = checkpoints(sqlite, plan);
       const verified = await engine.transaction(async (tx) => {
@@ -212,7 +213,10 @@ export const copyLegacyCore = (
         }
         await preserveQueueSequence(tx, sqlite);
         const history = await stageLegacyHistory(tx, sqlite, backup);
-        await stagePreferences?.(legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature));
+        await stageSpaces?.(
+          legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature),
+          legacyRecordSource(tx, plan.inventory),
+        );
         return { counts, fingerprints, history };
       });
       if (

@@ -1,7 +1,12 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { type LegacyPreference, type LegacyPreferenceSource, stageSqliteCore } from "pstdio-db";
+import {
+  type LegacyPreference,
+  type LegacyPreferenceSource,
+  type LegacyRecordSource,
+  stageSqliteCore,
+} from "pstdio-db";
 import { createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pstdio-db/sqlite";
 import { emptyRecord, flatten, openStore, recordBytes, type Store, storageLimits } from "pstdio-records";
 import { jsonSchema } from "pstdio-sync-contracts";
@@ -12,6 +17,8 @@ import { preferenceId, preferenceNamespace } from "../core-records/preferences-l
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { privateFile, segment } from "../records/space-file";
+
+import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
 
 type Input = Parameters<typeof stageSqliteCore>[0] & { privateOwner?: HistorySourceOwner };
 type Group = Awaited<ReturnType<LegacyPreferenceSource["groups"]>>[number];
@@ -53,6 +60,7 @@ const openPreferenceStage = (home: string, projectId: string, file: string) => {
   }
   for (const name of readdirSync(project)) {
     const entry = lstatSync(join(project, name));
+    if (entry.isDirectory() && name === "project.db.documents") continue;
     if (!entry.isFile() || entry.nlink !== 1) throw new Error("Unexpected entry in preference staging directory");
   }
   return openStore({
@@ -62,9 +70,14 @@ const openPreferenceStage = (home: string, projectId: string, file: string) => {
   });
 };
 
-const verifyPrefix = (store: Store, identity: string, signature: string) => {
+const verifyPrefix = (store: Store, identity: string, signature: string, plan?: RecordPlan) => {
   const { legacy, joined, saveN, appliedSeq } = store.meta();
   const copied = legacy?.copied ?? 0;
+  const rows = legacy?.rows ?? 0;
+  const pending = legacy?.pending ?? 0;
+  if (!plan && (rows || pending || legacy?.owners))
+    throw new Error("Cannot replace staged records with a preference-only import");
+  if (legacy?.state) throw new Error("Cannot restage a converted space");
   if (
     typeof copied !== "number" ||
     !Number.isSafeInteger(copied) ||
@@ -74,19 +87,28 @@ const verifyPrefix = (store: Store, identity: string, signature: string) => {
     joined ||
     saveN ||
     appliedSeq ||
-    store.pending().length ||
-    store.storedCount() !== copied ||
+    typeof rows !== "number" ||
+    !Number.isSafeInteger(rows) ||
+    rows < 0 ||
+    store.pending().length !== pending ||
+    store.storedCount() !== copied + rows ||
     store.count("core/preference") !== copied
   )
     throw new Error("Invalid staged preference checkpoint");
   // Only reset a file that belongs entirely to this offline import unit.
   if (legacy && legacy.signature !== signature) {
     store.reset({
+      pendingReplace: [],
       meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied: 0 } },
     });
     return 0;
   }
   return copied;
+};
+
+const verifyPreferencePage = (store: Store, puts: Awaited<ReturnType<typeof preferenceRecord>>[]) => {
+  for (const record of puts)
+    if (!isDeepStrictEqual(store.get(record.id), record)) throw new Error("SQLite preference verification failed");
 };
 
 const stageGroup = async (
@@ -95,13 +117,15 @@ const stageGroup = async (
   group: Group,
   file: string,
   progress?: Progress,
+  plan?: RecordPlan,
+  onRecord?: RecordProgress,
 ) => {
   const identity = requestHash([group.projectId, group.sync, file]);
   const store = openPreferenceStage(target.home, group.projectId, file);
   try {
     const resolve = createSqlitePreferenceOwnerResolver(target.db);
-    const signature = source.signature;
-    const prefix = verifyPrefix(store, identity, signature);
+    const signature = plan ? requestHash([source.signature, plan.signature]) : source.signature;
+    const prefix = verifyPrefix(store, identity, signature, plan);
     let offset = 0;
     for await (const page of source.pages(group)) {
       const puts = await Promise.all(page.map((row) => preferenceRecord(group, row, resolve)));
@@ -117,15 +141,21 @@ const stageGroup = async (
           meta: { legacy: { unit: "preferences", localOnlyKinds: ["core/preference"], identity, signature, copied } },
         });
       }
-      for (const record of puts)
-        if (!isDeepStrictEqual(store.get(record.id), record)) throw new Error("SQLite preference verification failed");
+      verifyPreferencePage(store, puts);
       offset = copied;
       if (copying) progress?.({ projectId: group.projectId, sync: group.sync, copied });
     }
     if (offset !== group.count || store.count("core/preference") !== offset)
       throw new Error("SQLite preference count mismatch");
+    if (plan && !store.meta().legacy)
+      store.commit({
+        meta: {
+          legacy: { unit: "preferences", identity, signature, localOnlyKinds: ["core/preference"], copied: offset },
+        },
+      });
+    const records = plan ? await stageRecords(store, plan, onRecord) : undefined;
     store.checkpoint();
-    return offset;
+    return { offset, records };
   } finally {
     store.close();
   }
@@ -180,18 +210,50 @@ const rememberGroups = (target: Target, groups: Group[], owner?: HistorySourceOw
   return { spaces, privateFile: state.privateFile };
 };
 
-export const stageSqlitePreferences = async (input: Input, progress?: Progress) => {
+const includeProjects = (groups: Group[], legacy: LegacyRecordSource) => {
+  const team = new Set(groups.filter((g) => g.sync === "team").map((g) => g.projectId));
+  for (const { projectId } of legacy.owners) {
+    if (!team.has(projectId)) groups.push({ projectId, sync: "team", count: 0 });
+    team.add(projectId);
+  }
+};
+
+const stageSpaces = async (input: Input, progress?: Progress, recordInput?: RecordInput, onRecord?: RecordProgress) => {
   const preferences = { team: 0, personal: 0 };
+  const records = { live: 0, tombstones: 0, pending: 0 };
   let preferenceWrites = 0;
-  const result = await stageSqliteCore(input, undefined, async (target, source) => {
-    const manifest = rememberGroups(target, await source.groups(), input.privateOwner);
+  const result = await stageSqliteCore(input, undefined, async (target, source, legacy) => {
+    const groups = await source.groups();
+    if (recordInput) includeProjects(groups, legacy);
+    const manifest = rememberGroups(target, groups, input.privateOwner);
     for (const group of manifest.spaces.values()) {
       const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
-      preferences[group.sync] += await stageGroup(target, source, group, file, (page) => {
-        preferenceWrites++;
-        progress?.(page);
-      });
+      const plan =
+        recordInput && group.sync === "team"
+          ? await recordPlan(target, legacy, recordInput, group.projectId)
+          : undefined;
+      const staged = await stageGroup(
+        target,
+        source,
+        group,
+        file,
+        (page) => {
+          preferenceWrites++;
+          progress?.(page);
+        },
+        plan,
+        onRecord,
+      );
+      preferences[group.sync] += staged.offset;
+      if (staged.records) {
+        records.live += staged.records.live;
+        records.tombstones += staged.records.tombstones;
+        records.pending += staged.records.pending;
+      }
     }
   });
-  return { ...result, preferences, preferencePagesWritten: preferenceWrites };
+  return { ...result, preferences, preferencePagesWritten: preferenceWrites, records };
 };
+export const stageSqlitePreferences = (input: Input, progress?: Progress) => stageSpaces(input, progress);
+export const stageSqliteRecords = (input: Input & RecordInput, progress?: RecordProgress) =>
+  stageSpaces(input, undefined, input, progress);

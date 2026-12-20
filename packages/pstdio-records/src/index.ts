@@ -1,5 +1,5 @@
 export { bucketOf, newId } from "./core/ids";
-export { recordBytes, StorageLimitError, storageLimits } from "./core/limits";
+export { checkLimits, recordBytes, StorageLimitError, storageLimits } from "./core/limits";
 export { applyCanonical, applyVisible, conflicts, emptyRecord, fold } from "./core/merge";
 export { diff, flatten, joinPath, splitPath, unflatten, valueAt } from "./core/paths";
 export { between } from "./core/positions";
@@ -9,7 +9,7 @@ export { OperationAdmissionError } from "./engine/admissions";
 export { InvalidRecordUpdateError } from "./engine/ordered";
 export type { OrderedPolicy } from "./engine/ordered-policy";
 export * from "./engine/replica";
-export { valueChange } from "./engine/state";
+export { pendingIndex, valueChange, visible } from "./engine/state";
 export type { NativeAuthorResult } from "./native/author";
 export type { NativeEvidenceScope, NativeFieldBinding, NativeRecordAddress } from "./native/binding";
 export {

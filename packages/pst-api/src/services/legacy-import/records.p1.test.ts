@@ -1,0 +1,193 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDb } from "pstdio-db";
+import { openStore, Replica } from "pstdio-records";
+import { createSyncSpace } from "pstdio-sync/encryption";
+import { openOrderedText, prepareOrderedOperation, prepareOrderedText } from "pstdio-sync/records";
+import * as Y from "yjs";
+import { createLegacyBridge } from "../relay/legacy-bridge";
+import { stageSqlitePreferences, stageSqliteRecords } from "./preferences";
+
+const project = {
+  relayOrigin: "https://relay.example",
+  managerOrigin: "https://manager.example",
+  accountId: "account",
+  workbenchId: "p",
+};
+const id = JSON.stringify(["project", "p", "collection", "note", "abc"]);
+const owner = "example.notes";
+const address = `${owner}:${id}`;
+const fixture = async (home: string, joined: boolean) => {
+  const db = await createDb({ path: join(home, "pstdio.db") });
+  try {
+    await db.pglite.exec(`
+      INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Project','P',now(),now());
+      INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
+       VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now());
+      INSERT INTO project_extensions(project_id,extension_ref,enabled,created_at,updated_at) VALUES ('p','ref',true,now(),now());
+      INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at) VALUES
+       ('project','p','example.notes','team','team','true','p',now());
+      INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('p','example.notes',${joined},${joined ? 5 : 0});
+      INSERT INTO records(owner_id,record_id,deleted,value,record_lifetime,revision,meta)
+       SELECT o.id,'["project","p","collection","note","'||n||'"]',n=1,jsonb_build_object('z',n,'a',true),
+       'initial','revision','{"order":[[["value"],["z","a"]]],"stamps":[],"body":{"keys":["value"],"extra":{},"nativeLifetimes":{}}}'
+       FROM owners o CROSS JOIN generate_series(1,1000) n WHERE o.extension_id='example.notes';
+    `);
+    const value = { value: { title: "old", body: "shared" } };
+    const path = ["value", "body"];
+    const { document, seed } = await openOrderedText(id, "initial", path, value);
+    const state = Buffer.from(Y.encodeStateAsUpdate(document)).toString("base64");
+    document.destroy();
+    const saved = { state, seed, pending: [] };
+    const base = {
+      recordId: id,
+      value,
+      lifetime: "initial",
+      deleted: false,
+      stamps: {},
+      texts: { "/value/body": saved },
+    };
+    const edit = await prepareOrderedText({
+      recordId: id,
+      lifetime: "initial",
+      value,
+      path,
+      saved,
+      replace: "shared local",
+    });
+    const operation = await prepareOrderedOperation(
+      {
+        operationId: "unsent",
+        edits: [{ recordId: id, changes: [{ path: ["value", "title"], set: "new" }], texts: [edit] }],
+      },
+      new Map([[id, base]]),
+    );
+    await db.pglite.query(
+      `INSERT INTO records(owner_id,record_id,deleted,value,record_lifetime,revision,base)
+      SELECT id,$1,false,'{"title":"new","body":"shared local"}','initial','revision',$2 FROM owners WHERE extension_id=$3`,
+      [id, Buffer.from(JSON.stringify(base)), owner],
+    );
+    await db.pglite.query(
+      `INSERT INTO operations(owner_id,operation_id,fingerprint,envelope)
+      SELECT id,'unsent',$1,$2 FROM owners WHERE extension_id=$3`,
+      [operation.fingerprint, Buffer.from(JSON.stringify(operation)), owner],
+    );
+    return state;
+  } finally {
+    await db.close();
+  }
+};
+
+for (const joined of [true, false])
+  test(`staged records preserve order, tombstones and ${joined ? "unsent" : "locally settled"} text through restart`, async () => {
+    const home = await mkdtemp(join(tmpdir(), "upgrade-records-"));
+    try {
+      const original = await fixture(home, joined);
+      const space = await createSyncSpace({
+        projectId: "p",
+        spaceOwner: null,
+        keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+      });
+      const documentId = await space.documentId(JSON.stringify([owner, "record-stream-v2"]));
+      const input = {
+        home,
+        startedAt: 129,
+        release: "0.53.0",
+        deviceId: "device",
+        projects: joined ? [{ ...project, space }] : [],
+      };
+      if (joined) {
+        const receipt = createLegacyBridge(project, home).document(null, documentId);
+        await receipt.freeze();
+        await receipt.complete(5);
+      }
+      await expect(
+        stageSqliteRecords(input, ({ copied }) => {
+          if (copied === 1000) throw new Error("interrupted");
+        }),
+      ).rejects.toThrow("interrupted");
+      const pages: number[] = [];
+      const result = await stageSqliteRecords(input, ({ copied }) => pages.push(copied));
+      expect(pages).toEqual([1001]);
+      expect(result.records).toEqual({ live: 1000, tombstones: 1, pending: joined ? 1 : 0 });
+      const again = await stageSqliteRecords(input, () => {
+        throw new Error("rewritten");
+      });
+      expect(again.writes).toBe(0);
+      const schema = { "example.notes/note": { text: ["/body"] } };
+      const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema });
+      try {
+        const replica = new Replica({ store, device: "device", schema });
+        expect(store.count("core/preference")).toBe(1);
+        expect(store.get(address)).toMatchObject({
+          kind: "example.notes/note",
+          val: { title: "new", body: "shared local" },
+          canon: joined ? { title: "old", body: "shared" } : null,
+        });
+        expect(store.get(address.replace("abc", "1"))).toMatchObject({
+          deleted: true,
+          stamps: { "#del": [0, "legacy"] },
+        });
+        expect(Object.keys(store.get(address.replace("abc", "2"))!.val)).toEqual(["z", "a"]);
+        expect(replica.pendingCount()).toBe(joined ? 1 : 0);
+        if (joined) {
+          expect(store.meta().legacy).toMatchObject({ owners: [{ documentId, after: 5, skipped: false, receipt: 5 }] });
+          expect(store.get(address)?.texts?.["/body"]).toBe(original);
+          expect(store.pending()[0]).toMatchObject({ batch: null, save: { id: "unsent", base: 0, device: "device" } });
+        }
+        replica.saveValue(address, "example.notes/note", { title: "new", body: "shared local again" });
+        expect(store.get(address)?.val.body).toBe("shared local again");
+      } finally {
+        store.close();
+      }
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  }, 60000);
+
+test("the verified cursor cannot advance from a newer bridge receipt or another account", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-cursors-"));
+  try {
+    await fixture(home, true);
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const documentId = await space.documentId(JSON.stringify([owner, "record-stream-v2"]));
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
+    const receipt = createLegacyBridge(project, home).document(null, documentId);
+    await receipt.freeze();
+    await receipt.complete(6);
+    await expect(stageSqliteRecords(input)).rejects.toThrow("receipt");
+    await expect(stageSqliteRecords({ ...input, projects: [] })).rejects.toThrow("project space");
+    const other = { ...input, projects: [{ ...project, space, accountId: "other" }] };
+    await stageSqliteRecords(other);
+    const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
+    try {
+      expect(store.meta().legacy?.owners).toEqual([{ documentId, after: 5, skipped: false }]);
+      expect(store.meta().legacy?.state).not.toBe("converted");
+      store.commit({
+        meta: { legacy: { ...store.meta().legacy, owners: [{ documentId, after: 6, skipped: false }] } },
+      });
+    } finally {
+      store.close();
+    }
+    await expect(stageSqliteRecords(other)).rejects.toThrow("cursor verification");
+    const damaged = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
+    try {
+      damaged.commit({
+        meta: { legacy: { ...damaged.meta().legacy, owners: [{ documentId, after: 5, skipped: false }] } },
+      });
+      damaged.idx.db.run("UPDATE items SET val='{}' WHERE id=?", [address.replace("abc", "2")]);
+    } finally {
+      damaged.close();
+    }
+    await expect(stageSqliteRecords(other)).rejects.toThrow("verification");
+    await expect(stageSqlitePreferences(other)).rejects.toThrow("records");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);

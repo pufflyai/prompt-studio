@@ -1,0 +1,76 @@
+import type { Transaction } from "@electric-sql/pglite";
+import { verifyOrderedOperation, verifyOrderedRecord } from "pstdio-sync/records";
+import { type CanonicalRecordRow, canonicalRecordFromRow } from "../services/extension-storage/ordered-record-row";
+import { decodeOrderedJson } from "../services/extension-storage/ordered-sql";
+import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
+import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
+
+type Inventory = Awaited<ReturnType<typeof readSqliteUpgradeInventory>>;
+export type LegacyRecordOwner = Inventory["owners"][number];
+interface Envelope {
+  owner_id: number;
+  operation_id: string;
+  fingerprint: string;
+  envelope: Uint8Array;
+}
+const decodeRow = async (row: CanonicalRecordRow & { owner_id: number }) => {
+  const canonical = canonicalRecordFromRow(row);
+  if (canonical) {
+    if (canonical.recordId !== row.record_id) throw new Error("Legacy canonical identity mismatch");
+    await verifyOrderedRecord(canonical);
+  }
+  if (row.asset || row.shared || Object.keys(row.native_sources as object).length)
+    throw new Error("Legacy record requires additional channel conversion");
+  return {
+    ownerId: row.owner_id,
+    recordId: row.record_id,
+    canonical,
+    deleted: row.deleted,
+    value: decodeProjectionValue(row.value),
+  };
+};
+
+export const legacyRecordSource = (tx: Transaction, inventory: Inventory) => ({
+  owners: inventory.owners,
+  async *operations(projectId: string) {
+    await tx.query(
+      `DECLARE legacy_ops NO SCROLL CURSOR FOR
+      SELECT op.owner_id,op.operation_id,op.fingerprint,op.envelope
+      FROM operations op JOIN owners o ON op.owner_id=o.id
+      WHERE o.project_id=$1 AND op.envelope IS NOT NULL AND op.settled_epoch IS NULL ORDER BY op.local_sequence`,
+      [projectId],
+    );
+    for (;;) {
+      const { rows } = await tx.query<Envelope>("FETCH FORWARD 32 FROM legacy_ops");
+      for (const row of rows) {
+        const operation = await verifyOrderedOperation(decodeOrderedJson(row.envelope));
+        if (operation.operationId !== row.operation_id || operation.fingerprint !== row.fingerprint)
+          throw new Error("Legacy pending operation identity mismatch");
+        yield { ownerId: row.owner_id, operation };
+      }
+      if (rows.length < 32) break;
+    }
+    await tx.exec("CLOSE legacy_ops");
+  },
+  async *pages(projectId: string) {
+    await tx.query(
+      `DECLARE legacy_rows NO SCROLL CURSOR FOR
+      SELECT r.owner_id,r.record_id,r.deleted,r.value,r.asset,r.shared,r.native_sources,r.record_lifetime,r.meta,r.base
+      FROM records r JOIN owners o ON r.owner_id=o.id
+      WHERE o.project_id=$1 ORDER BY r.owner_id,r.record_id`,
+      [projectId],
+    );
+    for (;;) {
+      const { rows } = await tx.query<CanonicalRecordRow & { owner_id: number }>("FETCH FORWARD 1000 FROM legacy_rows");
+      if (rows.length) {
+        const page = [];
+        for (const row of rows) page.push(await decodeRow(row));
+        yield page;
+      }
+      if (rows.length < 1000) break;
+    }
+    await tx.exec("CLOSE legacy_rows");
+  },
+});
+export type LegacyRecordSource = ReturnType<typeof legacyRecordSource>;
+export type LegacyRecordRow = Awaited<ReturnType<typeof decodeRow>>;

@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { copyLegacyCore, type LegacyPreferenceSource } from "pstdio-legacy-import";
+import { copyLegacyCore, type LegacyPreferenceSource, type LegacyRecordSource } from "pstdio-legacy-import";
 import { openSqliteDatabase } from "./connection.sqlite";
 
 // Never open the real home as a SQLite database during conversion. Only a later
@@ -8,7 +8,11 @@ import { openSqliteDatabase } from "./connection.sqlite";
 export const stageSqliteCore = (
   input: Parameters<typeof copyLegacyCore>[0],
   progress?: Parameters<typeof copyLegacyCore>[2],
-  stagePreferences?: (target: ReturnType<typeof openSqliteDatabase>, source: LegacyPreferenceSource) => Promise<void>,
+  stageSpaces?: (
+    target: ReturnType<typeof openSqliteDatabase>,
+    source: LegacyPreferenceSource,
+    records: LegacyRecordSource,
+  ) => Promise<void>,
 ) =>
   copyLegacyCore(
     input,
@@ -28,7 +32,9 @@ export const stageSqliteCore = (
       const target = openSqliteDatabase({ home, experimental: true });
       return {
         ...target,
-        stagePreferences: stagePreferences && ((source: LegacyPreferenceSource) => stagePreferences(target, source)),
+        stageSpaces:
+          stageSpaces &&
+          ((source: LegacyPreferenceSource, records: LegacyRecordSource) => stageSpaces(target, source, records)),
       };
     },
     progress,
