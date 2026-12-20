@@ -212,7 +212,7 @@ export const gatewayRequests = (
       return kind === "rejected" ? false : "pending";
     },
     async post({ target, text, files, authorize, independent }) {
-      if (files !== undefined && (!target.threadTs || !authorize || !validUploads(files))) return { kind: "rejected" };
+      if (files !== undefined && (!authorize || !validUploads(files))) return { kind: "rejected" };
       return postResult(
         await send(
           target,

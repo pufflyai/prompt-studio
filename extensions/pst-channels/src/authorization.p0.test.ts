@@ -393,7 +393,7 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
-  const send = () => commands.post.run(automated, input);
+  const send = () => commands.enqueuePost(automated, input);
   await expect(commands.post.run(human, input)).rejects.toThrow();
   await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, agentId: "other" } });
@@ -419,7 +419,7 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
     channelId: "C123",
     teamId: "T123",
   });
-  await expect(commands.post.run(automated, { ...input, target: "leadership" })).rejects.toMatchObject({
+  await expect(commands.enqueuePost(automated, { ...input, target: "leadership" })).rejects.toMatchObject({
     code: "target_not_allowed",
   });
   const result = await send();
@@ -484,7 +484,7 @@ test("unmentioned answers to a manual Supervisor post require its confirmed root
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
   await writeBinding(storage, source);
-  const result = await commands.post.run(automated, { message: "Prioritize this?" });
+  const result = await commands.enqueuePost(automated, { message: "Prioritize this?" });
   const queued = await deliveryJournal(storage).read(result.id);
   const followup = supervisorReply;
   expect(await acceptInbound(storage, followup)).toBe("ignored");
@@ -513,10 +513,10 @@ test("only a confirmed alert from the same Supervisor source links replies to it
   automated.commands.execute = async () => {
     throw new Error("temporarily unavailable");
   };
-  await expect(commands.post.run(automated, input)).rejects.toThrow();
+  await expect(commands.enqueuePost(automated, input)).rejects.toThrow();
   expect((await listDeliveries(storage)).records).toHaveLength(0);
   automated.commands.execute = lookup;
-  const result = await commands.post.run(automated, input);
+  const result = await commands.enqueuePost(automated, input);
   const queued = await deliveryJournal(storage).read(result.id);
   const followup = supervisorReply;
   expect(await acceptInbound(storage, followup)).toBe("ignored");
@@ -722,16 +722,16 @@ test("a saved alias works only while approved for the source and still pointing 
   };
   await writeDestination(storage, (await readDestination(storage, dest.alias)).record, dest);
   const input = { target: dest.alias, message: "Ready?", key: "k" };
-  const result = await commands.post.run(automated, input);
+  const result = await commands.enqueuePost(automated, input);
   expect(result.target).toEqual({ alias: "leadership", channelName: "#leads", threadTs: null });
   const delivery = (await deliveryJournal(storage).read(result.id))!;
   expect(await commands.postAllowed(ctx, delivery)).toBe(true);
   await writeDestination(storage, (await readDestination(storage, dest.alias)).record, { ...dest, channelId: "C789" });
   expect(await commands.postAllowed(ctx, delivery)).toBe(false);
-  const next = await commands.post.run(automated, { ...input, key: "k2" });
+  const next = await commands.enqueuePost(automated, { ...input, key: "k2" });
   await writeBinding(storage, { ...source, generation: 2 });
   expect(await commands.postAllowed(ctx, (await deliveryJournal(storage).read(next.id))!)).toBe(false);
-  await expect(commands.post.run(automated, input)).rejects.toMatchObject({ code: "target_not_allowed" });
+  await expect(commands.enqueuePost(automated, input)).rejects.toMatchObject({ code: "target_not_allowed" });
 });
 
 test("a failed Activity hook retries from the saved Slack post after restart without requeueing", async () => {
@@ -753,8 +753,8 @@ test("a failed Activity hook retries from the saved Slack post after restart wit
       };
     return { delivered: 1 };
   };
-  const queued = await commands.post.run(automated, { message: "Review?" });
-  const denied = await commands.post.run(automated, { message: "Denied" });
+  const queued = await commands.enqueuePost(automated, { message: "Review?" });
+  const denied = await commands.enqueuePost(automated, { message: "Denied" });
   const { recoverMirrors } = await import("./post-mirror");
   await recoverMirrors(automated);
   expect(attempts).toHaveLength(0);
@@ -996,6 +996,130 @@ test("a disabled second provider cannot take the only matching routine alert", a
   const teamId = "@example.mail/account";
   await writeConnection(storage, (await readConnection(storage, teamId)).record, { ...active, teamId, threads: true });
   await writeBinding(storage, { ...source, teamId, channelId: "@example.mail/room" });
-  const result = await commands.post.run(automated, input);
+  const result = await commands.enqueuePost(automated, input);
   expect((await deliveryJournal(storage).read(result.id))?.target.teamId).toBe("T123");
+});
+
+async function postFixture() {
+  const fixture = await alertFixture(false);
+  const { storage, automated } = fixture;
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const running = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, running);
+  await writeBinding(storage, source);
+  const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+  const task = {
+    ...automated,
+    workspaceId: source.workspaceId,
+    workspaceFiles: { ...automated.workspaceFiles!, readBytes: async () => bytes },
+    workspaces: {
+      ...automated.workspaces,
+      listFiles: async () =>
+        ({ entries: [{ path: "shot.png", type: "file", size: bytes.length }], truncated: false }) as never,
+    },
+  };
+  return { ...fixture, task, running, bytes };
+}
+
+test.each([
+  "throw",
+  "rejected",
+  "uncertain",
+  "delivered",
+] as const)("post waits for Slack and reports %s", async (kind) => {
+  const { commands, task, running, input, storage, bytes } = await postFixture();
+  const controller = new AbortController();
+  const writes: unknown[] = [];
+  const worker = outboundWorker(
+    task,
+    running,
+    {
+      post: async (request) => {
+        writes.push(request.files);
+        if (kind === "throw") throw new Error("private provider response");
+        if (kind === "delivered") return { kind, messageId: "F123" };
+        return { kind };
+      },
+    },
+    controller.signal,
+  );
+  try {
+    const send = () => commands.post.run(task, { ...input, files: ["shot.png"], key: "screenshot" });
+    if (kind === "delivered") {
+      const result = await send();
+      expect(result).toMatchObject({ status: "delivered", receipt: "F123" });
+      expect(await send()).toEqual(result);
+      expect(await (await import("./store")).readDeliveryText(storage, result)).toBe(input.message);
+      await expect(commands.post.run(task, { ...input, key: "screenshot" })).rejects.toThrow("different message");
+    } else {
+      await expect(send()).rejects.toMatchObject({
+        code: kind === "rejected" ? "platform_rejected" : "delivery_uncertain",
+      });
+    }
+    expect(writes).toEqual([[{ name: "shot.png", data: bytes.toString("base64") }]]);
+  } finally {
+    controller.abort();
+    await worker;
+  }
+});
+
+test("post rejects invalid paths, count, size and image type before queueing", async () => {
+  const { task, commands, storage, bytes } = await postFixture();
+  const send = (files: string[]) => commands.post.run(task, { message: "See", files });
+  await expect(send([])).rejects.toThrow("1 to 10");
+  await expect(send(Array(11).fill("shot.png"))).rejects.toThrow("1 to 10");
+  await expect(send(["../shot.png"])).rejects.toThrow("workspace-relative");
+  bytes.fill(0);
+  await expect(send(["shot.png"])).rejects.toThrow("PNG");
+  task.workspaceFiles.readBytes = async () => Buffer.alloc(10 * 1024 * 1024 + 1);
+  await expect(send(["shot.png"])).rejects.toThrow("10 MiB");
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+});
+
+test("post timeout leaves one pending delivery and warns against duplicate sends", async () => {
+  const { commands, task, input } = await postFixture();
+  const { id } = await commands.enqueuePost(task, input);
+  const { postReceipt } = await import("./post-result");
+  await expect(postReceipt(task, id, 1)).rejects.toMatchObject({ code: "delivery_pending" });
+  expect((await commands.enqueuePost(task, input)).id).toBe(id);
+});
+
+test("a rate-limited post retries the original bytes and mirrors only its original text", async () => {
+  const { commands, task, running, bytes, input } = await postFixture();
+  const controller = new AbortController();
+  const snapshot = bytes.toString("base64");
+  const writes: unknown[] = [];
+  const mirrors: unknown[] = [];
+  task.events.emit = async (ref, payload) => {
+    if (typeof ref !== "string" && ref.id === "posted") mirrors.push(payload);
+    return { delivered: 1 };
+  };
+  const worker = outboundWorker(
+    task,
+    running,
+    {
+      post: async ({ text, files }) => {
+        writes.push({ text, files });
+        bytes.fill(0);
+        if (writes.length === 1) return { kind: "rateLimited", retryAfterMs: 1 };
+        return { kind: "delivered", messageId: "F456" };
+      },
+    },
+    controller.signal,
+  );
+  try {
+    const message = "[See](pstdio://extension-resource/report/123)";
+    const result = await commands.post.run(task, { ...input, message, files: ["shot.png"] });
+    expect(result.receipt).toBe("F456");
+    const expected = { text: message.replace("pstdio:", "pst:"), files: [{ name: "shot.png", data: snapshot }] };
+    expect(writes).toEqual([expected, expected]);
+    expect(mirrors).toHaveLength(1);
+    expect(mirrors[0]).toMatchObject({ text: message });
+    expect(JSON.stringify(mirrors)).not.toContain(snapshot);
+    expect((await readDelivery(task.storage, result.id)).value?.filesReleased).toBe(true);
+  } finally {
+    controller.abort();
+    await worker;
+  }
 });

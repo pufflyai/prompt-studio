@@ -1280,7 +1280,7 @@ test.each([
   await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
   if (result === "files" || replyMode) {
     const request = caller("request-1");
-    const bytes = Buffer.from("screenshot");
+    const bytes = Buffer.from("89504e470d0a1a0a", "hex");
     const dir = mkdtempSync(join(tmpdir(), "slack-reply-"));
     const mount = createWorkspaceFilesMount(dir);
     const extra = process.platform === "win32" ? "z[1].png" : "z?.png";
@@ -1368,7 +1368,7 @@ test.each([
     expect(posts).toHaveLength(replyMode ? 2 : 1);
     expect((await deliveryJournal(storage).read(queued.id))?.receipt).toBe("F123");
     expect(posts[0]?.files).toEqual(
-      ["screen.png", extra].map((name) => ({ name, data: Buffer.from("screenshot").toString("base64") })),
+      ["screen.png", extra].map((name) => ({ name, data: Buffer.from("89504e470d0a1a0a", "hex").toString("base64") })),
     );
     expect(posts[1]?.files).toBeUndefined();
     expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));
@@ -1582,7 +1582,7 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
   const { storage, drain, submitted, posts, finish, ctx, transport } = await setup();
   const { post, postAllowed } = await import("channels/src/post");
   const { dispatchDelivery } = await import("channels/src/delivery");
-  const { readOutgoingText } = await import("channels/src/store");
+  const { readOutgoingPost } = await import("channels/src/store");
   await writeConnection(storage, (await readConnection(storage)).record, running);
   await acceptInbound(storage, root);
   for (let i = 0; i < 3; i++) await drain();
@@ -1608,7 +1608,18 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
       authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject },
     },
   };
-  const result = await post.run(task, { message: "Skip this one?" });
+  const queued = Promise.withResolvers<void>();
+  task.events = {
+    ...task.events,
+    emit: async () => {
+      queued.resolve();
+      return { delivered: 0 };
+    },
+  };
+  const pending = post.run(task, { message: "Skip this one?" });
+  await queued.promise;
+  const id = String((await listDeliveries(storage)).records[0]!.fields.id);
+  const result = (await deliveryJournal(storage).read(id))!;
   expect(result.target.threadTs).toBe(root.threadTs);
   const dispatch = () =>
     dispatchDelivery({
@@ -1616,11 +1627,16 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
       journal: deliveryJournal(storage),
       transport,
       authorize: (d) => postAllowed(ctx, d),
-      loadText: (d) => readOutgoingText(storage, d),
+      loadText: (d) => readOutgoingPost(storage, d),
     });
-  finish(0);
   await drain();
   await dispatch();
+  await expect(pending).resolves.toMatchObject({
+    status: "delivered",
+    receipt: "1710000010.123456",
+    target: { threadTs: root.threadTs },
+  });
+  finish(0);
   await drain();
   await dispatch();
   await drain();

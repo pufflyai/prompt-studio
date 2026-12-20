@@ -847,6 +847,8 @@ test("shares the answer and screenshot together, rechecking permission before co
         if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
         return new Response("OK");
       }
+      if (path === "/api/files.info")
+        return Response.json({ ok: true, file: { shares: { private: { C123: [{ ts: "1710000001.000002" }] } } } });
       if (path === "/api/files.completeUploadExternal") return complete(req);
       return new Response(null, { status: 400 });
     },
@@ -875,6 +877,15 @@ test("shares the answer and screenshot together, rechecking permission before co
     ]);
     expect(shared?.get("files")).toContain("F123");
     expect(calls).not.toContain("/api/chat.postMessage");
+    expect(
+      await client.post({
+        target: { ...target, threadTs: undefined },
+        text: "Root",
+        files: [{ name: "shot.png", data: data.toString("base64") }],
+        authorize: async () => true,
+      }),
+    ).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
+    expect(shared?.get("thread_ts")).toBeNull();
     mode = "lost";
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";

@@ -3,6 +3,7 @@ import { channelError, requireTaskAuthority } from "./authorization";
 import type { ReplyFile } from "./contracts";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
+import { snapshotFiles } from "./reply-files";
 import { replySegmentId } from "./reply-segments";
 import { ownerOf } from "./request-owner";
 import { currentDelivery, readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
@@ -114,45 +115,10 @@ export const reply = defineCommand({
   },
 });
 
-const snapshotFiles = async (ctx: CommandContext, event: Inbound, paths: string[]) => {
-  if (event.teamId.startsWith("@") || !ctx.workspaceFiles) throw refused();
-  if (!Array.isArray(paths) || !paths.length || paths.length > 10) throw new Error("Choose 1 to 10 workspace files.");
-  const files: ReplyFile[] = [];
-  let remaining = 10 * 1024 * 1024;
-  for (const path of paths) {
-    if (
-      typeof path !== "string" ||
-      /[\\:\p{C}]/u.test(path) ||
-      path.split("/").some((part) => !part || part === ".." || part === ".")
-    )
-      throw new Error("Use workspace-relative file paths.");
-    const name = path.split("/").at(-1)!;
-    if (name.length > 120 || !name.trim()) throw new Error("Use file names up to 120 characters.");
-    await checkSize(ctx, path, remaining);
-    const bytes = await ctx.workspaceFiles.readBytes(path);
-    remaining -= bytes.byteLength;
-    if (!bytes.byteLength || remaining < 0) throw new Error("Choose nonempty files up to 10 MiB combined.");
-    files.push({ name, data: Buffer.from(bytes).toString("base64") });
-  }
-  return files;
-};
-
 const replyPayload = async (ctx: CommandContext, event: Inbound, message?: string, files?: string[]) => {
   if ((!files || message !== undefined) && (!message?.trim() || message.length > 3000))
     throw new Error("Enter a Slack message with at most 3,000 characters.");
-  return files === undefined ? message! : JSON.stringify({ message, files: await snapshotFiles(ctx, event, files) });
-};
-
-// Check metadata before allocating and the actual bytes after reading in case the file changed.
-const checkSize = async (ctx: CommandContext, path: string, remaining: number) => {
-  if (!ctx.workspaceId) throw refused();
-  const parent = path.split("/").slice(0, -1).join("/");
-  // A sibling may prevent directory listing even though the requested file is readable.
-  const page = await ctx.workspaces.listFiles(ctx.workspaceId, { path: parent }).catch(() => undefined);
-  let size = page?.entries.find((entry) => entry.path === path && entry.type === "file")?.size;
-  if (size === undefined && (!page || page.truncated)) {
-    // The host bounds this literal lookup to 1 MiB. A mount glob would also walk unrelated directories.
-    size = (await ctx.workspaces.readFile(ctx.workspaceId, path)).size;
-  }
-  if (!size || size > remaining) throw new Error("Choose available, nonempty workspace files up to 10 MiB combined.");
+  return files === undefined
+    ? message!
+    : JSON.stringify({ message, files: await snapshotFiles(ctx, event.teamId, files) });
 };

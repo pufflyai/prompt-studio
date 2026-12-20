@@ -132,7 +132,7 @@ export const providerTransport = (
   };
   const transport: DeliveryTransport = {
     post: ({ target, text, files, authorize, independent, deliveryId, sourceRevision }) => {
-      if (files && (!features.includes("replyFiles") || providerOf(target.teamId) !== slack || !target.threadTs))
+      if (files && (!features.includes("replyFiles") || providerOf(target.teamId) !== slack || !authorize))
         return Promise.resolve({ kind: "rejected" as const });
       return write(
         target,

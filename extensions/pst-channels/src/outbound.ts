@@ -12,7 +12,7 @@ import {
   deliveryJournal,
   queueVersion,
   readConnection,
-  readOutgoingText,
+  readOutgoingPost,
   reconcileInterruptedDeliveries,
   waitForQueue,
 } from "./store";
@@ -116,7 +116,7 @@ export const outboundWorker = async (
         },
         workerId: running.runId,
         authorize,
-        loadText: (pending) => readOutgoingText(ctx.storage, pending),
+        loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);

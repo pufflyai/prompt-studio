@@ -1,6 +1,6 @@
 import type { WebClient } from "@slack/web-api";
 import type { ReplyFile } from "./contracts";
-import type { PostResult } from "./delivery";
+import { type PostResult, slackMessageId } from "./delivery";
 import { uploadFailure } from "./slack-errors";
 import { slackFileId } from "./slack-ingress";
 
@@ -30,7 +30,7 @@ export const uploadReply = async (
   access: { origin: string; timeoutMs: number },
   uploads: ReplyFile[],
   channel: string,
-  thread: string,
+  thread: string | undefined,
   comment: string,
   check: () => Promise<PostResult | undefined>,
 ): Promise<PostResult> => {
@@ -70,13 +70,30 @@ export const uploadReply = async (
     const result = await client.files.completeUploadExternal({
       files: [files[0]!, ...files.slice(1)],
       channel_id: channel,
-      thread_ts: thread,
+      ...(thread ? { thread_ts: thread } : {}),
       blocks: [{ type: "markdown", text: comment }],
     });
     // Slack returns file IDs instead of a chat timestamp. Keep the first as the batch receipt.
     if (!files.every(({ id }) => result.files?.some((file) => file.id === id))) return { kind: "uncertain" };
-    return { kind: "delivered", messageId: files[0]!.id };
+    const file = files[0]!.id;
+    const messageId = await uploadReceipt(client, channel, file, thread);
+    return { kind: "delivered", messageId };
   } catch (error) {
     return uploadFailure(error);
   }
 };
+
+// A Supervisor root can start a conversation. Prefer its timestamp, but never retry
+// a confirmed share just because a subsequent metadata lookup failed.
+async function uploadReceipt(client: WebClient, channel: string, file: string, thread?: string) {
+  if (thread) return file;
+  try {
+    const info = await client.files.info({ file });
+    const shares = info.file?.shares;
+    const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
+    if (ts && slackMessageId.test(ts)) return ts;
+  } catch {
+    // The upload receipt still identifies this post.
+  }
+  return file;
+}

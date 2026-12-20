@@ -325,7 +325,7 @@ export const openSlackOutbound = async ({
         if (unavailable) return unavailable;
       }
       try {
-        if (uploads && target.threadTs) {
+        if (uploads) {
           return await uploadReply(client, files, uploads, target.channelId, target.threadTs, text, () =>
             checkWrite(target, authorize),
           );
@@ -347,4 +347,4 @@ const validPost = (target: SlackTarget, teamId: string, text: string, authorize:
   (target.threadTs === undefined || slackMessageId.test(target.threadTs)) &&
   !!text.trim() &&
   text.length <= 3000 &&
-  (uploads === undefined || (!!target.threadTs && !!authorize && validUploads(uploads)));
+  (uploads === undefined || (!!authorize && validUploads(uploads)));

@@ -106,6 +106,8 @@ export interface DeliveryTransport {
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
 const validReceipt = (delivery: Delivery, id: string) =>
   delivery.target.teamId.startsWith("@") ? /^[^\p{C}]{1,160}$/u.test(id) && !!id.trim() : slackMessageId.test(id);
+const validPostReceipt = (delivery: Delivery, id: string) =>
+  validReceipt(delivery, id) || (delivery.replyFiles && /^F[A-Z0-9]{2,40}$/.test(id));
 const deliveryWindowMs = 15 * 60 * 1000;
 const maxAttempts = 5;
 
@@ -137,7 +139,7 @@ type DispatchInput = {
   journal: DeliveryJournal;
   transport: DeliveryTransport;
   authorize(delivery: Delivery): Promise<DeliveryAuthorization>;
-  loadText(delivery: Delivery): Promise<string>;
+  loadText(delivery: Delivery): Promise<string | { text: string; files: ReplyFile[] }>;
   workerId?: string;
   now?: () => number;
 };
@@ -163,7 +165,7 @@ const attemptDelivery = async ({
   }
 
   // Read the immutable payload before claiming the external attempt. A failed read is safe to retry.
-  const text = await loadText(pending);
+  const payload = await loadText(pending);
   const sending = await update(journal, pending, {
     status: "sending",
     ...(workerId ? { workerId } : {}),
@@ -190,7 +192,7 @@ const attemptDelivery = async ({
     const authorizeWrite = () => authorize(sending);
     outcome = await transport.post({
       target: sending.target,
-      text,
+      ...(typeof payload === "string" ? { text: payload } : payload),
       independent: !sending.target.threadTs && !sending.sourceRevision,
       authorize: authorizeWrite,
       deliveryId: id,
@@ -202,10 +204,7 @@ const attemptDelivery = async ({
   }
   switch (outcome.kind) {
     case "delivered":
-      if (
-        validReceipt(sending, outcome.messageId) ||
-        (sending.replyFiles && /^F[A-Z0-9]{2,40}$/.test(outcome.messageId))
-      ) {
+      if (validPostReceipt(sending, outcome.messageId)) {
         return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
       }
       break;
