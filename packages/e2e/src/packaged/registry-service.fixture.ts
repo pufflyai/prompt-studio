@@ -57,6 +57,9 @@ export const startRegistryService = async () => {
   await writeFile(
     file,
     JSON.stringify({
+      networks: process.env.E2E_PSX_TEST_SUBNET
+        ? { default: { ipam: { config: [{ subnet: process.env.E2E_PSX_TEST_SUBNET }] } } }
+        : undefined,
       services: {
         database: {
           image: "postgres:16-alpine",

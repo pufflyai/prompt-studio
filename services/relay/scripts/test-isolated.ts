@@ -6,6 +6,8 @@ const project = `pstdio-relay-test-${crypto.randomUUID()}`;
 // The Compose file is deployment setup, so it lives in infra/relay rather than with the service code.
 const composeFile = resolve(import.meta.dir, "../../../infra/relay/compose.test.yaml");
 const compose = ["docker", "compose", "-p", project, "-f", composeFile];
+if (process.env.RELAY_TEST_SUBNET)
+  compose.push("-f", resolve(import.meta.dir, "../../../infra/relay/compose.test-subnet.yaml"));
 console.log(`Isolated relay stack: ${project}`);
 
 async function run(args: string[], capture = false) {

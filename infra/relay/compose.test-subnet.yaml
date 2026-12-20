@@ -1,0 +1,7 @@
+# Test-only override for hosts whose Docker address pools are fully allocated.
+# The network stays internal, as declared in compose.test.yaml.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RELAY_TEST_SUBNET:?Choose an unused relay test subnet}
