@@ -3,6 +3,7 @@ import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
 import { createHistoryRelations } from "../core-records/history/relations";
 import { createHistorySessionReads } from "../core-records/history/session-reads";
+import { createHistorySnapshots } from "../core-records/history/snapshots";
 import { createHistoryWorkspaceReads, type HistoryWorkspaceReadOptions } from "../core-records/history/workspace-reads";
 import { createCoreResourceLinks } from "../core-records/links";
 import type { createPreferenceUsage } from "../core-records/preference-usage";
@@ -81,6 +82,16 @@ export const createCoreRecordServices = (input: {
       admission: input.sourceAdmission,
     }),
     history,
+    historySnapshots: (options: HistoryWorkspaceReadOptions) =>
+      createHistorySnapshots({
+        ...options,
+        records,
+        local: context.local,
+        relations: history,
+        open,
+        peek: input.peek,
+        exists: input.exists,
+      }),
     historySessionReads: (options: HistoryWorkspaceReadOptions) =>
       createHistorySessionReads({
         ...options,

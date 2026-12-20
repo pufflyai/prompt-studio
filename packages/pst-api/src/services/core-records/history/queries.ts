@@ -60,6 +60,7 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
     schema: z.ZodType<T>,
     options: HistoryListOptions,
     workspaceId?: string,
+    remoteOnly = false,
   ) => {
     signal.throwIfAborted();
     const limit = options.limit ?? storageLimits.queryDefaultLimit;
@@ -80,7 +81,9 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
       count: options.count,
     });
     signal.throwIfAborted();
-    return { ...window, rows: await Promise.all(window.rows.map((row) => dto(kind, parse(row, kind, schema)))) };
+    const values = window.rows.map((row) => parse(row, kind, schema));
+    const selected = remoteOnly ? values.filter((value) => value.deviceId !== input.deviceId) : values;
+    return { ...window, rows: await Promise.all(selected.map((value) => dto(kind, value))) };
   };
   const get = async <T extends { projectId: string; userId: string; deviceId: string; entityId: string }>(
     kind: string,
@@ -94,6 +97,11 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
     return row && row.value.projectId !== undefined ? parse(row, kind, schema) : undefined;
   };
   return {
+    // A fully local page can have a continuation. Sync must follow the cursor until exhausted.
+    remotePage: (kind: "sessions" | "workspaces", after?: RecordCursor) =>
+      kind === "sessions"
+        ? list("session", historySessionSchema, { limit: 100, after }, undefined, true)
+        : list("workspace", historyWorkspaceSchema, { limit: 100, after }, undefined, true),
     sessions: (options: HistoryListOptions & { workspaceId?: string } = {}) =>
       list("session", historySessionSchema, options, options.workspaceId),
     workspaces: (options: HistoryListOptions = {}) => list("workspace", historyWorkspaceSchema, options),

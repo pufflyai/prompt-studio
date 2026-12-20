@@ -33,6 +33,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
   const accountFile = nativeAccountFile(config.database.path, storageRoot, config.accountFile);
   const projectWork = createProjectWork();
   let identity: ReturnType<typeof createPersonalIdentity> | undefined;
+  let personalState = input.personalState;
   const opened = await openSqliteAppDomain({
     home: dirname(config.database.path),
     experimental: input.experimental,
@@ -45,7 +46,10 @@ export const openSqliteAppHost = async (input: HostInput) => {
       withPrivateWorkspaceRoot(accountFile, root, bind),
     ),
     beforeFileWrite: createAppFileWritePolicy(getCommandDeps),
-    personalState: input.personalState,
+    personalState: () => {
+      if (!personalState) throw new Error("Personal history is still opening");
+      return personalState();
+    },
     cleanup: {
       onCleanupError: (err, resource) =>
         apiLogger.warn(
@@ -89,6 +93,9 @@ export const openSqliteAppHost = async (input: HostInput) => {
       projectWork,
     });
     stops.push(stopWorkspaceReads);
+    const { close: closeSnapshots, ...snapshots } = state.manager.core.historySnapshots({ identity, projectWork });
+    stops.push(closeSnapshots);
+    personalState ??= snapshots.fullState;
 
     const sessions = createAppSessions({
       sessionsDBService: state.app.sessionsDBService,
@@ -121,7 +128,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       deviceId,
       identity,
       publication,
-      history: { ...sessionReads, ...workspaceReads, reference: state.manager.core.history.reference },
+      history: { ...snapshots, ...sessionReads, ...workspaceReads, reference: state.manager.core.history.reference },
       account,
       sessions,
       close,
