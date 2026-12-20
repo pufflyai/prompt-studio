@@ -1,0 +1,100 @@
+import { createHash } from "node:crypto";
+import { importAssetChunk } from "pstdio-storage";
+import type { StorageLogEntry } from "pstdio-sync-contracts";
+import { z } from "zod";
+import { type HistoryTranscript, transcriptChunkBytes } from "../core-records/history/transcript";
+import { createLineReader } from "../personal-history/log-entries";
+import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
+import { sessionLogPublicationSchema } from "../personal-history/log-publication";
+import { recordAssetByteOwner } from "../record-storage/asset-identity";
+import type { HistoryPlan, HistoryRow } from "./private-history";
+
+const headSchema = z.object({
+  sequence: z.number().int().safe().nonnegative(),
+  format: z.literal("append-log-v1").optional(),
+});
+export const sessionHead = (row: HistoryRow) => {
+  const head = row.head === null ? null : headSchema.parse(row.head);
+  const publication = row.publication === null ? null : sessionLogPublicationSchema.parse(row.publication);
+  const sequence = head?.sequence ?? 0;
+  if (publication && (publication.head > sequence || (publication.head > 0 && publication.format !== head?.format)))
+    throw new Error("Unresolved private session publication");
+  if (sequence && !head?.format) throw new Error("Legacy session log requires page conversion");
+  if (Number(row.streamHead) !== sequence) throw new Error("Incomplete received session log");
+  return sequence;
+};
+const linesSchema = z.object({ lines: z.array(z.string()).min(1) });
+
+// Index only positions and payload pointers. A late correction can replace an
+// early message, so replay in message order after verifying the complete stream.
+async function* messages(plan: HistoryPlan, row: HistoryRow, head: number) {
+  const payloads = createSessionLogFiles(plan.storageRoot).payloads(historyNamespace(plan), row.id);
+  const positions = new Map<string, { index: number; pointer: Uint8Array; line: number }>();
+  const read = createLineReader();
+  const decode = (bytes: Uint8Array) => {
+    return payloads.decode<StorageLogEntry>(bytes);
+  };
+  const address = { ownerId: plan.owner.id, session: row.id, device: row.deviceId, head };
+  for await (const { value, pointer } of plan.source.receivedLog(address, decode)) {
+    for (const [line, text] of linesSchema.parse(value).lines.entries()) {
+      const entry = read(text);
+      if (!entry) throw new Error("Invalid received session message");
+      positions.set(entry.message.id, { index: entry.index, pointer, line });
+    }
+  }
+  let current: Uint8Array | undefined;
+  let lines: string[] = [];
+  let expected = 0;
+  for (const position of [...positions.values()].sort((a, b) => a.index - b.index)) {
+    if (position.index !== expected++) throw new Error("Incomplete received session messages");
+    if (current !== position.pointer) {
+      current = position.pointer;
+      lines = linesSchema.parse((await decode(current)).value).lines;
+    }
+    yield (JSON.parse(lines[position.line]!) as { m: string }).m;
+  }
+}
+
+export const receivedTranscript = async (plan: HistoryPlan, row: HistoryRow, head: number) => {
+  const owner = recordAssetByteOwner({
+    projectId: plan.projectId,
+    ownerId: "core",
+    space: { type: "private", userId: plan.userId },
+  });
+  const chunks: HistoryTranscript["chunks"] = [];
+  const hash = createHash("sha256");
+  const buffer = Buffer.alloc(transcriptChunkBytes);
+  let offset = 0;
+  let byteLength = 0;
+  const flush = async () => {
+    const data = buffer.subarray(0, offset);
+    hash.update(data);
+    const sha256 = createHash("sha256").update(data).digest("hex");
+    const asset = { sha256, byteLength: offset, mediaType: "application/json" };
+    await importAssetChunk(plan.storageRoot, owner, asset, data);
+    chunks.push({ $asset: asset });
+    byteLength += offset;
+    offset = 0;
+  };
+  const append = async (text: string) => {
+    const data = Buffer.from(text);
+    let start = 0;
+    while (start < data.length) {
+      const length = Math.min(data.length - start, buffer.length - offset);
+      data.copy(buffer, offset, start, start + length);
+      offset += length;
+      start += length;
+      if (offset === buffer.length) await flush();
+    }
+  };
+  await append("[");
+  let first = true;
+  for await (const message of messages(plan, row, head)) {
+    if (!first) await append(",");
+    first = false;
+    await append(message);
+  }
+  await append("]");
+  if (offset) await flush();
+  return { sha256: hash.digest("hex"), byteLength, chunks };
+};

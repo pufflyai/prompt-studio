@@ -19,6 +19,7 @@ import { transcriptChunkBytes } from "../core-records/history/transcript";
 import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import { recordId, requestHash } from "../records/identity";
 import { privateFile } from "../records/space-file";
+import { receivedTranscript, sessionHead } from "./received-transcript";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
 
@@ -41,20 +42,23 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v2", group, device, storageRoot]),
+      signature: requestHash(["private-history-v3", group, device, storageRoot]),
     };
   });
 };
 export type HistoryPlan = Awaited<ReturnType<typeof privatePlans>>[number];
-type Row = ReturnType<LegacyRecordSource["privatePages"]> extends AsyncGenerator<(infer Row)[]> ? Row : never;
+export type HistoryRow =
+  ReturnType<LegacyRecordSource["privatePages"]> extends AsyncGenerator<(infer Row)[]> ? Row : never;
 const historyKind = (kind: string) => {
   if (kind === "sessions") return "session";
   if (kind === "workspaces") return "workspace";
   if (kind === "queues") return "queue";
   throw new Error("Unconverted private history kind");
 };
-const transcriptFor = async (plan: HistoryPlan, row: Row, fileId: Json | undefined) => {
-  if (fileId === null || fileId === undefined) return null;
+const transcriptFor = async (plan: HistoryPlan, row: HistoryRow, fileId: Json | undefined) => {
+  const head = row.kind === "sessions" ? sessionHead(row) : 0;
+  if (row.deviceId !== plan.device && head) return receivedTranscript(plan, row, head);
+  if (!head && (fileId === null || fileId === undefined)) return null;
   if (row.deviceId !== plan.device || typeof fileId !== "string" || !fileId)
     throw new Error("Unresolved remote history transcript");
   const { local, userId, projectId } = plan;
@@ -88,7 +92,7 @@ const transcriptFor = async (plan: HistoryPlan, row: Row, fileId: Json | undefin
     transcriptChunkBytes,
   );
 };
-const body = async (plan: HistoryPlan, row: Row, value: Json) => {
+const body = async (plan: HistoryPlan, row: HistoryRow, value: Json) => {
   const source = {
     projectId: plan.projectId,
     userId: plan.userId,
@@ -129,7 +133,7 @@ const body = async (plan: HistoryPlan, row: Row, value: Json) => {
 };
 const asJson = (value: unknown) => jsonSchema.parse(value) as JsonObject;
 
-const convert = async (plan: HistoryPlan, row: Row, saves: Save[]) => {
+const convert = async (plan: HistoryPlan, row: HistoryRow, saves: Save[]) => {
   const name = historyKind(row.kind);
   const id = recordId("core", historyItemId(name, row.deviceId, row.id));
   const kind = `core/history-${name}`;

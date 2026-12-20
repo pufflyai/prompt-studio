@@ -5,6 +5,7 @@ import { decodeLogValue } from "../services/extension-storage/ordered-log-sql";
 import { validateEntry } from "../services/extension-storage/ordered-log-writes";
 import type { storage_personal_history } from "./schemas/storage-personal-history";
 import type { LegacyRecordOwner } from "./sqlite-upgrade-records";
+import { checkSessionMarkers } from "./sqlite-upgrade-session-logs";
 
 const v1 = "pstdio.personal-history.logs-v1";
 const v2 = "pstdio.personal-history.logs-v2";
@@ -46,7 +47,7 @@ export const privateGroups = async (tx: Transaction, owners: LegacyRecordOwner[]
     }
     const result = await tx.query<{ migrated: boolean; count: number }>(
       `
-     SELECT history_migrated AS migrated,(SELECT count(*)::int FROM history_rows WHERE owner_id=$1) AS count FROM owners WHERE id=$1`,
+     SELECT history_migrated AS migrated,(SELECT count(*)::int FROM history_rows WHERE owner_id=$1 AND kind NOT IN ('heads','publications')) AS count FROM owners WHERE id=$1`,
       [owner.id],
     );
     const current = result.rows[0]!;
@@ -64,6 +65,9 @@ export const privateGroups = async (tx: Transaction, owners: LegacyRecordOwner[]
 
 type Row = typeof storage_personal_history.$inferSelect & {
   previous: Json;
+  head: Json;
+  publication: Json;
+  streamHead: string | null;
   hasSource: boolean;
   sources: number;
   seq: string | null;
@@ -95,6 +99,7 @@ const verifyPending = async (row: Row) => {
 };
 
 export async function* privatePages(tx: Transaction, ownerId: number) {
+  await checkSessionMarkers(tx, ownerId);
   const orphan = await tx.query(
     `SELECT 1 FROM history_sources s WHERE owner_id=$1 AND NOT EXISTS
     (SELECT 1 FROM history_rows r WHERE (r.owner_id,r.kind,r.device_id,r.record_id)=(s.owner_id,s.kind,s.device_id,s.record_id)) LIMIT 1`,
@@ -103,7 +108,7 @@ export async function* privatePages(tx: Transaction, ownerId: number) {
   if (orphan.rows.length) throw new Error("Unresolved private history source");
   await tx.query(
     `DECLARE legacy_private NO SCROLL CURSOR FOR
-    SELECT r.*,s.value AS previous,s.owner_id IS NOT NULL AS "hasSource",s.sources,
+    SELECT r.*,h.value AS head,p.value AS publication,logs.head::text AS "streamHead",s.value AS previous,s.owner_id IS NOT NULL AS "hasSource",s.sources,
       e.entry,e.writer_id AS writer,e.local_sequence::text AS seq,e.fingerprint
     FROM history_rows r LEFT JOIN LATERAL (
       SELECT x.*,count(*) OVER () AS sources FROM history_sources x WHERE
@@ -113,7 +118,10 @@ export async function* privatePages(tx: Transaction, ownerId: number) {
     LEFT JOIN log_streams l ON r.pending_id IS NOT NULL AND l.owner_id=r.owner_id AND l.scope='project'
       AND l.log_name='index' AND l.stream=coalesce(r.seed_id,r.device_id)
     LEFT JOIN log_entries e ON e.stream_id=l.id AND e.entry_id=r.pending_id AND e.local AND e.relay_sequence IS NULL
-    WHERE r.owner_id=$1 ORDER BY e.local_sequence NULLS FIRST,r.kind,r.device_id,r.record_id`,
+    LEFT JOIN history_rows h ON r.kind='sessions' AND (h.owner_id,h.kind,h.device_id,h.record_id)=(r.owner_id,'heads',r.device_id,r.record_id)
+    LEFT JOIN history_rows p ON r.kind='sessions' AND (p.owner_id,p.kind,p.device_id,p.record_id)=(r.owner_id,'publications',r.device_id,r.record_id)
+    LEFT JOIN log_streams logs ON r.kind='sessions' AND (logs.owner_id,logs.log_name,logs.stream,logs.scope)=(r.owner_id,'session',r.device_id,r.record_id)
+    WHERE r.owner_id=$1 AND r.kind NOT IN ('heads','publications') ORDER BY e.local_sequence NULLS FIRST,r.kind,r.device_id,r.record_id`,
     [ownerId],
   );
   for (;;) {
@@ -128,6 +136,9 @@ export async function* privatePages(tx: Transaction, ownerId: number) {
       await verifyPending(row);
       page.push({
         kind: row.kind,
+        head: row.head,
+        publication: row.publication,
+        streamHead: row.streamHead,
         deviceId: row.device_id,
         id: row.record_id,
         value: row.value,

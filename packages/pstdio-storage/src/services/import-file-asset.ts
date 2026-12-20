@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import type { Asset } from "pstdio-sync-contracts";
 import { type AssetBytesOwner, assetBytePaths } from "../storage/asset-byte-paths";
 import { resolveFileStoragePath } from "../storage/paths";
 import { AssetIntegrityError, createAssetBytesStorage } from "./asset-bytes";
@@ -67,5 +68,37 @@ export const importTextFileAsset = async (root: string, owner: AssetBytesOwner, 
     return await createAssetBytesStorage(root).publishFrom(transfer, operation, owner, asset);
   } finally {
     await rm(temporary, { force: true });
+  }
+};
+
+// Publish a received chunk only under the verified private owner. Resume
+// rechecks an existing version before accepting its content address.
+export const importAssetChunk = async (
+  root: string,
+  owner: AssetBytesOwner,
+  asset: Asset,
+  data: Buffer<ArrayBuffer>,
+) => {
+  if (asset.byteLength !== data.length || createHash("sha256").update(data).digest("hex") !== asset.sha256)
+    throw new AssetIntegrityError();
+  const bytes = createAssetBytesStorage(root);
+  const transfer = { ...owner, extensionId: JSON.stringify(["import-log", owner.extensionId]) };
+  const versions = assetBytePaths(root, owner);
+  await ownedDirectory(root, versions.versions, true);
+  const existing = await lstat(versions.version(asset.sha256)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  if (existing) {
+    if (!existing.isFile()) throw new Error("Invalid imported asset path");
+    await bytes.verify(owner, asset);
+    return;
+  }
+  await ownedDirectory(root, assetBytePaths(root, transfer).transfers, true);
+  await bytes.removeTransfer(transfer, asset.sha256);
+  try {
+    await bytes.append(transfer, asset.sha256, 0, new Blob([data]).stream());
+    await bytes.publishFrom(transfer, asset.sha256, owner, asset);
+  } finally {
+    await bytes.removeTransfer(transfer, asset.sha256);
   }
 };
