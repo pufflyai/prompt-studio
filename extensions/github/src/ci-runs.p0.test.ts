@@ -140,6 +140,8 @@ test("linking a PR with checks connects tickets and sessions to each distinct sa
 
   for (const resource of sources) {
     for (let i = 0; i < 2; i++) await link.run(ctx, { from: resource, url, includeRuns: true, role: "result" });
+    const rows = await ctx.storage.records.getMany([url, runId]);
+    expect(rows.map((row) => row?.kind)).toEqual(["reference", "reference"]);
     const links = await ctx.resources.queryAnchors({ resource });
     expect(links.items.map((edge) => edge.target.id).sort()).toEqual([runId, url]);
     expect(links.items.find((edge) => edge.target.id === url)?.target.role).toBe("result");
