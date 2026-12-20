@@ -4,8 +4,8 @@ import type {
   RecordModelField,
   RecordReadModelBundle,
 } from "@pstdio/sdk/extensions";
-
 import { reviewModel, ticketHasPendingReview } from "./review-query-indexes";
+import { ticketCommandPlans } from "./ticket-scope";
 
 const choose = (first: string, fallback: RecordModelExpression): RecordModelExpression => ({
   op: "if",
@@ -48,7 +48,37 @@ const positionFields = {
   createdAt: ticketField("createdAt", "string"),
   updatedAt: ticketField("updatedAt", "string"),
   dependsOn: ticketField("dependsOn", "array"),
-  tags: ticketField("tags", "object"),
+  nativeTags: { type: "object", path: ["tags"], derive: { kind: "selections", selectionPath: ["tagSelections"] } },
+  importedTags: {
+    type: "object",
+    path: ["value", "tags"],
+    derive: { kind: "selections", selectionPath: ["value", "tagSelections"] },
+  },
+  tags: derived("object", {
+    op: "if",
+    args: [{ op: "missing", args: [{ field: "importedId" }] }, { field: "nativeTags" }, { field: "importedTags" }],
+  }),
+  nativeOptions: {
+    type: "array",
+    path: ["tags"],
+    derive: { kind: "selections", selectionPath: ["tagSelections"], mode: "members" },
+  },
+  importedOptions: {
+    type: "array",
+    path: ["value", "tags"],
+    derive: { kind: "selections", selectionPath: ["value", "tagSelections"], mode: "members" },
+  },
+  options: derived("array", {
+    op: "if",
+    args: [
+      { op: "missing", args: [{ field: "importedId" }] },
+      { field: "nativeOptions" },
+      { field: "importedOptions" },
+    ],
+  }),
+  draft: ticketField("draft", "boolean"),
+  isDraft: derived("boolean", { op: "eq", args: [{ field: "draft" }, { literal: true }] }),
+  isArchived: derived("boolean", { op: "eq", args: [{ field: "archived" }, { literal: true }] }),
   obsolete: hasLegacyFields,
   obsoleteImported: { ...hasLegacyFields, path: ["value"] },
 
@@ -145,6 +175,7 @@ export const ticketOrderModel = {
     },
   },
   plans: {
+    ...ticketCommandPlans,
     ordered: orderPlan,
     attention: { ...orderPlan, where: ticketHasPendingReview, summaries: { total: {} } },
     active: { ...tail, where: active },

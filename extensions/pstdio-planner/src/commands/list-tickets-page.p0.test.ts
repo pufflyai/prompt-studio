@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { putTicket } from "../data/ticket-context.fixture";
 import { makeCommandContext } from "./command-context.fixture";
 import { listTicketsCommand } from "./list-tickets";
 
 test("CLI filters the full ticket set before reading a bounded bodyless page", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   for (let i = 0; i < 103; i++)
     await putTicket(storage, {
       id: `t-${i}`,
@@ -18,20 +19,22 @@ test("CLI filters the full ticket set before reading a bounded bodyless page", a
       updatedAt: "2026-01-01",
     });
   const ctx = makeCommandContext({ storage, params: {} });
-  const original = storage.collection.bind(storage);
-  storage.collection = <T>(name: string) => ({
-    ...original<T>(name),
-    list: async () => {
-      throw new Error(`Unbounded ${name}`);
-    },
-    ...(name === "tickets"
-      ? {
-          get: async () => {
-            throw new Error("List read a body");
-          },
-        }
-      : {}),
-  });
+  const records = storage.records;
+  const get = records.get.bind(records),
+    getMany = records.getMany.bind(records),
+    query = records.query.bind(records);
+  records.get = async (id) => {
+    if (id.startsWith("t-")) throw new Error("List read a ticket body");
+    return get(id);
+  };
+  records.getMany = async (ids) => {
+    if (ids.some((id) => id.startsWith("t-"))) throw new Error("List read ticket bodies");
+    return getMany(ids);
+  };
+  records.query = async (input) => {
+    if (["ticket", "tickets"].includes(input.kind)) throw new Error("List queried full ticket bodies");
+    return query(input);
+  };
   const result = await listTicketsCommand.run(ctx, { status: "done", limit: 2 } as never);
   expect(result).toMatchObject({ total: 3 });
   expect(result.tickets).toHaveLength(2);
@@ -39,7 +42,7 @@ test("CLI filters the full ticket set before reading a bounded bodyless page", a
 });
 
 test("CLI listing restarts a changed first page but refuses a stale continuation", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const save = (id: string) =>
     putTicket(storage, {
       id,
@@ -52,10 +55,11 @@ test("CLI listing restarts a changed first page but refuses a stale continuation
       updatedAt: "2026-01-01",
     });
   await save("first");
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.project.bind(models);
   let changed = false;
-  storage.records.query = async (input) => {
-    if (input.index === "ticket-view" && input.revision && !changed) {
+  models.project = async (input) => {
+    if (input.fields?.includes("title") && !changed) {
       changed = true;
       await save("arrived");
     }

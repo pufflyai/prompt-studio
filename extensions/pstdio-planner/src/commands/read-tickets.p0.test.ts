@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { putTicket } from "../data/ticket-context.fixture";
 
 import type { Ticket } from "../data/types";
@@ -24,7 +25,7 @@ const makeTicket = (overrides: Partial<Ticket>): Ticket => ({
 
 describe("readTicketsCommand", () => {
   test("returns full visible ticket records with flat tag IDs, ordered by sort order", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({ shorthand: "T-late", sortOrder: 2 }));
     await putTicket(storage, makeTicket({ shorthand: "T-archived", archived: true, sortOrder: 1 }));
     await putTicket(
@@ -51,14 +52,15 @@ describe("readTicketsCommand", () => {
 });
 
 test("restarts a first-page ticket read across successive sync revisions", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, makeTicket({ shorthand: "T-local", sortOrder: 0 }));
   const remote = makeTicket({ shorthand: "T-synced", sortOrder: 1 });
   const later = makeTicket({ shorthand: "T-synced-later", sortOrder: 2 });
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.validate.bind(models);
   let revisionChecks = 0;
-  storage.records.query = async (input) => {
-    if (input.index === "ticket-view" && input.revision && input.fields?.length === 0) {
+  models.validate = async (input) => {
+    if (input.at) {
       revisionChecks++;
       if (revisionChecks === 1) await putTicket(storage, remote);
       if (revisionChecks === 2) await putTicket(storage, later);
@@ -74,15 +76,16 @@ test("restarts a first-page ticket read across successive sync revisions", async
 });
 
 test("a stale continuation cannot silently mix rows from two revisions", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, makeTicket({ shorthand: "T-first", sortOrder: 0 }));
   await putTicket(storage, makeTicket({ shorthand: "T-second", sortOrder: 1 }));
   const first = await readTicketsCommand.run(...makeCommandArgs({ storage, params: { limit: 1 } }));
   expect(first.cursor).toBeString();
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.project.bind(models);
   let continuations = 0;
-  storage.records.query = async (input) => {
-    if (input.cursor) {
+  models.project = async (input) => {
+    if (input.after) {
       continuations++;
       if (continuations === 1) await putTicket(storage, makeTicket({ shorthand: "T-new", sortOrder: 2 }));
     }
@@ -96,13 +99,14 @@ test("a stale continuation cannot silently mix rows from two revisions", async (
 });
 
 test("cancels a first-page read while synchronization keeps advancing its revision", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, makeTicket({ shorthand: "T-local" }));
   const controller = new AbortController();
-  const query = storage.records.query.bind(storage.records);
+  const models = storage.records.readModels;
+  const query = models.validate.bind(models);
   let revisionChecks = 0;
-  storage.records.query = async (input) => {
-    if (input.index === "ticket-view" && input.revision && input.fields?.length === 0) {
+  models.validate = async (input) => {
+    if (input.at) {
       revisionChecks++;
       await putTicket(storage, makeTicket({ shorthand: `T-synced-${revisionChecks}` }));
       if (revisionChecks === 2) controller.abort();

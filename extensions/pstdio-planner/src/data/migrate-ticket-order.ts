@@ -1,7 +1,5 @@
 import type { ExtensionStorageApi, RecordEdit, RecordMigrationIds } from "@pstdio/sdk/extensions";
 import { ticketOrderPage } from "./ticket-order-model";
-import { ticketRecords } from "./ticket-records";
-import type { StoredTicket } from "./types";
 
 const save = async (storage: ExtensionStorageApi, observed: string, edits: RecordEdit[]) => {
   if (!edits.length) return;
@@ -31,12 +29,11 @@ export const migrateTicketOrder = async (storage: ExtensionStorageApi, migration
   }
 };
 
-export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi, rows: StoredTicket[]) => {
-  if (!rows.some((row) => !row.position)) return rows;
+export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi) => {
+  let page = await ticketOrderPage(storage, "unpositioned");
+  if (!page.rows.length) return;
   let last = (await ticketOrderPage(storage, "last", 0, 1)).rows[0]?.fields.position;
-  for (;;) {
-    const page = await ticketOrderPage(storage, "unpositioned");
-    if (!page.rows.length) break;
+  while (page.rows.length) {
     const edits: RecordEdit[] = [];
     for (const { id, fields } of page.rows) {
       const imported = typeof fields.importedId === "string";
@@ -50,8 +47,7 @@ export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi, r
       });
     }
     await save(storage, page.observed, edits);
-    if (page.rows.length < 100) break;
+    if (page.rows.length < 100) return;
+    page = await ticketOrderPage(storage, "unpositioned");
   }
-  const current = await Promise.all(rows.map((row) => ticketRecords(storage).get(row.id)));
-  return current.filter((item) => item !== undefined);
 };

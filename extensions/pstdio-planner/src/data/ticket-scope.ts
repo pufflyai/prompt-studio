@@ -1,35 +1,49 @@
-import type { CommandContext, StoragePredicate } from "@pstdio/sdk/extensions";
-import { readTagDefinitions } from "./definition-query";
-import { requireTickets, resolveStatusId, resolveTagOptionIds } from "./resolve";
+import type { RecordModelPredicate, RecordReadModelBundle } from "@pstdio/sdk/extensions";
 
-export const ticketHasTag = (tag: string, option: string): StoragePredicate => ({
-  test: {
-    each: { get: { field: "tags" }, key: tag },
-    as: "option",
-    mode: "some",
-    where: { op: "eq", args: [{ variable: "option" }, { literal: option }] },
-  },
-});
+export const commandFields = [
+  "logical",
+  "title",
+  "parentId",
+  "archived",
+  "statusId",
+  "tags",
+  "createdAt",
+  "updatedAt",
+  "dependsOn",
+];
+const filters = {
+  archived: { field: "isArchived", op: "eq", type: "boolean" },
+  draft: { field: "isDraft", op: "eq", type: "boolean" },
+  status: { field: "statusId", op: "eq", type: "string" },
+  parents: { field: "parentId", op: "in", type: "strings" },
+  options: { field: "options", op: "containsAll", type: "strings" },
+} as const;
+type Filter = keyof typeof filters;
+export const commandPlanName = (args: Record<string, unknown>) =>
+  ["list", ...Object.keys(filters).filter((key) => Object.hasOwn(args, key))].join("-");
 
-export const ticketScopePredicate = async (
-  ctx: CommandContext,
-  input: { status?: string; tags?: string[]; parent?: string },
-) => {
-  const all: StoragePredicate[] = [];
-  if (input.status) all.push({ field: "statusId", op: "eq", value: await resolveStatusId(ctx.storage, input.status) });
-  if (input.parent)
-    all.push({ field: "parentId", op: "in", value: (await requireTickets(ctx, input.parent)).map(({ id }) => id) });
-  if (input.tags?.length) {
-    const [options, tags] = await Promise.all([
-      resolveTagOptionIds(ctx.storage, input.tags),
-      readTagDefinitions(ctx.storage),
-    ]);
-    for (const option of options)
-      all.push({
-        any: tags
-          .filter(({ options }) => options.some(({ id }) => id === option))
-          .map(({ id }) => ticketHasTag(id, option)),
-      });
-  }
-  return { all } satisfies StoragePredicate;
+// Each combination has its own equality prefix. Calls supply parameter values only.
+const commandPlan = (keys: Filter[]) => {
+  const all: RecordModelPredicate[] = keys.map((parameter) => ({
+    field: filters[parameter].field,
+    op: filters[parameter].op,
+    value: { parameter },
+  }));
+  const parameters = Object.fromEntries(keys.map((key) => [key, { type: filters[key].type }]));
+  return [
+    commandPlanName(parameters),
+    {
+      model: "tickets",
+      fields: commandFields,
+      parameters,
+      where: { all },
+      orderBy: [{ field: "position", direction: "asc" }],
+      summaries: { count: {} },
+    },
+  ] as const;
 };
+const combinations: Filter[][] = [["archived", "draft"], ["archived"]];
+for (const key of ["status", "parents", "options"] as const) {
+  for (const keys of [...combinations]) if (keys.includes("draft")) combinations.push([...keys, key]);
+}
+export const ticketCommandPlans: RecordReadModelBundle["plans"] = Object.fromEntries(combinations.map(commandPlan));
