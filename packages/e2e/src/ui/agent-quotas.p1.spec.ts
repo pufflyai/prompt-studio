@@ -43,9 +43,9 @@ test("all harness readings stay reachable in one scrolling viewport through coll
         {
           id: "five_hour",
           label: "5-hour window",
-          remainingPercent: 59,
+          remainingPercent: 26,
           windowMinutes: 300,
-          resetsAt: new Date(now + 93 * 60_000).toISOString(),
+          resetsAt: new Date(now + 240 * 60_000).toISOString(),
         },
       ],
     },
@@ -76,13 +76,14 @@ test("all harness readings stay reachable in one scrolling viewport through coll
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(frame.getByText("At risk", { exact: true })).toHaveCount(0);
   await expect(codex.getByText("On track for 105% usage")).toBeVisible();
-  await expect(frame.getByText(/On track for/)).toHaveCount(1);
+  await expect(claude.getByText("On track for 370% usage")).toBeVisible();
+  await expect(frame.getByText(/On track for/)).toHaveCount(2);
   await expect(reading).toHaveAttribute("aria-valuetext", /105% projected use/);
   const reviewLimit = codex.getByRole("progressbar", { name: "Code review · 1-hour window" });
   await expect(reviewLimit).toHaveAttribute("aria-valuetext", /50% projected use/);
   await expect(frame.getByRole("listitem").first()).toHaveAccessibleName("Codex");
   const otherReading = claude.getByRole("progressbar");
-  await expect(otherReading).toHaveAttribute("aria-valuenow", "59");
+  await expect(otherReading).toHaveAttribute("aria-valuenow", "26");
   const expand = frame.getByRole("button", { name: "Show quota dashboard" });
   const collapse = frame.getByRole("button", { name: "Show compact quotas" });
   await expect(expand).toHaveAttribute("aria-pressed", "false");
@@ -108,19 +109,20 @@ test("all harness readings stay reachable in one scrolling viewport through coll
       return a.left === b.left && a.bottom <= b.top;
     });
   await expect.poll(separateRows).toBe(true);
-  await expect(codexChart.locator("svg circle")).toHaveCount(3);
-  await expect(claudeChart.locator("svg circle")).toHaveCount(2);
-  await expect(codexChart.locator('[stroke-dasharray="5 4"]')).toHaveCount(1);
+  await expect(codexChart.locator("circle")).toHaveCount(3);
+  await expect(claudeChart.locator("circle")).toHaveCount(3);
+  await expect(codexChart.locator("[stroke-dasharray]")).toHaveCount(1);
   await expect(codexChart.getByText("105% projected use")).toBeVisible();
   await expect(codex.getByText(/^Limit at/)).toBeVisible();
   await expect(frame.getByText("Forecast", { exact: true })).toHaveCount(0);
-  await page.setViewportSize({ width: 360, height: 640 });
+  await page.setViewportSize({ width: 320, height: 640 });
   await expect.poll(separateRows).toBe(true);
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codex.getByText(/^Resets in/).first()).toBeVisible();
   await expect(codex.getByLabel(/quota history/)).toHaveCount(2);
   await expect(claude.getByLabel(/quota history/)).toHaveCount(1);
   const reviewChart = codex.getByLabel(/Code review · 1-hour window quota history/);
+  await expect(reviewChart.locator("circle")).toHaveCount(2);
   const title = codex.getByText("Code review · 1-hour window", { exact: true });
   const projection = reviewChart.getByText("50% projected use", { exact: true });
   await expect(title).toBeVisible();
@@ -133,6 +135,17 @@ test("all harness readings stay reachable in one scrolling viewport through coll
     })
     .toBe(true);
   await claudeChart.scrollIntoViewIfNeeded();
+  const balance = claudeChart.getByText("26% left");
+  const crossing = claudeChart.locator("circle[stroke]");
+  await expect(balance).toBeVisible();
+  await expect(crossing).toBeVisible();
+  await expect
+    .poll(async () => {
+      const label = await balance.boundingBox();
+      const ring = await crossing.boundingBox();
+      return !!label && !!ring && label.y >= ring.y + ring.height;
+    })
+    .toBe(true);
   const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(

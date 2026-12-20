@@ -133,7 +133,7 @@ const ProviderSection = (props: ProviderSectionProps) => {
         gap="md"
         minW="0"
         hidden={!expanded}
-        display={dashboard ? "grid" : undefined}
+        display={dashboard ? "grid" : "flex"}
         gridTemplateColumns={dashboard ? "repeat(auto-fit, minmax(min(100%, {sizes.xs}), 1fr))" : undefined}
       >
         {expanded &&

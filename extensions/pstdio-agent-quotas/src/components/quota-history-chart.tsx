@@ -50,12 +50,17 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     crossing === undefined ? undefined : t("chart.crossing", "Limit at {{time}}", { time: tick(crossing) });
   // Stagger close labels above the line so a steep last observation cannot cross the balance.
   const close = endpoint && projected - current.used < maxUsed * 0.18;
+  // Early in the period there is no room to the left. Keep the balance
+  // below a rising forecast and its crossing ring, clear of the horizontal axis.
+  const early = current.time - start < (end - start) / 3;
+  const beside = early && (crossing !== undefined || current.used >= maxUsed * 0.1);
   const labels = [
     {
       ...current,
       label: leftLabel,
-      anchor: current.time - start < (end - start) / 3 ? "start" : "end",
-      offset: -15,
+      anchor: early ? "start" : "end",
+      dx: beside ? 10 : 0,
+      offset: beside ? 4 : -15,
       fill: actualColor,
     },
     {
@@ -63,6 +68,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
       used: projected,
       label: projectedLabel,
       anchor: "end",
+      dx: 0,
       offset: close ? -34 : -15,
       fill: forecastColor,
     },
@@ -82,7 +88,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
           r: 6,
           stroke: ceilingColor,
           strokeWidth: 2,
-          fill: "var(--ts-chart-focus-fill)",
+          fill: chartColor("bg"),
         }),
         dot([current], { x: "time", y: "used", color: () => usage, r: 4 }),
         dot(endpoint ? [endpoint] : [], { x: "time", y: "used", color: () => projection, r: 4 }),
@@ -91,6 +97,7 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
             x: "time",
             y: "used",
             text: "label",
+            dx: (annotation) => annotation.dx,
             dy: (annotation) => annotation.offset,
             anchor: (annotation) => annotation.anchor,
             fill: (annotation) => annotation.fill,
