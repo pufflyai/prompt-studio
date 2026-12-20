@@ -55,9 +55,11 @@ import {
   replyTarget,
   replyThread,
   retryReply,
+  UnresolvedRun,
 } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
@@ -143,7 +145,7 @@ async function saveReceipt(
   return updated;
 }
 
-export { AgentBusy } from "./run-thread";
+export { AgentBusy, UnresolvedRun } from "./run-thread";
 
 // A person can start or continue a thread while Supervisor works in another one.
 // The new run links to the newest unfinished run it overlapped, so automated wakes
@@ -179,7 +181,8 @@ async function inspectRun(
   if (pending) await pending;
   const { run, receipt } = await refreshForAvailability(ctx, saved);
   if (manual && !receipt && run.status === "uncertain" && !run.requestId) {
-    if (run.triggerKind === "scheduled" && run.submissionStarted) throw new AgentBusy(unconfirmedScheduledAdmission);
+    if (run.triggerKind === "scheduled" && run.submissionStarted)
+      throw new UnresolvedRun(unconfirmedScheduledAdmission);
     checkPendingReply(run);
   }
   // A completed reply can still have an unfinished predecessor in another thread.
@@ -239,7 +242,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         ...(await routineAdmissionGuard(ctx, run)),
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
-        prompt: await loadTask(ctx.storage, saved),
+        prompt: planOpening + (await loadTask(ctx.storage, saved)),
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
       if (run.threadId) {

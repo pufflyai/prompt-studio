@@ -83,7 +83,13 @@ export const settingsActions = [
     id: "edit-source",
     label: l10n("sources.edit", "Edit source"),
     command: saveSource,
-    input: sourceInput,
+    input: {
+      ...sourceInput,
+      postTargets: params.multiSelect({
+        label: l10n("sources.postTargets", "Post targets"),
+        options: { command: commandRef({ extensionId, id: "post-options" }), valueField: "id", labelField: "label" },
+      }),
+    },
     submitLabel: "Save changes",
   },
   { id: "remove-source", icon: "Trash2", label: l10n("sources.remove", "Remove source"), command: removeSource },

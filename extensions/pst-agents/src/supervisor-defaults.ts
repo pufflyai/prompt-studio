@@ -67,9 +67,12 @@ ${progressUpdateGuidance}
 
 ${decisionReplyGuidance}
 
-Return only a JSON object with "activity" containing your reply and "channel" containing a message or null. Use null unless an urgent change or a decision the user must make warrants an alert to the approved Channels destination. Write alerts for that audience without secrets or private context. Do not repeat an unchanged alert or send separately.`,
+Reply in plain text. Use pst pstdio.channels post --message for questions or urgent changes that need the user's attention. Omit secrets and private context. Do not repeat unchanged alerts.`,
   cadence: "every-four-hours",
   time: "00:00",
   timezone: "UTC",
   overlap: "skip",
 } as const;
+
+export const planOpening =
+  "First write one or two sentences saying what you will do, before you use any tools. Activity shows your opening and final reply. For extra updates use pst pstdio.agents activity post --message. Use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n";

@@ -9,6 +9,7 @@ import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
+import { planOpening } from "./supervisor-defaults";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
@@ -230,12 +231,12 @@ describe("manual wakes", () => {
     expect(submitted[0]).toMatchObject({
       harness: codex,
       workspaceId: first.contextWorkspaceId,
-      prompt: "Review this change",
+      prompt: `${planOpening}Review this change`,
     });
     expect(submitted[1]).toMatchObject({
       harness: opencode,
       workspaceId: second.contextWorkspaceId,
-      prompt: "Review the next change",
+      prompt: `${planOpening}Review the next change`,
     });
     expect(workspaces).toMatchObject([
       {
@@ -272,9 +273,11 @@ describe("manual wakes", () => {
       wakeAgent(ctx, { agentId: other.id, key: "shared", prompt: otherTask }),
     ]);
     expect(first.sessionId).not.toBe(second.sessionId);
-    expect(submitted.map(({ prompt }) => prompt).sort()).toEqual([firstTask, otherTask].sort());
-    const firstInput = submitted.find(({ prompt }) => prompt === firstTask)!;
-    const secondInput = submitted.find(({ prompt }) => prompt === otherTask)!;
+    expect(submitted.map(({ prompt }) => prompt).sort()).toEqual(
+      [firstTask, otherTask].sort().map((text) => planOpening + text),
+    );
+    const firstInput = submitted.find(({ prompt }) => prompt === planOpening + firstTask)!;
+    const secondInput = submitted.find(({ prompt }) => prompt === planOpening + otherTask)!;
     expect(firstInput.workspaceId).not.toBe(secondInput.workspaceId);
     expect(workspaces.find(({ id }) => id === firstInput.workspaceId)?.params).toMatchObject({ agentId: agent.id });
     expect(workspaces.find(({ id }) => id === secondInput.workspaceId)?.params).toMatchObject({ agentId: other.id });

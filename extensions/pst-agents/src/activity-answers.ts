@@ -24,7 +24,11 @@ export const activityAnswers = defineCommand({
           return { id, answer: null };
         const { receipt, session } = await readActivityTurn(ctx, run, readSession);
         const answer = await readAnswer(receipt, run, session);
-        return { id, answer: answer ?? null };
+        return {
+          id,
+          answer: answer ?? null,
+          opening: run.opening ?? (await readAnswer.readOpening(receipt, session, answer)),
+        };
       }),
     );
   },

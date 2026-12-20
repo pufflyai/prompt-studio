@@ -13,21 +13,27 @@ import {
 } from "./run-expiry";
 import { requireAdmissionOwner, unconfirmedScheduledAdmission } from "./run-owner";
 import { type AgentRun, isMatchingRunReceipt, wakeSchema } from "./run-schema";
-import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
+import {
+  AgentBusy,
+  hash,
+  loadRun,
+  refreshRun,
+  retrySavedRun,
+  scheduledWakeRunId,
+  UnresolvedRun,
+  wakeAgent,
+} from "./runs";
+import { deferBusyWake, enqueueWake } from "./scheduled-wake-attempts";
 import {
   cancelScheduledWakeRecord,
-  cancelWakeJob,
   cancelWakeJobs,
   readScheduledWake,
   readWakeOwner,
-  rememberWakeAttempt,
   rememberWakeCleanup,
-  reserveWakeAttempt,
   type ScheduledWake,
   saveScheduledWake,
   scheduledWakeCommandId,
   scheduledWakeDispatchId,
-  wakeAutomationInput,
 } from "./scheduled-wake-store";
 import { readMarkdown, runKey } from "./storage";
 
@@ -67,11 +73,17 @@ export const dispatchScheduledWake = defineCommand({
     if (Date.parse(wake.at) > Date.now()) throw new Error("This Supervisor wake is not due yet.");
     const prompt = await readMarkdown(ctx.storage, record.asset);
     if ((await hash(prompt)) !== wake.promptHash) throw new Error("The original wake prompt could not be verified.");
-    const run = await wakeAgent(
-      ctx,
-      { agentId: wake.agentId, key: wake.key, prompt },
-      { kind: "scheduled", profileGeneration: wake.profileGeneration },
-    );
+    let run: Awaited<ReturnType<typeof wakeAgent>>;
+    try {
+      run = await wakeAgent(
+        ctx,
+        { agentId: wake.agentId, key: wake.key, prompt },
+        { kind: "scheduled", profileGeneration: wake.profileGeneration },
+      );
+    } catch (error) {
+      if (!(error instanceof AgentBusy) || error instanceof UnresolvedRun) throw error;
+      return deferBusyWake(ctx, wake, subject.runId, error);
+    }
     // The host may have accepted the task before its submission response was lost.
     const receipt = run.status === "uncertain" ? await retrySavedRun(ctx, run.id, "scheduled") : run;
     await changed(ctx, wake.agentId).catch(() => undefined);
@@ -86,25 +98,6 @@ function requireWakeHost(ctx: CommandContext) {
   if (ctx.invocation.authority?.version !== 1) {
     throw new Error("Update Prompt Studio to a version that supports scheduled Supervisor wakes.");
   }
-}
-
-async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, attempt: number) {
-  const reserved = await reserveWakeAttempt(ctx.storage, wakeId, attempt);
-  const knownJob = reserved.job?.attempt === attempt ? reserved.job : undefined;
-  const existing = knownJob && (await ctx.automation.get(knownJob.id));
-  if (knownJob && !existing) throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
-  // Reusing the enqueue key lets the host re-arm an existing queued job after a failed claim.
-  const job =
-    existing && existing.status !== "queued"
-      ? existing
-      : await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
-  if (job.id !== knownJob?.id) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
-  const { wake } = await readScheduledWake(ctx.storage, wakeId);
-  if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
-    await cancelWakeJob(ctx, job.id);
-    throw new Error("This wake was cancelled before scheduling finished.");
-  }
-  return { ...job, wakeId };
 }
 
 async function refreshWakeRun(ctx: CommandContext, run: AgentRun | undefined) {

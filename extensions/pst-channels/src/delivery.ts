@@ -21,6 +21,19 @@ export type Delivery = {
   /** Independent destinations can keep sending after their inbound source changes. */
   replySourceRevision?: string;
   alertSource?: string;
+  mirrorPending?: boolean;
+  post?: {
+    channelName: string;
+    source: string;
+    inboundId?: string;
+    agentId?: string;
+    routineId?: string;
+    routineRevision?: string;
+    alias?: string;
+    destinationRevision?: string;
+    targetSourceRevision?: string;
+    occurrenceId?: string;
+  };
   grantSubject?: GrantSubject;
   workerId?: string;
   streamAction?: SlackStreamAction["kind"];
@@ -95,6 +108,7 @@ const maxAttempts = 5;
 
 const update = async (journal: DeliveryJournal, previous: Delivery, patch: Partial<Delivery>) => {
   const next = { ...previous, ...patch, revision: previous.revision + 1 };
+  if (next.post && patch.status === "delivered") next.mirrorPending = true;
   return (await journal.save(previous, next)) ? next : undefined;
 };
 

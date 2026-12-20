@@ -44,6 +44,7 @@ export const runSchema = z.strictObject({
   triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
+  opening: replyPreview.extend({ id: z.string() }).optional(),
   routineReply: replyPreview.optional(),
   scheduledReply: replyPreview.optional(),
   reason: z.string().optional(),
