@@ -1,4 +1,5 @@
 import { ownerOf } from "../store/registry";
+import { separateDocumentFields, visibleStates } from "./document-fields";
 import { isUnder } from "./paths";
 import type { Change, JsonObject, RecordState, Schema } from "./types";
 
@@ -11,14 +12,14 @@ export class StorageLimitError extends Error {
   }
 }
 
-/** Measure materialized JSON, including declared text content, once per written record. */
+/** Only structured JSON belongs to the record and commit budgets (RB 7.A.12). */
 export const recordBytes = (value: JsonObject) => Buffer.byteLength(JSON.stringify(value));
 
 export const checkLimits = (records: Iterable<RecordState | undefined>) => {
   let total = 0;
   for (const record of records) {
     if (!record || record.vdeleted) continue;
-    const bytes = recordBytes(record.val);
+    const bytes = recordBytes(separateDocumentFields(record.val, visibleStates(record)).value);
     if (bytes > storageLimits.recordBytes)
       throw new StorageLimitError({ limit: "record", recordId: record.id, bytes, maxBytes: storageLimits.recordBytes });
     total += bytes;

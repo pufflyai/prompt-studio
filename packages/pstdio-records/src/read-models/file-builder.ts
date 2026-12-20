@@ -1,4 +1,5 @@
 import type { JsonObject } from "../core/types";
+import { visibleJson } from "../store/document-storage";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";
 import { modelFileFields } from "./file-fields";
@@ -74,7 +75,9 @@ export class ModelFileBuilder {
   }
 
   private source(item: string) {
-    return this.statements.get("SELECT id,kind,val,vdel FROM items WHERE id=?").get(item) as Source | null;
+    return this.statements
+      .get(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE id=?`)
+      .get(item) as Source | null;
   }
 
   private reset(model: CompiledModel) {
@@ -109,7 +112,7 @@ export class ModelFileBuilder {
     let bytes = 0;
     const rows: Captured[] = [];
     for (const source of this.statements
-      .get("SELECT id,kind,val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?")
+      .get(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?`)
       .iterate(kind, cursor.after, ROWS) as Iterable<Source>) {
       const size = modelSourceBytes(model, source, this.statements);
       if (rows.length && bytes + size > BYTES) break;

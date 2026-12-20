@@ -53,8 +53,10 @@ later local edits. The first authenticated sign-in adopts genuinely unclaimed
 history, matching `claimLocalRecords`; no adoption screen or shared-machine
 workflow is introduced. Existing claims never move to the next signed-in account.
 
-Declared text will have a separate, measured budget; its exact value remains
-unapproved. Other record data keeps the 256 KiB limit. Documents are not split.
+The 1 MiB limit on collaborative text was rejected on 2026-12-20. The staged
+engine stores document bodies and editing state in files beside the space database
+as described in ADR 0184. Structured JSON keeps its 256 KiB limit (RB 7.A.12).
+Each document remains one logical record.
 Planner's release migration may add only its needed bounded, index-backed read
 models, each checked with bug-class 6 `EXPLAIN QUERY PLAN` coverage (PS-1496).
 

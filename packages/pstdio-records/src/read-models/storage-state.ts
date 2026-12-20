@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import type { RecordState } from "../core/types";
+import { visibleJson } from "../store/document-storage";
 import type { CommitBatch } from "../store/types";
 import { ReadModelError } from "./errors";
 import { noteReadModelChange } from "./events";
@@ -181,7 +182,9 @@ export const noteReadModelMutation = (db: Database, batch: CommitBatch) => {
   const read: ModelSourceRead = (id) => {
     const record = final.get(id);
     if (record) return { id, kind: record.kind, val: record.val, vdel: record.vdeleted ? 1 : 0 };
-    return db.query("SELECT id,kind,val,vdel FROM items WHERE id=?").get(id) as ReturnType<ModelSourceRead>;
+    return db
+      .query(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE id=?`)
+      .get(id) as ReturnType<ModelSourceRead>;
   };
   for (const apply of finishes) apply.finish(read, [...final.values()], version);
 };

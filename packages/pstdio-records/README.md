@@ -38,9 +38,16 @@ Only declared text pointers accept Yjs updates. `saveValue()` diffs a replacemen
 record and authors the corresponding text updates. Declared text values must be strings; clear an
 existing text field with `""`. Removing it or replacing it with `null` is refused explicitly. Queued
 text edits carry their complete authored Yjs state so a later edit remains independent of a refused
-conditional predecessor. Values are limited to 256 KiB of materialized
-UTF-8 JSON, including text; one atomic save may write at most 4 MiB of values. Deletions do not count
-toward that limit. Refused or partly dropped outcomes retain the latest 10,000 entries. Tombstones
+conditional predecessor.
+
+Each space owns a `<space>.db.documents/` directory next to its SQLite file. Back up or restore both
+together under the writer lock. The 256 KiB record and 4 MiB save budgets apply to structured JSON.
+A string moves to file storage only when the corresponding Yjs state produces that exact text.
+Its key and empty placeholder still count. A plain replacement counts in full even if an old graph
+remains. Document bodies, merge state and queued or recoverable text edits are stored in compressed
+files. The engine verifies their length and SHA-256 on read. It flushes new files before committing
+references, then reclaims unreachable files incrementally and at checkpoints. Deletions do not count
+toward the JSON budget. Refused or partly dropped outcomes retain the latest 10,000 entries. Tombstones
 are retained without pruning.
 
 The sync package supplies an `Orderer`. Batches are contiguous relay sequences and device counters

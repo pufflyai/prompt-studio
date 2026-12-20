@@ -236,3 +236,26 @@ test("a full surviving device rebuilds the relay and a returning device adopts i
     await cluster.close();
   }
 }, 60_000);
+
+test("one collaborative document survives large encrypted updates, catch-up and restart", async () => {
+  const cluster = await openCluster(fixture, 2);
+  try {
+    const [writer, reader] = cluster.devices;
+    const body = Array.from({ length: 24 }, () =>
+      Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString("base64"),
+    ).join("");
+    writer!.replica.saveValue("large", "test/ticket", { title: "Shared", body });
+    await cluster.settle();
+    expect(reader!.replica.store.get("large")?.val.body === body).toBe(true);
+    expect(await writer!.link.buildLatestState()).toBe(true);
+    const late = await cluster.add();
+    expect(late.replica.store.get("large")?.val.body === body).toBe(true);
+    late.replica.saveValue("large", "test/ticket", { title: "Shared", body: `${body}!` });
+    await cluster.settle();
+    await cluster.restart(1);
+    expect(cluster.devices[1]!.replica.store.get("large")?.val.body === `${body}!`).toBe(true);
+    expect(cluster.errors).toEqual([]);
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);

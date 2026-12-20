@@ -144,9 +144,10 @@ export function applyVisible(val: JsonObject, change: Change, texts: Record<stri
     flat[path] = set[path] as Json;
   }
   for (const path in change.text ?? {}) {
-    texts[path] = mergeText([texts[path], change.text![path]]).state;
+    const merged = mergeText([texts[path], change.text![path]]);
+    texts[path] = merged.state;
     clearAt(flat, path);
-    flat[path] = mergeText([texts[path]]).text;
+    flat[path] = merged.text;
   }
   return unflatten(flat);
 }

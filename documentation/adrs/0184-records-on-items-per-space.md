@@ -20,11 +20,21 @@ commits are refused because files and encryption keys differ.
 ## Local store and merge
 
 One `items` table holds visible values, canonical state while pending, compressed
-per-path stamps, declared Yjs text states, deletion markers and bucket identity.
+per-path stamps, references to collaborative text files, deletion markers and bucket identity.
 Per-kind partial indexes serve bounded seek queries. A derived `refs` table indexes
 declared links and asset references. Pending saves, bounded outcomes, kind
 declarations, engine metadata and staged asset references commit in the same file.
-Asset bytes remain files. WAL, full durability, group commit and a single-writer
+Asset bytes remain files. The staged engine writes document bodies and Yjs editing
+state to immutable files in each space’s own directory. A missing or corrupt file
+fails the read. The JSON budget counts field names and empty placeholders for
+strings verified against their editing state. Other strings count in full, even
+when a previous edit left stale text state (RB 7.A.12, RB 7.A.13).
+
+The writer flushes each file before publishing its hash and byte length in SQLite.
+After commit, collection checks current rows, queued edits and retained recovery
+drafts before removing a file. Checkpoints also reclaim files left by interrupted
+writes. Backup and restore must include the space’s document directory.
+WAL, full durability, group commit and a single-writer
 lock are required. Publish live changes only after the commit is durable.
 
 Port all thirteen sync-lab rules: relay order, per-field base checks, shape merge,

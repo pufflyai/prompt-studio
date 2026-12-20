@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { visibleJson } from "../store/document-storage";
 import { outcome, outcomeKey, request, requestKey, reviewFixture, reviewModel } from "./relation.fixture";
 import { observeRelationPlans } from "./relation-plans.fixture";
 import { modelValueSql } from "./sql";
@@ -173,7 +174,9 @@ test("pair/condition frontiers and retired ownership pages execute indexed actua
         (entry) => entry.sql.includes("rm_rows_") && /item>\? ORDER BY item LIMIT \?/.test(entry.sql),
       );
       const owners = plans.found.filter((entry) => entry.sql.includes("FROM rm_models WHERE owner=? AND id>?"));
-      const canonical = plans.found.filter((entry) => entry.sql === "SELECT id,kind,val,vdel FROM items WHERE id=?");
+      const canonical = plans.found.filter(
+        (entry) => entry.sql === `SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE id=?`,
+      );
       const conditions = plans.found.filter(
         (entry) =>
           entry.sql.startsWith("SELECT 1 FROM rm_rows_") &&

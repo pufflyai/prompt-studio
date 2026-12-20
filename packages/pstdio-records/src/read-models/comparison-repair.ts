@@ -1,3 +1,4 @@
+import { visibleJson } from "../store/document-storage";
 import { drainPendingFault } from "./comparison-pending";
 import type { DictionaryFault, DictionaryHead } from "./comparison-state";
 import type { ModelProfiles } from "./profiles";
@@ -39,7 +40,9 @@ const repairCurrent = async (
       try {
         const restored = clearFault(profiles, head, fault, () => {
           signal.throwIfAborted();
-          const source = statements.get("SELECT val FROM items WHERE id=? AND vdel=0").get(root.item) as {
+          const source = statements
+            .get(`SELECT ${visibleJson} AS val FROM items WHERE id=? AND vdel=0`)
+            .get(root.item) as {
             val: string;
           } | null;
           return source?.val === current.source && current.check();

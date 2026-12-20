@@ -1,4 +1,6 @@
 import type { Database } from "bun:sqlite";
+import type { Save } from "../core/types";
+import type { DocumentStorage } from "./document-storage";
 import type { CommitBatch, PendingEntry, SaveAdmission } from "./types";
 
 const pendingIds = (entries: PendingEntry[]) =>
@@ -19,7 +21,11 @@ export const readAdmission = (detail: unknown) => {
 };
 
 /** Local admission survives ordered result replacement; it is never part of the wire Save. */
-export const writeOutcomes = (db: Database, input: NonNullable<CommitBatch["outcomes"]>) => {
+export const writeOutcomes = (
+  db: Database,
+  input: NonNullable<CommitBatch["outcomes"]>,
+  documents: DocumentStorage,
+) => {
   if (!input.length) return;
   const latest = new Map<string, (typeof input)[number]>();
   for (const entry of input) {
@@ -33,7 +39,11 @@ export const writeOutcomes = (db: Database, input: NonNullable<CommitBatch["outc
     const admission = stored ? readAdmission(JSON.parse(stored.detail)) : undefined;
     const detail = object(entry.detail);
     const next = admission && detail && !detail.admission ? { ...detail, admission } : entry.detail;
-    insert.run(entry.save, entry.status, JSON.stringify(next), Date.now());
+    const draft = object(detail?.save);
+    const storedDetail = Array.isArray(draft?.changes)
+      ? { ...object(next), save: documents.storeSave(draft as unknown as Save) }
+      : next;
+    insert.run(entry.save, entry.status, JSON.stringify(storedDetail), Date.now());
   }
   // Active admissions follow the pending queue's lifetime, not terminal history eviction.
   db.query(

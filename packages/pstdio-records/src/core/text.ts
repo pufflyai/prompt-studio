@@ -8,11 +8,25 @@ const FIELD = "t";
 /** Merge updates (or states) into one state; returns base64 state and text. */
 export function mergeText(states: (string | undefined)[]) {
   const doc = new Y.Doc();
-  for (const s of states) if (s) Y.applyUpdate(doc, fromB64(s));
-  const text = doc.getText(FIELD).toString();
-  const state = toB64(Y.encodeStateAsUpdate(doc));
-  doc.destroy();
-  return { state, text };
+  try {
+    for (const s of states) if (s) Y.applyUpdate(doc, fromB64(s));
+    const text = doc.getText(FIELD).toString();
+    const state = toB64(Y.encodeStateAsUpdate(doc));
+    return { state, text };
+  } finally {
+    doc.destroy();
+  }
+}
+
+/** An older graph may outlive its field. Check the string without encoding the entire state again. */
+export function matchesText(state: string, value: string) {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, fromB64(state));
+    return doc.getText(FIELD).toString() === value;
+  } finally {
+    doc.destroy();
+  }
 }
 
 /**

@@ -116,7 +116,7 @@ export class Store {
     nativeMetadataInventoryPage(this.idx.db, type, after);
   assetMetadataPage = (type: InternalAssetMetadata["type"], after?: [string, string]) =>
     assetMetadataPage(this.idx.db, type, after);
-  retainedAssetDrafts = () => retainedAssetDrafts(this.idx.db);
+  retainedAssetDrafts = () => retainedAssetDrafts(this.idx.db, this.idx.documents);
   retainedAssetStages = () => retainedAssetStages(this.idx.db);
   kinds = () => structuredClone(this.idx.schema);
 
@@ -219,6 +219,7 @@ export class Store {
       const value = this.applyPlan(mode, build);
       try {
         this.idx.db.exec("COMMIT");
+        this.idx.documents.maintain();
       } catch (error) {
         this.failure = error;
         throw error;
@@ -252,6 +253,7 @@ export class Store {
     this.group = null;
     try {
       this.idx.db.exec("COMMIT");
+      this.idx.documents.maintain();
       group.resolve();
     } catch (error) {
       this.failure = error;

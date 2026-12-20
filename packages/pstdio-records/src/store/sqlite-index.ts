@@ -4,8 +4,9 @@ import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
 import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
 import { initializeReadModelState, invalidateReadModels, noteReadModelMutation } from "../read-models/storage-state";
-import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
+import { decodeStamps, encodeStamps } from "./codec";
 import { countMatching, valueBytes } from "./count";
+import { DocumentStorage, visibleJson } from "./document-storage";
 import { writeOutcomes } from "./outcomes";
 import { applyPending, readNativeRetainedPending, readPending } from "./pending";
 import { windowSql } from "./query";
@@ -33,20 +34,18 @@ interface ItemRow {
   val: string;
   canon: string | null;
   stamps: Uint8Array;
-  texts: Uint8Array | null;
+  texts: Uint8Array | string | null;
   rev: number;
   del: number;
   vdel: number;
 }
 
-const fromRow = (row: ItemRow) => {
+const fromRow = (row: ItemRow, documents: DocumentStorage) => {
   const record: RecordState = {
     id: row.id,
     kind: row.kind,
-    val: JSON.parse(row.val),
-    canon: row.canon ? JSON.parse(row.canon) : null,
+    ...documents.restore(row),
     stamps: decodeStamps(row.stamps),
-    texts: decodeTexts(row.texts),
     rev: row.rev,
     deleted: !!row.del,
     vdeleted: !!row.vdel,
@@ -57,6 +56,7 @@ const fromRow = (row: ItemRow) => {
 /** Durable truth and query indexes share this SQLite file. */
 export class SqliteIndex {
   readonly db: Database;
+  readonly documents: DocumentStorage;
   readonly schema: Schema = {};
   private statements = new Map<string, Statement>();
 
@@ -65,8 +65,10 @@ export class SqliteIndex {
     try {
       this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON");
       this.db.exec("PRAGMA temp_store=MEMORY; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456");
+      this.documents = new DocumentStorage(path, this.db);
       this.db.transaction(() => {
         this.migrate();
+        this.documents.initialize();
         initializeReadModelState(this.db);
         Object.assign(this.schema, readKinds(this.db));
         this.registerKinds(schema);
@@ -113,7 +115,7 @@ export class SqliteIndex {
       registerKinds(this.db, changed);
       for (const [kind, definition] of Object.entries(changed)) {
         const rows = this.db.query<{ id: string; val: string; vdel: number }, [string]>(
-          "SELECT id, val, vdel FROM items WHERE kind = ?",
+          `SELECT id, ${visibleJson} AS val, vdel FROM items WHERE kind = ?`,
         );
         for (const row of rows.iterate(kind))
           this.putRefs(row.id, row.vdel ? [] : references(row.id, JSON.parse(row.val), definition));
@@ -128,7 +130,7 @@ export class SqliteIndex {
 
   get(id: string, kind?: string) {
     const row = this.stmt("SELECT * FROM items WHERE id = ?").get(id) as ItemRow | null;
-    return row && (!kind || row.kind === kind) ? fromRow(row) : undefined;
+    return row && (!kind || row.kind === kind) ? fromRow(row, this.documents) : undefined;
   }
 
   getMany(keys: { id: string; kind?: string }[]) {
@@ -150,14 +152,15 @@ export class SqliteIndex {
     const previous = this.kindOf(record.id);
     if (previous && previous !== record.kind && canonicalOf(this.get(record.id)))
       throw new Error(`Record kind cannot change: ${record.id}`);
+    const stored = this.documents.split(record);
     this.stmt("INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       record.id,
       owner,
       record.kind,
-      JSON.stringify(record.val),
-      record.canon ? JSON.stringify(record.canon) : null,
+      stored.val,
+      stored.canon,
       encodeStamps(record.stamps),
-      encodeTexts(record.texts),
+      stored.texts,
       record.rev,
       Number(record.deleted),
       Number(record.vdeleted),
@@ -172,9 +175,9 @@ export class SqliteIndex {
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
     applyStages(this.db, batch);
-    const removed = applyPending(this.db, batch);
+    const removed = applyPending(this.db, batch, this.documents);
     // Native path facts are durable in this same mutation before bounded public receipt eviction.
-    writeOutcomes(this.db, batch.outcomes ?? []);
+    writeOutcomes(this.db, batch.outcomes ?? [], this.documents);
     for (const id of removed) this.stmt("DELETE FROM outcomes WHERE save = ? AND status = 'authored'").run(id);
     if (batch.meta)
       this.stmt("INSERT OR REPLACE INTO meta VALUES ('meta', ?)").run(
@@ -197,15 +200,15 @@ export class SqliteIndex {
       status: string;
       detail: string;
     } | null;
-    return row ? { status: row.status, detail: JSON.parse(row.detail) as unknown } : undefined;
+    return row ? { status: row.status, detail: this.documents.loadDetail(row.detail) } : undefined;
   }
 
   hasPending(id: string) {
     return !!this.stmt("SELECT 1 FROM pending WHERE id = ?").get(id);
   }
 
-  pending = () => readPending(this.db);
-  nativeRetainedPending = (id: string) => readNativeRetainedPending(this.db, id);
+  pending = () => readPending(this.db, this.documents);
+  nativeRetainedPending = (id: string) => readNativeRetainedPending(this.db, id, this.documents);
 
   staged(owner: string, operation: string) {
     const row = this.stmt("SELECT * FROM staged WHERE owner = ? AND operation = ?").get(owner, operation) as
@@ -216,7 +219,7 @@ export class SqliteIndex {
   }
 
   query(query: WindowQuery) {
-    const plan = windowSql(query);
+    const plan = windowSql(query, this.schema[query.kind]);
     const found: Pick<ItemRow, "id" | "val" | "rev">[] = [];
     for (const range of plan.ranges) {
       found.push(
@@ -243,7 +246,7 @@ export class SqliteIndex {
   }
 
   explain(query: WindowQuery) {
-    const plan = windowSql(query);
+    const plan = windowSql(query, this.schema[query.kind]);
     const explain = (sql: string, params: SQLQueryBindings[]) =>
       (this.db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as { detail: string }[]).map((row) => row.detail);
     return [
@@ -261,8 +264,9 @@ export class SqliteIndex {
   referenceTargetPage = (query: ReferenceTargetQuery) => referenceTargetPage(this.db, query);
   hasReference = (id: string, dir: "in" | "out" = "in") => hasReference(this.db, id, dir);
 
-  countMatching = (query: CountQuery) => countMatching(this.db, query);
-  valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => valueBytes(this.db, query, field);
+  countMatching = (query: CountQuery) => countMatching(this.db, query, this.schema[query.kind]);
+  valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) =>
+    valueBytes(this.db, query, field, this.schema[query.kind]);
 
   count(kind?: string) {
     const sql = `SELECT count(*) AS n FROM items WHERE vdel = 0${kind ? " AND kind = ?" : ""}`;
@@ -270,11 +274,14 @@ export class SqliteIndex {
   }
 
   bucket(bucket: number) {
-    return (this.stmt("SELECT * FROM items WHERE bkt = ? ORDER BY id").all(bucket) as ItemRow[]).map(fromRow);
+    return (this.stmt("SELECT * FROM items WHERE bkt = ? ORDER BY id").all(bucket) as ItemRow[]).map((row) =>
+      fromRow(row, this.documents),
+    );
   }
 
   *scanAll() {
-    for (const row of this.db.query<ItemRow, []>("SELECT * FROM items ORDER BY id").iterate()) yield fromRow(row);
+    for (const row of this.db.query<ItemRow, []>("SELECT * FROM items ORDER BY id").iterate())
+      yield fromRow(row, this.documents);
   }
 
   private clearBuckets(buckets: number[]) {
@@ -293,9 +300,11 @@ export class SqliteIndex {
 
   checkpoint() {
     this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    this.documents.collect(true);
   }
 
   close() {
+    this.documents.close();
     for (const statement of this.statements.values()) statement.finalize();
     this.statements.clear();
     this.db.close();

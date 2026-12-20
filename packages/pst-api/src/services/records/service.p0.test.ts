@@ -263,3 +263,26 @@ test("the public two-argument position generator stays unique across owners and 
   const reopened = make().records.forOwner({ projectId: "p", ownerId: "example.a" });
   expect([one, two, middle]).not.toContain(reopened.positions.between(null, null));
 });
+
+test("a collaborative document can grow past the structured record budget and reopen through the owner API", async () => {
+  const { records, create } = setup();
+  const owner = { projectId: "p", ownerId: "example.notes" };
+  await records.registerKinds({ ...owner, kinds });
+  const notes = records.forOwner(owner);
+  const body = "paragraph\n".repeat(120_000);
+  await notes.commit({
+    operationId: "document",
+    edits: [{ id: "large", kind: "note", replace: { status: "open", rank: 1, body } }],
+  });
+  await notes.commit({
+    operationId: "append",
+    edits: [
+      { id: "large", kind: "note", text: { "/body": [{ kind: "text.insert", index: body.length, text: "end" }] } },
+    ],
+  });
+  await records.close();
+  const next = create().forOwner(owner);
+  const page = await next.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1 });
+  expect(page.rows[0].value.body === `${body}end`).toBe(true);
+  expect((await next.get("large"))?.value.body === `${body}end`).toBe(true);
+});

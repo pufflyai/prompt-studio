@@ -1,6 +1,8 @@
 import type { SQLQueryBindings } from "bun:sqlite";
-import type { Json, WindowQuery } from "../core/types";
-import { jsonField, ownerOf, sqlLiteral } from "./registry";
+import { fieldKeys, isUnder, joinPath } from "../core/paths";
+import type { Json, KindSchema, WindowQuery } from "../core/types";
+import { visibleJson } from "./document-storage";
+import { jsonField, jsonPath, ownerOf, sqlLiteral } from "./registry";
 
 const scalar = (value: Json) => {
   if (value !== null && typeof value === "object") throw new Error("Window queries require scalar values");
@@ -43,7 +45,20 @@ const seek = (query: WindowQuery, order: string, where: string, filters: SQLQuer
   return branches;
 };
 
-export const windowSql = (query: WindowQuery) => {
+// Unregistered kinds can arrive before an extension is installed. Hydrate their fields too.
+export const queryField = (field: string, definition?: KindSchema) => {
+  if (field === "id") return "id";
+  const pointer = joinPath(...fieldKeys(field));
+  if (
+    definition &&
+    !definition.text?.some((path) => path === pointer || isUnder(path, pointer)) &&
+    definition.indexes?.some((index) => index.some((key) => joinPath(...fieldKeys(key)) === pointer))
+  )
+    return jsonField(field);
+  return `json_extract(${visibleJson}, ${jsonPath(field)})`;
+};
+
+export const windowSql = (query: WindowQuery, definition?: KindSchema) => {
   ownerOf(query.kind);
   if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 1000)
     throw new Error("Window limit must be 1..1000");
@@ -52,7 +67,7 @@ export const windowSql = (query: WindowQuery) => {
   const conditions = [`kind = ${sqlLiteral(query.kind)}`, "vdel = 0"];
   const filters: SQLQueryBindings[] = [];
   for (const [field, value] of Object.entries(query.where ?? {})) {
-    const expression = jsonField(field);
+    const expression = queryField(field, definition);
     if (value === null) conditions.push(`${expression} IS NULL`);
     else {
       conditions.push(`${expression} = ?`);
@@ -60,17 +75,17 @@ export const windowSql = (query: WindowQuery) => {
     }
   }
   if (query.prefix) {
-    conditions.push(`${jsonField(query.prefix.field)} GLOB ?`);
+    conditions.push(`${queryField(query.prefix.field, definition)} GLOB ?`);
     filters.push(literalPrefix(query.prefix.value));
   }
-  const order = query.orderBy ? jsonField(query.orderBy) : "id";
+  const order = query.orderBy ? queryField(query.orderBy, definition) : "id";
   const direction = query.desc ? "DESC" : "ASC";
   const where = conditions.join(" AND ");
   // Scalar ranges preserve index seeks for expression indexes, ties and SQLite's NULL ordering.
   const ranges = seek(query, order, where, filters).map((branch) => {
     const orderSql = branch.order === "id" ? `id ${direction}` : `${branch.order} ${direction}, id ${direction}`;
     return {
-      sql: `SELECT id, val, rev FROM items WHERE ${where}${branch.condition} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
+      sql: `SELECT id, ${visibleJson} AS val, rev FROM items WHERE ${where}${branch.condition} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
       params: [...filters, ...branch.values],
     };
   });

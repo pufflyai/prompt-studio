@@ -54,6 +54,8 @@ export interface RecordState {
   deleted: boolean;
   vdeleted: boolean;
   texts?: Record<string, string>;
+  /** Completed local graphs while planning pending writes. Never serialized as canonical state. */
+  optimisticTexts?: Record<string, string>;
 }
 
 export interface KindSchema {

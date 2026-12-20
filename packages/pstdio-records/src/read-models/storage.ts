@@ -1,4 +1,5 @@
 import type { RecordState } from "../core/types";
+import { visibleJson } from "../store/document-storage";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";
 import { ModelFileBuilder } from "./file-builder";
@@ -152,7 +153,7 @@ export class ModelStorage {
     let rows = 0;
     let bytes = 0;
     for (const source of this.statements
-      .get("SELECT id,kind,val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?")
+      .get(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?`)
       .iterate(kind, cursor.after, BATCH_ROWS) as Iterable<SourceRow>) {
       const size = modelSourceBytes(model, source, this.statements);
       if (rows && bytes + size > BATCH_BYTES) break;
@@ -175,7 +176,7 @@ export class ModelStorage {
     let bytes = 0;
     for (const row of rows) {
       const source = this.statements
-        .get("SELECT id,kind,val,vdel FROM items WHERE id=?")
+        .get(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE id=?`)
         .get(row.item) as SourceRow | null;
       if (normalizeRelatedDirty(model, row.item, this.statements, modelSourceRead(this.statements))) {
         this.statements

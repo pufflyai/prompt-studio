@@ -1,5 +1,6 @@
 import { evaluateStorageExpression } from "pstdio-sync-contracts";
 import type { JsonObject } from "../core/types";
+import { visibleJson } from "../store/document-storage";
 import { ReadModelError } from "./errors";
 import { modelWhereSql } from "./predicate";
 import { ModelProjectionFailure } from "./projection-error";
@@ -14,7 +15,7 @@ import { modelHash } from "./values";
 export const modelSourceRead =
   (statements: ModelStatements): ModelSourceRead =>
   (id) =>
-    statements.get("SELECT id,kind,val,vdel FROM items WHERE id=?").get(id) as ModelSource | null;
+    statements.get(`SELECT id,kind,${visibleJson} AS val,vdel FROM items WHERE id=?`).get(id) as ModelSource | null;
 
 export const modelRelationNodes = (
   model: CompiledModel,

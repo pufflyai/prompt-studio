@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { nativeSaveIdentity } from "../native/save-identity";
+import type { DocumentStorage } from "./document-storage";
 import { nativeMetadataOwner } from "./native-metadata";
 import { removedPendingIds } from "./outcomes";
 import { decodeStage } from "./staging";
@@ -8,13 +9,13 @@ import type { CommitBatch, PendingEntry, StagedEntry } from "./types";
 const retained = `EXISTS (SELECT 1 FROM staged s WHERE s.owner = json_array('records-internal', 'native-carrier', p.id) AND s.operation = p.id AND json_extract(s.expected, '$.native.phase') = 'retained')`;
 
 /** Ordinary queue only. Retained rows are still authoritative unresolved intent, not visible/sent work. */
-export const readPending = (db: Database) =>
+export const readPending = (db: Database, documents: DocumentStorage) =>
   db
     .query<{ save: string; batch: number | null }, []>(
       `SELECT p.save, p.batch FROM pending p WHERE NOT ${retained} ORDER BY p.n`,
     )
     .all()
-    .map((row) => ({ save: JSON.parse(row.save), batch: row.batch }) as PendingEntry);
+    .map((row) => ({ save: documents.loadSave(JSON.parse(row.save)), batch: row.batch }) as PendingEntry);
 
 const retainedCarrier = (db: Database, id: string) => {
   const raw = db
@@ -27,14 +28,14 @@ const retainedCarrier = (db: Database, id: string) => {
 };
 
 /** Point access to the SAME original pending row, available only under its structural retained phase. */
-export const readNativeRetainedPending = (db: Database, id: string) => {
+export const readNativeRetainedPending = (db: Database, id: string, documents: DocumentStorage) => {
   const carrier = retainedCarrier(db, id);
   if (!carrier) return undefined;
   const raw = db
     .query<{ save: string; batch: number | null }, [string]>("SELECT save, batch FROM pending WHERE id = ?")
     .get(id);
   if (!raw) return undefined;
-  const entry: PendingEntry = { save: JSON.parse(raw.save), batch: raw.batch };
+  const entry: PendingEntry = { save: documents.loadSave(JSON.parse(raw.save)), batch: raw.batch };
   if (
     nativeSaveIdentity(entry.save).saveHash !== carrier.body.saveHash ||
     (carrier.everAssigned && carrier.seal?.counter !== entry.batch)
@@ -44,19 +45,22 @@ export const readNativeRetainedPending = (db: Database, id: string) => {
 };
 
 /** Native phase changes have already been applied in this same owning mutation. */
-export const applyPending = (db: Database, batch: CommitBatch) => {
-  const replaced = batch.pendingReplace ? removedPendingIds(readPending(db), batch.pendingReplace) : [];
+export const applyPending = (db: Database, batch: CommitBatch, documents: DocumentStorage) => {
+  const replaced = batch.pendingReplace ? removedPendingIds(readPending(db, documents), batch.pendingReplace) : [];
   if (batch.pendingReplace) {
     db.query(`DELETE FROM pending AS p WHERE NOT ${retained}`).run();
     for (const entry of batch.pendingReplace)
       db.query("INSERT INTO pending (id, save, batch) VALUES (?, ?, ?)").run(
         entry.save.id,
-        JSON.stringify(entry.save),
+        JSON.stringify(documents.storeSave(entry.save)),
         entry.batch,
       );
   }
   for (const save of batch.pendingAdd ?? [])
-    db.query("INSERT OR IGNORE INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(save.id, JSON.stringify(save));
+    db.query("INSERT OR IGNORE INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(
+      save.id,
+      JSON.stringify(documents.storeSave(save)),
+    );
   for (const id of batch.pendingRemove ?? []) {
     const carrier = retainedCarrier(db, id);
     if (carrier && carrier.retention?.bodyBacked !== true)

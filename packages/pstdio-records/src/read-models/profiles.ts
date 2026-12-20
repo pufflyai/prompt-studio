@@ -1,4 +1,5 @@
 import type { JsonObject } from "../core/types";
+import { visibleJson } from "../store/document-storage";
 import type { Store } from "../store/store";
 import { waitForModel } from "./bindings";
 import { recoverComparison } from "./comparison-repair";
@@ -324,7 +325,7 @@ export class ModelProfiles {
   currentString(model: string, item: string, field: string) {
     const runtime = this.runtime.get(model);
     if (!runtime) return undefined;
-    const row = this.statements.get("SELECT kind,val,vdel FROM items WHERE id=?").get(item) as {
+    const row = this.statements.get(`SELECT kind,${visibleJson} AS val,vdel FROM items WHERE id=?`).get(item) as {
       kind: string;
       val: string;
       vdel: number;

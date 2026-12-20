@@ -75,6 +75,7 @@ export const visible = (id: string, kind: string, canon: RecordState | undefined
     canon: canon?.val ?? {},
     stamps: canon?.stamps ?? {},
     texts: canon?.texts ?? {},
+    ...(Object.keys(texts).length && { optimisticTexts: texts }),
     rev: canon?.rev ?? 0,
     deleted: false,
     vdeleted: deleted || !exists,
