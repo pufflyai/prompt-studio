@@ -2,11 +2,14 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { extensionTransportName } from "pst-api-contracts/extension-host";
 import { createDb, createExtensionStorageDBService } from "pst-db";
 import { createSyncSpace } from "pst-sync/encryption";
 import { historyOwnerKey } from "../core-records/history/identity";
+import { seenPrincipal } from "../core-records/seen";
 import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";
+import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
 import { openPreferenceStage } from "./relay-verification";
 
@@ -86,6 +89,52 @@ test("a private history requires its authenticated relay space even if all edits
         pending: 1,
       });
       expect(store.pending()).toHaveLength(1);
+    } finally {
+      store.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test.each([[1], [2]])("private seen acknowledgments use the exact legacy stream receipt at %s", async (receipt) => {
+  const home = await mkdtemp(join(tmpdir(), "ps-history-seen-"));
+  try {
+    const input = await fixture(home, "");
+    const extensionId = seenPrincipal(project);
+    const id = "a".repeat(64);
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.query('INSERT INTO owners(project_id,extension_id,joined,"after") VALUES ($1,$2,true,2)', [
+        "p",
+        extensionId,
+      ]);
+      const storage = createExtensionStorageDBService(db.db);
+      const { records } = await storage.open({ owner: { workbenchId: "p", extensionId } });
+      await records.commit({ operationId: "ack", edits: [{ recordId: id, set: { "/device": "12" } }] });
+      await storage.flushStatistics();
+    } finally {
+      await db.close();
+    }
+    const documentId = await input.projects[0]!.personal.documentId(
+      extensionTransportName(extensionId, "record-stream-v2"),
+    );
+    const bridge = createLegacyBridge(project, join(home, "state")).document(project.accountId, documentId);
+    await bridge.freeze();
+    await bridge.complete(receipt);
+    if (receipt !== 2) {
+      await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("receipt and cursor disagree");
+      return;
+    }
+    const result = await prepareSqliteRelayCutover(input);
+    expect(result.privateHistory).toEqual({ items: 2, pending: 2 });
+    const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(historyOwnerKey(project)));
+    try {
+      expect(store.meta().legacy).toMatchObject({
+        state: "converted",
+        owners: [{ documentId, after: 2, receipt: 2, skipped: false }],
+      });
+      expect(store.get(`core:seen:${id}`)?.val.revisions).toEqual({ device: "12" });
     } finally {
       store.close();
     }

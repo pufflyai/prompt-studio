@@ -27,7 +27,7 @@ import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
 import { legacyHistoryReferences, legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { privateGroups, privateIdentity, privatePages, privateReferences } from "./sqlite-upgrade-private";
-import { privateCursors } from "./sqlite-upgrade-private-cursors";
+import { privateCursors, privateTranscriptHeads } from "./sqlite-upgrade-private-cursors";
 import { legacyProjections } from "./sqlite-upgrade-projections";
 import { seenIdentity, seenPrefix } from "./sqlite-upgrade-seen";
 import { receivedLog } from "./sqlite-upgrade-session-logs";
@@ -114,6 +114,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   privateGroups: (device: string) => privateGroups(tx, inventory.owners, device),
   receivedLog: (address: Parameters<typeof receivedLog>[1], decode: Parameters<typeof receivedLog>[2]) =>
     receivedLog(tx, address, decode),
+  privateTranscriptHeads: (ownerId: number, deviceId: string) => privateTranscriptHeads(tx, ownerId, deviceId),
   privateCursors: (ownerId: number) => privateCursors(tx, ownerId),
   privatePages: (ownerId: number) => privatePages(tx, ownerId),
   privateReferences: (ownerId: number) => privateReferences(tx, ownerId),

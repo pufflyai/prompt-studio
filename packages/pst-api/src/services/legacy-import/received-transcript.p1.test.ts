@@ -4,14 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, createExtensionStorageDBService } from "pst-db";
 import { createAssetBytesStorage } from "pst-storage";
+import { createSyncSpace } from "pst-sync/encryption";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { transcriptSchema } from "../core-records/history/transcript";
+import { personalIndexLogName } from "../personal-history/index-projection-sync";
 import { messageEntries } from "../personal-history/log-entries";
 import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
+import { sessionLogName } from "../personal-history/log-publisher";
+import { genericSessionLogName } from "../personal-history/log-stream";
 import { createPersonalHistoryStore } from "../personal-history/store";
 import { recordAssetByteOwner } from "../record-storage/asset-identity";
 import { privateFile } from "../records/space-file";
-import { stageSqliteRecords } from "./preferences";
+import { prepareSqliteRelayCutover, stageSqliteRecords } from "./preferences";
 import { openPreferenceStage } from "./relay-verification";
 
 const principal = { managerOrigin: "https://manager.example/one", accountId: "account", projectId: "p" };
@@ -165,6 +169,49 @@ test("pre-append pages retain late edits and cannot be substituted with external
     await expect(stageSqliteRecords(input)).rejects.toThrow("Incomplete legacy transcript pages");
     await symlink(external, payload);
     await expect(stageSqliteRecords(input)).rejects.toThrow("Invalid legacy transcript page");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test.each([
+  [true],
+  [false],
+])("verified private cutover includes the received transcript and index heads, legacy=%s", async (legacy) => {
+  const home = await mkdtemp(join(tmpdir(), "ps-history-heads-"));
+  try {
+    const { input } = await seed(home, 2, legacy);
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(`INSERT INTO owners(project_id,extension_id,joined,"after") VALUES('p','example.notes',true,1);
+        UPDATE owners SET history_cursor='{"version":2,"sources":{"peer":1}}' WHERE history_migrated;`);
+    } finally {
+      await db.close();
+    }
+    const keys = [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }];
+    const space = await createSyncSpace({ projectId: "p", spaceOwner: null, keys });
+    const personal = await createSyncSpace({ projectId: "p", spaceOwner: principal.accountId, keys });
+    const project = { ...principal, workbenchId: "p", relayOrigin: "https://relay.example", space, personal };
+    const options = { ...input, projects: [project] };
+    await prepareSqliteRelayCutover(options);
+    expect((await prepareSqliteRelayCutover(options)).privateHistory.items).toBe(1);
+    const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(userId));
+    try {
+      const session = legacy ? sessionLogName("s") : genericSessionLogName("s", "peer");
+      expect(store.meta().legacy).toMatchObject({
+        state: "converted",
+        spaceOwner: principal.accountId,
+        owners: [
+          { documentId: await personal.documentId(personalIndexLogName("peer")), after: 1, skipped: false },
+          { documentId: await personal.documentId(session), after: 2, skipped: false },
+        ],
+      });
+      expect(
+        transcriptSchema.parse(store.get(`core:${historyItemId("session", "peer", "s")}`)?.val.transcript).byteLength,
+      ).toBe(Buffer.byteLength(JSON.stringify([latest, second])));
+    } finally {
+      store.close();
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }

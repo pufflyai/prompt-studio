@@ -5,8 +5,8 @@ import type { LegacyRecordOwner } from "./sqlite-upgrade-records";
 
 const incomplete = () => new Error("Incomplete legacy relay conversion: private history");
 
-// Projected index entries are covered by privatePages. Other append streams
-// require independent verification before their source tables can be retired.
+// Only the projected index and verified session transcript are covered.
+// Extension logs without a converter must keep blocking cutover.
 export const checkPrivateCoverage = async (tx: Transaction, owners: LegacyRecordOwner[]) => {
   const known = new Set(
     owners.filter((owner) => privateIdentity(owner)?.version === "pstdio.personal-history.logs-v2").map((o) => o.id),
@@ -15,13 +15,18 @@ export const checkPrivateCoverage = async (tx: Transaction, owners: LegacyRecord
     SELECT owner_id FROM history_rows UNION SELECT owner_id FROM history_sources UNION SELECT owner_id FROM log_streams`);
   if (sources.rows.some((row) => !known.has(row.owner_id))) throw incomplete();
   const invalid = await tx.query(
-    `SELECT 1 FROM log_streams WHERE log_name<>'index' OR scope<>'project' OR stream='' LIMIT 1`,
+    `SELECT 1 FROM log_streams l WHERE stream='' OR NOT (
+     (log_name='index' AND scope='project') OR
+     (log_name='session' AND scope<>'' AND head>0 AND complete_through=head AND EXISTS (
+       SELECT 1 FROM history_rows h WHERE (h.owner_id,h.kind,h.device_id,h.record_id)=(l.owner_id,'heads',l.stream,l.scope)
+         AND h.value->>'format'='append-log-v1' AND h.value->>'sequence'=l.head::text
+     ))) LIMIT 1`,
   );
   if (invalid.rows.length) throw incomplete();
   // An append and the materialized history update are separate transactions.
   // Never authorize an import that would omit an unprojected pending append.
   const missing = await tx.query(`SELECT 1 FROM log_entries e JOIN log_streams l ON e.stream_id=l.id
-    WHERE e.writer_id<>l.stream OR (e.relay_sequence IS NULL AND (NOT e.local OR NOT EXISTS (
+    WHERE e.writer_id<>l.stream OR (e.relay_sequence IS NULL AND (l.log_name<>'index' OR NOT e.local OR NOT EXISTS (
       SELECT 1 FROM history_rows r WHERE r.owner_id=l.owner_id AND r.pending_id=e.entry_id
       AND coalesce(r.seed_id,r.device_id)=l.stream))) LIMIT 1`);
   if (missing.rows.length) throw incomplete();
@@ -59,4 +64,35 @@ export const privateCursors = async (tx: Transaction, ownerId: number) => {
     if (Number(head) > after || Number(last) > after) throw incomplete();
   }
   return [...positions.keys()].sort().map((writer) => [writer, positions.get(writer)!] as const);
+};
+
+// Called only after privatePages has verified every referenced session, head,
+// ordered payload and file. A local transcript may include unpublished bytes.
+export const privateTranscriptHeads = async (tx: Transaction, ownerId: number, deviceId: string) => {
+  const { rows } = await tx.query<{
+    session: string;
+    writer: string;
+    seq: string;
+    format: string | null;
+    pending: boolean;
+  }>(
+    `
+    SELECT h.record_id AS session,h.device_id AS writer,h.value->>'sequence' AS seq,h.value->>'format' AS format,
+      h.pending_id IS NOT NULL OR s.pending_id IS NOT NULL AS pending
+    FROM history_rows h JOIN history_rows s ON (s.owner_id,s.kind,s.device_id,s.record_id)=(h.owner_id,'sessions',h.device_id,h.record_id)
+    WHERE h.owner_id=$1 AND h.kind='heads' ORDER BY h.device_id,h.record_id`,
+    [ownerId],
+  );
+  for (const row of rows) {
+    const sequence = Number(row.seq);
+    if (
+      !row.session ||
+      !row.writer ||
+      !Number.isSafeInteger(sequence) ||
+      sequence < 0 ||
+      (sequence && (row.pending || row.writer === deviceId))
+    )
+      throw incomplete();
+  }
+  return rows.filter((row) => Number(row.seq) > 0);
 };
