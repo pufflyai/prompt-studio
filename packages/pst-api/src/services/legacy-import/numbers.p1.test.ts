@@ -10,7 +10,7 @@ import { numberId } from "../core-records/resource-numbers/model";
 import { numbersFixture } from "../core-records/resource-numbers/numbers.fixture";
 import { resourceNumberPolicy } from "../core-records/resource-numbers/ordered-policy";
 import { createAppRecordsServices } from "../records/service";
-import { stageSqliteRecords } from "./preferences";
+import { prepareSqliteRelayCutover, stageSqliteRecords } from "./preferences";
 
 test("the released allocator, scoped ticket keys, aliases and prefix floor survive import and restart", async () => {
   const home = await mkdtemp(join(tmpdir(), "upgrade-numbers-"));
@@ -225,7 +225,7 @@ test("returning with the first unsent allocation joins a matching prefix and ren
         },
       ],
     };
-    expect((await stageSqliteRecords(input)).records.pending).toBe(1);
+    expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
     await peer.services.core.resourceNumbers.allocate({
       ...owner,
       operationId: "peer-one",
@@ -250,7 +250,6 @@ test("returning with the first unsent allocation joins a matching prefix and ren
     });
     const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
     try {
-      store.commit({ meta: { legacy: { ...store.meta().legacy, state: "converted" } } });
       const replica = new Replica({
         store,
         device: "device",

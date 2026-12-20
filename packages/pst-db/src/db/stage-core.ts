@@ -13,6 +13,7 @@ export const stageSqliteCore = (
     source: LegacyPreferenceSource,
     records: LegacyRecordSource,
   ) => Promise<void>,
+  afterVerification?: (target: ReturnType<typeof openSqliteDatabase>) => void,
 ) =>
   copyLegacyCore(
     input,
@@ -32,6 +33,7 @@ export const stageSqliteCore = (
       const target = openSqliteDatabase({ home, experimental: true });
       return {
         ...target,
+        afterVerification: () => afterVerification?.(target),
         stageSpaces:
           stageSpaces &&
           ((source: LegacyPreferenceSource, records: LegacyRecordSource) => stageSpaces(target, source, records)),

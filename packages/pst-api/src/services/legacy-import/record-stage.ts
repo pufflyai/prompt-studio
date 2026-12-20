@@ -113,6 +113,9 @@ export const recordPlan = async (
     input.deviceId,
     owners,
     relay ?? null,
+    input.projects
+      .filter((project) => project.workbenchId === projectId)
+      .map((project) => [project.managerOrigin, project.accountId]),
     metadata,
   ]);
   const targets = owners.some((o) => o.extensionId === "pstdio" && (o.live || o.tombstones))

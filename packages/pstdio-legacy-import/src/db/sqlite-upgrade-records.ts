@@ -17,6 +17,7 @@ import {
 } from "../services/extension-storage/retained-records";
 import type { documents } from "./schemas/documents";
 import { legacyBoards, legacyViewPages } from "./sqlite-upgrade-boards";
+import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
@@ -73,6 +74,7 @@ export const legacyRecordSource = (tx: Transaction, inventory: Inventory, files:
   // stageLegacyHistory has already verified the device-local schedule claims,
   // archive and latest cursors in this transaction. Never publish them to peers.
   owners: inventory.owners.filter((o) => o.extensionId !== "pstdio.automation-runs"),
+  checkRelayCoverage: () => checkRelayCoverage(tx, inventory),
   numberDigest: inventory.tables.find((t) => t.name === "resource_numbers"),
   numberProjects: () => legacyNumberProjects(tx),
   prefixes: (projectId: string) => legacyPrefixes(tx, projectId),

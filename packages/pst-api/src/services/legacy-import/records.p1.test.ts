@@ -9,7 +9,7 @@ import { createSyncSpace } from "pstdio-sync/encryption";
 import { openOrderedText, prepareOrderedOperation, prepareOrderedText } from "pstdio-sync/records";
 import * as Y from "yjs";
 import { createLegacyBridge } from "../relay/legacy-bridge";
-import { stageSqlitePreferences, stageSqliteRecords } from "./preferences";
+import { prepareSqliteRelayCutover, stageSqlitePreferences, stageSqliteRecords } from "./preferences";
 
 const project = {
   relayOrigin: "https://relay.example",
@@ -257,6 +257,59 @@ test("a pending edit cannot silently change text history even if the visible tex
     await expect(
       stageSqliteRecords({ home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [] }),
     ).rejects.toThrow("source identity");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("relay verification never authorizes only the understood part of the clone", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-incomplete-"));
+  try {
+    await fixture(home, true);
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
+    const source = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await source.pglite.exec(
+        "INSERT INTO skills(id,project_id,name,created_at,updated_at) VALUES ('skill','p','existing',now(),now())",
+      );
+    } finally {
+      await source.close();
+    }
+    await stageSqliteRecords(input);
+    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("skills");
+    const store = openStore({ path: join(home, "upgrade/staged/records/p/project.db"), schema: {} });
+    try {
+      expect(store.meta().legacy?.state).toBeUndefined();
+      expect(store.pending()).toHaveLength(1);
+    } finally {
+      store.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("a verified staged project resumes only under the same manager account and is never reset", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-sealed-"));
+  try {
+    await fixture(home, true);
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const input = { home, startedAt: 129, release: "0.53.0", deviceId: "device", projects: [{ ...project, space }] };
+    await prepareSqliteRelayCutover(input);
+    await expect(stageSqliteRecords(input)).rejects.toThrow("converted space");
+    await expect(
+      prepareSqliteRelayCutover({ ...input, projects: [{ ...project, space, accountId: "other" }] }),
+    ).rejects.toThrow("converted space");
+    expect((await prepareSqliteRelayCutover(input)).records.pending).toBe(1);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

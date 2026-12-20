@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -8,18 +8,16 @@ import {
   stageSqliteCore,
 } from "pstdio-db";
 import { createSqlitePreferenceOwnerResolver, type HistorySourceOwner } from "pstdio-db/sqlite";
-import { emptyRecord, flatten, openStore, recordBytes, type Store, storageLimits } from "pstdio-records";
+import { emptyRecord, flatten, recordBytes, type Store, storageLimits } from "pstdio-records";
 import { jsonSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { historyOwnerKey } from "../core-records/history/identity";
-import { coreKinds } from "../core-records/kinds";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";
 import { assertOwner, recordId, requestHash } from "../records/identity";
-import { recordKindDeclarations } from "../records/kind-declarations";
-import { privateFile, segment } from "../records/space-file";
-
+import { privateFile } from "../records/space-file";
 import type { Boards } from "./boards";
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
+import { openPreferenceStage, relayVerification, verifyStagingState } from "./relay-verification";
 
 type Input = Parameters<typeof stageSqliteCore>[0] & { privateOwner?: HistorySourceOwner };
 type Group = Awaited<ReturnType<LegacyPreferenceSource["groups"]>>[number];
@@ -52,26 +50,7 @@ const preferenceRecord = async (group: Group, row: LegacyPreference, resolve: Re
   return record;
 };
 
-const openPreferenceStage = (home: string, projectId: string, file: string) => {
-  const root = join(home, "records");
-  const project = join(root, segment(projectId));
-  for (const folder of [root, project]) {
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
-    if (!lstatSync(folder).isDirectory()) throw new Error("Invalid preference staging path");
-  }
-  for (const name of readdirSync(project)) {
-    const entry = lstatSync(join(project, name));
-    if (entry.isDirectory() && name === "project.db.documents") continue;
-    if (!entry.isFile() || entry.nlink !== 1) throw new Error("Unexpected entry in preference staging directory");
-  }
-  return openStore({
-    path: join(project, file),
-    schema: recordKindDeclarations("core", coreKinds),
-    groupCommit: false,
-  });
-};
-
-const verifyPrefix = (store: Store, identity: string, signature: string, plan?: RecordPlan) => {
+const verifyPrefix = (store: Store, identity: string, signature: string, plan?: RecordPlan, verifyRelay = false) => {
   const { legacy, joined, saveN, appliedSeq } = store.meta();
   const copied = legacy?.copied ?? 0;
   const rows = legacy?.rows ?? 0;
@@ -82,7 +61,7 @@ const verifyPrefix = (store: Store, identity: string, signature: string, plan?: 
   if (transfers.length !== (legacy?.transfers ?? 0)) throw new Error("Invalid staged transfer checkpoint");
   if (!plan && (views || rows || pending || metadata || transfers.length || legacy?.owners))
     throw new Error("Cannot replace staged records with a preference-only import");
-  if (legacy?.state) throw new Error("Cannot restage a converted space");
+  verifyStagingState(legacy, signature, verifyRelay);
   if (
     typeof copied !== "number" ||
     !Number.isSafeInteger(copied) ||
@@ -129,13 +108,14 @@ const stageGroup = async (
   progress?: Progress,
   plan?: RecordPlan,
   onRecord?: RecordProgress,
+  verifyRelay = false,
 ) => {
   const identity = requestHash([group.projectId, group.sync, file]);
   const store = openPreferenceStage(target.home, group.projectId, file);
   try {
     const resolve = createSqlitePreferenceOwnerResolver(target.db);
     const signature = plan ? requestHash([source.signature, plan.signature]) : source.signature;
-    const prefix = verifyPrefix(store, identity, signature, plan);
+    const prefix = verifyPrefix(store, identity, signature, plan, verifyRelay);
     let offset = 0;
     for await (const page of source.pages(group)) {
       const puts = await Promise.all(page.map((row) => preferenceRecord(group, row, resolve)));
@@ -165,7 +145,7 @@ const stageGroup = async (
       });
     const records = plan ? await stageRecords(store, plan, onRecord) : undefined;
     store.checkpoint();
-    return { offset, records };
+    return { offset, records, legacy: store.meta().legacy };
   } finally {
     store.close();
   }
@@ -228,43 +208,62 @@ const includeProjects = async (groups: Group[], legacy: LegacyRecordSource, boar
   }
 };
 
-const stageSpaces = async (input: Input, progress?: Progress, recordInput?: RecordInput, onRecord?: RecordProgress) => {
+const stageSpaces = async (
+  input: Input,
+  progress?: Progress,
+  recordInput?: RecordInput,
+  onRecord?: RecordProgress,
+  verifyRelay = false,
+) => {
   const preferences = { team: 0, personal: 0 };
   const records = { live: 0, tombstones: 0, pending: 0 };
   let preferenceWrites = 0;
-  const result = await stageSqliteCore(input, undefined, async (target, source, legacy) => {
-    const groups = await source.groups();
-    const boards = recordInput ? await legacy.boards() : [];
-    if (recordInput) await includeProjects(groups, legacy, boards);
-    const manifest = rememberGroups(target, groups, input.privateOwner);
-    for (const group of manifest.spaces.values()) {
-      const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
-      const plan =
-        recordInput && group.sync === "team"
-          ? await recordPlan(target, legacy, recordInput, group.projectId, boards)
-          : undefined;
-      const staged = await stageGroup(
-        target,
-        source,
-        group,
-        file,
-        (page) => {
-          preferenceWrites++;
-          progress?.(page);
-        },
-        plan,
-        onRecord,
-      );
-      preferences[group.sync] += staged.offset;
-      if (staged.records) {
-        records.live += staged.records.live;
-        records.tombstones += staged.records.tombstones;
-        records.pending += staged.records.pending;
+  const verification = verifyRelay ? relayVerification() : undefined;
+  const result = await stageSqliteCore(
+    input,
+    undefined,
+    async (target, source, legacy) => {
+      if (verification) await legacy.checkRelayCoverage();
+      const groups = await source.groups();
+      const boards = recordInput ? await legacy.boards() : [];
+      if (recordInput) await includeProjects(groups, legacy, boards);
+      const manifest = rememberGroups(target, groups, input.privateOwner);
+      for (const group of manifest.spaces.values()) {
+        const file = group.sync === "team" ? "project.db" : manifest.privateFile!;
+        const plan =
+          recordInput && group.sync === "team"
+            ? await recordPlan(target, legacy, recordInput, group.projectId, boards)
+            : undefined;
+        const staged = await stageGroup(
+          target,
+          source,
+          group,
+          file,
+          (page) => {
+            preferenceWrites++;
+            progress?.(page);
+          },
+          plan,
+          onRecord,
+          verifyRelay,
+        );
+        verification?.accept(group, plan, staged.legacy);
+        preferences[group.sync] += staged.offset;
+        if (staged.records) {
+          records.live += staged.records.live;
+          records.tombstones += staged.records.tombstones;
+          records.pending += staged.records.pending;
+        }
       }
-    }
-  });
+    },
+    verification?.finish,
+  );
   return { ...result, preferences, preferencePagesWritten: preferenceWrites, records };
 };
 export const stageSqlitePreferences = (input: Input, progress?: Progress) => stageSpaces(input, progress);
 export const stageSqliteRecords = (input: Input & RecordInput, progress?: RecordProgress) =>
   stageSpaces(input, undefined, input, progress);
+
+/** Offline qualification only. No engine marker or connection to a relay is created. */
+export const prepareSqliteRelayCutover = (input: Input & RecordInput, progress?: RecordProgress) =>
+  stageSpaces(input, undefined, input, progress, true);

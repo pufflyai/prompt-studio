@@ -195,11 +195,14 @@ const preserveQueueSequence = async (tx: Transaction, db: Database) => {
 
 export const copyLegacyCore = (
   input: Parameters<typeof withPlannedClone>[0],
-  open: () => Target & { stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void> },
+  open: () => Target & {
+    afterVerification?: () => void;
+    stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void>;
+  },
   progress?: (p: Progress) => void,
 ) =>
   withPlannedClone(input, async (plan, engine, backup, files) => {
-    const { sqlite, close, stageSpaces } = open();
+    const { sqlite, close, stageSpaces, afterVerification } = open();
     try {
       const cursors = checkpoints(sqlite, plan);
       const verified = await engine.transaction(async (tx) => {
@@ -224,6 +227,7 @@ export const copyLegacyCore = (
         sqlite.query("PRAGMA quick_check").values()[0]?.[0] !== "ok"
       )
         throw new Error("SQLite core integrity check failed");
+      afterVerification?.();
       // Make the main database self-contained before a later step can move it.
       const writes = Number(sqlite.query("SELECT total_changes()").values()[0]![0]);
       const [busy] = sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0]!;
