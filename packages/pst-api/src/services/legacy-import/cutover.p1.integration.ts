@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_DATA_TABLE_SETTINGS, savedViewSettingsId, savedViewsKind, views } from "@pstdio/sdk/extensions";
+import { EMPTY_VIEW_FILTER } from "pst-api-contracts";
 import { extensionTransportName } from "pst-api-contracts/extension-host";
 import {
   createDb,
@@ -14,8 +16,10 @@ import { createTransportFixture, startRelay } from "pst-relay/testing";
 import { createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
+import { openStore } from "pstdio-records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
+import { preferenceId } from "../core-records/preferences-layout";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
@@ -35,6 +39,16 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     );
     await db.pglite.exec(`INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
        VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now())`);
+    await db.pglite.query(
+      `INSERT INTO board_views (id,project_id,extension_id,board_id,title,settings,filter,sort_order,is_default,created_at,updated_at)
+       VALUES ($1,$2,$3,'tasks',$4,$5,$6,0,true,now(),now())`,
+      [`view-${name}`, workbenchId, extensionId, name, DEFAULT_DATA_TABLE_SETTINGS, EMPTY_VIEW_FILTER],
+    );
+    await db.pglite.query(
+      `INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
+       VALUES ('project',$1,$2,$3,'team',$4,$1,now()),('project',$1,$2,'shared','team',$4,$1,now())`,
+      [workbenchId, extensionId, `key-${name}`, JSON.stringify(name)],
+    );
     const files = createFilesStorageService(join(home, "storage"));
     const data = Buffer.from(skillBody(name));
     const file = files.writeFile(workbenchId, name, data);
@@ -106,7 +120,11 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         home,
         deviceId,
         declarations: [
-          { projectId: workbenchId, extensionId, kinds: { note: { refs: "links", upgrade: { prefix: "" } } } },
+          {
+            projectId: workbenchId,
+            extensionId,
+            kinds: { view: savedViewsKind, note: { refs: "links", upgrade: { prefix: "" } } },
+          },
         ],
         projects: [{ ...project, space }],
         release: "0.53.0",
@@ -165,7 +183,17 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         return new Response(stream).text();
       };
       expect(await readSkill(name)).toBe(skillBody(name));
-      return { notes, connect, readSkill };
+      const boardId = `${extensionId}.view.tasks`;
+      const readViews = () =>
+        views(notes, { kind: "view", resolve: () => ({ id: boardId, initialViews: [] }) }).list({
+          kind: "view",
+          id: boardId,
+        });
+      const preference = (key: string) =>
+        app.state.manager.core.preferences.get({ scope: "project", scopeId: workbenchId, extensionId, key });
+      expect((await readViews()).defaultViewId).toBe(`view-${name}`);
+      expect((await preference("shared"))?.value).toBe(name);
+      return { notes, connect, readSkill, readViews, preference };
     };
     const a = await prepare("first");
     const b = await prepare("second");
@@ -186,9 +214,14 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await first.synchronize();
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
-    for (const { notes, readSkill } of [a, b, c]) {
+    for (const { notes, readSkill, readViews, preference } of [a, b, c]) {
+      const board = await readViews();
+      expect(board.defaultViewId).toBe("view-first");
+      expect(board.views.map((v) => v.title).sort()).toEqual(["first", "lagging", "second"]);
+      expect((await preference("shared"))?.value).toBe("first");
       expect((await notes.get("original"))?.value).toMatchObject({ title: "from old storage", extra: "offline field" });
       for (const id of ["first", "second", "lagging"]) {
+        expect((await preference(`key-${id}`))?.value).toBe(id);
         expect(await readSkill(id)).toBe(skillBody(id));
         expect((await notes.get(id))?.value.title).toBe(id);
         expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
@@ -210,6 +243,24 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     });
     expect(await a.notes.outcome("pending-second")).toBeUndefined();
     await Promise.all([first.disconnect(), second.disconnect(), third.disconnect()]);
+    await Promise.all(closers.splice(0).map((close) => close()));
+    // A settings conflict retains the original device's values across a cold reopen.
+    const shared = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "shared" })}`;
+    const settings = `${extensionId}:${savedViewSettingsId(`${extensionId}.view.tasks`, "view")}`;
+    for (const name of ["first", "second", "lagging"]) {
+      const store = openStore({
+        path: join(root, name, "upgrade/staged/records", workbenchId, "project.db"),
+        schema: {},
+      });
+      try {
+        expect(store.get(shared)?.val.value).toBe("first");
+        expect(store.get(settings)?.val.defaultViewId).toBe("view-first");
+        expect(store.recoveredItem(shared)?.val.value).toBe(name === "first" ? undefined : name);
+        expect(store.recoveredItem(settings)?.val.defaultViewId).toBe(name === "first" ? undefined : `view-${name}`);
+      } finally {
+        store.close();
+      }
+    }
   } finally {
     await Promise.all(closers.map((close) => close()));
     await server.stop(true);
