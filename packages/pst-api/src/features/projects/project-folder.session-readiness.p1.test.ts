@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createSharedArtifactMount } from "../../services/shared-files/artifact-mount";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { workspaceSessionReadiness } from "../workspaces/workspace-session-readiness";
@@ -38,7 +38,7 @@ const enableNotesExtension = async (projectId: string) => {
       publisher: "example",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await writeFile(
