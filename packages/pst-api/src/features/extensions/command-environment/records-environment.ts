@@ -8,7 +8,7 @@ import type {
 import { createResourceActivityApi } from "../../activity/resource-activity-api";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createPublicationStorageAccess } from "../publication/storage-access";
-import { createExtensionBlobsApi } from "./blobs";
+import { createRecordFilesApi } from "./blobs";
 import type { createCommonCommandApis } from "./common-apis";
 import { createRecordsResourcesApi } from "./records-resources";
 import { createRecordsStorageApi } from "./records-storage";
@@ -49,12 +49,10 @@ export const createRecordsCommandEnvironment = (options: {
       access,
       scope,
       signal: scope?.signal,
-      files: createExtensionBlobsApi(deps, {
+      files: createRecordFilesApi(deps, {
         projectId: input.projectId,
         extensionId: input.extensionId,
         extensionInstanceId: enabledSource.instance.id,
-        scopeType: "project",
-        scopeId: input.projectId,
         signal: scope?.signal,
       }),
     });

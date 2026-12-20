@@ -173,3 +173,26 @@ test("watch emits complete bounded windows, stops on abort and releases its init
   }
   await expect(f.records.get("a")).rejects.toThrow("closed");
 });
+
+test("resource file groups survive replacement without including other owners' files", async () => {
+  const f = createMemoryRecords({ kinds });
+  try {
+    const api = f.storage.files;
+    const put = await api.put({ name: "same-name.md", data: new Uint8Array([4]) });
+
+    const ticket = { type: "resource", id: "t1" };
+    const attachment = await api.put({ name: "same-name.md", data: new Uint8Array([1, 2]) }, ticket);
+    expect(await api.list(ticket)).toEqual([attachment]);
+    expect(await api.list({ type: "resource", id: "t2" })).toEqual([]);
+    expect(await api.list({ type: "import", id: "t1" })).toEqual([]);
+    expect(await api.list()).toEqual([put]);
+    await api.update(attachment.id, { name: "next.md", data: new Uint8Array([3]) });
+    expect((await api.list(ticket)).map((file) => file.id)).toEqual([attachment.id]);
+    expect(await api.getBytes(attachment.id)).toEqual(new Uint8Array([3]));
+    await expect(api.list({ type: "resource", id: "" })).rejects.toThrow("scope");
+    await api.delete(attachment.id);
+    expect(await api.list(ticket)).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
