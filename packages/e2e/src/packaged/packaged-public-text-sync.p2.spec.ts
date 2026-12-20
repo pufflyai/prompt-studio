@@ -2,7 +2,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSyncSpace, openUpdate } from "pstdio-sync/encryption";
+import { createSyncSpace, openUpdate } from "pst-sync/encryption";
 import { folderProjectInput } from "../helpers/folder-project";
 import { appendAgentText } from "../helpers/verify-agent-text";
 import { verifyNativePublicTextEditor, verifyPublicTextEditor } from "../helpers/verify-public-text-editor";

@@ -45,6 +45,8 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(page).toHaveURL(/extensions\/pstdio.pstdio-skill-browser\/skill\?/);
   const menu = page.getByRole("region", { name: "Main right menu", exact: true });
   const menuContent = menu.frameLocator("iframe");
+  const openDetails = page.getByRole("button", { name: "Open Main right menu", exact: true });
+  await openDetails.click();
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   // Critical: Back must leave Skills rather than trigger automatic selection again.
   const initialSkillUrl = page.url();
@@ -55,6 +57,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Prompt Studio Skills", { exact: true })).toBeVisible();
   await page.getByRole("option", { name: skill.title, exact: true }).click();
+  if (skill.name !== first.name) await openDetails.click();
   await expect(menuContent.getByText(skill.name, { exact: true })).toBeVisible();
   await menuContent.getByText("references", { exact: true }).click();
   await menuContent.getByText("pages.md", { exact: true }).click();
@@ -83,7 +86,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await divider.press("Home");
   await expect(menu).toBeHidden();
   await expect(document).toContainText("Pages and panels");
-  await page.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+  await openDetails.click();
   await expect(menu).toBeVisible();
   await expect(document).toContainText("Pages and panels");
   await menuContent.getByRole("button", { name: "Info", exact: true }).click();

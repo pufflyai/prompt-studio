@@ -54,78 +54,49 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await last.press("Enter");
   await expect(preview.locator('[data-chat-message-id="a-239"]')).toBeInViewport();
   await expect(last).toHaveAttribute("aria-current", "location");
-  await preview.getByRole("button", { name: "Resize conversation" }).click();
-  await expect(rail).toBeHidden();
-  const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
-  const reply = preview.locator('[data-chat-message-id="a-239"]').getByText("Build 240 passed.", { exact: true });
-  const offset = () =>
-    outlineButton.evaluate(
-      (element) =>
-        element.getBoundingClientRect().left - element.closest("[data-has-outline]")!.getBoundingClientRect().left,
-    );
-  await expect.poll(offset).toBeLessThan(0);
-  const outlineEdge = await outlineButton.evaluate((element) => element.getBoundingClientRect().right);
-  await expect
-    .poll(() =>
-      reply.evaluate((element) => {
-        const text = element.ownerDocument.createRange();
-        text.selectNodeContents(element);
-        return text.getBoundingClientRect().left;
-      }),
-    )
-    .toBeGreaterThanOrEqual(outlineEdge);
-  await outlineButton.hover();
-  await expect(rail).toBeVisible();
-  await expect.poll(offset).toBeGreaterThanOrEqual(0);
-  await outlineButton.click();
-  await expect(rail).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(rail).toBeHidden();
-  await preview.getByRole("button", { name: "Resize conversation" }).hover();
-  await outlineButton.hover();
-  const lastTitle = last.getByText("Check build 240", { exact: true });
-  await expect(lastTitle).toBeInViewport();
-  const titleBounds = (await lastTitle.boundingBox())!;
-  await page.mouse.move(titleBounds.x + 2, titleBounds.y + titleBounds.height / 2, { steps: 12 });
-  await expect(rail).toBeVisible();
-  await preview.getByRole("button", { name: "Resize conversation" }).hover();
-  await expect(rail).toBeHidden();
-
-  await outlineButton.hover();
-  await last.click();
-  await last.press("ArrowUp");
-  await preview.getByRole("button", { name: "Resize conversation" }).hover();
-  await expect(penultimate).toBeFocused();
-  await expect(preview.getByRole("tooltip", { name: /Check build 239/ })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(rail).toBeHidden();
-  await expect(outlineButton).toBeFocused();
-  // Tab can arrive in the same frame as activation, before the rail has been measured.
-  await outlineButton.evaluate(async (button) => {
-    (button as HTMLButtonElement).click();
-    await Promise.resolve();
-    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
-  });
-  await expect(last).toBeFocused();
+  // Simulate resizing the pane without moving focus to its resize control.
+  const resize = preview.getByRole("button", { name: "Resize conversation" });
+  await resize.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(last).toBeInViewport();
-  await last.press("Escape");
-  await expect(outlineButton).toBeFocused();
-  await outlineButton.press("Enter");
-  await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
-  await expect(rail).toBeVisible();
-  await outlineButton.press("Tab");
+  await expect(penultimate).toBeInViewport();
   await expect(last).toBeFocused();
-  await last.press("Home");
+  await resize.focus();
+  const reply = preview.locator('[data-chat-message-id="a-239"]').getByText("Build 240 passed.", { exact: true });
+  // Users can select text beside the rail. Previewing a turn must keep the reply in place.
+  const textStart = () =>
+    reply.evaluate((element) => {
+      const text = element.ownerDocument.createRange();
+      text.selectNodeContents(element);
+      return text.getBoundingClientRect().left;
+    });
+  const replyStart = await textStart();
+  const strip = await rail.evaluate((element, start) => {
+    const { top, height, right } = element.getBoundingClientRect();
+    const target = element.ownerDocument.elementFromPoint(start + 1, top + height / 2);
+    return { right, blocksText: element.contains(target) };
+  }, replyStart);
+  expect(strip.blocksText).toBe(false);
+  expect(strip.right).toBeLessThan(replyStart);
+  // The scrollbar can intercept a turn hover while the narrow rail expands.
+  await rail.hover();
+  await rail.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  await penultimate.hover();
+  await expect(preview.getByRole("tooltip", { name: "Check build 239 Build 239 passed." })).toBeVisible();
+  expect(await rail.evaluate((element) => element.getBoundingClientRect().right)).toBeGreaterThan(replyStart);
+  expect(await textStart()).toBe(replyStart);
+  await penultimate.click();
+  await expect(preview.locator('[data-chat-message-id="q-238"]')).toBeInViewport();
+  await penultimate.press("Home");
   await expect(first).toBeFocused();
+  await expect(preview.getByRole("tooltip", { name: "Check build 1 Build 1 passed." })).toBeVisible();
+  await first.press("Escape");
+  await expect(preview.getByRole("tooltip")).toBeHidden();
   await first.press("Enter");
   await expect(preview.locator('[data-chat-message-id="q-0"]')).toBeInViewport();
-  await first.press("Escape");
-  await expect(outlineButton).toBeFocused();
-  await expect(rail).toBeHidden();
+  await expect(first).toHaveAttribute("aria-current", "location");
 
-  await outlineButton.press("Enter");
-  await outlineButton.press("Tab");
-  await expect(first).toBeFocused();
   await rail.hover();
   const thumb = rail.locator('[data-part="thumb"]');
   await thumb.hover();
@@ -143,7 +114,7 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
 
   await preview.getByRole("button", { name: "Resize conversation" }).click();
   await expect(rail).toBeVisible();
-  await expect(outlineButton).toBeHidden();
+  await expect(first).toBeInViewport();
 });
 
 test("select each original turn and report its message IDs when repeated prompts share a row", async ({ page }) => {
@@ -173,10 +144,34 @@ test("select each original turn and report its message IDs when repeated prompts
   }
 });
 
+test("scale turn spacing with the root font while keeping virtual rows aligned", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+    "Conversation outline",
+  );
+  const rail = preview.getByRole("navigation", { name: "Conversation outline" });
+  const last = rail.getByRole("button", { name: "Check build 240", exact: true });
+  await expect(last).toBeInViewport();
+  await rail.evaluate((element) => {
+    element.ownerDocument.documentElement.style.fontSize = "20px";
+  });
+  await expect(last).toHaveCSS("height", "5px");
+  await preview.getByRole("button", { name: "Resize conversation" }).click();
+  await expect(last).toHaveCSS("height", "10px");
+  await expect(last).toBeInViewport();
+  await last.press("ArrowUp");
+  const previous = rail.getByRole("button", { name: "Check build 239", exact: true });
+  await expect(previous).toBeFocused();
+  expect(await previous.evaluate((entry) => entry.getBoundingClientRect().bottom)).toBeCloseTo(
+    await last.evaluate((entry) => entry.getBoundingClientRect().top),
+  );
+});
+
 test.describe("touch navigation", () => {
   test.use({ hasTouch: true });
 
-  test("opens and selects a turn in the narrow outline", async ({ page }) => {
+  test("jumps directly to a turn in the narrow outline", async ({ page }) => {
     const preview = await openCanvasPreview(
       page,
       "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
@@ -184,16 +179,10 @@ test.describe("touch navigation", () => {
     );
     await preview.getByRole("button", { name: "Resize conversation" }).tap();
     await preview.getByRole("button", { name: "Show repeated prompts" }).tap();
-    const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
     const rail = preview.getByRole("navigation", { name: "Conversation outline" });
-    await expect(rail).toBeHidden();
-    await outlineButton.tap();
-    await expect(rail).toBeVisible();
     const retry = rail.getByRole("button", { name: "Check for available work.", exact: true }).last();
-    await expect(retry.getByText("Check for available work.", { exact: true })).toBeVisible();
+    await expect(retry).toHaveCSS("height", "24px");
     await retry.tap();
     await expect(retry).toHaveAttribute("aria-current", "location");
-    await outlineButton.tap();
-    await expect(rail).toBeHidden();
   });
 });

@@ -92,6 +92,8 @@ export const useBoardDragScroll = () => {
       const elapsed = (time - previousTime) / 1000;
       if (pointer && pointer.y >= bounds.top && pointer.y <= bounds.bottom) {
         viewport.scrollLeft += edgeSpeed(pointer.x, bounds.left, bounds.width) * elapsed;
+        if (viewport.scrollHeight > viewport.clientHeight)
+          viewport.scrollTop += edgeSpeed(pointer.y, bounds.top, bounds.height) * elapsed;
       }
       if (columnViewport && pointer) {
         const column = columnViewport.getBoundingClientRect();

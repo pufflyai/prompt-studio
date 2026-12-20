@@ -2,7 +2,7 @@ name: Service containers
 
 on:
   pull_request:
-    paths: ["services/**", "infra/**", "packages/pstdio-sync/**", "packages/pstdio-sync-contracts/**", "packages/e2e/src/packaged/registry-*.fixture.ts", "packages/e2e/src/packaged/packaged-independent-extensions*", "bun.lock", "package.json", ".dockerignore", ".github/workflows/service-containers.yml", ".github/workflows/release-packages.yml"]
+    paths: ["services/**", "infra/**", "packages/pst-sync/**", "packages/pst-sync-contracts/**", "packages/e2e/src/packaged/registry-*.fixture.ts", "packages/e2e/src/packaged/packaged-independent-extensions*", "bun.lock", "package.json", ".dockerignore", ".github/workflows/service-containers.yml", ".github/workflows/release-packages.yml"]
   workflow_call:
     inputs:
       ref:
@@ -37,6 +37,8 @@ jobs:
         with:
           node-version: "26.7.0"
       - run: bun install --frozen-lockfile
+      - name: Isolate public Docker pulls (ADR 0180)
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/public-test-docker" >> "$GITHUB_ENV"
       - run: bun run --cwd services/psx test:integration
       - run: docker build -f infra/psx/Dockerfile -t pstdio-psx-smoke .
       - name: Build the packaged host for the delivery smoke
@@ -80,6 +82,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref || github.sha }}
+      - name: Isolate public Docker pulls (ADR 0180)
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/public-test-docker" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/metadata-action@v5
         id: metadata
@@ -220,3 +224,5 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun infra/relay/smoke-portable.ts
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker

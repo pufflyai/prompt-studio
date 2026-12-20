@@ -13,9 +13,8 @@ pst pstdio.cloud-control preview open --workspace-id <workspaceId>
 pst pstdio.cloud-control runs cancel --run-id <previewRunId>
 ```
 
-Check the files and Git history of the candidate and comparison base for
-secrets before uploading. Omit `--ref` to include uncommitted changes and
-non-ignored new files. Select another checkout with `--path`.
+Omit `--ref` to include uncommitted changes and non-ignored new files. Select
+another checkout with `--path`.
 
 ## Manage project templates
 
@@ -53,8 +52,9 @@ Use `runs show` with the original ID to resume collection. Use `runs cancel`
 to stop your own running command. Maximum command duration is 90 minutes.
 
 Open a preview after the application starts listening. If it is still starting,
-retry the open command. A private browser link lasts at most 60 seconds. Reopen
-the same running workspace for another link. Keep links out of logs and PRs.
+retry the open command. The private browser link works once. It and the
+signed-in browser access last until the workspace stops or reaches its
+deadline. Reopen the same running workspace for another link. Keep links out of logs and PRs.
 
 ## Operator connection setup
 

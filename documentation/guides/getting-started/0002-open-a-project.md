@@ -43,7 +43,19 @@ Other `pst` commands find the project from the folder you run them in. See [CLI 
 
 Opening the same folder again reopens its project. A subfolder is a separate project, even inside a Git repository. Deleting a project keeps your chosen folder and your own files, but removes the project's matching `.pstdio/config.json` link and saved host data. Provider-created workspaces follow their provider's cleanup rules.
 
-Onboarding opens as soon as the dashboard links the new folder and loads the setup extension. You can make your choices while the project finishes setting up. Choosing **Coding** installs Workspaces, Terminal, Planner, and Themes when available. You can install Pages and Skill Browser separately from **Extensions**. Choose **Skip setup** to enter the project without installing unsubmitted choices. To stop offering it for future projects, enable **Extensions → Onboarding → Settings → Don’t show onboarding**. You can also disable the extension for a project. Agent harnesses and optional tools stay off in new projects until selected, even when another project already uses them.
+Onboarding opens as soon as the dashboard links the new folder and loads the setup extension. You can make your choices while the project finishes setting up. Choosing **Coding** installs Workspaces, Terminal, Planner, and Themes when available. You can install Pages and Skill Browser separately from **Extensions**. Choose **Skip setup** to enter the project without installing unsubmitted choices. To stop offering it for future projects, enable **Extensions → Onboarding → Configure → Don’t show onboarding**. You can also disable the extension for a project. Agent harnesses and optional tools stay off in new projects until selected, even when another project already uses them.
+
+### Resume setup
+
+Close setup to work on the project now. To return, choose **Open project setup** in the command palette (**Alt+Shift+K**) or in **Extensions → Onboarding → Configure**.
+
+If you reload or reopen an unfinished project, setup opens again. After **Continue**, it returns to work areas with this project’s harness choices saved. Choose **Skip setup** or **Finish** to stop automatic setup for this project. You can still open it yourself.
+
+If no agent is detected, you can continue without one. To run an agent, select its harness, install its command-line tool and sign in. See [Run agents](0004-run-agents.md).
+
+If the command is missing, check that **Onboarding** is enabled in **Extensions** and **Don’t show onboarding** is off.
+
+If the status bar says **Project setup couldn’t load**, select the message. Choose **Retry** to reload project tools or **Open Extensions** to check Onboarding for errors. After repairing the extension, choose **Open project setup**. If the setup dialog itself shows an error, choose **Retry** or close it and keep working.
 
 To learn how projects, workspaces, and Git worktrees fit together, read [Projects and workspaces](../concepts/0001-projects-and-workspaces.md).
 

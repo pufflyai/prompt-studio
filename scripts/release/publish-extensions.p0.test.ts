@@ -2,10 +2,18 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { packageSha256, packExtensionSource } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { packageSha256, packExtensionSource, starterExtensionIds } from "pst-extensions/distribution";
+
+import { extensionReleaseTargets } from "./extension-release-targets";
 
 const repo = resolve(import.meta.dir, "../..");
+
+test("GitHub is eligible for PSX publication and remains an optional install", async () => {
+  const id = "pstdio.github";
+  expect(await extensionReleaseTargets(repo, [id])).toMatchObject([{ id, dir: "extensions/github" }]);
+  expect(starterExtensionIds).not.toContain(id);
+});
 
 test("native preparation rejects a runner with the wrong Bun architecture", () => {
   const otherArch = process.arch === "arm64" ? "x64" : "arm64";

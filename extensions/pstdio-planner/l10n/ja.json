@@ -1,4 +1,12 @@
 {
+  "commands.parentLaneOptions.title": "親チケットレーンの選択肢を一覧表示",
+  "settings.parentLane.title": "親チケットレーンのタグの選択肢",
+  "settings.parentLane.description": "空欄にすると子チケットのあるチケットを表示します。タグの選択肢を指定すると、一致するチケットがボードからレーンに移ります。",
+  "commands.queryTicketLaneRows.title": "チケットレーンの行を取得",
+  "commands.readTicketLaneDetails.title": "チケットレーンの詳細を取得",
+  "params.ticketLane.tagId": "タグ",
+  "params.ticketLane.optionId": "タグの選択肢",
+  "params.ticketLane.id": "親チケット ID",
   "navigation.files": "ファイル",
   "navigation.workspaces": "ワークスペース",
   "navigation.sessions": "セッション",

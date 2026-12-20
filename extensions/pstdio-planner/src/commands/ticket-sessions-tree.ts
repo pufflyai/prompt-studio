@@ -1,11 +1,21 @@
-import { l10n, type ResourceAnchor, sessionBrowser, type TreeNode, type TreeViewSection } from "@pstdio/sdk/extensions";
+import {
+  type ExtensionSession,
+  l10n,
+  type ResourceAnchor,
+  sessionBrowser,
+  sessionStatusPresentation,
+  type TreeNode,
+  type TreeViewSection,
+} from "@pstdio/sdk/extensions";
 import { resourceLinkTarget } from "../data/resource-link-target";
 
 // Session query fields used by the sidenav.
 export interface TicketSession {
   id: string;
   title: string;
-  status: string;
+  status: ExtensionSession["status"];
+  lastRequestStarted?: string | null;
+  lastRequestEnded?: string | null;
   last_request_started?: string | null;
   last_request_ended?: string | null;
   updated_at?: string | null;
@@ -18,23 +28,6 @@ export interface TicketSession {
 const isAnchoredToTicket = (session: TicketSession, ticketId: string) =>
   (session.anchors_json ?? []).some((anchor) => anchor.type === "ticket" && anchor.id === ticketId);
 
-const sessionStatusIcon = (status: string) => {
-  if (status === "completed") return "CircleCheck";
-  if (status === "failed") return "CircleAlert";
-  if (status === "cancelled" || status === "disconnected") return "CirclePause";
-  if (status === "queued") return "ClockAlert";
-  if (status === "awaiting_input") return "CircleDot";
-  return "CircleDashed";
-};
-
-const sessionStatusColor = (status: string) => {
-  if (status === "completed") return "fg.success";
-  if (status === "failed") return "fg.error";
-  if (status === "cancelled" || status === "disconnected") return "fg.warning";
-  if (status === "queued") return "fg.info";
-  return "fg.muted";
-};
-
 const sessionActivityAt = (session: TicketSession) =>
   [
     session.last_request_ended ?? "",
@@ -46,13 +39,18 @@ const sessionActivityAt = (session: TicketSession) =>
     .at(-1)!;
 
 const sessionNode = (session: TicketSession): TreeNode => {
+  const presentation = sessionStatusPresentation({
+    status: session.status,
+    lastRequestStarted: session.lastRequestStarted ?? session.last_request_started ?? null,
+    lastRequestEnded: session.lastRequestEnded ?? session.last_request_ended ?? null,
+  });
   const resource = { type: "session", extensionId: "pstdio", id: session.id, label: session.title };
   return {
     id: `session-${session.id}`,
     label: session.title,
-    resource,
-    icon: sessionStatusIcon(session.status),
-    iconColor: sessionStatusColor(session.status),
+    resource: { ...resource, ...presentation },
+    icon: presentation.icon,
+    iconColor: presentation.iconColor,
     target: resourceLinkTarget({
       kind: "panel",
       panel: sessionBrowser.panels.conversation,
@@ -65,7 +63,7 @@ const sessionNode = (session: TicketSession): TreeNode => {
 const emptySessionsNode = (): TreeNode => ({
   id: "sessions-empty",
   label: "No sessions",
-  icon: "MessageCircle",
+  icon: "message-circle",
   disabled: true,
   rowVariant: "empty-state",
 });

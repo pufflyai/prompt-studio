@@ -4,11 +4,20 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { type DeliveryTransport, type PostResult, resolveDelivery, type SlackStreamAction } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
-import { maxSlackReplyLength } from "./reply-segments";
+import { maxSlackReplyLength, planReplySegments } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes, deliveryJournal, save, stageDeliveryPayload } from "./store";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  readConnection,
+  save,
+  stageDeliveryPayload,
+  writeConnection,
+} from "./store";
 import { replyId } from "./task-reply";
 import { maxRequestPromptLength, slackRequest } from "./thread-reply";
 
@@ -713,6 +722,103 @@ test("a plan that has not reached Slack when the run completes is withdrawn", as
   expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
 });
 
+// Fails the next save that marks a delivery delivered, after Slack accepted its post.
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>) => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let armed = true;
+  storage.records.commitIfCurrent = async (input) => {
+    const delivered = input.edits.some(
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+    );
+    if (armed && delivered) {
+      armed = false;
+      throw new Error("storage unavailable");
+    }
+    return commit(input);
+  };
+};
+
+test("a plan whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  failNextDeliveredSave(storage);
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
+  expect(plan).toMatchObject({ status: "uncertain", error: "delivery_uncertain", workerId: running.runId });
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a plan whose delivered status failed to save becomes uncertain even after approval is revoked", async () => {
+  const { ctx, storage, state, posts, transport, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  failNextDeliveredSave(storage);
+  const post = transport.post;
+  transport.post = async (input) => {
+    const result = await post(input);
+    state.refusal = "target_unavailable";
+    return result;
+  };
+  await drain(3);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "failed", diagnostic: "target_unavailable" });
+  const id = planStepIds(event, requestId).plan;
+  expect(await deliveryJournal(storage).read(id)).toMatchObject({ status: "sending" });
+
+  // The gateway's next pass recovers it, although the request no longer reaches the plan.
+  const { record } = await readConnection(storage);
+  await writeConnection(storage, record, running);
+  const controller = new AbortController();
+  Object.assign(ctx, {
+    account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    events: {
+      emit: async () => {
+        if ((await deliveryJournal(storage).read(id))?.status === "uncertain") controller.abort();
+        return { errors: [], delivered: 0 };
+      },
+    },
+  });
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  await outboundWorker(ctx, running, transport, controller.signal);
+  clearTimeout(timeout);
+  expect(await deliveryJournal(storage).read(id)).toMatchObject({ status: "uncertain", error: "delivery_uncertain" });
+  expect(posts).toEqual([opening]);
+});
+
+test("a reply whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  failNextDeliveredSave(storage);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "uncertain", diagnostic: "delivery_uncertain" });
+  expect(await deliveryJournal(storage).read(replyId(event))).toMatchObject({ status: "uncertain" });
+});
+
+test("a multipart segment whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  failNextDeliveredSave(storage);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "uncertain", diagnostic: "delivery_uncertain" });
+  const segment = planReplySegments(event.conversationId, requestId, "The build is green again.")[0]!;
+  expect(await deliveryJournal(storage).read(segment.id)).toMatchObject({ status: "uncertain" });
+});
+
 test("an uncertain plan never holds back the answer", async () => {
   const { state, posts, transport, drain, finish, inbound } = await setup();
   await drain(2);
@@ -1309,14 +1415,123 @@ test("a multipart answer without a plan keeps its first text across retries", as
 });
 
 test("the plan keeps the eyes reaction, and the answer clears it", async () => {
-  const { state, posts, drain, finish, cleared } = await setup();
+  const { ctx, state, posts, drain, finish, cleared } = await setup();
+  let stopped = false;
+  Object.assign(ctx, {
+    stopWorking: () => {
+      stopped = true;
+    },
+  });
   await drain(2);
   state.messages = planned;
   await drain(2);
   expect(posts).toEqual([opening]);
   expect(cleared).toEqual([]);
+  expect(stopped).toBeTrue();
   finish("completed");
   await drain(4);
   expect(posts).toEqual([opening, "The build is green again."]);
   expect(cleared.length).toBeGreaterThan(0);
+});
+
+test.each([
+  "plan",
+  "multipart",
+])("an uncertain write after the first %s post can clear another owner's status", async (mode) => {
+  const { ctx, state, posts, transport, drain, finish } = await setup({ replyMode: "multipart" });
+  const posted: boolean[] = [];
+  Object.assign(ctx, {
+    stopWorking: (_event: unknown, maybePosted: boolean) => {
+      if (maybePosted) posted.push(true);
+    },
+  });
+  await drain(2);
+  if (mode === "plan") {
+    state.messages = planned;
+    await drain(2);
+    finish("completed");
+  } else {
+    state.messages = toolFirst("").slice(0, 2);
+    await drain(2);
+    finish("completed", toolFirst(`${"x".repeat(2900)}\n\n${"y".repeat(2900)}`));
+  }
+  const post = transport.post;
+  transport.post = async (input) => (posts.length ? { kind: "uncertain" } : post(input));
+  await drain(4);
+  expect(posts).toHaveLength(1);
+  expect(posted).toHaveLength(2);
+});
+
+test("abandoning an uncertain plan while running does not restore working status", async () => {
+  const { ctx, state, drain, storage, inbound, transport } = await setup();
+  await drain(2);
+  state.messages = planned;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planStepIds((await inbound())!, requestId).plan))!;
+  await resolveDelivery(journal, plan.id, plan.revision, { kind: "abandon" });
+  let restored = false;
+  Object.assign(ctx, {
+    workingIds: new Set(),
+    restoreOwner: () => {
+      restored = true;
+    },
+  });
+  await drain();
+  expect(restored).toBeFalse();
+  expect((await inbound())?.status).toBe("submitted");
+});
+
+test("a broadcast reply continues Supervisor once and respects mentions only", async () => {
+  const { storage, state, drain, finish, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  const event: SlackMessage = {
+    ...root,
+    kind: "message",
+    eventId: "Ev456",
+    messageTs: "1710000004.000001",
+    text: "What changed?",
+  };
+  await writeBinding(storage, { ...binding, mentionsOnly: true });
+  expect(await acceptInbound(storage, event)).toBe("ignored");
+  await writeBinding(storage, binding);
+  expect(await acceptInbound(storage, event)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...event, eventId: "Ev457" })).toBe("persisted");
+  await drain(3);
+  expect(state.receipt?.requestId).toBe("native-session:2");
+  expect(state.prompts[1]).toEndWith("What changed?");
+  state.messages = [
+    ...answered,
+    prompt("native-session:2"),
+    { id: "updated", role: "assistant", parts: [{ type: "text", text: "Updated the test." }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["updated"] };
+  await drain(5);
+  expect(state.prompts).toHaveLength(2);
+  expect(posts.filter((text) => text === "Updated the test.")).toHaveLength(1);
+});
+
+test.each(["app_mention", "message"] as const)("a direct thread mention cannot finish quietly (%s)", async (kind) => {
+  const { storage, state, drain, finish, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  const event = { ...root, kind, eventId: "Ev456", messageTs: "1710000004.000001", text: "<@U999> what changed?" };
+  await acceptInbound(storage, event);
+  await drain(3);
+  state.messages = [
+    ...answered,
+    prompt("native-session:2"),
+    { id: "quiet", role: "assistant", parts: [{ type: "text", text: "NO_SLACK_REPLY" }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["quiet"] };
+  await drain(4);
+  expect(posts).not.toContain("NO_SLACK_REPLY");
+  expect((await readInbound(storage, inboundId(event))).value).toMatchObject({
+    status: "failed",
+    diagnostic: "missing_reply",
+  });
 });

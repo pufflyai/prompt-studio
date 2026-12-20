@@ -1,5 +1,5 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
-import type { ExtensionViewRenderContext, workbenchCommands } from "@pstdio/sdk/extensions";
+import type { ExtensionViewRenderContext } from "@pstdio/sdk/extensions";
 import {
   AlertMessage,
   PopoverHeader,
@@ -9,11 +9,7 @@ import {
   Switch,
 } from "@pstdio/ui";
 import { Flag } from "lucide-react";
-
-export type Flags = Pick<
-  NonNullable<typeof workbenchCommands.readFeatureFlags.result>,
-  "teams_enabled" | "managed_extensions_enabled"
->;
+import { type Flags, flagDefinitions } from "./definitions";
 
 interface FlagControl {
   pending?: boolean;
@@ -49,18 +45,6 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
       }
     />
   );
-  const rows = [
-    {
-      key: "teams_enabled",
-      name: t("flags.teams", "Teams"),
-      description: t("flags.teamsHint", "Show team accounts in Projects and team settings in the Cloud extension."),
-    },
-    {
-      key: "managed_extensions_enabled",
-      name: t("flags.managedExtensions", "Managed Extensions"),
-      description: t("flags.managedExtensionsHint", "Show extension policies in Teams when Teams is enabled."),
-    },
-  ] as const;
   return (
     <Stack gap="0" maxH="100dvh" minH="0" overflow="hidden">
       <PopoverHeader flexShrink="0" icon={<Flag size="1em" />} title={t("flags.title", "Feature flags")} />
@@ -70,7 +54,8 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
             {t("flags.scope", "Changes apply to all projects on this installation.")}
           </Text>
           {flags &&
-            rows.map(({ key, name, description }) => {
+            flagDefinitions.map(({ key, name: label, description }) => {
+              const name = t(...label);
               const { pending, onChange, failure } = controls[key];
               const checked = pending ?? flags[key];
               return (
@@ -79,7 +64,7 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
                     <Stack gap="2xs" visibility={failure ? "hidden" : "visible"}>
                       <Text textStyle="label/S/medium">{name}</Text>
                       <Text textStyle="paragraph/S/regular" color="fg.muted">
-                        {description}
+                        {t(...description)}
                       </Text>
                     </Stack>
                     {failure && alert(`${name} — ${failure.message}`, failure.retry, failure.dismiss)}

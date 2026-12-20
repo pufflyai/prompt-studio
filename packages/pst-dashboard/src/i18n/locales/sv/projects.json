@@ -1,0 +1,299 @@
+{
+  "opening": {
+    "title": "Öppnar {{name}}",
+    "preparing": "Förbereder projektfiler…",
+    "downloading": "Väntar på projektinnehåll…",
+    "failed": "Det gick inte att öppna projektet",
+    "retry": "Försök igen",
+    "back": "Projekt",
+    "downloadFailed": "Det gick inte att hämta allt projektinnehåll. Försök igen för att fortsätta.",
+    "offline": "Anslut till internet för att hämta projektet för första gången."
+  },
+  "loading": "Läser in projekt…",
+  "chatInput": {
+    "agent": {
+      "selectLabel": "Välj agentmiljö",
+      "unknown": "Ingen agentmiljö tillgänglig",
+      "loading": "Läser in agentmiljöer…"
+    },
+    "model": {
+      "selectLabel": "Välj modell",
+      "searchPlaceholder": "Sök efter modeller…",
+      "none": "Ingen modell",
+      "noneAvailable": "Inga modeller tillgängliga",
+      "loading": "Läser in modeller…"
+    }
+  },
+  "projectSettings": {
+    "extensionsPanel": {
+      "empty": "Inga tillägg är installerade för det här projektet.",
+      "loadError": "Det gick inte att läsa in tilläggen.",
+      "title": "Tillägg",
+      "searchPlaceholder": "Sök efter tillägg…",
+      "marketplace": {
+        "group": "Tillgängliga · {{count}}",
+        "allInstalled": "Alla tillgängliga tillägg är installerade.",
+        "install": "Installera",
+        "installSucceeded": "{{name}} har installerats",
+        "installFailed": "Det gick inte att installera tillägget"
+      },
+      "noSearchResults": "Inga tillägg matchar ”{{query}}”.",
+      "noDescription": "Ingen beskrivning.",
+      "status": {
+        "error": "Det gick inte att läsa in"
+      },
+      "health": {
+        "triggerAriaLabel": "Visa problem med {{name}}",
+        "failedToLoad": "Det gick inte att läsa in",
+        "incompatibleVersions": "Inkompatibla versioner",
+        "issues_one": "{{count}} problem",
+        "issues_other": "{{count}} problem",
+        "lastLoaded": "Senast inläst {{time}}",
+        "unknownError": "Det gick inte att läsa in tillägget.",
+        "copyError": "Kopiera felmeddelande",
+        "errorCopied": "Felmeddelandet kopierades"
+      },
+      "upgrade": {
+        "action": "Uppgradera",
+        "current": "Tillägget är redan uppdaterat",
+        "failed": "Det gick inte att uppgradera tillägget",
+        "chooseVersion": "Välj version",
+        "reviewNeeded": "Uppdateringen är pausad",
+        "waiting": "Väntar på uppgradering"
+      },
+      "upgradeAll": {
+        "action": "Uppgradera alla",
+        "succeeded_one": "{{count}} tillägg uppgraderades",
+        "succeeded_other": "{{count}} tillägg uppgraderades",
+        "failed_one": "Det gick inte att uppgradera {{count}} tillägg",
+        "failed_other": "Det gick inte att uppgradera {{count}} tillägg"
+      },
+      "reload": {
+        "action": "Läs in på nytt",
+        "hint": "Källmappen har ändrats. Läs in tillägget på nytt för att använda den nya versionen.",
+        "succeeded": "Lokala ändringar lästes in",
+        "failed": "Det gick inte att läsa in lokala ändringar",
+        "extension": "Läs in tillägget på nytt",
+        "requiredTitle": "{{name}} behöver läsas in på nytt",
+        "errorTitle": "Det gick inte att läsa in {{name}} på nytt",
+        "errorDetail": "Det gick inte att läsa in tillägget.",
+        "managedHint": "Be teamets ägare att läsa in tillägget på nytt.",
+        "unavailableHint": "Öppna Tillägg för att kontrollera om du kan läsa in tillägget på nytt.",
+        "reloadedTitle": "{{name}} lästes in på nytt",
+        "retryHint": "Försök utföra åtgärden igen."
+      },
+      "dropZone": {
+        "title": "Släpp en tilläggsmapp här för att installera den",
+        "uploading": "Lägger till {{name}}…",
+        "failed": "Det gick inte att lägga till tilläggsmappen",
+        "notFolder": "Släpp en hel mapp i stället för en fil.",
+        "choose": "Välj mapp",
+        "chooseTitle": "Välj en tilläggsmapp",
+        "install": "Installera",
+        "choiceTitle": "Lägg till {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Länkar {{name}}…",
+        "failed": "Det gick inte att länka den delade mappen",
+        "badge": "Delad mapp",
+        "select": "Länka mapp",
+        "tooltip": "Följer den här mappen, till exempel en i OneDrive, och erbjuder dess ändringar som uppdateringar."
+      },
+      "automations": {
+        "title": "Automatiseringar",
+        "cron": "cron {{cron}}",
+        "everyMinute": "Varje minut",
+        "everyHour": "Varje timme",
+        "dailyAt": "Dagligen kl. {{time}}",
+        "empty": "Inga schemalagda automatiseringar",
+        "emptyHint": "Här visas scheman från aktiverade tillägg.",
+        "loadFailed": "Det gick inte att läsa in automatiseringar"
+      },
+      "connections": {
+        "title": "Anslutningar",
+        "description": "Anslut tillägget till externa tjänster. Inloggningsuppgifterna sparas i Prompt Studio-värden.",
+        "endpoint": "Tjänstens webbadress",
+        "credential": "Autentiseringsuppgift",
+        "credentialUnchanged": "Lämna tomt för att behålla nuvarande autentiseringsuppgift",
+        "credentialRequired": "Ange en autentiseringsuppgift",
+        "connected": "Autentiserad",
+        "notConnected": "Inte ansluten",
+        "lastCheckOk": "Senaste kontrollen lyckades ({{status}})",
+        "lastCheckFailed": "Senaste kontrollen misslyckades ({{status}})",
+        "connect": "Anslut",
+        "reconnect": "Anslut igen",
+        "check": "Kontrollera",
+        "saved": "Anslutningen sparades",
+        "actionFailed": "Det gick inte att utföra åtgärden för anslutningen",
+        "oauthAuthorizationFailed": "Inloggningen slutfördes inte. Försök ansluta igen.",
+        "globalScope": "Delas mellan alla lokala projekt på den här enheten.",
+        "apiToken": "API-token",
+        "oauthAuthorizing": "Slutför inloggningen hos leverantören i webbläsaren.",
+        "openProviderSignIn": "Öppna inloggningen i webbläsaren",
+        "oauthReconnectRequired": "Du behöver ansluta igen",
+        "oauthDisconnect": "Koppla från",
+        "oauthCancel": "Avbryt inloggningen",
+        "oauthStatusFailed": "Det gick inte att läsa in anslutningens status.",
+        "disconnectProject": "Koppla från projektet",
+        "revokeSignIn": "Återkalla inloggning",
+        "revokeSharedSignIn": "Återkalla delad inloggning"
+      },
+      "detail": {
+        "back": "Tillägg",
+        "sourcePath": "Källmapp",
+        "configure": "Konfigurera",
+        "tabs": {
+          "management": "Hantering",
+          "contributions": "Bidrag"
+        },
+        "noContributions": "Tillägget innehåller inga bidrag.",
+        "noSettings": "Tillägget har inga inställningar.",
+        "dangerZone": "Riskfyllda åtgärder",
+        "deleteHint": "Radera tilläggets filer och ta bort det från projektet.",
+        "copyCommand": "Kopiera kommando",
+        "contributionKinds": {
+          "harnesses": "Agentmiljöer",
+          "commands": "Kommandon",
+          "modes": "Lägen",
+          "views": "Vyer",
+          "placements": "Placeringar",
+          "menuContributions": "Menyalternativ",
+          "settingsPanels": "Inställningspaneler",
+          "skills": "Färdigheter",
+          "templates": "Mallar",
+          "themes": "Teman",
+          "navigationItems": "Navigeringsobjekt",
+          "commandPaletteResources": "Resurser i kommandopaletten",
+          "workspaceTypes": "Typer av arbetsytor"
+        },
+        "deleteHintShared": "Radera tilläggets filer. Tillägget tas bort från alla projekt som använder det.",
+        "exportTitle": "Export",
+        "exportHint": "Hämta tillägget som en ZIP-fil för att dela det.",
+        "exportAction": "Exportera tillägget",
+        "exportFailed": "Det gick inte att exportera tillägget"
+      },
+      "toggleAriaLabel": "Slå på eller av {{name}}",
+      "toggleErrorTitle": "Det gick inte att ändra tilläggets status",
+      "toggleError": "Det gick inte att ändra tilläggets status. Försök igen.",
+      "delete": "Radera tillägg",
+      "deleteErrorTitle": "Det gick inte att radera tillägget",
+      "deleteError": "Det gick inte att radera tillägget. Försök igen.",
+      "deleteConfirm": {
+        "headline": "Radera tillägget?",
+        "notification": "Filerna för ”{{name}}” raderas och tillägget tas bort från projektet. Sparade data behålls och blir tillgängliga om du installerar om tillägget.",
+        "deleteDataLabel": "Radera även tilläggets data (kan inte ångras)",
+        "button": "Radera",
+        "notificationShared": "Filerna för ”{{name}}” raderas och tillägget tas bort från alla projekt som använder det. Sparade data behålls och blir tillgängliga om du installerar om tillägget."
+      },
+      "enabledInProject": "Aktiverat i det här projektet",
+      "replace": {
+        "title": "Ersätta {{name}}?",
+        "message": "De installerade filerna ersätts. Andra projekt som använder tillägget får också de nya filerna.",
+        "action": "Ersätt"
+      },
+      "management": {
+        "required": "Teamets ägare kräver tillägget.",
+        "source": "Ett teamprojekt kräver den här källan. Projektets ägare hanterar uppdatering och borttagning.",
+        "unavailable": "Anslut till Cloud för att verifiera inställningarna för tillägg."
+      },
+      "installedGroup": "Installerade",
+      "scope": {
+        "label": "Omfattning",
+        "repo": "Det här projektet",
+        "global": "Alla projekt"
+      },
+      "credentials": {
+        "title": "Inloggningsuppgifter",
+        "remove": "Ta bort",
+        "undo": "Ångra",
+        "removeLabel": "Ta bort {{label}}",
+        "undoLabel": "Ångra borttagning av {{label}}",
+        "serverValue": "Använd servervärdet",
+        "pendingRemoval": "Tas bort när du sparar",
+        "actionFailed": "Det gick inte att spara inloggningsuppgifterna",
+        "loadError": "Det gick inte att läsa in inloggningsuppgifterna"
+      },
+      "feedback": {
+        "queued": "Väntar",
+        "upgrading": "Uppgraderar {{name}}",
+        "updating": "Uppdaterar {{name}}",
+        "installing": "Installerar {{name}}",
+        "batch": "{{count}} av {{total}} uppgraderingar klara",
+        "retry": "Försök igen",
+        "dismiss": "Stäng",
+        "upgradingButton": "Uppgraderar",
+        "batchReviewRequired": "Behöver granskas ({{count}})",
+        "batchFailed": "{{count}} av {{total}} uppgraderingar misslyckades",
+        "installingButton": "Installerar"
+      },
+      "enabledGroup": "Aktiverade",
+      "author": {
+        "label": "Utgivare",
+        "me": "Jag",
+        "promptStudio": "Prompt Studio"
+      },
+      "columns": {
+        "extension": "Tillägg",
+        "enabled": "Aktiverat"
+      },
+      "noMatches": "Inga tillägg matchar sökningen.",
+      "clearSearch": "Rensa sökningen"
+    }
+  },
+  "list": {
+    "settings": "Inställningar",
+    "createProject": "Skapa projekt",
+    "searchPlaceholder": "Sök efter projekt…",
+    "noProjectsYet": "Inga projekt ännu",
+    "noProjectsDescription": "Skapa ditt första projekt för att komma igång.",
+    "noSearchResults": "Inga projekt matchar sökningen.",
+    "noFolder": "Ingen mapp på den här enheten",
+    "cloudNotOnDevice": "Moln · ännu inte på den här enheten",
+    "cloudWaiting": "Moln · väntar på hämtning",
+    "cloudReady": "Moln · tillgängligt offline · ingen mapp ännu",
+    "cloud": "Moln",
+    "cloudNeedsAttention": "Moln · åtgärd krävs",
+    "localPath": "{{path}} · lokalt",
+    "cloudOnly": "Endast i molnet",
+    "cloudDeleting": "Raderar molnprojekt",
+    "cloudRemovalPending": "Borttagning på enheten kräver åtgärd"
+  },
+  "folder": {
+    "title": "Filerna för {{name}} finns inte på den här enheten",
+    "description": "Arbetsytor och filvyer behöver projektmappen. Välj hur du vill hämta den.",
+    "clone": "Klona från {{remote}}",
+    "clonePath": "Mapp att klona till",
+    "browse": "Bläddra",
+    "existing": "Använd en mapp som redan innehåller projektet",
+    "existingHint": "Välj mappen om du redan har hämtat kodförrådet. Prompt Studio kontrollerar att det är rätt kodförråd.",
+    "existingHintNoRemote": "Välj mappen som innehåller projektets filer.",
+    "notNow": "Inte nu",
+    "cloneAndContinue": "Klona och fortsätt",
+    "chooseFolder": "Välj mapp"
+  },
+  "harnessAccount": {
+    "login": "Logga in",
+    "logout": "Logga ut",
+    "loginTitle": "Logga in på {{name}}",
+    "logoutTitle": "Logga ut från {{name}}",
+    "instructions": "Slutför inloggningen här. Det kan hända att tjänsten öppnar en webbläsare.",
+    "completed": "Kontoåtgärden slutfördes",
+    "failed": "Kontoåtgärden misslyckades",
+    "cancel": "Avbryt",
+    "close": "Stäng",
+    "managed": "Inloggningsuppgifterna hanteras av körmiljön",
+    "unavailable": "Det går inte att ställa in ett konto för den här agentmiljön.",
+    "requiredDescription": "Logga in för att skicka meddelanden. Du kan också skriva /login i chatten.",
+    "noHarnessTitle": "Ingen agentmiljö tillgänglig",
+    "noHarnessDescription": "Aktivera en agentmiljö under Tillägg för att börja chatta.",
+    "extensions": "Bläddra bland tillägg",
+    "noArguments": "{{command}} tar inga argument.",
+    "deviceInstructions": "Ange koden på inloggningssidan.",
+    "starting": "Startar kontoåtgärden…",
+    "openPage": "Öppna inloggningssidan",
+    "waiting": "Väntar på att inloggningen slutförs i webbläsaren.",
+    "projectRequired": "Öppna ett projekt innan du loggar in.",
+    "continue": "Fortsätt"
+  },
+  "confirmDeletePrivateData": "Radera alla privata data för det här projektet från enheten?"
+}

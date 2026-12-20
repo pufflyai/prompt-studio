@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { loadExtensionSources, normalizeExtensionSources } from "pstdio-extensions";
+import { loadExtensionSources, normalizeExtensionSources } from "pst-extensions";
 
 const translationDiagnosticCodes = new Set([
   "malformed_translation_bundle",

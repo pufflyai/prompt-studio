@@ -58,6 +58,9 @@ on:
         type: string
         default: ""
         description: Exact candidate version commit
+      stable_tag:
+        type: string
+        description: Published API baseline fixed when the release was planned
       original_source_sha:
         type: string
         default: ""
@@ -207,8 +210,10 @@ jobs:
         env:
           REVIEW_WEBKIT: ${{ matrix.webkit }}
         run: *install_host_browsers
+      # Public test images use a temporary Docker configuration (ADR 0180).
       - name: Run assigned review checks in the disposable checkout
         env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker
           CI_PROFILE: production
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           REVIEW_GROUP: ${{ matrix.name }}
@@ -311,6 +316,7 @@ jobs:
       # Direct argv preserves the native shell and keeps file inputs out of shell syntax.
       - name: Run the selected native file with its owning runner
         env:
+          DOCKER_CONFIG: ${{ runner.os == 'Linux' && format('{0}/public-test-docker', runner.temp) || env.DOCKER_CONFIG }}
           PLAN_DISPLAY: ${{ runner.os == 'Linux' && steps.native_plan.outputs.desktop == 'true' && 'true' || 'false' }}
         run: >-
           bun -e 'const args = ["bun", "scripts/test.ts", "--plan", "test-results/ci/native-file-plan.json"]; if (process.env.DIAGNOSTIC_PREBUILT_DESKTOP === "true") args.push("--prebuilt"); const child = Bun.spawnSync(args, { stdio: ["inherit", "inherit", "inherit"] }); process.exit(child.exitCode);'
@@ -356,6 +362,7 @@ jobs:
       client_matrix: ${{ steps.scope.outputs.clientMatrix }}
       toolchain_matrix: ${{ steps.scope.outputs.toolchainMatrix }}
       windows: ${{ steps.scope.outputs.windows }}
+      native_source_groups: ${{ steps.scope.outputs.nativeSourceGroups }}
       diagnostic_platform: ${{ steps.scope.outputs.diagnosticPlatform }}
       quarantine_bun_os: ${{ steps.scope.outputs.quarantineBunOs }}
       quarantine_native_ui: ${{ steps.scope.outputs.quarantineNativeUi }}
@@ -723,6 +730,8 @@ jobs:
           read -r -a filters <<< "$LERNA_FILTER"
           bun run build -- "${filters[@]}" --include-dependencies
       - name: Test selected isolated integration contracts
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
@@ -898,7 +907,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [process-security, filesystem-storage-1, filesystem-storage-2, filesystem-storage-3]
+        # Older patch bases have three filesystem assignments and no matrix output.
+        group: ${{ fromJSON(needs.scope.outputs.native_source_groups || '["process-security","filesystem-storage-1","filesystem-storage-2","filesystem-storage-3"]') }}
     env:
       CI_PROFILE: production
       CI_PRIORITY: P2
@@ -920,7 +930,7 @@ jobs:
           install-strategy: native
           windows-dev-drive: "true"
       - name: "[phase:build] Build native contract dependencies"
-        run: bun run build -- --scope pstdio-api --scope pstdio-db --scope @pstdio/desktop --include-dependencies
+        run: bun run build -- --scope pst-api --scope pst-db --scope @pstdio/desktop --include-dependencies
       - name: "[phase:test] Check Windows native contracts"
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
@@ -1039,7 +1049,7 @@ jobs:
           path: .cache/ci-build
           key: nx-${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('bun.lock', 'package.json', 'nx.json') }}-${{ github.sha }}-provenance
       - name: "[phase:build] Build dashboard browser test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+        run: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
       - name: Test basic dashboard flows
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
@@ -1114,7 +1124,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test UI e2e
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
@@ -1170,7 +1180,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test CLI e2e
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
@@ -1233,7 +1243,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test Vite terminal e2e
         if: matrix.suite == 'vite'
@@ -1254,6 +1264,7 @@ jobs:
       - name: Test packaged ${{ matrix.suite }} e2e (${{ matrix.shard }})
         if: ${{ !cancelled() && matrix.suite != 'vite' && steps.packaged_cli.outcome == 'success' }}
         env:
+          DOCKER_CONFIG: ${{ matrix.suite == 'cli' && format('{0}/public-test-docker', runner.temp) || env.DOCKER_CONFIG }}
           DEBUG: pw:browser
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           GH_TOKEN: ${{ github.token }}
@@ -1403,7 +1414,7 @@ jobs:
         with:
           profile: playwright
       - name: "[phase:build] Build packaged test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+        run: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
       - name: "[phase:build] Compile the packaged test CLI"
         run: bun run --cwd scripts build:host
       - name: Run quarantined browser cases once
@@ -1610,7 +1621,7 @@ jobs:
           - image: pstdio/landing-page
             dockerfile: clients/landing-page/Dockerfile
           - image: pstdio/api
-            dockerfile: packages/pstdio-api/Dockerfile
+            dockerfile: packages/pst-api/Dockerfile
       fail-fast: false
     steps:
       - uses: actions/checkout@v5
@@ -1763,11 +1774,19 @@ jobs:
           node-version: "26.7.0"
       - *a1
       - uses: ./.github/actions/setup-ci-cache
+      # A patch can start on an older tag whose report still reads live main.
+      # Use the trusted workflow's comparison logic with the candidate's SDK.
+      - name: Stage the pinned release comparison
+        if: inputs.stable_tag != ''
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: git show "$WORKFLOW_SHA:scripts/verify/verify-extension-api-report.ts" > scripts/verify/release-api-report.ts
       - name: Compare public APIs with last release
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run verify:extension-api-report
+          PSTDIO_RELEASE_BASELINE: ${{ inputs.stable_tag }}
+          CI_CHECK_COMMAND: ${{ inputs.stable_tag != '' && 'bun scripts/verify/release-api-report.ts' || 'bun run verify:extension-api-report' }}
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

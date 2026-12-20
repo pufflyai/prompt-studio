@@ -1,11 +1,13 @@
 import {
   type AssetReference,
+  type ExtensionContextBase,
   type ExtensionStorageApi,
   eventRef,
   type StorageRecord,
   type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
 import { type Delivery, type DeliveryJournal, recoverDelivery } from "./delivery";
+import { slackLinks } from "./slack-links";
 
 export const channelsExtensionId = "pstdio.channels";
 export const channelsChanged = eventRef<{ section: string }>({ extensionId: channelsExtensionId, id: "changed" });
@@ -18,6 +20,7 @@ export type Health =
   | "credential_unavailable"
   | "wrong_workspace"
   | "workspace_unavailable"
+  | "provider_unavailable"
   | "offline";
 
 export type Connection = {
@@ -32,11 +35,19 @@ export type Connection = {
   deliveryGeneration?: number;
   health: Health;
   runId: string | null;
+  providerWorker?: string;
+  installation?: string;
+  legacyRevoked?: boolean;
+  threads?: boolean;
+  /** Disconnected so the owner can change tokens. Saving settings reconnects. */
+  editing?: true;
 };
 
 export const connectionDeliveryGeneration = (connection: Connection) =>
   connection.deliveryGeneration ?? connection.generation;
 
+export const currentDelivery = (connection: Connection, generation?: number) =>
+  generation === undefined ? !connection.legacyRevoked : generation === connectionDeliveryGeneration(connection);
 export type Destination = {
   schema: 1;
   alias: string;
@@ -44,11 +55,18 @@ export type Destination = {
   channelId: string;
   channelName?: string;
   audienceRevision?: string;
+  fromSource?: boolean;
 };
 
 export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
 
 export const channelIndexes: StorageRecordIndex[] = [
+  {
+    name: "providers",
+    keyPrefix: "provider/",
+    orderBy: [{ field: "teamId", direction: "asc" }],
+    fields: { teamId: { path: ["teamId"], type: "string" } },
+  },
   {
     name: "destinations",
     keyPrefix: "destination/",
@@ -61,30 +79,21 @@ export const channelIndexes: StorageRecordIndex[] = [
     },
   },
   {
-    name: "grants",
-    keyPrefix: "grant/",
-    orderBy: [{ field: "expiresAt", direction: "desc" }],
-    fields: {
-      id: { path: ["id"], type: "string" },
-      destination: { path: ["destination"], type: "string" },
-      subject: { path: ["subject", "kind"], type: "string" },
-      expiresAt: { path: ["expiresAt"], type: "number" },
-      revokedAt: { path: ["revokedAt"], type: "number" },
-      maxDeliveries: { path: ["maxDeliveries"], type: "number" },
-    },
-  },
-  {
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status", "id"],
+    equality: ["status", "id", "receipt", "alertSource"],
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
+      teamId: { path: ["target", "teamId"], type: "string" },
       destination: { path: ["destination"], type: "string" },
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
       grantRevision: { path: ["grantRevision"], type: "string" },
+      targetTeam: { path: ["target", "teamId"], type: "string" },
+      targetChannel: { path: ["target", "channelId"], type: "string" },
+      alertSource: { path: ["alertSource"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
       streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
@@ -122,8 +131,11 @@ export const save = async (
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
-export const readConnection = async (storage: ExtensionStorageApi) => {
-  const record = await storage.records.read(storage.records.id("slack-connection"));
+export const connectionKey = "slack-connection";
+
+export const readConnection = async (storage: ExtensionStorageApi, scope = "") => {
+  const key = scope.startsWith("@") ? `provider/${scope.slice(1).split("/")[0]}` : connectionKey;
+  const record = await storage.records.read(storage.records.id(key));
   return { record, value: schemaValue<Connection>(record) };
 };
 
@@ -136,10 +148,10 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 };
 
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
-  save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
+  save(storage, observed, { ...next, fromSource: false, audienceRevision: storage.ids.create() });
 
-// Supervisor can review this audience before approving a source. No delivery grant is created.
-export const registerSourceAudience = async (
+// Stage a new destination for the same commit as the binding. Removing the source also stops these deliveries.
+export const prepareSourceAudience = async (
   storage: ExtensionStorageApi,
   teamId: string,
   channelId: string,
@@ -158,23 +170,28 @@ export const registerSourceAudience = async (
   if (saved.records.length) return;
   const first = await readDestination(storage, "default");
   let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
+  if (first.value && teamId.startsWith("@"))
+    alias = `channel-${Bun.CryptoHasher.hash("sha256", channelId, "hex").slice(0, 20)}`;
   let previous = alias === "default" ? first : await readDestination(storage, alias);
-  // A user may have reassigned the original alias. Leave its audience and grants alone.
+  // A user may have reassigned the original alias. Keep its existing audience.
   if (previous.value) {
     alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
     previous = await readDestination(storage, alias);
   }
-  if (
-    previous.value ||
-    !(await writeDestination(storage, previous.record, {
+  if (previous.value) throw new Error("The Slack destination changed. Check the channel and try again.");
+  return {
+    recordId: previous.record.recordId,
+    expectedRevision: previous.record.revision,
+    replace: {
       schema: 1,
       alias,
       teamId,
       channelId,
+      fromSource: true,
+      audienceRevision: storage.ids.create(),
       ...(channelName ? { channelName } : {}),
-    }))
-  )
-    throw new Error("The Slack destination changed. Check the channel and try again.");
+    } satisfies Destination,
+  };
 };
 
 export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
@@ -205,6 +222,33 @@ export const deliveryJournal = (storage: ExtensionStorageApi): DeliveryJournal =
   },
 });
 
+// The Slack gateway polls its queues slowly while they are empty. Work queued in this process
+// wakes it at once; work queued elsewhere waits for its next poll.
+let queueChanges = 0;
+const queueWaiters = new Set<() => void>();
+
+export const queueChanged = () => {
+  queueChanges++;
+  for (const wake of queueWaiters) wake();
+};
+
+export const queueVersion = () => queueChanges;
+
+/** Waits until `ms` pass, the signal aborts, or work is queued after `version` was read. */
+export const waitForQueue = (version: number, ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted || version !== queueChanges) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      queueWaiters.delete(done);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    queueWaiters.add(done);
+    signal.addEventListener("abort", done, { once: true });
+  });
+
 export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Delivery, text: string) => {
   if (!text.trim() || text.length > 3000) throw new Error("Enter a Slack message with at most 3,000 characters.");
   const payloadDigest = Bun.CryptoHasher.hash("sha256", text, "hex");
@@ -219,7 +263,7 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
       value.target.threadTs !== delivery.target.threadTs ||
       value.target.botUserId !== delivery.target.botUserId
     ) {
-      throw new Error("This delivery key already belongs to a different message, destination, or grant.");
+      throw new Error("This delivery key already belongs to a different message or destination.");
     }
     return value;
   };
@@ -228,7 +272,10 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
   if (current.value) return checkReplay(current.value);
   const payload = await stageDeliveryPayload(storage, text);
   const next: StoredDelivery = { ...delivery, schema: 1, payloadDigest };
-  if (await save(storage, current.record, next, payload)) return next;
+  if (await save(storage, current.record, next, payload)) {
+    queueChanged();
+    return next;
+  }
   const winner = (await readDelivery(storage, delivery.id)).value;
   if (winner) return checkReplay(winner);
   throw new Error("The delivery receipt could not be saved.");
@@ -243,7 +290,17 @@ export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: s
   return payload;
 };
 
-export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Delivery) => {
+/**
+ * The text Slack receives for a delivery. Its Prompt Studio links are rewritten here, once per whole
+ * message; segments of a longer reply were rewritten before splitting.
+ */
+export const readOutgoingText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
+  const { value } = await readDelivery(storage, delivery.id);
+  const text = await readDeliveryText(storage, delivery);
+  return value?.target.teamId.startsWith("@") || value?.linksRewritten ? text : slackLinks(text);
+};
+
+export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
   const { record, value } = await readDelivery(storage, delivery.id);
   if (!value || !record.asset) throw new Error("The delivery payload is unavailable.");
   const source = await storage.assets.read(record.asset);
@@ -252,22 +309,46 @@ export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: D
 
 export const reconcileInterruptedDeliveries = async (
   storage: ExtensionStorageApi,
-  workerIsActive: (id: string) => Promise<boolean>,
+  workerIsActive: (id: string, delivery: Delivery) => Promise<boolean>,
 ) => {
-  const { records } = await storage.records.query({
-    index: "deliveries",
-    where: { field: "status", op: "eq", value: "sending" },
-    fields: ["id"],
-    limit: 50,
-  });
+  // Collect every page before writing, since a write makes the query cursor stale.
+  const ids: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await storage.records
+      .query({
+        index: "deliveries",
+        where: { field: "status", op: "eq", value: "sending" },
+        fields: ["id"],
+        limit: 50,
+        cursor,
+      })
+      // Another writer made the cursor stale. The rest waits for the next pass.
+      .catch((error: unknown) => {
+        if (!cursor) throw error;
+        return { records: [], cursor: null };
+      });
+    for (const { fields } of page.records) if (typeof fields.id === "string") ids.push(fields.id);
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
   let changed = false;
   const journal = deliveryJournal(storage);
-  for (const { fields } of records) {
-    if (typeof fields.id !== "string") continue;
-    const delivery = await journal.read(fields.id);
+  for (const id of ids) {
+    const delivery = await journal.read(id);
     if (!delivery || delivery.status !== "sending") continue;
-    if (delivery.workerId && (await workerIsActive(delivery.workerId))) continue;
+    if (delivery.workerId && (await workerIsActive(delivery.workerId, delivery))) continue;
     if (await recoverDelivery(journal, delivery.id, delivery)) changed = true;
   }
   return changed;
+};
+
+export const connections = async (ctx: ExtensionContextBase) => {
+  const scopes = [""];
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.storage.records.query({ index: "providers", limit: 50, cursor });
+    for (const row of page.records) if (typeof row.fields.teamId === "string") scopes.push(row.fields.teamId);
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  return scopes;
 };

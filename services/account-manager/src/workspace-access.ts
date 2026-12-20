@@ -1,12 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
-import { identitySchema } from "pstdio-sync-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { digestCredential } from "./credential";
 import type { ManagerDatabase } from "./database";
+import { previewKeyService } from "./preview-keys";
 import { DeviceAccessDenied } from "./renewal-errors";
-import { accounts, devices } from "./schema";
+import { accounts, devices, previewKeys } from "./schema";
+import { withAccountTransaction } from "./transactions";
 
 const tokenType = "pstdio-workspace-access";
 const lifetimeSeconds = 300;
@@ -21,20 +23,24 @@ const claims = z.object({
 
 interface WorkspaceAccessOptions {
   database: ManagerDatabase;
-  issuer: string;
+  config: { origin: string; secret: string; previewServiceToken?: string };
   audience: string;
-  signingSecret: string;
   identifyDevice: (token: string) => Promise<{ accountId: string; deviceId: string }>;
   sign: (payload: Record<string, unknown>) => Promise<{ token: string }>;
   jwks: () => Promise<JSONWebKeySet>;
 }
 
 export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
-  const { database, issuer, audience, identifyDevice, sign, jwks, signingSecret } = options;
+  const { database, audience, identifyDevice, sign, jwks } = options;
+  const { origin: issuer, secret: signingSecret, previewServiceToken } = options.config;
   // A re-enrollment rotates the underlying device credential even when its ID stays the same.
   const bind = (digest: string) => createHmac("sha256", signingSecret).update(`workspaces\0${digest}`).digest("hex");
-  const readBinding = async (accountId: string, deviceId: string) => {
-    const [device] = await database
+  const readBinding = async (
+    accountId: string,
+    deviceId: string,
+    reader: Pick<ManagerDatabase, "select"> = database,
+  ) => {
+    const [device] = await reader
       .select({ digest: devices.digest })
       .from(devices)
       .innerJoin(accounts, eq(accounts.id, devices.accountId))
@@ -47,6 +53,24 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
         ),
       );
     return device ? bind(device.digest) : undefined;
+  };
+
+  const verify = async (token: string) => {
+    const keys = createLocalJWKSet(await jwks());
+    const verified = await jwtVerify(token, keys, {
+      issuer,
+      audience,
+      algorithms: ["EdDSA"],
+      requiredClaims: ["sub", "exp", "iat"],
+      maxTokenAge: lifetimeSeconds,
+    }).catch(() => {
+      throw new DeviceAccessDenied();
+    });
+    const parsed = claims.safeParse(verified.payload);
+    if (!parsed.success) throw new DeviceAccessDenied();
+    const { sub, deviceId, deviceBinding, iat, exp } = parsed.data;
+    if (exp - iat > lifetimeSeconds) throw new DeviceAccessDenied();
+    return { sub, deviceId, deviceBinding, exp };
   };
 
   return {
@@ -73,21 +97,17 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
         expires_at: new Date(exp * 1000).toISOString(),
       };
     },
-    async check(token: string) {
-      const keys = createLocalJWKSet(await jwks());
-      const verified = await jwtVerify(token, keys, {
-        issuer,
-        audience,
-        algorithms: ["EdDSA"],
-        requiredClaims: ["sub", "exp", "iat"],
-        maxTokenAge: lifetimeSeconds,
-      }).catch(() => {
-        throw new DeviceAccessDenied();
+    previewKeys: previewKeyService(database, previewServiceToken, async (grant, key) => {
+      const { sub, deviceId, deviceBinding, exp } = await verify(grant);
+      // Serialize registration with device removal, account disable and snapshot restore.
+      await withAccountTransaction(database, sub, async (transaction) => {
+        if ((await readBinding(sub, deviceId, transaction)) !== deviceBinding || exp * 1000 <= Date.now())
+          throw new DeviceAccessDenied();
+        await transaction.insert(previewKeys).values({ ...key, accountId: sub, deviceId });
       });
-      const parsed = claims.safeParse(verified.payload);
-      if (!parsed.success) throw new DeviceAccessDenied();
-      const { sub, deviceId, deviceBinding, iat, exp } = parsed.data;
-      if (exp - iat > lifetimeSeconds) throw new DeviceAccessDenied();
+    }),
+    async check(token: string) {
+      const { sub, deviceId, deviceBinding, exp } = await verify(token);
       const current = await readBinding(sub, deviceId);
       if (!current || !timingSafeEqual(Buffer.from(current, "hex"), Buffer.from(deviceBinding, "hex")))
         throw new DeviceAccessDenied();

@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-psx",
+  "name": "pst-psx",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -12,14 +12,14 @@
     "db:generate": "drizzle-kit generate --config ./drizzle.config.ts",
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
-    "test:integration": "bun ../../packages/pstdio-sync-contracts/scripts/isolated.ts"
+    "test:integration": "bun ../../packages/pst-sync-contracts/scripts/isolated.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1152.0",
     "drizzle-orm": "^0.45.2",
     "jose": "^6.2.12",
     "pg": "^8.20.0",
-    "pstdio-extensions": "workspace:*",
+    "pst-extensions": "workspace:*",
     "zod": "^4.3.6"
   },
   "devDependencies": {

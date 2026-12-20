@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import type { KernelProcessReading } from "pstdio-diagnostics";
+import type { KernelProcessReading } from "pst-diagnostics";
 import { proportionalMemory } from "./critical/linux-proportional-memory";
 import { memoryWindow } from "./critical/memory-window";
 import { readProcessTable } from "./critical/owned-processes";

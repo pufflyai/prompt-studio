@@ -47,7 +47,9 @@ export const expectFoldersBeforeFiles = async (filesTree: Locator) => {
 };
 
 export const moveEntryToFolder = async (page: Page, filesTree: Locator, sourcePath: string, folder: Locator) => {
-  const source = filesTree.getByRole("option", { name: sourcePath }).locator("xpath=..");
+  const source = filesTree
+    .getByRole("option", { name: sourcePath, exact: true })
+    .locator("xpath=ancestor::*[@draggable][1]");
   await expect(source).toHaveAttribute("draggable", "true");
   await expect(folder).toBeVisible();
   const bounds = (await folder.boundingBox())!;

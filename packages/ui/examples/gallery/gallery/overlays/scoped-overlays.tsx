@@ -73,6 +73,12 @@ const TriggerToggles = () => {
             searchPlaceholder="Search actions"
             emptyState="No actions"
           />
+          <SearchableMenu
+            trigger={<Button>Searchable menu without an ID</Button>}
+            items={[{ id: "action", label: "Generated result" }]}
+            searchPlaceholder="Search generated actions"
+            emptyState="No actions"
+          />
           <ResourceActionMenu actions={[{ key: "action", label: "Resource action" }]}>
             <Button id="resource-trigger">Resource actions</Button>
           </ResourceActionMenu>

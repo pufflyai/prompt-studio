@@ -7,7 +7,7 @@ import {
   type ResourceRef,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { agentsPageReference } from "./navigation";
+import { activityPageReference } from "./navigation";
 export const agentContextKind = "persistent-agent-context";
 export const agentContextResource = defineResourceKind({
   id: agentContextKind,
@@ -20,7 +20,15 @@ export const agentActivityView = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./ui/activity-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute", "navigation.open", "files.upload", "files.delete", "editing.session"],
+    capabilities: [
+      "commands.execute",
+      "navigation.open",
+      "page.params.update",
+      "files.upload",
+      "harnesses.read",
+      "files.delete",
+      "editing.session",
+    ],
   },
 });
 
@@ -39,7 +47,7 @@ export const agentSettingsPage = definePage({
   title: l10n("agents.context", "Context"),
   path: "settings",
   mode: workbenchModes.project,
-  parent: agentsPageReference,
+  parent: activityPageReference,
   resource: { kinds: [{ kind: "resource-kind", id: agentContextKind }] },
   params: {
     "context-agent": { type: "string" },

@@ -9,7 +9,8 @@ import { isRunningTool, isTimelineToolPart } from "./tool-invocation-parts";
 const isAgentOutput = (part: ChatMessagePart) =>
   part.type === "tool" || part.type === "reasoning" || (part.type === "text" && part.text.trim().length > 0);
 
-const isTurnBoundary = (message: SessionMessage) => message.role === "user" && message.delivery !== "unsent";
+// Unsent input and input the agent has not read yet leave the current turn running.
+const isTurnBoundary = (message: SessionMessage) => message.role === "user" && !message.delivery;
 
 const activeTurnMessages = (messages: readonly SessionMessage[]) =>
   messages.slice(messages.findLastIndex(isTurnBoundary) + 1);
@@ -67,7 +68,7 @@ export const getLatestWorkingOutput = (
 ) => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    if (message.delivery === "unsent") continue;
+    if (message.delivery) continue;
     if (message.role === "user") break;
     if (message.role !== "assistant" && message.role !== "tool") continue;
     if (
@@ -107,7 +108,7 @@ export const getTrailingToolActivity = (
   startedAt?: number,
   latestOutput?: ChatMessagePart,
 ) => {
-  const row = rows.findLast((candidate) => candidate.message.delivery !== "unsent");
+  const row = rows.findLast((candidate) => !candidate.message.delivery);
   if (row?.type !== "response") return;
   const { createdAt, parts } = row.message;
   const end = row.partRange?.end ?? parts.length;

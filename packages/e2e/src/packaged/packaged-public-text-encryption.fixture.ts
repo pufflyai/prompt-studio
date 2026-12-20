@@ -1,7 +1,7 @@
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { createNativeSourceKey } from "pstdio-api-contracts";
-import { openState, openUpdate, type SyncSpace } from "pstdio-sync/encryption";
-import { readTextDocumentSeed } from "pstdio-sync/text";
+import { createNativeSourceKey } from "pst-api-contracts";
+import { openState, openUpdate, type SyncSpace } from "pst-sync/encryption";
+import { readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
 import type { RelayContents } from "./packaged-public-text-peer.fixture";
 import { uniqueDocument } from "./packaged-sync-document-key.fixture";

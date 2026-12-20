@@ -67,9 +67,9 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- range $sidecars }}
 {{- if eq .name "workspace-admission" }}
 {{- range .env }}
-{{- if eq .name "WORKSPACE_JOB_RESERVATIONS" }}
-- name: WORKSPACE_JOB_RESERVATIONS
-  value: {{ .value | quote }}
+{{- if has .name (list "WORKSPACE_JOB_RESERVATIONS" "WORKSPACE_MONTHLY_BUDGET_CENTS") }}
+- name: {{ .name }}
+  value: {{ required (printf "%s requires a literal value" .name) .value | quote }}
 {{- end }}
 {{- end }}
 {{- end }}

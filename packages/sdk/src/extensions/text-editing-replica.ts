@@ -1,4 +1,4 @@
-import { createTextReplica, type TextReplicaSnapshot } from "pstdio-sync/text";
+import { createTextReplica, type TextReplicaSnapshot } from "pst-sync/text";
 import * as Y from "yjs";
 import { textEditingFailure } from "./text-editing-codec";
 import type { TextEditingReceiveContext } from "./text-editing-types";

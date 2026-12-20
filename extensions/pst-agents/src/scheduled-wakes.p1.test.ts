@@ -10,11 +10,11 @@ import {
   channelApprovalIndex,
   externalWorkspaceIndex,
   identityIndex,
+  learningIndex,
   memoryIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
-import { configureLearning, learningIndex, readPolicy } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
@@ -175,6 +175,18 @@ test("choosing a Supervisor is explicit when the project has more than one profi
   await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Provide --agent-id");
   const wake = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: other.id });
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId, agentId: other.id }]);
+});
+
+test("the assigned device can manage scheduled wakes during an account outage", async () => {
+  const f = await fixture();
+  f.ctx.account.projectSyncStatus = async () => {
+    throw new Error("account unavailable");
+  };
+  const wake = await scheduleFixtureWake(f.ctx, f.task);
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId }]);
+  await cancelScheduledWake.run(f.ctx, { wakeId: wake.wakeId });
+  expect(await dispatch(f.ctx, wake.wakeId)).toMatchObject({ status: "cancelled" });
+  expect(f.inputs).toHaveLength(0);
 });
 
 test("only the assigned device can list or cancel a Supervisor wake", async () => {
@@ -461,6 +473,9 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  await expect(
+    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "blocked", prompt: "Check progress." }),
+  ).rejects.toThrow("could not confirm this wake");
   f.jobs.get("job-1")!.status = "failed";
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
     { wakeId, status: "unconfirmed", error: expect.stringContaining("could not confirm") },
@@ -571,10 +586,13 @@ test("an exact running receipt keeps Supervisor busy while session output finish
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await dispatch(f.ctx, wakeId);
   f.ctx.sessions.get = async () => ({ status: "completed" }) as never;
-  await expect(
-    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
-  ).rejects.toThrow("active request");
+  const next = await scheduleWake.run(f.ctx, { ...f.task, key: "other-work", prompt: "Check progress." });
+  await expect(dispatch(f.ctx, next.wakeId, "job-2")).rejects.toThrow("active request");
   expect(f.inputs).toHaveLength(1);
+  // A person's message starts beside the scheduled wake.
+  const manual = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "ask", prompt: "Check progress." });
+  expect(manual.requestId).toBeDefined();
+  expect(f.inputs).toHaveLength(2);
 });
 
 for (const status of ["completed", "disconnected"] as const) {
@@ -845,28 +863,6 @@ for (const linked of [true, false]) {
 
 test("Activity shows the reply when an exact receipt returns after dismissal", async () => {
   const f = await fixture();
-  const policy = await readPolicy(f.ctx, f.agent.id);
-  await configureLearning(
-    {
-      ...f.ctx,
-      invocation: {
-        ...f.ctx.invocation,
-        authority: {
-          version: 1,
-          projectId: f.ctx.projectId,
-          deviceId: "device",
-          subject: { kind: "human", principalId: "owner" },
-        },
-      },
-    },
-    {
-      agentId: f.agent.id,
-      expectedRevision: policy.revision,
-      expectedConfigRevision: policy.configRevision,
-      enabled: true,
-      maxReviewsPerDay: 1,
-    },
-  );
   const submit = f.ctx.sessions.submissions.submit;
   const get = f.ctx.sessions.submissions.get;
   f.ctx.sessions.submissions.get = async () => null;
@@ -890,7 +886,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
     messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
   });
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
-    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false, canReflect: false },
+    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false },
   ]);
   const opened: string[] = [];
   f.ctx.sessions.get = async () => ({ id: receipt.sessionId, title: "Supervisor", status: "completed" }) as never;

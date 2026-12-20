@@ -1,7 +1,7 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 
 export const statusBarSlotRecipe = defineSlotRecipe({
-  slots: ["root", "item", "placeholder", "dragPreview"],
+  slots: ["root", "item"],
   base: {
     root: {
       display: "flex",
@@ -32,23 +32,7 @@ export const statusBarSlotRecipe = defineSlotRecipe({
       "&[data-state=open]": { "--status-widget-fill": "{colors.bg.muted}" },
       _hover: { "--status-widget-fill": "{colors.bg.hover}", color: "fg" },
       "&[data-sortable]": { cursor: "grab" },
-      "&[data-dragging]": { opacity: 0 },
-    },
-    placeholder: {
-      layerStyle: "widgetDropIndicator",
-      position: "absolute",
-      insetBlock: "0",
-      marginBlock: "status-widget-inset",
-      _after: { bg: "bg.drop" },
-      pointerEvents: "none",
-    },
-    dragPreview: {
-      transform: "translateY(-100%)",
-      width: "max-content",
-      maxWidth: "tab-label-max",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
+      "&[data-dragging]": { zIndex: "docked", pointerEvents: "none" },
     },
   },
 });

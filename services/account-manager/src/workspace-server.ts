@@ -1,10 +1,12 @@
 import { Pool } from "pg";
-import { identitySchema } from "pstdio-sync-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
+import { serviceToken } from "./auth-config";
 import { createWorkspaceBudgetReader, workspacePolicyConfig } from "./workspaces/admission";
 import { createWorkspaceGateway } from "./workspaces/gateway";
 import { jobFamily } from "./workspaces/job-template";
 import { workspaceJobs } from "./workspaces/jobs";
+import { startPreviewRevocations } from "./workspaces/preview-revocation";
 
 const address = z
   .url()
@@ -28,6 +30,7 @@ const config = z
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
     WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
+    WORKSPACES_PREVIEW_SERVICE_TOKEN: serviceToken.optional(),
     WORKSPACES_PREVIEW_VIEW_ORIGIN: publicOrigin.optional(),
     WORKSPACES_ALLOW_LAUNCH: z.stringbool({ truthy: ["true"], falsy: ["false"] }).default(false),
     WORKSPACES_TEMPLATES: z
@@ -42,6 +45,7 @@ const config = z
       .default([]),
     WORKSPACES_JOBS: z.string().optional(),
     WORKSPACES_BUDGET_READER_URL: z.string().min(1).optional(),
+    WORKSPACE_MONTHLY_BUDGET_CENTS: z.string().optional(),
     WORKSPACE_JOB_RESERVATIONS: z.string().optional(),
     WORKSPACES_JOB_STORAGE: z.string().optional(),
     WORKSPACES_HOST: z.string().default("127.0.0.1"),
@@ -74,7 +78,18 @@ function configuredJobs() {
     const reservation = templates[jobFamily];
     if (!reservation) throw new Error("Missing workspace job reservation");
     const deployment = new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).hostname;
-    return { ...jobs, budgetBlock: createWorkspaceBudgetReader(budgetReader, deployment, jobFamily, reservation) };
+    const monthlyBudgetCents = workspacePolicyConfig.shape.monthlyBudgetCents.parse(
+      config.WORKSPACE_MONTHLY_BUDGET_CENTS,
+    );
+    return {
+      ...jobs,
+      budgetBlock: createWorkspaceBudgetReader(
+        budgetReader,
+        { deployment, monthlyBudgetCents },
+        jobFamily,
+        reservation,
+      ),
+    };
   } catch {
     throw new Error("Invalid workspace job policy or storage configuration");
   }
@@ -95,6 +110,17 @@ async function loadMonitoring() {
 }
 
 const monitoring = await loadMonitoring();
+const service = {
+  managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+  previewServiceToken: config.WORKSPACES_PREVIEW_SERVICE_TOKEN,
+  controller: {
+    origin: config.WORKSPACES_CONTROLLER_ORIGIN,
+    issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    operatorToken: config.WORKSPACES_CONTROLLER_OPERATOR_TOKEN,
+    templates: config.WORKSPACES_TEMPLATES,
+  },
+};
+const revocations = service.previewServiceToken && startPreviewRevocations(service);
 const server = Bun.serve({
   hostname: config.WORKSPACES_HOST,
   port: config.WORKSPACES_PORT,
@@ -102,23 +128,18 @@ const server = Bun.serve({
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
     jobs: configuredJobs(),
-    managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    ...service,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     monitoring,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
       views: config.WORKSPACES_PREVIEW_VIEW_ORIGIN,
     },
-    controller: {
-      origin: config.WORKSPACES_CONTROLLER_ORIGIN,
-      issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
-      operatorToken: config.WORKSPACES_CONTROLLER_OPERATOR_TOKEN,
-      templates: config.WORKSPACES_TEMPLATES,
-    },
   }),
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    if (revocations) clearInterval(revocations);
     void server.stop().then(() => {
       if (budgetReader) return budgetReader.end();
     });

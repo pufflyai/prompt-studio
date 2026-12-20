@@ -2,7 +2,8 @@ import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/ex
 import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
-import { readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
+import { ownerOf } from "./request-owner";
+import { currentDelivery, readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
 
 export const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
 export const draftReply = async (ctx: CommandContext, event: Inbound) => {
@@ -12,7 +13,14 @@ export const draftReply = async (ctx: CommandContext, event: Inbound) => {
   if (Bun.CryptoHasher.hash("sha256", bytes, "hex") !== event.customReplyDigest) throw refused();
   return new TextDecoder().decode(bytes);
 };
-export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
+/** Stage a reply to the request's thread. `linksRewritten` marks a segment of an already rewritten reply. */
+export const replyDelivery = (
+  ctx: CommandContext,
+  event: Inbound,
+  id: string,
+  text: string,
+  linksRewritten = false,
+): Promise<Delivery> =>
   stageDelivery(
     ctx.storage,
     {
@@ -33,6 +41,7 @@ export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, t
       error: null,
       retryAt: null,
       createdAt: Date.now(),
+      ...(linksRewritten ? { linksRewritten: true as const } : {}),
     },
     text,
   );
@@ -48,30 +57,15 @@ export const reply = defineCommand({
   params: { message: params.markdown({ required: true, label: l10n("send.message", "Message") }) },
   async run(ctx, { message }) {
     const { subject, deviceId } = requireTaskAuthority(ctx);
-    if (
-      subject.kind !== "session-request" ||
-      subject.deviceId !== deviceId ||
-      (await ctx.account.projectSyncStatus()).state !== "local"
-    )
-      throw refused();
-    const { value: connection } = await readConnection(ctx.storage);
+    if (subject.kind !== "session-request" || subject.deviceId !== deviceId) throw refused();
+
+    // Messages that joined the request have no reply of their own; the message that started it answers.
+    const { record, value: event } = await ownerOf(ctx.storage, subject.requestId, { sessionId: subject.sessionId });
+    const { value: connection } = await readConnection(ctx.storage, event?.teamId);
     if (!connection?.desired || connection.deviceId !== deviceId || !connection.inboundAppId) throw refused();
-    const { records } = await ctx.storage.records.query({
-      index: "slack-inbox",
-      where: {
-        all: [
-          { field: "status", op: "eq", value: "submitted" },
-          { field: "sessionId", op: "eq", value: subject.sessionId },
-          { field: "requestId", op: "eq", value: subject.requestId },
-        ],
-      },
-      fields: ["id"],
-      limit: 2,
-    });
-    if (records.length !== 1) throw refused();
-    const { record, value: event } = await readInbound(ctx.storage, String(records[0]!.fields.id));
     if (
       !event ||
+      !currentDelivery(connection, event.connectionGeneration) ||
       event.status !== "submitted" ||
       event.requestId !== subject.requestId ||
       event.sessionId !== subject.sessionId ||

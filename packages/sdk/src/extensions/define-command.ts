@@ -3,11 +3,13 @@ import type {
   CommandStreamDeclaration,
   ContributionDefinition,
   HookDefinition,
+  ImplementedContract,
   JsonValue,
   MiddlewareDefinition,
   ParamObjectSchema,
+  ParamsOf,
   Struct,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 
 type CommandContribution<
   TSchema extends ParamObjectSchema | undefined,
@@ -16,8 +18,14 @@ type CommandContribution<
 > = CommandDefinition<TSchema, TResult, Record<string, unknown>, TChunk> & ContributionDefinition<"command">;
 type CommandInput<TSchema extends ParamObjectSchema | undefined, TResult, TChunk extends JsonValue> = Omit<
   CommandDefinition<TSchema, TResult, Record<string, unknown>, TChunk>,
-  "ref"
->;
+  "ref" | "implements"
+> & {
+  /** Contracts this command fulfils. Each contract's params must be valid here, and the result must fit the contract. */
+  implements?: readonly ImplementedContract<
+    TSchema extends ParamObjectSchema ? ParamsOf<TSchema> : Record<string, never>,
+    TResult
+  >[];
+} & (TSchema extends ParamObjectSchema ? { params: TSchema } | { implements?: never } : unknown);
 
 /**
  * Define a single command outside an extension's object literal. Use this when commands

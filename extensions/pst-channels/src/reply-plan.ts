@@ -1,7 +1,13 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { resolveAgentRequest } from "./agent-target";
+import { readAgentRequest } from "./agent-target";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
-import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
+import {
+  type Delivery,
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  recoverDelivery,
+  sendingInterrupted,
+} from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import {
@@ -43,7 +49,7 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
   const id = planStepIds(event, requestId).plan;
   let plan = await journal.read(id);
   if (!plan) return false;
-  if (plan.status === "sending" && plan.workerId !== running.runId) {
+  if (sendingInterrupted(plan, running.runId ?? undefined)) {
     plan = (await recoverDelivery(journal, id, plan)) ?? plan;
   }
   if (plan.status === "sending") return "pending";
@@ -51,6 +57,10 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
     const withdrawn = { ...plan, status: "abandoned" as const, error: "superseded", retryAt: null };
     return (await journal.save(plan, { ...withdrawn, revision: plan.revision + 1 })) ? false : "pending";
   }
+  return planMayBeVisible(plan);
+};
+
+export const planMayBeVisible = (plan: Delivery) => {
   // A delivered or uncertain plan may show in Slack, and so may an abandoned uncertain one.
   // A rejected, denied or withdrawn plan never reached it.
   return (
@@ -78,7 +88,7 @@ export const sendEarlyPlan = async (
   const authorize = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = await readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId && planStatuses.has(current.status) ? permit() : false;
   };

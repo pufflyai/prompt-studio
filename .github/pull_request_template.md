@@ -16,8 +16,10 @@ Start with the final state after this PR is merged: what users can do or how the
 system will behave, such as "Users can log in with valid credentials."
 Then explain what changes and how it fixes the cause.
 Verified: name the tests and checks run, their results, and whether regression tests fail before the fix.
-For benchmark changes, add the `benchmark` label. Agents must leave these PRs
-for human review and merge; do not merge, enable auto-merge, or enqueue them.
+Label benchmark changes `benchmark`. Identify new benchmarks or budget changes
+and leave those PRs for human review and merge. Other benchmark PRs follow
+normal CI and review. Cite authorization for any frozen workload changes.
+For visual changes include a runnable demo or a screenshot for a small static fix.
 Self-reviewed: summarize concerns addressed and any rejected suggestions, with reasons.
 Adversarial review: the independent reviewer (session ID, subagent description, or person) and a short summary of each finding and its resolution, or a link to the full review (004.1.13).
 -->
@@ -35,7 +37,9 @@ Explain alternatives considered and why they were not chosen. Link relevant ADRs
 <!--
 Use bullet points. Keep it brief.
 Describe trade-offs, known limitations, new failure cases, and performance costs.
-Call out breaking changes, migrations, and temporary workarounds. Write "None known" if appropriate.
+For breaking changes, add the orange `breaking` label. Name the affected
+callers, what stops working, and how to migrate. Include temporary workarounds.
+Write "None known" if appropriate.
 -->
 
 <details>

@@ -4,8 +4,8 @@ import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { InstallExtensionRequest } from "@pstdio/sdk/api";
 import { collectPages } from "@pstdio/sdk/client";
-import { unpackExtension } from "pstdio-extensions/distribution";
-import { expandHomePath } from "pstdio-paths";
+import { unpackExtension } from "pst-extensions/distribution";
+import { expandHomePath } from "pst-paths";
 import { apiClient } from "../api-client";
 import { uploadExtensionSource } from "./upload-source";
 

@@ -1,6 +1,6 @@
 # Worktrees and Git operations
 
-`pstdio-wt` supplies Git operations for local workspace providers and CLI workflows. It depends on the shared file-type package and invokes the Git executable. It does not own project, ticket, review, or session state.
+`pst-wt` supplies Git operations for local workspace providers and CLI workflows. It depends on the shared file-type package and invokes the Git executable. It does not own project, ticket, review, or session state.
 
 For the user view, see [Projects and workspaces](../../guides/concepts/0001-projects-and-workspaces.md).
 
@@ -19,7 +19,7 @@ Normal workspace deletions share a host queue with two active operations across 
 
 ## Package structure
 
-See the [public exports](../../../packages/pstdio-wt/src/index.ts) for the available functions. Focused modules cover Git subprocess execution, worktree operations, commits, merges, rebases, branch/base resolution, status, setup, and ignored-file copying.
+See the [public exports](../../../packages/pst-wt/src/index.ts) for the available functions. Focused modules cover Git subprocess execution, worktree operations, commits, merges, rebases, branch/base resolution, status, setup, and ignored-file copying.
 
 `branches.ts` and `resolve-base.ts` resolve branch state and the base commit. Callers supply lifecycle callbacks; the package does not discover product extension hooks itself.
 
@@ -33,4 +33,4 @@ See the [public exports](../../../packages/pstdio-wt/src/index.ts) for the avail
 6. Resolve the target/base branch from the current repository. Do not assume `main` or `master`.
 7. Return the path to a caller; a subprocess cannot change its parent shell's directory.
 
-See [control and execution ownership](0005-control-and-execution-planes.md), [workspace commands](../cli/0005-workspaces.md), and the [worktree source](../../../packages/pstdio-wt/src/index.ts).
+See [control and execution ownership](0005-control-and-execution-planes.md), [workspace commands](../cli/0005-workspaces.md), and the [worktree source](../../../packages/pst-wt/src/index.ts).

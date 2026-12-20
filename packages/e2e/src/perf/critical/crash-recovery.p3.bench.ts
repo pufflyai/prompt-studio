@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { desktopBudgets } from "pstdio-benchmarks";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { desktopBudgets } from "pst-benchmarks";
+import { runScenario } from "pst-benchmarks/writer";
 import { desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, wait, workbench } from "./desktop-project";
 import { ownedProcesses } from "./owned-processes";

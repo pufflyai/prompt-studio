@@ -1,5 +1,5 @@
 import { and, asc, eq, ne, sql } from "drizzle-orm";
-import type { ProjectDeletionAcknowledgement, ProjectDeletionStatus } from "pstdio-sync-contracts";
+import type { ProjectDeletionAcknowledgement, ProjectDeletionStatus } from "pst-sync-contracts";
 import { requireRelay } from "./account-features";
 import type { WorkbenchInput } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";

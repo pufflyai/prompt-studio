@@ -6,7 +6,7 @@ import type {
   BoardViewUpdate,
   Page,
   PageQuery,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { pageQuery } from "./page-query";
 import type { RequestFn } from "./request";
 

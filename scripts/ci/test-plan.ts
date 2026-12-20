@@ -170,6 +170,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
           matchesPlatform(entry, input.target.platform, input.target.arch),
       )
       .map((entry) => `${entry.file}:${entry.name}`)
+      .filter((id, index, ids) => ids.indexOf(id) === index)
       .sort();
     const identity = {
       priority: run.priority,
@@ -202,7 +203,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
         (lane === "quarantine" &&
           input.target.platform === "win32" &&
           run.runner === "bun" &&
-          ["pstdio-db", "harness-codex", "harness-pi", "pstdio-planner", "@pstdio/desktop"].includes(run.owner)),
+          ["pst-db", "harness-codex", "harness-pi", "pstdio-planner", "@pstdio/desktop"].includes(run.owner)),
     } satisfies PlannedRun;
   });
   return sealTestPlan({

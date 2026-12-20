@@ -1,4 +1,4 @@
-// Keep the non-alert session parts aligned with pstdio-api-contracts/src/session-messages.ts.
+// Keep the non-alert session parts aligned with pst-api-contracts/src/session-messages.ts.
 // @pstdio/ui cannot import that private package, so the public UI contract owns this copy.
 export type SessionMessageRole = "user" | "assistant" | "tool" | "system" | "developer";
 export type SessionMessageSender = { type: "session" | "user"; id: string; name: string; requestId?: string };
@@ -116,8 +116,9 @@ export type SessionMessage = {
   parts: ChatMessagePart[];
   index?: number;
   createdAt?: number;
-  // A message the user sent that never reached the server. It stays in the conversation until resent or removed.
-  delivery?: "unsent";
+  // "unsent": a message the user sent that never reached the server. It stays until resent or removed.
+  // "pending": input handed to running work that the agent has not read yet. It does not start a new turn.
+  delivery?: "unsent" | "pending";
   modelId?: string;
   providerId?: string;
   tokens?: {

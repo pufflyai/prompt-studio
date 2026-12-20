@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTextEditingClient, type StorageRecord } from "@pstdio/sdk/extensions";
-import { createSyncSpace, openState, openSummary, sealState } from "pstdio-sync/encryption";
+import { createSyncSpace, openState, openSummary, sealState } from "pst-sync/encryption";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { test as base, expect } from "../scripts/playwright-test";
@@ -82,7 +82,22 @@ const synced = (device: CloudAcceptanceDevice, projectId: string, completion = c
       intervals: [100],
     })
     .toMatchObject({ state: "synced" });
-// Download completion is independent of tool activation. Wait for the command the scenario uses.
+// Choosing a folder starts background tool setup. Query its workspace before asking
+// the runtime catalog for commands so discovery cannot race default adoption.
+const waitForProjectTools = (device: CloudAcceptanceDevice, projectId: string, shorthand: string) =>
+  cloudCompletion
+    .poll(async () => {
+      const workspace = await device.client.workspaces.getByShorthand(projectId, shorthand);
+      const params = workspace.provider_params_json;
+      if (workspace.setupError) throw new Error(`${device.name} reported a workspace setup error`);
+      if (params.toolSetupPending) return false;
+      if (params.toolSetupError || params.toolProvisionError)
+        throw new Error(`${device.name} reported a tool setup error`);
+      return true;
+    })
+    .toBe(true);
+
+// Setup completion is independent of tool activation. Wait for the command the scenario uses.
 const waitForAcceptanceTool = (device: CloudAcceptanceDevice, projectId: string) =>
   cloudCompletion
     .poll(async () => (await device.client.extensions.listCommands(projectId)).commands.map(({ id }) => id))
@@ -124,7 +139,13 @@ const setup = async (resources: Resources, extensions?: string[]) => {
           .poll(async () => (await device.client.projects.query()).items.map((row) => row.id))
           .toContain(project.id);
         step = "choose folder";
-        await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
+        const workspace = await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
+        // A new folder still needs the project download. Start the activation wait
+        // after that sync and keep the final convergence check after activation.
+        step = "download project";
+        await synced(device, project.id);
+        step = "finish background tool setup";
+        await waitForProjectTools(device, project.id, workspace.workspace_shorthand);
         step = "activate acceptance tool";
         await waitForAcceptanceTool(device, project.id);
         step = "sync project";
@@ -528,7 +549,8 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   await completion
     .poll(async () => (await reset.client.projects.query()).items.map((row) => row.id))
     .toEqual([projectId]);
-  await reset.client.projects.chooseFolder(projectId, { path: reset.folder, clone: false });
+  const workspace = await reset.client.projects.chooseFolder(projectId, { path: reset.folder, clone: false });
+  await waitForProjectTools(reset, projectId, workspace.workspace_shorthand);
   await waitForAcceptanceTool(reset, projectId);
   await synced(reset, projectId, completion);
   await completion

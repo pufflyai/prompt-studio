@@ -1,4 +1,4 @@
-import type { LinkIcon } from "pstdio-api-contracts";
+import type { LinkIcon } from "pst-api-contracts";
 import type { RequestFn } from "./request";
 
 export type LinkIconsClient = {

@@ -1,4 +1,4 @@
-import type { CommandContext, ExtensionResourcesApi, ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { CommandContext, ExtensionResourcesApi, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
 import { createMemoryActivity } from "./memory-activity";
 import { createMemoryRepoFiles } from "./memory-repo-files";
 
@@ -146,6 +146,7 @@ export const createCommandContextDefaults = (input: {
       combineQueuedFollowUps: unavailable,
       steerQueuedFollowUp: unavailable,
     },
+    notifications: { desktop: unavailable },
     activity: createMemoryActivity(),
     automation: { enqueue: unavailable, get: async () => undefined, list: async () => [], cancel: unavailable },
     // A signed-out device: every project is local until a test overrides the account.
@@ -177,6 +178,7 @@ export const createCommandContextDefaults = (input: {
     connections: { request: unavailable, stream: unavailable, oauthStatus: unavailable, callTool: unavailable },
     commands: {
       execute: unavailable,
+      discover: unavailable,
       continue: () => ({ type: "continue" }),
       patchParams: (params) => ({ type: "patchParams", params }),
       replaceParams: (params) => ({ type: "replaceParams", params }),

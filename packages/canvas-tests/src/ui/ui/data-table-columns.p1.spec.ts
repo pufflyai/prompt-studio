@@ -54,6 +54,8 @@ test("editable table moves column data using the keyboard and keeps its resize a
 
   await name.press("Space");
   await expect(name).toHaveAttribute("data-column-drop-target", "true");
+  // The keyboard sensor attaches its keydown listener on the next task in the preview frame.
+  await name.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   await page.keyboard.press("ArrowRight");
   await expect(table.getByRole("columnheader", { name: "Role", exact: true })).toHaveAttribute(
     "data-column-drop-target",

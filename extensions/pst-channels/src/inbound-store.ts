@@ -1,6 +1,8 @@
-import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, StoragePredicate, StorageRecord } from "@pstdio/sdk/extensions";
+import { outboundRoot } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
-import { save, schemaValue, stageDeliveryPayload } from "./store";
+import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
+import type { ThreadConversation } from "./thread-conversation";
 
 export type Binding = {
   schema: 1;
@@ -38,7 +40,15 @@ export type InboundFile = {
   name: string;
   fileId?: string;
   sizeBytes?: number;
-  skipped?: "unsupported" | "too_large" | "limit" | "unavailable" | "rate_limited" | "failed";
+  skipped?:
+    | "missing_scope"
+    | "unsupported"
+    | "too_large"
+    | "limit"
+    | "unavailable"
+    | "rate_limited"
+    | "retrieval_failed"
+    | "failed";
 };
 export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   botUserId?: string;
@@ -49,23 +59,22 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   status: InboundStatus;
   createdAt: number;
   diagnostic?: string;
+  alertOccurrenceId?: string;
+  sentRootId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
   requestId?: string;
+  /** The earlier message whose running request this message joined. That message posts the answer. */
+  joinedId?: string;
+  /** A joined mention still needs a diagnostic if the owner chose silence. */
+  quiet?: true;
+  connectionGeneration?: number;
   priorSessionId?: string;
   attachments?: InboundFile[];
   /** Slack asked to slow down while this file was read. */
   fileRetry?: { slackFileId: string; attempts: number; retryAt: number };
 };
-export type ThreadConversation = {
-  schema: 1;
-  id: string;
-  firstMessageId: string;
-  sessionId: string;
-  priorSessionId?: string;
-};
-
 const tasksInProgress = ["queued", "submitting", "submitted", "replying"] satisfies InboundStatus[];
 const unfinished: StoragePredicate = {
   any: [
@@ -87,51 +96,8 @@ const unfinished: StoragePredicate = {
     },
   ],
 };
-const maxPending = 100;
-export const inboxIndexes: StorageRecordIndex[] = [
-  {
-    name: "slack-bindings",
-    keyPrefix: "binding/",
-    orderBy: [{ field: "channelId", direction: "asc" }],
-    fields: {
-      channelId: { path: ["channelId"], type: "string" },
-      enabled: { path: ["enabled"], type: "boolean" },
-      generation: { path: ["generation"], type: "number" },
-      sessionId: { path: ["sessionId"], type: "string" },
-      mentionsOnly: { path: ["mentionsOnly"], type: "boolean" },
-      harnessId: { path: ["harness", "harnessId"], type: "string" },
-      model: { path: ["harness", "model"], type: "string" },
-      agentId: { path: ["agentTarget", "agentId"], type: "string" },
-      pendingActivation: { path: ["pendingRetirement", "enableAfterRetirement"], type: "boolean" },
-      retiringGeneration: { path: ["pendingRetirement", "previous", "generation"], type: "number" },
-    },
-  },
-  {
-    name: "slack-inbox",
-    keyPrefix: "ingress/",
-    equality: ["status", "conversationId"],
-    orderBy: [
-      { field: "createdAt", direction: "asc" },
-      { field: "messageTs", direction: "asc" },
-    ],
-    fields: {
-      id: { path: ["id"], type: "string" },
-      eventId: { path: ["eventId"], type: "string" },
-      channelId: { path: ["channelId"], type: "string" },
-      generation: { path: ["generation"], type: "number" },
-      threadTs: { path: ["threadTs"], type: "string" },
-      messageTs: { path: ["messageTs"], type: "string" },
-      createdAt: { path: ["createdAt"], type: "number" },
-      conversationId: { path: ["conversationId"], type: "string" },
-      status: { path: ["status"], type: "string" },
-      diagnostic: { path: ["diagnostic"], type: "string" },
-      waitingForDeliveryId: { path: ["waitingForDeliveryId"], type: "string" },
-      sessionId: { path: ["sessionId"], type: "string" },
-      requestId: { path: ["requestId"], type: "string" },
-      priorSessionId: { path: ["priorSessionId"], type: "string" },
-    },
-  },
-];
+export const maxPending = 100;
+export { inboxIndexes } from "./inbox-indexes";
 
 const sha = (parts: string[]) => Bun.CryptoHasher.hash("sha256", JSON.stringify(parts), "hex");
 const deferredRootAge = 10 * 60 * 1000;
@@ -143,7 +109,8 @@ const conversationId = (message: SlackMessage, generation: number) =>
   sha([message.appId, message.teamId, message.channelId, message.threadTs, String(generation)]);
 
 export const readBinding = async (storage: ExtensionStorageApi, channelId: string) => {
-  const record = await storage.records.read(storage.records.id(`binding/${channelId}`));
+  const key = channelId.startsWith("@") ? sha([channelId]) : channelId;
+  const record = await storage.records.read(storage.records.id(`binding/${key}`));
   return { record, value: schemaValue<Binding>(record) };
 };
 
@@ -176,18 +143,28 @@ const readyForWorker: StoragePredicate = {
   ],
 };
 
-export const pendingInbound = (storage: ExtensionStorageApi, limit: number, conversation?: string, cursor?: string) =>
+export const pendingInbound = (
+  storage: ExtensionStorageApi,
+  limit: number,
+  conversation?: string,
+  cursor?: string,
+  teamId?: string,
+) =>
   storage.records.query({
     index: "slack-inbox",
-    where: conversation
-      ? {
-          all: [readyForWorker, { field: "conversationId", op: "eq", value: conversation }],
-        }
-      : readyForWorker,
+    where: {
+      all: [
+        readyForWorker,
+        ...(teamId ? [{ field: "teamId", op: "eq" as const, value: teamId }] : []),
+        ...(conversation ? [{ field: "conversationId", op: "eq" as const, value: conversation }] : []),
+      ],
+    },
     fields: ["id", "conversationId"],
     limit,
     cursor,
   });
+
+export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as InboundStatus[]).includes(status);
 
 export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
   const earlier = await storage.records.query({
@@ -233,13 +210,20 @@ const rememberDeferredRoot = async (storage: ExtensionStorageApi, id: string) =>
 // Slack timestamps are decimal strings with exactly six fractional digits.
 const atOrAfter = (a: string, b: string) => (a.length === b.length ? a >= b : a.length > b.length);
 
-const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMessage) => {
+const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMessage, generation: number) => {
+  if (message.teamId.startsWith("@")) {
+    if (message.kind === "app_mention") return "accept";
+    const thread = await readThread(storage, conversationId(message, generation));
+    if (thread.value) return "accept";
+    const pending = await pendingInbound(storage, 1, conversationId(message, generation));
+    return pending.records.length ? "accept" : "ignored";
+  }
   if (message.messageTs === message.threadTs) {
     return message.channelId.startsWith("D") || message.kind === "app_mention" ? "accept" : "ignored";
   }
   const rootId = inboundId({ ...message, messageTs: message.threadTs });
   const root = await readInbound(storage, rootId);
-  if (root.value) return "accept";
+  if (root.value && !root.value.tooLong) return "accept";
   // A mention can arrive halfway through a conversation. Record only its
   // timestamp so subsequent replies can queue even before a session exists.
   const anchor = await storage.records.read(storage.records.id(`slack-mention/${rootId}`));
@@ -261,31 +245,64 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
     : "ignored";
 };
 
+const acceptsResponseMode = (binding: Binding, message: SlackMessage) =>
+  !binding.mentionsOnly ||
+  message.kind === "app_mention" ||
+  message.channelId.startsWith("D") ||
+  (!message.teamId.startsWith("@") && message.text.includes(`<@${message.botUserId}>`));
+
+function sourceDisposition(binding: Binding, message: SlackMessage) {
+  if (!acceptsResponseMode(binding, message)) return "ignored";
+  // While the previous generation retires, ask Slack to retry eligible mentions.
+  if (binding.pendingRetirement?.enableAfterRetirement && allowsInbound({ ...binding, enabled: true }, message))
+    return "retry";
+  return allowsInbound(binding, message) ? "accept" : "ignored";
+}
+
+const inboundAsset = (storage: ExtensionStorageApi, message: SlackMessage) =>
+  message.tooLong ? null : stageDeliveryPayload(storage, message.text);
+
+// Preserve the Slack message key for legacy sessions. A provider event ID
+// additionally fences replay across conversations and source replacements.
+const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage, generation?: number) => {
+  if (generation === undefined) return { edits: [] };
+  const key = sha([message.teamId, message.appId, message.eventId]);
+  const receipt = await storage.records.read(storage.records.id(`received/${key}`));
+  const digest = sha([JSON.stringify(message)]);
+  const prior = schemaValue<{ schema: 1; digest: string }>(receipt);
+  if (prior) return { decision: prior.digest === digest ? ("persisted" as const) : ("ignored" as const) };
+  return {
+    edits: [{ recordId: receipt.recordId, expectedRevision: receipt.revision, replace: { schema: 1, digest } }],
+  };
+};
+
+const initialStatus = (message: SlackMessage) =>
+  message.tooLong ? ({ status: "failed", diagnostic: "message_too_long" } as const) : ({ status: "queued" } as const);
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
+  connectionGeneration?: number,
 ): Promise<IngressDisposition> => {
   const id = inboundId(message);
+  const replay = await eventReceipt(storage, message, connectionGeneration);
+  if (replay.decision) return replay.decision;
   const existing = await readInbound(storage, id);
   if (existing.value) return "persisted";
-  const { value: binding } = await readBinding(storage, message.channelId);
-  if (!binding || !allowsInbound(binding, message)) return "ignored";
-  if (
-    binding.mentionsOnly &&
-    message.kind !== "app_mention" &&
-    !message.channelId.startsWith("D") &&
-    !message.text.includes(`<@${message.botUserId}>`)
-  )
-    return "ignored";
-  const disposition = await threadDisposition(storage, message);
+  const { value: binding, record } = await readBinding(storage, message.channelId);
+  if (!binding) return "ignored";
+  const decision = sourceDisposition(binding, message);
+  if (decision !== "accept") return decision;
+  const root = await outboundRoot(storage, binding, record.revision, message);
+  const disposition = root ? "accept" : await threadDisposition(storage, message, binding.generation);
   if (disposition === "retry" || disposition === "ignored") return disposition;
-  const anchor = disposition === "accept" ? undefined : disposition;
-  const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
+  const newMention = disposition === "accept" || message.tooLong ? undefined : disposition;
+  const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
   const pending = await storage.records.query({
     index: "slack-inbox",
-    where: unfinished,
+    where: { all: [unfinished, { field: "teamId", op: "eq", value: message.teamId }] },
     fields: ["id"],
     limit: maxPending,
   });
@@ -293,15 +310,17 @@ export const acceptInbound = async (
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
-  const { text, ...identity } = message;
-  const asset = await stageDeliveryPayload(storage, text);
+  const { text: _text, ...identity } = message;
+  const asset = await inboundAsset(storage, message);
   const next: Inbound = {
     ...identity,
+    ...root,
     schema: 1,
     id,
     generation: binding.generation,
+    ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
-    status: "queued",
+    ...initialStatus(message),
     createdAt: Math.max(Date.now(), (previous?.lastAcceptedAt ?? 0) + 1),
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot
@@ -314,19 +333,23 @@ export const acceptInbound = async (
         expectedRevision: clock.revision,
         replace: { schema: 1, lastAcceptedAt: next.createdAt },
       },
-      ...(disposition === "accept"
+      ...(!newMention
         ? []
         : [
             {
-              recordId: disposition.anchor.recordId,
-              expectedRevision: disposition.anchor.revision,
+              recordId: newMention.anchor.recordId,
+              expectedRevision: newMention.anchor.revision,
               replace: { schema: 1, messageTs: message.messageTs },
             },
           ]),
+      ...replay.edits,
       { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
   });
-  if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
+  if (outcome.state !== "refused" && outcome.state !== "needs-attention") {
+    queueChanged();
+    return "persisted";
+  }
   if ((await readInbound(storage, id)).value) return "persisted";
   if (rootId) await rememberDeferredRoot(storage, rootId);
   return "retry";

@@ -1,3 +1,4 @@
+import { arch, bloom, horizon, orbit, quilt, wave } from "./arrangements";
 import type { Random } from "./random";
 import type { Recipe } from "./recipe";
 import { type ShapeKind, shapeAspect, shapeBaseRotation } from "./shapes";
@@ -81,14 +82,10 @@ const solo = (recipe: Recipe, random: Random) => {
   return [place(kind, recipe.width / 2, recipe.height / 2, fit * 0.62 * recipe.scale, random.gaussian(0, 0.08))];
 };
 
-const arrange = (recipe: Recipe, random: Random) => {
-  if (recipe.layout === "shelf") return shelf(recipe, random);
-  if (recipe.layout === "solo") return solo(recipe, random);
-  return scatter(recipe, random);
-};
+const arrangements = { scatter, shelf, solo, arch, bloom, horizon, orbit, quilt, wave };
 
 export const layoutPlacements = (recipe: Recipe, random: Random) =>
-  arrange(recipe, random).map((placement) => ({
+  arrangements[recipe.layout](recipe, random).map((placement) => ({
     ...placement,
     x: placement.x + recipe.offsetX * recipe.width,
     y: placement.y + recipe.offsetY * recipe.height,

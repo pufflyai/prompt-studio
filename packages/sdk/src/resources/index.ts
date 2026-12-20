@@ -20,7 +20,7 @@ export type {
   SkillDetails,
   SkillWithContentDetails,
   WorkspaceEntryMoveInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 export type { AgentAvailabilityType, AgentInfo, AgentModel, AgentSkillsLayout } from "./agent";
 export { harnessLocalId } from "./agent";
 export type { FileRecord } from "./file";

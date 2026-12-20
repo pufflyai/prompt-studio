@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHmac, hkdfSync } from "node:crypto";
-import { spaceKeysSchema, teamOwnershipOfferSchema } from "pstdio-sync-contracts";
+import { spaceKeysSchema, teamOwnershipOfferSchema } from "pst-sync-contracts";
 import { createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import { connectManager } from "./database";
 import * as implementation from "./index";

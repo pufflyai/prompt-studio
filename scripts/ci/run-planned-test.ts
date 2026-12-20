@@ -15,6 +15,13 @@ interface RunOptions {
   env?: NodeJS.ProcessEnv;
   inheritProcessGroup?: boolean;
 }
+const checkStorage = (result: TestRunResult, error?: string) => {
+  if (!error) return;
+  result.complete = false;
+  result.reason = "ENOSPC during execution. Inspect native evidence before continuing.";
+  throw Object.assign(new Error(result.reason), { code: error });
+};
+
 export const runPlannedTest = async (plan: TestPlan, run: PlannedRun, result: TestRunResult, options: RunOptions) => {
   const { root, directory, executionId, signal } = options;
   const evidence = join(directory, run.id);
@@ -50,6 +57,7 @@ export const runPlannedTest = async (plan: TestPlan, run: PlannedRun, result: Te
   };
   if (needsBrowserQuarantineInventory(run))
     await discoverBrowserQuarantineInventory(root, evidence, run, env, signal, options.inheritProcessGroup);
+  result.outcome = "cancelled"; // Execution is unverified until the child returns.
   const outcome = await runCiChecks([{ id: run.id, cwd: join(root, run.cwd), command }], {
     priority: run.lane === "quarantine" ? "P2" : run.priority,
     concurrency: 1,
@@ -77,6 +85,7 @@ export const runPlannedTest = async (plan: TestPlan, run: PlannedRun, result: Te
     );
   }
   Object.assign(result, collectRunEvidence(root, evidence, run, plan, executionId));
+  checkStorage(result, outcome.results[0]?.storageError);
   if (result.nativeFailure && result.outcome === "success") result.outcome = "failure";
   if (
     run.lane === "quarantine" &&

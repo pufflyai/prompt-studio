@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, SessionSubmissionReceipt, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
-import { hash, readMarkdown } from "./storage";
+import { hash, readMarkdown, runKey } from "./storage";
 
 export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
@@ -21,12 +21,13 @@ export const runSchema = z.strictObject({
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   workspaceId: z.string(),
   threadId: z.string().optional(),
+  targetSessionId: z.string().optional(),
+  previousRunId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
   profileGeneration: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
-  learningPolicyRevision: z.string().optional(),
   status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
   sessionId: z.string().nullable(),
   submissionStarted: z.boolean().optional(),
@@ -39,6 +40,7 @@ export const runSchema = z.strictObject({
     .enum(["accepted", "queued", "running", "awaiting-input", "completed", "failed", "cancelled"])
     .optional(),
   exitCause: z.string().optional(),
+  // "learning" marks reviews saved by the removed memory proposals feature; Activity hides them.
   triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
@@ -47,6 +49,12 @@ export const runSchema = z.strictObject({
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
+
+export async function loadRun(storage: ExtensionStorageApi, id: string) {
+  const record = await storage.records.read(storage.records.id(runKey(id)));
+  if (!record.exists || record.deleted) return null;
+  return { record, run: runSchema.parse(record.value) };
+}
 
 export const wakeSchema = z.strictObject({
   agentId: z.string().min(1).max(100),
@@ -81,7 +89,7 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
 }
 
 export type RunTrigger =
-  | { kind: "manual" | "learning" }
+  | { kind: "manual" }
   | { kind: "routine"; routineId: string; routineRevision: string }
   | { kind: "scheduled"; profileGeneration: string };
 
@@ -92,14 +100,18 @@ export function createRunIntent(
   trigger: RunTrigger,
   id: string,
   promptHash: string,
+  { latest, prior }: { latest?: string; prior?: AgentRun },
 ): AgentRun {
+  const reply = trigger.kind === "manual" ? thread : undefined;
+  // The Activity index breaks timestamp ties by hash, which can reverse rapid replies.
+  const earliest = reply ? Date.parse(latest ?? reply.createdAt) + 1 : 0;
   const model = thread ? thread.model : agent.harness.model;
   const harnessParams = thread ? thread.params : agent.harness.params;
   return {
     id,
     projectId,
     agentId: agent.id,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(Math.max(Date.now(), earliest)).toISOString(),
     promptHash,
     harness: thread?.harness ?? agent.harness.harnessId,
     ...(thread ? { threadId: thread.id } : {}),
@@ -109,9 +121,10 @@ export function createRunIntent(
     configRevision: thread?.configRevision ?? agent.configRevision,
     identityRevision: thread?.identityRevision ?? agent.identityRevision,
     memoryRevision: thread?.memoryRevision ?? agent.memoryRevision,
-    ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
     sessionId: null,
+    ...(reply?.sessionId ? { targetSessionId: reply.sessionId } : {}),
+    ...(prior ? { previousRunId: prior.id } : {}),
     agentName: supervisorName,
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
@@ -143,6 +156,8 @@ export function isMatchingRunReceipt(
       receipt.key === run.admissionKey &&
       receipt.projectId === run.projectId &&
       receipt.deviceId === run.deviceId &&
-      (!run.requestId || (receipt.requestId === run.requestId && receipt.sessionId === run.sessionId)),
+      (!run.targetSessionId || receipt.sessionId === run.targetSessionId) &&
+      (!run.sessionId || receipt.sessionId === run.sessionId) &&
+      (!run.requestId || receipt.requestId === run.requestId),
   );
 }

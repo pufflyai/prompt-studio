@@ -1,6 +1,6 @@
 import { Box, chakra, Text, useSlotRecipe } from "@chakra-ui/react";
 import type { DataTableRendererChartOptions } from "@pstdio/sdk/extensions";
-import { readDataTableChartValue } from "pstdio-api-contracts/collections";
+import { readDataTableChartValue } from "pst-api-contracts/collections";
 import { useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { dataTableRecipe } from "@/theme/recipes/data-table";

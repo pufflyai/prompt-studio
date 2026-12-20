@@ -7,8 +7,8 @@ import {
   type StorageRecordQueries,
   type StorageRecordQuery,
   storageLimits,
-} from "pstdio-api-contracts/extension-kernel";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+} from "pst-api-contracts/extension-kernel";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 
 export interface CollectionPageSelection {
   index: string;

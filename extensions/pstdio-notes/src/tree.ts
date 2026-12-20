@@ -1,6 +1,14 @@
-import { defineNavigationTree, defineView, l10n, viewDataEvents, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  artifactChanged,
+  defineNavigationTree,
+  defineView,
+  l10n,
+  viewDataEvents,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
 import { notesFileAccess } from "./file-access";
 import { listFolders } from "./folders";
+import { documents } from "./mounts";
 import { moveTreeNote } from "./note-movement";
 import { listNotes, type NotesMount } from "./notes";
 import { noteResource, notesChanged, notesMount, noteTarget } from "./pages";
@@ -16,7 +24,7 @@ export const notesTree = defineView({
   title: l10n("views.noteList", "Notes"),
   body: {
     kind: "tree",
-    refreshEvents: [notesChanged, viewDataEvents.workspacesChanged],
+    refreshEvents: [notesChanged, artifactChanged(documents), viewDataEvents.workspacesChanged],
     onMove: async (ctx, { source, target, position }) => {
       if (!(await notesFileAccess(ctx)).writable) throw new Error("Notes are read-only.");
       if (!target) return;

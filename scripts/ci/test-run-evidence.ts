@@ -35,7 +35,7 @@ const completeBrowserReport = (
   );
 const hasNativeCases = (run: PlannedRun) =>
   ["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner) ||
-  (run.runner === "integration" && ["pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(run.owner));
+  (run.runner === "integration" && ["pst-relay", "pst-relay-monitoring", "pst-psx"].includes(run.owner));
 export const collectRunEvidence = (
   root: string,
   directory: string,
@@ -141,18 +141,21 @@ export const collectRunEvidence = (
           matchesPlatform(entry, run.target.platform, run.target.arch) &&
           run.quarantineIds.includes(`${entry.file}:${entry.name}`),
       );
-      if (!expected.length || expected.length !== run.quarantineIds.length)
+      if (
+        !expected.length ||
+        new Set(expected.map((entry) => `${entry.file}:${entry.name}`)).size !== run.quarantineIds.length
+      )
         throw new Error("Unregistered quarantine selection");
       quarantine = verifyBunQuarantineCases(cases, expected);
     } else if (
       run.lane === "stable" &&
-      ["packaged-browser", "component"].includes(run.runner) &&
+      ["packaged-browser", "component", "desktop"].includes(run.runner) &&
       run.quarantineIds.length
     ) {
       const expected = quarantineRegistry.filter(
         (entry) => reportedFiles.includes(entry.file) && run.quarantineIds.includes(`${entry.file}:${entry.name}`),
       );
-      // Packaged shards report registered cases as skipped; component selection filters them out.
+      // Packaged shards report registered cases as skipped; component and desktop selection filter them out.
       assertStableQuarantineExclusions(cases, expected, run.runner === "packaged-browser");
     }
     if (!complete) reason = "Runner evidence is incomplete or does not match the selected plan";

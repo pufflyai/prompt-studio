@@ -5,8 +5,7 @@ import { useState } from "react";
 import type { MemoryOperation } from "../memory";
 import { type MemoryCategory, memoryCategories } from "../memory-categories";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList, memoryCategoryLabel } from "./memory-card";
-import { MemoryProposals } from "./memory-proposals";
-import { acknowledgeDraft } from "./model";
+import { acknowledgeDraft, errorMessage } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
 
 type Settings = Awaited<ReturnType<Client["commands"]["ui.settings.read"]>>;
@@ -134,7 +133,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                     await refresh();
                     setReviewed(saved.memory.revision);
                   } catch (cause) {
-                    setError(String(cause));
+                    setError(errorMessage(cause));
                   } finally {
                     setBusy(false);
                   }
@@ -177,7 +176,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                 setEdit((current) => acknowledgeDraft(current, edit, { revision: saved.revision, isNew: false }));
                 setReviewed(undefined);
               } catch (cause) {
-                setError(String(cause));
+                setError(errorMessage(cause));
                 await refresh();
               } finally {
                 setBusy(false);
@@ -237,17 +236,6 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
           )}
         </MemoryList>
       )}
-      <Text textStyle="label/XS/regular" color="fg.muted">
-        {data.memory.used} / {data.memory.limit} {t("agents.characters", "characters")}
-      </Text>
-      <MemoryProposals
-        client={client}
-        agentId={agentId}
-        t={t}
-        memoryRevision={data.memory.revision}
-        editing={!!edit}
-        refresh={refresh}
-      />
     </Stack>
   );
 }

@@ -1,4 +1,4 @@
-import type { Page, PageQuery, SkillDetails, SkillWithContentDetails } from "pstdio-api-contracts";
+import type { Page, PageQuery, SkillDetails, SkillWithContentDetails } from "pst-api-contracts";
 import type { Skill, SkillWithContent } from "../resources";
 import { pageQuery } from "./page-query";
 import type { RequestFn } from "./request";

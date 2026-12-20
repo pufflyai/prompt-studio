@@ -1,5 +1,5 @@
 import type { CanvasTheme } from "@pstdio/canvas";
-import { createThemeTokens, type ThemeMode, type VsCodeColorTheme } from "pstdio-theme";
+import { createThemeTokens, type ThemeMode, type VsCodeColorTheme } from "pst-theme";
 import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";
 import { canvasVsCodeThemes } from "@/theme/custom/vscode-theme.canvas-fixture";
 import { defaultThemePreferences, type ThemePreferenceOption } from "@/utils/apply-theme-preference";
@@ -19,7 +19,16 @@ export const retroThemes = [
 /** A sans-serif interface with serif display and document typefaces and its own link color. */
 export const documentSerifTheme = bundledTheme("document-serif", "Document serif", "light", {
   colors: { "textLink.foreground": "#8A3FFC" },
-  pstdio: { uiCore: { displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] } },
+  pstdio: {
+    uiCore: {
+      displayFontFamily: ["Georgia", "serif"],
+      documentFontFamily: ["Georgia", "serif"],
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentH2Size: 22,
+      documentHeadingWeight: 600,
+    },
+  },
 });
 
 /**

@@ -22,7 +22,7 @@ export const exportDiagnostics = async () => {
   shell.showItemInFolder(selected.filePath);
 };
 
-export const exportFromMenu = (logger: ReturnType<typeof import("pstdio-logging").createLogger>) => () => {
+export const exportFromMenu = (logger: ReturnType<typeof import("pst-logging").createLogger>) => () => {
   void exportDiagnostics().catch((err) => {
     logger.error({ event: "desktop.diagnostics.failed", err }, "Export failed");
     dialog.showErrorBox("Could not export diagnostics", "Choose a new file in a writable folder and try again.");

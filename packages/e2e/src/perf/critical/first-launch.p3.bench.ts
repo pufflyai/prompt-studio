@@ -2,8 +2,8 @@ import { strict as assert } from "node:assert";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { desktopBudgets } from "pstdio-benchmarks";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { desktopBudgets } from "pst-benchmarks";
+import { runScenario } from "pst-benchmarks/writer";
 import { afterPaint, desktopWorkload } from "./desktop-lifecycle";
 import { request, selectProject } from "./desktop-project";
 

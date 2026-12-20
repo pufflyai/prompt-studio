@@ -1,10 +1,27 @@
-import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  definePage,
+  defineView,
+  type ExtensionContextBase,
+  l10n,
+  params,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { create } from "./commands";
-import { agentsChanged } from "./events";
-import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
-import { agentRef, projectAgents, projectSupervisor, requireLocalProject, settingsSchema } from "./profiles";
+import { agentActivityView } from "./agent-ui-views";
+import { agentsChanged, changed } from "./events";
+import { activityPageReference } from "./navigation";
+import { createAgent, projectSupervisor, settingsSchema } from "./profiles";
 import { supervisorInstructions } from "./supervisor-defaults";
+
+async function availableSupervisor(ctx: ExtensionContextBase) {
+  const supervisor = await projectSupervisor(ctx.storage);
+  if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
+  if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
+  if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
+    throw new Error("Use the device that runs Supervisor.");
+  return supervisor;
+}
 
 export const openProjectAgent = defineCommand({
   id: "open",
@@ -12,97 +29,43 @@ export const openProjectAgent = defineCommand({
   cli: true,
   palette: [{ group: "Supervisor", icon: "bot" }],
   async run(ctx) {
-    await requireLocalProject(ctx);
-    const saved = await projectAgents(ctx.storage);
-    if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
-    const supervisor = await projectSupervisor(ctx.storage);
-    if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
-    if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
-    if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
-      throw new Error("Use the device that runs Supervisor.");
-    openAgent(ctx, { ...supervisor, name: "Supervisor" });
+    if (await projectSupervisor(ctx.storage)) await availableSupervisor(ctx);
+    ctx.navigation.open({ kind: "page", page: activityPageReference });
   },
 });
 
-export const agentHeader = defineView({
-  id: "agent-setup",
+// Reading navigation must never create a profile. Only opening Activity
+// requests defaults, and concurrent tabs share the same project record.
+export const ensureSupervisor = defineCommand({
+  id: "ui.activity.ensure",
+  title: "Open Supervisor activity",
+  params: { harness: params.json() },
+  async run(ctx, { harness }) {
+    if (await projectSupervisor(ctx.storage)) return (await availableSupervisor(ctx)).id;
+    if (!harness) return null;
+    let saved: Awaited<ReturnType<typeof createAgent>>;
+    try {
+      saved = await createAgent(
+        ctx,
+        { ...settingsSchema.parse({ harness }), identity: supervisorInstructions },
+        { startProjectCheck: false },
+      );
+    } catch (error) {
+      if (!(await projectSupervisor(ctx.storage))) throw error;
+      return (await availableSupervisor(ctx)).id;
+    }
+    await changed(ctx, saved.id);
+    return saved.id;
+  },
+});
+
+export const activityPage = definePage({
+  id: activityPageReference.id,
   title: l10n("agents.title", "Supervisor"),
-  body: {
-    kind: "actionBar",
-    refreshEvents: [agentsChanged],
-    async query(ctx) {
-      await requireLocalProject(ctx);
-      const saved = await projectAgents(ctx.storage);
-      if (!saved.length)
-        return {
-          items: [
-            {
-              id: "setup-agent",
-              label: create.title,
-              icon: "plus",
-              action: { kind: "page" as const, page: agentSetupPageReference },
-            },
-          ],
-        };
-      const supervisor = await projectSupervisor(ctx.storage);
-      if (!supervisor || supervisor.deleting || supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
-        return { items: [] };
-      return {
-        items: [
-          {
-            id: "open-agent",
-            label: openProjectAgent.title,
-            icon: "bot",
-            action: {
-              kind: "page" as const,
-              page: agentPageReference,
-              resource: agentRef(ctx, { ...supervisor, name: "Supervisor" }),
-            },
-          },
-        ],
-      };
-    },
-  },
-});
-
-export const agentSetupView = defineView({
-  id: "agent-setup-form",
-  title: create.title,
-  body: {
-    kind: "controls",
-    refreshEvents: [agentsChanged],
-    async query(ctx) {
-      await requireLocalProject(ctx);
-      if ((await projectAgents(ctx.storage)).length)
-        throw new Error("This project already has Supervisor. Open Supervisor on its assigned device.");
-      return {
-        params: [
-          {
-            type: "harness" as const,
-            id: "harness",
-            name: "Harness and model",
-            description: typeof create.description === "string" ? create.description : create.description?.default,
-            defaultValue: { harnessId: "" },
-          },
-        ],
-      };
-    },
-    async onApply(ctx, { values }) {
-      const input = { ...settingsSchema.parse(values), identity: supervisorInstructions };
-      const outcome = await ctx.commands.execute(create.ref, { params: input });
-      if (!outcome.ok) throw new Error(outcome.reason);
-      openAgent(ctx, outcome.value);
-    },
-  },
-});
-
-export const agentSetupPage = definePage({
-  id: agentSetupPageReference.id,
-  title: create.title,
-  path: "setup",
+  path: "activity",
+  params: { thread: { type: "string" }, reply: { type: "string" }, part: { type: "string" } },
   mode: workbenchModes.project,
-  parent: agentsPageReference,
-  main: { kind: "view", view: agentSetupView.ref, cardinality: "one", presentation: "page" },
+  main: { kind: "view", view: agentActivityView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 

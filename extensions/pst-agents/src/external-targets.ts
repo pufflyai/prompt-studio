@@ -9,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
+import { alertSession } from "./alert-session";
 import { changed } from "./events";
 import {
   currentTarget,
@@ -17,33 +18,52 @@ import {
   policySchema,
   requestSchema,
   requireCaller,
+  sourceRevision,
   type TargetRequest,
   unavailable,
 } from "./external-policy";
 import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
-import {
-  agentRef,
-  agentSchema,
-  loadAgent,
-  requireDevice,
-  requireExecutionWorkspace,
-  supportsSupervisorHarness,
-} from "./profiles";
+import { agentRef, agentSchema, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
 import { agentKey, StaleRevision, saveRecords } from "./storage";
 
+// Normalize the public address once. Legacy keys remain stable for policy and receipt recovery.
+const parseAddress = <T extends { teamId: string; channelId: string; threadId?: string; address?: unknown }>({
+  address,
+  ...fields
+}: T) => {
+  if (address === undefined) {
+    if (fields.teamId.startsWith("@") || fields.channelId.startsWith("@")) throw unavailable();
+    return { contractVersion: 1 as const, fields };
+  }
+  const id = z
+    .string()
+    .min(1)
+    .max(160)
+    .regex(/^[^\p{C}]+$/u);
+  const a = z
+    .strictObject({
+      version: z.literal(2),
+      provider: z.string().regex(/^[a-z0-9-]+\.[a-z0-9-]+$/),
+      account: id,
+      conversation: id,
+      thread: id.optional(),
+    })
+    .parse(address);
+  if (
+    fields.teamId !== `@${a.provider}/${a.account}` ||
+    fields.channelId !== `@${a.provider}/${a.conversation}` ||
+    fields.threadId !== a.thread
+  )
+    throw unavailable();
+  return { contractVersion: a.version, fields };
+};
 const installationParams = {
+  address: params.json(),
   agentId: params.text({ required: true, label: l10n("external.agent", "Supervisor ID") }),
   appId: params.text({ required: true, label: l10n("external.app", "App ID") }),
   teamId: params.text({ required: true, label: l10n("external.team", "Workspace ID") }),
   channelId: params.text({ required: true, label: l10n("external.channel", "Channel ID") }),
-};
-
-export const externalApprovalParams = {
-  appId: installationParams.appId,
-  teamId: installationParams.teamId,
-  channelId: installationParams.channelId,
-  enabled: params.boolean({ label: l10n("external.enabled", "Allow this channel") }),
 };
 
 const savePolicy = (
@@ -62,38 +82,6 @@ const savePolicy = (
     },
   ]);
 
-export const approveExternal = defineCommand({
-  id: "external-approve",
-  requiresOwnerConfirmation: true,
-  title: l10n("external.approve", "Manage channel access"),
-  params: {
-    ...externalApprovalParams,
-    expectedRevision: params.text(),
-    agentId: params.text({ required: true, resolvedFrom: "resource", label: l10n("external.agent", "Supervisor ID") }),
-  },
-  async run(ctx, { enabled, expectedRevision, ...fields }) {
-    const owner = requireCaller(ctx, "owner");
-    const input = installationSchema.parse(fields);
-    const { agent, record: savedAgent } = await loadAgent(ctx.storage, input.agentId);
-    await requireDevice(ctx, agent);
-    if (owner.deviceId !== agent.deviceId) throw unavailable();
-    const id = await policyAddress(ctx, input);
-    const current = await ctx.storage.records.read(id);
-    const previous = current.exists && !current.deleted ? policySchema.parse(current.value) : undefined;
-    if (expectedRevision !== undefined && expectedRevision !== (previous?.revision ?? "new"))
-      throw new Error("Channel access changed. Review it again.");
-    const policy = {
-      ...input,
-      deviceId: agent.deviceId,
-      revision: crypto.randomUUID(),
-      enabled: enabled === true,
-    };
-    await savePolicy(ctx, current, savedAgent, policy);
-    await changed(ctx, agent.id).catch(() => undefined);
-    return { contractVersion: 1 as const, revision: policy.revision, enabled: policy.enabled };
-  },
-});
-
 export const retireExternalBinding = defineCommand({
   id: "external-fence-binding",
   title: l10n("external.fenceBinding", "Retire a Slack binding generation"),
@@ -104,34 +92,42 @@ export const retireExternalBinding = defineCommand({
   },
   async run(ctx, { revision, generation, ...fields }) {
     const caller = requireCaller(ctx, "binding");
-    const input = installationSchema.parse(fields);
+    const parsed = parseAddress(fields);
+    const input = installationSchema.parse(parsed.fields);
     const next = z.number().int().positive().parse(generation);
     const record = await ctx.storage.records.read(await policyAddress(ctx, input));
-    const parsed = policySchema.safeParse(record.value);
-    const policy = parsed.success && !record.deleted ? parsed.data : undefined;
-    const fenced = { contractVersion: 1 as const, fenced: true as const };
-    if (!policy?.enabled || policy.revision !== revision || next <= (policy.minimumBindingGeneration ?? 0))
-      return fenced;
+    const policy = record.exists && !record.deleted ? policySchema.parse(record.value) : undefined;
+    const fenced = { contractVersion: parsed.contractVersion, fenced: true as const };
+    if (next <= (policy?.minimumBindingGeneration ?? 0)) return fenced;
     const savedAgent = await ctx.storage.records.read(ctx.storage.records.id(agentKey(input.agentId)));
     if (!savedAgent.exists || savedAgent.deleted) return fenced;
     const agent = agentSchema.parse(savedAgent.value);
     await requireDevice(ctx, agent);
     if (caller.deviceId !== agent.deviceId) throw unavailable();
 
-    await savePolicy(ctx, record, savedAgent, { ...policy, minimumBindingGeneration: next });
+    if (revision !== policy?.revision && revision !== (await sourceRevision(ctx, input, agent))) return fenced;
+    await savePolicy(ctx, record, savedAgent, { ...input, deviceId: agent.deviceId, minimumBindingGeneration: next });
     return fenced;
   },
 });
 
 export const externalPolicy = defineCommand({
   id: "external-policy",
-  title: l10n("external.policy", "Read approved Slack Supervisor target"),
+  title: l10n("external.policy", "Resolve Slack Supervisor target"),
   params: installationParams,
   async run(ctx, fields) {
-    const caller = requireCaller(ctx, "binding");
-    const { agent, policy } = await currentTarget(ctx, installationSchema.parse(fields), undefined);
-    if (!ctx.sessions.submissions || caller.deviceId !== agent.deviceId) throw unavailable();
-    return { contractVersion: 1 as const, revision: policy.revision, agentId: policy.agentId };
+    const parsed = parseAddress(fields);
+    const input = installationSchema.parse(parsed.fields);
+    const { agent } = await loadAgent(ctx.storage, input.agentId);
+    await requireDevice(ctx, agent);
+    if (!ctx.sessions.submissions) throw unavailable();
+    return {
+      contractVersion: parsed.contractVersion,
+      conditionalSteering: true,
+      revision: await sourceRevision(ctx, input, agent),
+      agentId: agent.id,
+      enabled: agent.enabled,
+    };
   },
 });
 
@@ -161,10 +157,11 @@ const recoverSuperseded = async (
     async (guard) => guard && (await ctx.storage.records.read(guard.recordId)).revision !== guard.revision,
   );
   if (!(await Promise.all(reads)).some(Boolean)) throw conflict;
-  await currentTarget(ctx, input, input.revision);
+  await currentTarget(ctx, input);
   return ctx.sessions.submissions.get({ key });
 };
 
+const steering = (input: TargetRequest) => (input.steerIfRequestId ? { steerIfRequestId: input.steerIfRequestId } : {});
 const submit = async (
   ctx: CommandContext,
   input: TargetRequest,
@@ -174,7 +171,7 @@ const submit = async (
   const prompt = input.prompt;
   if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
   return withEnabledAgent(ctx, input.agentId, async ({ agent: saved, record }) => {
-    const { agent } = await currentTarget(ctx, input, input.revision);
+    const agent = await currentTarget(ctx, input);
     const precondition = { recordId: record.recordId, revision: record.revision };
     const admit = (
       target: SessionSubmissionInput["target"],
@@ -195,7 +192,7 @@ const submit = async (
           if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
           const { record: current } = await requireEnabledAgent(ctx, input.agentId);
           if (current.revision !== precondition.revision) {
-            await currentTarget(ctx, input, input.revision);
+            await currentTarget(ctx, input);
             return null;
           }
           const admitted = workspace && (await retireExternalWorkspace(ctx, scope.key, workspace));
@@ -204,10 +201,17 @@ const submit = async (
         });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
-      return admit({ kind: "existing", sessionId: scope.thread.sessionId });
+      return admit({
+        kind: "existing",
+        sessionId: scope.thread.sessionId,
+        ...steering(input),
+      });
     }
     if (scope.thread) throw unavailable();
-    if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
+    if (input.alertOccurrenceId) {
+      const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
+      return admit({ kind: "existing", sessionId });
+    }
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
     const workspace = await externalWorkspace(
@@ -222,11 +226,11 @@ const submit = async (
     });
     if (!workspace) return null;
     try {
-      await currentTarget(ctx, input, input.revision);
+      await currentTarget(ctx, input);
       return await admit(
         {
           kind: "new",
-          title: "Slack · Supervisor",
+          title: input.teamId.startsWith("@") ? "Channels · Supervisor" : "Slack · Supervisor",
           workspaceId: workspace.id,
           harness: agent.harness,
           anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
@@ -255,13 +259,14 @@ const requestParams = {
 
 const resolveExternal = async (
   ctx: CommandContext,
-  fields: Omit<z.input<typeof requestSchema>, "attachments"> & { attachments?: unknown },
+  fields: Omit<z.input<typeof requestSchema>, "attachments"> & { attachments?: unknown; address?: unknown },
   operation: TargetRequest["operation"],
 ) => {
   const authority = requireCaller(ctx, "channels");
-  const input = { ...requestSchema.parse(fields), operation };
-  const { policy } = await currentTarget(ctx, input, input.revision);
-  if (!ctx.sessions.submissions || authority.deviceId !== policy.deviceId) throw unavailable();
+  const { contractVersion, fields: request } = parseAddress(fields);
+  const input = { ...requestSchema.parse(request), operation };
+  const agent = await currentTarget(ctx, input);
+  if (!ctx.sessions.submissions || authority.deviceId !== agent.deviceId) throw unavailable();
   const audiencePartition = await hash(
     JSON.stringify([
       input.agentId,
@@ -284,9 +289,9 @@ const resolveExternal = async (
       if (error instanceof AgentOff) return "skipped" as const;
       throw error;
     }));
-  if (receipt === "skipped") return { contractVersion: 1 as const, runId: key, status: receipt, target: null };
-  if (!receipt) return { contractVersion: 1 as const, runId: key, status: "queued" as const, target: null };
-  if (receipt.projectId !== ctx.projectId || receipt.deviceId !== policy.deviceId) throw unavailable();
+  if (receipt === "skipped") return { contractVersion, runId: key, status: receipt, target: null };
+  if (!receipt) return { contractVersion, runId: key, status: "queued" as const, target: null };
+  if (receipt.projectId !== ctx.projectId || receipt.deviceId !== agent.deviceId) throw unavailable();
   if (thread && thread.sessionId !== receipt.sessionId) throw unavailable();
   if (!thread) {
     await saveRecords(ctx.storage, [
@@ -302,7 +307,8 @@ const resolveExternal = async (
       if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
     });
   }
-  return reply(receipt, key, audiencePartition);
+  if (!thread || operation !== "read") await changed(ctx, agent.id).catch(() => undefined);
+  return { ...reply(receipt, key, audiencePartition), contractVersion };
 };
 
 const submissionParams = {
@@ -313,27 +319,26 @@ const submissionParams = {
 
 export const startExternal = defineCommand({
   id: "external-start",
-  title: l10n("external.start", "Start an approved external Supervisor session"),
-  params: submissionParams,
+  title: l10n("external.start", "Start an external Supervisor session"),
+  params: { ...submissionParams, alertOccurrenceId: params.text() },
   run: (ctx, fields) => resolveExternal(ctx, fields, "start"),
 });
 
 export const continueExternal = defineCommand({
   id: "external-continue",
-  title: l10n("external.continue", "Continue an approved external Supervisor session"),
-  params: submissionParams,
+  title: l10n("external.continue", "Continue an external Supervisor session"),
+  params: { ...submissionParams, steerIfRequestId: params.text() },
   run: (ctx, fields) => resolveExternal(ctx, fields, "continue"),
 });
 
 export const readExternal = defineCommand({
   id: "external-receipt",
-  title: l10n("external.receipt", "Read an approved external Supervisor receipt"),
+  title: l10n("external.receipt", "Read an external Supervisor receipt"),
   params: requestParams,
   run: (ctx, fields) => resolveExternal(ctx, fields, "read"),
 });
 
 export const externalTargetCommands = [
-  approveExternal,
   externalPolicy,
   retireExternalBinding,
   startExternal,

@@ -39,7 +39,7 @@ const menuValues = (page: Page, name: string) =>
 test("Note actions share identity and rename the inactive subject across navigation and breadcrumbs", async ({
   page,
   request,
-}, testInfo) => {
+}) => {
   const root = mkdtempSync(join(tmpdir(), "note-resource-menu-"));
   try {
     const project = await createProject(request, root);
@@ -77,7 +77,6 @@ test("Note actions share identity and rename the inactive subject across navigat
     await expect(breadcrumb.getByText("Renamed while inactive", { exact: true })).toBeVisible();
     await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
     expect(await menuValues(page, "Note")).toEqual(expected);
-    await page.screenshot({ path: testInfo.outputPath("note-menu-parity.png") });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -86,7 +85,7 @@ test("Note actions share identity and rename the inactive subject across navigat
 test("Artifact actions keep rename defaults and refresh breadcrumb names through owner events", async ({
   page,
   request,
-}, testInfo) => {
+}) => {
   const root = mkdtempSync(join(tmpdir(), "artifact-resource-menu-"));
   try {
     writeFileSync(join(root, "b.html"), "<title>Artifact B</title><p>B</p>");
@@ -122,7 +121,6 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     await expect(page).toHaveURL(route);
     await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
     expect(await commandActions()).toEqual(expected);
-    await page.screenshot({ path: testInfo.outputPath("artifact-menu-parity.png") });
     await page.keyboard.press("Escape");
     await execute(request, project.id, "artifacts", "rename-resource", {
       artifactId: b.artifactId,

@@ -2,7 +2,7 @@
 
 ## Validation
 
-Use Bun 1.4.4 and Node 26.7.0, matching CI. Install dependencies with `bun install --frozen-lockfile`. The database workspace installation generates an empty engine image matched to the installed PGlite version. Source runtimes and migration workers restore this image instead of running PostgreSQL initialization for every open. It contains no application schema or user data; source startup still runs application migrations. Installations that use `--ignore-scripts` must run `bun run --cwd packages/pstdio-db postinstall` before starting the source API. The root pins `node-gyp` so native addon install scripts use the local build tool instead of a temporary `bunx node-gyp@latest` download.
+Use Bun 1.4.4 and Node 26.7.0, matching CI. Install dependencies with `bun install --frozen-lockfile`. The database workspace installation generates an empty engine image matched to the installed PGlite version. Source runtimes and migration workers restore this image instead of running PostgreSQL initialization for every open. It contains no application schema or user data; source startup still runs application migrations. Installations that use `--ignore-scripts` must run `bun run --cwd packages/pst-db postinstall` before starting the source API. The root pins `node-gyp` so native addon install scripts use the local build tool instead of a temporary `bunx node-gyp@latest` download.
 
 When upgrading Bun, align the root `packageManager` pin, Bun engine requirements, all `@types/bun` dependencies, the lockfile, and every Docker image, including `infra/local/Dockerfile`. Update the local Bun executable and current setup documentation to the same version before validating.
 
@@ -44,9 +44,9 @@ bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra
 `static_checks` runs the first two on every stage. External sites are checked separately by the **Documentation links** workflow (`.github/workflows/docs-external-links.yml`) every Monday and on manual dispatch, so an outage elsewhere cannot fail a pull request. Run it locally with `bun run --cwd scripts verify:docs-external-links`.
 
 ```bash
-bun run test -- --file packages/pstdio-dashboard/src/workbench.p0.test.ts
-bun run --cwd packages/pstdio-dashboard test -- src/workbench.p0.test.ts
-bun run test -- --scope pstdio-api --priority p1
+bun run test -- --file packages/pst-dashboard/src/workbench.p0.test.ts
+bun run --cwd packages/pst-dashboard test -- src/workbench.p0.test.ts
+bun run test -- --scope pst-api --priority p1
 bun run test -- --stage merge_queue --base origin/main --list
 bun run test -- --file packages/e2e/src/ui/startup.p1.spec.ts
 ```
@@ -111,6 +111,60 @@ When an exceptional case needs source benchmark qualification, use `gh workflow 
 
 After repairs, rerun failed or affected checks and record their inputs. A complete full-suite rerun is not required. Documentation and routine cosmetic changes retain [scoped verification](../../guidance/0005-testing.md#4-prove-it-works). Explicit full-validation requests still apply. Existing runs keep their original commands, revisions and interrupted or completed status.
 
+### Recover from a full disk
+
+Before cloning, review checks the free space on each volume. Allow 8 GiB for the private cache and checkout (measured after 84 assignments), 5 GiB in the system temp folder for each distinct extension fixture preparation (observed up to 4.6 GiB for 11 extensions), and 1 GiB of headroom per workload volume. That is 14 GiB for one preparation on a shared disk. A separate report volume needs room for four block-rounded copies of the initial report, including room for growth. Optional build-cache writes check their own volume before each upload. These estimates exclude Docker storage. Other processes can consume space faster than the one-second checks.
+
+1. An `insufficient_capacity` outcome blocks review. If the report cannot be replaced, check the terminal for a recovery report in the run directory or a printed summary. Keep the last readable checkpoints and native evidence. Use `--list` with the original options at the same commit to recover the plan.
+2. Free space only from your own completed runs after preserving evidence. If installation never finished, restart the original command. If validation started, compare the plan's setup, static and package checks against `checks.json` in the run directory. Missing results are unverified. If the build stopped before tests started, resolve its cause and restart the original command. If assignments already started, keep their results and recover outstanding static or package checks independently. Use the example below with the check ID from the plan by replacing the run IDs with `--check <check-id>`.
+3. For test assignments, find `test-results/ci/planned/*/execution.json` inside the disposable checkout. Match its plan digest. After setting `execution` to that file, list assignment status with the command below. Missing entries have no saved evidence. If there is no checkpoint, all assignments still need verification.
+
+```sh
+jq -r '(.results | INDEX(.runId)) as $results | .runIds[] as $id |
+  [$id, ($results[$id].outcome // "unrecorded"), ($results[$id].complete // false)] | @tsv' "$execution"
+```
+
+4. Check the execution's `errors` and native reports. Preserve verified, complete successes and verified quarantine failures on unchanged inputs. Separate assertion failures from cancelled, incomplete and unrun work. Never retry unchanged assertion failures.
+5. After the prerequisite build succeeds, use the saved plan to preserve runner, artifact, lane and shard. Enter the retained checkout with `cd -P` for canonical browser paths. The example runs only the IDs you supply after repairing the cause. It restores the private environment and records new evidence under a separate execution ID. Keep the new revision and scope alongside the original unfinished aggregate. If the checkout or plan has changed, recompute coverage from the new candidate.
+
+```sh
+bun -e '
+  import { localReviewEnvironment } from "./scripts/ci/local-review-source";
+  import { cleanupReviewCompose } from "./scripts/ci/local-review-compose";
+  import { runCiChecks } from "./scripts/ci/run-ci-checks";
+  import { executePlan } from "./scripts/ci/run-test-plan";
+  const directory = require("node:path").dirname(process.cwd());
+  const { plan } = await Bun.file(directory + "/checks.json").json();
+  const runIds = process.argv.slice(1);
+  if (!runIds.length) throw Error("Supply outstanding run IDs");
+  const recovery = require("node:fs").mkdtempSync(directory + "/continuation-");
+  console.log("Recovery directory", recovery);
+  try {
+    const env = { ...localReviewEnvironment(recovery), CI_PROFILE: "production" };
+    for (const [key, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    if (runIds[0] === "--check") {
+      const check = [...plan.staticChecks, ...plan.packageChecks].find(item => item.id === runIds[1]);
+      if (!check) throw Error("Unknown check");
+      const result = await runCiChecks([check], {
+        priority: "P0", env: { ...env, TEST_PRIORITIES: "P0" }, logDirectory: recovery
+      });
+      await Bun.write(recovery + "/check.json", JSON.stringify(result));
+      if (result.outcome !== "success") process.exitCode = 1;
+    } else {
+      const result = await executePlan(plan.testPlan, { root: process.cwd(), runIds, prebuilt: true, env });
+      if (result.outcome !== "success") process.exitCode = 1;
+    }
+  } finally {
+    const cleanup = await cleanupReviewCompose(recovery);
+    await Bun.write(recovery + "/cleanup.json", JSON.stringify(cleanup));
+    if (cleanup.some(entry => entry.outcome !== "success")) process.exitCode = 1;
+  }
+' -- <run-id> [additional-run-ids...]
+```
+
 ### Desktop tests in GitHub Actions
 
 Agents on a developer’s Mac pass `--desktop-in-ci` when listing and running review checks. Native Electron tests can bring the app to the front of the macOS desktop.
@@ -160,7 +214,7 @@ For manual app validation, use `bun run dev:isolated -- --name <unique-run-id>`,
 
 Run `bun run --cwd packages/e2e test:smoke` for basic dashboard browser E2E. It runs the real dashboard with isolated runtime data, without starting Canvas. The discovered startup P1 file covers empty and selected project flows and project switching. Keyboard/theme permutations remain in their P2 suite. These tests also run in the full UI suite.
 
-API tests retain one fresh Bun process per file and at most two active files, with the existing 30-second per-test limit. Run focused API regressions with `bun run test -- --file packages/pstdio-api/src/app-config.p0.test.ts`. The API driver accepts only the exact planned files and keeps its fresh file-process pool. Its low-level `--files` and `--timings` options remain available for runner diagnosis. The API pool and shared planner reuse the same deterministic duration allocator, retaining round-robin assignment without observations and median estimates for missing durations.
+API tests retain one fresh Bun process per file and at most two active files, with the existing 30-second per-test limit. Run focused API regressions with `bun run test -- --file packages/pst-api/src/app-config.p0.test.ts`. The API driver accepts only the exact planned files and keeps its fresh file-process pool. Its low-level `--files` and `--timings` options remain available for runner diagnosis. The API pool and shared planner reuse the same deterministic duration allocator, retaining round-robin assignment without observations and median estimates for missing durations.
 
 `scripts/ci/run-bun-tests.ts` adds `--bail=1` only for `CI_PRIORITY=P1`; other priorities collect all failures. The API scheduler also stops pending P1 files and waits for active child processes to stop. App Playwright uses `maxFailures=1` only for P1. Existing test limits, source conditions, and manual quarantine selection remain unchanged.
 
@@ -177,7 +231,7 @@ bun test:p0
 bun test:p1
 bun test:p2
 bun test:p3
-bun test:p0 --scope pstdio-paths
+bun test:p0 --scope pst-paths
 bun test:p1 --runner component
 bun test:p2 --list
 ```
@@ -193,7 +247,7 @@ See [CI stages](0015-ci-stages.md) for when each priority runs.
 `bun run knip` reports unused files, exports, and dependencies across the workspace. CI runs it in the `static_checks` job, so a pull request fails when it leaves dead code or an unused dependency behind. Configure it in `knip.jsonc`:
 
 - Add an entry point when code is loaded by path instead of imported. Examples are webview entries passed to `packageAsset()`, fixtures that tests spawn, and files named in build configs.
-- Add an `ignoreDependencies` entry only when a dependency is used where knip cannot see it, and write a comment that names the user. For example, the workbench build inlines `pstdio-extensions` and `pstdio-api-contracts`, so its `dist` imports their `rimless` and `zod` dependencies.
+- Add an `ignoreDependencies` entry only when a dependency is used where knip cannot see it, and write a comment that names the user. For example, the workbench build inlines `pst-extensions` and `pst-api-contracts`, so its `dist` imports their `rimless` and `zod` dependencies.
 
 ## Coverage
 
@@ -261,7 +315,7 @@ Package verification provisions Chromium through the compiled CLI before startin
 Packaged tests need a compiled binary that contains the dashboard. `buildBinary` in the tests compiles `dist/pstdio` but does not build the dashboard, so build it first. Without it, `GET /` returns 404 and browser sign-in waits until its timeout. To prove a clean environment, use a new browser folder and home:
 
 ```bash
-bun run build -- --scope pstdio-dashboard --include-dependencies
+bun run build -- --scope pst-dashboard --include-dependencies
 bun run --cwd scripts build:host
 export PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" PSTDIO_HOME="$(mktemp -d)" E2E_PACKAGED_BINARY_PATH="$PWD/dist/pstdio"
 dist/pstdio extensions install-browser
@@ -350,7 +404,7 @@ To run one CI shard locally, use `bun run --cwd packages/e2e test:ui -- --shard=
 
 App UI tests in `packages/e2e` never build or start Canvas. Component browser interactions live in the private `packages/canvas-tests` package, while story source stays beside its component. This suite starts only Canvas servers; it has no application API, database, or app web server.
 
-Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pstdio-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
+Run critical component contracts with `bun test:p1 --runner component`. The command builds the selected owners and serves their static Canvas previews. To run a single spec, build previews with `bun run --cwd packages/canvas-tests build:previews`, then use `bun run --cwd packages/canvas-tests test:browser -- src/ui/pst-dashboard/critical-workbench.p1.spec.ts`. Servers load a real story before tests begin, preserve story play completion waits, and keep the existing 60-second startup allowance. Reports and traces live under `packages/canvas-tests/playwright-report` and `packages/canvas-tests/test-results`.
 
 Read the first failure and its trace. Check setup, teardown, and server logs before attributing the failure to an assertion. Canvas startup failures include the tail of the server output. Readiness checks must cancel stalled HTTP requests within their deadline.
 

@@ -1,4 +1,4 @@
-import { redactSensitiveText } from "pstdio-logging";
+import { redactSensitiveText } from "pst-logging";
 
 type DesktopDiagnostics = {
   appVersion: string;

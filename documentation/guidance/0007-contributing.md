@@ -22,9 +22,9 @@
 ## 3. Generated-file exceptions
 
 1. Commit `bun.lock` and `extensions/*/bun.lock` only when dependencies change. Sync extension lockfiles with `bun run --cwd scripts release:extension-lockfiles:sync`.
-2. Commit migrations under `packages/pstdio-db/drizzle/**`, `services/account-manager/drizzle/**`, `services/relay/drizzle/**`, and `services/psx/drizzle/**` only for schema changes. Generate them with the package's `db:generate` script; follow section 6.
+2. Commit migrations under `packages/pst-db/drizzle/**`, `services/account-manager/drizzle/**`, `services/relay/drizzle/**`, and `services/psx/drizzle/**` only for schema changes. Generate them with the package's `db:generate` script; follow section 6.
 3. Only the Changesets release process writes committed `CHANGELOG.md` files and `package.json` versions. Feature PRs add `.changeset/*.md` files.
-4. Commit `packages/pstdio-extensions/src/bridge/webview-runtime/runtime.bundle.js` whenever rebuilding it changes it: its source in `packages/pstdio-extensions/src/bridge` changed, or a dependency it bundles changed, such as the public SDK. Rebuild it with `bun run --cwd packages/pstdio-extensions build:runtime`; never edit it by hand.
+4. Commit `packages/pst-extensions/src/bridge/webview-runtime/runtime.bundle.js` whenever rebuilding it changes it: its source in `packages/pst-extensions/src/bridge` changed, or a dependency it bundles changed, such as the public SDK. Rebuild it with `bun run --cwd packages/pst-extensions build:runtime`; never edit it by hand.
 5. Commit `extensions/harness-codex/src/protocol/**` only when the supported Codex app-server protocol changes. Copy these types from Codex's ts-rs output; do not edit them by hand.
 6. For the Prompt Studio 0.46 and UI Canvas posts, commit final PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-46*` and `blog-ui-canvas*`, plus GIF workflows and SVG screenshots under `documentation/images/prompt-studio-0-46-*` and `ui-canvas-*`. Raw captures, preview catalogs, and site build output remain excluded.
 
@@ -37,12 +37,8 @@
 
 ## 4. Large changes
 
-1. Changes adding 5,000 or more lines to a PR need human approval before writing code. This includes designs that commit the project to that much code later.
-2. Count every added line, including lockfiles, translations, tests, copied code, generated output, and fixtures. This also covers designs that keep adding files with every change.
-3. Stop before writing the code and create a decision request with `pst pstdio.planner request-review --request '{"kind":"decision"}'`.
-4. Explain the expected size, why it is needed, and the smaller alternatives considered.
-5. Wait for approval. Implement only after approval, and link the request in the PR description.
-6. If the change grows past the limit while working, stop and request approval the same way. Check size with `git diff --shortstat origin/main...HEAD`.
+1. Work may start without size approval. PRs adding 8,000 or more lines require human review before merge under [004.1.14](0004-ci.md#1-finishing-a-pull-request).
+2. Count every added line, including lockfiles, translations, tests, copied code, generated output, and fixtures. Check size with `git diff --shortstat origin/main...HEAD`. GitHub's PR additions determine the `large-change` label.
 
 ## 5. Changesets
 
@@ -61,6 +57,6 @@
 ## 6. Database migrations
 
 1. Never create or edit Drizzle migration SQL by hand.
-2. Change the schema source first, then generate the migration with the package script, such as `bun run --cwd packages/pstdio-db db:generate`.
+2. Change the schema source first, then generate the migration with the package script, such as `bun run --cwd packages/pst-db db:generate`.
 3. If a generated migration is wrong, fix the schema or generation setup and generate it again.
 4. A PR may contain only one migration entry. If the tools create more than one, combine them into one without editing generated SQL by hand.

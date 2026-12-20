@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdir, readFile, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { createRegistryClient } from "pstdio-extensions/distribution";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { createRegistryClient } from "pst-extensions/distribution";
 import {
+  bakedExtensionReleaseRef,
+  candidateExtensionApiFile,
   createStackApi,
   importedSessionId,
   inParallel,
   type StackApi,
   writeLargeProjectFiles,
   writeSessionExport,
-} from "pstdio-scripts/testing";
+} from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
@@ -75,7 +77,7 @@ export const installedProjectTools = async (api: StackApi, project: string) => {
 export const candidateToolVersions = async (root: string) => {
   // The trusted fixture can be newer than a stable-line patch candidate.
   const { EXTENSION_API_VERSION: apiVersion }: { EXTENSION_API_VERSION: unknown } = await import(
-    pathToFileURL(resolve(root, "packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts")).href
+    pathToFileURL(candidateExtensionApiFile(root)).href
   );
   assert(typeof apiVersion === "string", "Candidate extension API version must be a string");
   const versions = new Map<string, string>();
@@ -89,8 +91,6 @@ export const candidateToolVersions = async (root: string) => {
 
 interface CatalogEntry {
   installName: string;
-  extensionId?: string;
-  registry?: { url: string; extensionId: string };
 }
 
 const readUpgradeCatalog = async (api: StackApi, prefix: string) => {
@@ -111,22 +111,16 @@ const installNameFor = (catalog: CatalogEntry[], name: string) =>
   )?.installName;
 
 export const availableProjectToolVersions = async (
-  api: StackApi,
-  project: string,
   candidate: Awaited<ReturnType<typeof candidateToolVersions>> | undefined,
 ) => {
   if (!candidate) return undefined;
-  const { marketplace } = await readUpgradeCatalog(api, `/projects/${project}`);
-  const versions = new Map(candidate.versions);
-  // Stable hosts select independently published PSX releases, which can differ from
-  // this checkout's unpublished versions. Check availability independently of canUpgrade.
-  for (const entry of marketplace) {
-    const id = entry.extensionId && canonicalExtensionId(entry.extensionId);
-    if (!id || !versions.has(id) || !entry.registry) continue;
-    const release = await createRegistryClient(entry.registry.url).latest(
-      entry.registry.extensionId,
-      candidate.apiVersion,
-    );
+  // Resolve the five first-party IDs directly against the release registry.
+  // This keeps the expected versions independent of the upgraded host's inventory.
+  // Match release packaging and catalog verification for cold PSX requests.
+  const registry = createRegistryClient(bakedExtensionReleaseRef().slice("psx:".length), 60_000);
+  const versions = new Map<string, string>();
+  for (const id of candidate.versions.keys()) {
+    const release = await registry.latest(id, candidate.apiVersion);
     versions.set(id, release.version);
   }
   return versions;

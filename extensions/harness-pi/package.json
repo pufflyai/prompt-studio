@@ -1,6 +1,6 @@
 {
   "name": "harness-pi",
-  "version": "0.46.5",
+  "version": "0.47.0",
   "displayName": "Pi",
   "description": "Contributes the optional Pi coding agent harness.",
   "publisher": "pstdio",

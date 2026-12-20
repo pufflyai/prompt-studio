@@ -11,7 +11,6 @@ import {
   loadAgent,
   readIdentity,
   requireDevice,
-  requireLocalProject,
   updateIdentity,
 } from "./profiles";
 import { openRunSession, readRun, reconcileRun, retrySavedRun, wakeAgent } from "./runs";
@@ -87,7 +86,6 @@ const list = defineCommand({
   cli: true,
   params: page,
   async run(ctx, input) {
-    await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getDevice();
     const result = await readRecordPage(ctx.storage, "agents", {
       ...input,
@@ -140,10 +138,7 @@ const memoryRead = defineCommand({
 export const memoryApply = defineCommand({
   id: "memory.apply",
   title: l10n("agents.memoryApply", "Save project memory"),
-  description: l10n(
-    "agents.memoryApplyDescription",
-    "Apply an entire batch to the current local MEMORY.md revision. The saved document fits 2,200 Unicode characters, including separators.",
-  ),
+  description: l10n("agents.memoryApplyDescription", "Apply an entire batch to the current local MEMORY.md revision."),
   cli: true,
   params: {
     agentId,

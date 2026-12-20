@@ -26,7 +26,7 @@ const activateChatLink = (handler: ChatLinkHandler, event: MouseEvent | Keyboard
     origin: anchor.dataset.chatOrigin === "markdown" ? "markdown" : "inline-code",
   };
   const parsed = parseChatLink(candidate, window.location.origin);
-  if (!parsed) return;
+  if (!parsed || (handler.resourceLinksOnly && parsed.kind !== "resource")) return;
   const href = handler.resolveHref(candidate);
   if (parsed.kind === "external" && !href) return;
   if (href && isModifiedClick(event)) return;
@@ -35,6 +35,11 @@ const activateChatLink = (handler: ChatLinkHandler, event: MouseEvent | Keyboard
   void handler.open(candidate);
 };
 
+const handlesLink = (handler: ChatLinkHandler, candidate: ChatLinkCandidate) => {
+  const parsed = parseChatLink(candidate, window.location.origin);
+  if (handler.resourceLinksOnly) return parsed?.kind === "resource";
+  return parsed && (parsed.kind !== "external" || handler.resolveHref(candidate));
+};
 export const ChatLinkPlugin = () => {
   const [editor] = useLexicalComposerContext();
   const handler = useChatLinkHandler();
@@ -47,8 +52,7 @@ export const ChatLinkPlugin = () => {
         node.replace(new ChatWebLinkNode(candidate, node.getTextContent()));
         return;
       }
-      const parsed = parseChatLink(candidate, window.location.origin);
-      if (parsed && (parsed.kind !== "external" || handler.resolveHref(candidate))) {
+      if (handlesLink(handler, candidate)) {
         if (!editor.isEditable()) {
           node.replace(new ChatResourceLinkNode(candidate, node.getTextContent()));
           return;
@@ -63,12 +67,12 @@ export const ChatLinkPlugin = () => {
         const source = anchor?.dataset.chatSource;
         if (!anchor || !source) continue;
         const candidate: ChatLinkCandidate = { source, origin: "markdown" };
-        const parsed = parseChatLink(candidate, window.location.origin);
-        if (parsed && (parsed.kind !== "external" || handler.resolveHref(candidate)))
+        if (handlesLink(handler, candidate))
           anchor.title = handler.describe?.(candidate) ?? `Open file or document: ${source}`;
       }
     });
     const transformCode = (node: TextNode) => {
+      if (handler.resourceLinksOnly) return;
       resolveChatCodeLink(node, handler, window.location.origin, !editor.isEditable());
       if (!editor.isEditable() && node.isAttached()) resolveChatTextLinks(node);
     };

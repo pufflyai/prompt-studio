@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { approveExternal, continueExternal, readExternal, startExternal } from "./external-targets";
+import { continueExternal, externalPolicy, readExternal, startExternal } from "./external-targets";
 import { routineFixture } from "./routine.test-fixture";
 
 const owner = { kind: "human", principalId: "local-owner" } as const;
@@ -17,7 +17,7 @@ test("Slack Supervisor starts and continues forward the uploaded session attachm
     invocation: { authority: { version: 1 as const, projectId: "test-project", deviceId: "device", subject } },
   });
   const installation = { agentId: f.agent.id, appId: "A123", teamId: "T123", channelId: "C123" };
-  const { revision } = await approveExternal.run(context(owner), { ...installation, enabled: true });
+  const { revision } = await externalPolicy.run(context(owner), installation);
   const request = {
     ...installation,
     revision,

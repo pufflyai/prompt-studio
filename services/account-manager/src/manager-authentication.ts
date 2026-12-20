@@ -6,7 +6,8 @@ import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
-import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pstdio-sync-contracts";
+import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pst-sync-contracts";
+import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader } from "./account-profile";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
@@ -135,6 +136,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
     : null;
   return {
+    readDirectory: createDirectoryReader(connection.db, config),
     countPersonalAccounts: () =>
       connection.db.transaction(async (tx) => {
         await tx.execute(sql`set local statement_timeout = '2s'`);
@@ -158,9 +160,8 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     workspaceAccess: config.workspaceApiBaseUrl
       ? createWorkspaceAccess({
           database: connection.db,
-          issuer: config.origin,
+          config,
           audience: config.workspaceApiBaseUrl,
-          signingSecret: config.secret,
           identifyDevice: devicesAccess.identity,
           sign: (payload) => auth.api.signJWT({ body: { payload } }),
           jwks: () => auth.api.getJwks(),

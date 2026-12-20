@@ -7,7 +7,7 @@ import { freshInstallArgs } from "./fresh-install";
 
 interface ExtensionManifest {
   name: string;
-  engines?: { pstdio?: string };
+  engines?: { pstdio?: string; pst?: string };
   dependencies?: Record<string, string>;
   extensionPack?: string[];
 }
@@ -23,7 +23,7 @@ export async function publishedExtensionDirs(root: string) {
       const sdk = pkg.dependencies?.["@pstdio/sdk"];
       if (
         !ignored.has(pkg.name) &&
-        pkg.engines?.pstdio &&
+        (pkg.engines?.pstdio ?? pkg.engines?.pst) &&
         (pkg.extensionPack || (sdk && !sdk.startsWith("workspace:")))
       )
         dirs.add(dirname(path));
@@ -77,7 +77,7 @@ export async function verifyPublishedExtension(root: string, dir: string, releas
     const packagePath = join(destination, "package.json");
     const manifest = await Bun.file(packagePath).json();
     const sdk = manifest.dependencies?.["@pstdio/sdk"];
-    const baselines = sdk ? selectApiBaselines(manifest.engines.pstdio, releases, sdk) : [];
+    const baselines = sdk ? selectApiBaselines(manifest.engines.pstdio ?? manifest.engines.pst, releases, sdk) : [];
     for (const baseline of baselines) {
       console.log(`${dir}: checking API ${baseline.api} with SDK ${baseline.sdk}`);
       const pinned = { ...manifest, dependencies: { ...manifest.dependencies, "@pstdio/sdk": baseline.sdk } };
@@ -90,7 +90,7 @@ export async function verifyPublishedExtension(root: string, dir: string, releas
         await run(destination, ["bun", "run", "--no-install", "tsc", "--noEmit"]);
       } catch (error) {
         throw new Error(
-          `${dir} uses APIs unavailable in ${baseline.api}. Raise engines.pstdio to the first API it needs.`,
+          `${dir} uses APIs unavailable in ${baseline.api}. Raise the extension API range to the first API it needs.`,
           { cause: error },
         );
       }

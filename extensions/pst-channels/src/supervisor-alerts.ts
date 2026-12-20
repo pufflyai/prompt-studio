@@ -7,189 +7,139 @@ import {
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
-import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
+import { lookupSupervisor } from "./agent-target";
+import { alertSource } from "./alert-thread";
+import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
+import { type Binding, readBinding } from "./inbound-store";
+import { discoverProvider, installed, providerOf } from "./providers";
 import {
   type Connection,
   channelsChanged,
   connectionDeliveryGeneration,
+  connections,
   readConnection,
   readDestination,
-  save,
-  schemaValue,
   stageDelivery,
 } from "./store";
 
-type Route = {
-  schema: 1;
-  projectId: string;
-  deviceId: string;
-  routineId: string;
-  routineRevision: string;
-  destination: string;
-  teamId: string;
-  channelId: string;
-  audienceRevision: string;
-};
-
 const showRoutine = commandRef<
   { routineId: string },
-  { id: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
+  { id: string; agentId: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
 >({ extensionId: "pstdio.agents", id: "routines.show" });
 
-const routeRecord = (storage: ExtensionStorageApi) => storage.records.read(storage.records.id("supervisor-alerts"));
 const denied = () => channelError("access_denied", "This task cannot send Supervisor alerts.");
 const routineId = params.text({ required: true, label: l10n("alerts.routine", "Supervisor routine ID") });
-export const alertParams = {
-  routineId: params.text({
-    label: l10n("alerts.approval", "Supervisor routine ID@revision"),
-    description: l10n(
-      "alerts.reapprove",
-      "Review the routine first. Approve again after editing, pausing or resuming it.",
-    ),
-  }),
-  audience: params.text({
-    label: l10n("alerts.audience", "Slack workspace ID/channel ID"),
-    description: l10n("alerts.example", "Use the saved workspace and channel IDs, for example T123/C123."),
-  }),
-  destination: params.text({
-    label: l10n("alerts.destination", "Destination alias"),
-    description: l10n("alerts.hint", "Allow one message per run until disabled. Leave blank to turn off alerts."),
-  }),
-};
 
-export const configureAlerts = defineCommand({
-  id: "configure-supervisor-alerts",
-  palette: [{ group: "Slack" }],
-  title: l10n("alerts.configure", "Configure Supervisor alerts"),
-  requiresOwnerConfirmation: true,
-  cli: { path: ["alerts", "configure"] },
-  params: alertParams,
-  async run(ctx, { routineId: approval = "", destination, audience }) {
-    const authority = requireTaskAuthority(ctx);
-    ownerPrincipal(authority);
-    const record = await routeRecord(ctx.storage);
-    const alias = destination?.trim();
-    if (!alias) {
-      if (!(await save(ctx.storage, record, { schema: 1, disabled: true }))) throw denied();
-    } else {
-      const [routineId, routineRevision, extra] = approval
-        .trim()
-        .split("@")
-        .map((part) => part.trim());
-      const { value: connection } = await readConnection(ctx.storage);
-      const { value: target } = await readDestination(ctx.storage, alias);
-      if (
-        !routineId ||
-        !routineRevision ||
-        extra !== undefined ||
-        !connection ||
-        connection.deviceId !== authority.deviceId ||
-        (await ctx.account.projectSyncStatus()).state !== "local"
-      )
-        throw denied();
-      if (
-        !target?.audienceRevision ||
-        target.teamId !== connection.teamId ||
-        audience?.trim() !== `${target.teamId}/${target.channelId}`
-      )
-        throw channelError(
-          "access_denied",
-          "Review the saved Slack destination and select its current workspace and channel.",
-        );
-      const current = await ctx.commands.execute(showRoutine, { params: { routineId } });
-      if (
-        !current.ok ||
-        !current.value?.enabled ||
-        !current.value.agentEnabled ||
-        current.value.id !== routineId ||
-        current.value.revision !== routineRevision ||
-        current.value.deviceId !== authority.deviceId
-      )
-        throw channelError(
-          "access_denied",
-          "Check that Supervisor and the routine are enabled. Reopen the command and select the current routine.",
-        );
-      const route: Route = {
-        schema: 1,
-        projectId: ctx.projectId,
-        deviceId: authority.deviceId,
-        routineId,
-        routineRevision,
-        destination: alias,
-        teamId: target.teamId,
-        channelId: target.channelId,
-        audienceRevision: target.audienceRevision,
-      };
-      if (!(await save(ctx.storage, record, route))) throw denied();
-    }
-    await ctx.events.emit(channelsChanged, { section: "grants" });
-    return { enabled: Boolean(alias) };
-  },
-});
-
-async function savedRoute(storage: ExtensionStorageApi, projectId: string) {
-  const record = await routeRecord(storage);
-  const route = schemaValue<Route | { schema: 1; disabled: true }>(record);
-  if (!route || "disabled" in route || route.projectId !== projectId) return;
-  return { route, revision: record.revision };
-}
-
-async function matchesAudience(storage: ExtensionStorageApi, route: Route, connection: Connection) {
-  const { value: target } = await readDestination(storage, route.destination);
+// Legacy inbound-only approvals did not enable routine alerts.
+function matchingSource(source: Binding | undefined, connection: Connection, agentId?: string): source is Binding {
   return (
-    connection.deviceId === route.deviceId &&
-    connection.teamId === route.teamId &&
-    target?.audienceRevision === route.audienceRevision &&
-    target?.teamId === route.teamId &&
-    target.channelId === route.channelId
+    !!(source?.enabled || source?.pendingRetirement?.enableAfterRetirement) &&
+    !!source.agentTarget?.revision.startsWith("source:") &&
+    (!agentId || source.agentTarget.agentId === agentId) &&
+    source.teamId === connection.teamId &&
+    source.appId === connection.inboundAppId &&
+    source.workspaceId === connection.workspaceId
   );
 }
 
-async function currentRoute(storage: ExtensionStorageApi, projectId: string) {
-  const saved = await savedRoute(storage, projectId);
-  if (!saved) return;
-  const { value: connection } = await readConnection(storage);
-  if (!connection?.desired || !connection.runId || !(await matchesAudience(storage, saved.route, connection))) return;
-  return { ...saved, generation: connectionDeliveryGeneration(connection) };
+// Never broadcast. If multiple sources match, only the saved default breaks the tie.
+async function selectedSource(storage: ExtensionStorageApi, connection: Connection, agentId?: string) {
+  if (!connection.inboundAppId) return;
+  const { value: preferred } = await readDestination(storage, "default");
+  let selected: { source: Binding; revision: string } | "ambiguous" | undefined;
+  let cursor: string | undefined;
+  do {
+    const page = await storage.records.query({
+      index: "slack-bindings",
+      where: agentId ? { field: "agentId", op: "eq", value: agentId } : { field: "agentId", op: "exists" },
+      fields: ["channelId"],
+      limit: 50,
+      cursor,
+    });
+    for (const { fields } of page.records) {
+      if (typeof fields.channelId !== "string") continue;
+      const { value: source, record } = await readBinding(storage, fields.channelId);
+      if (!matchingSource(source, connection, agentId)) continue;
+      const route = { source, revision: record.revision };
+      if (preferred?.teamId === source.teamId && preferred.channelId === source.channelId) return route;
+      selected = selected ? "ambiguous" : route;
+    }
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  return selected;
 }
 
-export async function supervisorAlertStatus(ctx: ExtensionContextBase, connection: Connection) {
-  const saved = await savedRoute(ctx.storage, ctx.projectId);
-  if (!saved) return "off";
-  const { route } = saved;
-  if (!(await matchesAudience(ctx.storage, route, connection))) return "needs_review";
-  const result = await ctx.commands.execute(showRoutine, { params: { routineId: route.routineId } }).catch(() => null);
-  if (!result?.ok || !result.value) return "unavailable";
-  const routine = result.value;
-  if (!routine.enabled || !routine.agentEnabled) return "paused";
-  if (
-    routine.id !== route.routineId ||
-    routine.revision !== route.routineRevision ||
-    routine.deviceId !== route.deviceId
-  )
-    return "needs_review";
-  return "approved";
+export async function alertRoute(ctx: ExtensionContextBase, connection: Connection, agentId?: string) {
+  if (connection.threads === false || connection.health === "provider_unavailable") return;
+  const route = await selectedSource(ctx.storage, connection, agentId);
+  if (!route || route === "ambiguous") return route;
+  const { enabled, appId, teamId, channelId, agentTarget } = route.source;
+  if (!enabled) return "pending" as const;
+  if (!agentTarget) return;
+  const target = await lookupSupervisor(ctx, { agentId: agentTarget.agentId, appId, teamId, channelId });
+  if (target.revision !== agentTarget.revision) return "stale" as const;
+  if (target.enabled === false) return "paused" as const;
+  return route;
 }
 
-export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
-  const routineId = delivery.grantId;
-  if (!routineId) return false;
-  // A queued or rate-limited post can outlive the approved routine revision.
+async function currentRoute(ctx: CommandContext, routineId: string, revision: string) {
   const result = await ctx.commands.execute(showRoutine, { params: { routineId } }).catch(() => null);
   if (!result?.ok) return "pending" as const;
   const routine = result.value;
-  if (!routine?.enabled || !routine.agentEnabled || routine.id !== routineId) return false;
-  const current = await currentRoute(ctx.storage, ctx.projectId);
+  if (
+    !routine?.enabled ||
+    !routine.agentEnabled ||
+    routine.id !== routineId ||
+    !routine.agentId ||
+    routine.revision !== revision
+  )
+    return;
+  const routes = [];
+  const preferred = await readDestination(ctx.storage, "default");
+  for (const scope of await connections(ctx)) {
+    const { value: connection } = await readConnection(ctx.storage, scope);
+    if (
+      !connection?.desired ||
+      !connection.runId ||
+      !connection.inboundAppId ||
+      connection.deviceId !== routine.deviceId
+    )
+      continue;
+    const provider = providerOf(connection.teamId);
+    if (!(await installed(ctx, provider, connection.installation))) continue;
+    if (!(await discoverProvider(ctx, provider).catch(() => null))) continue;
+    const route = await alertRoute(ctx, connection, routine.agentId).catch(() => "pending" as const);
+    if (!route) continue;
+    const candidate = { connection, route };
+    if (
+      typeof route !== "string" &&
+      preferred.value?.teamId === route.source.teamId &&
+      preferred.value.channelId === route.source.channelId
+    ) {
+      routes.splice(0, routes.length, candidate);
+      break;
+    }
+    routes.push(candidate);
+  }
+  if (routes.length !== 1) return;
+  const { connection, route } = routes[0]!;
+
+  if (route === "pending") return route;
+  if (!route || typeof route === "string") return;
+  return { ...route, deviceId: connection.deviceId, generation: connectionDeliveryGeneration(connection) };
+}
+
+export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
+  if (!delivery.grantRevision || delivery.grantSubject?.kind !== "automation") return false;
+  const current = await currentRoute(ctx, delivery.grantId, delivery.grantRevision);
+  if (current === "pending") return current;
   return (
     !!current &&
-    current.revision === delivery.grantRevision &&
-    current.route.routineId === delivery.grantId &&
-    current.route.routineRevision === routine.revision &&
-    current.route.deviceId === routine.deviceId &&
-    current.route.destination === delivery.destination &&
-    current.route.teamId === delivery.target.teamId &&
-    current.route.channelId === delivery.target.channelId &&
+    current.deviceId === delivery.grantSubject.deviceId &&
+    current.revision === delivery.sourceRevision &&
+    current.source.teamId === delivery.target.teamId &&
+    current.source.channelId === delivery.target.channelId &&
     current.generation === delivery.target.generation
   );
 }
@@ -212,29 +162,25 @@ export const queueAlert = defineCommand({
       subject.kind !== "automation" ||
       !workers.has(subject.commandRef) ||
       subject.deviceId !== authority.deviceId ||
-      !/^[a-f0-9]{64}$/.test(occurrenceId) ||
-      (await ctx.account.projectSyncStatus()).state !== "local"
+      !/^[a-f0-9]{64}$/.test(occurrenceId)
     )
       throw denied();
-    const current = await currentRoute(ctx.storage, ctx.projectId);
-    if (
-      !current ||
-      current.route.deviceId !== authority.deviceId ||
-      current.route.routineId !== routineId ||
-      current.route.routineRevision !== routineRevision
-    )
-      return { queued: false };
-    const { route, revision, generation } = current;
+    const current = await currentRoute(ctx, routineId, routineRevision);
+    if (current === "pending") return { queued: false, retry: true };
+    if (!current || current.deviceId !== authority.deviceId) return { queued: false };
+    const { source, revision, generation } = current;
     await stageDelivery(
       ctx.storage,
       {
         id: `alert-${occurrenceId}`,
-        destination: route.destination,
+        destination: source.channelId,
         revision: 1,
         grantId: routineId,
-        grantRevision: revision,
+        alertSource: alertSource(source),
+        grantRevision: routineRevision,
+        sourceRevision: revision,
         grantSubject: subject,
-        target: { teamId: route.teamId, channelId: route.channelId, generation },
+        target: { teamId: source.teamId, channelId: source.channelId, generation },
         status: "queued",
         attempts: 0,
         receipt: null,

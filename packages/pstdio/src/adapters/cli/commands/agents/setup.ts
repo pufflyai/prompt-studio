@@ -12,7 +12,7 @@ export const builder = (yargs: Argv) =>
     .positional("agent-id", {
       type: "string",
       demandOption: true,
-      describe: "Agent to configure (bare or namespaced harness id; see `pstdio agents list`)",
+      describe: "Agent to configure (bare or namespaced harness id; see `pst agents list`)",
     })
     .option("global-skills", {
       type: "boolean",

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { browse, browsePage, search } from "./browse";
-import { sessionPinsIndex } from "./session-pins";
+import { browse, browsePage, pinDroppedSession, search } from "./browse";
+import { sessionNickname } from "./session-nickname";
+import { sessionPinsIndex, setSessionPinned } from "./session-pins";
 
 test("activity-ordered sessions keep date headings unique when older requests finish or change today", async () => {
   const today = new Date();
@@ -232,4 +233,97 @@ test("session rows distinguish running sessions from drafts and preserve resourc
     renderer: { rendererId: "list" },
   });
   expect(result.items.map((item) => item.icon ?? "")).toEqual(rows.map((row) => row.icon ?? ""));
+});
+
+test("a session outside recent results is searchable by nickname and lists only its title", async () => {
+  const nickname = sessionNickname("older");
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      sessions: {
+        query: async (input = {}) => ({
+          items: input.search
+            ? []
+            : ([
+                {
+                  id: input.cursor ? "older" : "new",
+                  title: "Same title",
+                  status: "completed",
+                  updatedAt: "2026-11-06T00:00:00Z",
+                },
+              ] as never),
+          nextCursor: input.cursor ? null : "older",
+        }),
+      },
+    },
+  });
+  const lookup = (query: string) =>
+    search.query(ctx, { query, limit: 1, providerId: "sessions", renderer: { rendererId: "list" } });
+  expect((await lookup("")).items[0]?.label).toBe("Same title");
+  for (const query of [nickname.slice(0, -2), nickname.toUpperCase()]) {
+    const { items } = await lookup(query);
+    expect(items).toMatchObject([
+      {
+        label: "Same title",
+        target: { resource: { id: "older", label: "Same title" } },
+      },
+    ]);
+    expect(items[0]?.target).not.toHaveProperty("resource.shorthand");
+  }
+});
+
+test("pinned sessions reorder by drop position and unpin when dragged out of Pinned", async () => {
+  const sessions = ["a", "b", "c", "d"].map((id) => ({
+    id,
+    title: id,
+    status: "completed",
+    updatedAt: new Date().toISOString(),
+  }));
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      sessions: {
+        get: async (id: string) => sessions.find((session) => session.id === id) as never,
+        query: async () => ({ items: sessions as never, nextCursor: null }),
+      },
+    },
+  });
+  const renderer = { rendererId: "list" };
+  const pinnedIds = async () =>
+    (await browse(ctx, { renderer }))
+      .find((section) => section.id === "pinned")!
+      .nodes.filter((node) => node.resource)
+      .map((node) => node.id);
+  const row = async (id: string) =>
+    (await browse(ctx, { renderer })).flatMap((section) => section.nodes).find((node) => node.id === id)!;
+  // A legacy pin from before ordering existed has no order and still lists.
+  const legacy = ctx.storage.scope({ type: "project" });
+  await legacy.records.commit({
+    operationId: legacy.ids.create(),
+    edits: [{ recordId: legacy.records.id("pin:d"), replace: { pinnedSessionId: "d", pinned: true } }],
+  });
+  expect(await pinnedIds()).toEqual(["d"]);
+
+  await setSessionPinned(ctx, { sessionId: "a", pinned: true });
+  await setSessionPinned(ctx, { sessionId: "b", pinned: true });
+  expect(await pinnedIds()).toEqual(["b", "a", "d"]);
+
+  await pinDroppedSession(ctx, { renderer, source: await row("b"), target: await row("d"), position: "after" });
+  expect(await pinnedIds()).toEqual(["a", "d", "b"]);
+  await pinDroppedSession(ctx, { renderer, source: await row("b"), target: await row("a"), position: "before" });
+  expect(await pinnedIds()).toEqual(["b", "a", "d"]);
+
+  // An unpinned session dropped between pinned rows is pinned at that position.
+  await pinDroppedSession(ctx, { renderer, source: await row("c"), target: await row("a"), position: "after" });
+  expect(await pinnedIds()).toEqual(["b", "a", "c", "d"]);
+
+  // Dropping on the empty tree background, a date heading or an unpinned row unpins.
+  await pinDroppedSession(ctx, { renderer, source: await row("c"), position: "inside" });
+  const history = (await browse(ctx, { renderer })).find((section) => section.id === "sessions")!.nodes;
+  await pinDroppedSession(ctx, { renderer, source: await row("a"), target: history[0]!, position: "inside" });
+  await pinDroppedSession(ctx, { renderer, source: await row("b"), target: await row("c"), position: "before" });
+  expect(await pinnedIds()).toEqual(["d"]);
 });

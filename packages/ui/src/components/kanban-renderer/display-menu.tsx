@@ -1,6 +1,6 @@
 import { Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
 import { List, Settings2, SquareKanban } from "lucide-react";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
@@ -16,6 +16,7 @@ interface DisplayMenuProps {
   onShowChildrenChange?: (show: boolean) => void;
   onSubGroupingsChange?: (subGroupings: string[]) => void;
   sortControl?: ReactNode;
+  swimlaneControl?: ReactNode;
   groupingOptions: MenuOption[];
   displayPropertyOptions: MenuOption[];
   onViewModeChange: (value: KanbanRendererSettings["viewMode"]) => void;
@@ -143,6 +144,7 @@ export const DisplayMenu = (props: DisplayMenuProps) => {
               />
             )}
 
+            {settings.viewMode === "board" && !props.resourceList && props.swimlaneControl}
             {props.sortControl}
             <SectionLabel>PROPERTIES</SectionLabel>
             <HStack paddingX="xs" paddingBottom="xs" flexWrap="wrap" gap="2xs">

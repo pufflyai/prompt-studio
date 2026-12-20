@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import { workspaceExtensions, workspaceStarters } from "pstdio-extensions/distribution";
+import { workspaceExtensions, workspaceStarters } from "pst-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
 
@@ -158,9 +158,14 @@ export const launchMemoryDesktop = async (
   }
 };
 
-export const memoryRequest = async (runtime: RuntimeDescriptor, path: string, body?: object) => {
+export const memoryRequest = async (
+  runtime: RuntimeDescriptor,
+  path: string,
+  body?: object,
+  method: "GET" | "POST" | "PATCH" = body ? "POST" : "GET",
+) => {
   const response = await fetch(`${runtime.origin}/v1${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { ...runtimeAuthorization(runtime), "content-type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });

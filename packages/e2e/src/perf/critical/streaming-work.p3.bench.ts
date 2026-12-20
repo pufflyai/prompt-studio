@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { runScenario } from "pstdio-benchmarks/writer";
+import { runScenario } from "pst-benchmarks/writer";
 import { afterPaint, desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, seedProject, wait } from "./desktop-project";
 import { installStreamingClock } from "./streaming-clock";
@@ -153,7 +153,7 @@ await runScenario("B4", (capture) =>
         context.signal,
       );
       const cancelling = performance.now();
-      await request(first.runtime, `/sessions/${first.fixture.session.id}/stop`, {});
+      await request(first.runtime, `/sessions/${first.fixture.session.id}/status`, { status: "cancelled" }, "PATCH");
       await wait(
         async () => (await request(first.runtime, `/sessions/${first.fixture.session.id}`)).status === "cancelled",
         "cancelled replay",

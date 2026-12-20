@@ -20,7 +20,7 @@ async function retainReply(
 
 const notify = commandRef<
   { routineId: string; routineRevision: string; occurrenceId: string; message: string },
-  { queued: boolean }
+  { queued: boolean; retry?: boolean }
 >({
   extensionId: "pstdio.channels",
   id: "supervisor-alert",
@@ -52,6 +52,10 @@ export async function notifyChannel(
   const message = routineReport(answer)?.channel;
   if (!message) return;
   if (!worker) return "defer";
+  return queueAlert(ctx, occurrence, message);
+}
+
+async function queueAlert(ctx: CommandContext, occurrence: Occurrence, message: string) {
   if (!ctx.invocation.authority) return "channel_unavailable";
   // Pause or Off may have completed while we were waiting for the transcript.
   const { agent, routine } = await loadRoutine(ctx, occurrence.routineId);
@@ -64,6 +68,7 @@ export async function notifyChannel(
       message,
     },
   });
+  if (result.ok && result.value?.retry) return "retry";
   if (!result.ok && result.status === "rejected" && result.code === "extension_overloaded") return "retry";
   return result.ok && result.value?.queued ? "channel_queued" : "channel_unavailable";
 }

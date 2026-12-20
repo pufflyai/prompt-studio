@@ -3,7 +3,7 @@ import type {
   SessionImportJob,
   SessionImportPreview,
   SessionImportSource,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { RequestFn } from "./request";
 
 export const createSessionImportsClient = (request: RequestFn) => ({

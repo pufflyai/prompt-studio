@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-scripts",
+  "name": "pst-scripts",
   "private": true,
   "type": "module",
   "scripts": {
@@ -37,8 +37,8 @@
     "verify:translations": "bun --cwd .. ./scripts/verify/verify-translations.ts"
   },
   "dependencies": {
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-extensions": "workspace:*"
+    "pst-api-contracts": "workspace:*",
+    "pst-extensions": "workspace:*"
   },
   "devDependencies": {
     "@changesets/config": "3.1.3",
@@ -46,8 +46,11 @@
     "@types/bun": "1.4.4",
     "@types/pg": "^8.18.0",
     "pg": "^8.20.0",
-    "pstdio-benchmarks": "workspace:*",
-    "typescript": "6.0.2"
+    "pst-benchmarks": "workspace:*",
+    "typescript": "6.0.2",
+    "channels": "workspace:*",
+    "channel-slack": "workspace:*",
+    "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13"
   },
   "exports": {
     "./owned-process-tree": "./ci/owned-process-tree.ts",

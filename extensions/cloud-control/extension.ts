@@ -12,6 +12,7 @@ import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
+import { listExtensions, listUsers, psxView, usersView } from "./src/deployed-directory";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
 import {
   deployedMachineLogs,
@@ -68,6 +69,8 @@ const workspaceCommands = [
   openPromptStudio,
   openDeployed,
   readDeployed,
+  listExtensions,
+  listUsers,
   ...Object.values(workspaceHistoryCommands),
   ...Object.values(monitoringCommands),
   ...Object.values(relayCommands),
@@ -96,15 +99,6 @@ const workspaceCommands = [
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
-    defineSkill({
-      id: "run-tests-remotely",
-      title: l10n("remote-testing.run-tests-remotely", "Run tests remotely"),
-      description: l10n(
-        "remote-testing.run-the-repository-s-test-suite-on-a-remote-pocketcoder-environment-and-manage-those-environments",
-        "Run the repository's test suite on a remote PocketCoder environment and manage those environments.",
-      ),
-      source: packageAsset("./skills/run-tests-remotely", import.meta.url),
-    }),
     defineSkill({
       id: "run-cloud-tests",
       title: l10n("cloud-workspaces.tests.title", "Run cloud tests"),
@@ -171,6 +165,8 @@ export default defineExtension({
     templateFileView,
     deployedMachinesView,
     deployedTemplatesView,
+    psxView,
+    usersView,
     deployedTestOutputView,
     deployedWorkspaceLogsView,
     workspaceMonitoringView,

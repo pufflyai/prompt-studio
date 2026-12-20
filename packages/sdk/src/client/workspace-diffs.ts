@@ -1,4 +1,4 @@
-import type { WorkspaceDiffFile, WorkspaceDiffFiles, WorkspaceDiffSummary } from "pstdio-api-contracts";
+import type { WorkspaceDiffFile, WorkspaceDiffFiles, WorkspaceDiffSummary } from "pst-api-contracts";
 import { PstdioApiError, type RequestFn } from "./request";
 
 export const createWorkspaceDiffClient = (request: RequestFn) => {

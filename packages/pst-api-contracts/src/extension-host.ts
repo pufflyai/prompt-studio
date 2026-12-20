@@ -1,0 +1,33 @@
+// Private host contracts. These are not re-exported through the public SDK.
+export * from "./extension-identity.ts";
+export { createExtensionUpgradePool } from "./extension-upgrade-pool.ts";
+export * from "./extension-webview-path.ts";
+
+export const isLoopbackExtensionConnectionHost = (hostname: string) =>
+  hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
+
+export const readExtensionConnectionOrigin = (value: unknown) => {
+  if (typeof value !== "string") return undefined;
+  const url = URL.parse(value);
+  if (!url || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return undefined;
+  if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackExtensionConnectionHost(url.hostname)))
+    return url.origin;
+};
+
+export const extensionUpgradeNeedsReviewCode = "extension_upgrade_needs_review";
+export const extensionReloadRequiredCode = "extension_reload_required";
+export type ExtensionReloadTarget = { extensionId: string; instanceId?: string };
+
+// A published alternative requires a separate decision to switch sources.
+export const selectExtensionUpgradeCandidates = <T extends { canUpgrade: boolean }>(extensions: T[]) =>
+  extensions.filter(({ canUpgrade }) => canUpgrade);
+
+// A legacy manifest can already use unrelated pst keys. Only engines.pst alone opts in.
+export const usesShortManifest = (raw: Record<string, unknown>) => {
+  const engines = raw.engines as Record<string, unknown> | undefined;
+  return engines?.pstdio === undefined && engines?.pst !== undefined;
+};
+
+// A reviewed switch can leave a published installation alongside a local checkout.
+export const isReviewedInstallName = (name: string) =>
+  /^published-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(name);

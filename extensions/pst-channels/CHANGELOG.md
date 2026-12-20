@@ -1,5 +1,65 @@
 # channels
 
+## 0.6.1
+
+_2026-12-19_
+
+### Patch Changes
+
+- ab3fa53: Document Slack message and reply limits in the Channels skill.
+- 18e2f98: Retry temporary Slack file lookup and download failures so images can reach the agent, and distinguish failed retries from rate limits.
+- e5aa048: Slack threads wait for extensions to finish reloading instead of retrying Supervisor twice a second.
+
+## 0.6.0
+
+_2026-12-19_
+
+### Minor Changes
+
+- b808220: A Slack reply sent while the agent is working reaches it right away and joins the running request, so the thread gets one answer.
+
+### Patch Changes
+
+- c169b51: A connected Slack workspace with nothing to send now checks for work every few seconds instead of twice a second, so it no longer keeps Prompt Studio busy while idle. New messages and replies still go out at once.
+- 85eedff: Show `pst` in extension help and examples and preserve earlier resource links in sessions and channels.
+- 235439d: Reserve automated Slack posts in Supervisor channels for routine alerts while keeping thread replies and owner tests available.
+- 04fd1d8: Keep Slack replies shared with the channel in their original thread and explain missing file permissions, oversized messages and unanswered mentions.
+- a863394: Answer Slack thread replies to task updates in Supervisor and guide Supervisor to write short Slack and Activity updates with one bullet per work item and descriptive links.
+- c907ecb: New Slack sources default to Mentions and follow-ups. Allowed users can continue a thread without mentioning the app again. Existing sources keep their saved setting.
+
+## 0.5.1
+
+_2026-12-18_
+
+### Patch Changes
+
+- 25908a0: Slack replies turn Prompt Studio ticket links into `pst://` links that open the desktop app at the ticket, instead of relative links Slack cannot open.
+
+## 0.5.0
+
+_2026-12-17_
+
+### Minor Changes
+
+- 8fab69d: Show a working status in Slack threads while Channels handles requests, with an eyes reaction when status is unavailable.
+- 1a837bc: Save a Slack source to use Supervisor and receive routine alerts. Verified project tasks can send to saved Slack destinations without separate delivery grants.
+
+### Patch Changes
+
+- 1536073: Finish a confirmed multipart or streamed Slack reply even when the session no longer shows its final answer.
+- d3ab191: Show a Slack delivery as uncertain when Slack accepted it but saving the result failed, instead of leaving it sending until the gateway restarts. It is never posted again.
+- 3e2528e: Enter, replace and remove credentials in the extension’s own settings. The host manages the saved values without a separate Environment access page.
+- 3a1492a: Keep Slack and approved Supervisor replies running on the assigned device when Cloud sync is unavailable or the project folder is briefly missing. Turning Slack off still keeps it off, and task reviews, history cleanup and profile deletion still require a local project.
+- 3e2528e: Save Slack sources directly from Add source or Edit source. Only allow new sources when Slack is connected and ready to receive messages. Extensions can explicitly use a Settings form submission to confirm their own action. When owner verification is unavailable, direct users to the desktop app.
+
+## 0.4.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- e7de2f9: Continue Slack alert threads in the Supervisor session that sent the alert and show Supervisor how to find earlier conversations.
+
 ## 0.3.0
 
 _2026-12-16_

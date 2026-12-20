@@ -3,7 +3,8 @@ import type { KanbanRendererSettings } from "./types";
 import { NO_GROUPING } from "./types";
 
 interface ApplyBoardMoveItemInput {
-  settings: Pick<KanbanRendererSettings, "columnGrouping" | "rowGrouping">;
+  settings: Pick<KanbanRendererSettings, "columnGrouping" | "rowGrouping" | "swimlanes">;
+  targetLane?: string;
   /** A sorted view decides its own order, so dropping a card only keeps its place without sorts. */
   sorts: ViewSort[];
   rowId: string;
@@ -30,9 +31,11 @@ export const applyBoardMoveItem = async (input: ApplyBoardMoveItemInput) => {
   if (settings.columnGrouping !== NO_GROUPING && onAttributeChange) {
     await onAttributeChange(rowId, settings.columnGrouping, targetColumnId);
   }
-  if (settings.rowGrouping !== NO_GROUPING && targetGroupKey && onAttributeChange) {
+  if (settings.rowGrouping !== NO_GROUPING && targetGroupKey !== undefined && onAttributeChange) {
     await onAttributeChange(rowId, settings.rowGrouping, targetGroupKey);
   }
+  if (settings.swimlanes && settings.swimlanes !== "extension" && input.targetLane !== undefined)
+    await onAttributeChange?.(rowId, settings.swimlanes.field, input.targetLane);
   if (sorts.length === 0) await onReorder?.(rowId, beforeItemId);
 };
 

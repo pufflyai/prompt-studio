@@ -1,0 +1,299 @@
+{
+  "confirmDeletePrivateData": "Delete all private data for this project from this device?",
+  "opening": {
+    "title": "Opening {{name}}",
+    "preparing": "Preparing project files…",
+    "downloading": "Waiting for project content…",
+    "failed": "Could not open this project",
+    "retry": "Retry",
+    "back": "Projects",
+    "downloadFailed": "Some project content could not be downloaded. Retry to continue.",
+    "offline": "Connect to download this project for the first time."
+  },
+  "loading": "Loading projects...",
+  "chatInput": {
+    "agent": {
+      "selectLabel": "Select harness",
+      "unknown": "No harness available",
+      "loading": "Loading harnesses..."
+    },
+    "model": {
+      "selectLabel": "Select model",
+      "searchPlaceholder": "Search models…",
+      "none": "No models",
+      "noneAvailable": "No models available",
+      "loading": "Loading models..."
+    }
+  },
+  "projectSettings": {
+    "extensionsPanel": {
+      "empty": "No extensions installed for this project.",
+      "loadError": "Failed to load extensions.",
+      "title": "Extensions",
+      "searchPlaceholder": "Search extensions…",
+      "installedGroup": "Installed",
+      "marketplace": {
+        "group": "Available · {{count}}",
+        "allInstalled": "All available extensions are installed.",
+        "install": "Install",
+        "installSucceeded": "{{name}} installed",
+        "installFailed": "Extension install failed"
+      },
+      "noSearchResults": "No extensions match \"{{query}}\".",
+      "noDescription": "No description provided.",
+      "scope": {
+        "label": "Scope",
+        "repo": "This Project",
+        "global": "All Projects"
+      },
+      "status": {
+        "error": "Failed to load"
+      },
+      "health": {
+        "triggerAriaLabel": "Show issues for {{name}}",
+        "failedToLoad": "Failed to load",
+        "incompatibleVersions": "Incompatible versions",
+        "issues_one": "{{count}} issue",
+        "issues_other": "{{count}} issues",
+        "lastLoaded": "Last loaded {{time}}",
+        "unknownError": "The extension failed to load.",
+        "copyError": "Copy error",
+        "errorCopied": "Error copied"
+      },
+      "upgrade": {
+        "reviewNeeded": "Update paused",
+        "chooseVersion": "Choose version",
+        "waiting": "Waiting to upgrade",
+        "action": "Upgrade",
+        "current": "Extension is already current",
+        "failed": "Extension upgrade failed"
+      },
+      "upgradeAll": {
+        "action": "Upgrade all",
+        "succeeded_one": "{{count}} extension upgraded",
+        "succeeded_other": "{{count}} extensions upgraded",
+        "failed_one": "{{count}} extension could not be upgraded",
+        "failed_other": "{{count}} extensions could not be upgraded"
+      },
+      "reload": {
+        "action": "Reload",
+        "extension": "Reload extension",
+        "requiredTitle": "{{name}} needs to be reloaded",
+        "errorTitle": "Could not reload {{name}}",
+        "errorDetail": "The extension could not be loaded.",
+        "managedHint": "Ask your team owner to reload this extension.",
+        "unavailableHint": "Open Extensions to check whether you can reload this extension.",
+        "reloadedTitle": "{{name}} reloaded",
+        "retryHint": "Try the action again.",
+        "hint": "The source folder changed. Reload to use the new version.",
+        "succeeded": "Local changes loaded",
+        "failed": "Local changes refused"
+      },
+      "dropZone": {
+        "title": "Drop an extension folder here to install",
+        "uploading": "Adding {{name}}…",
+        "failed": "Could not add the extension folder",
+        "notFolder": "Drop a folder, not a single file.",
+        "choose": "Choose folder",
+        "chooseTitle": "Choose an extension folder",
+        "install": "Install",
+        "choiceTitle": "Add {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Linking {{name}}…",
+        "failed": "Could not link the shared folder",
+        "badge": "Shared folder",
+        "select": "Link folder",
+        "tooltip": "Keeps following this folder, such as one in OneDrive, and offers its changes as updates."
+      },
+      "automations": {
+        "title": "Automations",
+        "cron": "cron {{cron}}",
+        "everyMinute": "Every minute",
+        "everyHour": "Every hour",
+        "dailyAt": "Daily at {{time}}",
+        "empty": "No scheduled automations",
+        "emptyHint": "Schedules from enabled extensions appear here.",
+        "loadFailed": "Could not load automations"
+      },
+      "connections": {
+        "title": "Connections",
+        "description": "Connect this extension to its remote services. Credentials stay in the Prompt Studio host.",
+        "globalScope": "Shared across all local projects on this device.",
+        "endpoint": "Service URL",
+        "credential": "Credential",
+        "apiToken": "API token",
+        "credentialUnchanged": "Leave blank to keep the current credential",
+        "credentialRequired": "Enter a credential",
+        "connected": "Authenticated",
+        "notConnected": "Not connected",
+        "oauthAuthorizing": "Finish signing in with the provider in your browser.",
+        "openProviderSignIn": "Open sign-in in browser",
+        "oauthReconnectRequired": "Reconnect required",
+        "oauthDisconnect": "Disconnect",
+        "oauthCancel": "Cancel sign-in",
+        "oauthStatusFailed": "Could not load connection status.",
+        "oauthAuthorizationFailed": "Sign-in didn’t complete. Try connecting again.",
+        "lastCheckOk": "Last check passed ({{status}})",
+        "lastCheckFailed": "Last check failed ({{status}})",
+        "connect": "Connect",
+        "reconnect": "Reconnect",
+        "check": "Check",
+        "disconnectProject": "Disconnect project",
+        "revokeSignIn": "Revoke sign-in",
+        "revokeSharedSignIn": "Revoke shared sign-in",
+        "saved": "Connection saved",
+        "actionFailed": "Connection action failed"
+      },
+      "credentials": {
+        "title": "Credentials",
+        "remove": "Remove",
+        "undo": "Undo",
+        "removeLabel": "Remove {{label}}",
+        "undoLabel": "Undo removal of {{label}}",
+        "serverValue": "Use server value",
+        "pendingRemoval": "Removed on save",
+        "actionFailed": "Could not save credentials",
+        "loadError": "Could not load credentials"
+      },
+      "detail": {
+        "back": "Extensions",
+        "sourcePath": "Source folder",
+        "configure": "Configure",
+        "tabs": {
+          "management": "Management",
+          "contributions": "Contributions"
+        },
+        "noContributions": "This extension declares no contributions.",
+        "noSettings": "This extension declares no settings.",
+        "dangerZone": "Danger zone",
+        "deleteHint": "Delete this extension's files and remove it from the project.",
+        "copyCommand": "Copy command",
+        "contributionKinds": {
+          "harnesses": "Harnesses",
+          "commands": "Commands",
+          "modes": "Modes",
+          "views": "Views",
+          "placements": "Placements",
+          "menuContributions": "Menu items",
+          "settingsPanels": "Settings panels",
+          "skills": "Skills",
+          "templates": "Templates",
+          "themes": "Themes",
+          "navigationItems": "Navigation items",
+          "commandPaletteResources": "Command palette resources",
+          "workspaceTypes": "Workspace types"
+        },
+        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it.",
+        "exportTitle": "Export",
+        "exportHint": "Download this extension as a ZIP file to share.",
+        "exportAction": "Export extension",
+        "exportFailed": "Could not export extension"
+      },
+      "toggleAriaLabel": "Toggle {{name}}",
+      "toggleErrorTitle": "Failed to update extension",
+      "toggleError": "Failed to update the extension. Please try again.",
+      "delete": "Delete extension",
+      "deleteErrorTitle": "Failed to delete extension",
+      "deleteError": "Failed to delete the extension. Please try again.",
+      "deleteConfirm": {
+        "headline": "Delete extension?",
+        "notification": "This deletes \"{{name}}\"'s extension files and removes it from the project. Its stored data is kept so reinstalling restores it.",
+        "deleteDataLabel": "Also delete this extension's data (cannot be undone)",
+        "button": "Delete",
+        "notificationShared": "This deletes \"{{name}}\"'s extension files and removes it from every project that uses it. Its stored data is kept so reinstalling restores it."
+      },
+      "enabledInProject": "Enabled in this project",
+      "replace": {
+        "title": "Replace {{name}}?",
+        "message": "This replaces the installed files. Other projects using this extension will use the new files too.",
+        "action": "Replace"
+      },
+      "feedback": {
+        "queued": "Waiting",
+        "upgrading": "Upgrading {{name}}",
+        "updating": "Updating {{name}}",
+        "installing": "Installing {{name}}",
+        "batch": "{{count}} of {{total}} upgrades finished",
+        "retry": "Retry",
+        "dismiss": "Dismiss",
+        "upgradingButton": "Upgrading",
+        "batchReviewRequired": "Needs review ({{count}})",
+        "batchFailed": "{{count}} of {{total}} upgrades failed",
+        "installingButton": "Installing"
+      },
+      "enabledGroup": "Enabled",
+      "author": {
+        "label": "Author",
+        "me": "Me",
+        "promptStudio": "Prompt Studio"
+      },
+      "columns": {
+        "extension": "Extension",
+        "enabled": "Enabled"
+      },
+      "noMatches": "No extensions match your search.",
+      "clearSearch": "Clear search",
+      "management": {
+        "required": "Required by your team owner.",
+        "source": "This source is required by a team project. Its owner manages updates and removal.",
+        "unavailable": "Connect to Cloud to verify extension controls."
+      }
+    }
+  },
+  "list": {
+    "settings": "Settings",
+    "createProject": "Create project",
+    "searchPlaceholder": "Search projects...",
+    "noProjectsYet": "No projects yet",
+    "noProjectsDescription": "Create your first project to get started.",
+    "noSearchResults": "No projects match your search.",
+    "noFolder": "No folder on this device",
+    "cloudNotOnDevice": "Cloud · not on this device yet",
+    "cloudWaiting": "Cloud · waiting to download",
+    "cloudReady": "Cloud · ready offline · no folder yet",
+    "cloud": "Cloud",
+    "cloudOnly": "Cloud only",
+    "cloudDeleting": "Deleting cloud project",
+    "cloudRemovalPending": "Local removal needs attention",
+    "cloudNeedsAttention": "Cloud · needs attention",
+    "localPath": "{{path}} · local"
+  },
+  "folder": {
+    "title": "{{name}}'s files are not on this device",
+    "description": "Workspaces and file views need the project's folder. Choose how to get it.",
+    "clone": "Clone from {{remote}}",
+    "clonePath": "Folder to clone into",
+    "browse": "Browse",
+    "existing": "Use a folder that already has it",
+    "existingHint": "For a checkout you made yourself. Prompt Studio checks that it is the same repository.",
+    "existingHintNoRemote": "Choose the folder that holds this project's files.",
+    "notNow": "Not now",
+    "cloneAndContinue": "Clone and continue",
+    "chooseFolder": "Choose folder"
+  },
+  "harnessAccount": {
+    "login": "Sign in",
+    "logout": "Sign out",
+    "loginTitle": "Sign in to {{name}}",
+    "logoutTitle": "Sign out of {{name}}",
+    "instructions": "Complete sign-in here. Your provider may open a browser.",
+    "completed": "Account command completed",
+    "failed": "Account action failed",
+    "cancel": "Cancel",
+    "close": "Close",
+    "managed": "Credentials are managed by the runtime",
+    "unavailable": "Account setup is unavailable for this harness.",
+    "requiredDescription": "Sign in to send messages. You can also use /login in the chat.",
+    "noHarnessTitle": "No harness available",
+    "noHarnessDescription": "Enable an agent harness in Extensions to start chatting.",
+    "extensions": "Browse extensions",
+    "noArguments": "{{command}} does not accept arguments.",
+    "deviceInstructions": "Enter this code on the sign-in page.",
+    "starting": "Starting account action…",
+    "openPage": "Open sign-in page",
+    "waiting": "Waiting for sign-in to finish in your browser.",
+    "projectRequired": "Open a project before signing in.",
+    "continue": "Continue"
+  }
+}

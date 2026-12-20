@@ -6,7 +6,7 @@ import {
   type WebviewEditingSessionEvent,
   type WebviewEditingSessionParams,
   type WebviewEditingSnapshot,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import type { EditingCommandOptions, EditingSnapshot } from "./webview-editing";
 import { createEditingPreviewQueue, mergeEditingPreview } from "./webview-editing-preview";

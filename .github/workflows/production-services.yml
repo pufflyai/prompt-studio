@@ -63,6 +63,8 @@ jobs:
           merge-multiple: true
           path: service-images
       - name: Exercise the exact images with disposable stores and owned authentication fixtures
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker
         run: bun scripts/ci/production-services.ts
       - name: Attest the consumed service bytes and runtime outcome
         if: always()

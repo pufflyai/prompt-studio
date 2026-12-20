@@ -1,4 +1,4 @@
-import type { ReportFailure } from "pstdio-service-telemetry";
+import type { ReportFailure } from "pst-service-telemetry";
 import {
   liveProtocolHeader,
   liveProtocolVersion,
@@ -7,7 +7,7 @@ import {
   syncProtocolHeader,
   syncProtocolVersion,
   syncRoute,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { projectKey, type SyncCaller, SyncRejection } from "../storage/accounts";
 import { relayDeviceKey, verifyBearer } from "./authorization";
 import type { RelayOwners } from "./owners";

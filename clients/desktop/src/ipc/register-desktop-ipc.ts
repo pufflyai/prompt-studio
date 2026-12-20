@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { isUpdateChannel, type UpdateChannel } from "pstdio-paths";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
+import { isUpdateChannel, type UpdateChannel } from "pst-paths";
 import type {
   DesktopProjectTabsState,
   DesktopStartupAppearance,
@@ -11,6 +11,7 @@ import type {
 } from "../desktop-api";
 import { DESKTOP_CHANNELS } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
+import { type NotificationOptions, registerNotificationIpc } from "../notifications/ipc";
 import { registerPerformanceCaptureIpc } from "../performance/performance-ipc";
 import { isAllowedIpcSender } from "../security/ipc-security";
 import { titleBarOverlayOptions } from "../windows/title-bar-appearance";
@@ -18,6 +19,7 @@ import type { DesktopWindowController } from "../windows/window-controller";
 import { registerTitleBarGeometryIpc } from "./title-bar-geometry-ipc";
 
 type DesktopIpcOptions = {
+  notificationOptions?: NotificationOptions;
   saveFile: (controller: DesktopWindowController, input: unknown) => Promise<unknown>;
   chooseFolder: (controller: DesktopWindowController, input: unknown) => Promise<string | null>;
   appInfo: () => { platform: string; version: string };
@@ -95,6 +97,19 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   const handle = (channel: string, action: (...args: unknown[]) => unknown) =>
     handleWindow(channel, (_controller, ...args) => action(...args));
 
+  if (options.notificationOptions)
+    registerNotificationIpc({
+      ...options.notificationOptions,
+      ipcMain: options.ipcMain,
+      windows: options.windows,
+      getProjectTabs: options.getProjectTabs,
+      controller: (event) => {
+        const controller = windowForSender(event, options);
+        if (event.sender === controller.window.webContents)
+          throw new Error("Desktop notifications require a workbench");
+        return controller;
+      },
+    });
   handle(DESKTOP_CHANNELS.cancelQuit, options.cancelQuit);
   handleWindow(DESKTOP_CHANNELS.saveFile, options.saveFile);
   handleWindow(DESKTOP_CHANNELS.chooseFolder, options.chooseFolder);

@@ -223,6 +223,8 @@ export const verifyPackagedSessionMenus = async (
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   await picker.getByRole("textbox").fill("Packaged session actions");
   await expect(picker.getByRole("img", { name: "Session status: pending" })).toBeVisible();
+  const options = picker.getByRole("option");
+  await expect(options).toHaveText(["Packaged session actions"]);
   for (const title of ["Packaged session actions updated", "Packaged session actions"]) {
     const updated = await fetch(`${baseUrl}/v1/sessions/${session.id}/title`, {
       method: "PATCH",
@@ -230,7 +232,7 @@ export const verifyPackagedSessionMenus = async (
       body: JSON.stringify({ title }),
     });
     expect(updated.ok).toBe(true);
-    await expect(picker.getByRole("option")).toHaveText([title]);
+    await expect(options).toHaveText([title]);
     await expect(picker.getByRole("textbox")).toHaveValue("Packaged session actions");
   }
   await picker.getByRole("textbox").press("Enter");

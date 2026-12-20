@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBenchmarks } from "../webview/client";
 import { createView } from "../webview/create-view";
-import { FeatureFlags, type Flags } from "./feature-flags";
+import type { Flags } from "./definitions";
+import { FeatureFlags } from "./feature-flags";
 
 const key = ["feature-flags"];
 

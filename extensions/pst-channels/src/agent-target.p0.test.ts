@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { fenceAgentBinding, resolveAgentApproval, resolveAgentRequest } from "./agent-target";
+import { fenceAgentBinding, resolveAgentRequest, resolveAgentTarget } from "./agent-target";
 import type { Binding, Inbound } from "./inbound-store";
 
 const installation = { agentId: "agent-a", appId: "A123", teamId: "T123", channelId: "C123" };
@@ -49,8 +49,8 @@ test("fails closed for missing or incompatible providers and different audience 
       }) as never,
   );
   const unavailable = { code: "target_unavailable" };
-  await expect(resolveAgentApproval(absent, installation)).rejects.toMatchObject(unavailable);
-  await expect(resolveAgentApproval(legacy, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentTarget(absent, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentTarget(legacy, installation)).rejects.toMatchObject(unavailable);
   await expect(resolveAgentRequest(mismatched, event, binding, "read")).rejects.toMatchObject(unavailable);
 });
 
@@ -92,7 +92,30 @@ test("host overload leaves the approved request recoverable", async () => {
         reason: "Try again",
       }) as never,
   );
-  await expect(resolveAgentRequest(overloaded, event, binding, "read")).resolves.toBeNull();
+  // The caller keeps the request pending and backs off; the target may already have admitted it.
+  await expect(resolveAgentRequest(overloaded, event, binding, "read")).rejects.toMatchObject({
+    code: "extension_overloaded",
+  });
+  const reloading = context(
+    async () =>
+      ({
+        ok: false,
+        status: "error",
+        code: "handler_threw",
+        reason: "Reloading",
+        error: {
+          name: "ExtensionRuntimeGenerationStaleError",
+          message: "Reloading",
+          code: "extension_runtime_generation_stale",
+        },
+      }) as never,
+  );
+  await expect(resolveAgentRequest(reloading, event, binding, "start", "Task")).rejects.toMatchObject({
+    code: "extension_runtime_generation_stale",
+  });
+  await expect(
+    resolveAgentRequest(reloading, event, binding, "continue", "Follow-up", [], { steerIfRequestId: "request-1" }),
+  ).rejects.toMatchObject({ code: "extension_runtime_generation_stale" });
 });
 
 test("Supervisor requests carry attachment refs only for new work with files", async () => {
@@ -115,4 +138,44 @@ test("Supervisor requests carry attachment refs only for new work with files", a
     undefined,
   ]);
   expect(params[1]).not.toHaveProperty("attachments");
+});
+
+test.each([
+  true,
+  false,
+])("Slack sends the request guard only when Supervisor supports it (%s)", async (conditionalSteering) => {
+  let sent: unknown;
+  const ctx = context(async (ref, input) => {
+    if (ref.id === "external-policy")
+      return {
+        ok: true,
+        status: "success",
+        value: { ...binding.agentTarget, contractVersion: 1, ...(conditionalSteering ? { conditionalSteering } : {}) },
+      } as never;
+    sent = input?.params;
+    return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } } as never;
+  });
+  await resolveAgentRequest(ctx, event, binding, "continue", "continue", [], { steerIfRequestId: "request-1" });
+  if (conditionalSteering) expect(sent).toHaveProperty("steerIfRequestId", "request-1");
+  else expect(sent).not.toHaveProperty("steerIfRequestId");
+});
+
+test("a legacy Supervisor cannot steer either alert thread into the routine's active request", async () => {
+  const calls: string[] = [];
+  const ctx = context(async (ref) => {
+    calls.push(ref.id);
+    return { ok: true, status: "success", value: { ...binding.agentTarget, contractVersion: 1 } } as never;
+  });
+  for (const operation of ["start", "continue"] as const) {
+    await expect(
+      resolveAgentRequest(
+        ctx,
+        { ...event, alertOccurrenceId: "a".repeat(64), threadTs: operation },
+        binding,
+        operation,
+        "reply",
+      ),
+    ).rejects.toMatchObject({ code: "target_unavailable" });
+  }
+  expect(calls).toEqual(["external-policy", "external-policy"]);
 });

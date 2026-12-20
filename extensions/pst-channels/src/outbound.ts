@@ -1,7 +1,6 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { deliveryGrantAllows } from "./authorization";
-import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { deliveryAllowed } from "./authorization";
+import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import {
@@ -9,16 +8,20 @@ import {
   channelsChanged,
   connectionDeliveryGeneration,
   deliveryJournal,
+  queueVersion,
   readConnection,
-  readDeliveryText,
+  readOutgoingText,
+  reconcileInterruptedDeliveries,
+  waitForQueue,
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
+const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
   ctx.storage.records.query({
     index: "deliveries",
     where: {
       all: [
+        { field: "teamId", op: "eq", value: teamId },
         { field: "status", op: "eq", value: status },
         { field: "grantRevision", op: "notEmpty" },
         ...(status === "failed"
@@ -34,6 +37,9 @@ const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =
     limit: 20,
   });
 
+const busyPause = 500;
+const idlePause = 5000;
+
 export const ownsGateway = (current: Connection | undefined, running: Connection) =>
   !!current?.desired &&
   current.health === "verified" &&
@@ -48,48 +54,63 @@ export const outboundWorker = async (
   running: Connection,
   transport: DeliveryTransport,
   signal: AbortSignal,
+  providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
-  const localGateway = async () =>
+  const localGateway = async (idle = false) =>
     !signal.aborted &&
-    (await ctx.account.projectSyncStatus()).state === "local" &&
-    ownsGateway((await readConnection(ctx.storage)).value, running);
+    ownsGateway((await readConnection(ctx.storage, running.teamId)).value, running) &&
+    (await providerActive(idle));
 
   const authorize = async (delivery: Delivery) => {
     if (
-      signal.aborted ||
       delivery.target.teamId !== running.teamId ||
-      delivery.target.generation !== connectionDeliveryGeneration(running) ||
-      !(await localGateway())
+      delivery.target.generation !== connectionDeliveryGeneration(running)
     )
       return false;
+    if (!(await localGateway())) return "pending" as const;
     const allowed = delivery.id.startsWith("alert-")
       ? await alertAllowed(ctx, delivery)
-      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId);
-    return !signal.aborted && allowed;
+      : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
+    return signal.aborted ? ("pending" as const) : allowed;
   };
 
-  while (await localGateway()) {
-    await drainInbound(ctx, running, transport, localGateway);
-    const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
+  // Poll every half second while there is work. With nothing pending, back off to five seconds so
+  // an idle connection does not keep the backend busy; work queued in this process wakes it early.
+  let pause = busyPause;
+  while (await localGateway(true)) {
+    const version = queueVersion();
+    // A delivery this worker left sending, such as one whose result failed to save after Slack
+    // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
+    const attemptInProgress = async (workerId: string, delivery: Delivery) =>
+      workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
+    const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
+    if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    const inboundPending = await drainInbound(ctx, running, transport, localGateway);
+    const [queued, retryable] = await Promise.all([
+      lookupPending(ctx, "queued", running.teamId),
+      lookupPending(ctx, "failed", running.teamId),
+    ]);
+    const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
+    pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     for (const { fields } of [...queued.records, ...retryable.records]) {
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
+      // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
       const result = await dispatchDelivery({
         id: fields.id,
         journal,
         transport: {
-          post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+          post: ({ target, ...request }) =>
+            transport.post({ target: { ...target, generation: running.generation }, ...request }),
         },
         workerId: running.runId,
         authorize,
-        loadText: (pending) => readDeliveryText(ctx.storage, pending),
-      });
+        loadText: (pending) => readOutgoingText(ctx.storage, pending),
+      }).catch(() => undefined);
       if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     }
-    await sleep(500, undefined, { signal }).catch((error: unknown) => {
-      if (!signal.aborted) throw error;
-    });
+    await waitForQueue(version, pause, signal);
   }
 };

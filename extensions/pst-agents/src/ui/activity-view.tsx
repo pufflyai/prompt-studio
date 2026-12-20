@@ -1,7 +1,9 @@
 import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
+import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityFile, ReadImage } from "./activity-files";
+import type { ActivitySource } from "./activity-links";
 import { Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
 import { groupThreads } from "./model";
@@ -21,7 +23,6 @@ export interface ActivityTurn {
   actions: { id: string; summary: string; createdAt: string }[];
   startsSession: boolean;
   canReply: boolean;
-  canReflect: boolean;
   canOpen: boolean;
   needsResolution: boolean;
 }
@@ -30,6 +31,7 @@ export interface ActivityViewProps {
   t: Translate;
   enabled: boolean;
   busy?: boolean;
+  refreshing?: boolean;
   loading?: boolean;
   error?: string;
   replyError?: { threadId?: string; message: string };
@@ -48,8 +50,12 @@ export interface ActivityViewProps {
   onCancelUpcoming(action: UpcomingAction): void;
   onThread(id?: string): void;
   onToggle(enabled: boolean): void;
-  onAction(actionId: "open" | "reflect", itemId: string): void;
+  onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
+  /** Opens Prompt Studio links in messages through the host. */
+  linkHandler?: ChatLinkHandler;
+  /** Scroll to this message part once it renders, for example after Back from a followed link. */
+  focus?: ActivitySource;
 }
 
 const Down = resolveIconComponent("arrow-down");
@@ -67,6 +73,7 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
+  const focus = useRef(props.focus);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
@@ -83,6 +90,18 @@ export function ActivityView(props: ActivityViewProps) {
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
+      // A prompt and its answer share the turn ID, and an answer can load later: wait for the exact part.
+      const focused =
+        focus.current &&
+        body.querySelector(
+          `[data-activity-item="${CSS.escape(focus.current.id)}"][data-activity-part="${focus.current.part}"]`,
+        );
+      if (focused) {
+        focus.current = undefined;
+        followsTail.current = false;
+        // Scroll only the Activity list; scrollIntoView would also move the host page.
+        node.scrollTop += focused.getBoundingClientRect().top - node.getBoundingClientRect().top - 16;
+      }
       if (followsTail.current) node.scrollTop = node.scrollHeight;
       setShowJump(remaining(node) > 80);
     };
@@ -145,7 +164,7 @@ export function ActivityView(props: ActivityViewProps) {
               alignSelf="start"
               size="sm"
               checked={enabled}
-              disabled={busy}
+              disabled={busy || props.refreshing}
               onCheckedChange={({ checked }) => onToggle(checked)}
             >
               <Switch.HiddenInput aria-label={t("agents.agentOn", "Supervisor on")} />

@@ -1,4 +1,4 @@
-import type { WebviewCommandQueryEvent, WebviewCommandQuerySnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQueryEvent, WebviewCommandQuerySnapshot } from "pst-api-contracts/extension-kernel";
 import { runQueryCleanup } from "./query-cleanup";
 import type { ScopedQuerySnapshot } from "./scoped-query";
 import { shareQueryValue } from "./share-query-value";

@@ -1,10 +1,11 @@
 import { asc, eq, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { canonicalJson, fingerprint, identitySchema, spaceKeySchema } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, identitySchema, spaceKeySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { session, verification } from "./auth-schema";
 import { ownerSchema } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
+import { resetPreviewAccess } from "./preview-keys";
 import {
   captureProjectDeletionReceipts,
   deletionReceiptSchema,
@@ -309,6 +310,7 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       accounts,
       snapshot.accounts.map((account) => ({ ...account, state: "disabled" as const })),
     );
+    await resetPreviewAccess(transaction);
     await insertBatches(transaction, teams, newTeams);
     await restoreManagedPackages(transaction, snapshot, newTeamIds);
     await insertBatches(

@@ -90,9 +90,13 @@ const stripRemovedRecipeVariants = (recipes: ThemeConfig["recipes"]) => {
   return nextRecipes as ThemeConfig["recipes"];
 };
 
+// The universal preset would mask selection colors inherited from the nearest theme.
+const { "*::selection": _selection, ...globalCss } = defaultConfig.globalCss ?? {};
+
 // Chakra's default recipes include elevation; keep the recipes but remove shadow styling.
 export const shadowlessDefaultConfig: SystemConfig = {
   ...defaultConfig,
+  globalCss,
   theme: {
     ...defaultConfig.theme,
     tokens: stripShadowTokens(defaultConfig.theme?.tokens) as ThemeConfig["tokens"],

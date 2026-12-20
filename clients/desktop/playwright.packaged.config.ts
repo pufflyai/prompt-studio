@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
+import { playwrightQuarantineSelection } from "pst-scripts/testing";
 
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
 const executionPath = [process.env.CI_TEST_EXECUTION_ID, process.env.CI_PLAN_RUN_ID].filter(Boolean).join("/");
@@ -13,7 +13,9 @@ export default defineConfig({
   testMatch:
     process.env.TEST_PRIORITIES?.split(",").map((priority) => `packaged-*.${priority.toLowerCase()}.spec.ts`) ??
     "packaged-*.spec.ts",
-  ...playwrightQuarantineSelection("packaged-desktop", "clients/desktop/src/e2e", quarantine),
+  ...(process.env.CI_PLAN_BROWSER_DISCOVERY === "1"
+    ? {}
+    : playwrightQuarantineSelection("packaged-desktop", "clients/desktop/src/e2e", quarantine)),
   // Windows and hosted Intel macOS runners need longer for real launches and setup (approved 2026-10-10).
   timeout: process.platform === "win32" || (process.platform === "darwin" && process.arch === "x64") ? 60_000 : 30_000,
   workers: 1,

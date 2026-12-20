@@ -19,8 +19,8 @@ import type {
   ListProjectExtensionsResponse,
   StartExtensionOAuthResponse,
   UpgradeProjectExtensionResponse,
-} from "pstdio-api-contracts";
-import type { ExtensionOAuthStatus } from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts";
+import type { ExtensionOAuthStatus } from "pst-api-contracts/extension-kernel";
 import type { CommandStream } from "../extensions/command-stream";
 import { type AccountReadIdentity, expectedIdentityQuery } from "./account";
 import { createExtensionControlsClient } from "./extension-controls";
@@ -65,7 +65,8 @@ export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
       request: EnableInstalledExtensionRequest,
     ): Promise<EnableInstalledExtensionResponse>;
     listAppearance(projectId: string, options?: { signal?: AbortSignal }): Promise<ListExtensionAppearanceResponse>;
-    listCommands(projectId: string): Promise<ListExtensionCommandsResponse>;
+    /** With `implements`, returns only commands that implement that runtime contract id. */
+    listCommands(projectId: string, options?: { implements?: string }): Promise<ListExtensionCommandsResponse>;
     listProject<RegistryOrigins extends boolean = false>(
       projectId: string,
       options?: ProjectExtensionListOptions<RegistryOrigins>,
@@ -133,7 +134,12 @@ export const createExtensionClient = (
       body,
     }),
   listAppearance: (projectId, options) => request(`/v1/projects/${projectId}/extensions/appearance`, options),
-  listCommands: (projectId) => request(`/v1/projects/${projectId}/extensions/commands`),
+  listCommands: (projectId, options) =>
+    request(
+      `/v1/projects/${projectId}/extensions/commands${
+        options?.implements ? `?implements=${encodeURIComponent(options.implements)}` : ""
+      }`,
+    ),
   listProject: ((projectId: string, options?: ProjectExtensionListOptions<boolean>) =>
     request<ListProjectExtensionsResponse<boolean>>(
       `/v1/projects/${projectId}/extensions${options?.installedOnly ? "?installedOnly=true" : ""}`,

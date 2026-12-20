@@ -1,4 +1,4 @@
-import { uiCoreFontStack, uiCoreGeometryFromTokens } from "pstdio-theme";
+import { uiCoreFontStack, uiCoreGeometryFromTokens } from "pst-theme";
 import { spacing } from "./primitives/sizes";
 
 /**
@@ -34,7 +34,11 @@ const scaledSpacing = [
 ] as const satisfies readonly (keyof typeof spacing)[];
 
 const px = (value: number) => `${value}px`;
-const bevelLengths = [
+const pixelTokens = [
+  ["documentFontSize", "pstdio.document-font-size"],
+  ["documentH1Size", "pstdio.document-h1-size"],
+  ["documentH2Size", "pstdio.document-h2-size"],
+  ["documentH3Size", "pstdio.document-h3-size"],
   ["borderWidth", "pstdio.border-width"],
   ["scrollbarSize", "pstdio.scrollbar-size"],
   ["tabRadius", "pstdio.tab-radius"],
@@ -74,8 +78,12 @@ export const themeGeometryTokens = (tokens: Readonly<Record<string, string>>) =>
 
   Object.assign(out, spacingTokens(geometry.spacing));
 
-  // Bevel edges. Variables only, so a theme without them keeps every control as it was.
-  for (const [name, token] of bevelLengths) {
+  if (geometry.documentLineHeight !== undefined)
+    out["pstdio.document-line-height"] = String(geometry.documentLineHeight);
+  if (geometry.documentHeadingWeight !== undefined)
+    out["pstdio.document-heading-weight"] = String(geometry.documentHeadingWeight);
+
+  for (const [name, token] of pixelTokens) {
     const value = geometry[name];
     if (value !== undefined) out[token] = px(value);
   }
@@ -260,13 +268,17 @@ export const themeGeometryGlobalCss = {
     // does). Horizontal rails stay overlays: strips such as panel tabs rely on them taking no height.
     ":is(.chakra-scroll-area__scrollbar, [data-scope=scroll-area][data-part=scrollbar])[data-orientation=vertical], :is(.chakra-scroll-area__corner, [data-scope=scroll-area][data-part=corner])":
       { display: "none !important" },
+    // Keep :has() local. Targeting descendants makes text edits invalidate unrelated viewports.
+    // Each root resets the width so nested horizontal strips never inherit a vertical rail.
+    ":is(.chakra-scroll-area__root, [data-scope=scroll-area][data-part=root])": {
+      "--pstdio-scroll-area-rail": "0px",
+      "&:has(> [data-part=scrollbar][data-orientation=vertical])": { "--pstdio-scroll-area-rail": scrollbarSize },
+    },
     ":is(.chakra-scroll-area__viewport, [data-scope=scroll-area][data-part=viewport])::-webkit-scrollbar": {
       display: "block !important",
-      width: "0 !important",
+      width: "var(--pstdio-scroll-area-rail, 0px) !important",
       height: "0 !important",
     },
-    ":is(.chakra-scroll-area__root, [data-scope=scroll-area][data-part=root]):has(> [data-part=scrollbar][data-orientation=vertical]) > :is(.chakra-scroll-area__viewport, [data-part=viewport])::-webkit-scrollbar":
-      { width: `${scrollbarSize} !important` },
     "*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner": {
       background: v("colors-bg-scrollbar-track", v("colors-bg-muted")),
     },

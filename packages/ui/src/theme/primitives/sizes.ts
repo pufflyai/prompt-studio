@@ -56,6 +56,8 @@ export const sizes = {
   "document-content": { value: "45rem" },
   "alert-max-height": { value: "min(24rem, 50dvh)" },
   "kanban-create-editor-min": { value: "min(9rem, 40dvh)" },
+  "kanban-lane-row": { value: "1.75rem" },
+  "kanban-lane-list": { value: "12rem" },
   "kanban-create-editor-max": { value: "min(20rem, 40dvh)" },
   "scrollbar-thin": { value: sp[25] },
   "chat-content": { value: "46rem" },

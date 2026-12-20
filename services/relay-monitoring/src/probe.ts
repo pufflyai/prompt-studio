@@ -1,5 +1,5 @@
-import { createMetricRegistry } from "pstdio-service-telemetry";
-import { createSyncId, openLive, sealLive } from "pstdio-sync/encryption";
+import { createMetricRegistry } from "pst-service-telemetry";
+import { createSyncId, openLive, sealLive } from "pst-sync/encryption";
 import {
   createDocumentRelay,
   createLiveConnection,
@@ -8,7 +8,7 @@ import {
   type LiveEvent,
   serviceAddress,
   serviceUrl,
-} from "pstdio-sync/relay";
+} from "pst-sync/relay";
 import { createCheckpoint } from "./checkpoint";
 import { readBounded } from "./io";
 import type { ProbeConfig } from "./probe-config";

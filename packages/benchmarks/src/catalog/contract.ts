@@ -18,11 +18,11 @@ export const workloadSource = (file: string) =>
   file.startsWith("packages/storage-scale-fixture/") ||
   file.startsWith("packages/workbench-fixture/") ||
   /scripts\/dev\/(seed-planner-stress|planner-stress-data)\.ts$/.test(file) ||
-  /packages\/pstdio-db\/src\/services\/extension-storage\/(critical-store\.p3\.bench|database-scale-fixture)\.ts$/.test(
+  /packages\/pst-db\/src\/services\/extension-storage\/(critical-store\.p3\.bench|database-scale-fixture)\.ts$/.test(
     file,
   ) ||
   file === "packages/e2e/src/local-workspace-registry.ts" ||
-  file === "packages/pstdio-api/src/benchmark-counters.ts";
+  file === "packages/pst-api/src/benchmark-counters.ts";
 
 export const normalizedSource = (file: string, source: string) => {
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
@@ -55,7 +55,7 @@ export const readContract = (root: string) => {
   };
   if (lock.revision !== 1 || lock.digest !== catalogDigest(root))
     throw new Error(
-      "Frozen workload source changed; update the authorized contract in a benchmark-labeled PR for human review and merge",
+      "Frozen workload source changed. Update the authorized contract in a benchmark-labeled PR. See 004.1.11 for merge rules.",
     );
   return lock;
 };

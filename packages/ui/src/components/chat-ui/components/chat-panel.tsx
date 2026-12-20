@@ -26,6 +26,8 @@ import { ChatTurnActivity } from "./working-indicator";
 export interface ChatPanelProps extends ChatLinkProps {
   /** Stable conversation identity used to reset ready state when switching sessions. */
   conversationKey?: string;
+  /** Increment to reveal the latest response without remounting the composer. */
+  revealLatest?: number;
   /**
    * Whether the reader is viewing this conversation. Defaults to true. When the reader returns,
    * the transcript scrolls to the latest reply only if messages changed while they were away.
@@ -156,10 +158,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     loading = false,
     streaming = false,
     streamingStartedAt,
-    emptyStateTitle,
-    emptyStateDescription,
-    emptyStateContent,
-    loaderComponent,
     chatInputPlaceholder,
     chatInputDefaultValue = "",
     onSubmitMessage,
@@ -220,11 +218,11 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const defaultEmptyContent = (
     <EmptyState
       icon={<MessageCircleIcon size={48} strokeWidth={1.5} />}
-      title={emptyStateTitle}
-      description={emptyStateDescription}
+      title={props.emptyStateTitle}
+      description={props.emptyStateDescription}
     />
   );
-  const emptyContent = showLoadingState ? loaderComponent : (emptyStateContent ?? defaultEmptyContent);
+  const emptyContent = showLoadingState ? props.loaderComponent : (props.emptyStateContent ?? defaultEmptyContent);
   const hasWorkspaceHub = Boolean(workspaceHub);
   const questionNavigation = useChatQuestionNavigation(messages, {
     conversationKey: conversationKey ?? messages[0]?.id,
@@ -251,13 +249,13 @@ export const ChatPanel = (props: ChatPanelProps) => {
     <ChatLinkProvider handler={linkHandler}>
       <ChatQuestionNavigationContext value={questionNavigation.value}>
         <Flex className="ps-chat-panel" css={panelStyles}>
-          <ChatPrimitives.Root
-            key={messageListKey}
-            containerType="inline-size"
-            css={outlineStyles}
-            data-has-outline={hasOutline}
-          >
-            <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
+          <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
+            <AutoScroll
+              revealLatest={props.revealLatest}
+              conversationKey={messageListKey ?? null}
+              messages={merged}
+              reading={props.reading}
+            />
             <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
               <ChatTurnActivity
                 reading={props.reading}

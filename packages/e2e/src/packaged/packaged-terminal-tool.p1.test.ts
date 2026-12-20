@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";

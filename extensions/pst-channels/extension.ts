@@ -1,41 +1,42 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
-import { approveAlerts, destinationChoices, disableAlerts, routineChoices } from "./src/alert-setup";
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
-import { grantCommands } from "./src/grant-commands";
+import { cancelConnectionEdit, editConnection } from "./src/connection-edit";
 import { inboxIndexes } from "./src/inbound-store";
-import { conversations, grants } from "./src/inspect";
-import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
+import { conversations } from "./src/inspect";
+import { receive } from "./src/provider-intake";
+import { connectProvider, providerSource } from "./src/provider-sources";
+import { permit } from "./src/provider-worker";
+import { channelsSection, settingsApply, settingsQuery } from "./src/settings";
 import { channelIndexes } from "./src/store";
-import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
-import { supervisorDestinations } from "./src/supervisor-destinations";
+import { queueAlert } from "./src/supervisor-alerts";
 
 import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    settingsQuery,
+    settingsApply,
+    receive,
+    permit,
+    connectProvider,
+    providerSource,
     saveSource,
     removeSource,
     targetOptions,
     conversations,
-    grants,
-    configureAlerts,
-    routineChoices,
-    destinationChoices,
-    approveAlerts,
-    disableAlerts,
     queueAlert,
-    supervisorDestinations,
+    editConnection,
+    cancelConnectionEdit,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),
-    ...Object.values(grantCommands),
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: [channelSettings],
+
   settingsSections: [channelsSection],
-  settingsPanels: [settingsPanel],
+
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],
   skills: [

@@ -1,6 +1,7 @@
-import { identitySchema } from "pstdio-sync-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { readBearer } from "../device-http";
+import { DeviceAccessDenied } from "../renewal-errors";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
 import { jobRequest, lookupJob, submitJob, type WorkspaceJobs } from "./jobs";
@@ -11,8 +12,10 @@ import {
   type WorkspaceMonitoringOptions,
 } from "./monitoring";
 import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
+import { registerPreviewKey } from "./preview-revocation";
 
 export interface WorkspaceGatewayOptions {
+  previewServiceToken?: string;
   managerOrigin: string;
   controller: ControllerOptions;
   preview?: WorkspacePreviewOrigins;
@@ -41,7 +44,13 @@ const workspaceCreate = z.strictObject({
 const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
+const gatewayFailure = (error: unknown) =>
+  error instanceof DeviceAccessDenied
+    ? reply(401, { error: "Cloud sign-in required" })
+    : reply(503, { error: "Cloud Workspaces unavailable" });
+
 type Operation =
+  | { kind: "users" }
   | { kind: "job" }
   | { kind: "read" | "create" | "stop" }
   | { kind: "preview"; workspaceId: string; name: string }
@@ -56,6 +65,7 @@ function jobPath(method: string, path: string) {
 function operation(method: string, path: string, jobs: boolean): Operation | undefined {
   if (jobs && jobPath(method, path)) return { kind: "job" };
   if (jobs && path === `/v1/templates/${jobFamily}`) return;
+  if (method === "GET" && path === "/v1/workspaces/monitoring/users") return { kind: "users" };
   const monitor = monitoringPath(method, path);
   if (monitor) return { kind: "monitoring", path: monitor };
   if (
@@ -162,7 +172,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
   type Identity = z.infer<typeof account>;
 
   const forward = async (
-    target: Exclude<Operation, { kind: "monitoring" }>,
+    target: Exclude<Operation, { kind: "monitoring" | "users" }>,
     incoming: Request,
     identity: Identity,
     grant: string,
@@ -171,7 +181,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     const { signal } = incoming;
     if (target.kind === "create" && !options.allowLaunch)
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
-    if (target.kind === "preview" && !options.preview)
+    if (target.kind === "preview" && (!options.preview || !options.previewServiceToken))
       return reply(503, { error: "Cloud preview service unavailable" });
     const stillAuthorized = async () => {
       const current = await authorize(grant, signal);
@@ -188,7 +198,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
             incoming,
             identity.accountId,
             () => admissionReady(signal),
-            !!options.preview,
+            !!options.preview && !!options.previewServiceToken,
             async (manifest) => (await stillAuthorized()) && controller.publishRuntime(manifest),
           )
         : await prepareRequest(
@@ -200,9 +210,11 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     if (target.kind === "create" && !(await admissionReady(signal)))
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
 
-    return controller.withCredential(identity.accountId, async (request, credentialExpires) => {
-      const checkedRequest = async (path: string, init?: RequestInit) =>
+    const signedIn =
+      (request: (path: string, init?: RequestInit) => Promise<Response>) => async (path: string, init?: RequestInit) =>
         (await stillAuthorized()) ? request(path, init) : reply(401, { error: "Cloud sign-in required" });
+    return controller.withCredential(identity.accountId, async (runtimeRequest) => {
+      const checkedRequest = signedIn(runtimeRequest);
       // A retry can follow the last funded job. Recover its receipt without a new launch.
       if ("block" in prepared && prepared.block) {
         const { block, externalId, jobHash } = prepared;
@@ -217,7 +229,11 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
             previewReady: options.jobs?.previewReady,
             identity,
             request: checkedRequest,
-            credentialExpires,
+            previewRequest: async (expires) => {
+              const key = await controller.previewCredential(identity.accountId, expires);
+              await registerPreviewKey(options, grant, key, request);
+              return signedIn(key.request);
+            },
             signal,
           }),
         );
@@ -233,6 +249,34 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     });
   };
 
+  async function directoryPage(accountId: string, url: URL, grant: string, signal: AbortSignal) {
+    if (!options.monitoring?.accounts.includes(accountId)) return reply(403, { error: "Operator access required" });
+    const params = z
+      .strictObject({ cursor: z.string().max(512).optional() })
+      .safeParse(Object.fromEntries(url.searchParams));
+    if (!params.success) return reply(400, { error: "Invalid directory request" });
+    const response = await request(`${options.managerOrigin}/v1/workspace-access/users${url.search}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${grant}` },
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    return forwardResponse(response);
+  }
+
+  async function operatorRead(
+    target: Extract<Operation, { kind: "monitoring" | "users" }>,
+    accountId: string,
+    url: URL,
+    grant: string,
+    signal: AbortSignal,
+  ) {
+    if (target.kind === "users") return await directoryPage(accountId, url, grant, signal);
+
+    if (!monitoring) return reply(404, { error: "Cloud monitoring unavailable" });
+    return await monitoring(accountId, target.path, url.search, signal);
+  }
+
   return async (incoming: Request) => {
     const url = new URL(incoming.url);
     if (incoming.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
@@ -247,13 +291,11 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (!identity || Date.parse(identity.expiresAt) <= Date.now())
         return reply(401, { error: "Cloud sign-in required" });
 
-      if (target.kind === "monitoring") {
-        if (!monitoring) return reply(404, { error: "Cloud monitoring unavailable" });
-        return await monitoring(identity.accountId, target.path, url.search, incoming.signal);
-      }
+      if (target.kind === "users" || target.kind === "monitoring")
+        return await operatorRead(target, identity.accountId, url, grant, incoming.signal);
       return await forward(target, incoming, identity, grant, url);
-    } catch {
-      return reply(503, { error: "Cloud Workspaces unavailable" });
+    } catch (error) {
+      return gatewayFailure(error);
     }
   };
 }

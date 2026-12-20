@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
-export const openCanvasPreview = async (page: Page, id: string, example?: string) => {
-  await page.goto(`/?frame=${encodeURIComponent(id)}`);
+export const openCanvasPreview = async (page: Page, id: string, example?: string, viewportWidth?: number) => {
+  const query = new URLSearchParams({ frame: id });
+  if (viewportWidth !== undefined) query.set("viewport-width", String(viewportWidth));
+  await page.goto(`/?${query}`);
   const shell = page.frameLocator("[data-verification-host]");
   const panel = shell.locator(`[data-canvas-item="${id}"]`);
   // Cold production frames can compile hundreds of modules before reporting readiness.

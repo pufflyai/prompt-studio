@@ -94,3 +94,14 @@ test("inline file links keep their targets when markdown changes", () => {
     expect($isTextNode(node) && node.hasFormat("code")).toBe(true);
   });
 });
+
+test("chat placeholders keep the next line and resource link in Markdown while streaming", () => {
+  const editor = createHeadlessEditor();
+  const body = "<something>\n[something] [#PS-123](tickets/T-1.md)";
+  editor.update(() => importStreamingMarkdownToLexical(body, undefined, true, true), { discrete: true });
+  editor.read(() => {
+    const paragraph = $getRoot().getFirstChild();
+    expect($isElementNode(paragraph) && paragraph.getLastChild()).toBeInstanceOf(MarkdownLinkNode);
+    expect($getRoot().getTextContent()).toContain("<something>\n[something]");
+  });
+});

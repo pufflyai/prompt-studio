@@ -1,6 +1,6 @@
 import { and, asc, eq, exists, inArray, max, notExists, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { SpaceKeys } from "pstdio-sync-contracts";
+import type { SpaceKeys } from "pst-sync-contracts";
 import { readAccountFeatures } from "./account-features";
 import type { WorkbenchInput } from "./contracts";
 import type { ManagerTransaction } from "./database";

@@ -80,8 +80,7 @@ test("opens chat workspace files and restores selected documents through history
     const sideTree = page.getByRole("region", { name: "Side left menu", exact: true });
     // The preview's Files menu reveals and selects the previewed document.
     const expectSideTreeSelection = async (name: string) => {
-      const toggle = side.getByRole("button", { name: /^(Open|Close) Side left menu$/, exact: true });
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await side.getByRole("button", { name: "Back to Files", exact: true }).click();
       await expect(sideTree.getByRole("option", { name, exact: true })).toHaveAttribute("aria-selected", "true");
     };
     await source.focus();
@@ -129,10 +128,7 @@ test("opens chat workspace files and restores selected documents through history
   }
 });
 
-test("retains Side chat and the editor draft during repeated file-position navigation", async ({
-  page,
-  request,
-}, testInfo) => {
+test("retains Side chat and the editor draft during repeated file-position navigation", async ({ page, request }) => {
   const root = createGitRepo("pstdio-chat-retention-", "Workspace README");
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(join(root, "src", "app.ts"), "export const firstLine = 1;\nexport const secondLine = 2;\n");
@@ -237,7 +233,6 @@ test("retains Side chat and the editor draft during repeated file-position navig
     await expect(floating.locator('[data-testid="content-editable"][contenteditable="true"]').last()).toHaveText(
       "Keep this reply draft",
     );
-    await page.screenshot({ path: testInfo.outputPath("side-chat-file-error.png") });
     await page.unroute(`**/v1/workspaces/${workspace.id}/file?*`);
   } finally {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);

@@ -8,6 +8,14 @@ Open **Tickets** in the project sidebar. The board shows one column for each [st
 
 To reach off-screen columns, hold the primary mouse button and drag empty board space or a column heading. You can also use the horizontal scrollbar or your trackpad. Dragging a card moves the ticket instead.
 
+### Swimlanes
+
+In **Display settings → Swimlanes**, choose a single-select field such as **Priority** or **Type** to split the board into horizontal lanes. Choose a field that isn't already used for grouping or sub-grouping. Drag a lane name to reorder it. Moving a card into a named lane updates that field. Choose **Save view** to remember the layout or **None** to turn lanes off.
+
+On a board grouped by **Status**, choose **Extension lane** to show parent tickets above the cards. Select a parent to see only its direct sub-tickets. Clearing the selection keeps your search and filters. The view saves the lane, but the selected parent is temporary.
+
+By default, the lane lists tickets with sub-tickets. To use a tag such as **Type → Epic**, set **Parent lane tag option** under **Settings → Project Planner → General**. Matching tickets appear in the lane even when they have no children, and leave the card list while the lane is enabled. Renaming the tag or option preserves the choice. Deleting the option clears the lane filter. Clear the setting to return to automatic parent detection.
+
 ### Cards
 
 Each card shows the ticket's title and these properties:
@@ -112,4 +120,4 @@ Archiving or deleting a ticket deletes linked workspaces once no active ticket u
 
 **Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. Failures are recorded in the archived ticket’s Activity. After a ticket is deleted, check the workspace list for any remaining folders and use `pst logs` to diagnose cleanup failures.
 
-*Updated at: 2026-12-09*
+*Updated at: 2026-12-17*

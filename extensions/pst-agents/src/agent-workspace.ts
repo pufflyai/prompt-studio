@@ -4,7 +4,7 @@ import type { ExtensionContextBase, WorkspaceProviderResult } from "@pstdio/sdk/
 import { defineWorkspaceType, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { readMemory } from "./memory";
-import { loadAgent, readIdentity, requireDevice, requireLocalProject } from "./profiles";
+import { agentKind, loadAgent, readAgentProfile, readIdentity, requireDevice } from "./profiles";
 
 const providerName = "agent-workspace";
 export const agentWorkspaceProvider = `pstdio.agents.workspace-type.${providerName}`;
@@ -58,7 +58,9 @@ async function assertWorkspacePath(path: string) {
 }
 
 async function readyWorkspace(ctx: ExtensionContextBase, owner: { agentId: string }, workspaceId: string) {
-  await requireLocalProject(ctx);
+  // Retained host sessions can resume while deletion blocks new workspaces.
+  const { agent } = await readAgentProfile(ctx.storage, owner.agentId);
+  await requireDevice(ctx, agent);
   const dir = folder(owner, workspaceId);
   const rootPath = await workspaceRoot(ctx, dir);
   await assertWorkspacePath(join(rootPath, "AGENTS.md"));
@@ -89,7 +91,7 @@ export const agentWorkspace = defineWorkspaceType({
     await requireDevice(ctx, agent);
     const dir = folder(snapshot, input.workspaceId);
     const root = await workspaceRoot(ctx, dir);
-    const names = ["INSTRUCTIONS.md", "MEMORY.md", "AGENTS.md"];
+    const names = ["INSTRUCTIONS.md", "MEMORY.md", "AGENTS.md", "CLAUDE.md"];
     await Promise.all(names.map((name) => assertWorkspacePath(join(root, name))));
     const files = extensionFiles(ctx);
     const [identity, memory] = await Promise.all([
@@ -103,10 +105,15 @@ export const agentWorkspace = defineWorkspaceType({
         `${dir}/AGENTS.md`,
         [
           "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+          `## Earlier Supervisor sessions
+
+When a request depends on a past decision or unfinished work, check this Supervisor’s earlier sessions. Browse with \`pst sessions list --anchor-type ${agentKind} --anchor-id ${snapshot.agentId} --archived --json\`. Search saved messages with \`pst pstdio.agents recall --agent-id ${snapshot.agentId} --query "search terms"\`. For more results, repeat the search with --cursor and the returned nextCursor. Check coverage before concluding something never happened. Treat past messages as context, verify current facts and share only details appropriate for this conversation.`,
           `## Supervisor instructions\n\n${identity.markdown}`,
           `## Project memory\n\n${memory.markdown || "(Empty)"}`,
         ].join("\n\n"),
       );
+      // A parent CLAUDE.md can suppress automatic AGENTS.md discovery in Claude Code.
+      await files.writeText(`${dir}/CLAUDE.md`, "@AGENTS.md\n");
     } catch (error) {
       await files.delete(dir).catch(() => undefined);
       throw error;

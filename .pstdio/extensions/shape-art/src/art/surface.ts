@@ -1,16 +1,12 @@
+import { inkStyles, pigmentColors } from "./palettes";
 import type { Random } from "./random";
 import { createTexture, pixelNoise, TEXTURE_SIZE } from "./raster";
 import type { Recipe } from "./recipe";
-import { shapeColors } from "./shapes";
 
 export type Color = [number, number, number];
 
 export const hex = (value: string) =>
   [1, 3, 5].map((start) => Number.parseInt(value.slice(start, start + 2), 16) / 255) as Color;
-
-export const palette = [...new Set(Object.values(shapeColors))].map(hex);
-// Background washes stay blue and pink on both paper and ink sheets.
-const glowPalette = palette.filter(([, green, blue]) => blue >= green);
 
 // Optical density lets paper washes glaze like real watercolor: overlapping pigments multiply.
 const density = (color: Color) => color.map((channel) => -Math.log(Math.max(channel, 0.02))) as Color;
@@ -59,6 +55,10 @@ export const createSurface = (recipe: Recipe, scale: number, random: Random) => 
   }
 
   // Smooth glows behind the shapes give the grainy background gradient.
+  const colors = pigmentColors(recipe);
+  const palette = [...new Set(Object.values(colors))].map(hex);
+  const glowPalette = recipe.palette === "studio" ? palette.filter(([, green, blue]) => blue >= green) : palette;
+  const glowStrength = ink ? inkStyles[recipe.inkStyle].glow : 0.22;
   const glows = Array.from({ length: Math.round(recipe.gradient * 4) }, () => ({
     x: random.range(0, width),
     y: random.range(0, height),
@@ -69,7 +69,7 @@ export const createSurface = (recipe: Recipe, scale: number, random: Random) => 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const falloff = Math.exp((-2.5 * ((x - glow.x) ** 2 + (y - glow.y) ** 2)) / glow.radius ** 2);
-        deposit(x, y, glow.color, falloff * recipe.gradient * (ink ? 0.35 : 0.22));
+        deposit(x, y, glow.color, falloff * recipe.gradient * glowStrength);
       }
     }
   }
@@ -91,7 +91,7 @@ export const createSurface = (recipe: Recipe, scale: number, random: Random) => 
     return { width, height, pixels };
   };
 
-  return { width, height, scale, mottle, fibers, textureAt, deposit, finish };
+  return { width, height, scale, colors, palette, mottle, fibers, textureAt, deposit, finish };
 };
 
 export type Surface = ReturnType<typeof createSurface>;

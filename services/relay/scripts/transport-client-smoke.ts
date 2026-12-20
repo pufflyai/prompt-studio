@@ -10,7 +10,7 @@ import {
   syncProtocolHeader,
   syncProtocolVersion,
   updateResultSchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 assert.equal(process.env.DATABASE_URL, undefined);
 assert.equal(process.env.MANAGER_DATABASE_URL, undefined);

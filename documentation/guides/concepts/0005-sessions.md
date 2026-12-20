@@ -6,7 +6,17 @@ This page describes the session menu from the release after 0.43.x. In 0.43.x, y
 
 Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. Creating a session opens it immediately.
 
-While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
+Press Enter to send a message or Shift+Enter to start a new line. While the agent is working, press Enter to guide its current response. The message uses the settings for that response. If the agent can’t accept live input, Enter queues your message for the next turn.
+
+To save a message for the next turn, click **Queue message** or press Command+Enter on macOS or Ctrl+Enter on other platforms.
+
+## Reference a project resource
+
+Type `#` in the chat input or an Activity comment and start typing a name. Results are grouped by resource type. Choose one with the mouse or use the arrow keys and press Enter. While the picker is open, Enter selects a result. Press Enter again to send, or Escape to close the picker and keep typing. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
+
+Type `/` and choose a project skill to add its icon and name to your draft. You can continue typing after it. The agent receives the instruction to use that skill.
+
+After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. Replies in Activity use the session that started the discussion or received its handoff. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
 
 ## Keep sessions nearby
 
@@ -51,4 +61,4 @@ Opening a saved session shows its linked resources in navigation. Links appear f
 
 Drag a resource from navigation or a side tab onto a tabless Main panel, such as Tickets, to open its resource page.
 
-*Updated at: 2026-11-11*
+*Updated at: 2026-12-20*

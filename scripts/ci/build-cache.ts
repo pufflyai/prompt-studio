@@ -1,15 +1,30 @@
 import { randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statfsSync, writeFileSync } from "node:fs";
 import { link, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 // Nx's supported HTTP cache protocol stores portable archives. Its local SQLite cache is machine-bound.
-export const createBuildCache = (directory: string, statistics = { hits: 0, misses: 0, stored: 0, existing: 0 }) => {
+export const createBuildCache = (
+  directory: string,
+  statistics = { hits: 0, misses: 0, stored: 0, existing: 0 },
+  reserveBytes = 0,
+) => {
+  const maxRequestBodySize = 1024 * 1024 * 1024;
+  let pendingBytes = 0;
+  const canStore = () => {
+    if (!reserveBytes) return true;
+    try {
+      const { bavail, bsize } = statfsSync(directory);
+      return bavail * bsize >= reserveBytes + pendingBytes + maxRequestBodySize;
+    } catch {
+      return false;
+    }
+  };
   mkdirSync(directory, { recursive: true });
   return Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    maxRequestBodySize: 1024 * 1024 * 1024,
+    maxRequestBodySize,
     async fetch(request) {
       const hash = new URL(request.url).pathname.match(/^\/v1\/cache\/([a-zA-Z0-9_-]+)$/)?.[1];
       if (!hash) return new Response(null, { status: 404 });
@@ -24,6 +39,10 @@ export const createBuildCache = (directory: string, statistics = { hits: 0, miss
         return new Response(null, { status: 404 });
       }
       if (request.method !== "PUT") return new Response(null, { status: 405 });
+      // A shared cache may live on a different volume. Skip optional stores when
+      // even a maximum-size upload could consume the local review reserve.
+      if (!canStore()) return new Response(null, { status: 204 });
+      pendingBytes += maxRequestBodySize;
       const temporary = join(directory, `${randomUUID()}.tmp`);
       try {
         await Bun.write(temporary, new Response(request.body));
@@ -37,6 +56,7 @@ export const createBuildCache = (directory: string, statistics = { hits: 0, miss
         }
         throw error;
       } finally {
+        pendingBytes -= maxRequestBodySize;
         await unlink(temporary);
       }
     },

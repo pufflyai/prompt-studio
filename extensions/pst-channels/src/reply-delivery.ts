@@ -1,11 +1,19 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
+import {
+  type Delivery,
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  dispatchDelivery,
+  recoverDelivery,
+  sendingInterrupted,
+} from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import { type InboundContext, replyJournal, setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { maxSlackReplyLength, planReplySegments, reconcileReplySegments, shorten } from "./reply-segments";
+import { maxSlackReplyLength, reconcileReplySegments, resumeReplySegments, shorten } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { type Connection, deliveryJournal, readDelivery, readDeliveryText } from "./store";
+import { type Connection, deliveryJournal, readDelivery, readOutgoingText, type StoredDelivery } from "./store";
 import { draftReply, replyDelivery, replyId } from "./task-reply";
 import { readFinal } from "./thread-reply";
 
@@ -16,6 +24,13 @@ export const firstReplyDelivery = async (ctx: CommandContext, event: Inbound, re
   const journal = deliveryJournal(ctx.storage);
   return (await journal.read(replyId(event))) ?? (await journal.read(digestOf([event.conversationId, requestId, 0])));
 };
+
+// The multipart segments of an answer, in the split its staged segments used.
+const replySegments = (ctx: CommandContext, event: Inbound, requestId: string, text: string) =>
+  resumeReplySegments(event.conversationId, requestId, text, async (id) => {
+    const { value } = await readDelivery(ctx.storage, id);
+    return (value as StoredDelivery | undefined)?.payloadDigest;
+  });
 
 /** Whether every Slack write of the final answer was delivered, in any reply format. */
 export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, requestId: string, answer?: string) => {
@@ -28,8 +43,9 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   const legacy = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${first}`));
   if (stored?.streamAction || legacy.exists) return delivered(digestOf([event.conversationId, requestId, "stop"]));
   if (answer === undefined) return false;
-  const parts = planReplySegments(event.conversationId, requestId, shorten(answer, maxSlackReplyLength));
-  for (const part of parts) if (!(await delivered(part.id))) return false;
+  const plan = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));
+  if (!plan) return false;
+  for (const part of plan.parts) if (!(await delivered(part.id))) return false;
   return true;
 };
 
@@ -58,12 +74,12 @@ export const dispatchReply = (
     // Slack showing a reply clears the message's eyes reaction.
     journal: replyJournal(ctx, event),
     transport: {
-      post: ({ target, text, authorize }) =>
-        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
+      post: ({ target, ...request }) =>
+        transport.post({ target: { ...target, generation: running.generation }, ...request }),
     },
     workerId: running.runId ?? undefined,
     authorize,
-    loadText: (pending) => readDeliveryText(ctx.storage, pending),
+    loadText: (pending) => readOutgoingText(ctx.storage, pending),
   });
 
 export type FinalReply = {
@@ -81,11 +97,30 @@ export type FinalReply = {
 const readAnswer = ({ ctx, event, receipt, answer }: FinalReply, limit = maxSlackMessageLength) =>
   answer === undefined ? readFinal(ctx, event, receipt, { limit }) : shorten(answer, limit);
 
+// Multipart and stream replies take several Slack writes. The answer is decided before the first
+// one, so a retry finishes the reply even when the transcript no longer shows it.
+const decideAnswer = async (reply: FinalReply, limit: number) => {
+  if (reply.answer !== undefined) return shorten(reply.answer, limit);
+  const { ctx, event, receipt } = reply;
+  const { record, decided } = await readAnswerDecision(ctx.storage, event, receipt.requestId);
+  if (decided?.answer) return shorten(decided.answer, limit);
+  if (decided) {
+    await setInboundStatus(ctx, event, "failed", decided.diagnostic ?? "missing_reply");
+    return;
+  }
+  // Long enough for every reply format, so a changed format still sends the same answer.
+  const answer = await readFinal(ctx, event, receipt, { limit: Math.max(maxSlackReplyLength, maxSlackStreamLength) });
+  if (!answer || !(await saveAnswerDecision(ctx.storage, record, answer))) return;
+  return shorten(answer, limit);
+};
+
 const sendMultipart = async (reply: FinalReply) => {
   const { ctx, event, receipt, running, transport, authorize } = reply;
-  const text = await readAnswer(reply, maxSlackReplyLength);
+  const text = await decideAnswer(reply, maxSlackReplyLength);
   if (!text) return;
-  const plan = planReplySegments(event.conversationId, receipt.requestId, text);
+  const plan = await replySegments(ctx, event, receipt.requestId, text);
+  // Staged segments that match no split cannot resume without losing or repeating text.
+  if (!plan) return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain");
   const journal = deliveryJournal(ctx.storage);
   let failed: Delivery | undefined;
   let waitingForDeliveryId: string | undefined;
@@ -93,15 +128,21 @@ const sendMultipart = async (reply: FinalReply) => {
     if (delivery?.status === "sending" || delivery?.status === "uncertain") waitingForDeliveryId = delivery.id;
     return delivery?.status;
   };
-  const status = await reconcileReplySegments(plan, {
+  const status = await reconcileReplySegments(plan.parts, {
     async read(id) {
-      return readStatus(await journal.read(id));
+      const delivery = await journal.read(id);
+      // A segment whose attempt ended without saving its outcome becomes uncertain, without posting again.
+      if (delivery && sendingInterrupted(delivery, running.runId ?? undefined)) {
+        return readStatus((await recoverDelivery(journal, id, delivery)) ?? delivery);
+      }
+      return readStatus(delivery);
     },
     async send(part) {
       const permission = await authorize();
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
-      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
+      const pending =
+        (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text, plan.linksRewritten));
       const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";
@@ -139,7 +180,7 @@ const sendReply = async (final: FinalReply) => {
 
 const sendStreamReply = async (reply: FinalReply, stream: NonNullable<DeliveryTransport["stream"]>) => {
   const { ctx, event, receipt, running, authorize } = reply;
-  const text = await readAnswer(reply, maxSlackStreamLength);
+  const text = await decideAnswer(reply, maxSlackStreamLength);
   if (!text) return;
   const { status, waitingForDeliveryId } = await streamSlackReply({
     ctx,

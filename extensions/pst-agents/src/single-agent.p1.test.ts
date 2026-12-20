@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { z } from "zod";
-import { agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
-import { create } from "./commands";
+
+import extension from "../extension";
+import { activityPage, agentStateView, ensureSupervisor, openProjectAgent } from "./agent-directory";
+
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
-import { createAgent, readIdentity, settingsSchema } from "./profiles";
+import { createAgent, projectSupervisor, readIdentity } from "./profiles";
+import { routineIndex } from "./routine-indexes";
 import { agentKey } from "./storage";
 import { supervisorInstructions } from "./supervisor-defaults";
 import { views } from "./views";
@@ -18,7 +20,7 @@ const input = {
 };
 async function fixture() {
   const storage = createMemoryStorage();
-  await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex]);
+  await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, routineIndex]);
   const context = () =>
     makeCommandContext({
       storage,
@@ -98,27 +100,33 @@ test("legacy multiple profiles remain intact and cannot acquire another profile"
   expect((await readIdentity(f.storage, second.id)).markdown).toBe("Second authority");
 });
 
-async function actions(ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) {
-  const table = views.find((v) => v.id === "agents")!;
-  const header = "header" in table ? views.find((v) => v.id === table.header?.view.id) : undefined;
-  if (header?.body.kind !== "actionBar") throw new Error("Missing native agent header");
-  return (await header.body.query(ctx)).items;
-}
-
-test("native project actions offer setup only while empty and opening after the sole agent is saved", async () => {
-  const f = await fixture();
-  expect((await actions(f.ctx)).map((a) => a.id)).toEqual(["setup-agent"]);
-  const agent = await createAgent(f.ctx, input);
-  const saved = await actions(f.ctx);
-  expect(saved.map((a) => a.id)).toEqual(["open-agent"]);
-  expect(saved[0]).toMatchObject({ action: { kind: "page", resource: { id: agent.id } } });
+test("Supervisor navigation is self-contained without Home or the old directory", () => {
+  const pages = extension.pages ?? [];
+  expect(pages.map((page) => page.path)).not.toContain("persistent-agents");
+  expect(pages.map((page) => page.path)).toEqual(expect.arrayContaining(["activity", "agent", "settings"]));
+  expect(activityPage).not.toHaveProperty("parent");
+  for (const page of pages) if (page.id !== activityPage.id) expect(page).toMatchObject({ parent: activityPage.ref });
 });
 
-test("native actions select the canonical Supervisor among legacy profiles", async () => {
+async function navigation(ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) {
+  const tree = views.find((v) => v.id === "supervisor-navigation")!;
+  if (tree.body.kind !== "tree") throw new Error("Missing Supervisor navigation");
+  return (await tree.body.body(ctx))[0]?.nodes[0]?.children;
+}
+
+test("Activity is available before first open and remains alongside the saved settings", async () => {
   const f = await fixture();
+  expect(await navigation(f.ctx)).toMatchObject([
+    { id: "activity", label: { default: "Activity" }, target: { kind: "command" } },
+  ]);
   const first = await createAgent(f.ctx, input);
   await seedLegacyAgent(f.ctx, first, { id: "legacy", name: "Saved second", identity: "Second authority" });
-  expect(await actions(f.ctx)).toMatchObject([{ id: "open-agent", action: { resource: { id: first.id } } }]);
+  expect(await navigation(f.ctx)).toMatchObject([
+    { id: "activity", target: { page: activityPage.ref }, resource: { id: first.id } },
+    { id: "instructions" },
+    { id: "memory" },
+    { id: "routines" },
+  ]);
 });
 
 test("owner recreation after a singleton tombstone preserves its earlier document revisions", async () => {
@@ -144,10 +152,10 @@ test("native opening respects assigned-device access and retains On/Off on the s
     targets.push(target);
   };
   await openProjectAgent.run(f.ctx, {});
-  expect(targets.pop()).toMatchObject({ kind: "page", page: { id: "agent-setup" } });
+  expect(targets.pop()).toMatchObject({ kind: "page", page: { id: "activity" } });
   const agent = await createAgent(f.ctx, input);
   await openProjectAgent.run(f.ctx, {});
-  expect(targets.pop()).toMatchObject({ kind: "page", resource: { id: agent.id } });
+  expect(targets.pop()).toMatchObject({ kind: "page", page: activityPage.ref });
   const renderer = { resource: { id: agent.id } } as never;
   expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(true);
   await agentStateView.body.onValueChange(f.ctx, { renderer, controlId: "enabled", value: false, values: {} });
@@ -158,37 +166,32 @@ test("native opening respects assigned-device access and retains On/Off on the s
     operationId: crypto.randomUUID(),
     edits: [{ recordId, set: { "/deviceId": "other" } }],
   });
-  expect(await actions(f.ctx)).toEqual([]);
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that runs Supervisor");
+  await expect(ensureSupervisor.run(f.ctx, {})).rejects.toThrow("device");
+  expect(await navigation(f.ctx)).toBeUndefined();
+  await f.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId, set: { "/deviceId": "d", "/deleting": true } }],
+  });
+  await expect(ensureSupervisor.run(f.ctx, {})).rejects.toThrow("deleting");
 });
 
-test("the native setup page supplies fields and applies the guarded public create command before opening the agent", async () => {
+test("Activity creates Supervisor once with project defaults and leaves checks paused", async () => {
   const f = await fixture();
-  const targets: unknown[] = [];
-  f.ctx.navigation.open = (target) => {
-    targets.push(target);
-  };
-  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual(["harness"]);
-  f.ctx.commands.execute = (async (_ref, { params }) => {
-    try {
-      return {
-        ok: true,
-        status: "success",
-        value: await create.run(f.ctx, settingsSchema.extend({ identity: z.string() }).parse(params)),
-      };
-    } catch (error) {
-      return { ok: false, status: "error", reason: String(error) };
-    }
-  }) as typeof f.ctx.commands.execute;
-  await agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: input });
-  expect(targets[0]).toMatchObject({ kind: "page", page: { id: "agent" }, resource: { type: "persistent-agent" } });
-  const saved = await f.storage.records.query({ index: "agents", fields: ["id"] });
-  expect((await readIdentity(f.storage, String(saved.records[0]!.fields.id))).markdown).toBe(supervisorInstructions);
-  await expect(
-    agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
-  ).rejects.toThrow("already has Supervisor");
-  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("already has Supervisor");
+  expect(await ensureSupervisor.run(f.ctx, {})).toBeNull();
+  const harness = { ...input.harness, model: "small", params: { effort: "high" } };
+  const [id, other] = await Promise.all([
+    ensureSupervisor.run(f.ctx, { harness }),
+    ensureSupervisor.run(f.context(), { harness }),
+  ]);
+  expect(id).toBeTruthy();
+  expect(other).toBe(id);
+  expect(await ensureSupervisor.run(f.ctx, { harness: { harnessId: "different" } })).toBe(id);
+  expect(await projectSupervisor(f.storage)).toMatchObject({ id, harness, workspaceId: "w" });
+  expect((await readIdentity(f.storage, id!)).markdown).toBe(supervisorInstructions);
   expect((await f.storage.records.query({ index: "agents" })).records).toHaveLength(1);
+  const checks = await f.storage.records.query({ index: "routines", fields: ["enabled"] });
+  expect(checks.records.map((row) => row.fields.enabled)).toEqual([false]);
 });
 
 test("setup rejects configurations that cannot launch from the project folder", async () => {
@@ -196,8 +199,11 @@ test("setup rejects configurations that cannot launch from the project folder", 
   await expect(createAgent(f.ctx, { ...input, workspaceId: "another-worktree" })).rejects.toThrow(
     "default project folder",
   );
-  await expect(createAgent(f.ctx, { ...input, harness: { harnessId: "fixture.unsupported" } })).rejects.toThrow(
-    "Codex or OpenCode",
-  );
-  expect(await actions(f.ctx)).toMatchObject([{ id: "setup-agent" }]);
+  expect(await navigation(f.ctx)).toMatchObject([{ id: "activity" }]);
+});
+
+test("setup saves the selected Claude Code model", async () => {
+  const f = await fixture();
+  const harness = { harnessId: "pstdio.harness-claude-code.harness.claude-code", model: "sonnet" };
+  expect((await createAgent(f.ctx, { ...input, harness })).harness).toEqual(harness);
 });

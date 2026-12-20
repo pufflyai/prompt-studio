@@ -26,11 +26,13 @@ const attachable = (name: string, mimeType: string | null) => {
 type SkipReason = NonNullable<InboundFile["skipped"]>;
 const limitReason = "over the limit of 10 files or 50 MB per message";
 const skipReasons: Record<SkipReason, string> = {
+  missing_scope: "the Slack app needs files:read",
   unsupported: "unsupported file type",
   too_large: "larger than 25 MB",
   limit: limitReason,
   unavailable: "Slack did not provide the file",
   rate_limited: "Slack limited file requests",
+  retrieval_failed: "file retrieval failed after retries",
   failed: "the upload failed",
 };
 
@@ -46,17 +48,25 @@ export const slackFilesPrompt = (
   files: InboundFile[],
   { extraFileNames = [], extraFiles = 0 }: Pick<Inbound, "extraFileNames" | "extraFiles"> = {},
   budget = Number.POSITIVE_INFINITY,
+  external = false,
 ) => {
   if (!files.length) return "";
   const line = (name: string, outcome: string) => `\n- ${JSON.stringify(name)}: ${outcome}`;
   const attached = files.filter((file) => file.fileId).map(({ name }) => line(name, "attached"));
   const left = [
     ...files.flatMap(({ name, fileId, skipped }) =>
-      fileId ? [] : [line(name, `not attached, ${skipReasons[skipped ?? "failed"]}`)],
+      fileId
+        ? []
+        : [
+            line(
+              name,
+              `not attached, ${skipReasons[skipped ?? "failed"].replace("Slack", external ? "The provider" : "Slack")}`,
+            ),
+          ],
     ),
     ...extraFileNames.map((name) => line(name, `not attached, ${limitReason}`)),
   ];
-  const header = "\n\nFiles shared with this Slack message:";
+  const header = external ? "\n\nFiles shared with this message:" : "\n\nFiles shared with this Slack message:";
   const counted = (count: number) =>
     count ? `\n- ${count} more ${count === 1 ? "file" : "files"}: not attached, ${limitReason}` : "";
   const note = header + attached.join("");
@@ -79,10 +89,10 @@ const uploadFailure = (error: unknown): SkipReason => {
   return "failed";
 };
 
-type Wait = { waitMs: number; name: string };
+type Wait = { waitMs: number; name: string; skipped: "rate_limited" | "retrieval_failed" };
 const wait = (result: SlackFileResult, name: string): Wait | undefined => {
-  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name };
-  if (result.kind === "retry") return { waitMs: 1000, name };
+  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name, skipped: "rate_limited" };
+  if (result.kind === "retry") return { waitMs: 1000, name, skipped: "retrieval_failed" };
 };
 
 const prepareFile = async (
@@ -97,6 +107,7 @@ const prepareFile = async (
   const info = await read(ref.id);
   const pending = wait(info, ref.name ?? ref.id);
   if (pending) return pending;
+  if (info.kind === "unavailable" && info.reason) return skip(ref.name ?? ref.id, info.reason);
   if (info.kind !== "file") return skip(ref.name ?? ref.id, "unavailable");
   if (!attachable(info.name, info.mimeType)) return skip(info.name, "unsupported");
   if (info.size > maxSlackFileBytes) return skip(info.name, "too_large");
@@ -104,6 +115,7 @@ const prepareFile = async (
   const download = await read(ref.id, info.size);
   const downloading = wait(download, info.name);
   if (downloading) return downloading;
+  if (download.kind === "unavailable" && download.reason) return skip(info.name, download.reason);
   if (download.kind !== "file" || !download.data) return skip(info.name, "unavailable");
   try {
     const uploaded = await ctx.sessions.uploadAttachment({
@@ -169,7 +181,7 @@ const recordWait = async (
 ) => {
   const attempts = (current.fileRetry?.slackFileId === slackFileId ? current.fileRetry.attempts : 0) + 1;
   if (attempts >= maxFileAttempts || pending.waitMs > maxFileWaitMs)
-    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "rate_limited" });
+    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: pending.skipped });
   const delay = Math.max(pending.waitMs, 1000);
   await writeInbound(ctx.storage, observed, {
     ...current,
@@ -207,13 +219,20 @@ export const prepareSlackFiles = async (
   event: Inbound,
   target: SlackTarget,
   slackFile: DeliveryTransport["slackFile"],
+  allow: () => Promise<boolean>,
 ): Promise<InboundFile[] | null> => {
   const refs = event.files ?? [];
   if (!refs.length) return [];
-  const read = (fileId: string, maxBytes?: number): Promise<SlackFileResult> =>
-    slackFile
-      ? slackFile({ target, fileId, ...(maxBytes === undefined ? {} : { maxBytes }) })
-      : Promise.resolve({ kind: "unavailable" });
+  const read = async (fileId: string, maxBytes?: number): Promise<SlackFileResult> => {
+    if (!slackFile) return { kind: "unavailable" };
+    if (!(await allow())) return { kind: "retry" };
+    return slackFile({
+      target,
+      eventId: event.eventId,
+      fileId,
+      ...(maxBytes === undefined ? {} : { maxBytes, authorize: allow }),
+    });
+  };
   for (const [index, ref] of refs.entries()) {
     const { record, value: current } = await readInbound(ctx.storage, event.id);
     if (current?.status !== "submitting") return null;

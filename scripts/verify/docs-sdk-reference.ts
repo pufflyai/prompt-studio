@@ -36,7 +36,7 @@ export const SDK_CONTRACTS: Contract[] = [
   },
   {
     prefix: "ctx",
-    declarations: "packages/pstdio-api-contracts/src/extension-kernel/types/context.ts",
+    declarations: "packages/pst-api-contracts/src/extension-kernel/types/context.ts",
     type: "ExtensionContextBase",
     references: ["documentation/references/extensions", "documentation/references/sdk"],
   },

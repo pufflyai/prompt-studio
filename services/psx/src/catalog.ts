@@ -1,13 +1,9 @@
-import { and, asc, countDistinct, eq, gt, inArray, ne, sql } from "drizzle-orm";
-import { supportsExtensionApiVersion } from "pstdio-extensions/distribution";
+import { and, asc, countDistinct, eq, gt, inArray, sql } from "drizzle-orm";
+import { supportsExtensionApiVersion } from "pst-extensions/distribution";
 import type { PsxDatabase } from "./database";
 import { extensionReleases } from "./schema";
 
-const availableRelease = and(
-  ne(extensionReleases.extensionId, "pstdio.github"),
-  eq(extensionReleases.withdrawn, false),
-  sql`${extensionReleases.version} !~ '-'`,
-);
+const availableRelease = and(eq(extensionReleases.withdrawn, false), sql`${extensionReleases.version} !~ '-'`);
 
 export const catalogMetrics = async (database: PsxDatabase) => {
   const [row] = await database
@@ -77,6 +73,7 @@ export const catalogRequest = async (database: PsxDatabase, url: URL) => {
     return [
       {
         id,
+        version: row.version,
         displayName: (row.displayName?.trim() || id).slice(0, 200),
         description: row.description ?? "",
         icon: row.icon?.startsWith("./") ? `./api/${id.replace(".", "/")}/${row.version}/icon` : row.icon,

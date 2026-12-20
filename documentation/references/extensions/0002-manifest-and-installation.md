@@ -4,6 +4,10 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 ## Package Manifest
 
+Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.7" }` and `"pst": { "scope": "repo" }`.
+
+Every range in `engines.pst` must start at 0.6.7 or later. Keep the original fields shown below for older hosts. When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
+
 Every extension package must include a `package.json` next to its entry file.
 
 ```json
@@ -93,7 +97,7 @@ Both forms start with a header that names what was checked and which versions we
 | --- | --- | --- |
 | `Checked:` | `source folder <absolute path> (not installed, so no host took part)` | `extensions installed on the host at <API URL> for project <id>` |
 | `This pst:` | Extension API, `pst`, and SDK versions of the `pst` you ran. | The same versions. The host checks `engines.pstdio` with its own extension API version, which it does not report yet. |
-| `Manifest engines.pstdio:` | The range in the source's `package.json`, or `not declared`. | Not printed. A range the host rejects appears as a diagnostic. |
+| `Manifest extension API range:` | The range in the source's `package.json`, or `not declared`. | Not printed. A range the host rejects appears as a diagnostic. |
 
 When a source check rejects the manifest range, the error says `this pst provides <version>` instead of `this host provides`. The host's own checks keep the host wording. If your runtime is a different release than that `pst`, the error describes the tool, not the extension: use the `pst` from the runtime's release, or install the extension and run the installed check.
 
@@ -219,8 +223,9 @@ Packaged hosts include verified PSX packages for Home, Sessions, Onboarding and 
   A webview request also rebuilds a bundle whose published module is missing, for example after its
   cache folder was removed. A webview request does not retry a failed build until the build's inputs
   change. Reload, a new install, or a change in the extension's folder builds it again.
-  Reload waits for the current result even when a watcher started the build. A failed current build
-  shows its error instead of the previous bundle. A result for a removed or replaced view is discarded.
+  Reload waits for the current result even when a watcher started the build. A compile error in an
+  existing entry shows the error page. If the entry or manifest is missing, the workbench can serve
+  the [verified accepted page](#recovering-an-extension-page). A result for a removed or replaced view is discarded.
 - Skill files are read from the installed folder. Editing a folder that ships skills or a
   `workspace.provision` hook re-provisions the workspaces of every project that runs it, so agent
   skill folders such as `.agents/skills` match the edit. A write that leaves the folder's content
@@ -330,6 +335,8 @@ definition than the stored one is refused with `backend_unavailable`, and the ne
 extension reads the entry again. Extensions without handlers, such as theme or template
 packages, never start a worker after that first read.
 
+New manifests using `engines.pst` must omit `PST_API_TOKEN`, `PST_AUTOMATION_TOKEN` and `PST_INVOCATION_TOKEN`. These names cannot supply host credentials. Workers never inherit them. Existing `engines.pstdio` extensions keep their declared names and grants. An authorized child may still use an unrelated provider value unless the corresponding host token is set or the value duplicates a host credential.
+
 The worker's `process.env` is the host's environment without Prompt Studio's credentials and the
 registry credentials: `PSTDIO_` names containing `TOKEN`, `SECRET`, `KEY`, `PASSWORD` or
 `CREDENTIAL` (such as `PSTDIO_API_TOKEN`), anything starting with `NPM_CONFIG_`, `NPM_TOKEN`,
@@ -417,8 +424,19 @@ rejected. So are names reserved for Prompt Studio and package registries: anythi
 { "pstdio": { "processEnvironment": ["ANTHROPIC_API_KEY"] } }
 ```
 
-Declaring a name grants nothing. The user allows names per project in the extension's details
-(**Environment access**, then **Allow selected**), or with the CLI:
+Declaring a name grants nothing. To ask for a credential, return a label for each name in
+`credentialFields` from your [Settings controls query](0014-api-versioning.md) when
+`supportsCredentialFields` is true. For example, return
+`credentialFields: { ANTHROPIC_API_KEY: "Anthropic API key" }`. Handle `validateOnly` without
+writing in your apply handler. The host renders password fields and saves their values in the
+system credential manager. The extension's query and apply handlers never receive those values.
+
+Enter a value and click **Save** to make it available to the extension in this project.
+An empty field keeps the saved value. Choose **Remove** and save to delete it and revoke
+the name. Removing credentials alone does not run the extension's apply handler.
+
+For existing integrations that use a variable from the server's launch environment, the CLI
+can grant or revoke access explicitly.
 
 ```sh
 pst extensions permissions show acme.agent
@@ -426,15 +444,20 @@ pst extensions permissions grant acme.agent --names ANTHROPIC_API_KEY --source-i
 pst extensions permissions revoke acme.agent
 ```
 
-The same owner-authenticated API backs both:
-`GET`, `PUT` and `DELETE /v1/projects/{projectId}/extension-process-environment/{extensionId}`.
-`PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
-source has changed since then.
+Both workflows use the owner-authenticated endpoint
+`/v1/projects/{projectId}/extension-process-environment/{extensionId}`.
+
+- `GET` returns the requested and granted names, stored credential names and `sourceIdentity`.
+- `PUT` with `names` and `sourceIdentity` replaces the grant. Supplying `credentials` preserves other grants for that source.
+- `PATCH` takes `sourceIdentity` and a `credentials` object. A string saves that credential. A `null` value removes it and revokes just that name. Omitted names stay unchanged.
+- `DELETE` revokes the entire grant and removes all its stored credentials.
+
+Both `PUT` and `PATCH` return `409` if the source changed after the caller read its identity.
 
 A grant covers one project. Values saved in Settings stay available across verified updates of
 the same extension from the host's configured registry, in the same folder, when the requested
-names stay the same. If that list changes, review the names in **Environment access** and
-allow the ones you want. Selected saved values from the same verified origin are reused.
+names stay the same. If that list changes, review the credential fields in the extension’s
+settings and enter the values you want to use.
 
 Locally changed code, a different origin, and names inherited from the launch environment
 need fresh permission after a source change. Grants saved before origin tracking remain tied
@@ -482,9 +505,28 @@ user. The copy you were already running keeps the id until you say otherwise.
 The extension detail view shows the source folder of each installed extension, which is what tells
 two copies of the same extension apart.
 
+## Checking installed extension health
+
+Open **Extensions** to see a missing local `package.json` or a missing required dependency before
+opening the extension. The host can keep running the accepted version while you repair the folder.
+Run `pst extensions check --scope repo` to see directory checks and **Installed instances** for the
+project. Use `--scope user` for user installations or omit the scope for both. In JSON, `installed`
+lists instance errors with the extension ID, source path, code and message.
+
+Restore the manifest or install the checkout's locked dependencies and check again. To adopt a
+changed local definition, choose **Reload** in the extension details. When an upgrade is available,
+use **Update available → Upgrade**. Checking never adopts edits or installs packages.
+
 ## Changing The Extension API
 
 [API versioning](0014-api-versioning.md) defines the change levels, the one-step-per-release rule, and how APIs are deprecated and removed. When a release breaks the API, update your extension's code, then add a caret range for the new API version to `engines.pstdio`. When a release only adds APIs or fixes behavior, your existing range keeps working.
+
+## Recovering an extension page
+
+If a local webview entry or manifest disappears, the workbench can serve the verified page from the
+accepted revision. The error stays visible in Extensions. Restore the missing files or upgrade to a
+corrected source. A compile error in an existing entry still opens the error page. Fix the source
+and use **Reload**. Repairing one view leaves other views' errors in place.
 
 ## Source Layout
 
@@ -590,6 +632,23 @@ export const plannerCommands = {
 Consumers import `plannerCommands.publish`. They do not repeat the provider identity or rebuild runtime ids.
 
 
+## Shared contracts
+
+With extension API 0.6.7, publish a reference from a shared module using
+`contractRef.forExtension({ publisher, name })<Params, Result>(id, { schema })`.
+Use a local contribution ID such as `data-source.query`. A provider passes
+`implements: [search]` to `defineCommand`. The owner can be absent. Only the first declaration of a contract ID on a command counts. Use a new
+ID for a breaking change.
+
+The handler must accept the contract parameters and return a compatible result.
+For optional contract parameters, declare `required: false` explicitly.
+With an optional runtime schema, every contract parameter must exist with the
+same type, and every required command parameter must be required by the contract.
+Workspace providers and fixed choices must accept every value the contract allows.
+A mismatch produces `command_contract_params_mismatch` during checks and runtime
+loading. The command remains callable but drops out of that contract's results.
+See [command discovery](0003-command-and-process-api.md#discover-commands).
+
 ## Client and host files
 
 Installing never writes extensions or agent skills into the CLI machine's home. The host provisions local workspace skills. Install global agent skills separately with `pst agents install-skills` on the agent's machine.
@@ -676,4 +735,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-18*

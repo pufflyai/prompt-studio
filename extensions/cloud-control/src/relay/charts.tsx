@@ -1,18 +1,44 @@
+import { Text } from "@chakra-ui/react";
+import { EmptyState } from "@pstdio/ui";
 import { Chart, chartColor } from "@pstdio/ui/charts";
-import { areaY, barX, barY, colorLegend, defineChart, lineY, rect, ruleX, stack } from "@tanstack/charts";
+import { areaY, barX, barY, colorLegend, defineChart, dot, lineY, rect, ruleX, stack } from "@tanstack/charts";
 import { focusGroupX, focusNearestY } from "@tanstack/charts/focus";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
+import type { Translate } from "../workspace-monitoring-ui";
 import type { Interval, Panel } from "./model";
 
 const legend = colorLegend({ placement: "bottom" });
 const time = (seconds: number) => new Date(seconds * 1000).toISOString().slice(5, 16).replace("T", " ");
-export const HealthTimeline = ({ intervals, domain }: { intervals: Interval[]; domain: [number, number] }) => (
+interface HealthTimelineProps {
+  intervals: Interval[];
+  domain: [number, number];
+  t?: Translate;
+}
+const english: Translate = (_, label, args) => label.replace("{{checks}}", String(args?.checks));
+export function HealthTimeline({ intervals, domain, t = english }: HealthTimelineProps) {
+  const available = new Set(intervals.filter((item) => item.state !== "Unknown").map((item) => item.check));
+  if (!available.size)
+    return <EmptyState title={t("cloud-workspaces.relay-no-observations", "No observations in this range.")} />;
+  const missing = [...new Set(intervals.map((item) => item.check))].filter((check) => !available.has(check));
+  return (
+    <>
+      <HealthChart intervals={intervals.filter((item) => available.has(item.check))} domain={domain} />
+      {missing.length > 0 && (
+        <Text textStyle="label/S/regular" color="fg.muted">
+          {t("cloud-workspaces.relay-unobserved", "No observations for {{checks}}.", { checks: missing.join(", ") })}
+        </Text>
+      )}
+    </>
+  );
+}
+
+const HealthChart = ({ intervals, domain }: { intervals: Interval[]; domain: [number, number] }) => (
   <Chart
-    ariaLabel="Health over time for HTTP, access, sync, blob integrity and live delivery, UTC"
-    height="3xs"
+    ariaLabel="Relay health over time, UTC"
+    height="2xs"
     definition={defineChart(
       {
         marks: [rect(intervals, { x1: "start", x2: "end", y: "check", color: "state" })],
@@ -69,6 +95,9 @@ export const SeriesChart = ({ panel, domain }: { panel: Panel; domain: [number, 
         )}
       />
     );
+  const isolated = points.filter(
+    ({ segment }, index) => points[index - 1]?.segment !== segment && points[index + 1]?.segment !== segment,
+  );
   const mark =
     panel.kind === "area"
       ? areaY(points, { x: "time", y: "value", z: "segment", color: "series", layout: stack(), fillOpacity: 0.7 })
@@ -80,7 +109,9 @@ export const SeriesChart = ({ panel, domain }: { panel: Panel; domain: [number, 
       definition={defineChart(
         {
           marks:
-            panel.kind === "bar" ? [barY(points, { x: "time", y: "value", color: "series", layout: stack() })] : [mark],
+            panel.kind === "bar"
+              ? [barY(points, { x: "time", y: "value", color: "series", layout: stack() })]
+              : [mark, decorative(dot(isolated, { x: "time", y: "value", color: "series" }))],
           scales: {
             x:
               panel.kind === "bar"

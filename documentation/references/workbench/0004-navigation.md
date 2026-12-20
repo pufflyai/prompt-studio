@@ -11,7 +11,7 @@ The workbench navigates only to explicit targets. This page lists the target kin
 | `page` | Activates the destination page and mode in Main, using the destination page’s declared presentation. Updates location, URL, history, breadcrumbs and restore state. An explicit auxiliary destination opens the resource there when allowed. |
 | `panel` | Opens one active page slot or mode placement without changing the location. |
 | `command` | Executes one command target. |
-| `href` | Opens an external URL. |
+| `href` | Opens an HTTP or HTTPS URL in a browser tab. A Prompt Studio link, either a `/projects/<id>/…` dashboard path or a `pst://extension-resource/…` resource link, opens in the app. A link to another project switches to it, and Back returns to the source. |
 | `compound` | Prepares page and panel steps against proposed state, then publishes the final state with at most one history entry. |
 
 A page target may carry `resource`, `section` or `position`, `open`, and contextual `parent`. A panel target may carry `resource` and `open`. The `open` intent controls tab retention where supported. A single-instance page view ignores that intent when opened in Main. Both may specify `region: "main" | "side" | "secondary"`; an auxiliary page target requires a resource. Targets do not carry activation callbacks.
@@ -88,7 +88,7 @@ Navigation trees in the sidenav keep their available rows when a read fails. The
 
 ## Navigation item groups
 
-A navigation item's `group` names a collapsible Sidenav section. The section belongs to the extension that declared the item: its ID is `<extensionId>:<group>`. Each extension's items for one owner and slot also register as their own contribution. Two extensions that both use `group: "Tools"` therefore show two separate **Tools** sections. The workbench does not merge equal labels from different extensions, because a merged section would have no single owner for its order, hiding, and moves. An empty `group` places items at the slot root. See [`navigation-item-contributions.ts`](../../../packages/pstdio-dashboard/src/workbench/extension-host/contributions/navigation-item-contributions.ts).
+A navigation item's `group` names a collapsible Sidenav section. The section belongs to the extension that declared the item: its ID is `<extensionId>:<group>`. Each extension's items for one owner and slot also register as their own contribution. Two extensions that both use `group: "Tools"` therefore show two separate **Tools** sections. The workbench does not merge equal labels from different extensions, because a merged section would have no single owner for its order, hiding, and moves. An empty `group` places items at the slot root. See [`navigation-item-contributions.ts`](../../../packages/pst-dashboard/src/workbench/extension-host/contributions/navigation-item-contributions.ts).
 
 Choose a group label that names your tool, such as its display name, rather than a generic word. Use **New group** in the Sidenav menu to create a group for the current navigation level. Each level shows its own groups, including when pinned rows from a parent level are visible. See [API](0002-api.md).
 

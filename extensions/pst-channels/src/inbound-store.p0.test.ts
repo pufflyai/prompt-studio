@@ -208,3 +208,30 @@ test("a later mention does not discard an earlier reply still waiting on its roo
     [next, start, question].map(inboundId),
   );
 });
+
+test("an eligible mention retries during a Supervisor edit, while removals stay closed", async () => {
+  const storage = createMemoryStorage({ indexes });
+  const previous = { ...binding, agentTarget: { agentId: "project-agent", revision: "source:previous" } };
+  const next = { ...binding, generation: 2, enabled: false };
+  await writeBinding(storage, { ...next, pendingRetirement: { previous, enableAfterRetirement: false } });
+  expect(await acceptInbound(storage, root)).toBe("ignored");
+  await writeBinding(storage, { ...next, pendingRetirement: { previous, enableAfterRetirement: true } });
+  expect(await acceptInbound(storage, root)).toBe("retry");
+  expect(await acceptInbound(storage, { ...root, senderId: "U456" })).toBe("ignored");
+  await writeBinding(storage, { ...next, enabled: true });
+  expect(await acceptInbound(storage, root)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(root))).value?.generation).toBe(2);
+});
+
+test("only authorized oversized mentions get a diagnostic, without storing or running the payload", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const large: SlackMessage = { ...root, tooLong: true, text: "[too long]" };
+  expect(await acceptInbound(storage, { ...large, senderId: "U456" })).toBe("ignored");
+  expect(await acceptInbound(storage, large)).toBe("persisted");
+  const saved = await readInbound(storage, inboundId(root));
+  expect(saved.value).toMatchObject({ status: "failed", diagnostic: "message_too_long" });
+  expect(saved.record.asset).toBeNull();
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  expect((await pendingInbound(storage, 10)).records).toHaveLength(0);
+});

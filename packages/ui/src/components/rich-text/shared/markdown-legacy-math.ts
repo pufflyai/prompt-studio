@@ -287,18 +287,18 @@ const displaySourceRanges = ({ source, pairs, lines }: ReturnType<typeof validat
   return ranges;
 };
 
-export const parseLegacyInlineSource = (markdown: string, parse: ParseMath) => {
+export const parseLegacySource = (markdown: string, parse: ParseMath) => {
   const original = parse(markdown);
-  if (!/\\[([]/.test(markdown)) return original;
+  if (!/\\[([]/.test(markdown)) return { tree: original, displays: [] };
   const syntax = readSyntax(markdown, original);
   const inline = matchInline(markdown, syntax);
-  if (!inline.length) return original;
   // Keep original offsets while preventing display blocks from shifting the inline source ranges.
   const displays = markdown.includes("\\[")
     ? displaySourceRanges(validateDisplay(planDisplay(markdown, syntax, inline), parse))
     : [];
   const matches = inline.filter(({ open, close }) => !literalAt(displays, open, close + 2));
-  return matches.length ? parse(markdown, new Map(matches.map(({ open, close }) => [open, close]))) : original;
+  const tree = matches.length ? parse(markdown, new Map(matches.map(({ open, close }) => [open, close]))) : original;
+  return { tree, displays };
 };
 
 export const inlineMathRanges = (tree: Root) => {

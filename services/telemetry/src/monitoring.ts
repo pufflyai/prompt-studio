@@ -45,6 +45,7 @@ export const createServiceMonitoring = (
   if (port !== undefined && (env.METRICS_PORT === "" || !Number.isInteger(port) || port < 0 || port > 65535))
     throw new Error("Invalid metrics port");
   const registry = createMetricRegistry(`pstdio_${service}`, { environment, service });
+  registry.declare("process_cpu_seconds_total", "counter");
   registry.declare("http_requests_total", "counter");
   registry.declare("http_request_duration_seconds", "histogram");
   for (const failure of Object.keys(serviceFailures)) registry.add("operation_failures_total", 0, { failure });
@@ -61,6 +62,8 @@ export const createServiceMonitoring = (
   registry.set("build_info", 1, { release });
   const render = (observed?: Record<string, number>) => {
     registry.set("uptime_seconds", Date.now() / 1000 - started);
+    const cpu = process.cpuUsage();
+    registry.set("process_cpu_seconds_total", (cpu.user + cpu.system) / 1_000_000);
     registry.set("process_resident_memory_bytes", process.memoryUsage.rss());
     registry.set("observation_timestamp_seconds", Date.now() / 1000);
     try {

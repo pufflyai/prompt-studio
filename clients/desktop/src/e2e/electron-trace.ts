@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { type BrowserContext, test } from "@playwright/test";
-import { redactSensitiveText } from "pstdio-logging";
+import { redactSensitiveText } from "pst-logging";
 import { redactTraceArchive } from "../testing/trace-redaction";
 
 export const startElectronTrace = async (context: BrowserContext, name: string) => {

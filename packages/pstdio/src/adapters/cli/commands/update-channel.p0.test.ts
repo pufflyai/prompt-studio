@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readUpdateChannel } from "pstdio-paths";
+import { readUpdateChannel } from "pst-paths";
 import { createHandler } from "./update-channel";
 
 const roots: string[] = [];

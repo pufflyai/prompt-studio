@@ -1,0 +1,99 @@
+{
+  "desktopAlerts": {
+    "title": "通知",
+    "intro": "你輸入的工作階段和專案名稱可能顯示在鎖定畫面上。",
+    "unsupported": "此裝置不支援桌面通知。",
+    "mode": "通知我",
+    "away": "未檢視該工作階段時",
+    "background": "應用程式在背景時",
+    "always": "一律",
+    "never": "永不",
+    "question": "代理程式需要輸入",
+    "approval": "需要核准",
+    "success": "代理程式已完成",
+    "failure": "代理程式失敗",
+    "sound": "播放聲音",
+    "extensions": "擴充功能",
+    "trust": "請僅允許受信任的擴充功能，其訊息可能顯示在鎖定畫面上。",
+    "noBanner": "沒看到橫幅？請檢查系統通知權限、專注模式和螢幕共享設定。",
+    "blocked": "Prompt Studio 無法傳送通知。請在系統設定中檢查通知權限後再試。",
+    "test": "傳送測試通知",
+    "unavailable": "無法開啟通知目標。",
+    "error": "無法更新通知。"
+  },
+  "runtimeSettings": {
+    "retry": "重試"
+  },
+  "harnessesPanel": {
+    "defaultModelTitle": "預設模型",
+    "defaultModelDescription": "新工作階段未指定代理程式執行環境或模型時使用。下方的執行選項適用於此環境的所有工作階段。",
+    "runDefaultsSaveError": "無法儲存預設執行選項"
+  },
+  "agentRow": {
+    "defaultHarnessSelect": "選擇代理程式執行環境",
+    "defaultHarnessNone": "尚未選擇代理程式執行環境",
+    "harnessLoading": "正在載入代理程式執行環境…",
+    "defaultModelSelect": "選擇模型",
+    "defaultModelNone": "尚未選擇模型",
+    "modelLoading": "正在載入模型…",
+    "modelNoneAvailable": "沒有可用的模型",
+    "modelSearch": "搜尋模型…",
+    "failedToSetDefaultHarness": "無法設定預設代理程式執行環境",
+    "failedToSetDefaultModel": "無法設定預設模型",
+    "defaultsLabel": "預設代理程式與模型"
+  },
+  "developerTools": {
+    "title": "開發者工具",
+    "description": "用於檢查此應用程式執行情況的工具。這些設定只會儲存在此裝置上。"
+  },
+  "performance": {
+    "paused": {
+      "title": "{{name}} 已暫停",
+      "body": "已從效能監視器暫停。在繼續之前，其檢視會保持卸載狀態。",
+      "resume": "繼續"
+    }
+  },
+  "appearance": {
+    "showSidePanelBubble": "顯示側邊面板氣泡",
+    "title": "外觀",
+    "description": "選擇 Prompt Studio 的外觀。也可以按 Alt+Shift+T 變更主題。",
+    "theme": "主題",
+    "themeHelper": "套用至所有專案。",
+    "language": "語言",
+    "systemLanguage": "系統語言",
+    "defaultSidePanel": "預設側邊面板",
+    "defaultSidePanelHelper": "點擊氣泡時開啟。",
+    "defaultPanel": "預設（{{panel}}）",
+    "newSession": "新增工作階段",
+    "sidePanel": "側邊面板",
+    "unavailableSidePanel": "面板無法使用",
+    "floatingPanelMovement": "浮動面板移動",
+    "snapToAlignment": "對齊吸附",
+    "moveFreely": "自由移動",
+    "languageHelper": "適用於 Prompt Studio 和支援此語言的擴充功能。"
+  },
+  "updates": {
+    "title": "更新通道",
+    "description": "選擇此應用程式要更新到哪種組建。此設定僅適用於此裝置。",
+    "channel": "通道",
+    "loading": "正在載入…",
+    "stable": "穩定版",
+    "stableHelper": "已發布的版本。建議使用。",
+    "nightly": "每日組建版",
+    "nightlyHelper": "根據最新 main 分支建立的已簽署組建，每天發布一次。可能有錯誤，並會對你的資料執行新的資料庫遷移。",
+    "switchBackNote": "切換回穩定版後，會保留目前版本，直到有更新的穩定版發布。",
+    "currentVersion": "目前版本",
+    "saveError": "無法變更更新通道。"
+  },
+  "keyboardShortcuts": {
+    "action": "動作",
+    "search": "搜尋動作…",
+    "select": "選擇動作",
+    "keys": "快速鍵",
+    "example": "輸入快速鍵，例如 Alt+F9。",
+    "restore": "還原預設值",
+    "unavailable": "此快速鍵已無法使用。",
+    "invalidChord": "請輸入一組快速鍵，例如 Alt+F9。",
+    "reserved": "此快速鍵用於開啟設定。"
+  }
+}

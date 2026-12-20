@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
+import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { uiOrigin as apiBase } from "../ui-server";

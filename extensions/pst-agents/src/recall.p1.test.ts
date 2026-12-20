@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
+import { agentWorkspace } from "./agent-workspace";
 import { recallAgent } from "./recall";
 import { routineFixture } from "./routine.test-fixture";
+import { agentKey, saveRecords } from "./storage";
 
 test("recall rechecks bounded agent membership, retains source evidence and exposes incomplete coverage while Off", async () => {
   const f = await routineFixture();
@@ -54,4 +56,42 @@ test("recall reports unsupported host capability without reading whole conversat
     items: [],
     nextCursor: null,
   });
+});
+
+test("every new Supervisor workspace explains how to browse and search its own history without changing saved instructions", async () => {
+  const { ctx, agent } = await routineFixture();
+  ctx.workspaces.getDefault = async () => ({ id: "workspace", projectId: ctx.projectId, rootPath: process.cwd() });
+  const workspaceId = crypto.randomUUID();
+  await agentWorkspace.create(ctx, {
+    projectId: ctx.projectId,
+    operationId: crypto.randomUUID(),
+    workspaceId,
+    params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: agent.memoryRevision },
+  });
+  const dir = `agent-workspaces/${agent.id}/${workspaceId}`;
+  const guide = await ctx.extensionFiles!.readText(`${dir}/AGENTS.md`);
+  expect((await ctx.extensionFiles!.readText(`${dir}/CLAUDE.md`)).trim()).toBe("@AGENTS.md");
+  expect(guide).toContain(`pst sessions list --anchor-type persistent-agent --anchor-id ${agent.id} --archived --json`);
+  expect(guide).toContain(`pst pstdio.agents recall --agent-id ${agent.id} --query`);
+  expect(await ctx.extensionFiles!.readText(`${dir}/INSTRUCTIONS.md`)).toBe("Stay precise");
+});
+
+test("only the assigned device can resume a retained workspace while Supervisor deletion is pending", async () => {
+  const { ctx, agent } = await routineFixture();
+  ctx.workspaces.getDefault = async () => ({ id: "workspace", projectId: ctx.projectId, rootPath: process.cwd() });
+  const input = {
+    projectId: ctx.projectId,
+    operationId: crypto.randomUUID(),
+    workspaceId: crypto.randomUUID(),
+    params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: agent.memoryRevision },
+  };
+  const { providerRef } = await agentWorkspace.create(ctx, input);
+  await saveRecords(ctx.storage, [
+    { recordId: ctx.storage.records.id(agentKey(agent.id)), set: { "/deleting": true } },
+  ]);
+  const resolve = () => agentWorkspace.resolve(ctx, { ...input, providerRef });
+  expect((await resolve()).state).toBe("ready");
+  await expect(agentWorkspace.create(ctx, { ...input, workspaceId: crypto.randomUUID() })).rejects.toThrow("deletion");
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
+  await expect(resolve()).rejects.toThrow("device");
 });

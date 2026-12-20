@@ -271,10 +271,10 @@ The account manager and Google login are outside this local measurement.
 Build the relay image from the revision you want to measure, then run from the repository root:
 
 ```sh
-docker build -f infra/relay/Dockerfile --target runtime -t pstdio-relay:measurement .
+docker build -f infra/relay/Dockerfile --target runtime -t pst-relay:measurement .
 bun packages/e2e/src/perf/relay-reference-workload/workload.diagnostic.ts \
   .pstdio/extension-storage/pstdio.artifacts/relay-measurement \
-  pstdio-relay:measurement
+  pst-relay:measurement
 ```
 
 The run keeps these workloads fixed:

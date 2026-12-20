@@ -57,7 +57,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      - name: Synchronize managed area labels
+      - name: Synchronize area and visual-change labels
         id: labeler
         if: steps.prepare.outputs.snapshot != ''
         uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
@@ -66,7 +66,7 @@ jobs:
           sync-labels: true
           pr-number: ${{ env.POLICY_PR }}
 
-      - name: Publish SDK and extension separation
+      - name: Synchronize large-change and publish SDK and extension separation
         if: always() && steps.prepare.outcome == 'success' && steps.prepare.outputs.snapshot != ''
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:

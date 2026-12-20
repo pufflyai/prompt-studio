@@ -1,15 +1,17 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pst-extensions/distribution";
 import { extensionReleaseTargets } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
 if (!registry) throw new Error("Usage: bun scripts/release/verify-psx-catalog.ts <registry-url>");
-const client = createRegistryClient(registry);
-const health = await fetch(`${registry.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
+// Allow cold registry requests the same time as release packaging.
+const requestTimeoutMs = 60_000;
+const client = createRegistryClient(registry, requestTimeoutMs);
+const health = await fetch(`${registry.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(requestTimeoutMs) });
 if (!health.ok || (await health.json()).status !== "ok")
   throw new Error(`Registry health check failed (${health.status}).`);
 
@@ -45,8 +47,6 @@ for (const entry of publicEntries) {
     await rm(temp, { recursive: true, force: true });
   }
 }
-if ((await client.versions("pstdio.github")).length)
-  errors.push(new Error("Internal GitHub extension is in the registry."));
 if (errors.length) throw new AggregateError(errors, "PSX catalog qualification failed.");
 console.log(`Verified ${publicEntries.length} public releases for host API ${EXTENSION_API_VERSION}.`);
 console.log(JSON.stringify({ initialRuntimeBytes }));

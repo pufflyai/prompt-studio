@@ -25,6 +25,9 @@ export const runIndex = {
     createdAt: { path: ["createdAt"], type: "string" },
     status: { path: ["status"], type: "string" },
     sessionId: { path: ["sessionId"], type: "string" },
+    requestId: { path: ["requestId"], type: "string" },
+    promptHash: { path: ["promptHash"], type: "string" },
+    triggerKind: { path: ["triggerKind"], type: "string" },
     identityRevision: { path: ["identityRevision"], type: "string" },
     memoryRevision: { path: ["memoryRevision"], type: "string" },
     threadId: { path: ["threadId"], type: "string" },
@@ -45,6 +48,7 @@ export const memoryIndex = {
   fields: {
     key: { path: [], type: "string", derive: { kind: "collectionKey" } },
     agentId: { path: ["agentId"], type: "string" },
+    // Hides unapproved snapshots left by removed memory proposals from memory history.
     visible: {
       path: ["pendingLearning"],
       type: "boolean",
@@ -103,3 +107,24 @@ export const scheduledWakeIndex = {
   equality: ["agentId", "deviceId"],
   orderBy: [{ field: "createdAt", direction: "desc" }],
 } satisfies StorageRecordIndex;
+
+// Records left by the removed memory proposals feature. The index stays so deleting a Supervisor still erases them.
+export const learningIndex = {
+  name: "agent-learning",
+  keyPrefix: "learning:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    policyRevision: { path: ["policyRevision"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+    mode: { path: ["mode"], type: "string" },
+    cancellationPending: { path: ["cancellationPending"], type: "boolean" },
+    state: { path: ["state"], type: "string" },
+  },
+  equality: ["agentId", "policyRevision", "state", "cancellationPending"],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
+} satisfies StorageRecordIndex;
+export const learningPolicyKey = (agentId: string) => `learning-policy:${agentId}`;

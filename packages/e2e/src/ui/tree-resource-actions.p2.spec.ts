@@ -32,7 +32,7 @@ const removeOwnedProject = async (request: APIRequestContext, projectId?: string
   }
 };
 
-test("tree menus act on an inactive sub-ticket and preserve the open ticket", async ({ page, request }, testInfo) => {
+test("tree menus act on an inactive sub-ticket and preserve the open ticket", async ({ page, request }) => {
   let projectId: string | undefined;
   try {
     const project = await createResourceActionsProject(request, undefined, (project) => {
@@ -61,7 +61,6 @@ test("tree menus act on an inactive sub-ticket and preserve the open ticket", as
     await childRow.click({ button: "right" });
     await expectResourceMenuItems(page, ["Archive"]);
     await expect(page).toHaveURL(openedUrl);
-    await page.screenshot({ path: testInfo.outputPath("sub-ticket-menu.png"), animations: "disabled" });
     await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
     await expect(childRow).toHaveCount(0);
     await expect(parentRow).toBeVisible();
@@ -80,7 +79,7 @@ test("tree menus act on an inactive sub-ticket and preserve the open ticket", as
 test("tree file menus rename and delete files while workspace menus delete the clicked workspace", async ({
   page,
   request,
-}, testInfo) => {
+}) => {
   const repoRoot = createGitRepo("pstdio-tree-resource-actions-", "tree resource actions");
   let projectId: string | undefined;
   try {
@@ -122,7 +121,6 @@ test("tree file menus rename and delete files while workspace menus delete the c
     await expectResourceMenuItems(page, ["Open terminal", "Rename workspace", "Delete workspace"]);
     await expect(page.getByRole("menu")).toHaveCount(1);
     await expect(page).toHaveURL(openedUrl);
-    await page.screenshot({ path: testInfo.outputPath("workspace-tree-menu.png"), animations: "disabled" });
     const deleted = page.waitForResponse(
       (response) => response.request().method() === "POST" && response.url().includes(".command.show-delete/execute"),
     );

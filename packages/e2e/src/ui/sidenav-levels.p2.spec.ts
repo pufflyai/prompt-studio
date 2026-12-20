@@ -56,7 +56,8 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await page.mouse.move(to.x + 40, to.y + to.height * 0.25, {
     steps: 12,
   });
-  await expect(targetList.locator('[data-tree-list-drop-indicator="before"]')).toBeVisible();
+  // Home moves down one row to make room for Tickets before the pointer is released.
+  await expect.poll(async () => (await target.boundingBox())!.y - to.y).toBeGreaterThanOrEqual(from.height - 1);
   await page.mouse.up();
   await expect(headerRows).toHaveText(["Search", "Tickets", "Home"]);
   // dnd-kit swallows clicks for 50ms after a drop so the drop is not also a click; a person never clicks that fast.

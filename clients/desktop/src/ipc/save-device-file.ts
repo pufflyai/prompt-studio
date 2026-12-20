@@ -1,7 +1,7 @@
 import { chmod, chown, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { SaveDialogOptions, SaveDialogReturnValue } from "electron";
-import { deviceFileInputSchema } from "pstdio-api-contracts/extension-kernel";
+import { deviceFileInputSchema } from "pst-api-contracts/extension-kernel";
 
 export const createDeviceFileSaver =
   (

@@ -4,31 +4,41 @@ import { loadAgent, requireDevice } from "./profiles";
 import { hash } from "./runs";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
-const channelsBindingApproval = "pstdio.channels.command.prepare-binding-approval";
+const channelsRetirement = "pstdio.channels.command.prepare-binding-approval";
+const addressPart = z
+  .string()
+  .min(1)
+  .max(320)
+  .regex(/^[^\p{C}]+$/u);
 const identifier = z.string().regex(/^[A-Za-z0-9._:-]{1,160}$/);
 export const installationSchema = z.strictObject({
   agentId: identifier,
-  appId: z.string().regex(/^A[A-Z0-9]{2,40}$/),
-  teamId: z.string().regex(/^T[A-Z0-9]{2,40}$/),
-  channelId: z.string().regex(/^[CDG][A-Z0-9]{2,40}$/),
+  appId: addressPart,
+  teamId: addressPart,
+  channelId: addressPart,
 });
 
-// Approval covers the exact installation, not a Supervisor revision. A plain object drops the
-// config, identity and memory revisions that older approvals still store.
+// Previously saved sources carry a random approval revision. Retain their revocation
+// and generation fences until the owner replaces them in Channels.
 export const policySchema = z.object({
   ...installationSchema.shape,
-  revision: z.string(),
+  revision: z.string().optional(),
   deviceId: z.string(),
-  enabled: z.boolean(),
+  enabled: z.boolean().optional(),
   minimumBindingGeneration: z.number().int().nonnegative().optional(),
 });
 
 export const requestSchema = installationSchema.extend({
   revision: identifier,
-  threadId: z.string().regex(/^\d{10,}\.\d{6}$/),
+  threadId: addressPart,
+  steerIfRequestId: addressPart.optional(),
   bindingGeneration: z.number().int().positive(),
   eventId: identifier,
-  // Room for a 12,000-character Slack message, its thread instructions and the list of shared files.
+  alertOccurrenceId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  // Room for a 12,000-character channel message, its thread instructions and the list of shared files.
   prompt: z.string().max(20_000).optional(),
   // Session attachments Channels uploaded for this message. The host checks that they exist in this project.
   attachments: z
@@ -44,13 +54,13 @@ export type TargetRequest = z.infer<typeof requestSchema> & { operation: "start"
 export const unavailable = () =>
   Object.assign(new Error("This external agent target is unavailable."), { code: "target_unavailable" });
 
-export const requireCaller = (ctx: CommandContext, kind: "owner" | "channels" | "binding") => {
+export const requireCaller = (ctx: CommandContext, kind: "channels" | "binding") => {
   const identity = ctx.invocation.authority;
   if (identity?.version !== 1 || identity.projectId !== ctx.projectId || !identity.subject) throw unavailable();
   const subject = identity.subject;
-  if ((kind === "owner" || kind === "binding") && subject.kind === "human") return identity;
-  const command = kind === "binding" ? channelsBindingApproval : channelsSupervisor;
-  if (kind !== "owner" && subject.kind === "automation" && subject.commandRef === command) return identity;
+  const command = kind === "binding" ? channelsRetirement : channelsSupervisor;
+  if (subject.kind === "automation" && subject.commandRef === command && subject.deviceId === identity.deviceId)
+    return identity;
   throw unavailable();
 };
 
@@ -59,22 +69,32 @@ export const policyAddress = async (ctx: CommandContext, target: Installation) =
   return ctx.storage.records.id(`external-policy:${key}`);
 };
 
-export const currentTarget = async (
+// A public, read-only identifier, never a credential. Only the verified Channels
+// worker may start, continue or recover a request for an owner-saved source.
+export const sourceRevision = async (
   ctx: CommandContext,
-  input: Installation & { bindingGeneration?: number },
-  revision: string | undefined,
+  input: Installation,
+  agent: { createdAt: string; deviceId: string },
 ) => {
+  const scope = [
+    ctx.projectId,
+    agent.deviceId,
+    agent.createdAt,
+    input.agentId,
+    input.appId,
+    input.teamId,
+    input.channelId,
+  ];
+  return `source:${await hash(JSON.stringify(scope))}`;
+};
+
+export const currentTarget = async (ctx: CommandContext, input: TargetRequest) => {
   const { agent } = await loadAgent(ctx.storage, input.agentId);
   await requireDevice(ctx, agent);
   const record = await ctx.storage.records.read(await policyAddress(ctx, input));
-  const parsed = policySchema.safeParse(record.value);
-  const policy = parsed.success && !record.deleted ? parsed.data : undefined;
-  if (
-    !policy?.enabled ||
-    (revision && policy.revision !== revision) ||
-    (input.bindingGeneration !== undefined && input.bindingGeneration < (policy.minimumBindingGeneration ?? 0)) ||
-    policy.deviceId !== agent.deviceId
-  )
-    throw unavailable();
-  return { agent, policy };
+  const fence = record.exists && !record.deleted ? policySchema.parse(record.value) : undefined;
+  if (input.bindingGeneration < (fence?.minimumBindingGeneration ?? 0)) throw unavailable();
+  const legacy = fence?.enabled && fence.revision === input.revision && fence.deviceId === agent.deviceId;
+  if (!legacy && input.revision !== (await sourceRevision(ctx, input, agent))) throw unavailable();
+  return agent;
 };

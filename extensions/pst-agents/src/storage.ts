@@ -72,5 +72,5 @@ export async function readRecordPage(
 ) {
   const page = await storage.records.query({ ...input, index, limit: limitPage(input.limit), fields: [] });
   const items = await Promise.all(page.records.map(({ recordId }) => storage.records.read(recordId)));
-  return { items: items.map(({ value }) => value), nextCursor: page.cursor };
+  return { items: items.filter((record) => !record.deleted).map(({ value }) => value), nextCursor: page.cursor };
 }

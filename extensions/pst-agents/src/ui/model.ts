@@ -1,5 +1,7 @@
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
 import { agentsChanged } from "../events";
+import { withFreshCursor } from "../query-cursor";
+import type { ActivityTurn } from "./activity-view";
 
 export function mergePage<T extends { id: string }>(fresh: readonly T[], retained: readonly T[]) {
   const ids = new Set(fresh.map((item) => item.id));
@@ -9,58 +11,73 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
 type Attachment = { fileId: string; name: string };
 type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
 
+type Attempt = { task: Task; started: number; failed: number };
+
+function takeAttempt(failed: Attempt[], prompt: string, threadId: string | undefined, attachments: Attachment[]) {
+  const index = failed.findIndex(
+    ({ task }) => task.prompt === prompt && JSON.stringify(task.attachments ?? []) === JSON.stringify(attachments),
+  );
+  const retry = index >= 0 ? failed.splice(index, 1)[0] : undefined;
+  const task = retry?.task ?? {
+    key: crypto.randomUUID(),
+    prompt,
+    threadId,
+    ...(attachments.length ? { attachments } : {}),
+  };
+  return { task, retry };
+}
+
 export function createTaskSender<T extends { requestId?: string; status?: string }>(
   submit: (input: Task) => Promise<T>,
+  refresh?: () => Promise<void>,
 ) {
-  const attempts = new Map<string | undefined, Task>();
-  let pending = false;
+  const attempts = new Map<string | undefined, Attempt[]>();
+  let sequence = 0;
+  let starting = false;
   return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
-    if (pending) return;
-    let request = attempts.get(threadId);
-    if (
-      !request ||
-      request.prompt !== prompt ||
-      JSON.stringify(request.attachments ?? []) !== JSON.stringify(attachments)
-    ) {
-      request = {
-        key: crypto.randomUUID(),
-        prompt,
-        ...(threadId ? { threadId } : {}),
-        ...(attachments.length ? { attachments } : {}),
-      };
-      attempts.set(threadId, request);
-    }
-    pending = true;
+    if (!threadId && starting) return;
+    const failed = attempts.get(threadId) ?? [];
+    const { task, retry } = takeAttempt(failed, prompt, threadId, attachments);
+    const started = retry?.started ?? ++sequence;
+    if (!threadId) starting = true;
+    const retain = () =>
+      attempts.set(threadId, (attempts.get(threadId) ?? []).concat({ task, started, failed: ++sequence }));
     try {
-      const result = await submit(request);
-      if (result.requestId || result.status === "refused") attempts.delete(threadId);
+      const result = await submit(task);
+      if (!result.requestId) {
+        if (result.status !== "refused") retain();
+        return result;
+      }
+      // Only an accepted replacement retires earlier failures. Keep attempts
+      // that were still in flight when this draft was first submitted.
+      const remaining = attempts.get(threadId)?.filter((attempt) => attempt.failed > started);
+      if (remaining?.length) attempts.set(threadId, remaining);
+      else attempts.delete(threadId);
+      void refresh?.();
       return result;
+    } catch (error) {
+      retain();
+      throw error;
     } finally {
-      pending = false;
+      if (!threadId) starting = false;
     }
   };
 }
 
-export function createReflectionSender(submit: (request: { runId: string; key: string }) => Promise<void>) {
-  const attempts = new Map<string, { key: string; pending?: Promise<void> }>();
-  return (runId: string) => {
-    const attempt = attempts.get(runId) ?? { key: crypto.randomUUID() };
-    if (attempt.pending) return attempt.pending;
-    attempts.set(runId, attempt);
-    attempt.pending = Promise.resolve()
-      .then(async () => {
-        await submit({ runId, key: attempt.key });
-        attempts.delete(runId);
-      })
-      .finally(() => {
-        attempt.pending = undefined;
-      });
-    return attempt.pending;
-  };
+export function errorMessage(cause: unknown) {
+  if (cause instanceof Error) return cause.message.trim() || "Something went wrong. Try again.";
+  return String(cause).trim() || "Error";
 }
 
-export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () => void) => () => void) {
+export function createLoader<T>(
+  read: () => Promise<T>,
+  subscribe: (
+    refresh: (ids?: string[]) => void,
+    current: () => T | undefined,
+  ) => (() => void) & { loaded?: () => void },
+  patch?: (data: T, ids: string[]) => Promise<T>,
+) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
   let generation = 0;
   let stopped = false;
@@ -68,19 +85,48 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
   const publish = () => {
     for (const listener of listeners) listener();
   };
-  const refresh = async () => {
+  let loaded: (() => void) | undefined;
+  let queued = false;
+  let paging = false;
+  const current = (request: number) => !stopped && request === generation;
+  const refresh = async (ids?: string[]) => {
+    queued = false;
     const request = ++generation;
     state = { ...state, loading: true, error: undefined };
     publish();
     try {
-      const data = await read();
-      if (!stopped && request === generation) state = { data, loading: false };
+      const data = await (ids && state.data && patch ? patch(state.data, ids) : read());
+      if (current(request)) state = { data, loading: false };
     } catch (error) {
-      if (!stopped && request === generation) state = { ...state, error: String(error), loading: false };
+      if (current(request))
+        state = {
+          ...state,
+          error: errorMessage(error),
+          loading: false,
+        };
     }
-    if (!stopped && request === generation) publish();
+    if (current(request)) {
+      publish();
+      if (queued) void refresh();
+      else loaded?.();
+    }
+  };
+  const invalidate = async (ids?: string[]) => {
+    if (state.loading && state.data) {
+      queued = true;
+      return;
+    }
+    await refresh(ids);
   };
   return {
+    invalidate,
+    beginPage() {
+      paging = true;
+      return () => {
+        paging = false;
+        if (!stopped && !state.loading) loaded?.();
+      };
+    },
     get: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -90,9 +136,13 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
     },
     start() {
       stopped = false;
-      const stop = subscribe(() => {
-        void refresh();
-      });
+      const stop = subscribe(
+        (ids) => {
+          void invalidate(ids);
+        },
+        () => (state.loading || paging ? undefined : state.data),
+      );
+      loaded = stop.loaded;
       void refresh();
       return () => {
         stopped = true;
@@ -100,7 +150,7 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
         stop();
       };
     },
-    refresh,
+    refresh: () => refresh(),
     replaceData(data: T) {
       if (stopped) return;
       generation++;
@@ -110,29 +160,92 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
   };
 }
 
-export async function readPages<T extends { items: { id: string }[]; nextCursor: string | null }>(
+export function readPages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   read: (cursor?: string) => Promise<T>,
   count: number,
+  previous?: T,
 ) {
-  const first = await read();
-  let items = first.items;
-  let nextCursor = first.nextCursor;
-  for (let page = 1; page < count && nextCursor; page++) {
-    const next = await read(nextCursor);
-    items = mergePage(items, next.items);
-    nextCursor = next.nextCursor;
-  }
-  return { ...first, items, nextCursor };
+  return withFreshCursor(async (restart) => {
+    const retained = restart ? undefined : previous;
+    const first = retained ?? (await read());
+    let { items, nextCursor } = first;
+    for (let page = retained ? count - 1 : 1; page < count && nextCursor; page++) {
+      const next = await read(nextCursor);
+      items = mergePage(items, next.items);
+      nextCursor = next.nextCursor;
+    }
+    return { ...first, items, nextCursor };
+  });
 }
 
-export function subscribeAgentData(events: WebviewEventsClient, refresh: () => void, activity: boolean) {
-  const stops = [
-    agentsChanged,
-    ...(activity ? [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged] : []),
-  ].map((event) => events.subscribe(event, refresh));
-  return () => {
-    for (const stop of stops) stop();
+export async function refreshRows<T extends { items: { id: string }[] }>(
+  data: T,
+  ids: string[],
+  read: (ids: string[]) => Promise<T["items"]>,
+  membership?: "sessions",
+) {
+  const updates = new Map<string, T["items"][number]>();
+  for (let offset = 0; offset < ids.length; offset += 12) {
+    for (const row of await read(ids.slice(offset, offset + 12))) updates.set(row.id, row);
+  }
+  if (membership === "sessions") {
+    const changed = new Set(ids);
+    return { ...data, items: [...updates.values(), ...data.items.filter((row) => !changed.has(row.id))] };
+  }
+  return { ...data, items: data.items.map((row) => updates.get(row.id) ?? row) };
+}
+
+export interface ActivityScope {
+  id: string;
+  sessionId?: string | null;
+  workspaceId?: string | null;
+}
+export function subscribeAgentData(
+  events: WebviewEventsClient,
+  refresh: (ids?: string[]) => void,
+  activity: boolean | "sessions",
+  current?: () => ActivityScope[] | undefined,
+) {
+  const stops = [events.subscribe(agentsChanged, () => refresh())];
+  const pending = { sessionId: new Set<string>(), workspaceId: new Set<string>() };
+  const loaded = () => {
+    const items = current?.();
+    if (!items || !(pending.sessionId.size || pending.workspaceId.size)) return;
+    // A changed session may have just joined Supervisor or moved up from an older page.
+    // The host checks membership for each ID before returning its messages.
+    if (activity === "sessions") {
+      const ids = [...pending.sessionId];
+      pending.sessionId.clear();
+      if (ids.length) refresh(ids);
+      return;
+    }
+    const matches = items.filter(
+      (item) =>
+        (item.sessionId && pending.sessionId.has(item.sessionId)) ||
+        (item.workspaceId && pending.workspaceId.has(item.workspaceId)),
+    );
+    pending.sessionId.clear();
+    pending.workspaceId.clear();
+    if (matches.length) refresh(matches.map((item) => item.id));
   };
+  if (activity) {
+    const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof typeof pending) =>
+      events.subscribe(event, (change) => {
+        const ids = change?.type === "changed" && change.resourceIds;
+        if (!ids || !current) return refresh();
+        for (const id of ids) pending[field].add(id);
+        loaded();
+      });
+    stops.push(watch(viewDataEvents.sessionsChanged, "sessionId"));
+    if (activity === "sessions") stops.push(events.subscribe(viewDataEvents.resourceAnchorsChanged, () => refresh()));
+    else stops.push(watch(viewDataEvents.workspacesChanged, "workspaceId"));
+  }
+  return Object.assign(
+    () => {
+      for (const stop of stops) stop();
+    },
+    { loaded },
+  );
 }
 
 export function acknowledgeDraft<T extends object>(current: T | undefined, submitted: T, saved: Partial<T>) {
@@ -149,4 +262,37 @@ export function groupThreads<T extends { threadId: string }>(items: readonly T[]
     threads.set(item.threadId, turns);
   }
   return [...threads.values()];
+}
+
+// A scoped refresh or pagination retains unchanged row objects. Keep their
+// requests, including pending ones, until those rows leave the loaded window.
+export function createReplyLoader<Row extends { id: string }, Answer>(
+  read: (ids: string[]) => Promise<{ answer: Answer }[]>,
+) {
+  const replies = new WeakMap<Row, Promise<Answer>>();
+  return (rows: Row[]) => {
+    const missing = rows.filter((row) => !replies.has(row));
+    for (let i = 0; i < missing.length; i += 12) {
+      const batch = missing.slice(i, i + 12);
+      const request = read(batch.map((row) => row.id));
+      batch.forEach((row, index) => {
+        replies.set(
+          row,
+          request
+            .then((result) => result[index].answer)
+            .catch((error) => {
+              replies.delete(row);
+              throw error;
+            }),
+        );
+      });
+    }
+    return rows.map((row) => replies.get(row)!);
+  };
+}
+
+export function mergeActivity(runs: ActivityTurn[], sessions: { turns: ActivityTurn[] }[]) {
+  return [...runs.slice().reverse(), ...sessions.flatMap((session) => session.turns)].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  );
 }

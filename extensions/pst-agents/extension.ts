@@ -5,7 +5,6 @@ import { agentContextResource } from "./src/agent-ui-views";
 import { agentWorkspace } from "./src/agent-workspace";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
-import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
 import {
@@ -13,14 +12,11 @@ import {
   channelApprovalIndex,
   externalWorkspaceIndex,
   identityIndex,
+  learningIndex,
   memoryIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./src/indexes";
-import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
-import { learningCommands } from "./src/learning-commands";
-import { learningIndex } from "./src/learning-storage";
-import { learningPages, learningResource, learningViewCommands, learningViews } from "./src/learning-views";
 import { retentionCommands } from "./src/retention-commands";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
@@ -42,12 +38,9 @@ export default defineExtension({
     ...historyCommands,
     ...routineViewCommands,
     ...externalTargetCommands,
-    ...learningCommands,
-    ...learningViewCommands,
-    learningDispatch,
   ],
-  hooks: [learningCompletionHook, scheduledWakeCompletionHook],
-  schedules: [routineSchedule, learningSchedule],
+  hooks: [scheduledWakeCompletionHook],
+  schedules: [routineSchedule],
   workspaceTypes: [agentWorkspace],
   storageIndexes: [
     agentIndex,
@@ -61,9 +54,9 @@ export default defineExtension({
     occurrenceIndex,
     learningIndex,
   ],
-  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources, learningResource],
-  views: [...views, ...editorViews, ...routineViews, ...learningViews, externalApprovalView],
-  pages: [...pages, ...editorPages, ...routinePages, ...learningPages, externalApprovalPage],
+  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources],
+  views: [...views, ...editorViews, ...routineViews],
+  pages: [...pages, ...editorPages, ...routinePages],
   navigationTrees: [agentsNavigation],
   keybindings: [
     defineKeybinding({

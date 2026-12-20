@@ -4,7 +4,7 @@ import {
   type JsonObject,
   type RendererEventReference,
   type Struct,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { commandRefId } from "./contribution-reference";
 import { resolveEventReferenceId } from "./event-reference";
 import type { GuestHost } from "./guest-host";

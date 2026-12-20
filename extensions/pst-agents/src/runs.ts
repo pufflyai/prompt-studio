@@ -15,9 +15,8 @@ import {
   requireExecutionWorkspace,
   requireProfileGeneration,
 } from "./profiles";
-import { matchesRoutineSession, routineAdmissionGuard } from "./routine-store";
+import { routineAdmissionGuard } from "./routine-store";
 import {
-  hasFinishedScheduledSession,
   isExpired,
   isTerminalRequest,
   RunReceiptUnavailable,
@@ -39,20 +38,31 @@ import {
   checkRepeatedWake,
   createRunIntent,
   isMatchingRunReceipt,
+  loadRun,
   loadTask,
   type RunTrigger,
   runSchema,
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
+import {
+  AgentBusy,
+  checkActiveRun,
+  checkCompetingRun,
+  checkPendingReply,
+  markUnconfirmedReply,
+  matchesThread,
+  replyTarget,
+  replyThread,
+  retryReply,
+} from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
-const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
-export { type AgentRun, loadTask } from "./run-schema";
+export { type AgentRun, loadRun, loadTask } from "./run-schema";
 
 export { hash } from "./storage";
 
@@ -67,12 +77,6 @@ export function projectRunStatus<T extends string>(projectId: string, id: string
 
 function runState(run: AgentRun): AgentRun {
   return { ...run, status: projectRunStatus(run.projectId, run.id, run.status) };
-}
-
-export async function loadRun(storage: ExtensionStorageApi, id: string) {
-  const record = await storage.records.read(storage.records.id(runKey(id)));
-  if (!record.exists || record.deleted) return null;
-  return { record, run: runSchema.parse(record.value) };
 }
 
 export async function readRun(storage: ExtensionStorageApi, id: string) {
@@ -123,6 +127,7 @@ async function saveReceipt(
     requestStatus: receipt.status,
     ...(receipt.exitCause ? { exitCause: receipt.exitCause } : {}),
   };
+  if (run.targetSessionId) delete updated.reason;
   if (JSON.stringify(run) !== JSON.stringify(updated)) {
     try {
       await saveRecords(ctx.storage, [
@@ -138,28 +143,55 @@ async function saveReceipt(
   return updated;
 }
 
-export class AgentBusy extends Error {}
+export { AgentBusy } from "./run-thread";
 
-async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
-  if (!activeRunId) return;
-  if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
-  const saved = await readRun(ctx.storage, activeRunId);
-  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return;
-  const { run: active, receipt } = await refreshForAvailability(ctx, saved);
-  if (active.status === "refused") return;
-  if (active.admissionKey) {
-    if (isTerminalRequest(active) || (!receipt && (await hasFinishedScheduledSession(ctx, active)))) return;
-    throw new AgentBusy("This agent already has an active request.");
+// A person can start or continue a thread while Supervisor works in another one.
+// The new run links to the newest unfinished run it overlapped, so automated wakes
+// still wait for every request that was running when it started.
+async function ensureAvailable(ctx: ExtensionContextBase, agent: Agent, manual: boolean, thread?: AgentRun) {
+  let id = agent.activeRunId;
+  let latest: string | undefined;
+  let overlapped: AgentRun | undefined;
+  while (id) {
+    const saved = (await loadRun(ctx.storage, id))?.run;
+    if (!saved) break;
+    latest ??= saved.createdAt;
+    const step = await inspectRun(ctx, runState(saved), manual, thread);
+    if (!("next" in step)) return { latest, prior: overlapped ?? step.prior };
+    overlapped ??= step.overlapped;
+    id = step.next;
   }
-  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
-  if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
-  if (active.status === "submitted" && active.sessionId) {
-    const session = await ctx.sessions.get(active.sessionId);
-    if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
+  return { latest, prior: overlapped };
+}
+
+type AvailabilityStep = { next: string | null; overlapped?: AgentRun } | { prior: AgentRun | undefined };
+
+async function inspectRun(
+  ctx: ExtensionContextBase,
+  saved: AgentRun,
+  manual: boolean,
+  thread?: AgentRun,
+): Promise<AvailabilityStep> {
+  const pending = admissions.get(flightId(ctx.projectId, saved.id));
+  // Publishing a second intent changes the agent revision. Wait for the host
+  // to accept the first one, without waiting for its conversation to finish.
+  if (pending && !manual) throw new AgentBusy("This agent is starting a request.");
+  if (pending) await pending;
+  const { run, receipt } = await refreshForAvailability(ctx, saved);
+  if (manual && !receipt && run.status === "uncertain" && !run.requestId) {
+    if (run.triggerKind === "scheduled" && run.submissionStarted) throw new AgentBusy(unconfirmedScheduledAdmission);
+    checkPendingReply(run);
   }
+  // A completed reply can still have an unfinished predecessor in another thread.
+  if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
+    return { next: run.previousRunId ?? null };
+  }
+  if (manual && !matchesThread(run, thread)) return { next: run.previousRunId ?? null, overlapped: run };
+  return { prior: await checkActiveRun(ctx, run, receipt, thread) };
 }
 
 async function refreshForAvailability(ctx: ExtensionContextBase, saved: AgentRun) {
+  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return { run: saved };
   try {
     return await refreshRunWithEvidence(ctx, saved.id);
   } catch (error) {
@@ -172,7 +204,11 @@ function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnTyp
   const flight = flightId(ctx.projectId, saved.run.id);
   const existing = admissions.get(flight);
   if (existing) return existing;
-  const pending = performAdmission(ctx, saved);
+  const pending = performAdmission(ctx, saved).catch(async (error) => {
+    // Preflight can fail after publication but before the host submission starts.
+    await markUnconfirmedReply(ctx, saved).catch(() => undefined);
+    throw error;
+  });
   admissions.set(flight, pending);
   const release = () => {
     if (admissions.get(flight) === pending) admissions.delete(flight);
@@ -207,11 +243,8 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
       if (run.threadId) {
-        const thread = await replyThread(ctx, run.agentId, agent.deviceId, run.threadId, run.triggerKind === "routine");
-        return ctx.sessions.submissions.submit({
-          ...submission,
-          target: thread.target,
-        });
+        const target = await replyTarget(ctx, agent, run, run.threadId);
+        return ctx.sessions.submissions.submit({ ...submission, target });
       }
       bound = await bindRunWorkspace(ctx, saved, runRef(ctx, run));
       if (bound.run.requestId || bound.run.status === "refused" || bound.run.status === "abandoned") return null;
@@ -250,54 +283,20 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         /* Another worker may have saved the same exact receipt. */
       }
     }
+    await markUnconfirmedReply(ctx, bound).catch(() => undefined);
     // A lost response remains recoverable through the durable host key, including after reload.
     return (await loadRun(ctx.storage, run.id))?.run ?? run;
   }
 }
 
-function unavailableThread() {
-  const error = new Error("This conversation is unavailable. Start a new thread.");
-  error.name = "SessionCreateRefused";
-  return error;
-}
-
-async function replyThread(ctx: CommandContext, agentId: string, deviceId: string, id: string, routine = false) {
-  const thread = (await loadRun(ctx.storage, id))?.run;
-  if (
-    !thread ||
-    thread.threadId ||
-    thread.agentId !== agentId ||
-    thread.projectId !== ctx.projectId ||
-    thread.deviceId !== deviceId ||
-    thread.triggerKind === "learning"
-  )
-    throw unavailableThread();
-
-  const receipt =
-    !thread.sessionId && thread.admissionKey ? await ctx.sessions.submissions.get({ key: thread.admissionKey }) : null;
-  const sessionId =
-    thread.sessionId ??
-    (receipt?.deviceId === deviceId && receipt.projectId === ctx.projectId ? receipt.sessionId : null);
-  const session = sessionId ? await ctx.sessions.get(sessionId) : null;
-  if (!sessionId || !session || session.archived) throw unavailableThread();
-  if (routine && !matchesRoutineSession(thread, session)) throw unavailableThread();
-  const expectedRun = {
-    status: session.status,
-    startedAt: session.lastRequestStarted,
-    endedAt: session.lastRequestEnded,
-  };
-  const target = { kind: "existing" as const, sessionId, ...(routine ? { expectedRun } : {}) };
-  return { ...thread, sessionId, target };
-}
-
-export async function wakeAgent(
-  ctx: CommandContext,
-  input: WakeRequest,
-  trigger: RunTrigger = {
-    kind: "manual",
-  },
-): Promise<AgentRun> {
+export async function wakeAgent(ctx: CommandContext, input: WakeRequest, trigger: RunTrigger = { kind: "manual" }) {
   const request = wakeSchema.parse(input);
+  const send = () => submitWake(ctx, request, trigger);
+  if (trigger.kind === "manual") return retryReply(ctx, send);
+  return send();
+}
+
+async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: RunTrigger) {
   const prompt = request.prompt;
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
@@ -314,11 +313,12 @@ export async function wakeAgent(
   }
   if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
-  await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
+  const manual = trigger.kind === "manual";
+  const history = await ensureAvailable(ctx, agent, manual, manual ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
-  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash);
+  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, history);
   if (request.attachments?.length) receipt.attachments = request.attachments;
   if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);
@@ -339,10 +339,7 @@ export async function wakeAgent(
     if (!(error instanceof StaleRevision)) throw error;
     const repeated = await loadRun(ctx.storage, id);
     if (!repeated) {
-      const current = await loadAgent(ctx.storage, agent.id);
-      if (current.agent.activeRunId && current.agent.activeRunId !== agent.activeRunId) {
-        throw new AgentBusy("This agent already has an active request.");
-      }
+      await checkCompetingRun(ctx, agent, manual);
       throw error;
     }
     checkRepeatedWake(repeated.run, promptHash, request);

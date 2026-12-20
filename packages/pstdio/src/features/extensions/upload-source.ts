@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
-import { expandHomePath } from "pstdio-paths";
+import { expandHomePath } from "pst-paths";
 import { extensionUploadFiles } from "./upload-source-files";
 
 export const isLocalExtensionSource = (source: string) =>

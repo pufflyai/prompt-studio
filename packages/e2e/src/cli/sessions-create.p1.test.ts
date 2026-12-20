@@ -42,7 +42,7 @@ const readProjectId = (repo: string) => {
   return config.project_id;
 };
 
-describe("pstdio sessions create --workspace-id", () => {
+describe("pst sessions create --workspace-id", () => {
   test(
     "creates a session linked to a workspace when using workspace shorthand",
     async () => {

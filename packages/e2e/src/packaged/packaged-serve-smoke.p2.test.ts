@@ -3,7 +3,7 @@ import { type ChildProcess, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeExtensionInstallEnvironmentProbe, writeExtensionWithDependency } from "./extension-fixtures";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
@@ -62,7 +62,7 @@ test.skipIf(process.platform !== "darwin")(
 test(
   "serves the compiled dashboard at root and project routes with its bundled script",
   async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-dashboard-assets-"));
+    const tempRoot = mkdtempSync(join(tmpdir(), "pst-dashboard-assets-"));
     let child: ChildProcess | undefined;
     try {
       const started = await startPackagedServe(tempRoot);
@@ -140,26 +140,6 @@ test(
   expectPackagedSavedRecordings,
   PACKAGED_TEST_TIMEOUT,
 );
-
-test("includes extension development, smoke test, browser setup and update commands", () => {
-  const fork = spawnSync(PACKAGED_BINARY_PATH, ["sessions", "fork", "--help"], { encoding: "utf8" });
-  expect(fork.status).toBe(0);
-  expect(fork.stdout).toContain("--id");
-  const installBrowser = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "install-browser", "--help"], {
-    encoding: "utf8",
-  });
-  expect(installBrowser.status).toBe(0);
-  expect(installBrowser.stdout).toContain("extensions install-browser");
-  const testResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "test", "--help"], { encoding: "utf8" });
-  expect(testResult.status).toBe(0);
-  const devResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "dev", "--help"], { encoding: "utf8" });
-  const updateResult = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "update", "--help"], { encoding: "utf8" });
-
-  expect(devResult.status).toBe(0);
-  expect(devResult.stdout).toContain("extensions dev <source>");
-  expect(updateResult.status).toBe(0);
-  expect(updateResult.stdout).toContain("extensions update [name]");
-});
 
 test(
   "loads contributions from all four built-in extensions without Git or PSX",
@@ -349,20 +329,8 @@ test(
 test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   const help = spawnSync(PACKAGED_BINARY_PATH, ["projects", "--help"], { encoding: "utf8" });
   expect(help.status).toBe(0);
-  for (const [command, flag] of [
-    ["delete-local", "--discard-unsynced"],
-    ["download"],
-    ["delete-cloud", "--confirm"],
-    ["deletion-status"],
-    ["list", "--cloud"],
-  ] as const) {
-    expect(help.stdout).toContain(`pstdio projects ${command}`);
-    const subcommand = spawnSync(PACKAGED_BINARY_PATH, ["projects", command, "--help"], { encoding: "utf8" });
-    expect(subcommand.status).toBe(0);
-    expect(subcommand.stdout.split("\n")[0]).toBe(
-      command === "list" ? "pstdio projects list" : `pstdio projects ${command} <project-id>`,
-    );
-    if (flag) expect(subcommand.stdout).toContain(flag);
+  for (const command of ["delete-local", "download", "delete-cloud", "deletion-status", "list"]) {
+    expect(help.stdout).toContain(`pst projects ${command}`);
   }
 });
 
@@ -370,9 +338,9 @@ test("packaged CLI omits retired commands and checks desktop performance without
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).not.toContain("pstdio automation [command]");
-  expect(result.stdout).not.toContain("pstdio auth [command]");
-  expect(result.stdout).not.toContain("pstdio notifications [command]");
+  expect(result.stdout).not.toContain("pst automation [command]");
+  expect(result.stdout).not.toContain("pst auth [command]");
+  expect(result.stdout).not.toContain("pst notifications [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

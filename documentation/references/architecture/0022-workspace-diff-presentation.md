@@ -50,8 +50,8 @@ Workspace resources keep their host-owned kind and provider capabilities. The pr
 sequenceDiagram
   participant User
   participant Dashboard
-  participant API as pstdio-api
-  participant Git as pstdio-wt (git)
+  participant API as pst-api
+  participant Git as pst-wt (git)
 
   User->>Dashboard: Open Changes
   Dashboard->>API: GET /v1/workspaces/:id/diff-files?mode=fork_point
@@ -84,7 +84,7 @@ Workspace file paths are POSIX-style paths relative to the trusted workspace fil
 
 ### Endpoint
 
-The workspace page uses metadata-first endpoints in `pstdio-api`:
+The workspace page uses metadata-first endpoints in `pst-api`:
 
 - `GET /v1/workspaces/:id/diff-files` — changed-file metadata, counts, and totals without file bodies
 - `GET /v1/workspaces/:id/diff-file?path=...` — old/new content for one requested file
@@ -101,7 +101,7 @@ Returns typed errors (400/404) on failure.
 
 ### Diff Calculation
 
-The API defaults to `current`, which compares working files with `HEAD`. A worktree's dashboard view requests `fork_point` to include the attempt's committed changes. The API resolves the base, then delegates Git diff work to `pstdio-wt`:
+The API defaults to `current`, which compares working files with `HEAD`. A worktree's dashboard view requests `fork_point` to include the attempt's committed changes. The API resolves the base, then delegates Git diff work to `pst-wt`:
 
 1. **Resolve base commit** (`resolve-base.ts`): prefer the reflog fork point (the commit the worktree branch was created from), falling back to `merge-base HEAD main/master`, then the repo root commit.
 2. **Discover changed files**: union of `git diff --name-status <base> HEAD` (committed), `git diff --name-status HEAD` (uncommitted), and `git ls-files --others --exclude-standard` (untracked).

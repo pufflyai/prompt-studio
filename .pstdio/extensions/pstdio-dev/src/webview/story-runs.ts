@@ -141,8 +141,8 @@ const onceMetrics: OnceDefinition[] = [
 ];
 
 const onceSuites = [
-  { id: "storage", label: "Storage", source: "packages/pstdio-db/src/services/**/*.bench.ts" },
-  { id: "runtime", label: "Runtime", source: "packages/pstdio-api/src/**/*.bench.ts" },
+  { id: "storage", label: "Storage", source: "packages/pst-db/src/services/**/*.bench.ts" },
+  { id: "runtime", label: "Runtime", source: "packages/pst-api/src/**/*.bench.ts" },
 ];
 
 const once = (runId: string, sha: string, side: "base" | "head", only?: string): CachedResult => ({

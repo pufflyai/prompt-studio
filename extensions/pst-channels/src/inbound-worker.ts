@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
+import { admissionErrorCode, isHostBusy, readAgentRequest, resolveAgentRequest } from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
 import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
@@ -7,6 +7,7 @@ import {
   type Binding,
   type Inbound,
   inboundId,
+  inboundUnfinished,
   pendingInbound,
   readBinding,
   readInbound,
@@ -17,10 +18,12 @@ import {
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
 import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import { requestOwner, steering } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, save } from "./store";
-import { slackRequest } from "./thread-reply";
+import { type Connection, currentDelivery, save } from "./store";
+import { allowsQuietReply, slackRequest } from "./thread-reply";
+import { restoreWorking } from "./working-inbox";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
@@ -96,13 +99,15 @@ const getAdmission = async (
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   // Supervisor is asked to open with its plan so Channels can post it while the run continues.
   const { text, attachments } = await slackRequest(ctx, event, files, binding.agentTarget ? planOpening : "");
+  const join = await steering(ctx.storage, event);
   if (!(await allow())) return null;
   // Receipt recovery, Slack audience verification and the live binding
   // guard all passed. Dispatch before submission without awaiting any reaction I/O.
-  if (!event.files?.length) ctx.addReaction?.(event);
+  if (!event.files?.length) ctx.startWorking?.(event);
   if (binding.agentTarget)
-    return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
-  const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+    return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments, join);
+  const service = event.teamId.startsWith("@") ? event.teamId.slice(1, event.teamId.indexOf("/")) : "Slack";
+  const prompt = `Message from ${service} user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (binding.sessionId) {
     if (existing && existing.sessionId !== binding.sessionId)
       throw Object.assign(new Error("Session changed."), { code: "target_unavailable" });
@@ -111,7 +116,7 @@ const getAdmission = async (
       .submit({
         key,
         precondition,
-        target: { kind: "existing", sessionId: binding.sessionId },
+        target: { kind: "existing", sessionId: binding.sessionId, ...join },
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })
@@ -124,10 +129,10 @@ const getAdmission = async (
       key,
       precondition,
       target: existing
-        ? { kind: "existing", sessionId: existing.sessionId }
+        ? { kind: "existing", sessionId: existing.sessionId, ...join }
         : {
             kind: "new",
-            title: `Slack ${event.channelId} · ${event.threadTs}`,
+            title: `${service} ${event.channelId} · ${event.threadTs}`,
             workspaceId: binding.workspaceId,
             harness: binding.harness,
           },
@@ -167,29 +172,32 @@ const advanceInbound = async (
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
     // Authorize file access before potentially long downloads. Use the same
-    // fresh audience for eyes, then recheck the binding before submission.
+    // fresh audience for thread status, then recheck the binding before submission.
     if (event.files?.length) {
       if (!(await allow())) return null;
-      ctx.addReaction?.(event);
+      ctx.startWorking?.(event);
     }
-    return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
+    return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport), allow);
   });
   if (!receipt) return;
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
     return setInboundStatus(ctx, event, "failed", "execution_device_unavailable");
   }
   const thread = await associateThread(ctx, event, receipt);
+  // A join the agent refused leaves the message with its own request, so drop the old owner.
+  const { joinedId: _previousOwner, ...unjoined } = event;
   const correlated = {
-    ...event,
+    ...unjoined,
     sessionId: receipt.sessionId,
     requestId: receipt.requestId,
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
+  if (await correlateRequest(ctx, event, correlated, receipt)) return;
   const permit = gatewayPermit(ctx, event, localGateway);
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true || !binding.agentTarget) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = await readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId ? permit() : false;
   };
@@ -218,6 +226,54 @@ const advanceInbound = async (
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
 };
+/**
+ * Save which request the message belongs to before acting on it. Returns true when this pass ends
+ * here: the message joined another message's request, or its saved request had to be updated.
+ */
+const correlateRequest = async (
+  ctx: InboundContext,
+  event: Inbound,
+  correlated: Inbound,
+  receipt: SessionSubmissionReceipt,
+) => {
+  const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
+  if (joinedId) {
+    const joined = { ...correlated, joinedId };
+    // Save the join first, so a later pass still knows this message has no answer of its own.
+    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId)
+      await setInboundStatus(ctx, joined, "submitted");
+    else await settleJoined(ctx, joined, receipt, joinedId);
+    return true;
+  }
+  // Keep the saved request current so the reply command and owner lookups find this message.
+  if (event.status !== "submitted" || (!event.joinedId && event.requestId === receipt.requestId)) return false;
+  await setInboundStatus(ctx, correlated, "submitted");
+  return true;
+};
+
+// The message joined an earlier message's running request. That message posts the one answer, so
+// this one ends without a reply once the request and that message's reply have ended.
+const settleJoined = async (
+  ctx: InboundContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  ownerId: string,
+) => {
+  const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
+  if (!ended) return;
+  const owner = (await readInbound(ctx.storage, ownerId)).value;
+  if (owner && (inboundUnfinished(owner.status) || owner.status === "uncertain")) return;
+  if (owner?.status === "failed" || owner?.status === "skipped") {
+    // Attachment problems belong to the individual Slack message, not the shared reply.
+    const reason = owner.diagnostic?.split(" ").find((code) => !code.startsWith("files_"));
+    return setInboundStatus(ctx, event, owner.status, reason ?? "request_failed");
+  }
+  if (owner?.quiet && !(await allowsQuietReply(ctx, event)))
+    return setInboundStatus(ctx, event, "failed", "missing_reply");
+  if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
+  return setInboundStatus(ctx, event, "failed", "request_failed");
+};
+
 const sessionGone = new Set(["expired_submission_key", "session_not_found"]);
 
 const recordAdmissionError = async (
@@ -233,8 +289,8 @@ const recordAdmissionError = async (
   if (code === "agent_off") return setInboundStatus(ctx, event, "skipped", code);
   if (!code) return;
   // A deleted session can no longer confirm its request, but a plan it posted still gets a stopped note.
-  // Agents checks approval before it looks up the session, so only a missing session proves the
-  // approval is current. Any other refusal fails closed.
+  // Agents checks the source before it looks up the session, so only a missing session proves the
+  // source is current. Any other refusal fails closed.
   if (event.requestId && binding?.agentTarget && sessionGone.has(code)) {
     const allowed = gatewayPermit(ctx, event, localGateway);
     const permit = async (): Promise<DeliveryAuthorization> => {
@@ -262,9 +318,12 @@ export const drainInbound = async (
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  if (!running.inboundAppId || !ctx.sessions.submissions) return;
+  if (!running.inboundAppId || !ctx.sessions.submissions) return false;
   await removeQueuedFiles(ctx).catch(() => undefined);
-  const items = await pendingInbound(ctx.storage, 100);
+  const items = await pendingInbound(ctx.storage, 100, undefined, undefined, running.teamId);
+  await restoreWorking(ctx, items, running, localGateway).catch(() =>
+    ctx.logger.warn("Could not restore Slack working status."),
+  );
   const handled = new Set<string>();
   for (const { fields } of items.records) {
     if (
@@ -273,21 +332,31 @@ export const drainInbound = async (
       handled.has(fields.conversationId)
     )
       continue;
-    if (!(await localGateway())) return;
+    if (!(await localGateway())) return true;
     const { value } = await readInbound(ctx.storage, fields.id);
     if (!value) continue;
     let binding: Binding | undefined;
     try {
       const matched = await matchingBinding(ctx, value);
       binding = matched?.binding;
-      if (!matched || running.teamId !== value.teamId || running.inboundAppId !== value.appId) {
+      if (
+        !matched ||
+        !currentDelivery(running, value.connectionGeneration) ||
+        running.teamId !== value.teamId ||
+        running.inboundAppId !== value.appId
+      ) {
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
         continue;
       }
-      handled.add(fields.conversationId);
+      // While the thread's agent works, later messages go to it right away instead of waiting.
+      if (value.status !== "submitted") handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
+      // Every later message would hit the same busy host. False lets the worker back off.
+      if (isHostBusy(error)) return false;
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }
+  // Pending requests include running agent replies, which the gateway keeps polling quickly.
+  return items.records.length > 0;
 };

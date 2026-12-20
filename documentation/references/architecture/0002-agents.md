@@ -6,7 +6,7 @@ For the user view, see [Agents and harnesses](../../guides/concepts/0003-agents.
 
 ## Discovery and identity
 
-[The harness registry](../../../packages/pstdio-api/src/features/harnesses/harness-registry-service.ts) resolves project harnesses from the project's adopted extension catalog snapshot. Host-scoped discovery resolves installed host sources separately. Project handles are cached by catalog snapshot identity; a changed source path alone is not a new adopted project contract.
+[The harness registry](../../../packages/pst-api/src/features/harnesses/harness-registry-service.ts) resolves project harnesses from the project's adopted extension catalog snapshot. Host-scoped discovery resolves installed host sources separately. Project handles are cached by catalog snapshot identity; a changed source path alone is not a new adopted project contract.
 
 A harness has a qualified contribution ID, such as `pstdio.harness-claude-code.harness.claude-code`. HTTP callers use IDs returned by `client.agents.query(projectId)`. CLI commands can resolve supported local aliases through their own selection flow. Do not assume a short CLI alias is valid for every SDK endpoint.
 
@@ -16,7 +16,7 @@ Core has no `agent_configs` table or agent CRUD service. Project/default harness
 
 ## API and CLI
 
-The [agent routes](../../../packages/pstdio-api/src/features/agents/routes.ts) expose:
+The [agent routes](../../../packages/pst-api/src/features/agents/routes.ts) expose:
 
 - Information about available harnesses.
 - Executable availability checks.

@@ -1,4 +1,4 @@
-import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 
 export interface WebviewFilesClient {
@@ -12,11 +12,11 @@ export interface WebviewFilesClient {
     data: Uint8Array | ArrayBuffer;
     mimeType?: string;
     scope?: { type: string; id?: string };
-  }): Promise<import("pstdio-api-contracts/extension-kernel").ExtensionBlobRef>;
+  }): Promise<import("pst-api-contracts/extension-kernel").ExtensionBlobRef>;
   /** @deprecated Invoke a command that lists extension-owned files. */
   list(input?: {
     scope?: { type: string; id?: string };
-  }): Promise<import("pstdio-api-contracts/extension-kernel").ExtensionBlobRef[]>;
+  }): Promise<import("pst-api-contracts/extension-kernel").ExtensionBlobRef[]>;
   /** @deprecated Invoke a command that deletes extension-owned files. */
   delete(id: string): Promise<void>;
 }

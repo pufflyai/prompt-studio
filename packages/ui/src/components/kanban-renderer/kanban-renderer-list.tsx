@@ -5,6 +5,7 @@ import type { ResourceContextAction } from "@/components/overlays/resource-conte
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { CollectionPageBoundary } from "../collection-view/collection-page-boundary";
+import { reorderShift } from "../primitives/reorder-motion";
 import type { AttributeBadge } from "./kanban-renderer-helpers";
 import { KanbanRendererListRow } from "./kanban-renderer-list-row";
 import { KanbanListSkeletonRows } from "./kanban-renderer-skeleton";
@@ -27,6 +28,7 @@ export interface KanbanRendererListItem {
   countColorPalette?: string;
   statusIcon?: ComponentType<{ size?: number | string }>;
   statusColor?: string;
+  statusLabel?: string;
   statusColorPalette?: string;
   badges?: AttributeBadge[];
   customSlots?: ReactNode[];
@@ -41,6 +43,7 @@ export interface KanbanRendererListItem {
 export type KanbanRendererListExpandedState = Record<string, boolean>;
 
 export interface KanbanRendererListProps {
+  manualOrder?: boolean;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -97,6 +100,27 @@ export const flattenKanbanRendererListItems = (
   return rows;
 };
 
+// Only the innermost destination group owns the highlight, including
+// when the pointer is over one of its rows rather than its header.
+export function listDropGroup(rows: FlattenedKanbanRendererListItem[], target: string | null) {
+  if (!target) return;
+  let start = rows.findIndex((row) => row.id === target);
+  if (start < 0) return;
+  let depth = rows[start].depth;
+  if (!rows[start].isGroup) {
+    while (--start >= 0) {
+      const row = rows[start];
+      if (row.depth >= depth) continue;
+      if (row.isGroup) break;
+      depth = row.depth;
+    }
+  }
+  if (start < 0) return;
+  let end = start;
+  while (end + 1 < rows.length && rows[end + 1].depth > rows[start].depth) end++;
+  return { start, end };
+}
+
 const getRowIsExpanded = (expandedState: KanbanRendererListExpandedState, rowId: string) => {
   return expandedState[rowId] !== false;
 };
@@ -114,12 +138,20 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
   const { items, selectedItemId = null, expandedGroups, onItemClick, onExpandedGroupChange } = props;
   const [localExpandedGroups, setLocalExpandedGroups] = useState<KanbanRendererListExpandedState>({});
   const [activeDropTargetId, setActiveDropTargetId] = useState<string | null>(null);
-  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<{ id: string; height: number } | null>(null);
+  const draggedItemId = dragged?.id ?? null;
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const expanded = expandedGroups ?? localExpandedGroups;
   const hasNextPage = Boolean(props.pageCursor || props.onLoadMore || props.loadingMore);
   const pagedGroups = items.some((item) => item.remainingRows !== undefined);
   const rows = flattenKanbanRendererListItems(items, expanded, 0, hasNextPage && pagedGroups);
+  const source = dragged ? rows.findIndex((row) => row.id === dragged.id) : -1;
+  // Group headers change attributes only. A sorted view owns its row order.
+  const slot =
+    activeDropTargetId && props.manualOrder !== false
+      ? rows.findIndex((row) => row.id === activeDropTargetId && !row.isGroup)
+      : -1;
+  const group = listDropGroup(rows, activeDropTargetId);
   const virtualize = shouldVirtualizeKanban(rows.length);
   const pageBoundary = (row?: FlattenedKanbanRendererListItem) => (
     <CollectionPageBoundary
@@ -191,8 +223,16 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
                   isExpanded={getRowIsExpanded(expanded, row.id)}
                   selectedItemId={selectedItemId}
                   activeDropTargetId={activeDropTargetId}
+                  groupDrop={
+                    group && index >= group.start && index <= group.end
+                      ? { first: index === group.start, last: index === group.end }
+                      : undefined
+                  }
                   draggedItemId={draggedItemId}
-                  onDraggedItemChange={setDraggedItemId}
+                  offset={
+                    source >= 0 && slot >= 0 && dragged ? reorderShift(index, source, slot) * dragged.height : undefined
+                  }
+                  onDraggedItemChange={setDragged}
                   onDropTargetChange={setActiveDropTargetId}
                   onItemClick={onItemClick}
                   onExpandedChange={handleExpandedChange}

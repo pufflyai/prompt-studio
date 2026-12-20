@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { chromium, expect, type Page } from "@playwright/test";
-import { describeProductionPayload, projectUpgradeLimitMs } from "pstdio-scripts/testing";
+import { describeProductionPayload, projectUpgradeLimitMs } from "pst-scripts/testing";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { signInBrowser, startPackagedServe } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
@@ -295,11 +295,7 @@ const run = async (
     const restoreTicket = await verifyFirstProjectEdit(runtime, state.fixture, start, input.evidence, limitMs);
     await restoreTicket();
     await assertCurrentDatabase(input.home);
-    const expectedVersions = await availableProjectToolVersions(
-      upgradeApi(runtime.descriptor),
-      state.fixture.id,
-      pair.expectedVersions,
-    );
+    const expectedVersions = await availableProjectToolVersions(pair.expectedVersions);
     await record(input.evidence, "available-tool-versions", Object.fromEntries(expectedVersions ?? []));
     const edited = await verify(
       runtime.descriptor,

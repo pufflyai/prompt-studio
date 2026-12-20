@@ -1,5 +1,5 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { canonicalExtensionId, extensionIdentityRenames } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, extensionIdentityRenames } from "pst-api-contracts/extension-host";
 
 // Explicit install names retain their meaning, including third-party custom installs.
 export const selectProjectExtensions = (extensions: ProjectExtensionInstance[], selector: string) => {

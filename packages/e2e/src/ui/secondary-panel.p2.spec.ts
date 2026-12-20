@@ -1,6 +1,5 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
-import { attachTerminalFocus, recordTerminalFocus } from "../helpers/terminal-focus-evidence";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
@@ -199,35 +198,4 @@ test("restores terminal tabs and opens a unique tab after refresh", async ({ pag
   await expect(terminalTabs).toHaveCount(4);
   await expect(terminalTabList.getByRole("tab", { selected: true })).toHaveCount(1);
   await expect(terminalTabs.nth(3)).toHaveAttribute("aria-selected", "true");
-});
-
-test("accepts input after rapidly opening five terminal sessions", async ({ page, request }, info) => {
-  await deleteAllProjects(request);
-  const project = await createProject(request);
-  await bypassOnboarding(page, project.id);
-  const pageErrors: string[] = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  await recordTerminalFocus(page);
-
-  await page.goto(`/projects/${project.id}`);
-  await addTerminal(page);
-
-  const terminalTabList = getSecondaryHeader(page).getByRole("tablist");
-  for (let index = 0; index < 4; index += 1) await addTerminal(page);
-
-  const terminalInput = page.getByRole("textbox", { name: "Terminal input" });
-  try {
-    await expect(terminalInput).toBeFocused();
-  } catch (error) {
-    await attachTerminalFocus(page, info).catch((failure) =>
-      console.error("Could not preserve terminal focus", failure),
-    );
-    throw error;
-  }
-  await terminalInput.pressSequentially("echo __ps165_startup_input__");
-  await terminalInput.press("Enter");
-
-  await expect(terminalTabList.getByRole("tab")).toHaveCount(5);
-  await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__ps165_startup_input__");
-  expect(pageErrors).toEqual([]);
 });

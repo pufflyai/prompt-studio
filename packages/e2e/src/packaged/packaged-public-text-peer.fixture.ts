@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { StateEnvelope, StateInfo } from "pstdio-sync-contracts";
+import type { StateEnvelope, StateInfo } from "pst-sync-contracts";
 import { stopChildProcess } from "../scripts/child-process";
 import { waitForProcessReady } from "../scripts/process-readiness";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";

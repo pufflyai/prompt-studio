@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { conversationFixture } from "pstdio-benchmarks/writer";
+import { conversationFixture } from "pst-benchmarks/writer";
 import { memoryRequest, type readMemoryRuntime } from "../desktop-memory-app";
 
 type Runtime = NonNullable<ReturnType<typeof readMemoryRuntime>>;

@@ -5,11 +5,17 @@ import { historyRanges } from "./workspace-history-range";
 
 export type Translate = (key: string, fallback: string, args?: Record<string, unknown>) => string;
 
-export function monitoringFormat(locale: string, t: Translate) {
+export function monitoringFormat(locale: string, t: Translate, timeZone?: string) {
   const unavailable = t("cloud-workspaces.monitoring-unavailable", "Unavailable");
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", currencyDisplay: "code" });
-  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const date = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
   return {
     number,
     money: (value: number | null) => (value === null ? unavailable : money.format(value)),

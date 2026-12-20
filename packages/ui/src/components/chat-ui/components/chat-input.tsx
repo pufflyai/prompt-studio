@@ -1,9 +1,10 @@
 import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
+import { ReferenceSearchContext } from "../../rich-text/shared/reference-context";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputActionRow } from "./chat-input-action-row";
 import {
@@ -29,7 +30,8 @@ export interface ChatInputProps {
   defaultState: string;
   /** Plain-text prompts from the active conversation, newest first. */
   recentUserMessages?: string[];
-  placeholder?: string;
+  /** Shown while the input is empty. Pass a node to show keys as key chips, such as `<PaletteShortcut binding="Enter" />`. */
+  placeholder?: ReactNode;
   onSubmit?: (
     text: string,
     attachments: string[],
@@ -74,19 +76,19 @@ export interface ChatInputProps {
   commands?: PromptCommand[];
 }
 
-const ChatInputPlaceholder = (props: { placeholder?: string }) => {
+const ChatInputPlaceholder = (props: { placeholder?: ReactNode }) => {
   const { placeholder } = props;
   if (!placeholder) return null;
 
   return (
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
-      textStyle="paragraph/M/regular"
-      fontFamily="document"
-      fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+      textStyle="document/body"
       color="fg.subtle"
       pointerEvents="none"
       position="absolute"
+      // Paint shortcut chips behind the caret in the editor's isolated stacking context.
+      zIndex="hide"
       top="0"
     >
       {placeholder}
@@ -103,6 +105,7 @@ const directSubmission = (
 interface EditorProps extends ChatInputProps {
   // A host can replace an unreported local edit with the same seed the editor mounted with.
   replaceDraft?: boolean;
+  ariaDescription?: string;
 }
 
 export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
@@ -146,6 +149,7 @@ export const ChatInputEditor = (props: EditorProps) => {
     commands = [],
   } = props;
 
+  const references = useContext(ReferenceSearchContext);
   const request = useComposerRequest(questionPrompt, decision);
   const showDraftWithQuestion = request?.kind === "question" && keepDraftVisibleForQuestion;
   const occupied = Boolean(request) && !showDraftWithQuestion;
@@ -227,6 +231,7 @@ export const ChatInputEditor = (props: EditorProps) => {
     if (action === "submit") void submitMessage();
   };
   const submitDirectly = directSubmission(streaming, onSubmitNow, submitMessage);
+  const submitDraft = () => runAction(resolveChatInputKeyboardAction(actionState()));
 
   const attachmentEventHandlers = createAttachmentEventHandlers({
     onAttachFiles,
@@ -263,7 +268,7 @@ export const ChatInputEditor = (props: EditorProps) => {
         <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
           {attachmentList ? <Box mb="xs">{attachmentList}</Box> : null}
           <ScrollArea minW="0" maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
-            <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
+            <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center" isolation="isolate">
               <PromptEditor
                 key={editorKey}
                 ref={history.editorRef}
@@ -275,15 +280,19 @@ export const ChatInputEditor = (props: EditorProps) => {
                 isEditable={!editingDisabled}
                 focusRequested={focus.requested}
                 onFocusRequestComplete={focus.complete}
+                ariaDescription={props.ariaDescription}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
                   const serialized = JSON.stringify(state);
+                  // Only user edits drop picks. The pre-submit clear must retain their identities until send.
+                  references?.prune(nextText);
                   draft.change(nextText, serialized);
                   onEditorStateChange?.(nextText, serialized);
                   history.change(nextText);
                 }}
-                onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState()))}
-                onSubmitNow={submitDirectly}
+                onSubmit={submitDirectly ?? submitDraft}
+                // PromptEditor binds onSubmitNow to Command/Ctrl+Enter. In chat this always queues during a turn.
+                onSubmitNow={streaming ? submitDraft : undefined}
                 commands={commands}
               />
             </Flex>

@@ -95,7 +95,7 @@ const nativeStartupTimeoutMs = 60_000;
 const nativeFixture = (file: string, subjects: Record<string, string>) => {
   const startedAt = performance.now();
   const child = Bun.spawn(
-    [process.execPath, resolve(import.meta.dir, "../../../packages/pstdio-api/src/services/account", file)],
+    [process.execPath, resolve(import.meta.dir, "../../../packages/pst-api/src/services/account", file)],
     {
       env: {
         ...process.env,

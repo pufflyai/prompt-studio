@@ -3,30 +3,13 @@ import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions
 import {
   acknowledgeDraft,
   createLoader,
-  createReflectionSender,
+  createReplyLoader,
   createTaskSender,
   mergePage,
   readPages,
+  refreshRows,
   subscribeAgentData,
 } from "./model";
-
-test("rapid reflection clicks share one request and a retry reuses its key", async () => {
-  const first = Promise.withResolvers<void>();
-  const requests: { runId: string; key: string }[] = [];
-  const send = createReflectionSender(async (request) => {
-    requests.push(request);
-    if (requests.length === 1) await first.promise;
-  });
-  const pending = send("completed-task");
-  expect(send("completed-task")).toBe(pending);
-  await send("another-task");
-  expect(requests.map(({ runId }) => runId)).toEqual(["completed-task", "another-task"]);
-  first.reject(new Error("Lost reflection response"));
-  await expect(pending).rejects.toThrow("Lost reflection response");
-  await send("completed-task");
-  expect(requests[2]).toEqual(requests[0]!);
-  expect(requests).toHaveLength(3);
-});
 
 test("refresh rereads the loaded window and its cursor, including a changed routine on an exhausted second page", async () => {
   let enabled = true;
@@ -274,6 +257,290 @@ test("an unsuccessful refresh keeps the last visible data and exposes its error"
   await loader.refresh();
   fail = true;
   await loader.refresh();
-  expect(loader.get()).toMatchObject({ data: "saved", error: "Error: offline", loading: false });
+  expect(loader.get()).toMatchObject({ data: "saved", error: "offline", loading: false });
+  stop();
+});
+
+test("Activity ignores unrelated session and workspace updates across loaded pages", () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  let reads = 0;
+  const stop = subscribeAgentData(
+    {
+      subscribe(event, listener) {
+        handlers.set(event, listener);
+        return () => handlers.delete(event);
+      },
+    },
+    () => {
+      reads++;
+    },
+    true,
+    () => [
+      { id: "one", sessionId: "s1", workspaceId: "w1" },
+      { id: "two", sessionId: "s2", workspaceId: "w2" },
+    ],
+  );
+  for (const event of [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged]) {
+    handlers.get(event)?.({ type: "changed", id: event.id, resourceIds: ["other"] });
+  }
+  expect(reads).toBe(0);
+  handlers.get(viewDataEvents.sessionsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.sessionsChanged.id,
+    resourceIds: ["other", "s2"],
+  });
+  handlers.get(viewDataEvents.workspacesChanged)?.({
+    type: "changed",
+    id: viewDataEvents.workspacesChanged.id,
+    resourceIds: ["w1"],
+  });
+  expect(reads).toBe(2);
+  stop();
+});
+
+test("a session change refreshes only matching turns and retains the other loaded page", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const first = { id: "one", sessionId: "s1", status: "completed" };
+  const second = { id: "two", sessionId: "s2", status: "running" };
+  const full = { items: [first, second], nextCursor: "third" };
+  const reads: string[][] = [];
+  const gate = Promise.withResolvers<void>();
+  const loader = createLoader(
+    async () => full,
+    (refresh, current) => subscribeAgentData(events, refresh, true, () => current()?.items),
+    async (data, ids) =>
+      refreshRows(data, ids, async (selected) => {
+        reads.push(selected);
+        await gate.promise;
+        return [{ ...second, status: "completed" }];
+      }),
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  const changed = () =>
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: ["s2"],
+    });
+  changed();
+  changed();
+  expect(reads).toEqual([["two"]]);
+  gate.resolve();
+  await Bun.sleep(0);
+  expect(loader.get().data?.items[0]).toBe(first);
+  expect(loader.get().data?.items[1].status).toBe("completed");
+  expect(loader.get().data?.nextCursor).toBe("third");
+  stop();
+});
+
+test("accepted sends release the composer while the list is refreshing", async () => {
+  const refresh = Promise.withResolvers<void>();
+  let refreshing = false;
+  const send = createTaskSender(
+    async ({ prompt }) => ({ requestId: prompt }),
+    () => {
+      refreshing = true;
+      return refresh.promise;
+    },
+  );
+  expect(await send("first", true)).toEqual({ requestId: "first" });
+  expect(refreshing).toBe(true);
+  expect(await send("second", true)).toEqual({ requestId: "second" });
+  refresh.resolve();
+});
+
+test("scoped events during initial loading wait for visible rows", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const initial = Promise.withResolvers<{ id: string; sessionId: string }[]>();
+  let reads = 0;
+  const patches: string[][] = [];
+  const loader = createLoader(
+    () => {
+      reads++;
+      return initial.promise;
+    },
+    (refresh, current) => subscribeAgentData(events, refresh, true, current),
+    async (data, ids) => {
+      patches.push(ids);
+      return data;
+    },
+  );
+  const stop = loader.start();
+  for (const id of ["other", "another", "s1"]) {
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: [id],
+    });
+  }
+  expect(reads).toBe(1);
+  initial.resolve([{ id: "one", sessionId: "s1" }]);
+  await Bun.sleep(0);
+  expect(patches).toEqual([["one"]]);
+  stop();
+});
+
+test("pagination and row updates share pending replies for retained turns", async () => {
+  const requests: string[][] = [];
+  const gate = Promise.withResolvers<void>();
+  const load = createReplyLoader<{ id: string }, string>(async (ids) => {
+    requests.push(ids);
+    await gate.promise;
+    return ids.map((id) => ({ answer: id }));
+  });
+  const a = { id: "a" },
+    b = { id: "b" },
+    c = { id: "c" };
+  const first = load([a, b]);
+  const next = load([a, b, c]);
+  const patched = load([a, { id: "b" }, c]);
+  expect(requests).toEqual([["a", "b"], ["c"], ["b"]]);
+  gate.resolve();
+  expect(await Promise.all(first)).toEqual(["a", "b"]);
+  expect(await Promise.all(next)).toEqual(["a", "b", "c"]);
+  expect(await Promise.all(patched)).toEqual(["a", "b", "c"]);
+});
+
+test("Activity reconciles events with incoming refresh and pagination rows", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const rows = [{ id: "a", sessionId: "s1" }];
+  const patches: string[][] = [];
+  const gate = Promise.withResolvers<typeof rows>();
+  let reads = 0;
+  const loader = createLoader(
+    async () => (++reads === 1 ? rows : gate.promise),
+    (refresh, current) => subscribeAgentData(events, refresh, true, current),
+    async (data, ids) => {
+      patches.push(ids);
+      return data;
+    },
+  );
+  const stop = loader.start();
+  await Bun.sleep(0);
+  const change = (id: string) =>
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: [id],
+    });
+  const request = loader.refresh();
+  change("s2");
+  const refreshed = [...rows, { id: "b", sessionId: "s2" }];
+  gate.resolve(refreshed);
+  await request;
+  await Bun.sleep(0);
+  expect(patches).toEqual([["b"]]);
+  const finish = loader.beginPage();
+  change("s3");
+  loader.replaceData([...refreshed, { id: "c", sessionId: "s3" }]);
+  finish();
+  expect(patches).toEqual([["b"], ["c"]]);
+  stop();
+});
+
+test("intent and acceptance events plus the send acknowledgement schedule one trailing read", async () => {
+  let reads = 0;
+  const gate = Promise.withResolvers<number>();
+  let notify = () => {};
+  const loader = createLoader(
+    async () => (++reads === 2 ? gate.promise : reads),
+    (refresh) => {
+      notify = refresh;
+      return () => {};
+    },
+  );
+  const stop = loader.start();
+  await Bun.sleep(0);
+  const submit = createTaskSender(async () => {
+    notify();
+    notify();
+    return { requestId: "accepted" };
+  }, loader.invalidate);
+  await submit("prompt", true);
+  expect(reads).toBe(2);
+  gate.resolve(2);
+  await Bun.sleep(0);
+  expect(reads).toBe(3);
+  expect(loader.get().data).toBe(3);
+  stop();
+});
+
+test("linked Activity picks up an older session when a new message arrives and drops removed links", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  let selected: string[] | undefined;
+  const stop = subscribeAgentData(
+    {
+      subscribe(event, listener) {
+        handlers.set(event, listener);
+        return () => handlers.delete(event);
+      },
+    },
+    (ids) => {
+      selected = ids;
+    },
+    "sessions",
+    () => [{ id: "removed", sessionId: "removed" }],
+  );
+  handlers.get(viewDataEvents.sessionsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.sessionsChanged.id,
+    resourceIds: ["removed", "older", "unrelated"],
+  });
+  expect(selected).toEqual(["removed", "older", "unrelated"]);
+  const page = await refreshRows({ items: [{ id: "removed" }] }, selected!, async () => [{ id: "older" }], "sessions");
+  expect(page.items).toEqual([{ id: "older" }]);
+  handlers.get(viewDataEvents.resourceAnchorsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.resourceAnchorsChanged.id,
+  });
+  expect(selected).toBeUndefined();
+  stop();
+});
+
+test("failed Activity reads keep an error visible even without a message", async () => {
+  const loader = createLoader(
+    async () => {
+      throw Object.assign(new Error(), { name: "CommandOutcomeError" });
+    },
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  expect(loader.get().error).toBeTruthy();
+  expect(loader.get().error).not.toContain("CommandOutcomeError");
   stop();
 });

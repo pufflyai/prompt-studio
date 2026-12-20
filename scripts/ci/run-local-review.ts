@@ -1,10 +1,12 @@
-import { lstat, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { startLocalReviewBuildCache } from "./local-review-build-cache";
+import { reviewCapacity } from "./local-review-capacity";
 import { cleanupReviewCompose } from "./local-review-compose";
 import { localReviewEnvironment, readReviewSource } from "./local-review-source";
 import { runCiChecks } from "./run-ci-checks";
+import { writeCheckpoint } from "./write-checkpoint";
 
 const localReviewTargetMs = 15 * 60 * 1000;
 // Agents may remove their own run under /tmp; the per-user macOS temp folder is outside their reach.
@@ -37,7 +39,7 @@ export const runLocalReview = async (
   const directory = await mkdtemp(join(scratchRoot, "run-"));
   const checkout = join(directory, "source");
   const reportPath = join(root, "test-results", "local-review", `${basename(directory)}.json`);
-  await mkdir(resolve(reportPath, ".."), { recursive: true });
+  const reportDirectory = resolve(reportPath, "..");
   const controller = new AbortController();
   const interrupt = () => controller.abort("interrupted");
   process.on("SIGINT", interrupt);
@@ -47,6 +49,9 @@ export const runLocalReview = async (
     Math.max(0, localReviewTargetMs - (Date.now() - started)),
   );
   const phases: { id: string; elapsedMs: number; outcome: string; results: unknown; command: string[] }[] = [];
+  let capacityBlocker: string | undefined;
+  let capacityTimer: ReturnType<typeof setInterval> | undefined;
+  let fixtureParent: string | undefined;
   let error: string | undefined;
   let complete = false;
   let buildCache: ReturnType<typeof startLocalReviewBuildCache> | undefined;
@@ -57,63 +62,112 @@ export const runLocalReview = async (
     const result = await runCiChecks([{ id, command, cwd }], {
       priority: "P0",
       concurrency: 1,
-      env,
+      env: { ...env, PSTDIO_LOCAL_REVIEW_FIXTURES: fixtureParent },
       signal: controller.signal,
       cleanupOnExit: true,
       logDirectory: join(directory, "logs", id),
     });
+    if (result.results[0]?.storageError || (id === "validation" && result.results[0]?.exitCode === 73))
+      capacityBlocker ??= `${id} reported ENOSPC. Inspect the phase log, free space and resume unfinished work.`;
     phases.push({ id, command, elapsedMs: Date.now() - phaseStart, ...result });
-    await save();
+    save();
     if (result.outcome !== "success")
       throw new Error(`${id}: ${controller.signal.aborted ? controller.signal.reason : "failed"}`);
   };
   const outcome = () => {
+    if (capacityBlocker) return "insufficient_capacity";
     if (complete) return "local_passed";
     if (controller.signal.aborted) return "interrupted";
     if (error) return "failed";
     return "incomplete";
   };
-  const save = () =>
-    writeFile(
-      reportPath,
-      `${JSON.stringify(
-        {
-          head: source.head,
-          mergeBase: source.mergeBase,
-          startedAt: new Date(started).toISOString(),
-          elapsedMs: Date.now() - started,
-          targetMs: localReviewTargetMs,
-          exceededTarget: Date.now() - started > localReviewTargetMs,
-          outcome: outcome(),
-          reason: controller.signal.reason ?? error,
-          directory,
-          source: checkout,
-          plan: source.plan,
-          phases,
-          composeCleanup,
-          buildCache: buildCache && {
-            directory: buildCache.directory,
-            ...buildCache.statistics,
-            unavailable: buildCache.error,
-          },
-          requiredCi:
-            "Latest-head ci_passed and any explicitly required exceptional checks; deferred inventory does not request release-scale validation. Local results describe their actual host and do not certify Linux CI.",
-        },
-        null,
-        2,
-      )}\n`,
-    );
+  const report = () => ({
+    head: source.head,
+    mergeBase: source.mergeBase,
+    startedAt: new Date(started).toISOString(),
+    elapsedMs: Date.now() - started,
+    targetMs: localReviewTargetMs,
+    exceededTarget: Date.now() - started > localReviewTargetMs,
+    outcome: outcome(),
+    reason: capacityBlocker ?? controller.signal.reason ?? error,
+    error,
+    directory,
+    source: checkout,
+    fixtureParent,
+    plan: source.plan,
+    phases,
+    composeCleanup,
+    buildCache: buildCache && {
+      directory: buildCache.directory,
+      ...buildCache.statistics,
+      unavailable: buildCache.error,
+    },
+    requiredCi:
+      "Latest-head ci_passed and any explicitly required exceptional checks; deferred inventory does not request release-scale validation. Local results describe their actual host and do not certify Linux CI.",
+  });
+  const save = () => writeCheckpoint(reportPath, JSON.stringify(report(), null, 2));
+  const cleanupFixtures = async () => {
+    // The worker can be killed while still removing prepared dependencies.
+    try {
+      if (fixtureParent) await rm(fixtureParent, { recursive: true, force: true });
+    } catch (caught) {
+      complete = false;
+      error = [error, String(caught)].filter(Boolean).join(" / ");
+      console.error(error);
+    }
+  };
+  const saveFinal = () => {
+    try {
+      save();
+    } catch (caught) {
+      complete = false;
+      error = [error, String(caught)].filter(Boolean).join(" / ");
+      if ((caught as NodeJS.ErrnoException).code === "ENOSPC")
+        capacityBlocker ??= "Report volume full. Free space and resume unfinished work.";
+      const fallback = join(directory, "review.json");
+      console.error(`Could not save ${reportPath}: ${error}`);
+      try {
+        writeCheckpoint(fallback, JSON.stringify(report(), null, 2));
+        console.error(`Recovery report: ${fallback}`);
+      } catch (failure) {
+        const { plan: _plan, ...summary } = report();
+        console.error(`Recovery write failed: ${failure}. Use --list for the plan.\n${JSON.stringify(summary)}`);
+      }
+      return false;
+    }
+    return true;
+  };
   console.log(`Local review ${source.head}\nReport: ${reportPath}\nDisposable checkout: ${checkout}`);
   if (source.plan.desktopCiFiles.length)
     console.log(
       `GitHub CI evidence required for ${source.plan.desktopCiFiles.length} desktop test files listed in the plan.`,
     );
   try {
-    await save();
+    await mkdir(reportDirectory, { recursive: true });
+    const check = reviewCapacity(
+      directory,
+      reportDirectory,
+      source.plan.testPlan.setup.filter((step) => step.kind === "extension-fixtures").length,
+      Buffer.byteLength(JSON.stringify(report(), null, 2)),
+    );
+    capacityBlocker = check(true);
+    if (capacityBlocker) throw new Error(capacityBlocker);
+    save();
+    capacityTimer = setInterval(() => {
+      if (controller.signal.aborted) return;
+      try {
+        capacityBlocker = check(false);
+        if (capacityBlocker) controller.abort(capacityBlocker);
+      } catch (caught) {
+        controller.abort(String(caught));
+      }
+    }, 1000);
     // This scratch clone is not an implementation workspace and runs no workspace hooks.
     await run("snapshot", ["git", "clone", "--shared", "--no-checkout", "--quiet", root, checkout], root);
     await run("checkout", ["git", "checkout", "--detach", source.head], checkout);
     await run("install", ["bun", "install", "--frozen-lockfile", "--concurrent-scripts", "1"], checkout);
+    fixtureParent = await mkdtemp(join(tmpdir(), "pstdio-review-fixtures-"));
+    save();
     buildCache = startLocalReviewBuildCache(root);
     if (buildCache.error) console.warn(`Build cache unavailable; building normally: ${buildCache.error}`);
     await run(
@@ -135,8 +189,11 @@ export const runLocalReview = async (
     complete = !controller.signal.aborted;
   } catch (caught) {
     error = String(caught);
-    console.error(error);
+    if ((caught as NodeJS.ErrnoException).code === "ENOSPC")
+      capacityBlocker ??= "Disk full. Free space and resume unfinished work.";
+    console.error(capacityBlocker ?? error);
   } finally {
+    clearInterval(capacityTimer);
     await buildCache?.server?.stop(true);
     try {
       composeCleanup = await cleanupReviewCompose(directory);
@@ -149,11 +206,12 @@ export const runLocalReview = async (
       error = String(caught);
       console.error(error);
     }
+    await cleanupFixtures();
     clearTimeout(timer);
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
-    await save();
   }
+  if (!saveFinal()) return 1;
   console.log(`Local review ${complete ? "passed" : "unfinished"}: ${reportPath}`);
   // Keep the private checkout, logs and traces as evidence, including after interruption.
   // Cleanup only targets owned processes; no shared stack or cache is removed.
@@ -189,6 +247,8 @@ if (import.meta.main) {
   try {
     process.exitCode = await runLocalReview(resolve(import.meta.dir, "../.."), reviewOptions(process.argv.slice(2)));
   } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOSPC")
+      console.error("Insufficient disk space. Free space before restarting local review.");
     console.error(String(error));
     process.exitCode = 1;
   }

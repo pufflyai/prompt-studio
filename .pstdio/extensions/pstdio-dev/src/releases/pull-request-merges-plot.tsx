@@ -1,5 +1,6 @@
 import { Stack } from "@chakra-ui/react";
-import { AlertMessage, EmptyState, psTheme } from "@pstdio/ui";
+import { AlertMessage, EmptyState } from "@pstdio/ui";
+import { chartColor } from "@pstdio/ui/charts";
 import { barY, defineChart, dot, lineY, stack } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -14,9 +15,9 @@ import { PULL_REQUEST_TYPES, type PullRequestMergeBucket, type PullRequestType }
 
 const complexityFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const categories: Record<PullRequestType, { label: string; color: string }> = {
-  bug: { label: "Bug", color: "red.500" },
-  feature: { label: "Feature", color: "blue.500" },
-  chore: { label: "Chore", color: "gray.500" },
+  bug: { label: "Bug", color: "vis.alert.danger" },
+  feature: { label: "Feature", color: "vis.categorical.1" },
+  chore: { label: "Chore", color: "vis.text.secondary" },
 };
 const mergeLegend = PULL_REQUEST_TYPES.map((id) => ({ id, ...categories[id] }));
 export const mergeChartColors = (categorized: boolean) =>
@@ -29,8 +30,7 @@ interface MergeSegment {
   count: number;
 }
 
-const color = (type: MergeType) =>
-  psTheme.token.var(`colors.${type === "total" ? "fg.muted" : categories[type].color}`);
+const color = (type: MergeType) => chartColor(type === "total" ? "fg.muted" : categories[type].color);
 
 const mergeSegments = (bucket: PullRequestMergeBucket, selected?: PullRequestType) => {
   if (selected) {
@@ -144,9 +144,10 @@ export const PullRequestMergesPlot = ({ buckets, aggregation, error }: TimelineP
           x: "date",
           y: "count",
           z: "type",
+          radius: { end: 2, stack: "outer" },
           layout: stack({ order: [...PULL_REQUEST_TYPES, "total"] }),
           fill: ({ type }) => paint(type),
-          stroke: psTheme.token.var("colors.bg"),
+          stroke: chartColor("bg"),
           strokeWidth: 1,
           maxThickness: 64,
         },

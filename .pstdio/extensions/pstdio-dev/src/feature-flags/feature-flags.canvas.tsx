@@ -2,6 +2,7 @@ import { Box, Stack } from "@chakra-ui/react";
 import { Flag } from "lucide-react";
 import { useState } from "react";
 import { StatusWidget } from "../webview/status-widget";
+import { hasFeatureFlags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
 export default { title: "Extensions/Prompt Studio Dev/Feature flags", component: FeatureFlags };
@@ -14,6 +15,7 @@ export const Widget = () => {
   const control = (key: keyof typeof flags) => ({
     onChange: (checked: boolean) => setFlags((current) => ({ ...current, [key]: checked })),
   });
+  if (!hasFeatureFlags) return null;
   return (
     <Stack gap="xs" align="end">
       <Box w="performance-popover" bg="bg">

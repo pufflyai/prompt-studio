@@ -32,13 +32,13 @@ describe("workspaces delete", () => {
 
   test("throws when no project config is found", async () => {
     const handler = createHandler({ ...baseDeps, findProjectRoot: () => null });
-    await expect(handler({ id: "PS-1_A1", _: [], $0: "" } as never)).rejects.toThrow("Not inside a pstdio project.");
+    await expect(handler({ id: "PS-1_A1", _: [], $0: "" } as never)).rejects.toThrow("Not inside a pst project.");
   });
 
-  test("throws when not in pstdio project", async () => {
+  test("throws when not in pst project", async () => {
     const handler = createHandler({ ...baseDeps, readConfig: () => null });
     await expect(handler({ id: "PS-1_A1", _: [], $0: "" } as never)).rejects.toThrow(
-      "Not inside a pstdio project. Run 'pstdio projects create' first.",
+      "Not inside a pst project. Run 'pst projects create' first.",
     );
   });
 });

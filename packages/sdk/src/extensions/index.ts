@@ -4,8 +4,8 @@ export type {
   HistoryRecoveryInput,
   HistoryRecoveryResult,
   ToolResultSummary,
-} from "pstdio-api-contracts";
-export { chatRendererStreamFrames } from "pstdio-api-contracts";
+} from "pst-api-contracts";
+export { chatRendererStreamFrames } from "pst-api-contracts";
 export {
   createToolOutputBuffer,
   HistoryConflict,
@@ -22,8 +22,8 @@ export {
   TOOL_RESULT_LIMIT_BYTES,
   toolOutputFingerprint,
   toolResultBytes,
-} from "pstdio-api-contracts/collections";
-export type * from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/collections";
+export type * from "pst-api-contracts/extension-kernel";
 export type {
   CommitPayload,
   ConflictPayload,
@@ -33,7 +33,7 @@ export type {
   WorkspaceProvisionPayload,
   WorkspaceType,
   WorktreeRemovedPayload,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 export {
   accountEvents,
   applyEditingChanges,
@@ -68,6 +68,7 @@ export {
   sessionBrowserId,
   sessionEvents,
   sessionSlots,
+  sessionStatusPresentation,
   storageLimits,
   VIEW_FILTER_CONDITIONS,
   viewDataEvents,
@@ -84,8 +85,8 @@ export {
   workspaceEvents,
   workspaceSlots,
   worktreeEvents,
-} from "pstdio-api-contracts/extension-kernel";
-export { deriveMarkdownTitle, resolveSelectedValues } from "pstdio-sync-contracts";
+} from "pst-api-contracts/extension-kernel";
+export { deriveMarkdownTitle, resolveSelectedValues } from "pst-sync-contracts";
 export { SDK_VERSION } from "../version";
 export { collectionTableQuery, collectionViewQuery } from "./collection-view";
 export { CommandOutcomeError, type CommandResponse, getCommandValue, unwrapCommandOutcome } from "./command-outcome";
@@ -149,17 +150,18 @@ export {
 } from "./page-url";
 export { params } from "./params";
 export { type QualifiedRef, qualifyRef } from "./qualify-ref";
-export { artifactChanged, commandEvent, commandRef, eventRef } from "./refs";
+export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, eventRef } from "./refs";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export type { WebviewAccountClient } from "./webview-account-client";
-export { type ArtifactMountKey, artifactMountId, artifactsRead } from "./webview-capabilities";
+export { type ArtifactMountKey, artifactMountId, artifactsRead, commandsDiscover } from "./webview-capabilities";
 export {
   createWebviewClient,
   type WebviewArtifactsClient,
   type WebviewClient,
   type WebviewClientOptions,
   type WebviewCommandsClient,
+  type WebviewContractsClient,
   type WebviewSettingsClient,
 } from "./webview-client";
 export type {
@@ -176,8 +178,8 @@ export { registerWebviewResourceAction } from "./webview-resource-action";
 export { matchesResourceWhen } from "./when";
 export const projectPrefix = () => ({ $prefix: "project" as const });
 
-export type { EditorSelectionContext, StatusBarContext, WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
-export { homePages, workspaceCommands, workspacePages, workspaceViews } from "pstdio-api-contracts/extension-kernel";
+export type { EditorSelectionContext, StatusBarContext, WebviewHostProps } from "pst-api-contracts/extension-kernel";
+export { homePages, workspaceCommands, workspacePages, workspaceViews } from "pst-api-contracts/extension-kernel";
 export type {
   PerformanceCapture,
   PerformanceCaptureSample,
@@ -187,7 +189,7 @@ export type {
   PerformanceResponseSample,
   PerformanceRuntimeReading,
   PerformanceSnapshot,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 export {
   ALWAYS_AVAILABLE_WEBVIEW_CAPABILITIES,
   mergeOrderedHistory,

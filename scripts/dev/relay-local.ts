@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { readPackageManifestMetadata } from "pstdio-extensions";
+import { readPackageManifestMetadata } from "pst-extensions";
 import { resolveIsolatedHome } from "./dev-isolated";
 import { type LocalAccountFile, localLoginNeedsEnrollment, savedFixtureLogin } from "./relay-local-config";
 

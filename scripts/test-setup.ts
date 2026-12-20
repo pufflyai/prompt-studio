@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// 1. At preload, strip any ambient PSTDIO_* vars inherited from the parent
+// 1. At preload, strip any ambient PST_* and PSTDIO_* vars inherited from the parent
 //    shell (e.g. a worktree launched from an IDE that exports
 //    PSTDIO_SESSION_ID). This prevents tests that read process.env directly
 //    from accidentally observing developer-machine state.
 for (const key of Object.keys(process.env)) {
-  if (key.startsWith("PSTDIO_")) {
+  if (/^PST(?:DIO)?_/i.test(key)) {
     delete process.env[key];
   }
 }

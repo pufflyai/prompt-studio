@@ -6,11 +6,12 @@ import {
   recoverDelivery,
   type SlackStreamAction,
   type SlackTarget,
+  sendingInterrupted,
 } from "./delivery";
 import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
-import { planReplySegments } from "./reply-segments";
-import { type Connection, readDelivery, save, schemaValue } from "./store";
+import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
+import { type Connection, queueChanged, readDelivery, save, schemaValue } from "./store";
 
 export const maxSlackStreamLength = 12_000;
 type Operation = { schema: 1; digest: string; delivery: Delivery };
@@ -52,10 +53,13 @@ const stageStreamOperation = async (
     streamAction: action.kind,
     ...(action.kind === "start" ? {} : { expectedReceipt: action.messageId }),
   });
-  if (saved) return delivery;
+  if (!saved) return;
+  queueChanged();
+  return delivery;
 };
 
 type StepReceipt = Pick<Delivery, "status" | "receipt" | "retryAt">;
+const startAction = (recipientId: string, text: string): SlackStreamAction => ({ kind: "start", recipientId, text });
 const stepState = (result: StepReceipt | undefined): StreamOutcome => {
   if (result?.status === "sending" || result?.status === "uncertain") return "uncertain";
   if (result?.status === "abandoned") return "abandoned";
@@ -69,20 +73,39 @@ export const reconcileSlackStream = async ({
   recipientId,
   text,
   dispatch,
+  stagedDigest = async () => undefined,
 }: {
   conversationId: string;
   requestId: string;
   recipientId: string;
   text: string;
   dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
+  /** The digest staged for a step, if any. */
+  stagedDigest?: (id: string) => Promise<string | undefined>;
 }): Promise<StreamOutcome> => {
   if (!text.trim()) return "delivered";
-  const parts = planReplySegments(conversationId, requestId, text);
+  // Appended segments build one Slack message, so a code block they cut stays open between them.
+  // Keep the split and link spelling that produced the saved receipts. Two versions may
+  // share a start but differ at a later append, so compare every staged action.
+  let plans = [
+    planReplySegments(conversationId, requestId, text, { continuous: true }),
+    planReplySegments(conversationId, requestId, text, { continuous: true, previousLinks: true }),
+    planEarlierReplySegments(conversationId, requestId, text),
+  ];
   let streamId: string | null = null;
-  for (const part of parts) {
-    const action: SlackStreamAction = streamId
-      ? { kind: "append", messageId: streamId, text: part.text }
-      : { kind: "start", recipientId, text: part.text };
+  for (let index = 0; index < plans[0]!.length; index++) {
+    const actionFor = (value: string): SlackStreamAction =>
+      streamId ? { kind: "append", messageId: streamId, text: value } : startAction(recipientId, value);
+    const staged = await stagedDigest(plans[0]![index]!.id);
+    if (staged !== undefined) {
+      plans = plans.filter((parts) => {
+        const part = parts[index];
+        return part && staged === digestOf(JSON.stringify(actionFor(part.text)));
+      });
+      if (!plans.length) return "uncertain";
+    }
+    const part = plans[0]![index]!;
+    const action = actionFor(part.text);
     const result = await dispatch({ id: part.id, action });
     const status = stepState(result);
     if (status !== "delivered") return status;
@@ -137,17 +160,16 @@ export const streamSlackReply = async ({
     const delivery = await stageStreamOperation(ctx.storage, event, target, { id, action });
     if (!delivery) return;
     if (delivery === "uncertain") return { status: "uncertain" as const, receipt: null, retryAt: null };
-    const result =
-      delivery.status === "sending" && delivery.workerId !== running.runId
-        ? ((await recoverDelivery(journal, id, delivery)) ?? delivery)
-        : await dispatchDelivery({
-            id,
-            journal,
-            transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
-            loadText: async () => ("text" in action ? action.text : ""),
-            authorize,
-            workerId: running.runId ?? undefined,
-          });
+    const result = sendingInterrupted(delivery, running.runId ?? undefined)
+      ? ((await recoverDelivery(journal, id, delivery)) ?? delivery)
+      : await dispatchDelivery({
+          id,
+          journal,
+          transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
+          loadText: async () => ("text" in action ? action.text : ""),
+          authorize,
+          workerId: running.runId ?? undefined,
+        });
     if (result?.status === "uncertain" || result?.status === "sending") waitingForDeliveryId = id;
     return result;
   };
@@ -157,6 +179,12 @@ export const streamSlackReply = async ({
     recipientId: event.senderId,
     text,
     dispatch,
+    async stagedDigest(id) {
+      const { value } = await readDelivery(ctx.storage, id);
+      if (value) return value.payloadDigest;
+      return schemaValue<Operation>(await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${id}`)))
+        ?.digest;
+    },
   });
   return { status, waitingForDeliveryId };
 };

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect, type Locator } from "@playwright/test";
-import { noteCreationFixture, runScenario } from "pstdio-benchmarks/writer";
+import { noteCreationFixture, runScenario } from "pst-benchmarks/writer";
 import { folderProjectInput } from "../../helpers/folder-project";
 import { PROVISIONED_CHROMIUM } from "../../packaged/packaged-chromium";
 import { preparePackagedExtensionSource } from "../../packaged/packaged-extension-source";

@@ -43,7 +43,7 @@ export const isEnumOptionsSource = (options: EnumOptions): options is EnumOption
 export type AttributeKind = AttributeType["kind"];
 
 // Keep the display and badge contracts below aligned with
-// pstdio-api-contracts/src/extension-kernel/types/kanban-renderer.ts. This published
+// pst-api-contracts/src/extension-kernel/types/kanban-renderer.ts. This published
 // package cannot import the private contracts package, so it owns a structural copy.
 export type AttributeDisplayDescriptor = { kind: "badge-list"; itemsAttributeId: string };
 
@@ -60,6 +60,9 @@ interface CollectionBadgeJsonObject {
 }
 
 export interface CollectionBadgeResource {
+  icon?: string;
+  iconColor?: string;
+  iconLabel?: string;
   type: string;
   id: string;
   projectId?: string;
@@ -126,6 +129,8 @@ export interface KanbanRendererSettings {
   viewMode: ViewMode;
   columnGrouping: string | typeof NO_GROUPING;
   rowGrouping: string | typeof NO_GROUPING;
+  /** Omitted or null disables lanes. The extension lane requires explicit selection. */
+  swimlanes?: { field: string; values?: string[] } | "extension" | null;
   /** Resource lists only: further grouping levels below `columnGrouping`, outermost first. */
   subGroupings?: string[];
   displayProperties: string[];

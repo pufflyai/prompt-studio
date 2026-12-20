@@ -2,22 +2,31 @@ import { chatMessageRowLayoutCss } from "./chat-message-row-layout";
 import { themeGeometryGlobalCss } from "./geometry";
 
 export const globalCss = {
-  "::highlight(markdown-find)": { backgroundColor: "bg.warning", color: "fg" },
-  "::highlight(markdown-annotation)": {
+  // Only Markdown editors paint these ranges. Universal highlights tax every workbench style change.
+  "[data-markdown-editor] ::highlight(markdown-find)": { backgroundColor: "bg.warning", color: "fg" },
+  "[data-markdown-editor] ::highlight(markdown-annotation)": {
     backgroundColor: "bg.accent-primary.medium",
     color: "text.selectable.primary",
   },
-  "::highlight(markdown-find-active)": { backgroundColor: "bg.accent-primary.default", color: "blacks.800" },
+  "[data-markdown-editor] ::highlight(markdown-find-active)": {
+    backgroundColor: "bg.accent-primary.default",
+    color: "blacks.800",
+  },
   ...chatMessageRowLayoutCss,
   ...themeGeometryGlobalCss,
   "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },
   "@keyframes text-chunk": { from: { opacity: 0 }, to: { opacity: 1 } },
   "@keyframes panel-drop-preview": { from: { flexBasis: "0px", opacity: 0 } },
-  "*::selection": {
-    bg: {
-      base: "bg.accent-secondary.blue-medium",
-      _dark: "bg.accent-secondary.blue-medium",
-    },
+  // Sidenav levels: a deeper level arrives from the end edge, the outer one returns from the start edge.
+  "@keyframes sidenav-level-enter": {
+    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * {spacing.xl}))" },
+  },
+  "@keyframes sidenav-level-leave": {
+    from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * -1 * {spacing.xl}))" },
+  },
+  // Selection colors inherit through the highlight tree. Restate them at nested theme boundaries.
+  ":root::selection, [data-theme]::selection, .light::selection, .dark::selection": {
+    bg: "bg.accent-secondary.blue-medium",
     color: "text.selection",
   },
 

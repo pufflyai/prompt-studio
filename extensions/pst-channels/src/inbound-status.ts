@@ -6,7 +6,12 @@ import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles }
 import { channelsChanged, deliveryJournal } from "./store";
 
 export type InboundContext = CommandContext & {
-  addReaction?: (event: Inbound) => void;
+  workingIds?: Pick<ReadonlySet<string>, "has">;
+  startWorking?: (event: Inbound) => void;
+  restoreOwner?: (event: Inbound) => void;
+  stopWorking?: (event: Inbound, posted?: boolean) => void;
+  restoring?: () => boolean;
+  statusReady?: () => void;
   clearReaction?: (event: Inbound) => void;
 };
 
@@ -30,6 +35,7 @@ export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJourn
   return {
     read: journal.read,
     save(previous, next) {
+      if (next.status === "delivered" || next.status === "uncertain") ctx.stopWorking?.(event, true);
       if (
         next.status === "delivered" ||
         next.status === "uncertain" ||
@@ -62,9 +68,10 @@ export const setInboundStatus = async (
   const { attachments, fileRetry, customReplyDigest } = current.value;
   const retain = status === "replying" && customReplyDigest;
   // Keep showing files that were left out alongside any later request problem.
-  const problem = [diagnostic, hasSkippedFiles(current.value) ? "files_unavailable" : undefined]
-    .filter(Boolean)
-    .join(" ");
+  const fileProblem = attachments?.some((file) => file.skipped === "missing_scope")
+    ? "files_scope"
+    : "files_unavailable";
+  const problem = [diagnostic, hasSkippedFiles(current.value) ? fileProblem : undefined].filter(Boolean).join(" ");
   const next: Inbound = {
     ...request,
     ...(retain ? { customReplyDigest } : {}),
@@ -86,7 +93,10 @@ export const setInboundStatus = async (
     !!customReplyDigest && !retain,
     removals,
   );
-  if (saved && (ended || status === "completed" || status === "uncertain")) ctx.clearReaction?.(event);
+  if (saved && (ended || status === "completed" || status === "uncertain")) {
+    ctx.stopWorking?.(event);
+    ctx.clearReaction?.(event);
+  }
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;

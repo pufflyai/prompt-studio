@@ -1,4 +1,4 @@
-import { identitySchema } from "pstdio-sync-contracts";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { microsoftIssuerSchema } from "./microsoft-provider";
 import { googleIssuer } from "./provider-identity";

@@ -4,7 +4,7 @@ import {
   createStorageMigration,
   createStoragePositions,
   resolveCollectionIndexes,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type {
   ExtensionBlobRef,
   ExtensionBlobsApi,
@@ -13,8 +13,8 @@ import type {
   JsonObject,
   StorageLogDefinition,
   StorageScope,
-} from "pstdio-api-contracts/extension-kernel";
-import { moveCollection } from "pstdio-sync/records";
+} from "pst-api-contracts/extension-kernel";
+import { moveCollection } from "pst-sync/records";
 import { createMemoryAssets } from "./memory-assets";
 import { createMemoryLogs } from "./memory-logs";
 import { createMemoryRecordOwner, type MemoryStorageSeed } from "./memory-record-owner";

@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { blobReferenceFanout, syncIdSchema } from "pstdio-sync-contracts";
+import { blobReferenceFanout, syncIdSchema } from "pst-sync-contracts";
 import { rejection, SyncRejection } from "./accounts";
 import type { BlobAddress } from "./blobs";
 import type { RelayTransaction } from "./database";

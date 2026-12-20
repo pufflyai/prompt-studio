@@ -3,7 +3,7 @@ import type {
   WebviewCommandQueryEvent,
   WebviewServiceQueryDefinition,
   WebviewServiceQueryRequest,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { runQueryCleanup } from "./query-cleanup";
 import type { WebviewCommandQuery } from "./webview-command-query";
@@ -48,20 +48,16 @@ const createRoot = (host: GuestHost, service: "account" | "performance" | "prefe
     if (service === "account")
       return host.call("account.read", {
         op: "query",
-        query: query as WebviewServiceQueryRequest<import("pstdio-api-contracts/extension-kernel").WebviewAccountQuery>,
+        query: query as WebviewServiceQueryRequest<import("pst-api-contracts/extension-kernel").WebviewAccountQuery>,
       });
     if (service === "preferences")
       return host.call("preferences.get", {
         op: "query",
-        query: query as WebviewServiceQueryRequest<
-          import("pstdio-api-contracts/extension-kernel").WebviewPreferenceQuery
-        >,
+        query: query as WebviewServiceQueryRequest<import("pst-api-contracts/extension-kernel").WebviewPreferenceQuery>,
       });
     return host.call("performance.read", {
       operation: "query",
-      query: query as WebviewServiceQueryRequest<
-        import("pstdio-api-contracts/extension-kernel").WebviewPerformanceQuery
-      >,
+      query: query as WebviewServiceQueryRequest<import("pst-api-contracts/extension-kernel").WebviewPerformanceQuery>,
     });
   };
 

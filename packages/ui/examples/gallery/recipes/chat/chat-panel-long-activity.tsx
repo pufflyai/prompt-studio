@@ -85,4 +85,44 @@ export const RepeatedMessageHistory = () => (
   </Box>
 );
 
-export const ChatPanelLongActivityExamples = createExamples(meta, { LongActivity, RepeatedMessageHistory });
+const narrowConversation: SessionMessage[] = [
+  {
+    id: "review",
+    role: "assistant",
+    parts: [
+      {
+        type: "reasoning",
+        text: Array.from({ length: 40 }, (_, i) => `Checking module ${i + 1}. Reviewing the latest changes.`).join(
+          "\n\n",
+        ),
+      },
+      {
+        type: "text",
+        text: [
+          "| Project | Branch | Owner | Platform | Checks | Issues | Reviewer | Decision |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| Dashboard | main | Alex | Linux | 40 | 0 | Morgan | Approved |",
+        ].join("\n"),
+      },
+    ],
+  },
+];
+
+const NarrowConversation = () => (
+  <Box display="flex" w="360px" maxW="full" h="480px">
+    <ChatPanel
+      conversationKey="narrow"
+      messages={narrowConversation}
+      hideComposer
+      emptyStateTitle="No messages"
+      emptyStateDescription="Send a message."
+      chatInputPlaceholder="Reply..."
+    />
+  </Box>
+);
+
+export const ChatPanelLongActivityExamples = createExamples(meta, {
+  LongActivity,
+  RepeatedMessageHistory,
+  NarrowConversation,
+});

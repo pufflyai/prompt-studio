@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { packageCatalogMetadata, type RegistryRelease } from "pstdio-extensions/distribution";
+import { packageCatalogMetadata, type RegistryRelease } from "pst-extensions/distribution";
 import { extensionStatus } from "./extension-status";
 
 const manifest = {

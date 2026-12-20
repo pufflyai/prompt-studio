@@ -4,6 +4,8 @@ export interface ChatLinkCandidate {
 }
 
 export interface ChatLinkHandler {
+  /** Leave ordinary Markdown links and prose to the document renderer. */
+  resourceLinksOnly?: boolean;
   resolveHref(candidate: ChatLinkCandidate): string | null;
   // Paths guessed from prose or inline code become links only when this confirms a target.
   // Omit `label` to keep the message text.
@@ -123,7 +125,7 @@ export const parseChatLink = (candidate: ChatLinkCandidate, dashboardOrigin?: st
   if (/^(mailto:|sms:|tel:)/i.test(source)) return { kind: "external", href: source };
   if (/^\/projects\//.test(source)) return { kind: "page", href: source };
   if (/^(~\/|\\\\|\/\/)/.test(source)) return invalid("This path has no supported workspace root.");
-  if (/^pst:\/\/extension-resource\//i.test(source)) return { kind: "resource", uri: source };
+  if (/^pst(?:dio)?:\/\/extension-resource\//i.test(source)) return { kind: "resource", uri: source };
   if (/^(javascript|data|vscode|pst|pstdio):/i.test(source)) return invalid("This link scheme is unsupported.");
   const local = localSource(source);
   if (typeof local !== "string") return local;

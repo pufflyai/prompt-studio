@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeNativeTerminalExtension } from "../helpers/native-terminal-extension";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";

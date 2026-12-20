@@ -215,8 +215,9 @@ A value saved in a project Settings credential field takes precedence over the l
 environment. The host stores it in the operating system credential manager, scoped to this
 project and extension. Verified updates from the same registry in the same folder keep saved
 values when the requested names are unchanged. If that entry is missing or locked, the child cannot start. Unlock the
-credential manager or enter the value again in Settings. Revoking environment access in
-Extensions removes the saved entry.
+credential manager or enter the value again in Settings. To forget the value, choose **Remove** next to the credential in the
+extension’s settings and click **Save**. The host also revokes the name, so the child cannot
+fall back to the launch environment.
 
 Processes the host starts for a harness or a workspace provider in a project, such as an
 availability check or a model list, get the names the user allowed for that extension and source in
@@ -311,6 +312,20 @@ a Git worktree. The command receives `{ providerId, params }` and passes it to `
 `providers` to offer every workspace type. On the CLI, pass the value as JSON:
 `--workspace '{"providerId":"pstdio.worktree","params":{"base":"main"}}'`. `harness` and `resource` params also accept
 JSON on the CLI.
+
+### Discover commands
+
+Call `const entries = await ctx.commands.discover(search)` in a command, hook or
+other extension context with command helpers. Results include your own matching
+commands and are sorted by extension ID and local command ID. Each entry has
+`extensionId`, `extensionName`, `title`, optional `description` and a qualified
+`command`. Use `await ctx.commands.execute(entry.command, { params })` for normal
+validation, middleware and a typed outcome. An empty list means no provider matches.
+
+API clients can filter the project command list with
+`client.extensions.listCommands(projectId, { implements: contractRefId(search) })`.
+The HTTP query parameter is `implements`. It matches a full contract ID such as
+`example.dashboard.contract.data-source.query`.
 
 ## CLI contributions
 
@@ -569,7 +584,7 @@ Warnings are actionable even when the extension still loads. For example, `exten
 
 Command context resolves the selected project/workspace and exposes typed services. `ctx.projectFiles` addresses the project's default folder; `ctx.workspaceFiles` addresses the invocation workspace. Use `ctx.workspaces.getDefault()` when the operation explicitly needs the default workspace. Remote file access must follow the provider's declared capabilities instead of assuming a local path.
 
-The [context types](../../../packages/pstdio-api-contracts/src/extension-kernel/types/context.ts) define the complete project, workspace, session, file, command, event, notification, activity, storage, automation, connection, and process APIs. The [SDK package guide](../../../packages/sdk/README.md) shows file scopes and authoring boundaries.
+The [context types](../../../packages/pst-api-contracts/src/extension-kernel/types/context.ts) define the complete project, workspace, session, file, command, event, notification, activity, storage, automation, connection, and process APIs. The [SDK package guide](../../../packages/sdk/README.md) shows file scopes and authoring boundaries.
 
 ### File access
 
@@ -1057,6 +1072,10 @@ const recovered = await ctx.sessions.submissions.get({ key: request.key });
 ```
 
 For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun? }`. The optional guard contains `status`, `startedAt` and `endedAt` from the observed session. A first submission checks the guard atomically with queue admission; an identical retry recovers the admitted request without reapplying a stale guard. An existing target executes on this host. Remote forwarding and exclusive session reservations are outside this capability.
+
+Set `steer: true` on an existing target to send the prompt into the session's running request instead of queueing a new turn, for example when a person replies in a thread while the agent works. It applies when the harness accepts live input, the run uses the session's current model and settings, and no question or approval is open. The submission then joins that request: its receipt has the same `requestId`, status and assistant messages, so a caller posting one reply per request posts one reply for the run. `submit` returns once the delivery is reserved; the agent takes the input at its next step, which can follow a long tool call. If the run cannot take live input, the prompt is queued as usual with its own request. If the agent refuses it after reservation, it becomes an ordinary queued follow-up and the receipt changes to that request. `steer` requires extension API **0.6.7** and is ignored together with `expectedRun`.
+
+With extension API **0.6.8**, set `steerIfRequestId` to a previous receipt’s `requestId` to join only that request. The host checks the ID when it reserves live input. If another request is active, the prompt queues separately. The ID constraint also applies when `steer` is true. Setting `expectedRun` disables live input. Older hosts reject the field.
 
 For admission that depends on extension storage, pass `precondition: { recordId, revision }` or `preconditions: [{ recordId, revision }, ...]` (1–32 entries). When both are present every guard applies. Guards only address records owned by the invoking extension and project. The host checks all revisions under the storage owner lock inside the queue-admission transaction; a missing, deleted or changed record refuses new work. Guards are excluded from the request fingerprint, so an accepted receipt remains recoverable after those records change.
 

@@ -63,7 +63,7 @@ const runGroup = async (name: string) => {
     plan.packageChecks = [];
     plan.setup = testPlanSetup(".", runs, readWorkspacePackages(root));
     const build = plan.setup.find((step) => step.id === "build-test-dependencies");
-    if (runs.some((run) => run.smoke)) build?.command.push("--scope", "pstdio-dashboard");
+    if (runs.some((run) => run.smoke)) build?.command.push("--scope", "pst-dashboard");
   }
   process.env.PSTDIO_LOCAL_REVIEW_COMPOSE_MANIFEST = join(root, directory, "compose-projects.jsonl");
   let status: number;

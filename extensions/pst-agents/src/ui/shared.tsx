@@ -10,14 +10,19 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { createLoader, mergePage, readPages, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, errorMessage, readPages, refreshRows, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
 export interface ScreenProps {
   client: Client;
   agentId: string;
+  readProjectHarness?: () => Promise<
+    { harnessId: string; model?: string; params?: Record<string, string | boolean> } | undefined
+  >;
   section?: string;
+  /** Page parameters such as the Activity thread and message to restore. */
+  pageParams?: Record<string, unknown>;
   locale?: string;
   t: Translate;
 }
@@ -29,7 +34,17 @@ export function LoadingIndicator({ t }: { t: Translate }) {
   );
 }
 
-export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: () => void; t?: Translate }) {
+export function ErrorMessage({
+  error,
+  onRetry,
+  t,
+  persistent,
+}: {
+  persistent?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  t?: Translate;
+}) {
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     if (!error) setDismissed(false);
@@ -37,7 +52,7 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
   if (!error || dismissed) return null;
   return (
     <HStack minH="8" role="alert">
-      <Text color="fg.error" flex="1" lineClamp={1} title={error}>
+      <Text color="fg.error" flex="1" lineClamp={persistent ? undefined : 1} title={error}>
         {error}
       </Text>
       {onRetry && (
@@ -45,27 +60,51 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
           {t?.("agents.retry", "Retry") ?? "Retry"}
         </Button>
       )}
-      <CloseButton
-        size="2xs"
-        aria-label={t?.("agents.dismissError", "Dismiss error") ?? "Dismiss error"}
-        onClick={() => setDismissed(true)}
-      />
+      {!persistent && (
+        <CloseButton
+          size="2xs"
+          aria-label={t?.("agents.dismissError", "Dismiss error") ?? "Dismiss error"}
+          onClick={() => setDismissed(true)}
+        />
+      )}
     </HStack>
   );
 }
-export function useRead<T>(client: Client, read: () => Promise<T>, activity = false) {
+export function useRead<T>(
+  client: Client,
+  read: () => Promise<T>,
+  activity: boolean | "sessions" | ((data: T) => ActivityScope[]) = false,
+  patch?: (data: T, ids: string[]) => Promise<T>,
+) {
+  const latestPatch = useRef(patch);
+  latestPatch.current = patch;
   const current = useRef(read);
   current.current = read;
   const [loader] = useState(() =>
     createLoader(
       () => current.current(),
-      (refresh) => subscribeAgentData(client.events, refresh, activity),
+      (refresh, current) =>
+        subscribeAgentData(
+          client.events,
+          refresh,
+          activity === "sessions" ? activity : !!activity,
+          typeof activity === "boolean"
+            ? undefined
+            : () => {
+                const data = current();
+                if (!data) return;
+                return activity === "sessions" ? [] : activity(data);
+              },
+        ),
+      (data, ids) => latestPatch.current?.(data, ids) ?? current.current(),
     ),
   );
   useEffect(() => loader.start(), [loader]);
   return {
     ...useSyncExternalStore(loader.subscribe, loader.get, loader.get),
     refresh: loader.refresh,
+    invalidate: loader.invalidate,
+    beginPage: loader.beginPage,
     snapshot: loader.get,
     replaceData: loader.replaceData,
   };
@@ -86,13 +125,24 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 }
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
-  read: (cursor?: string) => Promise<T>,
-  activity = false,
+  read: (cursor?: string, ids?: string[]) => Promise<T>,
+  activity: boolean | "sessions" | ((data: T) => ActivityScope[]) = false,
   scope?: string,
 ) {
   const currentScope = useRef(scope);
   const pages = useRef(1);
-  const query = useRead(client, () => readPages(read, pages.current), activity);
+  const query = useRead(
+    client,
+    () => readPages(read, pages.current),
+    activity,
+    (data, ids) =>
+      refreshRows(
+        data,
+        ids,
+        async (selected) => (await read(undefined, selected)).items,
+        activity === "sessions" ? activity : undefined,
+      ),
+  );
   useEffect(() => {
     if (currentScope.current === scope) return;
     currentScope.current = scope;
@@ -100,28 +150,28 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     void query.refresh();
   }, [scope, query.refresh]);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<{ cursor: string; message: string }>();
+  const error = failure?.cursor === query.data?.nextCursor ? failure?.message : undefined;
   const inFlight = useRef(false);
   const load = async () => {
     const before = query.snapshot();
     if (before.loading) return;
-    const nextCursor = before.data?.nextCursor;
-    if (inFlight.current || !nextCursor) return;
+    const cursor = before.data?.nextCursor;
+    if (inFlight.current || !cursor) return;
     inFlight.current = true;
+    setFailure(undefined);
+    const finish = query.beginPage();
     setLoadingMore(true);
     try {
-      const next = await read(nextCursor);
-      if (query.snapshot() === before && before.data) {
+      const next = await readPages(read, pages.current + 1, error ? undefined : before.data);
+      if (query.snapshot() === before) {
         pages.current++;
-        query.replaceData({
-          ...before.data,
-          items: mergePage(before.data.items, next.items),
-          nextCursor: next.nextCursor,
-        });
+        query.replaceData(next);
       }
     } catch (cause) {
-      if (query.snapshot() === before) setError(String(cause));
+      if (query.snapshot() === before) setFailure({ cursor, message: errorMessage(cause) });
     } finally {
+      finish();
       inFlight.current = false;
       setLoadingMore(false);
     }
@@ -129,13 +179,12 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   return {
     ...query,
     items: (query.data?.items ?? []) as T["items"],
-    retry: error
-      ? () => {
-          setError(undefined);
-          void load();
-        }
-      : query.refresh,
+    retry: error ? load : query.refresh,
     error: error ?? query.error,
+    hasMore: !!query.data?.nextCursor,
+    loadMore: () => {
+      void load();
+    },
     end: (
       <EndOfList
         active={!!query.data?.nextCursor && !query.loading && !loadingMore && !error}
@@ -163,6 +212,14 @@ export function entry(Screen: ComponentType<ScreenProps>) {
   function Root({ context }: { context: ExtensionViewRenderContext<WebviewHostProps> }) {
     const props = useSyncExternalStore(context.propsStore.subscribe, context.propsStore.get, context.propsStore.get);
     const [client] = useState(() => createWebviewClient<typeof uiCommandMap>(context.host));
+    const [readProjectHarness] = useState(() => async () => {
+      const result = await context.host.call("harnesses.read", { harnessId: undefined, preferProjectDefault: true });
+      if (!("usedProjectDefaults" in result) || !result.usedProjectDefaults)
+        throw new Error(context.t("agents.updateHost", "Update Prompt Studio to use project defaults, then retry."));
+      const selected = result.harnesses.find((h) => h.id === result.selection?.harnessId);
+      if (!result.selection || !selected || selected.availability?.type === "NOT_FOUND") return;
+      return { ...result.selection, params: result.defaults };
+    });
     const agentId = String(props.pageParams["context-agent"] ?? props.resource?.id ?? props.pageParams.agentId ?? "");
     const scope = JSON.stringify([props.projectId, props.queryScope, agentId]);
     return (
@@ -170,8 +227,10 @@ export function entry(Screen: ComponentType<ScreenProps>) {
         <Screen
           key={scope}
           client={client}
+          readProjectHarness={readProjectHarness}
           agentId={agentId}
           section={typeof props.pageParams["settings-tab"] === "string" ? props.pageParams["settings-tab"] : undefined}
+          pageParams={props.pageParams}
           locale={props.locale}
           t={context.t}
         />

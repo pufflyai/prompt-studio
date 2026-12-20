@@ -3,6 +3,11 @@ import { sessionBrowser } from "../refs";
 import { sessionResource, upgradeReviewAnchor } from "./resource";
 import { selectedHarness, selectedWorkspace } from "./selection";
 
+// Keep the full resource URL in the prompt, but use the visible label in the session list.
+export const sessionPromptTitle = (text: string) =>
+  text.replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst(?:dio)?:\/\/extension-resource\/[^)\s]+\)/gu, "$1").slice(0, 100) ||
+  "Session";
+
 export const submitMessage = async (
   ctx: ExtensionContextBase,
   id: string | undefined,
@@ -24,7 +29,7 @@ export const submitMessage = async (
     return;
   }
   const created = await ctx.sessions.create({
-    title: action.text.slice(0, 100) || "Session",
+    title: sessionPromptTitle(action.text),
     prompt: action.text,
     harness,
     workspaceId: selectedWorkspace(action.values),

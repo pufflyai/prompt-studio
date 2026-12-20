@@ -8,14 +8,16 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { reconcileBindingRetirements } from "./binding-approval";
-import { runGateway } from "./gateway-process";
+import { reconcileBindingRetirements } from "./binding-retirement";
 import { slackTeamId } from "./gateway-protocol";
+import { runProvider } from "./provider-worker";
 import { status } from "./setup-status";
 import {
   type Connection,
   channelsChanged,
   connectionDeliveryGeneration,
+  connectionKey,
+  connections,
   type Health,
   readConnection,
   reconcileInterruptedDeliveries,
@@ -25,18 +27,24 @@ import {
 const supervisorCommandId = "pstdio.channels.command.supervise";
 const connectionChanged = (ctx: ExtensionContextBase) => ctx.events.emit(channelsChanged, { section: "connections" });
 
-const localWorkspace = async (ctx: ExtensionContextBase) => {
-  const workspace = (await ctx.workspaces.list()).find((item) => item.isDefault || item.is_default);
-  if (!workspace?.rootPath || (workspace.executionKind ?? workspace.execution_kind) !== "local") return;
+const localWorkspace = async (ctx: ExtensionContextBase, deviceId: string) => {
+  // Listing every workspace also reads account-backed history during startup.
+  const workspace = await ctx.workspaces.getDefault();
+  if (
+    !workspace?.rootPath ||
+    (workspace.device && workspace.device.id !== deviceId) ||
+    workspace.initializing ||
+    workspace.setupError ||
+    (workspace.executionKind ?? workspace.execution_kind) !== "local"
+  )
+    return;
   return { workspaceId: workspace.id, rootPath: workspace.rootPath };
 };
 
 const executor = async (ctx: ExtensionContextBase) => {
-  const sync = await ctx.account.projectSyncStatus();
-  if (sync.state !== "local") throw new Error("Slack connections require a local project on this device.");
-  const workspace = await localWorkspace(ctx);
-  if (!workspace) throw new Error("Slack connections require a local project folder.");
   const { deviceId } = await ctx.workspaces.getDevice();
+  const workspace = await localWorkspace(ctx, deviceId);
+  if (!workspace) throw new Error("Open the project folder on the device running Slack.");
   return { deviceId, ...workspace };
 };
 
@@ -49,26 +57,31 @@ export const onAssignedDevice = async (ctx: ExtensionContextBase, connection: Co
 };
 
 const assignedRoot = async (ctx: ExtensionContextBase, connection: Connection) => {
-  if ((await ctx.account.projectSyncStatus()).state !== "local") return;
-  const workspace = await localWorkspace(ctx);
+  const workspace = await localWorkspace(ctx, connection.deviceId);
   if (workspace?.workspaceId === connection.workspaceId) return workspace.rootPath;
 };
 
-const needConnection = async (ctx: ExtensionContextBase) => {
-  const observed = await readConnection(ctx.storage);
+const needConnection = async (ctx: ExtensionContextBase, scope = "") => {
+  const observed = await readConnection(ctx.storage, scope);
   if (!observed.value) throw new Error("Add a Slack connection first.");
   return { record: observed.record, value: observed.value };
 };
 
-// Merge independent supervisor updates only while the same generation still owns the connection.
+// Two devices can independently choose the same generation before their first sync.
+const sameGeneration = (current: Connection, expected: Connection) =>
+  current.generation === expected.generation &&
+  current.deviceId === expected.deviceId &&
+  current.workspaceId === expected.workspaceId &&
+  current.teamId === expected.teamId;
+
 const changeGeneration = async (
   ctx: ExtensionContextBase,
-  generation: number,
+  expected: Connection,
   patch: (current: Connection) => Partial<Connection> | undefined,
 ) => {
   for (let attempt = 0; attempt < 4; attempt++) {
-    const { record, value } = await readConnection(ctx.storage);
-    if (!value || value.generation !== generation) return;
+    const { record, value } = await readConnection(ctx.storage, expected.teamId);
+    if (!value || !sameGeneration(value, expected) || value.runId !== expected.runId) return;
     const change = patch(value);
     if (!change) return;
     const next = { ...value, ...change };
@@ -83,35 +96,43 @@ const changeGeneration = async (
 const queue = async (ctx: ExtensionContextBase, connection: Connection) => {
   const run = await ctx.automation.enqueue({
     command: supervisorCommandId,
-    input: { params: { generation: connection.generation }, workspaceId: connection.workspaceId },
-    key: `slack:${connection.generation}`,
+    input: {
+      params: {
+        generation: connection.generation,
+        ...(connection.teamId.startsWith("@") ? { scope: connection.teamId } : {}),
+      },
+      workspaceId: connection.workspaceId,
+    },
+    key: `${connection.teamId.startsWith("@") ? connection.teamId : "slack"}:${connection.generation}`,
   });
-  const current = await changeGeneration(ctx, connection.generation, (value) =>
+  const current = await changeGeneration(ctx, connection, (value) =>
     value.desired && value.runId === null ? { runId: run.id } : undefined,
   );
-  return current ?? (await readConnection(ctx.storage)).value;
+  return current ?? (await readConnection(ctx.storage, connection.teamId)).value;
 };
 
-export const startConnection = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
-  const { record, value } = await needConnection(ctx);
+export const startConnection = async (ctx: ExtensionContextBase, expectedRevision?: string, scope = "") => {
+  const { record, value } = await needConnection(ctx, scope);
   await onAssignedDevice(ctx, value);
   if (expectedRevision && expectedRevision !== record.revision) {
     throw new Error("The connection changed. Reload it before starting.");
   }
-  if (value.desired && !value.runId) return queue(ctx, value);
+  if (value.desired && !value.runId && value.health === "queued") return queue(ctx, value);
   const run = value.runId ? await ctx.automation.get(value.runId) : undefined;
   if (run?.status === "queued" || run?.status === "running") {
     if (value.desired) return value;
     throw new Error("Wait for the previous connection process to finish stopping.");
   }
   const generation = value.generation + 1;
+  const { editing: _editing, ...saved } = value;
   const next: Connection = {
-    ...value,
+    ...saved,
     desired: true,
     health: "queued",
     generation,
     // Crash recovery starts a new worker for the same authorized connection.
-    deliveryGeneration: value.desired ? connectionDeliveryGeneration(value) : generation,
+    deliveryGeneration:
+      value.desired && value.health !== "provider_unavailable" ? connectionDeliveryGeneration(value) : generation,
     runId: null,
   };
   if (!(await writeConnection(ctx.storage, record, next))) {
@@ -121,16 +142,20 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
   return queue(ctx, next);
 };
 
-export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
-  const { record, value } = await needConnection(ctx);
-  // A stopped connection can be cleaned up on its original device even if project sync was enabled.
+export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string, scope = "", reason?: "edit") => {
+  const { record, value } = await needConnection(ctx, scope);
   if ((await ctx.workspaces.getDevice()).deviceId !== value.deviceId) {
     throw new Error("Open this connection on its assigned project device.");
   }
   if (expectedRevision && expectedRevision !== record.revision) {
     throw new Error("The connection changed. Reload it before stopping.");
   }
-  const stopping = { ...value, desired: false };
+  const stopping = {
+    ...value,
+    desired: false,
+    ...(value.installation ? { legacyRevoked: true } : {}),
+    ...(reason === "edit" ? { editing: true as const } : {}),
+  };
   if (!(await writeConnection(ctx.storage, record, stopping))) {
     throw new Error("The connection changed. Reload it before stopping.");
   }
@@ -140,32 +165,46 @@ export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string)
     if (active?.status === "queued" || active?.status === "running") await ctx.automation.cancel(active.id);
   }
   return (
-    (await changeGeneration(ctx, value.generation, (current) =>
+    (await changeGeneration(ctx, value, (current) =>
       current.desired ? undefined : { health: "stopped", runId: null },
-    )) ?? (await readConnection(ctx.storage)).value
+    )) ?? (await readConnection(ctx.storage, scope)).value
   );
 };
 
-const supervisor = async (ctx: CommandContext, generation: number) => {
-  const existing = (await readConnection(ctx.storage)).value;
+const supervisor = async (ctx: CommandContext, generation: number, scope = "") => {
+  const existing = (await readConnection(ctx.storage, scope)).value;
   if (ctx.source !== "automation" || !existing?.desired || existing.generation !== generation) return;
   if ((await ctx.workspaces.getDevice()).deviceId !== existing.deviceId) return;
   // The worker can beat enqueue's caller. Persist the run handle before starting any child.
   const current = existing.runId ? existing : await queue(ctx, existing);
-  if (!current?.desired || current.generation !== generation || !current.runId) return;
-  const running = await changeGeneration(ctx, generation, (value) =>
-    value.desired && value.health === "queued" && value.runId === current.runId ? { health: "starting" } : undefined,
+  if (!current?.desired || !sameGeneration(current, existing) || !current.runId) return;
+  const subject = ctx.invocation.authority?.subject;
+  if (subject?.kind === "automation" && subject.runId !== current.runId) return;
+  const running = await changeGeneration(ctx, current, (value) =>
+    value.desired && value.health === "queued" ? { health: "starting" } : undefined,
   );
   if (!running) return;
-  const report = (health: Health) =>
-    changeGeneration(ctx, generation, (value) => (value.desired ? { health } : undefined));
+  const report = (health: Health, providerWorker?: string, installation?: string) =>
+    changeGeneration(ctx, running, (value) =>
+      value.desired
+        ? {
+            health,
+            ...(providerWorker ? { providerWorker } : {}),
+            ...(installation ? { installation } : {}),
+            ...(installation && value.installation && value.installation !== installation
+              ? { legacyRevoked: true, deliveryGeneration: value.generation }
+              : {}),
+            ...(health === "provider_unavailable" ? { legacyRevoked: true } : {}),
+          }
+        : undefined,
+    );
   const rootPath = await assignedRoot(ctx, running);
   ctx.signal.throwIfAborted();
   if (!rootPath) {
     await report("workspace_unavailable");
     return { health: "workspace_unavailable" };
   }
-  return runGateway(ctx, running, rootPath, report);
+  return runProvider(ctx, running, report);
 };
 
 export const connectionCreateParams = {
@@ -173,7 +212,7 @@ export const connectionCreateParams = {
     label: l10n("connections.team", "Slack workspace ID"),
     description: l10n(
       "connections.teamHelp",
-      "Use the workspace ID beginning with T. Check your Slack credentials in Settings → Channels or the extension’s environment access.",
+      "Use the workspace ID beginning with T. Check your tokens in Settings → Channels → Slack.",
     ),
     required: true,
   }),
@@ -267,49 +306,43 @@ const supervise = defineCommand({
   id: "supervise",
   title: l10n("connections.supervise", "Supervise the Slack gateway"),
   automation: true,
-  params: { generation: params.number({ required: true }) },
-  run: (ctx, { generation }) => supervisor(ctx, generation),
+  params: { generation: params.number({ required: true }), scope: params.text() },
+  run: (ctx, { generation, scope }) => supervisor(ctx, generation, scope),
 });
 
-const reconcileConnection = async (ctx: ExtensionContextBase) => {
-  const { record, value } = await readConnection(ctx.storage);
+const reconcileOne = async (ctx: ExtensionContextBase, scope = "") => {
+  const { record, value } = await readConnection(ctx.storage, scope);
   if (!value || (await ctx.workspaces.getDevice()).deviceId !== value.deviceId) return;
-  const local = (await ctx.account.projectSyncStatus()).state === "local";
-  if (local) await reconcileBindingRetirements(ctx, record.revision);
+  await reconcileBindingRetirements(ctx);
   const workerIsActive = async (id: string) => {
     const run = await ctx.automation.get(id);
     return run?.status === "queued" || run?.status === "running";
   };
-  if (local && (await reconcileInterruptedDeliveries(ctx.storage, workerIsActive))) {
+  if (await reconcileInterruptedDeliveries(ctx.storage, workerIsActive)) {
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
   }
-  if (!value.desired || !local) {
-    if (value.desired || value.runId || value.health !== "stopped") await stop(ctx, record.revision);
+  // Only an explicit disconnect clears the owner's intent. Account sync does not own this worker.
+  if (!value.desired) {
+    if (value.runId || value.health !== "stopped") await stop(ctx, record.revision, scope);
     return;
   }
-  if (
-    value.health === "credential_unavailable" ||
-    value.health === "wrong_workspace" ||
-    value.health === "workspace_unavailable"
-  )
-    return;
-
+  if (value.health === "credential_unavailable" || value.health === "wrong_workspace") return;
   const run = value.runId ? await ctx.automation.get(value.runId) : undefined;
   if (run?.status === "queued" || run?.status === "running") return;
-  // A backend crash can settle the host run without letting its handler replace
-  // a persisted starting/verified value. The host owns cleanup of that invocation.
-  if (!run || run.status === "cancelled" || run.status === "failed" || value.health === "offline") {
-    const workspace = await localWorkspace(ctx);
-    if (workspace?.workspaceId !== value.workspaceId) {
-      await changeGeneration(ctx, value.generation, (current) =>
-        current.desired ? { health: "workspace_unavailable" } : undefined,
-      );
-      return;
-    }
-    await startConnection(ctx, record.revision);
+  const workspace = await localWorkspace(ctx, value.deviceId);
+  if (workspace?.workspaceId !== value.workspaceId) {
+    await changeGeneration(ctx, value, (current) =>
+      current.desired && current.health !== "workspace_unavailable" ? { health: "workspace_unavailable" } : undefined,
+    );
+    return;
   }
+  await startConnection(ctx, record.revision, scope);
 };
 
+const reconcileConnection = async (ctx: ExtensionContextBase) => {
+  for (const scope of await connections(ctx))
+    await reconcileOne(ctx, scope).catch((error) => ctx.logger.warn("Channel reconciliation failed.", { err: error }));
+};
 const reconcile = defineCommand({
   id: "reconcile",
   title: l10n("connections.reconcile", "Reconcile the Slack gateway"),
@@ -329,6 +362,7 @@ export const connectionCommands = {
 export const connectionSchedule = defineSchedule({
   id: "reconcile",
   title: l10n("connections.reconcile", "Reconcile the Slack gateway"),
+  deviceRecordKey: connectionKey,
   schedule: "* * * * *",
   command: reconcile.ref,
 });

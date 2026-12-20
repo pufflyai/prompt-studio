@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "pstdio-api/runtime";
-import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
-import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "pst-api/runtime";
+import { createLogger, resolveDefaultLogPath } from "pst-logging";
+import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { runApi as defaultRunApi, shouldAutoStartApi } from "@/adapters/cli/dashboard/api";
 import {
   isHealthy as defaultIsHealthy,
@@ -16,7 +16,7 @@ import {
 } from "./runtime/runtime-descriptor";
 
 /**
- * Ensures the pstdio API server is running before CLI commands that need it.
+ * Ensures the pst API server is running before CLI commands that need it.
  *
  * Checks the /healthz endpoint first — if the API is already up, returns immediately.
  * Otherwise spawns a detached API process in the background and waits until it becomes
@@ -94,7 +94,7 @@ const formatStartupDiagnostics = (diagnostics: string) =>
   diagnostics ? `\nAPI startup diagnostics:\n${diagnostics}${checkpointRecoveryHint(diagnostics)}` : "";
 
 const apiStartupError = (detail: string, data: Record<string, unknown> = {}) => {
-  const error = new Error(`Could not start the pstdio API. ${detail} Logs: ${resolveDefaultLogPath()}`);
+  const error = new Error(`Could not start the pst API. ${detail} Logs: ${resolveDefaultLogPath()}`);
   startupLogger().error({ ...data, event: "api.autostart.failed", message: error.message }, "API auto-start failed");
   return error;
 };
@@ -113,7 +113,7 @@ const matchesConfiguredRuntime = (apiUrl: string, runtimeOrigin: string) => {
 };
 
 const publishConfiguredRuntimeToken = async (apiUrl: string, deps: EnsureApiDeps) => {
-  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstdioRuntimeDescriptorPath)();
+  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstRuntimeDescriptorPath)();
   const discovery = await (deps.discoverRuntime ?? defaultDiscoverRuntime)(descriptorPath);
   if (discovery.state !== "healthy" || !matchesConfiguredRuntime(apiUrl, discovery.descriptor.origin)) return;
   process.env.PSTDIO_API_TOKEN = discovery.descriptor.token;
@@ -135,7 +135,7 @@ export const ensureApi = async (apiUrl?: string, deps: EnsureApiDeps = defaultDe
   }
 
   if (!shouldAutoStartApi(process.env)) {
-    throw apiStartupError("API auto-start is disabled (PSTDIO_DISABLE_API_AUTO_START=1); run `pstdio serve`.");
+    throw apiStartupError("API auto-start is disabled (PSTDIO_DISABLE_API_AUTO_START=1); run `pst serve`.");
   }
 
   const autostartId = randomUUID();
@@ -149,11 +149,11 @@ export const ensureApi = async (apiUrl?: string, deps: EnsureApiDeps = defaultDe
       env: { ...process.env, PSTDIO_AUTOSTART_ID: autostartId },
     });
   } catch (error) {
-    throw apiStartupError(`API process failed to spawn: ${errorMessage(error)}. Run \`pstdio serve\`.`);
+    throw apiStartupError(`API process failed to spawn: ${errorMessage(error)}. Run \`pst serve\`.`);
   }
 
   if (!result) {
-    throw apiStartupError("API process could not be launched; run `pstdio serve`.");
+    throw apiStartupError("API process could not be launched; run `pst serve`.");
   }
 
   const controller = new AbortController();
@@ -193,7 +193,7 @@ const unsafeRuntimeError = (reason: Extract<RuntimeDiscovery, { state: "unsafe" 
 };
 
 const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
-  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstdioRuntimeDescriptorPath)();
+  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstRuntimeDescriptorPath)();
   const discover = deps.discoverRuntime ?? defaultDiscoverRuntime;
   const sleep = deps.sleep ?? Bun.sleep;
   const initial = await discover(descriptorPath);
@@ -201,7 +201,7 @@ const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
   if (initial.state === "unsafe") throw unsafeRuntimeError(initial.reason);
 
   if (!shouldAutoStartApi(process.env)) {
-    throw apiStartupError("API auto-start is disabled (PSTDIO_DISABLE_API_AUTO_START=1); run `pstdio serve`.");
+    throw apiStartupError("API auto-start is disabled (PSTDIO_DISABLE_API_AUTO_START=1); run `pst serve`.");
   }
 
   const autostartId = randomUUID();
@@ -213,9 +213,9 @@ const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
       env: { ...process.env, PSTDIO_AUTOSTART_ID: autostartId },
     });
   } catch (error) {
-    throw apiStartupError(`Runtime process failed to spawn: ${errorMessage(error)}. Run \`pstdio serve\`.`);
+    throw apiStartupError(`Runtime process failed to spawn: ${errorMessage(error)}. Run \`pst serve\`.`);
   }
-  if (!result) throw apiStartupError("Runtime process could not be launched; run `pstdio serve`.");
+  if (!result) throw apiStartupError("Runtime process could not be launched; run `pst serve`.");
 
   const deadline = Date.now() + API_HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline) {

@@ -15,7 +15,7 @@ import {
   S3ServiceException,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import { checkedBytes, type PartInput } from "./streams";
 
 export interface ObjectConfig {

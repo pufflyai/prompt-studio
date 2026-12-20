@@ -1,19 +1,15 @@
 {
   "name": "channels",
-  "version": "0.3.0",
+  "version": "0.6.1",
   "displayName": "Channels",
-  "description": "Set up trusted Slack destinations and inspect delivery status.",
+  "description": "Route saved messaging sources to sessions and inspect delivery status.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.7 || ^0.7.0"
+    "pstdio": "^0.6.8 || ^0.7.0"
   },
   "pstdio": {
-    "scope": "repo",
-    "processEnvironment": [
-      "CHANNELS_SLACK_BOT_TOKEN",
-      "CHANNELS_SLACK_APP_TOKEN"
-    ]
+    "scope": "repo"
   },
   "private": true,
   "type": "module",
@@ -23,15 +19,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@chat-adapter/slack": "4.47.0",
-    "@pstdio/sdk": "0.52.1-preview.sha-607cc293f8ac223fc18a95f75de32832e789b588",
-    "@slack/socket-mode": "2.0.7",
-    "@slack/web-api": "7.18.0",
-    "chat": "4.47.0"
+    "@pstdio/sdk": "0.54.0-nightly.20261219191144"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "chat": "4.47.0"
   },
   "icon": "MessageSquare"
 }

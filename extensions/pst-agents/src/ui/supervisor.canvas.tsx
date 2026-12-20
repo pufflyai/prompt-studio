@@ -1,10 +1,14 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { accountEvents } from "@pstdio/sdk/extensions";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { agentsChanged } from "../events";
 import { supervisorInstructions } from "../supervisor-defaults";
 import { type ActivityTurn, ActivityView } from "./activity-view";
 import { PreviewHeader } from "./instructions-preview";
+import { RoutineSettings } from "./routine-settings";
 import { SettingsView } from "./settings-view";
+import type { Client } from "./shared";
 import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
 export default { title: "Extensions/Supervisor", fullscreen: true };
@@ -22,6 +26,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
   const [sentId, setSentId] = useState<string>();
   const [enabled, setEnabled] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [thread, setThread] = useState<string>();
   const [session, setSession] = useState<string>();
   const routines = usePreviewRoutines(t, enabled);
   const [items, setItems] = useState<ActivityTurn[]>(() => [
@@ -40,7 +45,6 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       status: "completed" as const,
       startsSession: !index,
       canReply: true,
-      canReflect: false,
       canOpen: true,
       needsResolution: false,
     })),
@@ -65,7 +69,6 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       status: "completed",
       startsSession: true,
       canReply: true,
-      canReflect: false,
       canOpen: true,
       needsResolution: false,
     },
@@ -84,41 +87,27 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       status: "completed",
       startsSession: false,
       canReply: true,
-      canReflect: false,
       canOpen: true,
       needsResolution: false,
     },
   ]);
 
   const visible = loading ? [] : items;
-  return (
+  const feed = (
     <ActivityView
       t={t}
       loading={loading}
       busy={loading}
       enabled={enabled}
       name="Supervisor"
-      queryThread={session}
-      end={
-        session && (
-          <Text mb="sm" textStyle="label/S/medium" color="fg.muted">
-            Session preview
-          </Text>
-        )
-      }
+      queryThread={thread}
       drafts={drafts}
       sentId={sentId}
       files={files}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       upcoming={loading ? [] : routines.actions}
       onCancelUpcoming={(action) => routines.cancel(action.id)}
-      items={
-        session
-          ? visible
-              .filter((item) => item.threadId === session)
-              .map((item) => ({ ...item, startsSession: false, canOpen: false }))
-          : visible
-      }
+      items={thread ? visible.filter((item) => item.threadId === thread) : visible}
       onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
       onSubmit={(prompt, threadId) => {
         if (!enabled) return;
@@ -141,7 +130,6 @@ function ActivityPreview({ loading }: { loading: boolean }) {
             startsSession: !threadId,
             canOpen: true,
             canReply: true,
-            canReflect: false,
             needsResolution: false,
           },
         ]);
@@ -149,9 +137,34 @@ function ActivityPreview({ loading }: { loading: boolean }) {
         setDrafts((current) => ({ ...current, [threadId ?? ""]: "" }));
       }}
       onToggle={setEnabled}
-      onThread={setSession}
+      onThread={setThread}
       onAction={(_, id) => setSession(items.find((item) => item.id === id)?.threadId)}
     />
+  );
+  return (
+    <Stack direction="row" gap="0" h="100dvh">
+      <Box flex="1" minW="0">
+        {feed}
+      </Box>
+      {session && (
+        <Stack as="aside" w="40%" borderLeftWidth="1px" p="md" overflowY="auto">
+          <Stack direction="row" align="center" justify="space-between">
+            <Text textStyle="label/S/medium">Session preview</Text>
+            <Button size="xs" variant="ghost" onClick={() => setSession(undefined)}>
+              Close
+            </Button>
+          </Stack>
+          {items
+            .filter((item) => item.threadId === session)
+            .map((item) => (
+              <Stack key={item.id}>
+                {item.markdown && <Text>{item.markdown}</Text>}
+                {item.answer && <Text color="fg.muted">{item.answer.text}</Text>}
+              </Stack>
+            ))}
+        </Stack>
+      )}
+    </Stack>
   );
 }
 
@@ -195,4 +208,104 @@ export function Memories() {
 export function Routines() {
   const routines = usePreviewRoutines(t, true);
   return <SettingsView t={t} section="routines" routines={routines.panel} />;
+}
+
+// Simulate a connection loss after the first batch of a long deletion.
+export function DeletionRecovery() {
+  const [preview] = useState(() => {
+    let canDelete = true;
+    let reordered = false;
+    const listeners = new Set<() => void>();
+    const changes = new Set<() => void>();
+    let items = ["Daily report", "Running check"].map((name, index) => ({
+      id: name,
+      name,
+      revision: String(index),
+      enabled: true,
+      active: index === 1,
+      time: "09:00",
+      timezone: "UTC",
+      promptPreview: name,
+      deleting: false,
+    }));
+    const client = {
+      events: {
+        subscribe: (event: { id: string }, listener: () => void) => {
+          if (event.id === agentsChanged.id) changes.add(listener);
+          if (event.id === accountEvents.projectSyncChanged.id) listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+            changes.delete(listener);
+          };
+        },
+      },
+      commands: {
+        "routines.show": async ({ routineId }: { routineId: string }) => {
+          const item = items.find((row) => row.id === routineId);
+          if (!item) return { deleted: true };
+          if (item.deleting) return { deleted: true, deleting: true };
+          return { ...item, prompt: item.promptPreview };
+        },
+        "ui.routines.list": async ({ cursor }: { cursor?: string }) => ({
+          items: items.filter((item) => !reordered || item.active === !cursor).map((item) => ({ ...item, canDelete })),
+          nextCursor: reordered && !cursor ? "later" : null,
+        }),
+        "routines.delete": async ({ routineId, expectedRevision }: { routineId: string; expectedRevision: string }) => {
+          const item = items.find((row) => row.id === routineId && row.revision === expectedRevision);
+          if (!item || item.active) throw new Error("Routine unavailable");
+          if (!item.deleting) {
+            items = items.map((row) => (row === item ? { ...row, enabled: false, deleting: true } : row));
+            throw new Error("Connection interrupted");
+          }
+          items = items.filter((row) => row !== item);
+        },
+      },
+    } as unknown as Client;
+    return {
+      client,
+      reorder() {
+        if (reordered) return;
+        reordered = true;
+        const running = items.find((item) => item.active)!;
+        for (let i = 1; i < 20; i++) items.push({ ...running, id: String(i), name: `Check ${i}` });
+        for (const listener of changes) listener();
+      },
+      revise() {
+        items = items.map((item) => (item.active || item.deleting ? item : { ...item, revision: `${item.revision}1` }));
+        for (const listener of changes) listener();
+      },
+      interrupt() {
+        if (!canDelete) return;
+        items = items.map((item) => (item.active ? item : { ...item, enabled: false, deleting: true }));
+        for (const listener of changes) listener();
+      },
+      deleteElsewhere() {
+        if (!canDelete) return;
+        items = items.filter((item) => item.active);
+        for (const listener of changes) listener();
+      },
+      recover() {
+        if (!canDelete) return;
+        items = items.filter((item) => !item.deleting);
+        for (const listener of changes) listener();
+      },
+      changeSync(enabled: boolean) {
+        canDelete = !enabled;
+        for (const listener of listeners) listener();
+      },
+    };
+  });
+  return (
+    <Stack>
+      <label>
+        <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
+      </label>
+      <Button onClick={preview.reorder}>Move to later page</Button>
+      <Button onClick={preview.revise}>Update elsewhere</Button>
+      <Button onClick={preview.interrupt}>Start cleanup elsewhere</Button>
+      <Button onClick={preview.deleteElsewhere}>Delete on another client</Button>
+      <Button onClick={preview.recover}>Run scheduler</Button>
+      <RoutineSettings client={preview.client} agentId="preview" t={t} enabled={false} />
+    </Stack>
+  );
 }

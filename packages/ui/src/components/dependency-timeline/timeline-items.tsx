@@ -1,11 +1,13 @@
-import { DropIndicator } from "../primitives/drop-indicator";
+import { Box } from "@chakra-ui/react";
 import type { DependencyTimelineProps, TimelineItem } from "./dependency-timeline.types";
 import type { geometry } from "./timeline-geometry";
 import { TimelineItemBox } from "./timeline-parts";
 
-interface ItemsProps extends Pick<DependencyTimelineProps, "sections" | "dropTarget" | "onDropTarget" | "onDrop"> {
+interface ItemsProps
+  extends Pick<DependencyTimelineProps, "sections" | "draggedId" | "dropTarget" | "onDropTarget" | "onDrop"> {
   items: TimelineItem[];
   box: ReturnType<typeof geometry>;
+  projected: ReturnType<typeof geometry>;
 }
 
 export const TimelineItems = (props: ItemsProps) => {
@@ -15,6 +17,8 @@ export const TimelineItems = (props: ItemsProps) => {
       {items.map((item) => {
         const position = box.positions.get(item.id);
         if (!position) return null;
+        const next = props.projected.positions.get(item.id) ?? position;
+        const moved = next.x !== position.x || next.y !== position.y;
         const section = sections.find(({ items }) => items.some(({ id }) => id === item.id))!;
         return (
           <TimelineItemBox
@@ -37,10 +41,13 @@ export const TimelineItems = (props: ItemsProps) => {
               onDrop();
             }}
           >
-            {dropTarget?.beforeId === item.id && dropTarget.sectionId === section.id ? (
-              <DropIndicator top="-sm" />
-            ) : null}
-            {item.content}
+            <Box
+              transform={moved ? `translate(${next.x - position.x}px, ${next.y - position.y}px)` : undefined}
+              pointerEvents={props.draggedId && dropTarget ? "none" : undefined}
+              opacity={dropTarget && props.draggedId === item.id ? 0 : undefined}
+            >
+              {item.content}
+            </Box>
           </TimelineItemBox>
         );
       })}

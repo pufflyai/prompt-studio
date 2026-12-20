@@ -1,5 +1,5 @@
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, starterExtensionIds, type EmbeddedRegistrySeed } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createRegistryClient, starterExtensionIds, type EmbeddedRegistrySeed } from "pst-extensions/distribution";
 
 
 /** Record the exact identities installed by this host's starter selection. */

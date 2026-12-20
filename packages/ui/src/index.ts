@@ -140,6 +140,13 @@ export {
   useThemePreference,
 } from "@/utils/theme-preference";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
+export { markdownLiteralRanges } from "./components/rich-text/shared/markdown-ast";
+export {
+  type ReferencePick,
+  type ReferenceSearch,
+  ReferenceSearchContext,
+  type ReferenceSuggestion,
+} from "./components/rich-text/shared/reference-context";
 export {
   type SettingsControlProps,
   SettingsField,
@@ -161,4 +168,5 @@ export {
 } from "./components/settings/settings-page";
 export { HostStorageScope } from "./utils/host-storage";
 export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
+export { TooltipPanel } from "./utils/scoped-tooltip";
 export { Portal, UiScopeActivity, UiScopeProvider, UiScopeRoot, useUiScope } from "./utils/ui-scope";

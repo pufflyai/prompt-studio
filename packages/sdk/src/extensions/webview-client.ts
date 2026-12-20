@@ -1,14 +1,18 @@
 import type {
   CommandDefinition,
   CommandNotice,
+  CommandRef,
+  ContractRef,
   JsonObject,
   NavigationTarget,
   ParamObjectSchema,
   ParamsOf,
   WebviewArtifactFile,
+  WebviewCommandImplementation,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
+import { contractRefId } from "pst-api-contracts/extension-kernel";
 import { getCommandValue } from "./command-outcome";
 import type { SettingsMap } from "./define-extension";
 import type { GuestHost } from "./define-extension-view";
@@ -73,6 +77,15 @@ export type WebviewArtifactsClient = {
   imageUrl: (mount: ArtifactMountKey, path: string) => Promise<string>;
 };
 
+// Kept apart from `commands`, whose keys are the extension's own command names.
+type WebviewProvider<P extends object, R> = WebviewCommandImplementation & { command: CommandRef<P, R> };
+export type WebviewContractsClient = {
+  /** Commands that implement the contract. Needs `commandsDiscover(contract)`. Titles are already translated. */
+  discover: <P extends object, R>(contract: ContractRef<P, R>) => Promise<WebviewProvider<P, R>[]>;
+  /** Runs a discovered command. Needs `commands.execute`. Failures throw. */
+  execute: <P extends object, R>(implementation: WebviewProvider<P, R>, params: NoInfer<P>) => Promise<R>;
+};
+
 export type WebviewClient<TCommands, TSettings = undefined> = {
   editing: WebviewEditingClient;
   files: WebviewFilesClient;
@@ -85,7 +98,7 @@ export type WebviewClient<TCommands, TSettings = undefined> = {
       name: string,
       scope?: WebviewPreferencesGetParams["scope"],
     ): import("./webview-service-query").WebviewServiceQuery<
-      import("pstdio-api-contracts/extension-kernel").WebviewPreferenceQueryValue
+      import("pst-api-contracts/extension-kernel").WebviewPreferenceQueryValue
     >;
     get(
       name: string,
@@ -99,6 +112,7 @@ export type WebviewClient<TCommands, TSettings = undefined> = {
   };
   artifacts: WebviewArtifactsClient;
   commands: WebviewCommandsClient<TCommands>;
+  contracts: WebviewContractsClient;
   streams: WebviewStreamsClient<TCommands>;
   events: WebviewEventsClient;
   queries: ReturnType<typeof createWebviewQueryClient>;
@@ -139,9 +153,9 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     throw new Error("The host bridge did not provide an extension id. Pass { extensionId } to createWebviewClient.");
   }
 
-  const runCommand = async (commandKey: string, params?: JsonObject) => {
+  const runCommand = async (commandId: string, params?: JsonObject) => {
     const response = await host.call("commands.execute", {
-      commandId: `${extensionId}.command.${commandKey}`,
+      commandId,
       params,
       ...(options?.workspaceId ? { workspaceId: options.workspaceId } : {}),
     });
@@ -154,7 +168,7 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     {
       get: (_target, commandKey) => {
         if (typeof commandKey !== "string") return undefined;
-        return Object.assign((params?: JsonObject) => runCommand(commandKey, params), {
+        return Object.assign((params?: JsonObject) => runCommand(`${extensionId}.command.${commandKey}`, params), {
           query: (params?: JsonObject, queryOptions?: WebviewCommandQueryOptions) =>
             createWebviewQueryClient(host, extensionId).command(
               { extensionId, kind: "command", id: commandKey },
@@ -203,6 +217,12 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     imageUrl: (mount, path) => host.call("artifacts.read", { op: "imageUrl", mount: artifactMountId(mount), path }),
   };
 
+  const contracts: WebviewContractsClient = {
+    discover: (contract) => host.call("commands.discover", { contractId: contractRefId(contract) }),
+    execute: <P extends object, R>(implementation: WebviewProvider<P, R>, params: P) =>
+      runCommand(implementation.commandId, params as JsonObject) as Promise<R>,
+  };
+
   const events = createWebviewEventsClient(host, extensionId);
   const editing: WebviewEditingClient = createWebviewEditingClient(host);
   const hostClient: Pick<WebviewClient<TCommands, TSettings>, "navigation" | "placement" | "notify" | "preferences"> = {
@@ -230,6 +250,7 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     page: createWebviewPageClient(host),
     artifacts,
     commands,
+    contracts,
     streams,
     events,
     settings,

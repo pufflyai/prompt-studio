@@ -31,6 +31,7 @@ const UNORDERED_SETTINGS = new Set(["displayProperties", "hiddenColumns"]);
 
 const comparableSettings = (settings: unknown) =>
   Object.entries(settings as Record<string, unknown>)
+    .filter(([key, value]) => key !== "swimlanes" || value != null)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) => [key, UNORDERED_SETTINGS.has(key) && Array.isArray(value) ? [...value].sort() : value]);
 

@@ -17,10 +17,16 @@ export type Delivery = {
   target: SlackTarget;
   grantId: string;
   grantRevision?: string;
+  sourceRevision?: string;
+  /** Independent destinations can keep sending after their inbound source changes. */
+  replySourceRevision?: string;
+  alertSource?: string;
   grantSubject?: GrantSubject;
   workerId?: string;
   streamAction?: SlackStreamAction["kind"];
   expectedReceipt?: string;
+  /** The stored text already has its Prompt Studio links rewritten, as a segment of a longer reply. */
+  linksRewritten?: true;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
@@ -52,15 +58,18 @@ export const maxSlackFileBytes = 25 * 1024 * 1024;
 /** Metadata comes from Slack's files.info. `data` is present only after a requested download. */
 export type SlackFileResult =
   | { kind: "file"; name: string; mimeType: string | null; size: number; data?: Uint8Array }
-  | { kind: "unavailable" }
+  | { kind: "unavailable"; reason?: "missing_scope" }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    deliveryId?: string;
+    sourceRevision?: string;
     target: SlackTarget;
     text: string;
+    independent?: boolean;
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
   stream?(input: {
@@ -69,10 +78,18 @@ export interface DeliveryTransport {
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
   /** Reads a Slack-hosted file. With maxBytes, also downloads it; the private URL and token stay in the gateway. */
-  slackFile?(input: { target: SlackTarget; fileId: string; maxBytes?: number }): Promise<SlackFileResult>;
+  slackFile?(input: {
+    target: SlackTarget;
+    eventId: string;
+    authorize?: () => Promise<boolean>;
+    fileId: string;
+    maxBytes?: number;
+  }): Promise<SlackFileResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
+const validReceipt = (delivery: Delivery, id: string) =>
+  delivery.target.teamId.startsWith("@") ? /^[^\p{C}]{1,160}$/u.test(id) && !!id.trim() : slackMessageId.test(id);
 const deliveryWindowMs = 15 * 60 * 1000;
 const maxAttempts = 5;
 
@@ -81,19 +98,24 @@ const update = async (journal: DeliveryJournal, previous: Delivery, patch: Parti
   return (await journal.save(previous, next)) ? next : undefined;
 };
 
+// Attempts this process is still making, by worker and delivery. A record this worker left
+// sending without one here was interrupted, for example when saving its outcome failed.
+const attempting = new Set<string>();
+const attemptKey = (workerId: string | undefined, id: string) => JSON.stringify([workerId ?? null, id]);
+
+/**
+ * Whether a sending delivery has no attempt in progress: another worker run claimed it, or this
+ * run's attempt has returned or thrown without saving its outcome.
+ */
+export const sendingInterrupted = (delivery: Delivery, workerId: string | undefined) =>
+  delivery.status === "sending" &&
+  (delivery.workerId !== workerId || !attempting.has(attemptKey(workerId, delivery.id)));
+
 const canDispatch = (delivery: Delivery, at: number) =>
   (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
   (delivery.retryAt === null || at >= delivery.retryAt);
 
-export const dispatchDelivery = async ({
-  id,
-  journal,
-  transport,
-  authorize,
-  loadText,
-  workerId,
-  now = Date.now,
-}: {
+type DispatchInput = {
   id: string;
   journal: DeliveryJournal;
   transport: DeliveryTransport;
@@ -101,7 +123,17 @@ export const dispatchDelivery = async ({
   loadText(delivery: Delivery): Promise<string>;
   workerId?: string;
   now?: () => number;
-}) => {
+};
+
+const attemptDelivery = async ({
+  id,
+  journal,
+  transport,
+  authorize,
+  loadText,
+  workerId,
+  now = Date.now,
+}: DispatchInput) => {
   const pending = await journal.read(id);
   if (!pending || !canDispatch(pending, now())) return pending;
   if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
@@ -139,18 +171,21 @@ export const dispatchDelivery = async ({
   let outcome: PostResult;
   try {
     const authorizeWrite = () => authorize(sending);
-    outcome = await transport.post(
-      sending.target.threadTs
-        ? { target: sending.target, text, authorize: authorizeWrite }
-        : { target: sending.target, text },
-    );
+    outcome = await transport.post({
+      target: sending.target,
+      text,
+      independent: !sending.target.threadTs && !sending.sourceRevision,
+      authorize: authorizeWrite,
+      deliveryId: id,
+      sourceRevision: sending.sourceRevision,
+    });
   } catch {
     // A transport exception may occur after Slack accepted the post. Never retry it automatically.
     outcome = { kind: "uncertain" };
   }
   switch (outcome.kind) {
     case "delivered":
-      if (slackMessageId.test(outcome.messageId)) {
+      if (validReceipt(sending, outcome.messageId)) {
         return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
       }
       break;
@@ -170,7 +205,26 @@ export const dispatchDelivery = async ({
   return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
 };
 
-// The supervisor calls this only after confirming the old worker is gone.
+export const dispatchDelivery = async (input: DispatchInput) => {
+  const { id, journal, workerId } = input;
+  const key = attemptKey(workerId, id);
+  const current = await journal.read(id);
+  // Only the attempt in progress may post or settle the delivery.
+  if (attempting.has(key)) return current;
+  // This worker's own attempt ended without saving its outcome. Slack may show it, so it becomes
+  // uncertain and is never posted again.
+  if (workerId && current?.status === "sending" && current.workerId === workerId) {
+    return recoverDelivery(journal, id, current);
+  }
+  attempting.add(key);
+  try {
+    return await attemptDelivery(input);
+  } finally {
+    attempting.delete(key);
+  }
+};
+
+// Call this only after confirming no attempt is in progress, for example with sendingInterrupted.
 export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
   const sending = observed ?? (await journal.read(id));
   if (sending?.status === "sending" && sending.id === id) {
@@ -189,7 +243,7 @@ export const resolveDelivery = async (
   if (current?.status !== "uncertain" || current.revision !== expectedRevision) {
     throw new Error("The delivery changed. Reload it before resolving the outcome.");
   }
-  if (decision.kind === "confirm" && !slackMessageId.test(decision.messageId)) {
+  if (decision.kind === "confirm" && !validReceipt(current, decision.messageId)) {
     throw new Error("Enter the Slack message timestamp from the confirmed post.");
   }
   if (decision.kind === "confirm" && current.expectedReceipt) {

@@ -30,6 +30,8 @@ test("private metrics describe operations without recording request identities",
     expect(body).toContain('operation="document.read"');
     expect(body).toContain('status="503"');
     expect(body).toContain("pstdio_relay_http_request_duration_seconds_bucket");
+    expect(body).toContain("pstdio_relay_process_cpu_seconds_total");
+    expect(body).toContain("pstdio_relay_process_resident_memory_bytes");
     expect(body).toContain('failure="sync_document_failed"');
     for (const secret of ["private-account", "secret-document", "relay.example"]) expect(body).not.toContain(secret);
     expect((await fetch(new URL("/unlisted", monitoring.url!))).status).toBe(404);

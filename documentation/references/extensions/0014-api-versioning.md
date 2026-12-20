@@ -6,7 +6,7 @@ The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-t
 
 ## Upgrade to API 0.7
 
-Prompt Studio 0.52.0 ships extension API 0.6.6. The 0.53.0 release plan keeps the host on API 0.6.7 for migration. API 0.7 is a later upgrade. Installing a compatible extension from PSX does not change your host's API version.
+Prompt Studio 0.52.0 ships extension API 0.6.6. Prompt Studio 0.53.0 ships API 0.6.7 for migration. API 0.7 is a later upgrade. Installing a compatible extension from PSX does not change your host's API version.
 
 API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. The upgrade exports existing inbox entries to a private `notifications.jsonl` file in the `<database-path>-migration-exports` folder next to the database. It removes machine credentials without exporting them. Move any requests you want to keep active to the relevant resource’s Activity. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
 
@@ -56,7 +56,18 @@ can return `credentialFields` when the host passes
 to input labels. In Settings the host calls `onApply` with `validateOnly: true`
 before saving any credentials. Validate without writing during this pass. The
 ordinary apply follows a successful credential save. Neither call receives the
-credentials. Use a host and SDK with this support and require `^0.6.6`.
+credentials. When the only change is removing credentials, the host handles it
+directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
+
+API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
+
+API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
+missing manifests and dependencies for installed extensions. Older hosts omit
+the list, so clients can continue to display directory checks on their own.
+
+API 0.6.7 also accepts HTTP(S) `href` destinations from resource resolvers and
+configured opener commands. Older hosts cannot reopen saved web resources through
+these commands. See [Contributions](0004-contribution-api.md).
 
 API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
@@ -261,7 +272,7 @@ From the release after 0.43.x, the check output names what it checked:
 
 | Check | Text output | `--json` |
 | --- | --- | --- |
-| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest engines.pstdio: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
+| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest extension API range: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
 | `pst extensions check` with no path | `Checked: extensions installed on the host at <URL> for project <id>`, then the `This pst` line and one section per scope. | `target: { kind: "installed", projectId, host }`, `versions: { cli, extensionApi, sdk }`, and one result per checked folder in `checks`, each with its `scope` (`user` or `repo`). |
 
 In 0.43.x, the installed check prints `CLI`, `Extension API`, `SDK`, and `Dashboard (bundled)` lines, which all describe the `pst` you ran. The source check prints only the result in text mode. Its `--json` has `versions` with a `dashboard` field, and the result in `check`. Installed `--json` has no `target`, and its `checks` entries have no `scope`.
@@ -306,7 +317,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-Registry selection and release checks require a matching caret range. The runtime and `pst extensions check` also accept the [0.7 upgrade exception](#upgrade-to-api-07) for local sources and existing installations. A previously verified bundle must still match its declared build API, platform and runtime. The exception does not authorize downloading an older bundle. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+Registry selection and release checks require a matching caret range. The runtime and `pst extensions check` also accept the [0.7 upgrade exception](#upgrade-to-api-07) for local sources and existing installations. A previously verified bundle must still match its declared build API, platform and runtime. The exception does not authorize downloading an older bundle. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -364,7 +375,7 @@ method. Deprecate it first, then remove it in the next breaking release.
 `/api` owns the renderer terminal adapter. API 0.7 removes the separate extension terminal bridge.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
-`pstdio-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
+`pst-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
 aliases through 0.44. Keyboard forwarding is a private guest operation; an extension cannot
 declare it or invoke it through the public typed capability union.
 
@@ -754,4 +765,35 @@ In a command dialog, set `metadata: { visibleWhen: { key: "target", equals: "new
 
 Extensions using these features require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.
 
-*Updated at: 2026-12-15*
+## Compact board lanes (API 0.6.7)
+
+A companion can declare a `boardLanes` contribution targeting a qualified kanban view and optionally a column grouping. The lane is available for enum column groups, such as workflow status. The host supplies the project, visible column keys, view filter and sort context, and a bounded cursor request. When the request supplies a row ID, return a complete page containing just that eligible row or no rows. It aligns the returned rows with the existing columns. The lane provider returns stable row IDs, titles and a filter rule for each row. It can supply a base filter on the first page, applied before selection and a disclosure command for one row at a time. Return null from disclosure when the row no longer belongs in the lane.
+
+The board applies these rules before paginating and counting cards. Selection belongs to the current view and is never saved with its settings. The target view controls its own ordinary cards. Extensions without a lane continue to use their existing board queries.
+
+Lane providers require `^0.6.7` and a host that includes the contribution. Use a published SDK that exports the matching lane types. The lane target and its commands must resolve in the current project. Declare dedicated handlers with `readOnly: true`. They cannot stream, mutate, request confirmation, copy to the clipboard, or expose CLI, menu, palette or automation entry points.
+
+## Live replies to a running session (API 0.6.7)
+
+`ctx.sessions.submit` accepts `steer: true` on an existing-session target. When the session's agent accepts live input, the reply joins the running request and its receipt reports that request. Otherwise the host queues it as before. Hosts before this change, including earlier API 0.6.7 nightlies, reject the field and refuse the submission. Require `^0.6.7`, use a published SDK that declares `steer`, and test against a host that includes it.
+
+## Desktop notifications (API 0.6.7)
+
+Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
+
+Declare `"pstdio": { "desktopNotifications": true }` in package.json and use an SDK with desktop notification support. Check the method at runtime before requesting delivery. Hosts with the same API version may lack this optional capability, including builds before or after inbox retirement. A backend command can request delivery after saving its resource.
+
+```ts
+await ctx.notifications?.desktop?.({
+  title: "Proposal ready for review",
+  body: "Open the proposal to review it.",
+  target: { type: "proposal", id: proposal.id },
+  dedupeKey: `review-${proposal.id}`,
+})
+```
+
+Declare a `resolveMany` command with `readOnly: true` on the extension-owned resource kind. Resolve the current project’s resource to its own page, including the same resource identity on the target. Core checks that resolution before delivery and again on click. Missing resources, writable resolvers, unrelated pages and command targets are ineligible. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
+
+Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
+
+*Updated at: 2026-12-18*

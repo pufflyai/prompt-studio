@@ -5,11 +5,12 @@ import {
   channelApprovalIndex,
   externalWorkspaceIndex,
   identityIndex,
+  learningIndex,
+  learningPolicyKey,
   memoryIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
-import { learningIndex } from "./learning-storage";
 import { readMemory } from "./memory";
 import { createAgent, loadAgent, readIdentity } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
@@ -155,6 +156,19 @@ test("owner deletion is repeatable and removes associations without deleting hos
     ).records,
   ).toHaveLength(0);
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
+});
+
+test("deleting a Supervisor erases records left by removed memory proposals", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const review = storage.records.id("learning:review");
+  const policy = storage.records.id(learningPolicyKey(agent.id));
+  await saveRecords(storage, [
+    { recordId: review, replace: { id: "review", agentId: agent.id, createdAt: "2026-01-01T00:00:00Z" } },
+    { recordId: policy, replace: { agentId: agent.id, enabled: true } },
+  ]);
+  await deleteAgent(ctx, agent.id, agent.configRevision);
+  expect((await storage.records.read(review)).deleted).toBe(true);
+  expect((await storage.records.read(policy)).deleted).toBe(true);
 });
 
 test("converted projects cannot clean or erase agent records", async () => {
@@ -468,14 +482,14 @@ test("a host that protects a reachable root reports the block without undoing ag
   });
 });
 
-test("pending memory remains outside ordinary approved-history cleanup", async () => {
+test("an unapproved snapshot left by removed memory proposals expires with ordinary history", async () => {
   const { ctx, storage, agent } = await fixture();
   const recordId = storage.records.id(memoryKey("candidate"));
   await saveRecords(storage, [
     { recordId, replace: { agentId: agent.id, createdAt: "2026-01-01T00:00:00Z", pendingLearning: true } },
   ]);
   await cleanupHistory(ctx, agent.id, now);
-  expect((await storage.records.read(recordId)).deleted).toBe(false);
+  expect((await storage.records.read(recordId)).deleted).toBe(true);
 });
 
 test("an external session in a bound workspace retains its snapshots after receipt expiry", async () => {

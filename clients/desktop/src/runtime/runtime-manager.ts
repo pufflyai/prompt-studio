@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
+import { redactSensitiveText } from "pst-logging";
 import {
   discoverRuntime,
   isRuntimePidAlive,
@@ -12,7 +13,6 @@ import {
   requestRuntimeShutdown,
   waitForRuntimeExit,
 } from "pstdio/runtime";
-import { redactSensitiveText } from "pstdio-logging";
 import type { DesktopStartupPhase } from "../lifecycle/lifecycle-machine";
 import {
   classifyRuntimeFailure,

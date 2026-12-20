@@ -20,15 +20,40 @@ Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installatio
 
 ## Browse cloud workspaces
 
-Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, and **Templates** tabs. The Machines tab filters by one state, reason, or template at a time and can launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
+Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. The Machines tab filters by one state at a time, plus reason and template and can launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
+
+## Deployment directories
+
+Both tables load more rows as you scroll. Search and filters apply to the rows loaded so far.
+
+**PSX extensions** lists the stable catalog at the selected deployment’s `/psx` endpoint. Each row shows the extension icon and latest stable version. Search by extension name, version, publisher, ID, or description.
+
+**Users** lists personal accounts, including disabled accounts, in pages of 50. Google accounts show a profile picture when a supported image is available. Other rows use initials or a placeholder. The creation date comes from the sign-in profile. Last seen is the latest activity from a registered device. Missing profile or activity fields appear as a dash.
+
+To enable Users, deploy the updated workspace gateway and Account Manager. Account Manager controls access to the directory through `WORKSPACE_USER_DIRECTORY_ACCOUNTS`, a comma-separated list of approved account IDs. Access is disabled by default. To revoke access, remove the ID from this list and restart Account Manager. It checks every page request, including requests made directly with a workspace grant.
+
+Cloud Control also requires the operator to be in the gateway monitoring accounts. Removing someone from monitoring alone leaves their direct directory permission intact.
+
+```sh
+pst pstdio.cloud-control deployed psx-list
+pst pstdio.cloud-control deployed psx-list --cursor <nextCursor>
+pst pstdio.cloud-control deployed users-list
+pst pstdio.cloud-control deployed users-list --cursor <nextCursor>
+```
 
 ## Workspace Monitoring
 
 Open a workspace deployment and select **Monitoring**. The cards show distinct PSX extensions with an available stable release and personal accounts in Account Manager. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
-The workspace charts show running counts over the selected range and a time series for each template, including templates that stopped running during the range. **Running nodes** shows Ready Kubernetes nodes over the same range. **Relay health** includes latency, request failures, storage, and resource usage from the selected Cloud deployment.
+Use the time picker to select a rolling window from 15 minutes to 7 days or a fixed UTC interval within the last 7 days. Account and catalog counts and the Relay status badge are current. The cost chart always covers the calendar month.
 
-**Estimated monthly cost** projects 730 hours of VM compute at the observed size and mix of the deployment’s GKE service and workspace pools. The chart shows hourly compute cost over the selected range. The estimate uses Google’s published on-demand E2 rates by machine type and region. It requires the updated GKE collector and account-manager gateway and excludes disks, networking, billing discounts, and cluster management fees. Missing inventory or unsupported pricing leaves the affected interval unavailable.
+The workspace charts show running counts over the selected range and a time series for each template, including templates that stopped running during the range. **Running nodes** shows Ready Kubernetes nodes over the same range. The shared workspace-job runtime is separated by the project template saved at launch. Jobs without a saved name retain the runtime label.
+
+**Relay health** focuses on HTTP availability, sync and live delivery, request latency, failures, CPU and memory. The updated Relay and gateway provide process CPU as a percentage of one core over five minutes, and resident memory in MiB.
+
+**Estimated monthly cost** accumulates estimated GKE VM compute since the start of the UTC month. The dashed forecast extends the average observed cost to the end of that month. This chart always covers the calendar month. Each hour uses its opening inventory, prorated for the current hour. The gateway queries up to 30 days of observations. When history is incomplete, the estimate fills gaps using the observed average and labels the result. Missing or unsupported current inventory makes the forecast unavailable.
+
+The estimate uses Google’s published on-demand E2 rates by machine type and region. It excludes disks, networking, billing discounts, and cluster management fees.
 
 The workspace detail view and CLI workspace summaries use configured workspace rates for ready time. Set **Default workspace hourly rate (USD)** for one controller-wide rate or use **Workspace hourly rates (USD)** for rates by template, such as `{"app-preview": 0.22, "test-runner": 0.55}`. Each template rate applies to every version and to retained activity. Aggregate estimates with different template rates require activity by template.
 
@@ -37,7 +62,7 @@ Read workspace activity, account counts, and workspace details through the CLI.
 ```sh
 pst pstdio.cloud-control deployed monitoring-summary --range week
 pst pstdio.cloud-control deployed monitoring-counts
-pst pstdio.cloud-control deployed monitoring-compute-cost --range week
+pst pstdio.cloud-control deployed monitoring-compute-cost
 pst pstdio.cloud-control deployed monitoring-workspaces --state failed
 pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-id>
 ```
@@ -70,7 +95,7 @@ Login links are private task output. Keep them out of commits and public PR text
 
 ## Workspace deployment
 
-A workspace deployment page has **Monitoring**, **Machines**, and **Templates** tabs. The tables read workspace data through the configured connection. The Machines tab shows state, creation time, reason, and template, with single-select filters for each. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
+A workspace deployment page has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. The tables read workspace data through the configured connection. The Machines tab shows state, creation time, reason, and template, with a single-select State menu. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
 
 ## Local controllers
 

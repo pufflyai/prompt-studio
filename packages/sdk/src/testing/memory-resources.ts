@@ -1,5 +1,5 @@
-import { createStorageId } from "pstdio-api-contracts";
-import type { ExtensionResourcesApi, ResourceIdentity } from "pstdio-api-contracts/extension-kernel";
+import { createStorageId } from "pst-api-contracts";
+import type { ExtensionResourcesApi, ResourceIdentity } from "pst-api-contracts/extension-kernel";
 import { createMemoryResourceLinks } from "./memory-resource-links";
 
 const identitiesBySequence = new WeakMap<
