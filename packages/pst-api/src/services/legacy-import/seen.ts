@@ -20,8 +20,17 @@ export const privateGroupsWithSeen = async (source: LegacyRecordSource, device: 
   return groups;
 };
 
+// A signed-in reader can have acknowledged resources without ever joining
+// the private stream. Carry those rows through the same conflict recovery as
+// device-local preferences. Joined baselines keep their v1 cursor instead.
+export const privateLocalKinds = (plan?: HistoryPlan) => [
+  "core/preference",
+  ...(plan?.seen && !plan.seen.joined && plan.seen.live ? ["core/seen"] : []),
+];
+
 export async function* seenPages(store: Store, plan: HistoryPlan, saves: Save[]) {
   if (!plan.seen) return;
+  if (!plan.seen.joined && (plan.seen.after || plan.seen.pending)) throw new Error("Unverified local seen history");
   const owner: RecordOwner = {
     ...plan.seen,
     installed: false,

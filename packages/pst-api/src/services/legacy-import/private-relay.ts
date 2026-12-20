@@ -38,7 +38,6 @@ const privateDocuments = async (home: string, project: Project, history: History
   }
   if (history.seen) {
     const seen = history.seen;
-    if (!seen.joined) throw new Error("Incomplete legacy relay conversion: local-only private seen records");
     await append(extensionTransportName(seen.extensionId, "record-stream-v2"), seen.after);
   }
   return owners;

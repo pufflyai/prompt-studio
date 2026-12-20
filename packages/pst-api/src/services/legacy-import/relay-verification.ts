@@ -11,6 +11,7 @@ import { localKinds } from "./local-items";
 import type { HistoryPlan } from "./private-history";
 import { privateRelay } from "./private-relay";
 import type { RecordInput, RecordPlan } from "./record-stage";
+import { privateLocalKinds } from "./seen";
 
 export const openPreferenceStage = (home: string, projectId: string, file: string) => {
   const root = join(home, "records");
@@ -86,7 +87,7 @@ export const relayVerification = (input: RecordInput) => {
       !expected ||
       (expected.rows ?? 0) !== (rows?.items ?? 0) ||
       (expected.pending ?? 0) !== (rows?.pending ?? 0) ||
-      !isDeepStrictEqual(expected.localOnlyKinds, ["core/preference"])
+      !isDeepStrictEqual(expected.localOnlyKinds, privateLocalKinds(history))
     )
       throw new Error("Unverified legacy private space");
     const relay = await privateRelay(input, projectId, file, history);

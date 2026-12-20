@@ -24,6 +24,7 @@ import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
 import { historyItemId, historyOwnerKey } from "../core-records/history/identity";
 import { readTranscript, transcriptSchema } from "../core-records/history/transcript";
 import { preferenceId } from "../core-records/preferences-layout";
+import { seenPrincipal, seenRecordId } from "../core-records/seen";
 import { messageEntries } from "../personal-history/log-entries";
 import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
 import { createPersonalLogStreams } from "../personal-history/log-stream";
@@ -166,6 +167,14 @@ const bridgeDocuments = async (input: {
   }
 };
 
+const seenId = (projectId: string, id: string) =>
+  seenRecordId(
+    {
+      resource: { projectId, extensionId, type: "note", id },
+      stamp: { lineage: "notes", revision: "7" },
+    },
+    "notes",
+  );
 const verifyReopened = (root: string, workbenchId: string, userId: string) => {
   // A settings conflict retains the original device's values across a cold reopen.
   const shared = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "shared" })}`;
@@ -177,6 +186,14 @@ const verifyReopened = (root: string, workbenchId: string, userId: string) => {
     });
     try {
       const id = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "personal" })}`;
+      for (const device of ["first", "second", "lagging"]) {
+        expect(personalStore.get(`core:seen:${seenId(workbenchId, device)}`)?.val.revisions).toEqual({ [device]: "7" });
+      }
+      const common = `core:seen:${seenId(workbenchId, "shared")}`;
+      expect(personalStore.get(common)?.val.revisions).toEqual({ second: "7" });
+      expect(personalStore.recoveredItem(common)?.val.revisions).toEqual(
+        name === "second" ? undefined : { [name]: "7" },
+      );
       expect(personalStore.get(id)?.val.value).toBe("second");
       expect(personalStore.recoveredItem(id)?.val.value).toBe(name === "second" ? undefined : name);
     } finally {
@@ -242,6 +259,11 @@ const seedPrivate = async (input: {
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
     const service = createExtensionStorageDBService(db.db);
+    const seen = await service.open({ owner: { workbenchId, extensionId: seenPrincipal(project) } });
+    await seen.records.commit({
+      operationId: "ack",
+      edits: [name, "shared"].map((id) => ({ recordId: seenId(workbenchId, id), set: { [`/${name}`]: "7" } })),
+    });
     const history = createPersonalHistoryStore({
       projectId: workbenchId,
       managerOrigin,

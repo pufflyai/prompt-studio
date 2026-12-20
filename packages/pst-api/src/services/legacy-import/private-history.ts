@@ -21,7 +21,7 @@ import { reconcileTranscript, transcriptFor } from "./local-transcript";
 import { type PrivateLinks, privateLinks } from "./private-links";
 import { stagePending } from "./record-stage";
 import { stamp } from "./record-values";
-import { privateGroupsWithSeen, seenPages } from "./seen";
+import { privateGroupsWithSeen, privateLocalKinds, seenPages } from "./seen";
 
 export const privatePlans = async (
   source: LegacyRecordSource,
@@ -42,7 +42,7 @@ export const privatePlans = async (
       userId,
       projectId: group.owner.projectId,
       file: privateFile(userId),
-      signature: requestHash(["private-history-v8", group, device, storageRoot]),
+      signature: requestHash(["private-history-v9", group, device, storageRoot]),
     };
   });
 };
@@ -191,6 +191,9 @@ const bySequence = (a: OrderedSave, b: OrderedSave) => {
 };
 export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
   const prefix = Number(store.meta().legacy?.rows ?? 0);
+  const localOnlyKinds = privateLocalKinds(plan);
+  if (prefix && !isDeepStrictEqual(store.meta().legacy?.localOnlyKinds, localOnlyKinds))
+    throw new Error("Invalid private local-only ownership");
   const ordered: OrderedSave[] = [];
   const references = await privateLinks(store, plan);
   let offset = 0;
@@ -199,7 +202,7 @@ export const stagePrivateHistory = async (store: Store, plan: HistoryPlan) => {
     if (offset >= prefix) {
       if (new Set(puts.map((item) => item.id)).size !== puts.length || puts.some((item) => store.get(item.id)))
         throw new Error("Duplicate private history item");
-      store.commit({ puts, meta: { legacy: { ...store.meta().legacy, rows } } });
+      store.commit({ puts, meta: { legacy: { ...store.meta().legacy, rows, localOnlyKinds } } });
     } else if (rows > prefix) throw new Error("Incomplete private history page");
     verifyPage(store, puts);
     offset = rows;
