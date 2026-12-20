@@ -62,7 +62,7 @@ const verifyPrefix = (
   const localItems = legacy?.localItems ?? legacy?.views ?? 0;
   const transfers = store.stagedAssetKeys();
   if (transfers.length !== (legacy?.transfers ?? 0)) throw new Error("Invalid staged transfer checkpoint");
-  if (!plan && (localItems || rows || pending || metadata || transfers.length || legacy?.owners))
+  if (!plan && (localItems || rows || pending || metadata || transfers.length || (legacy?.owners && !legacy.state)))
     throw new Error("Cannot replace staged records with a preference-only import");
   verifyStagingState(legacy, signature, verifyRelay);
   if (
@@ -337,7 +337,7 @@ const stageSpaces = async (
           privateHistory.pending += staged.privateRows.pending;
         }
         projections += staged.projections;
-        verification?.accept(group, plan, staged.legacy);
+        verification?.accept(group, file, plan, staged.legacy);
         preferences[group.sync] += staged.offset;
         if (staged.records) {
           records.live += staged.records.live;

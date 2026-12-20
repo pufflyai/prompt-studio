@@ -21,8 +21,10 @@ import { createDocumentRelay, createDocumentSync } from "pst-sync/relay";
 import { openStore } from "pstdio-records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
+import { historyOwnerKey } from "../core-records/history/identity";
 import { preferenceId } from "../core-records/preferences-layout";
 import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
+import { privateFile } from "../records/space-file";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover } from "./preferences";
@@ -54,7 +56,8 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     );
     await db.pglite.query(
       `INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
-       VALUES ('project',$1,$2,$3,'team',$4,$1,now()),('project',$1,$2,'shared','team',$4,$1,now())`,
+       VALUES ('project',$1,$2,$3,'team',$4,$1,now()),('project',$1,$2,'shared','team',$4,$1,now()),
+       ('project',$1,$2,'personal','personal',$4,$1,now()),('project',$1,$2,'personal-'||$3,'personal',$4,$1,now())`,
       [workbenchId, extensionId, `key-${name}`, JSON.stringify(name)],
     );
     const files = createFilesStorageService(join(home, "storage"));
@@ -157,6 +160,63 @@ const bridgeDocuments = async (input: {
   }
 };
 
+const verifyReopened = (root: string, workbenchId: string, userId: string) => {
+  // A settings conflict retains the original device's values across a cold reopen.
+  const shared = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "shared" })}`;
+  const settings = `${extensionId}:${savedViewSettingsId(`${extensionId}.view.tasks`, "view")}`;
+  for (const name of ["first", "second", "lagging"]) {
+    const personalStore = openStore({
+      path: join(root, name, "upgrade/staged/records", workbenchId, privateFile(userId)),
+      schema: {},
+    });
+    try {
+      const id = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "personal" })}`;
+      expect(personalStore.get(id)?.val.value).toBe("second");
+      expect(personalStore.recoveredItem(id)?.val.value).toBe(name === "second" ? undefined : name);
+    } finally {
+      personalStore.close();
+    }
+    const store = openStore({
+      path: join(root, name, "upgrade/staged/records", workbenchId, "project.db"),
+      schema: {},
+    });
+    try {
+      expect(store.get(shared)?.val.value).toBe("first");
+      expect(store.get(settings)?.val.defaultViewId).toBe("view-first");
+      expect(store.recoveredItem(shared)?.val.value).toBe(name === "first" ? undefined : name);
+      expect(store.recoveredItem(settings)?.val.defaultViewId).toBe(name === "first" ? undefined : `view-${name}`);
+    } finally {
+      store.close();
+    }
+  }
+};
+const syncSpaces = async (workbenchId: string, accountId: string) => {
+  const space = await createSyncSpace({
+    projectId: workbenchId,
+    spaceOwner: null,
+    keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+  });
+  const personal = await createSyncSpace({
+    projectId: workbenchId,
+    spaceOwner: accountId,
+    keys: [{ generation: 1, secret: Buffer.alloc(32, 8).toString("base64url") }],
+  });
+  return { space, personal };
+};
+
+const publishLegacyNote = async (space: Awaited<ReturnType<typeof createSyncSpace>>, origin: string, token: string) => {
+  const documentId = await space.documentId(extensionTransportName(extensionId, "record-stream-v2"));
+  const old = createDocumentRelay({
+    origin,
+    space,
+    documentId,
+    token: async () => token,
+    signal: new AbortController().signal,
+  });
+  await old.update({ updateId: crypto.randomUUID(), blobIds: [], payload: "AA==" });
+  return documentId;
+};
+
 test("a lagging home waits for a complete device and all three SQLite homes deliver their pending edits", async () => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
@@ -165,20 +225,10 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
   const project = { relayOrigin: server.url.origin, managerOrigin: context.managerOrigin, accountId, workbenchId };
   const closers: (() => Promise<void>)[] = [];
   try {
-    const space = await createSyncSpace({
-      projectId: workbenchId,
-      spaceOwner: null,
-      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
-    });
-    const documentId = await space.documentId(extensionTransportName(extensionId, "record-stream-v2"));
-    const old = createDocumentRelay({
-      origin: project.relayOrigin,
-      space,
-      documentId,
-      token: async () => context.token,
-      signal: new AbortController().signal,
-    });
-    await old.update({ updateId: crypto.randomUUID(), blobIds: [], payload: "AA==" });
+    const { space, personal } = await syncSpaces(workbenchId, accountId);
+    const userId = historyOwnerKey(project);
+    const personalId = (key: string) => preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key });
+    const documentId = await publishLegacyNote(space, project.relayOrigin, context.token);
     const prepare = async (name: string, after = 1) => {
       const home = join(root, name);
       const deviceId = await seed(home, workbenchId, name, after);
@@ -208,6 +258,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
           },
         ],
         projects: [{ ...project, space }],
+        privateOwner: { managerOrigin: project.managerOrigin, accountId },
         release: "0.53.0",
         startedAt: 129,
       };
@@ -274,7 +325,32 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         app.state.manager.core.preferences.get({ scope: "project", scopeId: workbenchId, extensionId, key });
       expect((await readViews()).defaultViewId).toBe(`view-${name}`);
       expect((await preference("shared"))?.value).toBe(name);
-      return { notes, connect, readSkill, readViews, preference, core: app.state.manager.core };
+      const privateSpace = { type: "private" as const, userId };
+      const preferences = records.forOwner({ projectId: workbenchId, ownerId: "core", space: privateSpace });
+      const personalValue = async (key: string) => (await preferences.get(personalId(key)))?.value.value;
+      expect(await personalValue("personal")).toBe(name);
+      expect(
+        await records.forOwner({ projectId: workbenchId, ownerId: "core" }).get(personalId("personal")),
+      ).toBeUndefined();
+      const connectPrivate = () =>
+        records.connectSpace({
+          projectId: workbenchId,
+          space: privateSpace,
+          syncSpace: personal,
+          origin: project.relayOrigin,
+          access: async () => access,
+          compact: false,
+        });
+      return {
+        notes,
+        connect,
+        connectPrivate,
+        personalValue,
+        readSkill,
+        readViews,
+        preference,
+        core: app.state.manager.core,
+      };
     };
     const a = await prepare("first");
     const b = await prepare("second");
@@ -295,7 +371,17 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await first.synchronize();
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
-    for (const { notes, readSkill, readViews, preference, core } of [a, b, c]) {
+    const privateConnections = [];
+    for (const device of [b, c, a]) {
+      const connection = await device.connectPrivate();
+      privateConnections.push(connection);
+      await connection.synchronize();
+      expect(connection.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
+    }
+    for (const connection of privateConnections) await connection.synchronize();
+    for (const { notes, readSkill, readViews, preference, personalValue, core } of [a, b, c]) {
+      expect(await personalValue("personal")).toBe("second");
+      for (const id of ["first", "second", "lagging"]) expect(await personalValue(`personal-key-${id}`)).toBe(id);
       expect((await core.projectInfo.read(workbenchId)).name).toBe("From the old project");
       expect(await core.history.reference(workbenchId, pointer.type, pointer.id)).toEqual(pointer);
       const board = await readViews();
@@ -325,25 +411,10 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       dropped: [{ id: "original", path: "/title" }],
     });
     expect(await a.notes.outcome("pending-second")).toBeUndefined();
+    await Promise.all(privateConnections.map((c) => c.disconnect()));
     await Promise.all([first.disconnect(), second.disconnect(), third.disconnect()]);
     await Promise.all(closers.splice(0).map((close) => close()));
-    // A settings conflict retains the original device's values across a cold reopen.
-    const shared = `core:${preferenceId({ scope: "project", scopeId: workbenchId, extensionId, key: "shared" })}`;
-    const settings = `${extensionId}:${savedViewSettingsId(`${extensionId}.view.tasks`, "view")}`;
-    for (const name of ["first", "second", "lagging"]) {
-      const store = openStore({
-        path: join(root, name, "upgrade/staged/records", workbenchId, "project.db"),
-        schema: {},
-      });
-      try {
-        expect(store.get(shared)?.val.value).toBe("first");
-        expect(store.get(settings)?.val.defaultViewId).toBe("view-first");
-        expect(store.recoveredItem(shared)?.val.value).toBe(name === "first" ? undefined : name);
-        expect(store.recoveredItem(settings)?.val.defaultViewId).toBe(name === "first" ? undefined : `view-${name}`);
-      } finally {
-        store.close();
-      }
-    }
+    verifyReopened(root, workbenchId, userId);
   } finally {
     await Promise.all(closers.map((close) => close()));
     await server.stop(true);

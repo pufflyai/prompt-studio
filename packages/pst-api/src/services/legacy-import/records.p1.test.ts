@@ -9,6 +9,8 @@ import { createSyncSpace } from "pst-sync/encryption";
 import { openOrderedText, prepareOrderedOperation, prepareOrderedText } from "pst-sync/records";
 import { openStore, Replica } from "pstdio-records";
 import * as Y from "yjs";
+import { historyOwnerKey } from "../core-records/history/identity";
+import { privateFile } from "../records/space-file";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { prepareSqliteRelayCutover, stageSqlitePreferences, stageSqliteRecords } from "./preferences";
 
@@ -370,6 +372,60 @@ test("only previously joined projects enter cutover when a home also has offline
         store.close();
       }
     }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("joined personal preferences require the exact account and a verified independent private file", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-personal-"));
+  try {
+    await fixture(home, true);
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(`INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
+       VALUES ('project','p','example.notes','private','personal','"mine"','p',now())`);
+    } finally {
+      await db.close();
+    }
+    const space = await createSyncSpace({
+      projectId: "p",
+      spaceOwner: null,
+      keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+    });
+    const input = {
+      home,
+      startedAt: 129,
+      release: "0.53.0",
+      deviceId: "device",
+      projects: [{ ...project, space }],
+      privateOwner: { managerOrigin: project.managerOrigin, accountId: project.accountId },
+    };
+    await stageSqliteRecords(input);
+    await expect(
+      prepareSqliteRelayCutover({
+        ...input,
+        projects: [{ ...project, space, managerOrigin: `${project.managerOrigin}/other` }],
+      }),
+    ).rejects.toThrow("private");
+    await prepareSqliteRelayCutover(input);
+    await prepareSqliteRelayCutover(input);
+    const file = privateFile(historyOwnerKey(input.privateOwner));
+    const store = openStore({ path: join(home, "upgrade/staged/records/p", file), schema: {} });
+    try {
+      expect(store.meta().legacy).toMatchObject({
+        state: "converted",
+        projectId: "p",
+        spaceOwner: project.accountId,
+        owners: [],
+        localOnlyKinds: ["core/preference"],
+      });
+      expect(store.query({ kind: "core/preference", limit: 2 }).rows.map((row) => row.val.value)).toEqual(["mine"]);
+      store.commit({ meta: { legacy: { ...store.meta().legacy, spaceOwner: "other" } } });
+    } finally {
+      store.close();
+    }
+    await expect(prepareSqliteRelayCutover(input)).rejects.toThrow("converted space");
   } finally {
     await rm(home, { recursive: true, force: true });
   }
