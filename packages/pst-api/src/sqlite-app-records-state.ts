@@ -7,6 +7,7 @@ import { createCoreModelDeclarations } from "./services/records/core-model-decla
 import { readPrivateRecordOwner } from "./services/records/private-owner";
 import { type RecordModelInputPort, recordModelError } from "./services/records/read-model-inputs";
 import { createAppRecordsServices } from "./services/records/service";
+import { createSqliteExtensionFileService } from "./services/sqlite-extension-files";
 import { createSqliteAppLocalServices } from "./sqlite-app-local-services";
 
 type Catalog = Pick<ReturnType<typeof createProjectExtensionRuntimeCatalog>, "recordModelDeclarations">;
@@ -112,5 +113,9 @@ export const createSqliteAppRecordsState = (input: {
     installedExtensionSourcesDBService: app.installedExtensionSourcesDBService,
     extensionConnectionsDBService: app.extensionConnectionsDBService,
   };
-  return { local, manager, app, privateOwner, extensionBindings, close };
+  const extensionFiles = (
+    files: Parameters<typeof createSqliteExtensionFileService>[2],
+    beforeWrite: Parameters<typeof createSqliteExtensionFileService>[3],
+  ) => createSqliteExtensionFileService(app, input.storageRoot, files, beforeWrite);
+  return { local, manager, app, privateOwner, extensionBindings, extensionFiles, close };
 };

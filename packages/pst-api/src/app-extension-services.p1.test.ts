@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { openSqliteDatabase } from "pst-db/sqlite";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
 import { createAppLocalDomainServices } from "./app-local-domain-services";
+import { createExtensionBlobsApi } from "./features/extensions/command-environment/blobs";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { EventBus } from "./features/sync/event-bus";
 import { createRecordsBoardSync } from "./features/views/records-board-sync";
@@ -108,6 +109,43 @@ test("extension startup publishes a Records catalog from the SQLite registry wit
       const notes = state.manager.records.forOwner(owner);
       await notes.commit({ operationId: "create", edits: [{ id: "one", kind: "note", replace: { body: "ready" } }] });
       expect((await notes.get("one"))?.value.body).toBe("ready");
+      const active = state.app.extensionOwners.resolveActive("p", "example.notes")!;
+      let allowed = true;
+      const files = state.extensionFiles(domain.fileService, async () => {
+        if (!allowed) throw new Error("Write refused");
+      });
+      const api = createExtensionBlobsApi(
+        { extensionFileService: files },
+        {
+          projectId: "p",
+          extensionInstanceId: active.extensionInstanceId,
+          extensionId: active.extensionId,
+          scopeType: "project",
+          scopeId: "p",
+        },
+      );
+      const payload = Buffer.alloc(1_500_001, 45);
+      const put = await api.put({ name: "notes.bin", data: payload, mimeType: "application/octet-stream" });
+      expect(await api.getBytes(put.id)).toEqual(new Uint8Array(payload));
+      expect((await api.list()).map((file) => file.id)).toEqual([put.id]);
+      const byName = { project_id: "p", extension_instance_id: "example.notes", file_id: put.id };
+      const current = await files.getOwnedFile(byName);
+      expect(current?.size_bytes).toBe(payload.length);
+      expect(await files.getOwnedFile({ ...byName, project_id: "other" })).toBeNull();
+      expect(await files.getOwnedFile({ ...byName, extension_instance_id: "example.other" })).toBeNull();
+      expect(await state.app.filesDBService.get(put.id)).toMatchObject({ hash: put.hash, file_name: "notes.bin" });
+      allowed = false;
+      await expect(api.delete(put.id)).rejects.toThrow("Write refused");
+      allowed = true;
+      const previousVersion = await files.read(current!);
+      const update = await api.update(put.id, { name: "next.txt", data: Buffer.from("next"), mimeType: "text/plain" });
+      expect(await new Response(previousVersion).bytes()).toEqual(new Uint8Array(payload));
+      expect(update).toMatchObject({ name: "next.txt", mimeType: "text/plain", size: 4 });
+      expect(await api.getBytes(put.id)).toEqual(new Uint8Array(Buffer.from("next")));
+      await expect(files.read(current!)).rejects.toThrow("File changed");
+      await api.delete(put.id);
+      expect(await api.get(put.id)).toBeUndefined();
+      expect(await state.app.filesDBService.get(put.id)).toBeNull();
     } finally {
       services.unsubscribeExtensionEvents();
       await services.extensionRuntime.dispose();

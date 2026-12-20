@@ -115,7 +115,10 @@ export const createFileService = (deps: FileServiceDeps) => {
   const upload = (input: Parameters<typeof uploadFile>[0], initialize?: Parameters<typeof uploadFile>[1]) =>
     withProject(input.project_id, (signal) => uploadFile({ ...input, signal }, initialize), input.signal);
 
-  const update = async (fileId: string, input: { data: Buffer }) => {
+  const update = async (
+    fileId: string,
+    input: { data: Buffer; extension?: { file_name: string; mime_type: string | null } },
+  ) => {
     await recoverRemovals({ fileId });
     const existing = await db.get(fileId);
     if (!existing) return null;
@@ -124,6 +127,7 @@ export const createFileService = (deps: FileServiceDeps) => {
       const hash = storage.computeHash(input.data);
       const updated = {
         ...existing,
+        ...input.extension,
         size_bytes: input.data.byteLength,
         hash,
         updated_at: new Date().toISOString(),
@@ -132,11 +136,15 @@ export const createFileService = (deps: FileServiceDeps) => {
       const written = await db.updateMetadata(
         fileId,
         {
+          ...input.extension,
           size_bytes: updated.size_bytes,
           hash: updated.hash,
           updated_at: updated.updated_at,
         },
-        (file) => storage.writeFileAtPath(file.storage_path, input.data),
+        (file) =>
+          input.extension
+            ? storage.writeFileAtPath(file.storage_path, input.data, true)
+            : storage.writeFileAtPath(file.storage_path, input.data),
       );
       if (!written) return null;
 

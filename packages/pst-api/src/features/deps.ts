@@ -37,6 +37,7 @@ import type { createSessionQueueService } from "../services/session-queue-servic
 import type { createSessionService } from "../services/session-service";
 import type { createSettingsService } from "../services/settings-service";
 import type { SkillService } from "../services/skill-read-service";
+import type { createSqliteExtensionFileService } from "../services/sqlite-extension-files";
 import type { createSyncService } from "../services/sync-service";
 import type { createTextEditingService } from "../services/text-editing/service";
 import type { createWorkspaceCapacityService } from "../services/workspace-capacity-service";
@@ -112,7 +113,7 @@ export interface RouteDeps {
   resourceLinksService: ReturnType<typeof createResourceLinksDBService>;
   extensionResourceSequencesService: ReturnType<typeof createExtensionResourceSequencesDBService>;
   projectInfoService: Pick<ReturnType<typeof createCoreProjectInfo>, "read" | "write">;
-  extensionFileService: ReturnType<typeof createExtensionFileService>;
+  extensionFileService: ReturnType<typeof createExtensionFileService | typeof createSqliteExtensionFileService>;
   extensionConnectionService: ReturnType<typeof createExtensionConnectionService>;
   extensionProcessEnvironment: ProcessEnvironmentPermissions;
   /** Owns children started with extension lifetime; stops them when their source generation ends. */

@@ -21,7 +21,7 @@ const toBuffer = (data: Uint8Array | ArrayBuffer) =>
   Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data));
 
 export const createExtensionBlobsApi = (
-  deps: ExtensionsRouteDeps,
+  deps: Pick<ExtensionsRouteDeps, "extensionFileService">,
   input: {
     extensionInstanceId: string;
     extensionId: string;

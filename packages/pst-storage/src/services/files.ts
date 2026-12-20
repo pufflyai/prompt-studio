@@ -6,6 +6,18 @@ import { ensureProjectStorageRoot, projectStorageRoot, resolveFileStoragePath } 
 import { readableFileDirectory } from "../storage/readable-file";
 import { createFileRemovals } from "./file-removals";
 
+const readableLinks = (storagePath: string, file: fs.Stats) => {
+  const directory = readableFileDirectory(storagePath);
+  if (file.nlink <= 1 || !fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fs
+    .readdirSync(directory)
+    .map((name) => path.join(directory, name))
+    .filter((entry) => {
+      const link = fs.lstatSync(entry, { throwIfNoEntry: false });
+      return link?.dev === file.dev && link.ino === file.ino;
+    });
+};
+
 export const createFilesStorageService = (storageRoot: string) => {
   const removals = new Map<string, ReturnType<typeof createFileRemovals>>();
   const fileRemovals = (authority: string) => {
@@ -16,19 +28,25 @@ export const createFilesStorageService = (storageRoot: string) => {
     }
     return value;
   };
-  const writeFileAtPath = (storagePath: string, data: Buffer) => {
+  const writeFileAtPath = (storagePath: string, data: Buffer, replace = false) => {
     fs.mkdirSync(path.dirname(storagePath), { recursive: true });
     // A migrated transcript may still expose this inode as immutable asset ranges.
     // Replace the directory entry so later edits cannot change published bytes.
-    if ((fs.lstatSync(storagePath, { throwIfNoEntry: false })?.nlink ?? 0) <= 1) {
+    const file = fs.lstatSync(storagePath, { throwIfNoEntry: false });
+    if (file && !file.isFile()) throw new Error("Invalid file path");
+    const readable = file ? readableLinks(storagePath, file) : [];
+    if (!replace && (!file || file.nlink === 1 + readable.length)) {
       fs.writeFileSync(storagePath, data);
       return;
     }
     const temporary = path.join(path.dirname(storagePath), randomUUID());
     try {
       fs.writeFileSync(temporary, data, { flag: "wx", mode: 0o600, flush: true });
-      fs.rmSync(readableFileDirectory(storagePath), { recursive: true, force: true });
       fs.renameSync(temporary, storagePath);
+      for (const alias of readable) {
+        fs.linkSync(storagePath, temporary);
+        fs.renameSync(temporary, alias);
+      }
     } finally {
       fs.rmSync(temporary, { force: true });
     }
