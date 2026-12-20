@@ -52,9 +52,10 @@ test("a workspace that crosses the UTC month boundary reserves its full cost in 
 test("independent deployment controllers share the same effective monthly budget", async () => {
   const token = "local-budget-policy-test-token";
   const config = {
+    monthlyBudgetCents: 4320,
     namespace: "workspace-pods",
     token,
-    templates: { test: { cents: 100, minutes: 120 }, large: { cents: 10000, minutes: 120 } },
+    templates: { test: { cents: 100, minutes: 120 }, large: { cents: 1000, minutes: 120 } },
   };
   const warnings: unknown[] = [];
   const endpoints = ["staging", "production", "other"].map((deployment) =>
@@ -75,8 +76,12 @@ test("independent deployment controllers share the same effective monthly budget
   });
   const monthly = workspaceBudgetMonths(new Date(), 120);
   const notices: unknown[] = [];
-  const preflight = createWorkspaceBudgetReader(reader, "gateway", "test", config.templates.test, (event) =>
-    notices.push(event),
+  const preflight = createWorkspaceBudgetReader(
+    reader,
+    { deployment: "gateway", monthlyBudgetCents: config.monthlyBudgetCents },
+    "test",
+    config.templates.test,
+    (event) => notices.push(event),
   );
   expect(await preflight()).toBe("unfunded");
   expect((await request(0, "", launch())).status).toBe(403);
@@ -88,12 +93,11 @@ test("independent deployment controllers share the same effective monthly budget
     remainingCents: null,
     requiredCents: 100,
   });
-  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
+  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 2000 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
-  // Use 60,000 cents of the shared 80,000 across previously admitted work.
-  // This exceeds the former ceiling while leaving 320 cents after fixed costs.
-  for (let i = 0; i < 6; i++) {
+  // Leave 320 cents after fixed costs and prior reservations.
+  for (let i = 0; i < 2; i++) {
     expect((await request(2, "", { ...launch(), template_name: "large" })).status).toBe(200);
   }
   using clock = spyOn(performance, "now").mockReturnValue(0);
@@ -142,7 +146,7 @@ test("independent deployment controllers share the same effective monthly budget
   expect(warnings).toHaveLength(count + 1);
 
   // The three small launches have charged another 300 cents. Exactly 100 more must fit.
-  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19600");
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 1920");
   expect(await preflight()).toBeUndefined();
   expect((await request(1, "", launch())).status).toBe(200);
   expect((await request(1, "", launch())).status).toBe(403);
@@ -159,7 +163,7 @@ test("independent deployment controllers share the same effective monthly budget
     reason: "active-capacity",
     scope: "global",
   });
-  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19700");
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 2000");
   expect(await (await request(0, "", launch())).json()).toEqual({ allowed: false });
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   const newProduction = launch();

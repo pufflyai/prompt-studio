@@ -9,7 +9,9 @@ Use Terraform to provision GKE or DigitalOcean Kubernetes and install Account Ma
 
 The GKE module supports an existing Standard cluster or a new Standard cluster in an existing subnet. It provides dedicated service and gVisor workspace pools, private PostgreSQL, a PSX bucket, an image registry, and a static edge address. Its optional support release runs the SQL proxy, Relay object store, monitoring, and HTTPS edge. A new cluster starts with an untainted system node for essential cluster services. An existing cluster must already have capacity for those services. The support release requires GKE 1.36 or later for its pod scheduling policy.
 
-The DigitalOcean module creates the cluster and workspace pool in an existing VPC. Supply an HTTPS Gateway, PostgreSQL, and S3-compatible storage. Use the [DigitalOcean workspace admission policy](../helm/README.md#digitalocean-admission-policy) to configure the shared $800 monthly reservation budget before you allow workspace creation. Both modules cap the workspace pool at 12 nodes.
+The DigitalOcean module creates the cluster and workspace pool in an existing VPC. Supply an HTTPS Gateway, PostgreSQL, and S3-compatible storage. Both modules cap the workspace pool at 12 nodes.
+
+For deployments with the shared workspace ledger, set `WORKSPACE_MONTHLY_BUDGET_CENTS` in the admission sidecar's Helm values before deploying. Follow the [workspace admission policy](../helm/README.md#digitalocean-admission-policy) for funding and rollout.
 
 ## Deploy
 
