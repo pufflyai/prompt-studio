@@ -45,7 +45,8 @@ export const createSqliteExtensionUserData = (
           for (const row of page.rows) {
             check();
             // The credential owner retires secrets after the instance is removed.
-            if (row.key.startsWith("connection:")) continue;
+            // Removing and reinstalling a provider must not re-enable disabled automations.
+            if (row.key === "automation-disabled" || row.key.startsWith("connection:")) continue;
             await preferences.remove({ ...owner, scope: row.scope, scopeId: row.scopeId, key: row.key });
           }
           after = page.next ?? undefined;

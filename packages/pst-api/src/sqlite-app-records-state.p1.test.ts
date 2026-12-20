@@ -312,6 +312,8 @@ test("only the last local provider may remove linked items and project preferenc
       key: "setting:one",
     };
     await state.manager.core.preferences.set({ ...preference, sync: "team", value: "test" });
+    const disabled = { ...preference, key: "automation-disabled", sync: "device" as const, value: "2026-01-01" };
+    await state.manager.core.preferences.set(disabled);
     expect((await remove()).clearedOwner).toBeNull();
     expect((await notes.get("second"))?.value.title).toBe("keep");
     await state.app.extensionInstancesDBService.remove(second.id);
@@ -340,6 +342,9 @@ test("only the last local provider may remove linked items and project preferenc
     expect(await userData.hasUserData(first.id)).toBe(false);
     expect(await notes.get("second")).toBeUndefined();
     expect(await state.manager.core.preferences.get(preference)).toBeNull();
+    const tokens = state.app.automationDBService;
+    expect((await tokens.getExtensionPrincipal(preference)).disabled_at).toBe(disabled.value);
+    expect((await tokens.getExtensionPrincipal({ ...preference, projectId: "unrelated" })).disabled_at).toBeNull();
   } finally {
     await f.close();
   }

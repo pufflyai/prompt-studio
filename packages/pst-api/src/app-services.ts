@@ -20,7 +20,7 @@ import {
   startAppExtensionScheduler,
   startAppLifecycle,
 } from "./app-runtime";
-import { createAppSessions } from "./app-sessions";
+import { createAppSessionQueue, createAppSessions } from "./app-sessions";
 import { createAppSkillService } from "./app-skills";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
@@ -42,7 +42,6 @@ import { withPrivateWorkspaceRoot } from "./services/account/private-project-loc
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
-import { createSessionQueueService } from "./services/session-queue-service";
 import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
 
@@ -52,18 +51,6 @@ const apiSecurity = (host: CreateAppInput["host"], runtime: RuntimeRouteDeps | u
     return { token: runtime.host.token, origin: runtime.host.origin, browserSessions: runtime.browserSessions };
   return host.kind === "standalone" && host.token ? { token: host.token } : undefined;
 };
-
-const createAppSessionQueue = (
-  dbs: ReturnType<typeof createAppDatabaseServices>,
-  eventBus: EventBus,
-  deliver: (id: string) => Promise<void>,
-) =>
-  createSessionQueueService(dbs.sessionQueueEntriesDBService, async (id) => {
-    const session = await dbs.sessionsDBService.update(id, {});
-    if (session) eventBus.emit("sessions", "set", session);
-    // Not awaited: queue changes can hold the scheduling lock that delivery also takes.
-    void deliver(id);
-  });
 
 const registerAppRuntime = (
   app: OpenAPIHono<AppBindings>,

@@ -7,6 +7,8 @@ const owner = { scope: "global", scope_id: "global", extension_id: "" } as const
 const defaults = {
   notifications_enabled: false,
   machine_tokens_enabled: false,
+  teams_enabled: false,
+  managed_extensions_enabled: false,
   max_concurrent_sessions: null as number | null,
 };
 const scope = and(
@@ -67,6 +69,8 @@ export const readSqliteStoredSettings = (db: CoreClient) => {
     updated_at: timestamps.sort().at(-1) ?? created_at,
     notifications_enabled: (values.get("notifications_enabled") ?? false) as boolean,
     machine_tokens_enabled: (values.get("machine_tokens_enabled") ?? false) as boolean,
+    teams_enabled: values.get("teams_enabled") === true,
+    managed_extensions_enabled: values.get("managed_extensions_enabled") === true,
     max_concurrent_sessions: (values.get("max_concurrent_sessions") ?? null) as number | null,
   };
 };

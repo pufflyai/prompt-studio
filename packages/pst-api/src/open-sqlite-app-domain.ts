@@ -5,6 +5,7 @@ import { createAppLocalDomainServices } from "./app-local-domain-services";
 import { createAppRecordsBindings } from "./app-records-bindings";
 import { createRecordsBoardSync } from "./features/views/records-board-sync";
 import { createSqliteSyncService } from "./services/sqlite-sync-service";
+import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
 
 type State = ReturnType<typeof createSqliteAppRecordsState>;
@@ -21,21 +22,7 @@ type OpenInput = Parameters<typeof openSqliteDatabase>[0] &
 export const openSqliteAppDomain = async (input: OpenInput) => {
   if (input.home === ":memory:") throw new Error("Records requires a filesystem home");
   const connection = openSqliteDatabase({ home: input.home, experimental: input.experimental });
-  const stops: Array<() => void | Promise<void>> = [connection.close];
-  let closing: Promise<void> | undefined;
-  const close = () =>
-    (closing ??= Promise.resolve().then(async () => {
-      const failures: unknown[] = [];
-      for (const stop of stops.reverse()) {
-        try {
-          await stop();
-        } catch (error) {
-          failures.push(error);
-        }
-      }
-      if (failures.length === 1) throw failures[0];
-      if (failures.length) throw new AggregateError(failures, "SQLite app shutdown failed");
-    }));
+  const { stops, close, failed } = createSqliteAppLifetime("domain", connection.close);
   try {
     input.lifecycle?.onDatabaseLockAcquired?.();
     const { db, home } = connection;
@@ -68,11 +55,6 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     };
     return { state, deviceId, domain, close };
   } catch (error) {
-    try {
-      await close();
-    } catch (cleanup) {
-      throw new AggregateError([error, cleanup], "SQLite app startup and cleanup failed");
-    }
-    throw error;
+    return failed(error);
   }
 };

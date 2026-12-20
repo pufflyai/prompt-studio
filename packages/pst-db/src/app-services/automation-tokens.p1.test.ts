@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { openSqliteDatabase } from "../db/connection.sqlite";
 import { createSqliteCoreServices } from "../sqlite-services/core-services";
+import { createSqlitePreferencesService } from "../sqlite-services/local-state";
 import { createSqliteAutomationTokensAppService } from "./automation-tokens";
 
 test("machine token metadata has stable ownership, scoped lookup and irreversible revocation", async () => {
@@ -21,6 +22,12 @@ test("machine token metadata has stable ownership, scoped lookup and irreversibl
     expect(created.principal.id).toBe("token:token");
     expect(await service.getToken("token")).toEqual(created);
     expect(await service.listTokens("elsewhere")).toEqual([]);
+    createSqlitePreferencesService(connection.db).set(
+      { scope: "project", scope_id: "p", project_id: "p", key: "automation-token-owner:token" },
+      "released:original",
+    );
+    expect((await service.getToken("token"))?.principal.id).toBe("released:original");
+    expect((await service.listTokens("p"))[0]?.principal.id).toBe("released:original");
     await service.markTokenUsed("token");
     expect((await service.getToken("token"))?.token.last_used_at).not.toBeNull();
     const revoked = await service.revokeToken("token");

@@ -1,0 +1,131 @@
+import { basename, dirname, join } from "node:path";
+import type { CreateAppInput } from "./app-contracts";
+import { createAppFileWritePolicy, createAppSettingsService, createAppWorkspaceHooks } from "./app-domain-services";
+import { createAppHistoryLifetime } from "./app-history-lifetime";
+import { createAppHistoryPublication } from "./app-history-publication";
+import { createAppSessionQueue, createAppSessions } from "./app-sessions";
+import { createAutomationService } from "./features/automation/automation-service";
+import type { RouteDeps } from "./features/deps";
+import type { EventBus } from "./features/sync/event-bus";
+import { apiLogger } from "./lib/logger";
+import { openSqliteAppDomain } from "./open-sqlite-app-domain";
+import { createAppAccount } from "./services/account/app-account";
+import { nativeAccountFile } from "./services/account/native-account";
+import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
+import { createPersonalIdentity } from "./services/personal-history/identity";
+import { createProjectWork } from "./services/project-work";
+import { publishResourceAnchorChanges } from "./services/resource-anchor-events";
+import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
+import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
+
+type HostInput = Pick<CreateAppInput, "config" | "lifecycle"> & {
+  experimental?: boolean;
+  eventBus: EventBus;
+  getCommandDeps: () => RouteDeps;
+  personalState?: Parameters<typeof openSqliteAppDomain>[0]["personalState"];
+};
+
+export const openSqliteAppHost = async (input: HostInput) => {
+  const { config, eventBus, getCommandDeps } = input;
+  const storageRoot = config.storage.root;
+  if (basename(config.database.path) !== "pstdio.db")
+    throw new Error("SQLite requires a dedicated home with the standard database path");
+  const accountFile = nativeAccountFile(config.database.path, storageRoot, config.accountFile);
+  const projectWork = createProjectWork();
+  let identity: ReturnType<typeof createPersonalIdentity> | undefined;
+  const opened = await openSqliteAppDomain({
+    home: dirname(config.database.path),
+    experimental: input.experimental,
+    lifecycle: input.lifecycle,
+    storageRoot,
+    eventBus,
+    projectWork,
+    identity: () => identity,
+    workspaceHooks: createAppWorkspaceHooks(getCommandDeps, (root, bind) =>
+      withPrivateWorkspaceRoot(accountFile, root, bind),
+    ),
+    beforeFileWrite: createAppFileWritePolicy(getCommandDeps),
+    personalState: input.personalState,
+    cleanup: {
+      onCleanupError: (err, resource) =>
+        apiLogger.warn(
+          { err, resource, event: "resource_anchors.cleanup_failed" },
+          "Local resource cleanup will retry",
+        ),
+      onRepaired: (changes) => publishResourceAnchorChanges(eventBus, changes, "remove"),
+    },
+  });
+  const { deviceId, state, domain } = opened;
+  const { stops, close, failed } = createSqliteAppLifetime("host", opened.close);
+  try {
+    const account = createAppAccount(config, domain.environmentService, domain.projectService, domain.workspaceService);
+    const owners = createAppHistoryLifetime(account.accountService);
+    stops.push(owners.close);
+    await account.accountService.restoreLocalRemovalBarrier(deviceId, (id) => {
+      projectWork.suspend(id);
+      projectWork.hide(id);
+    });
+    identity = owners.ownIdentity(
+      createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
+    );
+    const publication = owners.ownHistory(
+      createAppHistoryPublication({
+        state,
+        identity,
+        projectWork,
+        deviceId,
+        onError: (err) =>
+          apiLogger.warn({ err, event: "history.publication_failed" }, "Could not publish local history"),
+      }),
+    );
+    await publication.start();
+
+    const sessions = createAppSessions({
+      sessionsDBService: state.app.sessionsDBService,
+      eventBus,
+      deps: getCommandDeps,
+    });
+    stops.push(sessions.closeHooks);
+    const sessionQueueEntriesService = createAppSessionQueue(state.app, eventBus, sessions.deliverIdleTurn);
+    const settingsService = await createAppSettingsService({
+      settingsDb: state.app.settingsDBService,
+      eventBus,
+      onCapacityAvailable: sessions.drainSessionQueue,
+    });
+    const workspaceCapacityService = createWorkspaceCapacityService({
+      path: join(storageRoot, "device-workspace-capacity.json"),
+      deviceId,
+      activeWorkspaceIds: domain.workspaceSessionService.activeWorkspaceIds,
+      onCapacityAvailable: sessions.drainSessionQueue,
+    });
+    const automationService = createAutomationService({
+      experimental: true,
+      automationDBService: state.app.automationDBService,
+      getCommandDeps,
+      maxRunsPerMinute: config.automation.runsPerMinute,
+      projectWork,
+    });
+    stops.push(automationService.close);
+    return {
+      state,
+      deviceId,
+      identity,
+      publication,
+      account,
+      sessions,
+      close,
+      domain: {
+        ...domain,
+        accountService: account.accountService,
+        sessionService: sessions.sessionService,
+        sessionQueueLifecycle: sessions.sessionQueueLifecycle,
+        sessionQueueEntriesService,
+        settingsService,
+        workspaceCapacityService,
+        automationService,
+      },
+    };
+  } catch (error) {
+    return failed(error);
+  }
+};

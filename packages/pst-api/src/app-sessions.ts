@@ -1,14 +1,26 @@
-import type { createAppDatabaseServices } from "./app-database";
 import type { RouteDeps } from "./features/deps";
 import { validateLegacyAnchors } from "./features/extensions/command-environment/resource-link-policy";
 import { createSessionQueueLifecycle } from "./features/sessions/session-queue-lifecycle";
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import type { EventBus } from "./features/sync/event-bus";
 import { createSessionLifecycleCallbacks } from "./services/session-lifecycle-callbacks";
-import { createSessionService } from "./services/session-service";
+import { createSessionQueueService } from "./services/session-queue-service";
+import { createSessionService, type SessionServiceDeps } from "./services/session-service";
 
-export const createAppSessions = (input: {
-  sessionsDBService: ReturnType<typeof createAppDatabaseServices>["sessionsDBService"];
+export const createAppSessionQueue = <T extends Parameters<typeof createSessionQueueService>[0]>(
+  dbs: { sessionQueueEntriesDBService: T; sessionsDBService: SessionServiceDeps["sessionsDb"] },
+  eventBus: EventBus,
+  deliver: (id: string) => Promise<void>,
+) =>
+  createSessionQueueService(dbs.sessionQueueEntriesDBService, async (id) => {
+    const session = await dbs.sessionsDBService.update(id, {});
+    if (session) eventBus.emit("sessions", "set", session);
+    // Not awaited: queue changes can hold the scheduling lock that delivery also takes.
+    void deliver(id);
+  });
+
+export const createAppSessions = <T extends SessionServiceDeps["sessionsDb"]>(input: {
+  sessionsDBService: T;
   eventBus: EventBus;
   deps: () => RouteDeps;
 }) => {
@@ -18,7 +30,9 @@ export const createAppSessions = (input: {
   let drainSessionQueue: (input?: { releasedSessionId?: string }) => Promise<void> = async () => {};
   const sessionService = createSessionService({
     sessionsDb: sessionsDBService,
-    validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(deps(), source, anchors),
+    validateCreatedAnchors: async (source, anchors) => {
+      if (anchors.length) await validateLegacyAnchors(deps(), source, anchors);
+    },
     eventBus,
     ...sessionHooks,
     hasQueuedFollowUp: async (id) => (await deps().sessionQueueEntriesService.listUndispatchedBySession(id)).length > 0,
