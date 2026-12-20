@@ -282,6 +282,8 @@ const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage,
 const initialStatus = (message: SlackMessage) =>
   message.tooLong ? ({ status: "failed", diagnostic: "message_too_long" } as const) : ({ status: "queued" } as const);
 
+const supervisorEyes = (binding: Binding) => !!binding.agentTarget && !binding.teamId.startsWith("@");
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
@@ -321,7 +323,7 @@ export const acceptInbound = async (
     schema: 1,
     id,
     generation: binding.generation,
-    supervisor: Boolean(binding.agentTarget),
+    supervisor: supervisorEyes(binding),
     ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
     ...initialStatus(message),

@@ -36,12 +36,15 @@ async function inConversation(ctx: CommandContext, event: Inbound, messageTs: st
   });
   const id = records[0]?.fields.id;
   if (typeof id !== "string") return false;
-  const target = (await readDelivery(ctx.storage, id)).value?.target;
-  return (
-    target?.threadTs === event.threadTs &&
-    target.botUserId === event.botUserId &&
-    target.generation === event.generation
-  );
+  const delivery = (await readDelivery(ctx.storage, id)).value;
+  if (!delivery || delivery.target.threadTs !== event.threadTs || delivery.target.botUserId !== event.botUserId)
+    return false;
+  // Stream operations and explicit posts use connection generations, not the source generation.
+  if (delivery.post?.inboundId) {
+    const origin = (await readInbound(ctx.storage, delivery.post.inboundId)).value;
+    return origin?.conversationId === event.conversationId;
+  }
+  return delivery.grantId === `slack-binding:${event.channelId}:${event.generation}`;
 }
 
 export const react = defineCommand({

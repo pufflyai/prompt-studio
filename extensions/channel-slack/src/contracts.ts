@@ -11,6 +11,7 @@ type WorkingEvent = {
   channelId: string;
   threadTs: string;
   messageTs: string;
+  supervisor?: boolean;
   botUserId?: string;
 };
 export type Operation =

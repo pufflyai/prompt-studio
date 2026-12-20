@@ -86,9 +86,20 @@ const answered: Messages = [
   { id: "answer", role: "assistant", parts: [{ type: "text", text: "The build is green again." }] },
 ];
 
-const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) => {
+const setup = async ({
+  replyMode,
+  session,
+}: {
+  replyMode?: Binding["replyMode"];
+  session?: "new" | "existing";
+} = {}) => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
-  await writeBinding(storage, { ...binding, ...(replyMode ? { replyMode } : {}) });
+  const { agentTarget: _agent, ...source } = binding;
+  const target = session === "new" ? { harness: { harnessId: "agent" } } : { sessionId: "native-session" };
+  await writeBinding(storage, {
+    ...(session ? { ...source, ...target } : binding),
+    ...(replyMode ? { replyMode } : {}),
+  });
   const audiencePartition = Bun.CryptoHasher.hash(
     "sha256",
     JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", root.threadTs, 1]),
@@ -1648,8 +1659,37 @@ test.each(["app_mention", "message"] as const)("a direct thread mention cannot f
   });
 });
 
-test("Supervisor requests can react only in their thread without replacing the reply", async () => {
-  const { ctx, storage, drain, finish, posts } = await setup({ replyMode: "multipart" });
+test.each([
+  "Supervisor",
+  "existing",
+  "new",
+] as const)("%s requests can react only in their thread without replacing the reply", async (kind) => {
+  const { ctx, storage, drain, finish, posts, state, cleared } = await setup({
+    replyMode: "multipart",
+    session: kind === "Supervisor" ? undefined : kind,
+  });
+  const targets: string[] = [];
+  if (kind !== "Supervisor") {
+    ctx.sessions.get = async () =>
+      ({ id: "native-session", workspaceId: running.workspaceId, agent: "agent" }) as never;
+    ctx.sessions.submissions = {
+      get: async () => state.receipt,
+      submit: async ({ key, target }) => {
+        targets.push(target.kind);
+        state.receipt = {
+          key,
+          projectId: ctx.projectId,
+          requestId,
+          sessionId: "native-session",
+          deviceId: running.deviceId,
+          status: "running",
+          assistantMessageIds: [],
+          audiencePartition: "",
+        };
+        return state.receipt;
+      },
+    };
+  }
   await writeConnection(storage, (await readConnection(storage)).record, running);
   await drain(2);
   const subject = {
@@ -1665,6 +1705,10 @@ test("Supervisor requests can react only in their thread without replacing the r
   const calls: unknown[] = [];
   reactionRoutes.set(ctx.projectId, slackRouter(ctx, calls).reactions);
   try {
+    if (kind !== "Supervisor") expect(targets).toEqual([kind]);
+    state.messages = planned;
+    await drain(2);
+    expect(cleared.length > 0).toBe(kind === "Supervisor");
     const other = "1710000001.000002";
     const followup = "1710000002.000003";
     await acceptInbound(storage, { ...root, eventId: "Ev456", messageTs: other, threadTs: other });
@@ -1790,3 +1834,45 @@ function slackRouter(ctx: CommandContext, writes: unknown[]) {
     },
   );
 }
+
+test("a rejected opening leaves eyes until the request ends", async () => {
+  const { drain, transport, state, cleared, finish } = await setup();
+  await drain(2);
+  state.messages = planned;
+  transport.post = async () => ({ kind: "rejected" });
+  await drain(2);
+  expect(cleared).toEqual([]);
+  finish("failed");
+  await drain(2);
+  expect(cleared).toContain(inboundId(root));
+});
+
+test("a plan first sent at completion clears eyes before the answer is confirmed", async () => {
+  const { drain, transport, finish, cleared, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  const send = transport.post;
+  transport.post = async (input) =>
+    input.text === opening ? send(input) : { kind: "rateLimited", retryAfterMs: 60000 };
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  expect(cleared).toContain(inboundId(root));
+});
+
+test("an opening clears eyes for messages already joined to the Supervisor request", async () => {
+  const { storage, drain, state, cleared } = await setup();
+  await drain(2);
+  const joined = { ...root, eventId: "Ev222", messageTs: "1710000002.000003" };
+  await acceptInbound(storage, joined);
+  const entry = await readInbound(storage, inboundId(joined));
+  await save(storage, entry.record, {
+    ...entry.value!,
+    joinedId: inboundId(root),
+    requestId,
+    sessionId: "native-session",
+    status: "submitted",
+  });
+  state.messages = planned;
+  await drain();
+  expect(cleared).toContain(inboundId(joined));
+});

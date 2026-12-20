@@ -119,14 +119,7 @@ export const sendEarlyPlan = async (
       });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
-  await dispatchReply(
-    binding.agentTarget ? ctx : { ...ctx, clearReaction: undefined },
-    event,
-    plan,
-    running,
-    transport,
-    authorize,
-  );
+  await dispatchReply(ctx, event, plan, running, transport, authorize);
 };
 
 // Tells the thread that a request with a plan above stopped. Returns false while the note still
@@ -362,7 +355,7 @@ async function beforeAnswer(
     const shape = await openingShape(ctx, planId, receipt, messages);
     if (shape.planOnly && shape.worked) return;
   }
-  const result = await dispatchReply({ ...ctx, clearReaction: undefined }, event, plan, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, plan, running, transport, authorize);
   return !result || replyState(result) === "waiting";
 }
 

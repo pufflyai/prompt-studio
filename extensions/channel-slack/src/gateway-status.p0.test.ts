@@ -503,3 +503,37 @@ test("a successful clear retry preserves protection from the original clear arri
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("recovery restores only Supervisor eyes after Slack verifies the audience", async () => {
+  const root = await directory();
+  const controller = new AbortController();
+  const added: string[] = [];
+  const shown = Promise.withResolvers<void>();
+  try {
+    const tracker = gatewayStatus(
+      address,
+      async (data) => {
+        for (const value of gatewayStream()(data)) receive(value);
+      },
+      controller.signal,
+    );
+    const receive = receiveStatus(
+      address,
+      "U999",
+      reactionMarkers(root, "T123", "U999", "status"),
+      async () => shown.resolve(),
+      (data) => {
+        for (const value of gatewayStream()(data)) tracker.fallback(value, (item) => added.push(item.id));
+      },
+      controller.signal,
+      { audience: async () => true },
+    );
+    tracker.restoreOwner({ ...event, supervisor: true });
+    tracker.restoreOwner(second);
+    await shown.promise;
+    expect(added).toEqual([event.id]);
+  } finally {
+    controller.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -847,16 +847,30 @@ test("bot reactions check permission, preserve deliberate eyes and report Slack 
       await transport.react("add", "C123", messageTs);
       expect(recorded).toBeTrue();
       expect(await react("white_check_mark", "add", false)).toEqual({ kind: "accessDenied" });
-      expect(await react("white_check_mark")).toEqual({ kind: "delivered", messageId: messageTs });
-      expect(await react("x", "remove")).toMatchObject({ kind: "delivered" });
+      const results = await Promise.all([
+        react("white_check_mark"),
+        client.reaction!({
+          target: { ...target, threadTs: "1710000002.000003" },
+          messageTs: "1710000002.000003",
+          emoji: "x",
+          action: "remove",
+          authorize: async () => true,
+        }),
+      ]);
+      expect(results).toEqual([
+        { kind: "delivered", messageId: messageTs },
+        { kind: "delivered", messageId: "1710000002.000003" },
+      ]);
       expect(await react("unknown")).toEqual({ kind: "rejected" });
       expect(await react("eyes")).toMatchObject({ kind: "delivered" });
       await transport.react("remove", "C123", messageTs);
-      expect(calls).toEqual(
-        ["add eyes", "add white_check_mark", "remove x", "add unknown", "add eyes"].map(
-          (item) => `/api/reactions.${item.replace(" ", ` C123 ${messageTs} `)}`,
-        ),
-      );
+      expect(calls).toEqual([
+        `/api/reactions.add C123 ${messageTs} eyes`,
+        `/api/reactions.add C123 ${messageTs} white_check_mark`,
+        "/api/reactions.remove C123 1710000002.000003 x",
+        `/api/reactions.add C123 ${messageTs} unknown`,
+        `/api/reactions.add C123 ${messageTs} eyes`,
+      ]);
     } finally {
       await transport.close();
     }

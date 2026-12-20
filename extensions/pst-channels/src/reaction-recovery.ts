@@ -3,7 +3,7 @@ import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { slackMessageId } from "./delivery";
 import { type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
 import { type Inbound, inboundId, readInbound } from "./inbound-store";
-import { planStepIds } from "./plan-opening";
+import { planMayBeVisible, planStepIds } from "./reply-plan";
 import { replySegmentId } from "./reply-segments";
 import { readDelivery } from "./store";
 import { replyId } from "./task-reply";
@@ -56,14 +56,24 @@ export const retryCleanup = async (run: () => Promise<unknown>, signal: AbortSig
 const completedReaction = async (storage: ExtensionStorageApi, id: string, botUserId: unknown) => {
   const { value } = await readInbound(storage, id);
   if (!value || value.botUserId !== botUserId) return;
-  if (["completed", "skipped", "failed", "uncertain"].includes(value.status)) return value;
-  if (value.supervisor && value.requestId) {
-    const plan = await readDelivery(storage, planStepIds(value, value.requestId).plan);
-    if (plan.value?.status === "delivered" || plan.value?.status === "uncertain") return value;
-  }
-  if (value.status === "replying" && value.requestId) {
-    if ((await readDelivery(storage, replyId(value))).value?.status === "delivered") return value;
-    const first = await readDelivery(storage, replySegmentId(value.conversationId, value.requestId, 0));
-    if (first.value?.status === "delivered") return value;
-  }
+  if (await workingEnded(storage, value, !!value.supervisor)) return value;
 };
+
+// A plan clears native status for every source, but only Supervisor's working eyes.
+export async function workingEnded(storage: ExtensionStorageApi, event: Inbound, includePlan: boolean) {
+  const terminal = (item: Inbound) => ["completed", "skipped", "failed", "uncertain"].includes(item.status);
+  if (terminal(event)) return true;
+  if (!event.requestId) return false;
+  if (includePlan) {
+    const { value: plan } = await readDelivery(storage, planStepIds(event, event.requestId).plan);
+    if (plan && planMayBeVisible(plan)) return true;
+  }
+  const owner = event.supervisor && event.joinedId ? (await readInbound(storage, event.joinedId)).value : event;
+  if (!owner || owner.requestId !== event.requestId) return false;
+  if (terminal(owner)) return true;
+  if (owner.status !== "replying") return false;
+  const first =
+    (await readDelivery(storage, replyId(owner))).value ??
+    (await readDelivery(storage, replySegmentId(event.conversationId, event.requestId, 0))).value;
+  return first?.status === "delivered" || first?.status === "uncertain";
+}

@@ -108,6 +108,7 @@ export const gatewayRequests = (
         finish: (result: GatewayResult) => void;
       }
     | undefined;
+  let reactions = Promise.resolve();
   let closed = false;
   const close = () => {
     closed = true;
@@ -198,7 +199,12 @@ export const gatewayRequests = (
       }
     },
     async reaction({ target, authorize, action, emoji, messageTs }) {
-      return postResult(await send(target, { kind: "reaction", action, emoji, messageTs }, authorize));
+      const result = reactions.then(() => send(target, { kind: "reaction", action, emoji, messageTs }, authorize));
+      reactions = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return postResult(await result);
     },
     async audience(target) {
       const { kind } = await send(target, { kind: "audience" });
