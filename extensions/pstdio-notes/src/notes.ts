@@ -101,9 +101,11 @@ export const listNotes = async (mount: NotesMount, files?: NotesFileList) => {
   for (const file of noteFiles) {
     const id = file.path.slice(0, -CONTENT_PATH.length);
     try {
+      const document = await readNoteDocument(mount, id, paths);
       notes.push({
         id,
-        title: await readNoteTitle(mount, id, paths),
+        title: document.title || "New note",
+        body: document.body,
         folderId: (await readSidecar(mount, noteFolderPath(id), paths)) || undefined,
         updatedAt: file.updatedAt ?? "",
       });
