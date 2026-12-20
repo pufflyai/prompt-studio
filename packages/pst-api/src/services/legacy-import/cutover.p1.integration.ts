@@ -36,10 +36,16 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     const { records } = await storage.open({ owner: { workbenchId, extensionId } });
     await records.commit({
       operationId: "base",
-      edits: [{ recordId: "original", replace: { title: "from old storage" } }],
+      edits: [{ recordId: "original", replace: { title: after ? "from old storage" : "older snapshot" } }],
     });
     await db.pglite.query('UPDATE owners SET joined=true,"after"=$2 WHERE extension_id=$1', [extensionId, after]);
-    await records.commit({ operationId: `pending-${name}`, edits: [{ recordId: name, replace: { title: name } }] });
+    await records.commit({
+      operationId: `pending-${name}`,
+      edits: [
+        { recordId: name, replace: { title: name } },
+        ...(after ? [] : [{ recordId: "original", set: { "/title": "my offline title", "/extra": "offline field" } }]),
+      ],
+    });
     const resource = { projectId: workbenchId, extensionId, type: "note" };
     await createResourceLinksDBService(db.db).add({ ...resource, id: name }, [
       { ...resource, id: "original", role: "source" },
@@ -116,6 +122,16 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       const records = app.domain.recordsService;
       const notes = records.forOwner({ projectId: workbenchId, ownerId: extensionId });
       expect((await notes.get(name))?.value.title).toBe(name);
+      expect(await notes.outcome(`pending-${name}`)).toEqual({ operationId: `pending-${name}`, state: "offline" });
+      expect(
+        await records.forOwner({ projectId: workbenchId, ownerId: "other.tool" }).outcome(`pending-${name}`),
+      ).toBeUndefined();
+      await expect(
+        notes.commit({
+          operationId: `pending-${name}`,
+          edits: [{ id: name, kind: "note", replace: { title: "overwrite" } }],
+        }),
+      ).rejects.toThrow("operation_id_reused");
       const connect = () =>
         records.connectSpace({
           projectId: workbenchId,
@@ -146,12 +162,27 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     await second.synchronize();
     expect(third.status()).toMatchObject({ pending: false, needsAttention: false, downloaded: true });
     for (const { notes } of [a, b, c]) {
-      expect((await notes.get("original"))?.value.title).toBe("from old storage");
+      expect((await notes.get("original"))?.value).toMatchObject({ title: "from old storage", extra: "offline field" });
       for (const id of ["first", "second", "lagging"]) {
         expect((await notes.get(id))?.value.title).toBe(id);
         expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
       }
     }
+    for (const [name, home] of [
+      ["first", a],
+      ["second", b],
+      ["lagging", c],
+    ] as const) {
+      expect(await home.notes.outcome(`pending-${name}`)).toMatchObject({
+        operationId: `pending-${name}`,
+        state: "synced",
+      });
+    }
+    expect(await c.notes.outcome("pending-lagging")).toMatchObject({
+      state: "synced",
+      dropped: [{ id: "original", path: "/title" }],
+    });
+    expect(await a.notes.outcome("pending-second")).toBeUndefined();
     await Promise.all([first.disconnect(), second.disconnect(), third.disconnect()]);
   } finally {
     await Promise.all(closers.map((close) => close()));

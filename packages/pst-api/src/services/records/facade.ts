@@ -32,6 +32,13 @@ import { awaitsRelay } from "./space-file";
 import type { RecordsOwner } from "./types";
 import { createRecordWatcher } from "./watch";
 
+const operationReceipt = (space: SpaceHandle, operation: string, scoped: string) => {
+  const current = space.replica.admission(scoped);
+  if (current) return current.fingerprint.startsWith("legacy:") ? undefined : { id: scoped, admission: current };
+  const imported = space.replica.admission(operation);
+  if (imported?.fingerprint === `legacy:${scoped}`) return { id: operation, admission: imported };
+};
+
 const replayOperation = (space: SpaceHandle, id: string, hash: string, read: () => RecordOutcome | undefined) => {
   const admitted = space.replica.admission(id);
   if (!admitted) return undefined;
@@ -72,9 +79,9 @@ export const createOwnerRecords = (input: {
     return result;
   };
   const result = (space: SpaceHandle, operation: string) => {
-    const id = operationId(input.deviceId, ownerId, operation);
-    const admission = space.replica.admission(id);
-    if (!admission) return undefined;
+    const receipt = operationReceipt(space, operation, operationId(input.deviceId, ownerId, operation));
+    if (!receipt) return undefined;
+    const { id, admission } = receipt;
     const stored = space.store.outcome(id);
     if (!stored || stored.status === "unconfirmed") return undefined;
     if (stored.status === "authored") {
@@ -125,6 +132,10 @@ export const createOwnerRecords = (input: {
       const id = operationId(input.deviceId, ownerId, owned.operationId);
       const previous = replayOperation(space, id, hash, () => result(space, owned.operationId));
       if (previous) return previous;
+      // The released edit encoded different fields. Replaying a v2 request
+      // under its old operation ID could apply a user's change a second time.
+      if (space.replica.admission(owned.operationId)?.fingerprint === `legacy:${id}`)
+        throw new Error("operation_id_reused");
       if (!Array.isArray(owned.edits)) throw new Error("Record edits must be an array");
       await input.assets.verifyComplete(assetsInEdits(owned.edits));
       signal?.throwIfAborted();

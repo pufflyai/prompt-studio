@@ -8,7 +8,7 @@ import type { SyncSpace } from "pst-sync/encryption";
 import { serviceAddress } from "pst-sync/relay";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
-import { requestHash } from "../records/identity";
+import { operationId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
 import { createLegacyBridge } from "../relay/legacy-bridge";
 import { verifyActivity } from "./activity";
@@ -117,7 +117,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    14,
+    15,
     source.projectionDigest ?? null,
     documents,
     skillCount,
@@ -172,20 +172,29 @@ export type RecordPlan = Awaited<ReturnType<typeof recordPlan>>;
 const operations = async (plan: RecordPlan, owners: Map<number, RecordOwner>) => {
   const saves: Save[] = [];
   const ids = new Set<string>();
+  const receipts = new Map<string, string>();
   for await (const { ownerId, operation } of plan.source.operations(plan.projectId)) {
     if (ids.has(operation.operationId)) throw new Error("Duplicate operation ID across legacy owners");
     ids.add(operation.operationId);
     const owner = owners.get(ownerId)!;
     const save = pendingOperation(owner, operation, plan.device);
     if (owner.extensionId === "pstdio") pendingAllocation(operation, save);
+    // Keep the original save ID on the relay. Only the originating device and
+    // canonical extension may look up that unscoped ID through the SDK.
+    if (plan.relay && owner.extensionId !== "pstdio" && !coreAssetOwner(owner.extensionId))
+      receipts.set(save.id, operationId(plan.device, canonicalExtensionId(owner.extensionId), save.id));
     saves.push(save);
   }
   if (saves.length !== plan.owners.reduce((n, owner) => n + owner.pending, 0))
     throw new Error("Legacy operation count mismatch");
-  return saves;
+  return { saves, receipts };
 };
 
-export const stagePending = (store: Store, saves: Save[]) => {
+const importedReceipt = (scoped: string) => ({
+  status: "authored",
+  detail: { admission: { fingerprint: `legacy:${scoped}` } },
+});
+export const stagePending = (store: Store, saves: Save[], receipts?: Map<string, string>) => {
   const stored = store.pending();
   if (stored.length > saves.length) throw new Error("Unexpected staged saves");
   for (const [index, entry] of stored.entries())
@@ -193,7 +202,19 @@ export const stagePending = (store: Store, saves: Save[]) => {
       throw new Error("Staged pending verification failed");
   for (let offset = stored.length; offset < saves.length; offset += 32) {
     const pendingAdd = saves.slice(offset, offset + 32);
-    store.commit({ pendingAdd, meta: { legacy: { ...store.meta().legacy, pending: offset + pendingAdd.length } } });
+    const outcomes = pendingAdd.flatMap(({ id }) => {
+      const scoped = receipts?.get(id);
+      return scoped ? [{ save: id, ...importedReceipt(scoped) }] : [];
+    });
+    store.commit({
+      pendingAdd,
+      outcomes,
+      meta: { legacy: { ...store.meta().legacy, pending: offset + pendingAdd.length } },
+    });
+  }
+  for (const [id, scoped] of receipts ?? []) {
+    if (!isDeepStrictEqual(store.outcome(id), importedReceipt(scoped)))
+      throw new Error("Invalid imported operation receipt");
   }
   if (
     stored.length !== saves.length &&
@@ -273,7 +294,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   const { projectId, relay } = plan;
   const owners = new Map(plan.owners.map((owner) => [owner.id, owner]));
   for (const owner of owners.values()) store.registerKinds(owner.schema);
-  const saves = await operations(plan, owners);
+  const { saves, receipts } = await operations(plan, owners);
   const queue = pendingIndex(saves);
   verifyPendingFloors(plan.metadata, queue);
   const prefix = verifyRelayCursor(store, plan);
@@ -307,6 +328,7 @@ export const stageRecords = async (store: Store, plan: RecordPlan, progress?: Re
   plan.links?.verify(store);
   await stageLocalItems(store, plan);
   if (new Set(saves.map((s) => s.id)).size !== saves.length) throw new Error("Conflicting legacy room save");
-  stagePending(store, relay ? saves : []);
-  return { live, tombstones, pending: relay ? saves.length : 0 };
+  const pending = relay ? saves : [];
+  stagePending(store, pending, receipts);
+  return { live, tombstones, pending: pending.length };
 };
