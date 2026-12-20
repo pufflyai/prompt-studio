@@ -65,6 +65,7 @@ test("the Records provider exposes owner-bound records and atomic initial resour
     expect(env.extensionApiMode).toEqual(recordsExtensionApi);
     expect("scope" in env.storage).toBe(false);
     expect(env.storage.records.projectId).toBe("project-1");
+    expect(await env.storage.records.canMigrate()).toBe(true);
     expect("record" in env.activity).toBe(false);
     expect("listActivity" in env.sessions).toBe(false);
     if (env.extensionApiMode?.storage !== "records") throw new Error("Records mode required");

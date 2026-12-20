@@ -36,6 +36,7 @@ export const createRecordsStorageApi = (input: {
           await input.access.write();
           return target.commit(...args);
         };
+      if (key === "canMigrate") return () => input.access.migrate();
       if (key === "migrate")
         return async (version: number, run: Parameters<typeof records.migrate>[1]) => {
           try {

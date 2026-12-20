@@ -228,6 +228,7 @@ export const createOwnerRecords = (input: {
       return result(await ready(), id);
     },
     watch: createRecordWatcher({ ownerId, signal, ready, query }),
+    canMigrate: async () => true,
     migrate: input.migrate,
   };
   Object.defineProperty(api, recordsContextData, {

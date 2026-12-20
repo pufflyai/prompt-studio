@@ -177,5 +177,7 @@ export interface Records {
     listener: (update: RecordWindowUpdate) => void,
     options?: { signal?: AbortSignal },
   ): () => void;
+  /** Whether this source may also migrate legacy records arriving after the version marker. */
+  canMigrate(): Promise<boolean>;
   migrate(version: number, run: (previous: number, ids: RecordMigrationIds) => Promise<void>): Promise<void>;
 }
