@@ -57,6 +57,7 @@ export const withPlannedClone = <T>(
     files: ReturnType<typeof documentFilesFor>,
     recovery: ReturnType<typeof recoveryFilesFor>,
   ) => Promise<T>,
+  afterClose?: (backup: string) => Promise<void>,
 ) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
     const folder = join(input.home, "upgrade");
@@ -65,10 +66,11 @@ export const withPlannedClone = <T>(
     await flushDirectory(input.home);
     const source = `${input.startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
     const clone = await createDb({ path });
+    let result: T;
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
-      return await use(
+      result = await use(
         { inventory, changed: changedUpgradeUnits(original, inventory) },
         clone.pglite,
         backup,
@@ -78,6 +80,8 @@ export const withPlannedClone = <T>(
     } finally {
       await clone.close();
     }
+    await afterClose?.(backup);
+    return result;
   });
 
 export const planSqliteUpgrade = (input: Upgrade) => withPlannedClone(input, async (plan) => plan);

@@ -6,18 +6,19 @@ import { join } from "node:path";
 import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { scaleRow } from "pst-db/test-fixtures";
+import { createSyncSpace } from "pst-sync/encryption";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { createConnectionSecretStore } from "../../features/extensions/default-connection-secret-store";
 import { testKeychain } from "../../features/extensions/keychain.fixture";
 import { historyOwnerKey } from "../core-records/history/identity";
 import { privateFile } from "../records/space-file";
-import { stageSqliteRecords } from "./preferences";
+import { convertSqliteHome, stageSqliteRecords } from "./preferences";
 import { address, owner, project } from "./records.fixture";
 import { credentialRef, credentialValue, documentKey, largeText, seedMixed } from "./records-scale.fixture";
 import { openPreferenceStage } from "./relay-verification";
 
-const verifyStagedCredential = async (home: string, ref: string, secret: string) => {
-  const staged = openSqliteDatabase({ home: join(home, "upgrade/staged"), experimental: true });
+const verifyConvertedCredential = async (home: string, ref: string, secret: string) => {
+  const staged = openSqliteDatabase({ home, experimental: true });
   try {
     const { credentials } = createSqliteCoreServices(staged.db);
     const storageRoot = join(home, "storage");
@@ -38,8 +39,7 @@ const verifyStagedCredential = async (home: string, ref: string, secret: string)
   }
 };
 
-const fingerprint = (home: string, count: number) => {
-  const staged = join(home, "upgrade/staged");
+const fingerprint = (home: string, count: number, staged = join(home, "upgrade/staged")) => {
   const hash = createHash("sha256");
   for (const file of ["project.db", privateFile(historyOwnerKey(project))]) {
     const store = openPreferenceStage(staged, "p", file);
@@ -108,8 +108,15 @@ for (const count of [1000, 10000, 100000])
       expect(again.writes).toBe(0);
       expect(again.preferencePagesWritten).toBe(0);
       expect(again.fingerprints).toEqual(clean.fingerprints);
-      await verifyStagedCredential(home, credentialRef, credentialValue);
       expect(fingerprint(home, count)).toBe(expected);
+      const personal = await createSyncSpace({
+        projectId: "p",
+        spaceOwner: project.accountId,
+        keys: [{ generation: 1, secret: Buffer.alloc(32, 8).toString("base64url") }],
+      });
+      await convertSqliteHome({ ...input, projects: [{ ...input.projects[0]!, personal }] });
+      await verifyConvertedCredential(home, credentialRef, credentialValue);
+      expect(fingerprint(home, count, home)).toBe(expected);
     } finally {
       await rm(home, { recursive: true, force: true });
     }

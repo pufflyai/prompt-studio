@@ -1,6 +1,7 @@
 import type { Transaction } from "@electric-sql/pglite";
 import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
 import type { recoveryFilesFor } from "../services/extension-storage/recovery-files";
+import { defaultChoicePattern } from "./sqlite-upgrade-defaults";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { sharedHistoryKey } from "./sqlite-upgrade-metadata";
 import { checkPrivateCoverage } from "./sqlite-upgrade-private-cursors";
@@ -64,6 +65,7 @@ export const checkRelayCoverage = async (
   const invalid = await tx.query(
     `SELECT 1 FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
     (d.kind='local' AND d.key='records') OR
+    (d.kind='local' AND o.extension_id=$2 AND d.key LIKE $4) OR
     (d.kind='shared' AND d.key=$1 AND o.extension_id=$2) OR
     (d.kind='shared' AND d.key=$3 AND o.extension_id=$3) OR
     (d.kind IN ('local','shared') AND d.key LIKE '["native-markdown",%') OR
@@ -73,7 +75,7 @@ export const checkRelayCoverage = async (
     (d.kind='local' AND d.key LIKE '["ordered-native-room",%' AND EXISTS (
       SELECT 1 FROM documents room WHERE room.owner_id=d.owner_id AND room.kind='room'
       AND room.key='["editor-room",' || substr(d.key,length('["ordered-native-room",')+1)))) LIMIT 1`,
-    [projectInfoDocumentId, coreOwnerId, sharedHistoryKey],
+    [projectInfoDocumentId, coreOwnerId, sharedHistoryKey, defaultChoicePattern],
   );
   if (invalid.rows.length) throw new Error("Unconverted legacy documents");
   const incomplete = await tx.query(

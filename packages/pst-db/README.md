@@ -24,8 +24,9 @@ connection.close();
 ```
 
 Opening requires an explicit option or `PSTDIO_EXPERIMENTAL_SQLITE=1`. An existing
-home without this core's marker, and every home containing `pstdio.db*`, is
-refused. Reopening its own SQLite home is supported. Opening a home never starts conversion.
+home without this core's marker or with a live PGlite database is refused.
+Opening a home never starts conversion. The opted-in API can finish a
+previously committed switch before opening SQLite.
 
 The root export `stageSqliteCore({ home, startedAt, release })` is an offline
 qualification step. It holds the legacy lock and reads the private clone.
@@ -34,9 +35,31 @@ It stages the retained tables, submission receipts and device preferences in
 The importer checks the committed prefix again, compares each mapped column,
 and reports counts and fingerprints. A source change resets the affected table
 and the following tables in foreign-key order. An inconsistent staged row
-stops conversion. No step promotes the staged database or changes the live
-engine. Record conversion, external assets, secret migration and whole-home
-verification must complete before a switch can be safe.
+stops conversion. Core staging alone cannot promote the database.
+
+### Switching a verified home
+
+Only the internal `convertSqliteHome` coordinator initiates a switch. It is
+exercised on disposable homes. The released startup path does not call it.
+It verifies the complete table inventory, record spaces, file credentials
+and core integrity under the original lock. Joined projects must have
+matching relay inputs. An offline project retains its local orderer.
+
+After verification the coordinator closes the clone and staged databases.
+It writes restore instructions under `backups/sqlite-upgrade-<time>/` and
+commits a checksummed manifest in `pstdio.db.lock/sqlite-upgrade.json`.
+Older hosts refuse an extra file in that lock directory. A restart before
+this commit can reopen PGlite. Afterward the opted-in API verifies the
+original and converted files against the manifest and finishes interrupted
+moves. It retains the original database and sidecars in the backup, removes
+the working clone, writes the SQLite engine identity and installs the
+SQLite home marker last. The legacy lock inode and downgrade guard stay
+in place. Archived migration exports remain in the home.
+
+The credential check reads the original files without removing them.
+On the first signed startup the connection service moves each referenced
+secret only after a successful keychain readback. The database backup
+contains references. Keep the original storage directory with the home.
 
 The qualification tests use the five distinct SQL journals shipped from
 0.46.0 through 0.53.0. On Bun 1.4.4 on macOS ARM64, staging 100,000

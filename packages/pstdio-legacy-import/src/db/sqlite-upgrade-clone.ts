@@ -10,8 +10,8 @@ type Upgrade = { home: string; startedAt: number; release: string };
 type Clone = { work: string; path: string; backup: string };
 const database = "pstdio.db";
 // The released engine stores index nodes and recovery payloads outside the PostgreSQL directory.
-const roots = [database, `${database}-documents`, `${database}-index-nodes`, `${database}-recovery`];
-const info = (file: string) =>
+export const roots = [database, `${database}-documents`, `${database}-index-nodes`, `${database}-recovery`];
+export const info = (file: string) =>
   lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
     return undefined;
@@ -25,7 +25,7 @@ export const requireCloneCapacity = (available: number, bytes: number) => {
     );
 };
 
-const inventory = async (root: string, names: string[]) => {
+export const inventory = async (root: string, names: string[], requireDatabase = true) => {
   const folders: string[] = [];
   const files: { path: string; bytes: number }[] = [];
   const visit = async (path: string, folder = false) => {
@@ -38,18 +38,18 @@ const inventory = async (root: string, names: string[]) => {
     } else throw new Error(`Unexpected link or file type in SQLite upgrade input: ${path}`);
   };
   for (const name of names) await visit(name, roots.includes(name));
-  if (!files.some((file) => file.path === "pstdio.db/PG_VERSION"))
+  if (requireDatabase && !files.some((file) => file.path === "pstdio.db/PG_VERSION"))
     throw new Error("Missing legacy database for SQLite upgrade");
   return { folders, files };
 };
 
-const sha256 = async (path: string) => {
+export const sha256 = async (path: string) => {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 };
 
-const durable = async (path: string, value: string) => {
+export const durable = async (path: string, value: string) => {
   const file = await open(path, "wx", 0o600);
   try {
     await file.writeFile(value);
@@ -76,7 +76,12 @@ const cloneFiles = async (home: string, work: string, tree: Awaited<ReturnType<t
   await flushDirectory(work);
 };
 
-const manifest = async (root: string, source: string, release: string, tree: Awaited<ReturnType<typeof inventory>>) => {
+export const manifest = async (
+  root: string,
+  source: string,
+  release: string,
+  tree: Awaited<ReturnType<typeof inventory>>,
+) => {
   const files = [];
   for (const entry of tree.files) files.push({ ...entry, sha256: await sha256(join(root, entry.path)) });
   const bytes = files.reduce((sum, file) => sum + file.bytes, 0);

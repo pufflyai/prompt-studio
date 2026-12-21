@@ -47,6 +47,17 @@ export const buildSqliteApp = async (
   dependencies: AppDependencies = productionAppDependencies,
 ) => {
   requireDedicatedHome(input.config);
+  const home = resolvePstHome();
+  // Only resume an already committed switch. An opt-in flag alone must
+  // never turn opening an existing PGlite home into permission to convert it.
+  if (
+    !lstatSync(join(home, ".pstdio-sqlite-home-v1"), { throwIfNoEntry: false }) &&
+    lstatSync(join(home, "pstdio.db.lock"), { throwIfNoEntry: false })?.isDirectory() &&
+    lstatSync(join(home, "pstdio.db.lock", "sqlite-upgrade.json"), { throwIfNoEntry: false })
+  ) {
+    const { resumeSqliteSwitch } = await import("pst-db");
+    await resumeSqliteSwitch({ home });
+  }
   const { app, runtimeHost, storageRoot, requestQuietPeriod, eventBus } = createAppTransport(input);
   let deps!: RouteDeps;
   const getDeps = () => deps;

@@ -23,7 +23,11 @@ const requireLegacyHome = (path: string) => {
   if (path === ":memory:") return;
   const home = dirname(path);
   const present = (name: string) => lstatSync(join(home, name), { throwIfNoEntry: false });
-  if (present(".pstdio-sqlite-home-v1") || present("app.db.writer-lock"))
+  if (
+    present(".pstdio-sqlite-home-v1") ||
+    present("app.db.writer-lock") ||
+    (present("pstdio.db.lock")?.isDirectory() && present("pstdio.db.lock/sqlite-upgrade.json"))
+  )
     throw new Error(
       "Cannot open a SQLite home with the legacy database. Select the same SQLite provider to reopen it.",
     );

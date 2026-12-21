@@ -1,5 +1,15 @@
 import { Database } from "bun:sqlite";
-import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 
 export const sqliteMarkerName = ".pstdio-sqlite-home-v1";
@@ -47,7 +57,28 @@ export const inspectSqliteHome = (home: string) => {
   if (home === ":memory:") return;
   const entries = readdirSync(home);
   const marker = join(home, sqliteMarkerName);
-  if (entries.some((name) => name.startsWith("pstdio.db")))
+  // Converted homes retain the legacy lock inode and downgrade fence. Never
+  // admit the original database or a partially moved sidecar alongside SQLite.
+  const converted = existsSync(marker) && entries.includes(".pstdio-engine.json");
+  if (converted) {
+    if (!lstatSync(join(home, "pstdio.db.lock"), { throwIfNoEntry: false })?.isDirectory())
+      throw new Error("Missing SQLite conversion fence");
+    for (const file of ["app.db", ".pstdio-engine.json", "pstdio.db.lock/sqlite-upgrade.json"]) {
+      const entry = lstatSync(join(home, file), { throwIfNoEntry: false });
+      if (!entry?.isFile() || entry.nlink !== 1 || !entry.size)
+        throw new Error("Missing or damaged converted SQLite home");
+    }
+    const identity = JSON.parse(readFileSync(join(home, ".pstdio-engine.json"), "utf8"));
+    if (identity?.engine !== "sqlite" || identity?.format !== 1 || identity?.baseline !== "0.50")
+      throw new Error("Unexpected SQLite engine identity");
+  }
+  const retained = new Set([
+    "pstdio.db.lock",
+    "pstdio.db.lock.sqlite",
+    "pstdio.db.lock.sqlite-journal",
+    "pstdio.db-migration-exports",
+  ]);
+  if (entries.some((name) => name.startsWith("pstdio.db") && !(converted && retained.has(name))))
     throw new Error(
       "Experimental SQLite requires an explicitly opted-in empty home; existing PGlite homes need the later importer.",
     );

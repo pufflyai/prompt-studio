@@ -1,0 +1,197 @@
+import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDb } from "pst-db";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import { openStore } from "pstdio-records";
+import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
+import { convertSqliteHome } from "./preferences";
+import { address, fixture } from "./records.fixture";
+import { switchInput } from "./switch.fixture";
+
+const temporary = async (run: (home: string) => Promise<void>) => {
+  const home = await mkdtemp(join(tmpdir(), "ps-switch-"));
+  try {
+    await fixture(home, false);
+    await run(home);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+};
+const stopAt = async (home: string, phase: string) => {
+  const child = Bun.spawn([process.execPath, join(import.meta.dirname, "switch.fixture.ts"), home, phase], {
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const errors = await new Response(child.stderr).text();
+  await child.exited;
+  expect(child.signalCode, errors).toBe("SIGKILL");
+};
+const digest = async (file: string) =>
+  createHash("sha256")
+    .update(await readFile(file))
+    .digest("hex");
+test(
+  "a verified switch resumes every rename after process death and leaves the original database recoverable",
+  () =>
+    temporary(async (home) => {
+      const input = switchInput(home);
+      const backup = join(home, "backups/sqlite-upgrade-129");
+      const legacy = join(home, "pstdio.db");
+      const original = await digest(join(legacy, "global/pg_control"));
+      const docs = join(home, "pstdio.db-documents");
+      await mkdir(docs, { recursive: true });
+      await writeFile(join(docs, "probe"), "original document");
+      await stopAt(home, "verified");
+      expect(await digest(join(legacy, "global/pg_control"))).toBe(original);
+      expect(existsSync(join(home, "app.db"))).toBe(false);
+      for (const phase of [
+        "committed",
+        "moved-database",
+        "backed-up",
+        "installed-core",
+        "installed-records",
+        "cleaned",
+      ]) {
+        await stopAt(home, phase);
+        if (phase === "moved-database") {
+          expect(existsSync(legacy)).toBe(false);
+          expect(await readFile(join(docs, "probe"), "utf8")).toBe("original document");
+        }
+        await expect(createDb({ path: legacy })).rejects.toThrow("SQLite");
+        expect(() => openSqliteDatabase({ home, experimental: true })).toThrow();
+      }
+      await convertSqliteHome(input);
+      await convertSqliteHome(input);
+      expect(existsSync(legacy)).toBe(false);
+      expect(existsSync(join(backup, "work"))).toBe(false);
+      expect(await readFile(join(backup, "pstdio.db-documents/probe"), "utf8")).toBe("original document");
+      expect(await digest(join(backup, "pstdio.db/global/pg_control"))).toBe(original);
+      expect(await readFile(join(backup, "README.md"), "utf8")).toContain("since-upgrade.jsonl");
+      expect(await Bun.file(join(home, ".pstdio-engine.json")).json()).toMatchObject({
+        engine: "sqlite",
+        baseline: "0.50",
+      });
+      const db = openSqliteDatabase({ home, experimental: true });
+      try {
+        const local = createSqliteCoreServices(db.db);
+        expect(local.meta.get("converted")).toBe(true);
+        expect(local.meta.get("upgrade.convertedAt")).toBeNumber();
+        expect(local.projects.page(undefined, 1)[0]?.id).toBe("p");
+        const store = openStore({
+          path: join(home, "records/p/project.db"),
+          schema: { "example.notes/note": { text: ["/body"] } },
+        });
+        try {
+          expect(store.get(address)?.val.body).toBe("shared local");
+          expect(store.pending()).toHaveLength(0);
+        } finally {
+          store.close();
+        }
+      } finally {
+        db.close();
+      }
+      await expect(createDb({ path: legacy })).rejects.toThrow("SQLite");
+      // Exercise an actual rollback without modifying the only backup.
+      const restored = join(home, "restored");
+      await mkdir(restored);
+
+      await cp(join(backup, "pstdio.db"), join(restored, "pstdio.db"), { recursive: true });
+      const source = await createDb({ path: join(restored, "pstdio.db") });
+      try {
+        expect((await source.pglite.query("SELECT id FROM projects")).rows).toEqual([{ id: "p" }]);
+      } finally {
+        await source.close();
+      }
+    }),
+  60000,
+);
+test(
+  "a verified switch refuses a preexisting SQLite destination before committing",
+  () =>
+    temporary(async (home) => {
+      const records = join(home, "records");
+      await mkdir(records);
+      await writeFile(join(records, "preserve"), "original");
+      await expect(convertSqliteHome(switchInput(home))).rejects.toThrow();
+      expect(await readFile(join(records, "preserve"), "utf8")).toBe("original");
+      const original = await createDb({ path: join(home, "pstdio.db") });
+      await original.close();
+    }),
+  30000,
+);
+test(
+  "a committed switch rejects substituted records and resumes after repair",
+  () =>
+    temporary(async (home) => {
+      await stopAt(home, "installed-core");
+      const records = join(home, "upgrade/staged/records");
+      const file = join(records, "p/project.db");
+      const bytes = await readFile(file);
+      await writeFile(file, "damaged");
+      await expect(convertSqliteHome(switchInput(home))).rejects.toThrow("changed");
+      await writeFile(file, bytes);
+      await rename(records, `${records}-saved`);
+      await symlink(`${records}-saved`, records);
+      await expect(convertSqliteHome(switchInput(home))).rejects.toThrow();
+      await rm(records);
+      await rename(`${records}-saved`, records);
+      await convertSqliteHome(switchInput(home));
+      openSqliteDatabase({ home, experimental: true }).close();
+      const engine = join(home, ".pstdio-engine.json");
+      const saved = await readFile(engine);
+      await writeFile(engine, "{}");
+      expect(() => openSqliteDatabase({ home, experimental: true })).toThrow("engine");
+      await writeFile(engine, saved);
+      await rename(join(home, "app.db"), join(home, "missing"));
+      expect(() => openSqliteDatabase({ home, experimental: true })).toThrow();
+      expect(existsSync(join(home, "app.db"))).toBe(false);
+    }),
+  60000,
+);
+
+test(
+  "an unknown project database cannot be promoted alongside verified records",
+  () =>
+    temporary(async (home) => {
+      const input = switchInput(home);
+      await stopAt(home, "verified");
+      const unverified = join(home, "upgrade/staged/records/unknown");
+      await mkdir(unverified);
+      await writeFile(join(unverified, "project.db"), "other");
+      await expect(convertSqliteHome(input)).rejects.toThrow("Unexpected");
+      expect(existsSync(join(home, "pstdio.db.lock/sqlite-upgrade.json"))).toBe(false);
+    }),
+  30000,
+);
+
+test(
+  "referenced file credentials must be readable before committing a switch",
+  () =>
+    temporary(async (home) => {
+      const input = switchInput(home);
+      const files = createFileConnectionSecretStore(join(home, "storage"));
+      const secret = "🦊東京".repeat(900);
+      const ref = await files.set(secret);
+      const original = await createDb({ path: join(home, "pstdio.db") });
+      try {
+        await original.pglite.query(
+          `INSERT INTO credentials(id,extension_id,contribution_id,provider,auth_type,scopes,secret_ref,created_at,updated_at)
+   VALUES ('cred','example.notes','auth','test','bearer',ARRAY['read','write'],$1,now(),now())`,
+          [ref],
+        );
+      } finally {
+        await original.close();
+      }
+      await files.delete(ref);
+      await expect(convertSqliteHome(input)).rejects.toThrow("credential");
+      expect(existsSync(join(home, "pstdio.db.lock/sqlite-upgrade.json"))).toBe(false);
+      await files.set(secret, ref);
+      await convertSqliteHome(input);
+      expect(await files.get(ref)).toBe(secret);
+    }),
+  30000,
+);
