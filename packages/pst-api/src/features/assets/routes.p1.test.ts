@@ -1,19 +1,14 @@
-import { expect, test } from "bun:test";
-import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect } from "bun:test";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testProjectHome } from "../../test-utils/test-project-home";
 
-test("asset routes publish verified bytes, resume by offset, and enforce the installed extension owner", async () => {
-  const root = await mkdtemp(join(tmpdir(), "asset-routes-"));
-  const previousHome = process.env.PSTDIO_HOME;
-  const previousDefaults = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  const handle = await createTestApp({ storageRoot: join(root, "storage") });
+testProjectHome("asset routes check ownership, resume uploads and retain large files", async ({ open, root, mode }) => {
+  const payload = randomBytes(26 * 1024 * 1024 + 1);
+  let fileUrl: string;
+  const handle = await open();
   const json = (path: string, body: unknown, method = "POST") =>
     handle.app.request(`/v1${path}`, {
       method,
@@ -21,6 +16,7 @@ test("asset routes publish verified bytes, resume by offset, and enforce the ins
       body: JSON.stringify(body),
     });
   try {
+    await handle.startupSettled;
     const response = await json("/projects", folderProjectInput({ name: "Assets" }));
     expect(response.status).toBe(201);
     const project = await response.json();
@@ -33,7 +29,7 @@ test("asset routes publish verified bytes, resume by offset, and enforce the ins
         version: "1.0.0",
         publisher: "example",
         main: "extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${mode.apiVersion}` },
       }),
     );
     await writeFile(
@@ -110,16 +106,25 @@ test("asset routes publish verified bytes, resume by offset, and enforce the ins
     const legacyUpload = await handle.app.request(`/v1${base}/files`, {
       method: "POST",
       headers: { "content-type": "application/octet-stream", "x-file-name": "large.bin" },
-      body: new Blob([new Uint8Array(26 * 1024 * 1024)]).stream(),
+      body: new Blob([payload]).stream(),
     });
     expect(legacyUpload.status).toBe(201);
-    expect(await legacyUpload.json()).toMatchObject({ name: "large.bin", size: 26 * 1024 * 1024 });
+    const uploaded = await legacyUpload.json();
+    expect(uploaded).toMatchObject({ name: "large.bin", size: payload.byteLength });
+    fileUrl = uploaded.url;
   } finally {
     await handle.close();
-    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previousHome;
-    if (previousDefaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaults;
-    await rm(root, { recursive: true, force: true });
+  }
+
+  const reopened = await open();
+  try {
+    await reopened.startupSettled;
+    const response = await reopened.app.request(fileUrl);
+    expect(response.status).toBe(200);
+    const digest = createHash("sha256");
+    for await (const chunk of response.body!) digest.update(chunk);
+    expect(digest.digest("hex")).toBe(createHash("sha256").update(payload).digest("hex"));
+  } finally {
+    await reopened.close();
   }
 });
