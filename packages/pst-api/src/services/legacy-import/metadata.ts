@@ -36,8 +36,16 @@ export const metadataRecords = async (source: LegacyRecordSource, projectId: str
   }
   const references = await source.historyReferences(projectId);
   const sharedDocuments = [];
-  if (info) sharedDocuments.push(JSON.stringify([coreOwnerId, projectInfoDocumentId]));
-  if (references) sharedDocuments.push(historyReferenceName);
+  if (info)
+    sharedDocuments.push({
+      name: JSON.stringify([coreOwnerId, projectInfoDocumentId]),
+      state: () => source.checkpointState(projectId, coreOwnerId, projectInfoDocumentId),
+    });
+  if (references)
+    sharedDocuments.push({
+      name: historyReferenceName,
+      state: () => source.checkpointState(projectId, historyReferenceName, historyReferenceName),
+    });
   return { metadata: records, references, sharedDocuments };
 };
 const referenceRecord = ({ key, value }: { key: string; value: string }) => {

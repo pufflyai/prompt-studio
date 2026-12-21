@@ -25,7 +25,7 @@ import { checkRelayCoverage } from "./sqlite-upgrade-coverage";
 import { legacyDocumentGroups, legacyDocumentPages, legacyFields } from "./sqlite-upgrade-documents";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { legacyAddresses, legacyLinks } from "./sqlite-upgrade-links";
-import { legacyHistoryReferences, legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
+import { checkpointState, legacyHistoryReferences, legacyProjectInfo, legacyVersions } from "./sqlite-upgrade-metadata";
 import { legacyNumberProjects, legacyNumbers, legacyPrefixes } from "./sqlite-upgrade-numbers";
 import { privateGroups, privateIdentity, privatePages, privateReferences } from "./sqlite-upgrade-private";
 import { privateCursors, privateTranscriptHeads } from "./sqlite-upgrade-private-cursors";
@@ -154,6 +154,8 @@ export const legacyRecordSource = (
   boards: () => legacyBoards(tx),
   viewPages: (board: Parameters<typeof legacyViewPages>[1]) => legacyViewPages(tx, board),
   transfers: (projectId: string) => legacyTransfers(tx, projectId),
+  checkpointState: (projectId: string, extensionId: string, key: string) =>
+    checkpointState(tx, files, projectId, extensionId, key),
   historyReferences: (projectId: string) => legacyHistoryReferences(tx, files, projectId),
   projectInfo: (projectId: string) => legacyProjectInfo(tx, files, projectId),
   versions: (projectId: string) => legacyVersions(tx, files, projectId),

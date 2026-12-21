@@ -118,6 +118,7 @@ export const startCoreDocumentSync = (input: {
             space,
             documentId,
             store: projectInfo.documentStore,
+            checkpoint: legacyBridge(config).checkpoint(space.spaceOwner, documentId),
             relay: relay(documentId),
             quarantine: quarantine(documentId),
           }),

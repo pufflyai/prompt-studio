@@ -87,6 +87,7 @@ export const createPersonalDocuments = (input: {
       space,
       documentId,
       relay: relayFor(space, input.subscribe)(documentId),
+      checkpoint: legacyBridge(config).checkpoint(space.spaceOwner, documentId),
       quarantine: createSyncQuarantine({ accountId: config.accountId, projectId: config.workbenchId, documentId }),
     });
   const close = () => {

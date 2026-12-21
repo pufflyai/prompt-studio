@@ -56,3 +56,37 @@ test("a refusal freezes sibling writers across restarts but keeps verified priva
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("a live checkpoint survives restart without freezing uploads or certifying a stale clone", async () => {
+  const root = await mkdtemp(join(tmpdir(), "legacy-checkpoint-"));
+  try {
+    const open = () =>
+      createLegacyBridge(
+        {
+          relayOrigin: "https://relay.example",
+          managerOrigin: "https://accounts.example",
+          accountId: "team",
+          workbenchId: "p",
+        },
+        root,
+      );
+    const bridge = open();
+    const check = bridge.checkpoint(null, "doc");
+    const old = async () => new Uint8Array([5, 1]);
+    const latest = async () => new Uint8Array([5, 2]);
+    await check(7, await old());
+    expect(open().upgraded()).toBe(false);
+    expect(await open().head(null, "doc")).toBeUndefined();
+    expect(await open().documentHead(null, "doc", old)).toBe(7);
+    expect(await open().documentHead(null, "doc", latest)).toBeUndefined();
+    expect(await open().documentHead("team", "doc", old)).toBeUndefined();
+    await check(8, await latest());
+    expect(await open().documentHead(null, "doc", old)).toBeUndefined();
+    const frozen = open().document(null, "doc");
+    await frozen.freeze();
+    await frozen.complete(9);
+    expect(await open().documentHead(null, "doc", old)).toBe(9);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -32,6 +32,8 @@ export interface SyncFailure {
   envelope: unknown;
 }
 export interface DocumentSyncInput {
+  /** A verified v1 document can prove its position again when this home converts. */
+  checkpoint?: (sequence: number, state: Uint8Array) => Promise<void>;
   owner: StorageOwner;
   store: DocumentStore;
   space: SyncSpace;

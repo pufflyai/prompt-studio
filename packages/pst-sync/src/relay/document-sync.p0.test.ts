@@ -982,3 +982,49 @@ test("frozen sibling saves the verified head without publishing or certifying un
     writer.sync.close();
   }
 });
+
+test("live document receipts retry failed persistence and never certify skipped updates", async () => {
+  const { relay } = relayFixture();
+  const store = createMemoryDocumentStore();
+  const saved: number[] = [];
+  let failed = false;
+  const sync = createDocumentSync({
+    owner,
+    store,
+    space,
+    documentId,
+    relay,
+    quarantine: async () => {},
+    checkpoint: async (sequence, state) => {
+      if (!failed) {
+        failed = true;
+        throw new Error("Write failed");
+      }
+      const doc = new Y.Doc();
+      try {
+        Y.applyUpdate(doc, state);
+        expect(doc.getMap("values").get("key")).toBe("ok");
+      } finally {
+        doc.destroy();
+      }
+      saved.push(sequence);
+    },
+  });
+  try {
+    await sync.synchronize();
+    expect(saved).toEqual([]);
+    await store.transaction(owner, async ({ document }) => {
+      document.getMap("values").set("key", "ok");
+    });
+    await expect(sync.synchronize()).rejects.toThrow("Write failed");
+    await sync.synchronize();
+    await sync.synchronize();
+    expect(saved).toEqual([1]);
+    await relay.update({ updateId: createSyncId(), payload: "AAAA", blobIds: [] });
+    await sync.synchronize();
+    expect((await sync.status()).needsAttention).toBe(true);
+    expect(saved).toEqual([1]);
+  } finally {
+    sync.close();
+  }
+});
