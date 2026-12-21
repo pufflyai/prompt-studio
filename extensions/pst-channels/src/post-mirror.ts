@@ -1,6 +1,6 @@
 import { type CommandContext, eventRef } from "@pstdio/sdk/extensions";
 import type { Delivery } from "./delivery";
-import { readDelivery, readDeliveryText, save } from "./store";
+import { readDelivery, readDeliveryText, save, stageDeliveryPayload } from "./store";
 
 const posted = eventRef<{
   sessionId: string;
@@ -21,6 +21,7 @@ export async function mirrorDelivery(ctx: CommandContext, delivery: Delivery) {
   if (delivery.status !== "delivered" || !delivery.mirrorPending || !post || subject?.kind !== "session-request")
     return;
   const { deviceId, sessionId, requestId } = subject;
+  const text = await readDeliveryText(ctx.storage, delivery);
   const result = await ctx.events.emit(posted, {
     sessionId,
     requestId,
@@ -28,14 +29,21 @@ export async function mirrorDelivery(ctx: CommandContext, delivery: Delivery) {
     runId: delivery.grantId,
     ...(post.agentId ? { agentId: post.agentId } : {}),
     postId: id,
-    text: await readDeliveryText(ctx.storage, delivery),
+    text,
     channelName: post.channelName,
     createdAt,
   });
   if (result.diagnostics?.some((d) => d.extensionId === "pstdio.agents") || (post.agentId && !result.delivered)) return;
   const { record, value } = await readDelivery(ctx.storage, id);
   if (!value?.mirrorPending || value.status !== "delivered") return;
-  await save(ctx.storage, record, { ...value, mirrorPending: false, revision: value.revision + 1 });
+  // Keep the text for history and the digest for replay without retaining the uploaded bytes.
+  const asset = value.replyFiles ? await stageDeliveryPayload(ctx.storage, text) : undefined;
+  await save(
+    ctx.storage,
+    record,
+    { ...value, ...(asset ? { filesReleased: true } : {}), mirrorPending: false, revision: value.revision + 1 },
+    asset,
+  );
 }
 
 export async function recoverMirrors(ctx: CommandContext, cursor?: string) {

@@ -7,6 +7,7 @@ import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writ
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
+import { post } from "./post";
 import { permit, providerTransport } from "./provider-worker";
 import { recoverReaction } from "./reaction-recovery";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
@@ -755,12 +756,12 @@ test("receipt IDs recover the opening without user request metadata", async () =
 });
 
 // Fails the next save that marks a delivery delivered, after Slack accepted its post.
-const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>) => {
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>, status = "delivered") => {
   const commit = storage.records.commitIfCurrent.bind(storage.records);
   let armed = true;
   storage.records.commitIfCurrent = async (input) => {
     const delivered = input.edits.some(
-      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === status,
     );
     if (armed && delivered) {
       armed = false;
@@ -1659,15 +1660,101 @@ test.each(["app_mention", "message"] as const)("a direct thread mention cannot f
   });
 });
 
-test.each([
-  "Supervisor",
-  "existing",
-  "new",
-] as const)("%s requests can react only in their thread without replacing the reply", async (kind) => {
-  const { ctx, storage, drain, finish, posts, state, cleared } = await setup({
+test("session loss after an explicit file answer does not post a stopped note", async () => {
+  const { storage, state, drain, finish, posts, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const current = await readInbound(storage, inboundId(root));
+  const text = JSON.stringify({ message: "See screenshot", files: [{ name: "shot.png", data: "YQ==" }] });
+  await save(
+    storage,
+    current.record,
+    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
+    await stageDeliveryPayload(storage, text),
+  );
+  failNextDeliveredSave(storage, "completed");
+  finish("completed");
+  await drain(2);
+  expect((await inbound())?.status).toBe("replying");
+  state.refusal = "expired_submission_key";
+  await drain(3);
+  expect(posts).toEqual([opening, "See screenshot"]);
+});
+
+test.each(["repeat", "temporary failure"])("a file-only draft survives a transcript %s", async (mode) => {
+  const { ctx, storage, state, drain, finish, posts, inbound, transport } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const files = await stageFiles(storage);
+  const answer = mode === "repeat" ? opening : "The build is green again.";
+  const uploads: unknown[] = [];
+  const post = transport.post;
+  transport.post = async (request) => {
+    uploads.push(request.files);
+    return post(request);
+  };
+  const get = ctx.sessions.getConversation;
+  if (mode === "temporary failure")
+    ctx.sessions.getConversation = async () => {
+      ctx.sessions.getConversation = get;
+      throw new Error("temporarily unavailable");
+    };
+  finish("completed", [...planned, { id: "answer", role: "assistant", parts: [{ type: "text", text: answer }] }]);
+  await drain(5);
+  expect(posts).toEqual([opening, answer]);
+  expect(uploads).toEqual([files]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+async function stageFiles(storage: CommandContext["storage"]) {
+  const current = await readInbound(storage, inboundId(root));
+  const files = [{ name: "shot.png", data: "YQ==" }];
+  const text = JSON.stringify({ files });
+  await save(
+    storage,
+    current.record,
+    { ...current.value!, replyFiles: true, customReplyDigest: Bun.CryptoHasher.hash("sha256", text, "hex") },
+    await stageDeliveryPayload(storage, text),
+  );
+  return files;
+}
+
+for (const staged of [true, false]) {
+  test.each([
+    "post",
+    "multipart",
+    "stream",
+  ] as const)(`an unchanged early answer shares files staged ${staged ? "before" : "after"} the early pass (%s)`, async (mode) => {
+    const { storage, state, drain, finish, inbound, transport, posts } = await setup({
+      replyMode: mode === "post" ? undefined : mode,
+    });
+    await drain(2);
+    state.messages = spoken({ type: "text", text: "The answer is 42." }, { type: "step-finish" });
+    if (!staged) await drain(2);
+    const files = await stageFiles(storage);
+    if (staged) await drain(2);
+    const uploads: unknown[] = [];
+    const post = transport.post;
+    transport.post = async (request) => {
+      uploads.push(request.files);
+      return post(request);
+    };
+    finish("completed", state.messages);
+    await drain(4);
+    expect(uploads).toEqual([files]);
+    expect(posts).toEqual(staged ? ["The answer is 42."] : ["The answer is 42.", "The answer is 42."]);
+    expect((await inbound())?.status).toBe("completed");
+  });
+}
+
+async function reactionFixture(kind: "Supervisor" | "new" | "existing") {
+  const fixture = await setup({
     replyMode: "multipart",
     session: kind === "Supervisor" ? undefined : kind,
   });
+  const { ctx, storage, drain, state } = fixture;
   const targets: string[] = [];
   if (kind !== "Supervisor") {
     ctx.sessions.get = async () =>
@@ -1704,6 +1791,60 @@ test.each([
   };
   const calls: unknown[] = [];
   reactionRoutes.set(ctx.projectId, slackRouter(ctx, calls).reactions);
+  return { ...fixture, task, targets, calls };
+}
+
+test("threaded file posts retain the file receipt and authorize reactions only for their share", async () => {
+  const { ctx, storage, state, drain, task: base, calls } = await reactionFixture("existing");
+  state.messages = planned;
+  await drain(2);
+  const task = {
+    ...base,
+    workspaceId: running.workspaceId,
+    workspaceFiles: { ...ctx.workspaceFiles!, readBytes: async () => Buffer.from("ok") },
+    workspaces: {
+      ...ctx.workspaces,
+      listFiles: async () => ({ entries: [{ path: "log.txt", type: "file", size: 2 }], truncated: false }) as never,
+    },
+  };
+  const controller = new AbortController();
+  const uploadTs = "1710000030.000001";
+  const worker = outboundWorker(
+    ctx,
+    running,
+    {
+      post: async ({ files }) => {
+        expect(files).toEqual([{ name: "log.txt", data: "b2s=" }]);
+        return { kind: "delivered", messageId: "F123", uploadTs };
+      },
+    },
+    controller.signal,
+  );
+  try {
+    const result = await post.run(task, { message: "Build log", files: ["log.txt"] });
+    expect(result).toMatchObject({ receipt: "F123", messageTs: uploadTs });
+    await react.run(task, { emoji: "eyes", messageTs: result.messageTs });
+    await react.run(task, { emoji: "eyes", messageTs: result.messageTs, remove: true });
+    const other = "1710000001.000002";
+    await acceptInbound(storage, { ...root, eventId: "Ev456", messageTs: other, threadTs: other });
+    await expect(react.run(task, { emoji: "eyes", messageTs: other })).rejects.toThrow("conversation");
+    expect(calls).toMatchObject([
+      { action: "add", messageTs: uploadTs },
+      { action: "remove", messageTs: uploadTs },
+    ]);
+  } finally {
+    controller.abort();
+    await worker;
+    reactionRoutes.delete(ctx.projectId);
+  }
+});
+
+test.each([
+  "Supervisor",
+  "existing",
+  "new",
+] as const)("%s requests can react only in their thread without replacing the reply", async (kind) => {
+  const { ctx, storage, drain, finish, posts, state, cleared, task, targets, calls } = await reactionFixture(kind);
   try {
     if (kind !== "Supervisor") expect(targets).toEqual([kind]);
     state.messages = planned;

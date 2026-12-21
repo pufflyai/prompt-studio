@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
@@ -37,6 +37,7 @@ import {
   writeConnection,
 } from "channels/src/store";
 import { replyDelivery } from "channels/src/task-reply";
+import { createWorkspaceFilesMount } from "pst-extensions";
 
 const binding: Binding = {
   schema: 1,
@@ -164,8 +165,8 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
     },
   });
   const transport: DeliveryTransport = {
-    async post({ target, text }) {
-      posts.push({ target, text });
+    async post({ target, text, files }) {
+      posts.push({ target, text, ...(files ? { files } : {}) });
       return { kind: "delivered", messageId: "1710000010.123456" };
     },
   };
@@ -1235,13 +1236,20 @@ test("status denial after a file retry acknowledges both queued messages once ac
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
-test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
+test.each([
+  "completed",
+  "disabled",
+  "files",
+  "multipart",
+  "stream",
+])("selected session accepts only its exact request’s reply (%s)", async (result) => {
   const { storage, ctx, transport, submitted, finish, posts } = await setup();
   const reactions: string[] = [];
   const worker = { ...ctx, startWorking: () => reactions.push("add"), clearReaction: () => reactions.push("remove") };
   const drain = () => drainInbound(worker, running, transport, async () => true);
   const { harness: _, ...rest } = binding;
-  await writeBinding(storage, { ...rest, sessionId: "chosen" });
+  const replyMode = result === "multipart" || result === "stream" ? result : undefined;
+  await writeBinding(storage, { ...rest, sessionId: "chosen", ...(replyMode ? { replyMode } : {}) });
   await writeConnection(storage, (await readConnection(storage)).record, running);
   ctx.sessions.get = async () =>
     ({ ...(await ctx.sessions.getConversation("chosen")).session, id: "chosen" }) as NonNullable<
@@ -1271,6 +1279,115 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
       },
     });
   await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
+  if (result === "files" || replyMode) {
+    const request = caller("request-1");
+    const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+    const dir = mkdtempSync(join(tmpdir(), "slack-reply-"));
+    const mount = createWorkspaceFilesMount(dir);
+    const pdf = Buffer.from("%PDF-1.7\n%\xff\x00", "latin1");
+    const extra = process.platform === "win32" ? "z[1].png" : "z?.png";
+    const closed = join(dir, "shots", "unrelated", "closed");
+    mkdirSync(closed, { recursive: true });
+    let reads = 0;
+    const input = {
+      ...request,
+      workspaceId: binding.workspaceId,
+      workspaceFiles: {
+        ...mount,
+        readBytes: async (path: string) => {
+          reads++;
+          return mount.readBytes(path);
+        },
+      },
+      workspaces: {
+        ...request.workspaces,
+        listFiles: async () => {
+          const entries = await mount.listEntries("shots");
+          return {
+            workspace_id: binding.workspaceId,
+            path: "shots",
+            entries: entries.slice(0, 500),
+            truncated: entries.length > 500,
+          };
+        },
+        readFile: async (id: string, path: string) => {
+          const file = await mount.readFile(path, 1024 * 1024);
+          // Match the host reader, which attempts to decode non-images after the size check.
+          if (path.endsWith(".pdf") && file.bytes.includes(0))
+            throw new Error(`Workspace file is not supported text: ${path}`);
+          return {
+            workspace_id: id,
+            path,
+            file_name: extra,
+            encoding: "base64" as const,
+            editable: false,
+            size: file.size,
+            data_url: `data:image/png;base64,${Buffer.from(file.bytes).toString("base64")}`,
+          };
+        },
+      },
+    };
+    const stage = async () => {
+      try {
+        writeFileSync(join(dir, "shots", "screen.png"), bytes);
+        writeFileSync(join(dir, "shots", extra), bytes);
+        writeFileSync(join(dir, "shots", "z-report.pdf"), pdf);
+        if (!replyMode) {
+          writeFileSync(join(dir, "shots", "large.png"), Buffer.alloc(11000000));
+          await expect(channelCommands.reply.run(input, { files: ["shots/large.png"] })).rejects.toThrow();
+          expect(reads).toBe(0);
+          for (let i = 0; i < 500; i++) writeFileSync(join(dir, "shots", `t${i}`), "");
+          if (process.platform !== "win32") chmodSync(closed, 0);
+        }
+        await expect(channelCommands.reply.run(input, { files: ["../private.png"] })).rejects.toThrow();
+        return await channelCommands.reply.run(input, {
+          files: ["shots/screen.png", `shots/${extra}`, "shots/z-report.pdf"],
+        });
+      } finally {
+        if (process.platform !== "win32") chmodSync(closed, 0o700);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const queued = await stage();
+    bytes.fill(0);
+    const finalText = replyMode ? `[Report](pstdio://extension-resource/report/123) ${"a".repeat(3500)}` : "Final text";
+    const conversation = await ctx.sessions.getConversation("chosen");
+    conversation.messages[0]!.parts = [{ type: "text", text: finalText }];
+    let limited = true;
+    transport.post = async ({ target, text, files }) => {
+      if (limited) {
+        limited = false;
+        return { kind: "rateLimited", retryAfterMs: 1 };
+      }
+      posts.push({ target, text, files });
+      return { kind: "delivered", messageId: files ? "F123" : "1710000010.123456" };
+    };
+    finish(0);
+    await drain();
+    await drain();
+    expect((await deliveryJournal(storage).read(queued.id))?.error).toBe("rate_limited");
+    setSystemTime(new Date(Date.now() + 5000));
+    try {
+      await drain();
+      await drain();
+    } finally {
+      setSystemTime();
+    }
+    expect(posts).toHaveLength(replyMode ? 2 : 1);
+    expect((await deliveryJournal(storage).read(queued.id))?.receipt).toBe("F123");
+    expect(posts[0]?.files).toEqual([
+      ...["screen.png", extra].map((name) => ({
+        name,
+        data: Buffer.from("89504e470d0a1a0a", "hex").toString("base64"),
+      })),
+      { name: "z-report.pdf", data: pdf.toString("base64") },
+    ]);
+    expect(posts[1]?.files).toBeUndefined();
+    expect(posts.map((p) => p.text).join("")).toBe(finalText.replace("pstdio:", "pst:"));
+    expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+    expect((await readInbound(storage, inboundId(root))).record.asset).toBeFalsy();
+    return;
+  }
   const answer = () => channelCommands.reply.run(caller("request-1"), { message: "\uFEFFJust this reply" });
   expect(await answer()).toMatchObject({ status: "pending" });
   await answer();
@@ -1477,7 +1594,7 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
   const { storage, drain, submitted, posts, finish, ctx, transport } = await setup();
   const { post, postAllowed } = await import("channels/src/post");
   const { dispatchDelivery } = await import("channels/src/delivery");
-  const { readOutgoingText } = await import("channels/src/store");
+  const { readOutgoingPost } = await import("channels/src/store");
   await writeConnection(storage, (await readConnection(storage)).record, running);
   await acceptInbound(storage, root);
   for (let i = 0; i < 3; i++) await drain();
@@ -1503,7 +1620,18 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
       authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject },
     },
   };
-  const result = await post.run(task, { message: "Skip this one?" });
+  const queued = Promise.withResolvers<void>();
+  task.events = {
+    ...task.events,
+    emit: async () => {
+      queued.resolve();
+      return { delivered: 0 };
+    },
+  };
+  const pending = post.run(task, { message: "Skip this one?" });
+  await queued.promise;
+  const id = String((await listDeliveries(storage)).records[0]!.fields.id);
+  const result = (await deliveryJournal(storage).read(id))!;
   expect(result.target.threadTs).toBe(root.threadTs);
   const dispatch = () =>
     dispatchDelivery({
@@ -1511,11 +1639,16 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
       journal: deliveryJournal(storage),
       transport,
       authorize: (d) => postAllowed(ctx, d),
-      loadText: (d) => readOutgoingText(storage, d),
+      loadText: (d) => readOutgoingPost(storage, d),
     });
-  finish(0);
   await drain();
   await dispatch();
+  await expect(pending).resolves.toMatchObject({
+    status: "delivered",
+    receipt: "1710000010.123456",
+    target: { threadTs: root.threadTs },
+  });
+  finish(0);
   await drain();
   await dispatch();
   await drain();
@@ -1825,6 +1958,25 @@ test("the Slack provider and router check both workers and revoke an in-flight r
     expect(await receive.run(sender, payload)).toEqual({ disposition: "persisted", receiptId: inboundId(root) });
     const api = await describeConnection(router, connection, "status");
     const adapter = providerTransport(router, connection, api);
+    const files = [
+      { name: "one.png", data: "YQ==" },
+      { name: "two.txt", data: "Yg==" },
+    ];
+    const gatewayPost = transport.post;
+    transport.post = async ({ files: uploads, authorize }) => {
+      expect(uploads).toEqual(files);
+      expect(await authorize?.()).toBe(true);
+      expect(await authorize?.()).toBe(true);
+      expect(await authorize?.()).toBe(false);
+      return { kind: "delivered", messageId: "F123", uploadTs: "1710000002.000003" };
+    };
+    const target = { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs };
+    expect(await adapter.transport.post({ target, text: "screens", files, authorize: async () => true })).toEqual({
+      kind: "delivered",
+      messageId: "F123",
+      uploadTs: "1710000002.000003",
+    });
+    transport.post = gatewayPost;
     const result = await adapter.transport.post({
       target: { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs },
       text: "answer",

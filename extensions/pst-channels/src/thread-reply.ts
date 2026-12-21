@@ -105,7 +105,9 @@ export const readFinal = async (
   const transcript = messages ?? (await ctx.sessions.getConversation(receipt.sessionId)).messages;
   // Leave out the plan before the limit, so the plan never takes space from the answer.
   const full = finalSlackText(receipt, transcript, Number.POSITIVE_INFINITY);
-  const text = shorten(withoutPlan(full, posted), limit);
+  const remaining = withoutPlan(full, posted);
+  // An early text-only write cannot satisfy an attachment delivery. Keep its caption.
+  const text = shorten(!remaining && planIsAnswer && event.replyFiles ? full : remaining, limit);
   const quiet = text === quietReply;
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text && planIsAnswer) await settle("completed");
