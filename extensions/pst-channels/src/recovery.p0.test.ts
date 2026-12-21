@@ -1040,7 +1040,10 @@ test("shutdown restores a claim that commits after cleanup first reads the queue
   expect(await monitor.journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0, revision: 3 });
 });
 
-test("a refused rollback leaves other deliveries and gateway replacement runnable", async () => {
+test.each([
+  "refused",
+  "hanging",
+])("a %s rollback leaves other deliveries and gateway replacement runnable", async (failure) => {
   const { ctx, storage, runs } = await setup(baseConnection);
   const journal = deliveryJournal(storage);
   const previous = pendingAlert("alert-a");
@@ -1053,17 +1056,38 @@ test("a refused rollback leaves other deliveries and gateway replacement runnabl
   }
   rememberUnsent("terminal", previous);
   const commit = storage.records.commitIfCurrent.bind(storage.records);
+  const blocked = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
   storage.records.commitIfCurrent = async (input) => {
-    if ((input.edits[0]?.replace as Delivery)?.id === previous.id) return null;
+    if ((input.edits[0]?.replace as Delivery)?.id === previous.id) {
+      if (failure === "refused") return null;
+      blocked.resolve();
+      await resume.promise;
+    }
     return commit(input);
   };
-  await connectionCommands.reconcile.run(ctx, {});
-  expect(runs).toHaveLength(1);
-  expect(await journal.read("alert-b")).toMatchObject({ status: "uncertain" });
-  expect(await journal.read(previous.id)).toMatchObject({ status: "sending" });
-  storage.records.commitIfCurrent = commit;
-  await connectionCommands.reconcile.run(ctx, {});
-  expect(await journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0 });
+  jest.useFakeTimers();
+  const sweep = connectionCommands.reconcile.run(ctx, {});
+  try {
+    if (failure === "hanging") {
+      await blocked.promise;
+      jest.advanceTimersByTime(15_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    } else await sweep;
+    expect(runs).toHaveLength(1);
+    await sweep;
+    expect(await journal.read("alert-b")).toMatchObject({ status: "uncertain" });
+    expect(await journal.read(previous.id)).toMatchObject({ status: "sending" });
+    storage.records.commitIfCurrent = commit;
+    await connectionCommands.reconcile.run(ctx, {});
+    expect(await journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0 });
+  } finally {
+    resume.resolve();
+    await sweep;
+    jest.useRealTimers();
+  }
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(await journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0, revision: 3 });
 });
 
 test("late provider discovery cannot enqueue a gateway after the startup deadline", async () => {

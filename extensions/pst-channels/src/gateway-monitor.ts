@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import type { Delivery, DeliveryJournal } from "./delivery";
+import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
 import { type Connection, deliveryJournal, type Health, readConnection } from "./store";
@@ -7,16 +8,6 @@ import { rememberUnsent, restoreClaim } from "./unsent-claim";
 
 const heartbeatMs = 15_000;
 const stallMs = 5 * 60_000;
-
-export const bounded = async <T>(work: Promise<T>, ms: number) => {
-  const timeout = Promise.withResolvers<undefined>();
-  const timer = setTimeout(() => timeout.resolve(undefined), ms);
-  try {
-    return await Promise.race([work, timeout.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
 
 export const monitorGateway = (ctx: CommandContext, running: Connection, workerId: string, revision: string) => {
   const controller = new AbortController();
@@ -167,7 +158,7 @@ export const cleanupGateway = async (
         operation()
           .then(() => true)
           .catch(() => false),
-        15_000,
+        cleanupTimeoutMs,
       );
       if (completed) return;
       ctx.logger.warn("Channel gateway cleanup failed.", {

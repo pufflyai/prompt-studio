@@ -10,7 +10,8 @@ import {
   type SlackTarget,
   uploadTimestamp,
 } from "./delivery";
-import { bounded, cleanupGateway, monitorGateway } from "./gateway-monitor";
+import { cleanupGateway, monitorGateway } from "./gateway-monitor";
+import { bounded } from "./gateway-timeout";
 import { type Inbound, readBinding } from "./inbound-store";
 import { outboundWorker } from "./outbound";
 import {

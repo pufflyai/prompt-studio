@@ -9,8 +9,9 @@ import {
   projectEvents,
 } from "@pstdio/sdk/extensions";
 import { reconcileBindingRetirements } from "./binding-retirement";
-import { bounded, gatewayHealth } from "./gateway-monitor";
+import { gatewayHealth } from "./gateway-monitor";
 import { slackTeamId } from "./gateway-protocol";
+import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { runProvider } from "./provider-worker";
 import { status } from "./setup-status";
 import {
@@ -196,7 +197,7 @@ const supervisor = async (ctx: CommandContext, generation: number, scope = "") =
   const prepared = await bounded(prepare(), 60_000);
   if (prepared === undefined) {
     ctx.logger.warn("Channel gateway preparation stalled.", { runId: current.runId });
-    await bounded(report("offline"), 15_000);
+    await bounded(report("offline"), cleanupTimeoutMs);
     return;
   }
   if (!prepared) return;
