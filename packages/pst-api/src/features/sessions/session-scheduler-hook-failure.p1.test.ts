@@ -1,11 +1,8 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, describe, expect, mock } from "bun:test";
 import type { HarnessExit, HarnessSession } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createSessionScheduler } from "./session-scheduler";
 
@@ -24,11 +21,8 @@ afterEach(() => {
 });
 
 describe("session scheduler pre-start hook failures", () => {
-  test("fails the created session without deadlocking the scheduler", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-scheduler-hook-failure-test-"));
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+  testWithApp("fails the created session without deadlocking the scheduler", async (open) => {
+    const handle = await open({
       harnessRegistry: createTestHarnessRegistry([
         createTestHarnessRecord("fake", {
           provider: { start: startSession, resume: () => pendingSession(), getMessages: () => [] },
@@ -69,7 +63,6 @@ describe("session scheduler pre-start hook failures", () => {
       expect(startSession).not.toHaveBeenCalled();
     } finally {
       await handle.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

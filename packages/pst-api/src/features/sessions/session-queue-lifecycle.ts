@@ -2,10 +2,17 @@ export const createSessionQueueLifecycle = () => {
   const pending = new Set<Promise<void>>();
   let closing = false;
 
+  // Closing the queue drains work that it already accepted. Host shutdown
+  // also prevents pending launches from entering a retiring provider.
+  const shutdown = new AbortController();
+  const isClosing = () => closing || shutdown.signal.aborted;
+
   return {
-    isClosing: () => closing,
+    beginHostShutdown: () => shutdown.abort(),
+    hostShutdown: shutdown.signal,
+    isClosing,
     run(operation: () => Promise<void>) {
-      if (closing) return Promise.resolve();
+      if (isClosing()) return Promise.resolve();
       const task = operation();
       pending.add(task);
       void task.then(
