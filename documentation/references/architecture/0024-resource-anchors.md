@@ -6,7 +6,7 @@ Resource anchors are directed links in one project. Endpoint identity is project
 
 `ctx.resources.addAnchors(resource, anchors)` adds a batch atomically. Repeating the same pair and details does nothing; changing its role or details updates the edge. Omitted role means `context`; other roles are `primary`, `source`, and `result`.
 
-Host source rows must exist in the current project. Mutations lock that row and update its timestamp
+Host source rows must exist in the current project. On PGlite, mutations lock that row and update its timestamp
 in the same transaction, only when an edge changes. Missing, deleted and foreign host sources are
 refused. Generic and deprecated session/workspace methods share this rule. Identity fields repeated
 in legacy details do not make an otherwise identical link count as changed.
@@ -17,7 +17,7 @@ in legacy details do not make an otherwise identical link count as changed.
 
 Omitted projects use the current project. Host kinds infer `pstdio`. Inside extension contexts, declared kinds prefer the calling owner. Otherwise a single enabled declaration can supply the owner. Ambiguous kinds need explicit owners. Explicit foreign projects and host records belonging to another project are rejected.
 
-Installed but disabled owners block explicit mutations. Uninstalled owners allow removal and reject addition. The host runs both owners' validators before writing any row. It never reads private owner storage to check whether extension endpoints exist.
+Installed but disabled owners block explicit mutations. Uninstalled owners allow removal and reject addition. The host runs both owners' validators before writing any row. The PGlite host accepts unresolved extension endpoints. The SQLite pilot has additional requirements for the records that hold the links.
 
 ## HTTP and client
 
@@ -35,7 +35,27 @@ pst resources unlink --from '{"type":"item","id":"one","extensionId":"example.no
 
 The CLI uses the SDK client. `--project-id` defaults to the current project's configuration. Query output is JSON, including any next cursor.
 
-## Storage and lifecycle
+## SQLite pilot for extension API 0.7
+
+A link between two extension records lives in the source record's declared
+`refs` field. Both records must exist when adding the link. An indexed reverse
+lookup supports incoming queries. Listing links needs no call to the destination
+extension's resolver.
+
+A link between an extension item and a session or workspace lives on the item.
+The shared record stores the local endpoint's type and ID. Separate direction
+flags preserve an opposite link when one direction is removed. Links between
+local history entries and links from those entries to their project stay in
+private history. The host resolves ownerless Planner ticket references before
+saving them.
+
+Host edits run under a per-project lock. After the edge write succeeds, the host
+updates the source timestamp in `app.db` before publishing changes. Repeating an
+identical edit leaves the timestamp and event stream unchanged. The Records file
+and `app.db` commit separately. If the process stops between commits, read the
+edge directly to recover the current link state.
+
+## PGlite storage and lifecycle
 
 `resource_anchors` has one composite key for project and both endpoints. Its primary index supports outgoing queries; a reverse index supports incoming queries. Dedicated columns own endpoint identity and role. Details preserve labels and metadata; repeated identity fields in legacy details do not affect equality. The migration backfills known workspace/session anchors and drops the old columns. Legacy `anchors_json` read fields are computed from indexed outgoing edges. Legacy methods remain during the ordered rollout.
 
