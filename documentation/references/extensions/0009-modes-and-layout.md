@@ -104,7 +104,7 @@ Placement identity and ownership stay the same when a tab moves. Mode arrangemen
 
 Main views declare `presentation: "page"` to show one page or resource without tabs. This is independent of resource `cardinality` and header visibility. Main then has no Add, Close, Pin, reorder, or drop target. Navigation replaces its content. Extra Main slots are invalid. Side and Secondary keep normal tabs and their mode permissions.
 
-Omitting `presentation`, or using `presentation: "tabs"`, keeps normal Main tabs. A panel collection also keeps tabs. Every content tab can move to every available tab panel, but a Main showing page content cannot accept one. Showing its header does not change that rule.
+Omitting `presentation`, or using `presentation: "tabs"`, keeps normal Main tabs. A panel collection also keeps tabs. In a page with `main: { kind: "panels" }`, Main's Add menu and empty-state cards offer only that page's slots and the panel views its collection owns. Other tools, such as a terminal or notes, can still be dragged into it. Every content tab can move to every available tab panel, but a Main showing page content cannot accept one. Showing its header does not change that rule.
 
 Page content has its own lifetime outside the tab layout. It still participates in resource identity, focus, and view context. A resource page can declare `main.empty` for its landing state. When an existing page changes to page presentation, its obsolete saved Main tray is retired; independent panel layouts and page header choices are preserved. A page boundary never inherits an ancestor collection's Main tabs.
 
