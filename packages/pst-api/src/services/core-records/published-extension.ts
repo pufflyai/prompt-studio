@@ -59,7 +59,7 @@ export const createCorePublishedExtensions = (input: PublishedExtensionInput) =>
   const save = async (observed: string, edits: RecordEdit[]) => {
     const outcome = await records.commit({ operationId: crypto.randomUUID(), edits, observed, conditional: true });
     if (outcome.state === "refused") throw new PublicationChangedError();
-    return outcome;
+    return { ...outcome, status: "saved-locally" as const };
   };
   const read = async (id: string) => (await reader.read(id)).choice;
   const select = async (raw: Publication, asset: AssetReference, options: PublishedSelectionOptions = {}) => {
@@ -107,8 +107,7 @@ export const createCorePublishedExtensions = (input: PublishedExtensionInput) =>
         });
       edits.push(selectionEdit(id, { revision: publication.revision, enabled: publication.enabled }, policy));
       if (replacement) edits.push(selectionEdit(replacement.extensionId, previous?.row?.value ?? {}, policy, true));
-      await save(current.at, edits);
-      return read(id);
+      return save(current.at, edits);
     });
   };
   const change = (
@@ -128,8 +127,7 @@ export const createCorePublishedExtensions = (input: PublishedExtensionInput) =>
       if (!pkg) throw new Error(`The published package ${revision} is unavailable`);
       if (pkg.metadata.extensionId !== id) throw new Error("Package belongs to another extension");
       await assets.verifyComplete([pkg.asset]);
-      await save(current.at, [selectionEdit(id, { revision, enabled }, policy)]);
-      return read(id);
+      return save(current.at, [selectionEdit(id, { revision, enabled }, policy)]);
     });
   };
   const remove = (rawId: string, options: { expectedRevision?: string } = {}) => {
@@ -138,7 +136,10 @@ export const createCorePublishedExtensions = (input: PublishedExtensionInput) =>
       const policy = await requireWrite([id]);
       const current = await reader.read(id);
       checkRevision(current.choice.revision, options.expectedRevision);
-      if (!current.row || current.choice.removed) return undefined;
+      // An older removal is ignored after a team requirement ends. A new
+      // explicit removal must carry the decision that is active now.
+      if (!current.row || (current.choice.removed && ordinaryPublicationAllowed(policy, id, current.choice)))
+        return undefined;
       await save(current.at, [selectionEdit(id, current.row.value, policy, true)]);
       const removed = await read(id);
       return {
