@@ -84,9 +84,11 @@ const retireProjectWork = async (deps: ProjectsRouteDeps, id: string) => {
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
   const work = deps.projectService.work;
   const remove = async () => {
-    await cleanupProjectArtifacts(deps, id, {
-      removeProjectStorage: deps.fileService.removeProjectStorage,
-    });
+    await work.readDuringCleanup(id, () =>
+      cleanupProjectArtifacts(deps, id, {
+        removeProjectStorage: deps.fileService.removeProjectStorage,
+      }),
+    );
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
     await deps.projectService.delete(id);
     return removeSecrets;

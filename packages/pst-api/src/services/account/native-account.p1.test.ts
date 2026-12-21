@@ -2,8 +2,8 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { testAccountHost } from "./account-host.test-fixture";
 import { AccountRequestError, createNativeAccount } from "./native-account";
-import { createAccountHostFixture } from "./native-host.fixture";
 
 const login = (deviceId: string) => ({
   // Nothing listens on port 1, so the account service is unreachable.
@@ -14,40 +14,46 @@ const login = (deviceId: string) => ({
   token: "device-credential",
 });
 
-test("account status exposes early access grants and revocation without logging the device out", async () => {
-  const root = await mkdtemp(join(tmpdir(), "native-account-features-"));
-  let relay = false;
-  let projectId = "";
-  const manager = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(request) {
-      if (new URL(request.url).pathname === "/v1/account") return Response.json({ features: { relay } });
-      return Response.json(relay ? [{ workbenchId: projectId }] : []);
-    },
-  });
-  const host = await createAccountHostFixture(root);
-  try {
-    projectId = (await host.projects.create({ name: "Early access project" })).id;
-    const { environmentId } = await host.deps.environmentService.get();
-    await Bun.write(
-      host.file,
-      JSON.stringify({ login: { ...login(environmentId), managerOrigin: manager.url.origin } }),
-    );
-    for (const enabled of [false, true, false]) {
-      relay = enabled;
-      await host.account.refresh();
-      const response = await host.app.request("/v1/account");
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ features: { relay: enabled }, login: { deviceId: environmentId } });
-      expect(host.synced().map((entry) => entry.workbenchId)).toEqual(enabled ? [projectId] : []);
+testAccountHost(
+  "account status exposes early access grants and revocation without logging the device out",
+  async (openAccount) => {
+    const root = await mkdtemp(join(tmpdir(), "native-account-features-"));
+    let relay = false;
+    let projectId = "";
+    const manager = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        if (new URL(request.url).pathname === "/v1/account") return Response.json({ features: { relay } });
+        return Response.json(relay ? [{ workbenchId: projectId }] : []);
+      },
+    });
+    const host = await openAccount(root);
+    try {
+      projectId = (await host.projects.create({ name: "Early access project" })).id;
+      const { environmentId } = await host.deps.environmentService.get();
+      await Bun.write(
+        host.file,
+        JSON.stringify({ login: { ...login(environmentId), managerOrigin: manager.url.origin } }),
+      );
+      for (const enabled of [false, true, false]) {
+        relay = enabled;
+        await host.account.refresh();
+        const response = await host.app.request("/v1/account");
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          features: { relay: enabled },
+          login: { deviceId: environmentId },
+        });
+        expect(host.synced().map((entry) => entry.workbenchId)).toEqual(enabled ? [projectId] : []);
+      }
+    } finally {
+      await host.close();
+      await manager.stop(true);
+      await rm(root, { recursive: true, force: true });
     }
-  } finally {
-    await host.close();
-    await manager.stop(true);
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  },
+);
 
 test("membership discovery finishing after shutdown cannot restart device presence", async () => {
   const root = await mkdtemp(join(tmpdir(), "native-account-close-"));
@@ -94,9 +100,9 @@ test("membership discovery finishing after shutdown cannot restart device presen
   }
 });
 
-test("logout clears the login even when the account service is unreachable", async () => {
+testAccountHost("logout clears the login even when the account service is unreachable", async (openAccount) => {
   const root = await mkdtemp(join(tmpdir(), "native-account-offline-"));
-  const host = await createAccountHostFixture(root);
+  const host = await openAccount(root);
   try {
     const { environmentId } = await host.deps.environmentService.get();
     await Bun.write(host.file, JSON.stringify({ login: login(environmentId) }));
@@ -115,9 +121,9 @@ test("logout clears the login even when the account service is unreachable", asy
   }
 });
 
-test("a login saved for another device counts as logged out and syncs nothing", async () => {
+testAccountHost("a login saved for another device counts as logged out and syncs nothing", async (openAccount) => {
   const root = await mkdtemp(join(tmpdir(), "native-account-other-device-"));
-  const host = await createAccountHostFixture(root);
+  const host = await openAccount(root);
   try {
     await Bun.write(host.file, JSON.stringify({ login: login("another-database") }));
     await host.account.refresh();
@@ -134,9 +140,9 @@ test("a login saved for another device counts as logged out and syncs nothing", 
   }
 });
 
-test("an offline account lookup never labels an unknown Cloud project local-only", async () => {
+testAccountHost("an offline account lookup never labels an unknown Cloud project local-only", async (openAccount) => {
   const root = await mkdtemp(join(tmpdir(), "native-account-readiness-"));
-  const host = await createAccountHostFixture(root);
+  const host = await openAccount(root);
   try {
     const project = await host.projects.create({ name: "Offline project" });
     const { environmentId } = await host.deps.environmentService.get();

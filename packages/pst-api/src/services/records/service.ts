@@ -55,6 +55,18 @@ const openReplica = (store: Store, device: string, nativeFiles: NativeEvidenceFi
   replica.orderer = disconnectedOrderer(store.meta());
   return replica;
 };
+// Register the whole write before queuing behind another operation. Removal
+// waits for admitted migrations and the edits they make while draining.
+const recordWriter = (
+  owner: RecordsOwner,
+  serial: ReturnType<typeof createManagerAssetInput>["serial"],
+  work: AppRecordsInput["projectWork"],
+) => {
+  if (!work || owner.ownerId === "core") return serial;
+  return <T>(key: string, action: () => Promise<T>) =>
+    work.run(owner.projectId, () => serial(key, action), owner.signal);
+};
+
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
   const nativeFiles = new NativeEvidenceFiles(input.storageRoot);
@@ -71,6 +83,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   );
   const assertProject = (owner: RecordsOwner) => {
     assertOwner(owner.ownerId);
+    // Core still needs its own records to inspect and retire the project.
+    if (owner.ownerId !== "core") input.projectWork?.assertRecordAccess(owner.projectId);
     owner.signal?.throwIfAborted();
     if ((retirement.closed || retirement.isClosing(owner.projectId)) && !sourceAdmission.active(owner.projectId))
       throw new Error("Records service is closed or project is closing");
@@ -159,7 +173,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   });
   const forOwner = (owner: RecordsOwner) => {
     const scoped = assetInput(owner);
-    const { space, serial: run } = scoped;
+    const { space } = scoped;
+    const run = recordWriter(owner, scoped.serial, input.projectWork);
     const assets = createSpaceAssets(scoped);
     const migrate: Records["migrate"] = (version, callback) =>
       run("migration", async () => {
