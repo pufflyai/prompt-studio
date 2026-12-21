@@ -1,22 +1,14 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { WorkspaceProviderResult, WorkspaceTypeProvider } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { testEndpoint } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 import { resolveSessionWorkspaceContext } from "../../sessions/session-workspace-context";
 import { waitForWorkspaceReady } from "../../workspaces/wait-for-ready";
 import { remoteWorkspaceCapabilities } from "../../workspaces/workspace-provider.test-fixture";
 import { attachWorkspaceHandler, attachWorkspaceRoute } from "./attach-workspace";
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-beforeAll(async () => {
-  handle = await createTestApp();
-});
-afterAll(async () => {
-  await handle.close();
-});
-
-test("attaching a remote provider keeps the existing workspace ready for sessions", async () => {
+testEndpoint("attaching a remote provider keeps the existing workspace ready for sessions", async (handle) => {
   const project = await handle.deps.projectService.create({ name: "Legacy project" });
   const existing = await handle.deps.workspaceService.ensureDefault({ project_id: project.id, name: "Default" });
   const result = {

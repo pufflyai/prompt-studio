@@ -1,40 +1,13 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect } from "bun:test";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testEndpoint } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 import { testHarnessId } from "../../harnesses/test-harness-registry";
 
 const CLAUDE_CODE_ID = testHarnessId("claude-code");
 
-let app: OpenAPIHono<AppBindings>;
-let eventBus: Awaited<ReturnType<typeof createTestApp>>["eventBus"];
-let deps: Awaited<ReturnType<typeof createTestApp>>["deps"];
-let closeApp: () => Promise<void>;
-let tempRoot: string;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-update-project-test-"));
-  ({
-    app,
-    eventBus,
-    deps,
-    close: closeApp,
-  } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-  }));
-});
-
-afterAll(async () => {
-  await closeApp();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-const createProject = async (name: string) => {
+const createProject = async (app: OpenAPIHono<AppBindings>, name: string) => {
   const res = await app.request("/v1/projects", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -45,8 +18,8 @@ const createProject = async (name: string) => {
 };
 
 describe("PATCH /v1/projects/:id", () => {
-  test("a rename reaches the synced project info, so other and new devices get it", async () => {
-    const project = await createProject("Notes");
+  testEndpoint("a rename reaches the synced project info, so other and new devices get it", async ({ app, deps }) => {
+    const project = await createProject(app, "Notes");
 
     const res = await app.request(`/v1/projects/${project.id}`, {
       method: "PATCH",
@@ -58,7 +31,7 @@ describe("PATCH /v1/projects/:id", () => {
     expect((await deps.projectInfoService.read(project.id)).name).toBe("Team notes");
   });
 
-  test("returns 404 for missing project", async () => {
+  testEndpoint("returns 404 for missing project", async ({ app }) => {
     const res = await app.request("/v1/projects/missing", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -68,8 +41,8 @@ describe("PATCH /v1/projects/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  test("persists default agent and model", async () => {
-    const project = await createProject("Patch Default Agent");
+  testEndpoint("persists default agent and model", async ({ app }) => {
+    const project = await createProject(app, "Patch Default Agent");
 
     const patchRes = await app.request(`/v1/projects/${project.id}`, {
       method: "PATCH",
@@ -91,8 +64,8 @@ describe("PATCH /v1/projects/:id", () => {
     expect(fetched.default_agent_model).toBe("claude-3-5-sonnet");
   });
 
-  test("publishes the new default agent to synced clients", async () => {
-    const project = await createProject("Publish Default Agent");
+  testEndpoint("publishes the new default agent to synced clients", async ({ app, eventBus }) => {
+    const project = await createProject(app, "Publish Default Agent");
     const published: unknown[] = [];
     const unsubscribe = eventBus.subscribe((event) => {
       if (event.table === "projects" && event.op === "set") published.push(event.data);
@@ -114,8 +87,8 @@ describe("PATCH /v1/projects/:id", () => {
     );
   });
 
-  test("clears default model independently of agent", async () => {
-    const project = await createProject("Clear Default Model");
+  testEndpoint("clears default model independently of agent", async ({ app }) => {
+    const project = await createProject(app, "Clear Default Model");
 
     await app.request(`/v1/projects/${project.id}`, {
       method: "PATCH",
@@ -138,8 +111,8 @@ describe("PATCH /v1/projects/:id", () => {
     expect(updated.default_agent_model).toBeNull();
   });
 
-  test("returns 400 when body is empty", async () => {
-    const project = await createProject("Empty Patch Body");
+  testEndpoint("returns 400 when body is empty", async ({ app }) => {
+    const project = await createProject(app, "Empty Patch Body");
 
     const res = await app.request(`/v1/projects/${project.id}`, {
       method: "PATCH",
