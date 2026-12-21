@@ -174,7 +174,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   });
   const admission = createRecordAdmission();
   const forReadModels = (owner: RecordsOwner) => admission(owner).models(readModels.forOwner(owner));
-  const forOwner = (owner: RecordsOwner) => {
+  const forOwner: RecordsService["forOwner"] = (owner, authorizeCommit) => {
     const scoped = assetInput(owner);
     const run = recordWriter(owner, scoped.serial, input.projectWork);
     const migrate: Records["migrate"] = (version, callback) =>
@@ -194,6 +194,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       });
     return createOwnerRecords({
       admission: admission(owner),
+      authorizeCommit,
       owner,
       deviceId: input.deviceId,
       space: scoped.space,

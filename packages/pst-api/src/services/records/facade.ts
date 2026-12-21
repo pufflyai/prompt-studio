@@ -52,6 +52,7 @@ const replayOperation = (space: SpaceHandle, id: string, hash: string, read: () 
 
 export const createOwnerRecords = (input: {
   admission: RecordAdmission;
+  authorizeCommit?: () => Promise<void>;
   owner: RecordsOwner;
   deviceId: string;
   space: () => Promise<SpaceHandle>;
@@ -133,6 +134,8 @@ export const createOwnerRecords = (input: {
     };
   });
   const commit = async (request: RecordCommit) => {
+    if (input.authorizeCommit) await input.authorizeCommit();
+    signal?.throwIfAborted();
     const owned = structuredClone(request);
     const hash = requestHash(owned);
     return input.serial("commit", async () => {

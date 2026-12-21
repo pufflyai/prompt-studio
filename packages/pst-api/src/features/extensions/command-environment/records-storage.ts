@@ -25,17 +25,12 @@ export const createRecordsStorageApi = (input: {
     signal: input.signal,
     linksReadOnly: input.resourceLinksReadOnly,
   };
-  const records = input.records.forOwner(owner);
+  const records = input.records.forOwner(owner, () => input.access.write());
   const readModels = input.scope ? createScopedRecordModelReads(records.readModels, input.scope) : records.readModels;
   const assets = input.records.forAssets(owner);
   const guardedRecords = new Proxy(records, {
     get(target, key, receiver) {
       if (key === "readModels") return readModels;
-      if (key === "commit")
-        return async (...args: Parameters<typeof records.commit>) => {
-          await input.access.write();
-          return target.commit(...args);
-        };
       if (key === "canMigrate") return () => input.access.migrate();
       if (key === "migrate")
         return async (version: number, run: Parameters<typeof records.migrate>[1]) => {
