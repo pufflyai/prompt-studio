@@ -6,13 +6,14 @@ import type { SpaceHandle } from "./service";
 export const createRecordWatcher = (input: {
   ownerId: string;
   signal?: AbortSignal;
-  ready: () => Promise<SpaceHandle>;
+  ready: () => Promise<Pick<SpaceHandle, "replica" | "disposers">>;
   query: (query: RecordWindowQuery) => ReturnType<Records["query"]>;
 }) => {
   const watch: Records["watch"] = (query, listener, options) => {
     let stopped = false;
     let unsubscribe = () => {};
     let scheduled = false;
+    let dirty = false;
     let last: string | undefined;
     let seq = 0;
     const close = () => {
@@ -27,14 +28,23 @@ export const createRecordWatcher = (input: {
         apiLogger.warn({ err: error, event: "records.watch.failed" }, "Record window subscription stopped");
     };
     const refresh = () => {
-      if (stopped || scheduled) return;
+      if (stopped) return;
+      if (scheduled) {
+        dirty = true;
+        return;
+      }
       scheduled = true;
       queueMicrotask(() => {
+        if (stopped) return;
+        // The read covers earlier invalidations. Writes while it is in flight
+        // need one more read, even when this snapshot matches the last one.
+        dirty = false;
         void input
           .query(query)
           .then((window) => {
             scheduled = false;
             if (stopped) return;
+            if (dirty) refresh();
             const next = requestHash([
               window.rows.map(({ at: _at, ...row }) => row),
               window.total ?? null,
