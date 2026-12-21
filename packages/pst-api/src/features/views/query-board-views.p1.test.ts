@@ -1,9 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { WORKSPACES_COLLECTION_ID } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 
-test("saved view queries page in configured order and preserve the separate default", async () => {
-  const { app, deps, close } = await createTestApp();
+testWithApp("saved view queries page in configured order and preserve the separate default", async (open) => {
+  const { app, deps, close } = await open();
   try {
     const project = await deps.projectService.create({ name: "Saved view pages" });
     const path = `/v1/projects/${project.id}/boards/${WORKSPACES_COLLECTION_ID}/views`;
