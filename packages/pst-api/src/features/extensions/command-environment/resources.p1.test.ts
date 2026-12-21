@@ -1,21 +1,21 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extensionResourceRefSchema } from "pst-api-contracts";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { resourceEvents } from "pst-api-contracts/extension-kernel";
 import { createSyncSpace } from "pst-sync/encryption";
 import { compileOrderedGroup } from "pst-sync/records";
 import { createRecordStreamSync, encodeOrderedEntry } from "pst-sync/relay";
 import { numberRelayFixture } from "../../../services/relay/resource-number-sync.fixture";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
-import { createResourcesApi } from "./resources";
+import { testWithApp } from "../../../test-utils/test-with-app";
+import { legacySequences } from "../../legacy-storage";
+import { allocationApi } from "./resource-allocation.fixture";
 
-test("enabled extensions allocate declared prefixes and reject conflicting installations", async () => {
+testWithApp("enabled extensions allocate declared prefixes and reject conflicting installations", async (open) => {
   const root = mkdtempSync(join(tmpdir(), "resource-prefixes-"));
-  const app = await createTestApp();
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Prompt Studio" });
     const install = async (name: string, prefix: unknown, projectId = project.id) => {
@@ -26,7 +26,7 @@ test("enabled extensions allocate declared prefixes and reject conflicting insta
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
       };
       writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
       writeFileSync(
@@ -57,7 +57,7 @@ test("enabled extensions allocate declared prefixes and reject conflicting insta
     );
     const api = (extensionId: string, projectId = project.id) => ({
       allocate: ({ kind, idPrefix }: { kind: string; idPrefix?: string }) =>
-        createResourcesApi(app.deps, { projectId, extensionId }).allocate({
+        allocationApi(app, { projectId, extensionId }).allocate({
           kind: kind === "item" ? extensionId.split(".")[1]! : kind,
           idPrefix,
         }),
@@ -66,7 +66,7 @@ test("enabled extensions allocate declared prefixes and reject conflicting insta
     const first = await api("example.planner").allocate({ kind: "item", idPrefix: "tk" });
     expect(first.id).toMatch(/^tk_[0-9A-Za-z]{22}$/);
     expect(first.shorthand).toBe(`${project.shorthand}-1`);
-    const resources = createResourcesApi(app.deps, { projectId: project.id, extensionId: "example.planner" });
+    const resources = allocationApi(app, { projectId: project.id, extensionId: "example.planner" });
     const identity = { ...first, kind: "planner", aliases: [] };
     expect(await resources.identity({ kind: "planner", id: first.id })).toEqual(identity);
     expect(await resources.identityMany({ kind: "planner", ids: ["missing", first.id] })).toEqual([null, identity]);
@@ -76,62 +76,69 @@ test("enabled extensions allocate declared prefixes and reject conflicting insta
     await expectRejection(resources.findByShorthand({ kind: "reports", shorthand: first.shorthand })).toThrow(
       "not owned",
     );
-    const dispatched = Promise.withResolvers<unknown>();
-    const stopEvents = app.deps.eventBus.subscribe((event) => {
-      const data = event.data as { eventId?: string };
-      if (event.table === "extension_events" && data.eventId === resourceEvents.renumbered.id) dispatched.resolve(data);
-    });
-    const stream = app.deps.extensionResourceSequencesService.recordStream(project.id);
-    const space = await createSyncSpace({
-      projectId: project.id,
-      spaceOwner: null,
-      keys: [{ generation: 1, secret: "A".repeat(43) }],
-    });
-    const documentId = await space.documentId("resource-numbers");
-    const relay = numberRelayFixture().relay(documentId);
-    const sync = createRecordStreamSync({
-      space,
-      documentId,
-      relay,
-      store: stream,
-      quarantine: async () => {
-        throw new Error("Bad core data");
-      },
-    });
-    await sync.synchronize();
-    const operation = await compileOrderedGroup(
-      {
-        operationId: "offline-number",
-        edits: [
-          {
-            recordId: "aa-offline",
-            replace: {
-              id: "aa-offline",
-              extensionId: "example.planner",
-              kind: "planner",
-              prefix: project.shorthand,
-              value: 1,
-              aliases: [],
+    if (app.deps.extensionApiMode.storage === "legacy") {
+      // The retired ordered-directory stream has its own import and collision path.
+      const dispatched = Promise.withResolvers<unknown>();
+      const stopEvents = app.deps.eventBus.subscribe((event) => {
+        const data = event.data as { eventId?: string };
+        if (event.table === "extension_events" && data.eventId === resourceEvents.renumbered.id)
+          dispatched.resolve(data);
+      });
+      const stream = legacySequences(app.deps).recordStream(project.id);
+      const space = await createSyncSpace({
+        projectId: project.id,
+        spaceOwner: null,
+        keys: [{ generation: 1, secret: "A".repeat(43) }],
+      });
+      const documentId = await space.documentId("resource-numbers");
+      const relay = numberRelayFixture().relay(documentId);
+      const sync = createRecordStreamSync({
+        space,
+        documentId,
+        relay,
+        store: stream,
+        quarantine: async () => {
+          throw new Error("Bad core data");
+        },
+      });
+      await sync.synchronize();
+      const operation = await compileOrderedGroup(
+        {
+          operationId: "offline-number",
+          edits: [
+            {
+              recordId: "aa-offline",
+              replace: {
+                id: "aa-offline",
+                extensionId: "example.planner",
+                kind: "planner",
+                prefix: project.shorthand,
+                value: 1,
+                aliases: [],
+              },
             },
+          ],
+        },
+        new Map(),
+      );
+      const { epoch } = await stream.snapshot();
+      await stream.apply(
+        [
+          {
+            records: [encodeOrderedEntry({ type: "admission", admission: { epoch, operation, dependencies: [] } })],
+            assets: [],
+            format: "ordered",
           },
         ],
-      },
-      new Map(),
-    );
-    const { epoch } = await stream.snapshot();
-    await stream.apply(
-      [
-        {
-          records: [encodeOrderedEntry({ type: "admission", admission: { epoch, operation, dependencies: [] } })],
-          assets: [],
-          format: "ordered",
-        },
-      ],
-      await stream.open(),
-    );
-    expect(await dispatched.promise).toMatchObject({ projectId: project.id, eventId: resourceEvents.renumbered.id });
-    stopEvents();
-    expect(await resources.findByShorthand({ kind: "planner", shorthand: first.shorthand })).toHaveLength(2);
+        await stream.open(),
+      );
+      expect(await dispatched.promise).toMatchObject({ projectId: project.id, eventId: resourceEvents.renumbered.id });
+      stopEvents();
+      expect(await resources.findByShorthand({ kind: "planner", shorthand: first.shorthand })).toHaveLength(2);
+    } else {
+      const records = app.deps.recordsService!.forOwner({ projectId: project.id, ownerId: "example.planner" });
+      expect(await records.get(first.id)).toMatchObject({ kind: "entry", value: { title: "New entry" } });
+    }
     expect(extensionResourceRefSchema.parse({ type: "item", ...first }).shorthand).toBe(first.shorthand);
     expect((await api("example.reports").allocate({ kind: "item" })).shorthand).toBe("RP-1");
     const conflict = await install("conflict", "RP").catch((error: unknown) => error);
