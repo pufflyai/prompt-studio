@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessResumeInput, HarnessStartInput, SessionMessage } from "pst-api-contracts";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
-  cleanupSessionAttachmentTestRoots,
   createIsolatedApp,
   createProject,
   FAKE_ID,
@@ -12,13 +12,9 @@ import {
   waitForCompleted,
 } from "./session-attachments.test-utils";
 
-afterAll(() => {
-  cleanupSessionAttachmentTestRoots();
-});
-
 describe("session attachment uploads", () => {
-  test("passes a text patch with an unrecognized file type to the harness", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("passes a text patch with an unrecognized file type to the harness", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Attached Session Project");
       const content = "--- a/title\n+++ b/title\n@@ -1 +1 @@\n-Cafe\n+Café\n";
@@ -64,8 +60,8 @@ describe("session attachment uploads", () => {
     }
   });
 
-  test("accepts supported attachment types and rejects unsupported uploads", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("accepts supported attachment types and rejects unsupported uploads", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Supported Attachment Upload Project");
       const codeAttachment = await uploadAttachment(isolated.app, project.id, {
@@ -131,50 +127,53 @@ describe("session attachment uploads", () => {
     }
   });
 
-  test("preserves original bytes and declared encodings for recognized and custom text formats", async () => {
-    const isolated = await createIsolatedApp();
-    try {
-      const project = await createProject(isolated.app, "Unicode attachments");
-      const path = `/v1/projects/${project.id}/session-attachments`;
-      const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
-      const latin = Buffer.from("+Café\n", "latin1");
-      for (const [name, body, type, expected] of [
-        ["unicode.patch", patch, "application/octet-stream", "text/plain"],
-        ["unicode.patch", Buffer.from(patch).swap16(), "application/octet-stream", "text/plain"],
-        ["unicode.patch", patch.subarray(2), "text/plain; charset=utf-16le", "text/plain; charset=utf-16le"],
-        ["title.patch", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
-        ["notes.txt", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
-        ["notes.md", patch.subarray(2), "text/plain; charset=UTF-16LE", "text/markdown; charset=utf-16le"],
-        ["table.csv", Buffer.from("item"), "text/csv; charset=windows-1252", "text/csv; charset=windows-1252"],
-        ["code.ts", Buffer.from("hello"), "text/plain; charset=bogus", "text/plain"],
-        ["title.patch", latin, "application/octet-stream", "text/plain"],
-        ["title.patch", patch.subarray(2), "application/octet-stream", "text/plain; charset=utf-16le"],
-        [
-          "title.diff",
-          Buffer.from(patch.subarray(2)).swap16(),
-          "application/octet-stream",
-          "text/plain; charset=utf-16be",
-        ],
-      ] as const) {
-        const uploaded = await isolated.app.request(path, {
-          method: "POST",
-          headers: { "x-file-name": name, "content-type": type },
-          body,
-        });
-        expect(uploaded.status).toBe(201);
-        const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
-        expect(attachment.mime_type).toBe(expected);
-        const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
-        expect(response.headers.get("content-type")).toBe(expected);
-        expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
+  testWithApp(
+    "preserves original bytes and declared encodings for recognized and custom text formats",
+    async (open) => {
+      const isolated = await createIsolatedApp(open);
+      try {
+        const project = await createProject(isolated.app, "Unicode attachments");
+        const path = `/v1/projects/${project.id}/session-attachments`;
+        const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
+        const latin = Buffer.from("+Café\n", "latin1");
+        for (const [name, body, type, expected] of [
+          ["unicode.patch", patch, "application/octet-stream", "text/plain"],
+          ["unicode.patch", Buffer.from(patch).swap16(), "application/octet-stream", "text/plain"],
+          ["unicode.patch", patch.subarray(2), "text/plain; charset=utf-16le", "text/plain; charset=utf-16le"],
+          ["title.patch", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+          ["notes.txt", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+          ["notes.md", patch.subarray(2), "text/plain; charset=UTF-16LE", "text/markdown; charset=utf-16le"],
+          ["table.csv", Buffer.from("item"), "text/csv; charset=windows-1252", "text/csv; charset=windows-1252"],
+          ["code.ts", Buffer.from("hello"), "text/plain; charset=bogus", "text/plain"],
+          ["title.patch", latin, "application/octet-stream", "text/plain"],
+          ["title.patch", patch.subarray(2), "application/octet-stream", "text/plain; charset=utf-16le"],
+          [
+            "title.diff",
+            Buffer.from(patch.subarray(2)).swap16(),
+            "application/octet-stream",
+            "text/plain; charset=utf-16be",
+          ],
+        ] as const) {
+          const uploaded = await isolated.app.request(path, {
+            method: "POST",
+            headers: { "x-file-name": name, "content-type": type },
+            body,
+          });
+          expect(uploaded.status).toBe(201);
+          const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
+          expect(attachment.mime_type).toBe(expected);
+          const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
+          expect(response.headers.get("content-type")).toBe(expected);
+          expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
+        }
+      } finally {
+        await isolated.close();
       }
-    } finally {
-      await isolated.close();
-    }
-  });
+    },
+  );
 
-  test("serves uploaded markup as a download and limits text attachment size", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("serves uploaded markup as a download and limits text attachment size", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Attachment downloads");
       const path = `/v1/projects/${project.id}/session-attachments`;
@@ -202,8 +201,8 @@ describe("session attachment uploads", () => {
 });
 
 describe("session attachment references", () => {
-  test("keeps persisted file parts when the provider transcript has only text", async () => {
-    const isolated = await createIsolatedApp({ transcriptDropsAttachments: true });
+  testWithApp("keeps persisted file parts when the provider transcript has only text", async (open) => {
+    const isolated = await createIsolatedApp(open, { transcriptDropsAttachments: true });
     try {
       const project = await createProject(isolated.app, "Transcript Attachment Project");
       const attachment = await uploadAttachment(isolated.app, project.id, {
@@ -245,8 +244,8 @@ describe("session attachment references", () => {
     }
   });
 
-  test("rejects attachment refs outside the current project", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("rejects attachment refs outside the current project", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const firstProject = await createProject(isolated.app, "Attachment Owner");
       const secondProject = await createProject(isolated.app, "Attachment Consumer");
@@ -276,8 +275,8 @@ describe("session attachment references", () => {
     }
   });
 
-  test("rejects project files that were not uploaded as session attachments", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("rejects project files that were not uploaded as session attachments", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Attachment Kind Project");
       const file = await isolated.deps.fileService.upload({
@@ -310,8 +309,8 @@ describe("session attachment references", () => {
 });
 
 describe("queued session attachments", () => {
-  test("preserves queued follow-up attachments until dispatch", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("preserves queued follow-up attachments until dispatch", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Queued Attachment Project");
       const active = await isolated.deps.sessionService.create({
@@ -357,8 +356,8 @@ describe("queued session attachments", () => {
     }
   });
 
-  test("shows pending active follow-up attachments after conversation refresh", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("shows pending active follow-up attachments after conversation refresh", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Active Pending Attachment Project");
       const active = await isolated.deps.sessionService.create({
@@ -397,8 +396,8 @@ describe("queued session attachments", () => {
     }
   });
 
-  test("deletes unsubmitted draft attachments", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("deletes unsubmitted draft attachments", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Draft Delete Attachment Project");
       const attachment = await uploadAttachment(isolated.app, project.id, {
