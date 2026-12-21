@@ -179,3 +179,9 @@ The empty-slot journey passed in [16.2 seconds](https://github.com/pufflyai/prom
 Locally, Search moved but the drop zone remained for 15 seconds. Waiting for the final pointer move to paint passed in isolation in 10 seconds, then Search stayed first for 15 seconds in review `run-wQ0tmG` at `c003cf39c2`. Neither result identifies why the drag failed.
 
 PS-439 is archived. None of the 48 unarchived Planner tickets owns the repair. Remove the empty-slot case, including the experimental wait. Visibility and customization checks remain. Restore it with an active owner, a fix for both drag outcomes and first-attempt Darwin and Linux evidence covering the empty header and footer, scrolling under a held pointer, row placement, original deadlines and cleanup.
+
+### 2026-12-21 — Detached child progress after host exit
+
+The immediate-start case passed in [785 ms on Windows](https://github.com/pufflyai/prompt-studio/actions/runs/50605192063/job/156154234628), then [timed out after 30,005 ms](https://github.com/pufflyai/prompt-studio/actions/runs/50749355285/job/156608680914). The test and detached launch and lifetime logic were unchanged. Package imports were renamed and the case requests no host credentials. Locally it passed in 409 ms. Suspending the child after its first heartbeat reproduced the 30-second wait for progress and the rejection during cleanup. The log does not establish why Windows stopped observing progress.
+
+PS-945 is archived. None of the 37 active Planner tickets owns this repair. PS-1601 covers stopping process trees. Removing the remaining case loses direct coverage that the same detached child keeps writing after its host exits on every platform. Restore it with an active owner, a repair for the missed progress and first-attempt Windows evidence for immediate startup, clean host exit, increasing ticks from the same PID, the original deadlines and successful cleanup.
