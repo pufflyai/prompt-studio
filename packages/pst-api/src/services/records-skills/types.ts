@@ -32,5 +32,6 @@ export interface SkillContext {
   projectId: string;
   snapshot: ProjectExtensionRuntimeSnapshot;
   units: SkillUnit[];
+  packageSkills: Map<string, ExtensionSkillMetadata[]>;
   diagnostics: Map<string, Map<string, ExtensionDiagnostic>>;
 }

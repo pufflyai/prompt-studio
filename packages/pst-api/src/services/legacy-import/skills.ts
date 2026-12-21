@@ -3,11 +3,10 @@ import { importTextFileAsset } from "pst-storage";
 import { checkLimits, emptyRecord, type JsonObject, type Store } from "pstdio-records";
 import { recordId } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
-import { parseRecordSkill } from "../records-skills/values";
+import { parseRecordSkill, projectSkillOwner as skillOwner } from "../records-skills/values";
 import type { RecordPlan } from "./record-stage";
 import { stamp } from "./record-values";
 
-const skillOwner = "pstdio.skill-browser";
 export const skillKind = `${skillOwner}/skill`;
 const schema = recordKindDeclarations(skillOwner, { skill: { indexes: [{ equality: ["name"] }] } });
 
