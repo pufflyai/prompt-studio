@@ -60,7 +60,7 @@ const seed = async (home: string, relation?: "valid" | "other" | "missing" | "re
       INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
         SELECT owner_id,device_id,kind,device_id,record_id,jsonb_set(value,'{title}','"published"'), 'first',1,0 FROM history_rows WHERE kind='sessions';
       INSERT INTO history_rows(owner_id,device_id,kind,record_id,value)
-        SELECT owner_id,device_id,kind,'prior',jsonb_set(jsonb_set(value,'{id}','"prior"'),'{anchors_json}','[{"type":"project","id":"p","extensionId":"pstdio","projectId":"p","role":"context"},{"type":"extension-upgrade-review","id":"review","extensionId":"pstdio","projectId":"p","role":"source"}]') FROM history_sources WHERE record_id='s';
+        SELECT owner_id,device_id,kind,'prior',jsonb_set(jsonb_set(value,'{id}','"prior"'),'{anchors_json}','[{"type":"project","id":"p","extensionId":"pstdio","projectId":"p","role":"primary"},{"type":"project","id":"p","role":"context","label":"Original","metadata":{"section":"intro"}},{"type":"extension-upgrade-review","id":"review","extensionId":"pstdio","projectId":"p","role":"source"}]') FROM history_sources WHERE record_id='s';
       INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
         SELECT owner_id,device_id,kind,device_id,record_id,value,'earlier',2,0 FROM history_rows WHERE record_id='prior';
       INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
@@ -97,7 +97,23 @@ test("pending private session and queue records never cross manager paths or ent
         const prior = store.get(`core:${historyItemId("session", input.deviceId, "prior")}`);
         expect(prior).toMatchObject({ canon: null, val: { userId, row: { title: "published" } } });
         expect(prior?.val.links).toMatchObject({
-          "context:core:project": { fromItem: true, target: { type: "project", id: "p" } },
+          "primary:core:project": {
+            fromItem: true,
+            target: { type: "project", id: "p", extensionId: "pstdio", projectId: "p" },
+          },
+          "context:core:project": {
+            fromItem: true,
+            implicitOwner: true,
+            implicitProject: true,
+            target: {
+              type: "project",
+              id: "p",
+              projectId: "p",
+              extensionId: "pstdio",
+              label: "Original",
+              metadata: { section: "intro" },
+            },
+          },
           "source:extension-upgrade-review:review": {
             fromItem: true,
             target: { type: "extension-upgrade-review", id: "review" },

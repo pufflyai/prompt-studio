@@ -13,7 +13,7 @@ import {
   storageLimits,
 } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
-import { hostEndpoint, hostReference } from "../core-records/history/relations-host";
+import { hostAnchorDetails, hostEndpoint, hostReference } from "../core-records/history/relations-host";
 import { historyAddress, historyDescriptor, historyTarget } from "../core-records/history/relations-state";
 import type { HistoryLinkSource } from "../core-records/history/relations-types";
 import { isLocalResource, isPrivateHostAnchor, validHostAnchor } from "../core-records/links-types";
@@ -61,7 +61,7 @@ export const deviceLinkTable = (db: Database, projectId: string, deviceId: strin
     const value = {
       ...old,
       ...reference.details,
-      target: hostEndpoint(projectId, host),
+      ...(reverse ? { target: old?.target ?? hostEndpoint(projectId, host) } : hostAnchorDetails(projectId, host)),
       [direction]: true,
       legacy: { ...old?.legacy, [direction]: details },
     };

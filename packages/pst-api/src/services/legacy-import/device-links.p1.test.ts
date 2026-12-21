@@ -29,7 +29,7 @@ test("local session links stay off the project stream and move to the first auth
  INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ('s','Session','p',now(),now())`);
       const links = createResourceLinksDBService(db.db);
       await links.add(source, [{ ...workspace, role: "source" }]);
-      await links.add(workspace, [project, review]);
+      await links.add(workspace, [{ ...project, label: "Original", metadata: { section: "intro" } }, review]);
       await links.add(project, [workspace]);
     } finally {
       await db.close();
@@ -76,6 +76,12 @@ test("local session links stay off the project stream and move to the first auth
           "w",
         ]);
       }
+      expect(await app.core.links.readAnchors("workspace", "p", "w")).toContainEqual({
+        ...project,
+        label: "Original",
+        metadata: { section: "intro" },
+        role: "context",
+      });
       const claimed = app.records.forOwner({ ...core, space: { type: "private", userId: historyOwnerKey(owner) } });
       expect((await claimed.get(id))?.value.links).toMatchObject({
         [`source:core:${historyItemId("workspace", "device", "w")}`]: { target: workspace, fromItem: true },
