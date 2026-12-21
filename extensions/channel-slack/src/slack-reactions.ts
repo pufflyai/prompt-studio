@@ -104,35 +104,47 @@ function agentReactions(
     if (target.botUserId !== bot || !target.threadTs || !emojiName.test(emoji) || !slackMessageId.test(messageTs))
       return { kind: "accessDenied" };
     const args = { channel: target.channelId, timestamp: messageTs, name: emoji };
+    const reserve = async () => {
+      if (!protect && !(await markers.owns(args.channel, messageTs))) return false;
+      const fresh = await chosen.remember(args.channel, messageTs);
+      if (!fresh && !(await chosen.owns(args.channel, messageTs))) throw new Error("Invalid reaction override.");
+      return fresh;
+    };
     const override = async () => {
       // Keep the override through a restart, until the working request ends.
-      if (protect || (await markers.owns(args.channel, messageTs))) await chosen.remember(args.channel, messageTs);
+      if (action === "remove") await reserve();
       await markers.forget(args.channel, messageTs);
       await removing.forget(args.channel, messageTs);
+    };
+    const write = async () => {
+      // Persist intent before Slack can accept the add. A crash or lost response
+      // must not let temporary cleanup reclaim a deliberate reaction.
+      const reserved = emoji === "eyes" && action === "add" ? await reserve().catch(() => null) : false;
+      if (reserved === null) return { kind: "rejected" } as const;
+      const outcome = await writeReaction(client, args, action);
+      if (reserved && outcome && outcome !== "absent" && outcome.kind !== "uncertain")
+        await chosen.forget(args.channel, messageTs);
+      return outcome;
     };
     const run = async (): Promise<PostResult | undefined> => {
       const unavailable = await check(target, authorize);
       if (unavailable) return unavailable;
-      try {
-        await client.reactions[action](args);
-      } catch (error) {
-        const failure = reactionFailure(action, error);
-        if (failure) return failure;
-        if (emoji === "eyes" && action === "remove" && (await markers.owns(args.channel, messageTs))) {
-          // no_reaction does not rule out a late temporary add. Suppress replay
-          // across restarts without relinquishing ownership to a deliberate add.
-          await removing.remember(args.channel, messageTs);
-          return;
-        }
+      const outcome = await write();
+      if (outcome && outcome !== "absent") return outcome;
+      if (outcome === "absent" && emoji === "eyes" && (await markers.owns(args.channel, messageTs))) {
+        // no_reaction does not rule out a late temporary add. Suppress replay
+        // across restarts without relinquishing ownership to a deliberate add.
+        await removing.remember(args.channel, messageTs);
+        return;
       }
       if (emoji === "eyes") await override();
       return { kind: "delivered", messageId: messageTs };
     };
-    const result = await ordered(args.channel, messageTs, run);
+    const result = await ordered(args.channel, messageTs, run).catch(() => ({ kind: "uncertain" }) as const);
     if (result) return result;
     // Leave the queue between checks so a newer deliberate add can supersede removal.
     const wait = (ms: number) => sleep(ms, undefined, { signal });
-    const owns = () => removing.owns(args.channel, messageTs);
+    const owns = async () => !(await chosen.owns(args.channel, messageTs)) && removing.owns(args.channel, messageTs);
     await wait(1000);
     const removed = await removeEyes(client, args, wait, owns, undefined, ordered);
     if (!removed) return { kind: "uncertain" };
@@ -144,12 +156,21 @@ function agentReactions(
   return reaction;
 }
 
-function reactionFailure(action: "add" | "remove", error: unknown): PostResult | undefined {
-  const reason = platformError(error);
-  if (reason === (action === "add" ? "already_reacted" : "no_reaction")) return;
-  if (reason === "invalid_name" || reason === "message_not_found" || reason === "too_many_reactions")
-    return { kind: "rejected" };
-  return postFailure(error);
+async function writeReaction(
+  client: WebClient,
+  args: EyesArgs,
+  action: "add" | "remove",
+): Promise<PostResult | "absent" | undefined> {
+  try {
+    await client.reactions[action](args);
+  } catch (error) {
+    const reason = platformError(error);
+    if (action === "remove" && reason === "no_reaction") return "absent";
+    if (action === "add" && reason === "already_reacted") return;
+    if (reason === "invalid_name" || reason === "message_not_found" || reason === "too_many_reactions")
+      return { kind: "rejected" };
+    return postFailure(error);
+  }
 }
 
 export function botReactions(

@@ -1069,3 +1069,38 @@ test.each([
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a protected eyes add fails before contacting Slack when the override cannot be saved", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-override-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  let adds = 0;
+  const client = {
+    reactions: {
+      async add() {
+        adds++;
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(
+    client,
+    join(root, "unavailable"),
+    "T123",
+    "U123",
+    new AbortController().signal,
+    async () => undefined,
+  );
+  try {
+    const result = await transport.reaction({
+      target,
+      messageTs: target.threadTs,
+      emoji: "eyes",
+      action: "add",
+      protect: true,
+      authorize: async () => true,
+    });
+    expect(result.kind).toBe("rejected");
+    expect(adds).toBe(0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
