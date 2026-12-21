@@ -1,3 +1,8 @@
+import type { ReplyFile } from "./contracts";
+import { queueChanged } from "./queue";
+
+export { queueChanged, queueVersion, waitForQueue } from "./queue";
+
 import {
   type AssetReference,
   type ExtensionContextBase,
@@ -58,7 +63,7 @@ export type Destination = {
   fromSource?: boolean;
 };
 
-export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
+export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string; filesReleased?: true };
 
 export const channelIndexes: StorageRecordIndex[] = [
   {
@@ -82,7 +87,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status", "id", "receipt", "alertSource"],
+    equality: ["status", "id", "receipt", "uploadTs", "alertSource", "inboundId", "mirrorPending"],
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
@@ -91,10 +96,13 @@ export const channelIndexes: StorageRecordIndex[] = [
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
       grantRevision: { path: ["grantRevision"], type: "string" },
+      mirrorPending: { path: ["mirrorPending"], type: "boolean" },
+      inboundId: { path: ["post", "inboundId"], type: "string" },
       targetTeam: { path: ["target", "teamId"], type: "string" },
       targetChannel: { path: ["target", "channelId"], type: "string" },
       alertSource: { path: ["alertSource"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
+      uploadTs: { path: ["uploadTs"], type: "string" },
       streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
       retryAt: { path: ["retryAt"], type: "number" },
@@ -222,39 +230,19 @@ export const deliveryJournal = (storage: ExtensionStorageApi): DeliveryJournal =
   },
 });
 
-// The Slack gateway polls its queues slowly while they are empty. Work queued in this process
-// wakes it at once; work queued elsewhere waits for its next poll.
-let queueChanges = 0;
-const queueWaiters = new Set<() => void>();
-
-export const queueChanged = () => {
-  queueChanges++;
-  for (const wake of queueWaiters) wake();
-};
-
-export const queueVersion = () => queueChanges;
-
-/** Waits until `ms` pass, the signal aborts, or work is queued after `version` was read. */
-export const waitForQueue = (version: number, ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted || version !== queueChanges) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      queueWaiters.delete(done);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    queueWaiters.add(done);
-    signal.addEventListener("abort", done, { once: true });
-  });
-
-export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Delivery, text: string) => {
+export const stageDelivery = async (
+  storage: ExtensionStorageApi,
+  delivery: Delivery,
+  text: string,
+  files?: ReplyFile[],
+) => {
   if (!text.trim() || text.length > 3000) throw new Error("Enter a Slack message with at most 3,000 characters.");
-  const payloadDigest = Bun.CryptoHasher.hash("sha256", text, "hex");
+  const body = files ? JSON.stringify({ text, files }) : text;
+  const payloadDigest = Bun.CryptoHasher.hash("sha256", body, "hex");
   const checkReplay = (value: StoredDelivery) => {
     if (
       value.payloadDigest !== payloadDigest ||
+      !!value.replyFiles !== !!(files || delivery.replyFiles) ||
       value.grantId !== delivery.grantId ||
       value.destination !== delivery.destination ||
       value.target.channelId !== delivery.target.channelId ||
@@ -270,8 +258,13 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
 
   const current = await readDelivery(storage, delivery.id);
   if (current.value) return checkReplay(current.value);
-  const payload = await stageDeliveryPayload(storage, text);
-  const next: StoredDelivery = { ...delivery, schema: 1, payloadDigest };
+  const payload = await stageDeliveryPayload(storage, body);
+  const next: StoredDelivery = {
+    ...delivery,
+    schema: 1,
+    payloadDigest,
+    ...(files ? { replyFiles: true as const } : {}),
+  };
   if (await save(storage, current.record, next, payload)) {
     queueChanged();
     return next;
@@ -294,18 +287,30 @@ export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: s
  * The text Slack receives for a delivery. Its Prompt Studio links are rewritten here, once per whole
  * message; segments of a longer reply were rewritten before splitting.
  */
-export const readOutgoingText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
-  const { value } = await readDelivery(storage, delivery.id);
-  const text = await readDeliveryText(storage, delivery);
-  return value?.target.teamId.startsWith("@") || value?.linksRewritten ? text : slackLinks(text);
+export const readOutgoingPost = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
+  const { value, text, files } = await readPayload(storage, delivery);
+  const outgoing = value.target.teamId.startsWith("@") || value.linksRewritten ? text : slackLinks(text);
+  return files ? { text: outgoing, files } : outgoing;
 };
 
-export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
+export const readOutgoingText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
+  const post = await readOutgoingPost(storage, delivery);
+  return typeof post === "string" ? post : post.text;
+};
+
+export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) =>
+  (await readPayload(storage, delivery)).text;
+
+async function readPayload(storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) {
   const { record, value } = await readDelivery(storage, delivery.id);
   if (!value || !record.asset) throw new Error("The delivery payload is unavailable.");
-  const source = await storage.assets.read(record.asset);
-  return new Response(source).text();
-};
+  const body = await new Response(await storage.assets.read(record.asset)).text();
+  if (!value.post || !value.replyFiles || value.filesReleased) return { value, text: body, files: undefined };
+  if (Bun.CryptoHasher.hash("sha256", body, "hex") !== value.payloadDigest)
+    throw new Error("The post attachment changed.");
+  const { text, files } = JSON.parse(body) as { text: string; files: ReplyFile[] };
+  return { value, text, files };
+}
 
 export const reconcileInterruptedDeliveries = async (
   storage: ExtensionStorageApi,

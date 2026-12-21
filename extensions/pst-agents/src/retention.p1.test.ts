@@ -8,6 +8,7 @@ import {
   learningIndex,
   learningPolicyKey,
   memoryIndex,
+  postIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
@@ -26,6 +27,7 @@ async function fixture() {
     channelApprovalIndex,
     externalWorkspaceIndex,
     learningIndex,
+    postIndex,
     agentIndex,
     identityIndex,
     memoryIndex,

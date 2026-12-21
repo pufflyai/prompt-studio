@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { packageMetadata } from "./package";
+import { expectRejection } from "../test-utils/expect-rejection";
+import { readManifest0530 } from "./manifest-0-53-0.fixture";
+import { packageMetadata, packageSha256, readExtensionPackage } from "./package";
+import { createPackageArchive } from "./package-archive";
 import {
   chooseCompatibleRelease,
   createRegistryClient,
@@ -26,16 +29,39 @@ test("selects the newest supported release and skips withdrawn releases", () => 
   expect(chooseCompatibleRelease(releases, "0.2.0")?.version).toBe("0.45.1");
   expect(chooseCompatibleRelease(releases, "0.1.0")).toBeNull();
 });
-test("hosts below a short manifest’s declared range keep the previous compatible extension", () => {
-  const manifest = packageMetadata({
-    publisher: "pstdio",
-    name: "notes",
-    version: "2.0.0",
-    main: "extension.ts",
-    engines: { pst: "^0.6.8" },
+test("Prompt Studio 0.53.0 selects an archive it can read", async () => {
+  const raw = { publisher: "alice", name: "notes", main: "extension.ts", version: "2.0.0" };
+  const archive = (manifest: typeof raw & { engines: Record<string, string> }) =>
+    createPackageArchive({
+      "package.json": new TextEncoder().encode(JSON.stringify(manifest)),
+      "extension.ts": new TextEncoder().encode("export default {}"),
+    });
+  for (const pst of ["^0.6.7", "^0.7.0 || ^0.6.7"]) {
+    const source = { ...raw, engines: { pst } };
+    expect(() => packageMetadata(source)).toThrow("0.6.8");
+    const bytes = await archive(source);
+    const local = await readExtensionPackage(bytes);
+    expect(local.manifest.enginesPstdio).toBe(pst);
+    expect(await readManifest0530(local.files)).toBeNull();
+    await expectRejection(readExtensionPackage(bytes, "publish")).toThrow("0.6.8");
+  }
+
+  const releases = [];
+  for (const bytes of [
+    await archive({ ...raw, version: "1.0.0", engines: { pstdio: "^0.6.0", pst: "unrelated" } }),
+    await archive({ ...raw, engines: { pst: "^0.6.8" } }),
+  ]) {
+    const { manifest, files } = await readExtensionPackage(bytes, "publish");
+    releases.push({ ...manifest, files, withdrawn: false, sha256: packageSha256(bytes) });
+  }
+  const selected = chooseCompatibleRelease(releases, "0.6.7");
+  expect(selected?.version).toBe("1.0.0");
+  const files = releases.find((item) => item.sha256 === selected?.sha256)!.files;
+  expect(await readManifest0530(files)).toEqual({
+    id: "alice.notes",
+    version: selected?.version,
+    enginesPstdio: selected?.enginesPstdio,
   });
-  const releases = [release("1.0.0", "^0.6.0"), release(manifest.version, manifest.enginesPstdio)];
-  expect(chooseCompatibleRelease(releases, "0.6.7")?.version).toBe("1.0.0");
   expect(chooseCompatibleRelease(releases, "0.6.8")?.version).toBe("2.0.0");
 });
 

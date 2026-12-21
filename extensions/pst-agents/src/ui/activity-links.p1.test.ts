@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createActivityLinks } from "./activity-links";
-import { restorableIds, restoreStep } from "./use-activity-links";
+import { restorableIds, restoredActivity, restoreStep } from "./use-activity-links";
 
 const ticket = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner-project";
 const page = `/projects/planner-project/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticket)}`;
@@ -74,4 +74,13 @@ test("Back waits for the shown scope's first page before looking for the saved r
 test("a failed older page pauses restoring until the person retries", () => {
   expect(restoreStep("linked", { ids: ["latest"], hasMore: true, failed: true })).toBe("wait");
   expect(restoreStep("linked", { ids: ["latest"], hasMore: true, failed: false })).toBe("load");
+});
+
+test.each([
+  "opening",
+  "post-first",
+  "post-second",
+  "answer",
+])("Back restores the selected message within its turn (%s)", (part) => {
+  expect(restoredActivity({ reply: "turn", part })).toMatchObject({ reply: "turn", part });
 });

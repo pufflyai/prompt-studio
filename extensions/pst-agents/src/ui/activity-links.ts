@@ -57,7 +57,7 @@ export const createActivityLinks = (
 /** The Activity message a link was followed from: a turn's prompt or its answer, which share the turn ID. */
 export interface ActivitySource {
   id: string;
-  part: "prompt" | "answer";
+  part: string;
 }
 
 const modified = (event: MouseEvent) =>
@@ -79,7 +79,7 @@ export const watchActivityLinks = (
     (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>("[data-activity-item]");
   const record = (event: Event) => {
     const { activityItem: id, activityPart: part } = item(event)?.dataset ?? {};
-    if (id) onSource({ id, part: part === "prompt" ? "prompt" : "answer" });
+    if (id) onSource({ id, part: part ?? "answer" });
   };
   const click = (event: Event) => {
     if (!(event instanceof MouseEvent) || !modified(event) || !item(event)) return;

@@ -1,5 +1,6 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { maxSlackMessageLength } from "./gateway-protocol";
+import type { Inbound } from "./inbound-store";
 import { save, schemaValue } from "./store";
 import { quietReply } from "./thread-reply";
 
@@ -17,14 +18,13 @@ export const earlyPlanText = (
   messages: ConversationMessages,
   isComplete: (opening: string) => boolean = () => false,
   awaitingInput = false,
+  ids: string[] = [],
 ): string | null | undefined => {
-  const start = messages
-    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
-    .lastIndexOf(true);
-  if (start < 0) return;
-  for (let index = start + 1; index < messages.length; index++) {
-    const message = messages[index];
+  const turn = requestMessages(requestId, messages, ids);
+  if (!turn) return;
+  for (const [index, message] of turn.entries()) {
     if (!message || message.role === "user") return null;
+    if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
     const { opening, usedTool, settled, streaming } = openingOf(message);
     if (!opening) {
@@ -36,7 +36,7 @@ export const earlyPlanText = (
     // marker, so waiting settles only an opening that ends a sentence.
     const waited = isComplete(opening);
     const complete = settled || awaitingInput || (!streaming && endsSentence(opening) && waited);
-    return classifyOpening({ opening, usedTool, settled: complete, streaming }, messages.slice(index + 1));
+    return classifyOpening({ opening, usedTool, settled: complete, streaming }, turn.slice(index + 1));
   }
 };
 
@@ -58,12 +58,10 @@ export const workedAfterOpening = (opener: ConversationMessages[number], message
 export const openingText = (message: ConversationMessages[number]) => openingOf(message).opening;
 
 /** The request's first assistant message with text before any tool, which its opening comes from. */
-export const openingMessage = (requestId: string, messages: ConversationMessages) => {
-  const start = messages
-    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
-    .lastIndexOf(true);
-  for (const message of start < 0 ? [] : messages.slice(start + 1)) {
+export const openingMessage = (requestId: string, messages: ConversationMessages, ids?: string[]) => {
+  for (const message of requestMessages(requestId, messages, ids) ?? []) {
     if (message.role === "user") return;
+    if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
     const { opening, usedTool } = openingOf(message);
     if (opening) return message;
@@ -135,8 +133,57 @@ export const readOpening = async (
       return last?.digest === digestOf(opening) && Date.now() - last.seenAt >= openingSettleMs;
     },
     receipt.status === "awaiting-input",
+    receipt.assistantMessageIds,
   );
   if (text === undefined && observed.text && last?.digest !== digestOf(observed.text))
     await save(ctx.storage, record, { schema: 1, digest: digestOf(observed.text), seenAt: Date.now() });
   return text;
 };
+
+const digestOf = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
+export const planStepIds = (event: Inbound, requestId: string) => ({
+  plan: digestOf([event.conversationId, requestId, "plan"]),
+  stoppedNote: digestOf([event.conversationId, requestId, "plan-stopped-note"]),
+});
+
+export const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
+
+// On recovered transcripts the request marker can be missing. Only use the receipt's
+// own assistant messages, and never promote later progress over a missing first step.
+function requestMessages(requestId: string, messages: ConversationMessages, ids: string[] = []) {
+  const start = messages
+    .map((m) => m.role === "user" && (m.sender?.requestId ?? m.harnessRequestId) === requestId)
+    .lastIndexOf(true);
+  if (!ids.length) return start >= 0 ? messages.slice(start + 1) : undefined;
+  const first = start >= 0 ? start + 1 : messages.findIndex((m) => m.role === "assistant" && m.id === ids[0]);
+  if (first < 0) return;
+  const prefix: ConversationMessages = [];
+  let index = 0;
+  for (const message of messages.slice(first)) {
+    if (message.role === "user") break;
+    if (message.role === "assistant" && message.id !== ids[index++]) break;
+    prefix.push(message);
+  }
+  return prefix;
+}
+
+// A missing assistant step is not evidence that the request ended on a tool.
+export function completedWithTool(receipt: SessionSubmissionReceipt, messages: ConversationMessages) {
+  const ids = receipt.assistantMessageIds;
+  const turn = requestMessages(receipt.requestId, messages, ids);
+  if (!turn || turn.filter((m) => m.role === "assistant").length !== ids.length) return false;
+  return turn.some((m) => m.role === "tool" || m.parts.some(isTool));
+}
+
+export function separateStep(parts: ConversationMessages[number]["parts"]) {
+  let text = false;
+  let boundary = false;
+  for (const part of parts) {
+    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
+    if (part.type === "text" && part.text.trim()) {
+      if (boundary) return true;
+      text = true;
+    }
+  }
+  return false;
+}

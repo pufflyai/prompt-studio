@@ -1,35 +1,14 @@
 import {
   type CommandContext,
   commandRef,
-  defineCommand,
   type ExtensionContextBase,
   type ExtensionStorageApi,
-  l10n,
-  params,
 } from "@pstdio/sdk/extensions";
 import { lookupSupervisor } from "./agent-target";
-import { alertSource } from "./alert-thread";
-import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { type Binding, readBinding } from "./inbound-store";
 import { discoverProvider, installed, providerOf } from "./providers";
-import {
-  type Connection,
-  channelsChanged,
-  connectionDeliveryGeneration,
-  connections,
-  readConnection,
-  readDestination,
-  stageDelivery,
-} from "./store";
-
-const showRoutine = commandRef<
-  { routineId: string },
-  { id: string; agentId: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
->({ extensionId: "pstdio.agents", id: "routines.show" });
-
-const denied = () => channelError("access_denied", "This task cannot send Supervisor alerts.");
-const routineId = params.text({ required: true, label: l10n("alerts.routine", "Supervisor routine ID") });
+import { type Connection, connectionDeliveryGeneration, connections, readConnection, readDestination } from "./store";
 
 // Legacy inbound-only approvals did not enable routine alerts.
 function matchingSource(source: Binding | undefined, connection: Connection, agentId?: string): source is Binding {
@@ -83,6 +62,12 @@ export async function alertRoute(ctx: ExtensionContextBase, connection: Connecti
   return route;
 }
 
+// Drain receipts queued before the routine JSON contract was removed.
+const showRoutine = commandRef<
+  { routineId: string },
+  { id: string; agentId: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
+>({ extensionId: "pstdio.agents", id: "routines.show" });
+
 async function currentRoute(ctx: CommandContext, routineId: string, revision: string) {
   const result = await ctx.commands.execute(showRoutine, { params: { routineId } }).catch(() => null);
   if (!result?.ok) return "pending" as const;
@@ -130,7 +115,7 @@ async function currentRoute(ctx: CommandContext, routineId: string, revision: st
   return { ...route, deviceId: connection.deviceId, generation: connectionDeliveryGeneration(connection) };
 }
 
-export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
+export async function legacyAlertAllowed(ctx: CommandContext, delivery: Delivery) {
   if (!delivery.grantRevision || delivery.grantSubject?.kind !== "automation") return false;
   const current = await currentRoute(ctx, delivery.grantId, delivery.grantRevision);
   if (current === "pending") return current;
@@ -143,54 +128,3 @@ export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
     current.generation === delivery.target.generation
   );
 }
-
-const workers = new Set(["pstdio.agents.command.routines.dispatch", "pstdio.agents.command.routines.dispatch-batch"]);
-
-export const queueAlert = defineCommand({
-  id: "supervisor-alert",
-  title: l10n("alerts.send", "Queue a Supervisor alert"),
-  params: {
-    routineId,
-    routineRevision: params.text({ required: true, label: l10n("alerts.revision", "Routine revision") }),
-    occurrenceId: params.text({ required: true, label: l10n("alerts.occurrence", "Routine occurrence") }),
-    message: params.markdown({ required: true, label: l10n("send.message", "Message") }),
-  },
-  async run(ctx, { routineId, routineRevision, occurrenceId, message }) {
-    const authority = requireTaskAuthority(ctx);
-    const { subject } = authority;
-    if (
-      subject.kind !== "automation" ||
-      !workers.has(subject.commandRef) ||
-      subject.deviceId !== authority.deviceId ||
-      !/^[a-f0-9]{64}$/.test(occurrenceId)
-    )
-      throw denied();
-    const current = await currentRoute(ctx, routineId, routineRevision);
-    if (current === "pending") return { queued: false, retry: true };
-    if (!current || current.deviceId !== authority.deviceId) return { queued: false };
-    const { source, revision, generation } = current;
-    await stageDelivery(
-      ctx.storage,
-      {
-        id: `alert-${occurrenceId}`,
-        destination: source.channelId,
-        revision: 1,
-        grantId: routineId,
-        alertSource: alertSource(source),
-        grantRevision: routineRevision,
-        sourceRevision: revision,
-        grantSubject: subject,
-        target: { teamId: source.teamId, channelId: source.channelId, generation },
-        status: "queued",
-        attempts: 0,
-        receipt: null,
-        error: null,
-        retryAt: null,
-        createdAt: Date.now(),
-      },
-      message,
-    );
-    await ctx.events.emit(channelsChanged, { section: "deliveries" });
-    return { queued: true };
-  },
-});

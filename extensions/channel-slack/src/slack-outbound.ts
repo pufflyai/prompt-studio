@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
 import { Chat, ConsoleLogger } from "chat";
@@ -16,8 +15,9 @@ import type { Reaction } from "./gateway-reactions";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { credentialRejected, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
-import { addEyes, removeEyes } from "./slack-reactions";
+import { botReactions } from "./slack-reactions";
 import { SlackState } from "./slack-state";
+import { uploadReply, validUploads } from "./slack-upload";
 
 export const slackLogger: Logger = {
   debug() {},
@@ -192,7 +192,7 @@ export const openSlackOutbound = async ({
   }
 
   const shutdown = new AbortController();
-  const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
+
   const allowsThreadReply = async (id: string, lookup = client) => {
     const { channel } = await lookup.conversations.info({ channel: id, include_locale: true });
     if (channel?.id === id) {
@@ -266,22 +266,7 @@ export const openSlackOutbound = async ({
         throw error;
       }
     },
-    recoverReactions: markers.recover,
-    async react(action, channel, timestamp, warn) {
-      const args = { channel, timestamp, name: "eyes" };
-      if (action === "add") {
-        if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
-        return addEyes(reactionClient, args, markers, warn);
-      }
-      const removed = await removeEyes(
-        reactionClient,
-        args,
-        (ms) => sleep(ms, undefined, { signal: shutdown.signal }),
-        () => markers.owns(channel, timestamp),
-        warn,
-      );
-      if (removed) await markers.forget(channel, timestamp);
-    },
+    ...botReactions(reactionClient, stateRoot, teamId, auth.user_id, shutdown.signal, checkWrite),
     async audience(target) {
       if (target.botUserId !== auth.user_id) return false;
       const result = await checkThread(target.channelId);
@@ -316,22 +301,19 @@ export const openSlackOutbound = async ({
         return postFailure(error);
       }
     },
-    async post({ target, text, authorize, independent }): Promise<PostResult> {
-      if (
-        target.teamId !== teamId ||
-        !slackChannelId.test(target.channelId) ||
-        (target.threadTs !== undefined && !slackMessageId.test(target.threadTs)) ||
-        !text.trim() ||
-        text.length > 3000
-      ) {
-        return { kind: "rejected" };
-      }
+    async post({ target, text, files: uploads, authorize, independent }): Promise<PostResult> {
+      if (!validPost(target, teamId, text, authorize, uploads)) return { kind: "rejected" };
       if (target.threadTs || authorize) {
         if (target.threadTs && target.botUserId !== auth.user_id) return { kind: "accessDenied" };
         const unavailable = await checkWrite(target, authorize, independent);
         if (unavailable) return unavailable;
       }
       try {
+        if (uploads) {
+          return await uploadReply(client, files, uploads, target.channelId, target.threadTs, text, () =>
+            checkWrite(target, authorize),
+          );
+        }
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
         // Delivered text arrives with its links rewritten.
         const receipt = await adapter.postMessage(thread, { markdown: text });
@@ -342,3 +324,11 @@ export const openSlackOutbound = async ({
     },
   };
 };
+
+const validPost = (target: SlackTarget, teamId: string, text: string, authorize: unknown, uploads: unknown) =>
+  target.teamId === teamId &&
+  slackChannelId.test(target.channelId) &&
+  (target.threadTs === undefined || slackMessageId.test(target.threadTs)) &&
+  !!text.trim() &&
+  text.length <= 3000 &&
+  (uploads === undefined || (!!authorize && validUploads(uploads)));

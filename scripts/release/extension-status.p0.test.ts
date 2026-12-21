@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { packageCatalogMetadata, type RegistryRelease } from "pst-extensions/distribution";
+import { selectCatalogRelease } from "./extension-release-targets";
 import { extensionStatus } from "./extension-status";
 
 const manifest = {
@@ -39,6 +40,15 @@ test("never recommends publishing an older, withdrawn or unsupported version", (
   expect(extensionStatus(source, [{ ...release, withdrawn: true }], hosts).action).toBe("Review");
 });
 
+test("reports missing catalog data on an identical short-only 0.6.7 release", () => {
+  const historical = { ...source, manifest: { ...manifest, engines: { pst: "^0.6.7" } } };
+  const existing = { ...release, enginesPstdio: "^0.6.7", displayName: null };
+  expect(extensionStatus(historical, [existing], hosts)).toMatchObject({
+    action: "Repair",
+    reason: "Check metadata",
+  });
+});
+
 test("only repairs matching source and checks each runtime against its source", () => {
   const bundles = release.bundles?.map((b) => (b.host === "linux" ? { ...b, sourceSha256: "c".repeat(64) } : b));
   const incomplete = { ...release, preview: undefined, bundles, description: "old" };
@@ -47,4 +57,15 @@ test("only repairs matching source and checks each runtime against its source", 
     reason: "Check preview, metadata, runtime for linux",
   });
   expect(extensionStatus(source, [{ ...incomplete, sha256: "b".repeat(64) }], hosts).action).toBe("Review");
+});
+
+test("stable catalog qualification requires every starter and every versioned or published tool", () => {
+  const pending = { id: release.id, version: "0.0.0" };
+  const select = (versions: RegistryRelease[]) => selectCatalogRelease(pending, versions, "0.6.8");
+  expect(() => selectCatalogRelease({ ...pending, id: "pstdio.home" }, [], "0.6.8")).toThrow();
+  expect(() => selectCatalogRelease(release, [], "0.6.8")).toThrow();
+  expect(() => select([{ ...release, withdrawn: true }])).toThrow();
+  expect(() => select([{ ...release, enginesPstdio: "^0.7.0" }])).toThrow();
+  expect(select([release])).toEqual(release);
+  expect(select([])).toBeNull();
 });

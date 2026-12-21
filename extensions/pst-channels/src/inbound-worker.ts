@@ -17,11 +17,18 @@ import {
   writeThread,
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
-import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import {
+  answerEarlyPlan,
+  closeEarlyPlan,
+  planMayBeVisible,
+  planOpening,
+  planStepIds,
+  sendEarlyPlan,
+} from "./reply-plan";
 import { requestOwner, steering } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, currentDelivery, save } from "./store";
+import { type Connection, currentDelivery, deliveryJournal, save } from "./store";
 import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
@@ -97,8 +104,8 @@ const getAdmission = async (
   const files = await prepare();
   if (!files) return null;
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
-  // Supervisor is asked to open with its plan so Channels can post it while the run continues.
-  const { text, attachments } = await slackRequest(ctx, event, files, binding.agentTarget ? planOpening : "");
+
+  const { text, attachments } = await slackRequest(ctx, event, files, planOpening);
   const join = await steering(ctx.storage, event);
   if (!(await allow())) return null;
   // Receipt recovery, Slack audience verification and the live binding
@@ -185,7 +192,7 @@ const advanceInbound = async (
   }
   const thread = await associateThread(ctx, event, receipt);
   // A join the agent refused leaves the message with its own request, so drop the old owner.
-  const { joinedId: _previousOwner, ...unjoined } = event;
+  const { joinedId: _previousOwner, joinedAfterPlan: _previousPlan, ...unjoined } = event;
   const correlated = {
     ...unjoined,
     sessionId: receipt.sessionId,
@@ -202,13 +209,12 @@ const advanceInbound = async (
     return current.requestId === receipt.requestId ? permit() : false;
   };
   if (receipt.status === "failed" || receipt.status === "cancelled") {
-    // Only agent targets post early plans, so other bindings find none here.
     if (!(await closeEarlyPlan(ctx, correlated, receipt.requestId, running, transport, allowReply))) return;
     return setInboundStatus(ctx, correlated, "failed", "request_failed");
   }
   if (receipt.status !== "completed") {
     if (event.status !== "submitted") return setInboundStatus(ctx, correlated, "submitted");
-    if (binding.agentTarget) await sendEarlyPlan(ctx, event, binding, receipt, running, transport, permit);
+    await sendEarlyPlan(ctx, event, binding, receipt, running, transport, permit);
     return;
   }
   if (event.status !== "replying") return setInboundStatus(ctx, correlated, "replying");
@@ -222,7 +228,7 @@ const advanceInbound = async (
     authorize: allowReply,
     replyMode: binding.replyMode,
   };
-  const decided = binding.agentTarget ? await answerEarlyPlan(reply) : undefined;
+  const decided = await answerEarlyPlan(reply);
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
 };
@@ -238,11 +244,15 @@ const correlateRequest = async (
 ) => {
   const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
   if (joinedId) {
-    const joined = { ...correlated, joinedId };
+    const joined: Inbound = { ...correlated, joinedId };
     // Save the join first, so a later pass still knows this message has no answer of its own.
-    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId)
+    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId) {
+      if (event.supervisor) {
+        const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, receipt.requestId).plan);
+        if (plan && planMayBeVisible(plan)) joined.joinedAfterPlan = true;
+      }
       await setInboundStatus(ctx, joined, "submitted");
-    else await settleJoined(ctx, joined, receipt, joinedId);
+    } else await settleJoined(ctx, joined, receipt, joinedId);
     return true;
   }
   // Keep the saved request current so the reply command and owner lookups find this message.
@@ -291,13 +301,16 @@ const recordAdmissionError = async (
   // A deleted session can no longer confirm its request, but a plan it posted still gets a stopped note.
   // Agents checks the source before it looks up the session, so only a missing session proves the
   // source is current. Any other refusal fails closed.
-  if (event.requestId && binding?.agentTarget && sessionGone.has(code)) {
+  if (event.requestId && binding && sessionGone.has(code)) {
     const allowed = gatewayPermit(ctx, event, localGateway);
     const permit = async (): Promise<DeliveryAuthorization> => {
       const gateway = await allowed();
       if (gateway !== true) return gateway;
       // A lookup that fails without a refusal code may succeed later, so it waits.
-      const lookup = await resolveAgentRequest(ctx, event, binding, "read").then(
+      const lookup = await (binding.agentTarget
+        ? resolveAgentRequest(ctx, event, binding, "read")
+        : ctx.sessions.submissions.get({ key: keyOf(event) })
+      ).then(
         () => "pending" as const,
         (reason: unknown) => {
           const refusal = admissionErrorCode(reason);

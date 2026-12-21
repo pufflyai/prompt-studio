@@ -26,15 +26,33 @@ test("native preparation rejects a runner with the wrong Bun architecture", () =
   expect(result.stderr.toString()).toContain(`Release target ${target} does not match the running Bun host`);
 });
 
-test.each(["backfill", "unexpected release"] as const)("validates staged source for %s", async (scenario) => {
+test.each([
+  "backfill",
+  "unexpected release",
+  "short retry",
+  "short new",
+  "short changed",
+] as const)("validates staged source for %s", async (scenario) => {
   const root = await mkdtemp(join(tmpdir(), "psx-metadata-backfill-"));
   const requests: { method: string; path: string; sha256: string }[] = [];
+  const short = scenario.startsWith("short");
+  let storedHash: string;
   const registry = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname;
       requests.push({ method: request.method, path, sha256: packageSha256(await request.bytes()) });
+      if (path === "/api/alice/writing/versions") {
+        const release = {
+          id: "alice.writing",
+          version: "1.0.0",
+          sha256: storedHash,
+          enginesPstdio: "^0.6.7",
+          withdrawn: false,
+        };
+        return Response.json({ versions: scenario === "short new" ? [] : [release] });
+      }
       if (path === "/api/-/publish") return Response.json({ id: "alice.writing", version: "1.0.0" });
       return Response.json({ error: "The existing artifact is immutable" }, { status: 409 });
     },
@@ -52,11 +70,12 @@ test.each(["backfill", "unexpected release"] as const)("validates staged source 
         version: "1.0.0",
         publisher: "alice",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: short ? { pst: "^0.6.7" } : { pstdio: `^${EXTENSION_API_VERSION}` },
         extensionPack: ["pstdio.notes"],
       }),
     );
     const { bytes, sha256 } = await packExtensionSource(source);
+    storedHash = scenario === "short changed" ? "a".repeat(64) : sha256;
     await Bun.write(join(staged, "package.tgz"), bytes);
     const releases = ["alice.writing@1.0.0"];
     if (scenario === "unexpected release") releases.push("alice.notes@1.0.0");
@@ -83,12 +102,15 @@ test.each(["backfill", "unexpected release"] as const)("validates staged source 
       new Response(publisher.stdout).text(),
       new Response(publisher.stderr).text(),
     ]);
-    if (scenario === "backfill") {
+    if (short) {
+      expect(requests.shift()).toMatchObject({ method: "GET", path: "/api/alice/writing/versions" });
+    }
+    if (scenario === "backfill" || scenario === "short retry") {
       if (exit !== 0) throw new Error(`Publication failed (exit ${exit}): ${stdout}\n${stderr}`);
       expect(requests).toEqual([{ method: "POST", path: "/api/-/publish", sha256 }]);
     } else {
       expect(exit).not.toBe(0);
-      expect(stderr).toContain("Unexpected staged release: alice.notes@1.0.0.");
+      expect(stderr).toContain(short ? "0.6.8" : "Unexpected staged release: alice.notes@1.0.0.");
       expect(requests).toEqual([]);
     }
   } finally {

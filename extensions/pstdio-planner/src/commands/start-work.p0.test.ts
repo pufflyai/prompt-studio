@@ -17,7 +17,7 @@ const promptTemplate = new URL("../../templates/prompts/implement-ticket.prompt.
 async function setup({ worktrees = false } = {}) {
   const f = await fixture();
   const created: { providerId: string; anchors: unknown[] }[] = [];
-  const sessions: { workspaceId?: string; prompt?: string; anchors?: unknown[] }[] = [];
+  const sessions: { title?: string; workspaceId?: string; prompt?: string; anchors?: unknown[] }[] = [];
   f.ctx.workspaces.listProviders = (async () =>
     worktrees ? [{ id: "pstdio.worktree", label: "Git worktree", params: {} }] : []) as never;
   f.ctx.workspaces.create = (async (input: { providerId: string; anchors: unknown[] }) => {
@@ -56,7 +56,11 @@ test("starts in the project folder when it cannot host a worktree, links it and 
   expect(f.created).toEqual([]);
   expect(result.workspace.id).toBe("home");
   expect(result.session.workspace_id).toBe("home");
-  expect(f.sessions[0]).toMatchObject({ workspaceId: "home", anchors: [expect.objectContaining({ id: ticket.id })] });
+  expect(f.sessions[0]).toMatchObject({
+    title: `Implement: (${ticket.shorthand}) ${ticket.title}`,
+    workspaceId: "home",
+    anchors: [expect.objectContaining({ id: ticket.id })],
+  });
   expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
   expect(result.warnings).toEqual([
     expect.objectContaining({ ticket: prerequisite.shorthand, reason: "not-completed" }),

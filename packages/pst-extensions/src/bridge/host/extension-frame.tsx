@@ -24,7 +24,7 @@ import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
 import { type FrameAssets, withFrameAssets } from "./preview-assets";
 import { frameThemeInit } from "./theme";
-import { useFrameSizing } from "./use-frame-sizing";
+import { useFrameSizing, useFrameWidth } from "./use-frame-sizing";
 import { useFrameTheme } from "./use-frame-theme";
 
 export interface ExtensionFrameProps {
@@ -128,7 +128,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   // owns the new browsing context.
   const [frameEpoch, setFrameEpoch] = useState(0);
   const frameKey = `${frameEpoch}\n${view.webview.runtimeUrl}\n${view.webview.moduleUrl}`;
-  const [contentWidth, setContentWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useFrameWidth(sizing);
   const [contentHeight, setContentHeight] = useState(0);
 
   propsRef.current = createWebviewHostProps(extensionProps);

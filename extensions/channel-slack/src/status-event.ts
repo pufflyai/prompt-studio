@@ -4,5 +4,6 @@ export type Inbound = {
   channelId: string;
   threadTs: string;
   messageTs: string;
+  supervisor?: boolean;
   botUserId?: string;
 };
