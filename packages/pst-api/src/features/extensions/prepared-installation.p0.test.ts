@@ -13,8 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { createDb, createInstalledExtensionSourcesDBService } from "pst-db";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createPreparationScope,
@@ -27,6 +26,7 @@ import {
 } from "pst-extensions";
 import { readPublishedWebviewRevision, recordPublishedWebviewRevision } from "pst-extensions/prepared-cache";
 import { reportWebviewBuildFailure, reportWebviewBuildSuccess } from "../../services/extension-reload";
+import { testLocalServices } from "../../services/local-services.test-fixture";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { checkCandidateSource } from "./extension-candidate";
 import { createExtensionInstallBatch } from "./extension-install-batch";
@@ -50,7 +50,7 @@ afterEach(async () => {
   else process.env.PSTDIO_HOME = previousHome;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
-const fixture = () => {
+const fixture = (mode: ExtensionApiMode = legacyExtensionApi) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-installation-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -63,7 +63,7 @@ const fixture = () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${mode.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -777,18 +777,14 @@ test("adopting an asset-only revision updates callbacks that read immutable file
   expect(await current!.source.definition.commands![0].run({} as never, {})).toBe("second");
 });
 
-test.each([
-  "notification",
-  "webview",
-])("a failed reload preserves the accepted revision after %s failure", async (failure) => {
-  const { source } = fixture();
-  const { createDb, createInstalledExtensionSourcesDBService } = await import("pst-db");
-  const { reloadInstalledSourceBySourcePath } = await import("../../services/extension-reload");
-  const first = await installExtensionSource({ source, skipInstall: true });
-  await acceptPreparedRevision(first.targetPath, first.preparedRevision!);
-  const database = await createDb({ path: ":memory:" });
-  try {
-    const sources = createInstalledExtensionSourcesDBService(database.db);
+for (const failure of ["notification", "webview"] as const)
+  testLocalServices(`a failed reload preserves the accepted revision after ${failure} failure`, async (store) => {
+    const extensionApiMode = "state" in store ? recordsExtensionApi : legacyExtensionApi;
+    const { source } = fixture(extensionApiMode);
+    const { reloadInstalledSourceBySourcePath } = await import("../../services/extension-reload");
+    const first = await installExtensionSource({ source, skipInstall: true, extensionApiMode });
+    await acceptPreparedRevision(first.targetPath, first.preparedRevision!);
+    const { sources } = store;
     await sources.register({
       install_name: first.installName,
       display_name: first.metadata.displayName,
@@ -809,6 +805,7 @@ test.each([
     let notifications = 0;
     const result = await reloadInstalledSourceBySourcePath(
       {
+        extensionApiMode,
         installedExtensionSourcesService: sources,
         emitInstalledSource: () => {},
         notifyInstalledSourcesChanged: async () => {
@@ -819,11 +816,8 @@ test.each([
     );
     expect(result.installedSource.status).toBe("error");
     expect(result.installedSource.source_hash).toBe(first.sourceHash);
-    expect((await readAcceptedRevision(first.targetPath, legacyExtensionApi))?.id).toBe(first.preparedRevision!.id);
-  } finally {
-    await database.close();
-  }
-});
+    expect((await readAcceptedRevision(first.targetPath, extensionApiMode))?.id).toBe(first.preparedRevision!.id);
+  });
 
 test.each(["claimed", "backed-up"])("recovery restores an interrupted %s promotion", async (phase) => {
   const { source } = fixture();
@@ -1382,80 +1376,86 @@ test.each([
   }
 });
 
-test("restoring release source clears a persisted frontend failure after manager restart", async () => {
-  const { root, source } = fixture();
-  const original = readFileSync(join(source, "main.ts"), "utf8");
-  const installed = await installExtensionSource({ source, skipInstall: true });
-  const archive = await exportPreparedReleaseBundle(installed.preparedRevision!, installed.sourceHash);
-  const path = join(root, "runtime.tgz");
-  await Bun.write(path, archive.bytes);
-  const release = await importPreparedReleaseBundle(
-    { path, descriptor: archive.descriptor, sourceSha256: installed.sourceHash },
-    source,
-    installed.sourceHash,
-  );
-  const database = await createDb({ path: ":memory:" });
-  const sources = createInstalledExtensionSourcesDBService(database.db);
-  const row = await sources.register({
-    install_name: installed.installName,
-    display_name: installed.metadata.displayName,
-    extension_id: installed.metadata.id,
-    manifest_json: installed.manifest,
-    source_path: source,
-    source_hash: installed.sourceHash,
-    source_kind: "local_path",
-    source_ref: null,
-    status: "loaded",
-    version: "1.0.0",
-  });
-  const rows = [row];
-  const deps = {
-    installedExtensionSourcesService: sources,
-    emitInstalledSource: (next: unknown) => {
-      Object.assign(rows[0]!, next);
-    },
-    notifyInstalledSourcesChanged: async () => {},
-  };
-  const createManager = () =>
-    createExtensionWebviewBuildManager({
-      listInstalledSources: sources.list,
-      getInstalledSource: sources.get,
-      reportBuildFailure: async (id, view, error, expected) =>
-        (await reportWebviewBuildFailure(deps, id, view, error, expected)).status,
-      reportBuildSuccess: async (id, view, expected) =>
-        (await reportWebviewBuildSuccess(deps, id, view, expected)).status,
-      webviewCacheRoot: join(root, "webviews"),
+testLocalServices(
+  "restoring release source clears a persisted frontend failure after manager restart",
+  async (store) => {
+    const extensionApiMode = "state" in store ? recordsExtensionApi : legacyExtensionApi;
+    const { root, source } = fixture(extensionApiMode);
+    const original = readFileSync(join(source, "main.ts"), "utf8");
+    const installed = await installExtensionSource({ source, skipInstall: true, extensionApiMode });
+    const archive = await exportPreparedReleaseBundle(installed.preparedRevision!, installed.sourceHash);
+    const path = join(root, "runtime.tgz");
+    await Bun.write(path, archive.bytes);
+    const release = await importPreparedReleaseBundle(
+      { path, descriptor: archive.descriptor, sourceSha256: installed.sourceHash },
+      source,
+      installed.sourceHash,
+      false,
+      extensionApiMode,
+    );
+    const { sources } = store;
+    const row = await sources.register({
+      install_name: installed.installName,
+      display_name: installed.metadata.displayName,
+      extension_id: installed.metadata.id,
+      manifest_json: installed.manifest,
+      source_path: source,
+      source_hash: installed.sourceHash,
+      source_kind: "local_path",
+      source_ref: null,
+      status: "loaded",
+      version: "1.0.0",
     });
-  let manager = createManager();
-  const viewId = "test.prepared-install.view.page";
-  const artifact = release.webviews![viewId]!;
-  const app = createApp({ cacheRoot: join(root, "webviews"), sourcePath: source, sources: rows });
-  const url = webviewAccess.assetUrl({ installedExtensionId: row.id, webviewId: viewId }, "module.js");
-  try {
-    await acceptPreparedRevision(source, release);
-    await manager.adopt(source);
-    const healthy = (await sources.get(row.id))!.loaded_revision;
-    await manager.refresh(source);
-    expect((await sources.get(row.id))!.loaded_revision).toBe(healthy);
-    writeFileSync(join(source, "main.ts"), "const invalid = ;");
-    await manager.refresh(source);
-    expect((await sources.get(row.id))!.last_error_json).toMatchObject({
-      code: "extension_webview_build_failed",
-      webviewId: viewId,
-    });
-    expect(await (await app.request(url)).text()).toContain("Extension webview build failed");
-    manager.dispose();
-    writeFileSync(join(source, "main.ts"), original);
-    manager = createManager();
-    await manager.refresh(source);
-    expect((await sources.get(row.id))!.last_error_json).toBeNull();
-    expect(await (await app.request(url)).text()).toContain("prepared UI");
-    expect((await readAcceptedRevision(source, legacyExtensionApi))!.webviews![viewId]).toEqual(artifact);
-    const recovered = (await sources.get(row.id))!.loaded_revision;
-    await manager.refresh(source);
-    expect((await sources.get(row.id))!.loaded_revision).toBe(recovered);
-  } finally {
-    manager.dispose();
-    await database.close();
-  }
-});
+    const rows = [row];
+    const deps = {
+      extensionApiMode,
+      installedExtensionSourcesService: sources,
+      emitInstalledSource: (next: unknown) => {
+        Object.assign(rows[0]!, next);
+      },
+      notifyInstalledSourcesChanged: async () => {},
+    };
+    const createManager = () =>
+      createExtensionWebviewBuildManager({
+        extensionApiMode,
+        listInstalledSources: sources.list,
+        getInstalledSource: sources.get,
+        reportBuildFailure: async (id, view, error, expected) =>
+          (await reportWebviewBuildFailure(deps, id, view, error, expected)).status,
+        reportBuildSuccess: async (id, view, expected) =>
+          (await reportWebviewBuildSuccess(deps, id, view, expected)).status,
+        webviewCacheRoot: join(root, "webviews"),
+      });
+    let manager = createManager();
+    const viewId = "test.prepared-install.view.page";
+    const artifact = release.webviews![viewId]!;
+    const app = createApp({ extensionApiMode, cacheRoot: join(root, "webviews"), sourcePath: source, sources: rows });
+    const url = webviewAccess.assetUrl({ installedExtensionId: row.id, webviewId: viewId }, "module.js");
+    try {
+      await acceptPreparedRevision(source, release);
+      await manager.adopt(source);
+      const healthy = (await sources.get(row.id))!.loaded_revision;
+      await manager.refresh(source);
+      expect((await sources.get(row.id))!.loaded_revision).toBe(healthy);
+      writeFileSync(join(source, "main.ts"), "const invalid = ;");
+      await manager.refresh(source);
+      expect((await sources.get(row.id))!.last_error_json).toMatchObject({
+        code: "extension_webview_build_failed",
+        webviewId: viewId,
+      });
+      expect(await (await app.request(url)).text()).toContain("Extension webview build failed");
+      manager.dispose();
+      writeFileSync(join(source, "main.ts"), original);
+      manager = createManager();
+      await manager.refresh(source);
+      expect((await sources.get(row.id))!.last_error_json).toBeNull();
+      expect(await (await app.request(url)).text()).toContain("prepared UI");
+      expect((await readAcceptedRevision(source, extensionApiMode))!.webviews![viewId]).toEqual(artifact);
+      const recovered = (await sources.get(row.id))!.loaded_revision;
+      await manager.refresh(source);
+      expect((await sources.get(row.id))!.loaded_revision).toBe(recovered);
+    } finally {
+      manager.dispose();
+    }
+  },
+);
