@@ -31,6 +31,11 @@ const privateDocuments = async (home: string, project: Project, history: History
       owners.push({ documentId, after, skipped: false, ...(receipt !== undefined && { receipt }) });
   };
   if (history.seen?.id !== history.owner.id) {
+    const indexId = await space.documentId(JSON.stringify(["pstdio.personal-history", "records-v3"]));
+    const receipt = await bridge.documentHead(project.accountId, indexId, () =>
+      history.source.checkpointState(project.workbenchId, history.owner.extensionId, "records"),
+    );
+    if (receipt !== undefined) owners.push({ documentId: indexId, after: receipt, skipped: false, receipt });
     for (const [writer, after] of await history.source.privateCursors(history.owner.id))
       await append(personalIndexLogName(writer), after);
     for (const { session, writer, seq, format } of await history.source.privateTranscriptHeads(history.owner.id))

@@ -2,8 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_DATA_TABLE_SETTINGS, savedViewSettingsId, savedViewsKind, views } from "@pstdio/sdk/extensions";
-import { EMPTY_VIEW_FILTER } from "pst-api-contracts";
+import { savedViewSettingsId, savedViewsKind, views } from "@pstdio/sdk/extensions";
 import { extensionTransportName } from "pst-api-contracts/extension-host";
 import {
   createDb,
@@ -12,7 +11,6 @@ import {
   createProjectInfoDBService,
   createResourceLinksDBService,
 } from "pst-db";
-
 import { createTransportFixture, startRelay } from "pst-relay/testing";
 import { createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
@@ -33,6 +31,7 @@ import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
+import { seedCutoverItems, skillBody } from "./cutover-items.fixture";
 import { convertSqliteHome, prepareSqliteRelayCutover } from "./preferences";
 import type { RecordInput } from "./record-stage";
 
@@ -41,7 +40,6 @@ beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 const extensionId = "example.notes";
 
-const skillBody = (name: string) => `# ${name}\n${"東京 ".repeat(160_000)}`;
 const pointer = {
   type: "workspace" as const,
   id: "remote",
@@ -56,29 +54,7 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     );
     await db.pglite.exec(`INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at)
        VALUES ('ref','notes','example.notes','Notes','local_path','/notes',now(),now())`);
-    await db.pglite.query(
-      `INSERT INTO board_views (id,project_id,extension_id,board_id,title,settings,filter,sort_order,is_default,created_at,updated_at)
-       VALUES ($1,$2,$3,'tasks',$4,$5,$6,0,true,now(),now())`,
-      [`view-${name}`, workbenchId, extensionId, name, DEFAULT_DATA_TABLE_SETTINGS, EMPTY_VIEW_FILTER],
-    );
-    await db.pglite.query(
-      `INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,project_id,updated_at)
-       VALUES ('project',$1,$2,$3,'team',$4,$1,now()),('project',$1,$2,'shared','team',$4,$1,now()),
-       ('project',$1,$2,'personal','personal',$4,$1,now()),('project',$1,$2,'personal-'||$3,'personal',$4,$1,now())`,
-      [workbenchId, extensionId, `key-${name}`, JSON.stringify(name)],
-    );
-    const files = createFilesStorageService(join(home, "storage"));
-    const data = Buffer.from(skillBody(name));
-    const file = files.writeFile(workbenchId, name, data);
-    await db.pglite.query(
-      "INSERT INTO skills(id,project_id,name,description,created_at,updated_at) VALUES ($1,$2,$1,'From this device',now(),now())",
-      [name, workbenchId],
-    );
-    await db.pglite.query(
-      `INSERT INTO files(id,project_id,owner,path,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at)
-      VALUES ($1,$2,$3,'SKILL.md','SKILL.md','text',$4,$5,$6,now(),now())`,
-      [name, workbenchId, `skill:${name}`, file, data.length, files.computeHash(data)],
-    );
+    await seedCutoverItems(db, home, workbenchId, extensionId, name);
     const storage = createExtensionStorageDBService(db.db);
     const { records } = await storage.open({ owner: { workbenchId, extensionId } });
     await records.commit({

@@ -8,7 +8,7 @@ import { orderedFieldMarkerId, readOrderedMarker, saveOrderedMarker } from "./or
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { decodeProjectionValue, projectionKey } from "./record-projection-codec";
 
-const bootstrapId = JSON.stringify(["ordered-directory"]);
+export const directoryMarker = JSON.stringify(["ordered-directory"]);
 const nativeKey = (id: string) => (id.startsWith('["native-markdown",') ? (JSON.parse(id) as string[])[1] : undefined);
 
 /** Register new shared owners atomically with their first durable write. */
@@ -101,7 +101,7 @@ export const createDocumentDirectory = (
       if (await registerSharedDocument(tx, owner, id)) deps.invalidate(owner);
     },
     async list(owner: StorageOwner) {
-      const initialized = await readOrderedMarker(db, owner, bootstrapId);
+      const initialized = await readOrderedMarker(db, owner, directoryMarker);
       const discovered = initialized ? [] : await discover(owner);
       const names = await deps.metadata(owner, async ({ document }) => {
         const directory = document.getMap<boolean>("sync-documents");
@@ -115,7 +115,7 @@ export const createDocumentDirectory = (
           const directory = document.getMap<boolean>("sync-documents");
           for (const id of excluded) directory.delete(id);
         });
-      if (!initialized) await db.transaction((tx) => saveOrderedMarker(tx, owner, bootstrapId, { ready: true }));
+      if (!initialized) await db.transaction((tx) => saveOrderedMarker(tx, owner, directoryMarker, { ready: true }));
       return ["records", ...names.filter((id) => shared(id) && !hidden.has(id)).sort()];
     },
   };

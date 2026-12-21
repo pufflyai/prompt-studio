@@ -1,19 +1,18 @@
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { resourceActivityOwnerId } from "pst-api-contracts";
-import { canonicalExtensionId, extensionTransportName } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import type { LegacyRecordRow, LegacyRecordSource, stageSqliteCore } from "pst-db";
-import { resolvePstStatePath } from "pst-paths";
+
 import type { SyncSpace } from "pst-sync/encryption";
-import { serviceAddress } from "pst-sync/relay";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import { pendingIndex, type Save, type Store } from "pstdio-records";
 import { deviceAutomationsOwnerId } from "../core-records/automations";
 import type { createPromotedFileStage } from "../record-storage/promoted-files";
 import { operationId, recordId, requestHash } from "../records/identity";
 import { recordKindDeclarations } from "../records/kind-declarations";
-import { createLegacyBridge } from "../relay/legacy-bridge";
+import type { createLegacyBridge } from "../relay/legacy-bridge";
 import { verifyActivity } from "./activity";
 import { coreAssetOwner, legacyAssetVerifier, stageTransfers } from "./assets";
 import { type Boards, boardPlan } from "./boards";
@@ -24,6 +23,7 @@ import { localKinds, stageLocalItems } from "./local-items";
 import { metadataRecords, stageMetadata } from "./metadata";
 import { numberPages, numberTargets } from "./numbers";
 import { pendingAllocation, verifyPendingFloors } from "./pending-numbers";
+import { projectRelay } from "./project-relay";
 import { verifyPublications } from "./publications";
 import { importRecord, pendingOperation, type RecordOwner } from "./record-values";
 
@@ -37,32 +37,6 @@ export type RecordInput = {
   declarations?: readonly { projectId: string; extensionId: string; kinds: RecordKindDeclarations }[];
 };
 export type RecordProgress = (page: { projectId: string; copied: number }) => void;
-
-const cursors = async (input: RecordInput, projectId: string, owners: RecordOwner[], sharedDocuments: string[]) => {
-  if (!owners.some((owner) => owner.joined)) return;
-  const matches = input.projects.filter((p) => p.workbenchId === projectId);
-  const project = matches[0];
-  if (matches.length !== 1 || !project || project.space.projectId !== projectId || project.space.spaceOwner !== null)
-    throw new Error("Missing verified legacy project space");
-  const bridge = createLegacyBridge(project, resolvePstStatePath({ env: { PSTDIO_HOME: input.home } }));
-  const streams = [];
-  for (const owner of owners) {
-    if (!owner.joined) continue;
-    const documentId = await project.space.documentId(extensionTransportName(owner.extensionId, "record-stream-v2"));
-    const receipt = await bridge.head(null, documentId);
-    // A receipt corroborates the cloned database. It cannot advance a stale backup.
-    if (receipt !== undefined && receipt !== owner.after) throw new Error("Legacy receipt and owner cursor disagree");
-    streams.push({ documentId, after: owner.after, skipped: owner.skipped, ...(receipt !== undefined && { receipt }) });
-  }
-  // The legacy Yjs reader keeps its cursor in memory. Only the bridge writes
-  // a durable head, after merging the frozen document into local storage.
-  for (const name of sharedDocuments) {
-    const documentId = await project.space.documentId(name);
-    const receipt = await bridge.head(null, documentId);
-    if (receipt !== undefined) streams.push({ documentId, after: receipt, receipt, skipped: false });
-  }
-  return { projectId, origin: serviceAddress(project.relayOrigin), spaceOwner: null, owners: streams };
-};
 
 const verifyOwners = (owners: RecordOwner[]) => {
   // Legacy SQL guarantees unique (owner_id, record_id) pairs. Checking that
@@ -125,7 +99,7 @@ export const recordPlan = async (
     });
   verifyOwners(owners);
   const { metadata, references, sharedDocuments } = await metadataRecords(source, projectId);
-  const relay = await cursors(input, projectId, owners, sharedDocuments);
+  const relay = await projectRelay(input, projectId, owners, sharedDocuments);
   const storageRoot = input.storageRoot ?? join(input.home, "storage");
   const boards = boardPlan(
     groups.filter((g) => g.projectId === projectId),

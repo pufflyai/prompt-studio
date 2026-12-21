@@ -66,6 +66,20 @@ const readOnlyContentAvailable = async (
   return merged !== null;
 };
 
+const canWrite = async (input: DocumentSyncInput, upgraded: boolean) =>
+  !upgraded && ((await input.canWrite?.()) ?? true);
+
+const liveCheckpoint = ({ checkpoint }: DocumentSyncInput) => {
+  let previous: { stateId: string | null; after: number } | undefined;
+  return async (remote: Y.Doc, stateId: string | null, after: number, downloaded: boolean) => {
+    if (!checkpoint || !downloaded || (!stateId && !after) || remote.store.pendingDs || remote.store.pendingStructs)
+      return;
+    if (previous?.stateId === stateId && previous.after === after) return;
+    await checkpoint(after, Y.encodeStateAsUpdate(remote));
+    previous = { stateId, after };
+  };
+};
+
 export const createDocumentSync = (input: DocumentSyncInput) => {
   const { owner, store, space, documentId, relay } = input;
   const limits = input.limits ?? latestStateLimits;
@@ -260,23 +274,20 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       local.destroy();
     }
   };
+  const checkpoint = liveCheckpoint(input);
   const bridge = createBridgeDownload(relay, async (upgraded) => {
-    writable = !upgraded && ((await input.canWrite?.()) ?? true);
+    writable = await canWrite(input, upgraded);
     if (!writable) {
       const head = await read();
-      const available = await readOnlyContentAvailable(input, remote, mergeLocal);
+      downloaded = (await readOnlyContentAvailable(input, remote, mergeLocal)) && !incomplete;
       if (input.trackReadOnlyChanges === true) await acknowledge();
-      downloaded = !incomplete && available;
-      if (upgraded && downloaded && head === after) await relay.bridge?.complete(head);
-      return;
+      if (!downloaded || head !== after) return;
+      if (upgraded) return relay.bridge?.complete(head);
+      return checkpoint(remote, stateId, after, downloaded);
     }
     while (true) {
       await read();
-      // Reading invalidates downloaded whenever the relay changed. An acknowledged local
-      // revision proves an unchanged pass needs neither a document clone nor another diff.
-      // Asset files can disappear independently of that revision and still need normal repair.
-      if (await unchanged()) return;
-      if (await synchronizeLocal()) return;
+      if ((await unchanged()) || (await synchronizeLocal())) return checkpoint(remote, stateId, after, downloaded);
     }
   });
   const acknowledge = async () => {

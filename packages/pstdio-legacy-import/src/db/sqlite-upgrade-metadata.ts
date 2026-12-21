@@ -1,12 +1,39 @@
 import type { Transaction } from "@electric-sql/pglite";
 import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pst-sync/records";
+import * as Y from "yjs";
 import { loadFileDocument } from "../services/extension-storage/document-file-persistence";
 import type { documentFilesFor } from "../services/extension-storage/document-files";
 import type { documents } from "./schemas/documents";
 import { claimOwner } from "./sqlite-upgrade-claims";
 
 type Files = ReturnType<typeof documentFilesFor>;
+// Only a digest of the complete committed Yjs history can corroborate a live
+// cursor. A folded snapshot alone would miss updates made since the last fold.
+export const checkpointState = async (
+  tx: Transaction,
+  files: Files,
+  projectId: string,
+  extensionId: string,
+  key: string,
+) => {
+  const { rows } = await tx.query<typeof documents.$inferSelect>(
+    "SELECT d.* FROM documents d JOIN owners o ON o.id=d.owner_id WHERE o.project_id=$1 AND o.extension_id=$2 AND d.key=$3",
+    [projectId, extensionId, key],
+  );
+  const row = rows[0];
+  if (!row) return;
+  if (rows.length !== 1 || row.room_of !== null || row.target !== null)
+    throw new Error("Ambiguous document checkpoint");
+  const { document } = await loadFileDocument(files, projectId, row);
+  try {
+    if (document.store.pendingStructs || document.store.pendingDs) throw new Error("Incomplete document checkpoint");
+    return Y.encodeStateAsUpdate(document);
+  } finally {
+    document.destroy();
+  }
+};
+
 const readVersion = async (files: Files, projectId: string, row: typeof documents.$inferSelect) => {
   const { document } = await loadFileDocument(files, projectId, row);
   try {

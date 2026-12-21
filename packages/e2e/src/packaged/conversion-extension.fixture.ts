@@ -24,7 +24,8 @@ export const publishConversionFixture = async (
     engine === "legacy"
       ? 'await ctx.storage.set("counter",41);return await ctx.storage.get("counter");'
       : `const records=ctx.storage.records;
-    const {rows:[record]}=await records.query({kind:"setting",limit:1});
+    const {rows}=await records.query({kind:"setting",limit:10});
+    const record=rows.find(row=>JSON.parse(row.id)[3]==="counter");
     if(!record) throw new Error("Missing converted setting");
     const {id,kind,value}=record;
     await records.commit({
@@ -33,10 +34,35 @@ export const publishConversionFixture = async (
     });
     return {id,before:value.value,after:(await records.get(id)).value.value};`;
   const storage = engine === "legacy" ? {} : { kinds: { setting: { upgrade: { kv: true } } } };
+  const observe =
+    engine === "legacy"
+      ? 'return [await ctx.storage.get("counter")??null,await ctx.storage.get("offline")??null];'
+      : 'const {rows}=await ctx.storage.records.query({kind:"setting",limit:10});const values=new Map(rows.map(row=>[JSON.parse(row.id)[3],row.value.value]));return [values.get("counter")??null,values.get("offline")??null];';
+  const offline =
+    engine === "legacy"
+      ? 'await ctx.storage.set("offline",99);return await ctx.storage.get("offline");'
+      : 'throw new Error("Only on the old host");';
   const runtime = `export default {
+  harnesses:[{
+    id:"worker",ref:{kind:"harness",id:"worker"},label:"Worker",capabilities:()=>[],
+    start(_ctx,input){
+      input.events.push({op:"add",path:"/messages/"+input.events.getMessages().length,
+        value:{id:crypto.randomUUID(),role:"assistant",parts:[{type:"text",text:"Reply from "+input.prompt}]}});
+      return {agentSessionId:crypto.randomUUID(),done:Promise.resolve({status:"completed"}),stop(){}};
+    },
+    resume(){throw new Error("The completed turn cannot resume");},
+    getMessages:()=>[],
+    recoverMessages(_ctx,input){return {kind:"recovered",messages:input.knownMessages};}
+  }],
   storage:${JSON.stringify(storage)},commands:[{
      id:"counter",ref:{kind:"command",id:"counter"},title:"Counter",
      async run(ctx){${command}}
+  },{
+     id:"offline",ref:{kind:"command",id:"offline"},title:"Offline",
+     async run(ctx){${offline}}
+  },{
+     id:"observe",ref:{kind:"command",id:"observe"},title:"Observe",
+     async run(ctx){${observe}}
   }]
  };`;
   await Bun.write(join(source, "package.json"), JSON.stringify(manifest));
