@@ -1,17 +1,10 @@
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
-import { createTextLogOwnerFixture } from "pstdio-legacy-import/test-fixtures";
+import { createTextLogOwnerFixture, journals } from "pstdio-legacy-import/test-fixtures";
 
 import { stageSqliteCore } from "./stage-core";
 
-// The final generated migration in each distinct journal shipped through 0.53.
-export const journals = [
-  ["0.46.0", "0.46", 2],
-  ["0.47.0", "0.46", 4],
-  ["0.48.0", "0.46", 9],
-  ["0.49.0–0.51.0", "0.49", 1],
-  ["0.52.0–0.53.0", "0.49", 4],
-] as const;
+export { journals };
 export const seedReleasedCore = async (home: string, journal: (typeof journals)[number], count: number) => {
   const source = await createTextLogOwnerFixture(home, journal[2], journal[1]);
   try {
