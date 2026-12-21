@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { enableGitWorkspaceProvider } from "../../test-utils/git-workspace-provider.fixture";
@@ -114,20 +113,7 @@ test("installed Git lifecycle uses the public provider for existing IDs and pres
   const providers = async () =>
     await (await handle.app.request(`/v1/projects/${projectId}/workspace-providers`)).json();
   expect(await providers()).toEqual([]);
-  const extensionPath = fileURLToPath(new URL("../../../../../extensions/pstdio-workspaces/", import.meta.url));
-  const manifest = JSON.parse(await readFile(join(extensionPath, "package.json"), "utf8"));
-  const enabled = await post(`/v1/projects/${projectId}/extensions/installed/workspaces/enable`, {
-    name: "workspaces",
-    displayName: "Git workspaces",
-    extensionId: "pstdio.workspaces",
-    manifest,
-    sourcePath: extensionPath,
-    sourceHash: null,
-    sourceKind: "local_path",
-    sourceRef: null,
-    version: manifest.version,
-  });
-  expect(enabled.status).toBe(200);
+  await enableGitWorkspaceProvider(handle, projectId);
   expect(await providers()).toMatchObject([{ id: "pstdio.worktree", params: { base: { defaultValue: "main" } } }]);
   const created = await post("/v1/workspaces", {
     project_id: projectId,
