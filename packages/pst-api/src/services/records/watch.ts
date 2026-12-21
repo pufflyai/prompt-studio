@@ -5,19 +5,23 @@ import type { SpaceHandle } from "./service";
 
 export const createRecordWatcher = (input: {
   ownerId: string;
+  subscribe?: () => () => void;
   signal?: AbortSignal;
   ready: () => Promise<Pick<SpaceHandle, "replica" | "disposers">>;
   query: (query: RecordWindowQuery) => ReturnType<Records["query"]>;
 }) => {
   const watch: Records["watch"] = (query, listener, options) => {
     let stopped = false;
+    let release: (() => void) | undefined;
     let unsubscribe = () => {};
     let scheduled = false;
     let dirty = false;
     let last: string | undefined;
     let seq = 0;
     const close = () => {
+      if (stopped) return;
       stopped = true;
+      release?.();
       unsubscribe();
       input.signal?.removeEventListener("abort", close);
       options?.signal?.removeEventListener("abort", close);
@@ -58,6 +62,7 @@ export const createRecordWatcher = (input: {
       });
     };
     if (input.signal?.aborted || options?.signal?.aborted) return close;
+    release = input.subscribe?.();
     input.signal?.addEventListener("abort", close, { once: true });
     options?.signal?.addEventListener("abort", close, { once: true });
     void input

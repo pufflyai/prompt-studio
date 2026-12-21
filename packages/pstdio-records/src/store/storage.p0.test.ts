@@ -434,3 +434,35 @@ test("an offline delete survives restart as pending and cannot authorize final c
   store.close();
   expect(open(dir).deletion(key.id)).toBe("pending");
 });
+
+test("new spaces use 8 KiB pages and existing 4 KiB spaces keep their format and durability", () => {
+  const fresh = open();
+  expect(fresh.idx.db.query("PRAGMA page_size").get()).toEqual({ page_size: 8192 });
+  const dir = root();
+  const db = new Database(join(dir, "state.db"), { create: true });
+  db.exec(
+    "PRAGMA page_size=4096; CREATE TABLE existing (id INTEGER); INSERT INTO existing VALUES(1); PRAGMA journal_mode=WAL",
+  );
+  db.close();
+  const existing = open(dir);
+  expect(existing.idx.db.query("PRAGMA page_size").get()).toEqual({ page_size: 4096 });
+  expect(existing.idx.db.query("SELECT id FROM existing").get()).toEqual({ id: 1 });
+  for (const store of [fresh, existing]) {
+    expect(store.idx.db.query("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
+    expect(store.idx.db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
+  }
+});
+
+test("varying single-row predicates evicts old statements without losing the index or data", () => {
+  const store = open();
+  const kind = "pstdio.notes/note";
+  replica(store).save([{ id: "a", kind, set: { "/updatedAt": 1 } }]);
+  const query = { kind, orderBy: "updatedAt", limit: 1 };
+  const page = store.query(query);
+  expect(page.rows[0].id).toBe("a");
+  for (let i = 0; i < 300; i++) {
+    expect(store.query({ kind, where: { id: "a", [`key${i}`]: null }, limit: 1 }).rows).toEqual(page.rows);
+  }
+  expect(store.query(query)).toEqual(page);
+  expect(store.idx.explain(query).join(" ")).toContain("ixk_");
+});
