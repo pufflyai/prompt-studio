@@ -8,7 +8,6 @@ export const publishConversionFixture = async (
   registry: Awaited<ReturnType<typeof startRegistryWireFixture>>,
   root: string,
   engine: "legacy" | "records",
-  kind: "setting" | "tally" = "setting",
 ) => {
   const mode = engine === "legacy" ? legacyExtensionApi : recordsExtensionApi;
   const version = engine === "legacy" ? "1.0.0" : "2.0.0";
@@ -25,7 +24,7 @@ export const publishConversionFixture = async (
     engine === "legacy"
       ? 'await ctx.storage.set("counter",41);return await ctx.storage.get("counter");'
       : `const records=ctx.storage.records;
-    const {rows}=await records.query({kind:"${kind}",limit:10});
+    const {rows}=await records.query({kind:"tally",limit:10});
     const record=rows.find(row=>JSON.parse(row.id)[3]==="counter");
     if(!record) throw new Error("Missing converted setting");
     const {id,kind,value}=record;
@@ -34,11 +33,11 @@ export const publishConversionFixture = async (
       edits:[{id,kind,set:{"/value":value.value+1}}]
     });
     return {id,before:value.value,after:(await records.get(id)).value.value};`;
-  const storage = engine === "legacy" ? {} : { kinds: { [kind]: { upgrade: { kv: true } } } };
+  const storage = engine === "legacy" ? {} : { kinds: { tally: { upgrade: { kv: true } } } };
   const observe =
     engine === "legacy"
       ? 'return [await ctx.storage.get("counter")??null,await ctx.storage.get("offline")??null];'
-      : `const {rows}=await ctx.storage.records.query({kind:"${kind}",limit:10});const values=new Map(rows.map(row=>[JSON.parse(row.id)[3],row.value.value]));return [values.get("counter")??null,values.get("offline")??null];`;
+      : 'const {rows}=await ctx.storage.records.query({kind:"tally",limit:10});const values=new Map(rows.map(row=>[JSON.parse(row.id)[3],row.value.value]));return [values.get("counter")??null,values.get("offline")??null];';
   const offline =
     engine === "legacy"
       ? 'await ctx.storage.set("offline",99);return await ctx.storage.get("offline");'

@@ -15,6 +15,7 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
   const folder = join(root, "project");
   await mkdir(home);
   await mkdir(folder);
+  let installedSourcePath: string | undefined;
   let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
   const stop = async () => {
     if (host) await stopProcess(host.child);
@@ -52,7 +53,13 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
         ["run", "test:interrupt-upgrade", basename(root), environmentId, projectId, ...args],
         {
           cwd: join(import.meta.dirname, "../../../pst-api"),
-          env: { ...process.env, NODE_EXTRA_CA_CERTS: cloud.cert },
+          env: {
+            ...process.env,
+            NODE_EXTRA_CA_CERTS: cloud.cert,
+            PSTDIO_HOME: home,
+            PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
+            PSTDIO_TEST_UPGRADE_PATH: args.length ? undefined : installedSourcePath,
+          },
         },
       );
     };
@@ -65,7 +72,8 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
       async install(projectId: string) {
         const result = (await post(`${projectId}/extensions/install`, {
           source: { kind: "catalog", name: "pstdio.notes" },
-        })) as { extension: { id: string } };
+        })) as { extension: { id: string; sourcePath: string } };
+        installedSourcePath = result.extension.sourcePath;
         return result.extension.id;
       },
       async upgrade(projectId: string, instanceId: string) {
@@ -81,6 +89,7 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
       },
       status: (projectId: string) => client.account.projectSyncStatus(projectId),
       async convert(projectId: string, beforeBridge = false) {
+        if (!installedSourcePath) throw new Error("Missing installed extension for cutover");
         await stop();
         // Pre-bridge releases had only in-memory Yjs cursors. Keep all their data intact.
         if (beforeBridge) await rm(join(home, "state", "sync-checkpoints"), { recursive: true });
