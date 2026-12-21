@@ -1,15 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
 import { makeExtension } from "../features/extensions/install-extension-source-test-fixtures";
 import { toProjectExtensionInstance } from "../features/extensions/project-extension-instance";
@@ -17,15 +9,7 @@ import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";
 import type { SyncInstalledSourceInput } from "./extension-service";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
-
-let close: (() => Promise<void>) | undefined;
-let service: ReturnType<typeof createExtensionService>;
-let projectService: ReturnType<typeof createProjectService>;
-let extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
-let installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
-let extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+import { testExtensionServices } from "./extension-services.test-fixture";
 
 const createServiceInput = (projectId: string, overrides: Partial<SyncInstalledSourceInput> = {}) =>
   ({
@@ -40,42 +24,14 @@ const createServiceInput = (projectId: string, overrides: Partial<SyncInstalledS
     ...overrides,
   }) satisfies SyncInstalledSourceInput;
 
-beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
-  close = result.close;
-  const projectDbService = createProjectsDBService(result.db);
-  projectService = createProjectService({
-    syncService: createSyncService({ db: result.db }),
-    eventBus: new EventBus(),
-    projectsDBService: projectDbService,
-  });
-  extensionInstancesService = createExtensionInstancesDBService(result.db);
-  installedExtensionSourcesService = createInstalledExtensionSourcesDBService(result.db);
-  extensionUserDataService = createExtensionUserDataDBService(result.db);
-  service = createExtensionService({
-    sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
-  });
-});
+testExtensionServices("keeps unchanged source metadata stable when runtime views contain callbacks", async (deps) => {
+  const { projectService } = deps;
 
-afterEach(async () => {
-  await close?.();
-});
-
-test("keeps unchanged source metadata stable when runtime views contain callbacks", async () => {
   const project = await projectService.create({ name: "Native views" });
   let refreshes = 0;
   const nativeViews = createExtensionService({
+    ...deps,
     sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
     onInstalledSourcesChanged: () => {
       refreshes++;
     },
@@ -92,140 +48,156 @@ test("keeps unchanged source metadata stable when runtime views contain callback
   expect(refreshes).toBe(0);
 });
 
-test("keeps an explicit upgrade when discovery reads metadata and hashes across the replacement", async () => {
-  const project = await projectService.create({ name: "Extension Project" });
-  const before = createServiceInput(project.id, {
-    version: "1.0.0",
-    manifest: { version: "1.0.0" },
-    sourceHash: "old-content",
-  });
-  const enabled = await service.enableInstalledSourceForProject(before);
-  const upgraded = await service.registerInstalledSource({
-    ...before,
-    version: "2.0.0",
-    manifest: { version: "2.0.0" },
-    sourceHash: "new-content",
-  });
-  // The directory watcher read the old metadata just before the upgrade replaced the folder.
-  await service.syncInstalledSourceForProject({ ...before, sourceHash: upgraded.source_hash });
-  const record = await service.getProjectExtensionInstance(project.id, enabled.instance.id);
-  expect(record?.installedSource).toMatchObject({
-    id: upgraded.id,
-    version: "2.0.0",
-    manifest_json: { version: "2.0.0" },
-    source_hash: "new-content",
-  });
-  expect(record?.instance.enabled).toBe(true);
-});
+testExtensionServices(
+  "keeps an explicit upgrade when discovery reads metadata and hashes across the replacement",
+  async (deps) => {
+    const { projectService } = deps;
+    const service = createExtensionService({ ...deps, sourceExists: () => true });
 
-test("keeps an explicit upgrade when old discovery is already registering a legacy source", async () => {
-  const project = await projectService.create({ name: "Legacy extension upgrade" });
-  const staleWrite = Promise.withResolvers<void>();
-  const releaseStaleWrite = Promise.withResolvers<void>();
-  const concurrentService = createExtensionService({
-    sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService: {
-      ...installedExtensionSourcesService,
-      updateRegistration: async (...args) => {
-        if (args[1].source_hash === "old-content") {
-          staleWrite.resolve();
-          await releaseStaleWrite.promise;
-        }
-        return installedExtensionSourcesService.updateRegistration(...args);
-      },
-    },
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
-  });
-  const old = createServiceInput(project.id, {
-    sourceKind: "git",
-    sourceRef: "https://example.test/tools@old#planner",
-    version: "0.0.1",
-    manifest: { enginesPstdio: "^0.0.9" },
-  });
-  const enabled = await concurrentService.enableInstalledSourceForProject(old);
-  const discovery = concurrentService.syncInstalledSourceForProject({ ...old, sourceHash: "old-content" });
-  try {
-    const reachedWrite = await Promise.race([staleWrite.promise.then(() => true), discovery.then(() => false)]);
-    expect(reachedWrite).toBe(true);
-    await concurrentService.registerInstalledSource({
-      ...old,
-      sourceHash: "new-content",
-      sourceRef: "https://example.test/tools@new#planner",
-      version: "2.0.0",
-      manifest: { enginesPstdio: "^0.6.0" },
-    });
-  } finally {
-    releaseStaleWrite.resolve();
-    await discovery;
-  }
-  const current = await concurrentService.getProjectExtensionInstance(project.id, enabled.instance.id);
-  expect(current?.installedSource).toMatchObject({
-    id: enabled.installedSource.id,
-    source_hash: "new-content",
-    source_ref: "https://example.test/tools@new#planner",
-    version: "2.0.0",
-    manifest_json: { enginesPstdio: "^0.6.0" },
-  });
-  expect(current?.instance.enabled).toBe(true);
-});
-
-test("notifies watchers when an enabled extension is reinstalled with identical bytes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "extension-reinstall-"));
-  const source = join(root, "source");
-  const home = process.env.PSTDIO_HOME;
-  try {
-    process.env.PSTDIO_HOME = join(root, "home");
-    await mkdir(source);
-    makeExtension(source, { namespace: "watcher-reinstall" });
     const project = await projectService.create({ name: "Extension Project" });
-    const changedSourcePaths: Array<string | undefined> = [];
-    const notifyingService = createExtensionService({
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
-      onInstalledSourcesChanged: (sourcePath) => {
-        changedSourcePaths.push(sourcePath);
+    const before = createServiceInput(project.id, {
+      version: "1.0.0",
+      manifest: { version: "1.0.0" },
+      sourceHash: "old-content",
+    });
+    const enabled = await service.enableInstalledSourceForProject(before);
+    const upgraded = await service.registerInstalledSource({
+      ...before,
+      version: "2.0.0",
+      manifest: { version: "2.0.0" },
+      sourceHash: "new-content",
+    });
+    // The directory watcher read the old metadata just before the upgrade replaced the folder.
+    await service.syncInstalledSourceForProject({ ...before, sourceHash: upgraded.source_hash });
+    const record = await service.getProjectExtensionInstance(project.id, enabled.instance.id);
+    expect(record?.installedSource).toMatchObject({
+      id: upgraded.id,
+      version: "2.0.0",
+      manifest_json: { version: "2.0.0" },
+      source_hash: "new-content",
+    });
+    expect(record?.instance.enabled).toBe(true);
+  },
+);
+
+testExtensionServices(
+  "keeps an explicit upgrade when old discovery is already registering a legacy source",
+  async (deps) => {
+    const { projectService, installedExtensionSourcesService } = deps;
+
+    const project = await projectService.create({ name: "Legacy extension upgrade" });
+    const staleWrite = Promise.withResolvers<void>();
+    const releaseStaleWrite = Promise.withResolvers<void>();
+    const concurrentService = createExtensionService({
+      ...deps,
+      sourceExists: () => true,
+      installedExtensionSourcesService: {
+        ...installedExtensionSourcesService,
+        updateRegistration: async (...args) => {
+          if (args[1].source_hash === "old-content") {
+            staleWrite.resolve();
+            await releaseStaleWrite.promise;
+          }
+          return installedExtensionSourcesService.updateRegistration(...args);
+        },
       },
     });
-    const install = async (force: boolean) => {
-      const installed = await installExtensionSource({ source, force, skipInstall: true, retainBackup: true });
-      return notifyingService.enableInstalledSourceForProject({
-        projectId: project.id,
-        installName: installed.installName,
-        ...toExtensionEnableInput(installed),
+    const old = createServiceInput(project.id, {
+      sourceKind: "git",
+      sourceRef: "https://example.test/tools@old#planner",
+      version: "0.0.1",
+      manifest: { enginesPstdio: "^0.0.9" },
+    });
+    const enabled = await concurrentService.enableInstalledSourceForProject(old);
+    const discovery = concurrentService.syncInstalledSourceForProject({ ...old, sourceHash: "old-content" });
+    try {
+      const reachedWrite = await Promise.race([staleWrite.promise.then(() => true), discovery.then(() => false)]);
+      expect(reachedWrite).toBe(true);
+      await concurrentService.registerInstalledSource({
+        ...old,
+        sourceHash: "new-content",
+        sourceRef: "https://example.test/tools@new#planner",
+        version: "2.0.0",
+        manifest: { enginesPstdio: "^0.6.0" },
       });
-    };
-    const first = await install(false);
-    changedSourcePaths.length = 0;
-    const second = await install(true);
+    } finally {
+      releaseStaleWrite.resolve();
+      await discovery;
+    }
+    const current = await concurrentService.getProjectExtensionInstance(project.id, enabled.instance.id);
+    expect(current?.installedSource).toMatchObject({
+      id: enabled.installedSource.id,
+      source_hash: "new-content",
+      source_ref: "https://example.test/tools@new#planner",
+      version: "2.0.0",
+      manifest_json: { enginesPstdio: "^0.6.0" },
+    });
+    expect(current?.instance.enabled).toBe(true);
+  },
+);
 
-    expect(second.installedSource.updated_at).toBe(first.installedSource.updated_at);
-    expect(changedSourcePaths).toEqual([first.installedSource.source_path]);
-  } finally {
-    if (home === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = home;
-    await rm(root, { recursive: true, force: true });
-  }
-});
+testExtensionServices(
+  "notifies watchers when an enabled extension is reinstalled with identical bytes",
+  async (deps) => {
+    const { projectService } = deps;
+
+    const root = await mkdtemp(join(tmpdir(), "extension-reinstall-"));
+    const source = join(root, "source");
+    const home = process.env.PSTDIO_HOME;
+    try {
+      process.env.PSTDIO_HOME = join(root, "home");
+      await mkdir(source);
+      makeExtension(source, {
+        namespace: "watcher-reinstall",
+        engines: { pstdio: `^${deps.extensionApiMode.apiVersion}` },
+      });
+      const project = await projectService.create({ name: "Extension Project" });
+      const changedSourcePaths: Array<string | undefined> = [];
+      const notifyingService = createExtensionService({
+        ...deps,
+        onInstalledSourcesChanged: (sourcePath) => {
+          changedSourcePaths.push(sourcePath);
+        },
+      });
+      const install = async (force: boolean) => {
+        const installed = await installExtensionSource({
+          extensionApiMode: deps.extensionApiMode,
+          source,
+          force,
+          skipInstall: true,
+          retainBackup: true,
+        });
+        return notifyingService.enableInstalledSourceForProject({
+          projectId: project.id,
+          installName: installed.installName,
+          ...toExtensionEnableInput(installed),
+        });
+      };
+      const first = await install(false);
+      changedSourcePaths.length = 0;
+      const second = await install(true);
+
+      expect(second.installedSource.updated_at).toBe(first.installedSource.updated_at);
+      expect(changedSourcePaths).toEqual([first.installedSource.source_path]);
+    } finally {
+      if (home === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = home;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
 
 describe("extensionService installed source sync", () => {
-  test("attaches a committed source while another project's webviews are refreshing", async () => {
+  testExtensionServices("attaches a committed source while another project's webviews are refreshing", async (deps) => {
+    const { projectService, extensionInstancesService, installedExtensionSourcesService } = deps;
+
     const firstProject = await projectService.create({ name: "First" });
     const secondProject = await projectService.create({ name: "Second" });
     const refreshing = Promise.withResolvers<void>();
     const releaseRefresh = Promise.withResolvers<void>();
     const concurrentService = createExtensionService({
+      ...deps,
       sourceExists: () => true,
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
       onInstalledSourcesChanged: async (sourcePath) => {
         if (!sourcePath) return;
         refreshing.resolve();
@@ -258,7 +230,10 @@ describe("extensionService installed source sync", () => {
     expect(await extensionInstancesService.list()).toEqual([]);
   });
 
-  test("syncs an installed source as a disabled project instance", async () => {
+  testExtensionServices("syncs an installed source as a disabled project instance", async (deps) => {
+    const { projectService } = deps;
+    const service = createExtensionService({ ...deps, sourceExists: () => true });
+
     const project = await projectService.create({ name: "Extension Project" });
 
     const result = await service.syncInstalledSourceForProject(
@@ -273,42 +248,57 @@ describe("extensionService installed source sync", () => {
     expect(enabledSources).toEqual([]);
   });
 
-  test("preserves an enabled project instance when an installed source is synced again", async () => {
-    const project = await projectService.create({ name: "Extension Project" });
+  testExtensionServices(
+    "preserves an enabled project instance when an installed source is synced again",
+    async (deps) => {
+      const { projectService } = deps;
+      const service = createExtensionService({ ...deps, sourceExists: () => true });
 
-    const enabled = await service.enableInstalledSourceForProject(
-      createServiceInput(project.id, { sourceHash: "hash-1", sourcePath: "/one" }),
-    );
-    const synced = await service.syncInstalledSourceForProject(
-      createServiceInput(project.id, {
-        version: "2.0.0",
-        sourcePath: "/one",
-        sourceHash: "hash-2",
-        manifest: { version: "2.0.0" },
-      }),
-    );
+      const project = await projectService.create({ name: "Extension Project" });
 
-    expect(synced!.installedSource.id).toBe(enabled.installedSource.id);
-    // Discovery reports the new source but never adopts it, so the project keeps what it accepted.
-    expect(synced!.installedSource.version).toBeNull();
-    expect(synced!.installedSource.source_hash).toBe("hash-1");
-    expect(synced!.instance.id).toBe(enabled.instance.id);
-    expect(synced!.instance.enabled).toBe(true);
-  });
+      const enabled = await service.enableInstalledSourceForProject(
+        createServiceInput(project.id, { sourceHash: "hash-1", sourcePath: "/one" }),
+      );
+      const synced = await service.syncInstalledSourceForProject(
+        createServiceInput(project.id, {
+          version: "2.0.0",
+          sourcePath: "/one",
+          sourceHash: "hash-2",
+          manifest: { version: "2.0.0" },
+        }),
+      );
 
-  test("enables a previously synced disabled project instance without duplicating it", async () => {
-    const project = await projectService.create({ name: "Extension Project" });
+      expect(synced!.installedSource.id).toBe(enabled.installedSource.id);
+      // Discovery reports the new source but never adopts it, so the project keeps what it accepted.
+      expect(synced!.installedSource.version).toBeNull();
+      expect(synced!.installedSource.source_hash).toBe("hash-1");
+      expect(synced!.instance.id).toBe(enabled.instance.id);
+      expect(synced!.instance.enabled).toBe(true);
+    },
+  );
 
-    const synced = await service.syncInstalledSourceForProject(createServiceInput(project.id));
-    const enabled = await service.enableInstalledSourceForProject(createServiceInput(project.id));
-    const projectInstances = await service.listProjectExtensionInstances(project.id);
+  testExtensionServices(
+    "enables a previously synced disabled project instance without duplicating it",
+    async (deps) => {
+      const { projectService } = deps;
+      const service = createExtensionService({ ...deps, sourceExists: () => true });
 
-    expect(enabled.instance.id).toBe(synced!.instance.id);
-    expect(enabled.instance.enabled).toBe(true);
-    expect(projectInstances).toHaveLength(1);
-  });
+      const project = await projectService.create({ name: "Extension Project" });
 
-  test("derives the current package name after an extension is renamed", async () => {
+      const synced = await service.syncInstalledSourceForProject(createServiceInput(project.id));
+      const enabled = await service.enableInstalledSourceForProject(createServiceInput(project.id));
+      const projectInstances = await service.listProjectExtensionInstances(project.id);
+
+      expect(enabled.instance.id).toBe(synced!.instance.id);
+      expect(enabled.instance.enabled).toBe(true);
+      expect(projectInstances).toHaveLength(1);
+    },
+  );
+
+  testExtensionServices("derives the current package name after an extension is renamed", async (deps) => {
+    const { projectService } = deps;
+    const service = createExtensionService({ ...deps, sourceExists: () => true });
+
     const project = await projectService.create({ name: "Extension Project" });
 
     await service.syncInstalledSourceForProject(
@@ -321,26 +311,24 @@ describe("extensionService installed source sync", () => {
 
     const records = await service.listProjectExtensionInstances(project.id);
     const dto = toProjectExtensionInstance(records[0].instance, records[0].installedSource, undefined, {
-      extensionApiMode: legacyExtensionApi,
+      extensionApiMode: deps.extensionApiMode,
     });
 
     expect(records).toHaveLength(1);
     expect(dto.name).toBe("ai-planner");
   });
 
-  test("does not notify installed source listeners when sync data is unchanged", async () => {
+  testExtensionServices("does not notify installed source listeners when sync data is unchanged", async (deps) => {
+    const { projectService } = deps;
+
     const project = await projectService.create({ name: "Extension Project" });
     let notifyCount = 0;
     const quietService = createExtensionService({
+      ...deps,
       sourceExists: () => true,
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
       onInstalledSourcesChanged: () => {
         notifyCount += 1;
       },
-      projectService,
     });
 
     await quietService.syncInstalledSourceForProject(createServiceInput(project.id, { sourceHash: "hash-1" }));
@@ -351,61 +339,67 @@ describe("extensionService installed source sync", () => {
     expect(notifyCount).toBe(0);
   });
 
-  test("identifies the source that changed when notifying installed source listeners", async () => {
-    const project = await projectService.create({ name: "Extension Project" });
-    const changedSourcePaths: Array<string | undefined> = [];
-    const notifyingService = createExtensionService({
-      sourceExists: () => true,
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      onInstalledSourcesChanged: (sourcePath) => {
-        changedSourcePaths.push(sourcePath);
-      },
-      projectService,
-    });
+  testExtensionServices(
+    "identifies the source that changed when notifying installed source listeners",
+    async (deps) => {
+      const { projectService } = deps;
 
-    await notifyingService.syncInstalledSourceForProject(createServiceInput(project.id));
+      const project = await projectService.create({ name: "Extension Project" });
+      const changedSourcePaths: Array<string | undefined> = [];
+      const notifyingService = createExtensionService({
+        ...deps,
+        sourceExists: () => true,
+        onInstalledSourcesChanged: (sourcePath) => {
+          changedSourcePaths.push(sourcePath);
+        },
+      });
 
-    expect(changedSourcePaths).toEqual(["/extensions/planner"]);
-  });
+      await notifyingService.syncInstalledSourceForProject(createServiceInput(project.id));
 
-  test("does not notify installed source listeners when only manifest key order changes", async () => {
-    const project = await projectService.create({ name: "Extension Project" });
-    let notifyCount = 0;
-    const quietService = createExtensionService({
-      sourceExists: () => true,
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      onInstalledSourcesChanged: () => {
-        notifyCount += 1;
-      },
-      projectService,
-    });
-    const manifest = {
-      id: "pstdio.planner",
-      name: "planner",
-      commands: [],
-      displayName: "Planner",
-      version: "1.0.0",
-    };
+      expect(changedSourcePaths).toEqual(["/extensions/planner"]);
+    },
+  );
 
-    await quietService.syncInstalledSourceForProject(
-      createServiceInput(project.id, { manifest, sourceHash: "hash-1" }),
-    );
-    notifyCount = 0;
+  testExtensionServices(
+    "does not notify installed source listeners when only manifest key order changes",
+    async (deps) => {
+      const { projectService } = deps;
 
-    await quietService.syncInstalledSourceForProject(
-      createServiceInput(project.id, { manifest, sourceHash: "hash-1" }),
-    );
+      const project = await projectService.create({ name: "Extension Project" });
+      let notifyCount = 0;
+      const quietService = createExtensionService({
+        ...deps,
+        sourceExists: () => true,
+        onInstalledSourcesChanged: () => {
+          notifyCount += 1;
+        },
+      });
+      const manifest = {
+        id: "pstdio.planner",
+        name: "planner",
+        commands: [],
+        displayName: "Planner",
+        version: "1.0.0",
+      };
 
-    expect(notifyCount).toBe(0);
-  });
+      await quietService.syncInstalledSourceForProject(
+        createServiceInput(project.id, { manifest, sourceHash: "hash-1" }),
+      );
+      notifyCount = 0;
 
-  test("prunes project instances whose installed source is no longer discovered", async () => {
+      await quietService.syncInstalledSourceForProject(
+        createServiceInput(project.id, { manifest, sourceHash: "hash-1" }),
+      );
+
+      expect(notifyCount).toBe(0);
+    },
+  );
+});
+describe("extensionService discovery cleanup", () => {
+  testExtensionServices("prunes project instances whose installed source is no longer discovered", async (deps) => {
+    const { projectService } = deps;
+    const service = createExtensionService({ ...deps, sourceExists: () => true });
+
     const project = await projectService.create({ name: "Extension Project" });
     await service.syncInstalledSourceForProject(createServiceInput(project.id, { installName: "planner" }));
     await service.syncInstalledSourceForProject(
@@ -429,7 +423,10 @@ describe("extensionService installed source sync", () => {
     expect(projectInstances.map(({ installedSource }) => installedSource.install_name)).toEqual(["planner"]);
   });
 
-  test("does not prune project instances loaded after the prune snapshot started", async () => {
+  testExtensionServices("does not prune project instances loaded after the prune snapshot started", async (deps) => {
+    const { projectService } = deps;
+    const service = createExtensionService({ ...deps, sourceExists: () => true });
+
     const project = await projectService.create({ name: "Extension Project" });
     const snapshotStartedAt = new Date(Date.now() - 1_000).toISOString();
 
@@ -448,7 +445,9 @@ describe("extensionService installed source sync", () => {
   });
 });
 
-test("preserves a synchronization error when the following refresh also fails", async () => {
+testExtensionServices("preserves a synchronization error when the following refresh also fails", async (deps) => {
+  const { projectService, extensionInstancesService, installedExtensionSourcesService } = deps;
+
   const project = await projectService.create({ name: "Failed source sync" });
   const primaryError = new Error("Instance notification failed");
   const refreshError = new Error("Source refresh failed");
@@ -458,13 +457,9 @@ test("preserves a synchronization error when the following refresh also fails", 
   });
   let refreshes = 0;
   const failingService = createExtensionService({
+    ...deps,
     sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
     eventBus,
-    projectService,
     onInstalledSourcesChanged: () => {
       refreshes++;
       throw refreshError;
@@ -479,16 +474,14 @@ test("preserves a synchronization error when the following refresh also fails", 
   expect(await extensionInstancesService.list()).toHaveLength(1);
 });
 
-test("reports a refresh error after synchronization succeeds", async () => {
+testExtensionServices("reports a refresh error after synchronization succeeds", async (deps) => {
+  const { projectService, extensionInstancesService, installedExtensionSourcesService } = deps;
+
   const project = await projectService.create({ name: "Failed source refresh" });
   const refreshError = new Error("Source refresh failed");
   const failingService = createExtensionService({
+    ...deps,
     sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
     onInstalledSourcesChanged: () => {
       throw refreshError;
     },

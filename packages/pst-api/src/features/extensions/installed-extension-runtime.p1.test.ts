@@ -2,20 +2,11 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
 import { PreparationStoppedError } from "pst-extensions/preparation-client";
 import { apiLogger } from "../../lib/logger";
 import { createExtensionService } from "../../services/extension-service";
-import { createProjectService } from "../../services/project-service";
-import { createSyncService } from "../../services/sync-service";
-import { EventBus } from "../sync/event-bus";
+import { testExtensionServices } from "../../services/extension-services.test-fixture";
+import { writeExtension } from "./default-extensions-test-fixtures";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
 import { ExtensionWatchStopped } from "./extension-watch-process";
 import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
@@ -51,22 +42,6 @@ const noopRuntimeDeps = {
   harnessRegistry: {} as never,
   projectRuntimeCatalog: { invalidate: () => {} } as never,
   provisionWorkspacesUsingSource: async () => {},
-};
-
-const writeExtension = (dir: string, name: string) => {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, "package.json"),
-    JSON.stringify({
-      name,
-      version: "1.0.0",
-      displayName: name,
-      publisher: "pstdio",
-      main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
-    }),
-  );
-  writeFileSync(join(dir, "extension.ts"), "export default {};\n");
 };
 
 describe("selectExistingSources", () => {
@@ -248,32 +223,15 @@ describe("createInstalledExtensionRuntime", () => {
     }
   });
 
-  test("discovers and reconciles a repo-local extension as its root folder changes after startup", async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-live-repo-extension-"));
-
-    try {
-      const projectService = createProjectService({
-        syncService: createSyncService({ db: db }),
-        eventBus: new EventBus(),
-        projectsDBService: createProjectsDBService(db),
-      });
-      const installedExtensionSourcesService = createInstalledExtensionSourcesDBService(db);
-      const extensionInstancesService = createExtensionInstancesDBService(db);
-
+  testExtensionServices(
+    "discovers and reconciles a repo-local extension as its root folder changes after startup",
+    async (deps, tempRoot) => {
+      const { projectService, installedExtensionSourcesService, extensionInstancesService, extensionApiMode } = deps;
       let refreshRuntime = async () => {};
-      const extensionService = createExtensionService({
-        extensionInstancesService,
-        installedExtensionSourcesService,
-        extensionUserDataService: createExtensionUserDataDBService(db),
-        recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-        projectService,
-        onInstalledSourcesChanged: () => refreshRuntime(),
-      });
-
+      const extensionService = createExtensionService({ ...deps, onInstalledSourcesChanged: () => refreshRuntime() });
       const project = await projectService.create({ name: "Live Repo" });
       const repoPath = join(tempRoot, "repo");
-      mkdirSync(repoPath);
+      mkdirSync(repoPath, { recursive: true });
       const repoRoot = join(repoPath, ".pstdio", "extensions");
       const sourcePath = join(repoRoot, "repo-tool");
       const watchers: Array<{ path: string; watcher: FakeWatcher }> = [];
@@ -281,6 +239,7 @@ describe("createInstalledExtensionRuntime", () => {
 
       const runtime = createInstalledExtensionRuntime({
         ...noopRuntimeDeps,
+        extensionApiMode,
         extensionService,
         installedExtensionSourcesService,
         projectService,
@@ -328,7 +287,7 @@ describe("createInstalledExtensionRuntime", () => {
       refreshRuntime = runtime.refresh;
 
       try {
-        writeExtension(sourcePath, "repo-tool");
+        writeExtension(sourcePath, "repo-tool", undefined, `^${extensionApiMode.apiVersion}`);
 
         const repoWatcher = watchers.find((entry) => entry.path === repoRoot);
         expect(repoWatcher).toBeDefined();
@@ -355,11 +314,8 @@ describe("createInstalledExtensionRuntime", () => {
       } finally {
         await runtime.dispose();
       }
-    } finally {
-      await close();
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });
 
 test.each([
