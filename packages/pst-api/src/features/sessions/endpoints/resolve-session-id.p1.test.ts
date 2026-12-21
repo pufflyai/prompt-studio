@@ -1,16 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 
 let app: OpenAPIHono<AppBindings>;
-let closeApp: () => Promise<void>;
-let tempRoot: string;
 let projectId: string;
-let deps: Awaited<ReturnType<typeof createTestApp>>["deps"];
+let deps: EndpointApp["deps"];
 
 const makeAgentSessionId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -38,24 +34,12 @@ const createMappedSession = async (input: {
   return session;
 };
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-resolve-session-id-test-"));
-  const created = await createTestApp({ databasePath: ":memory:", storageRoot: join(tempRoot, "storage") });
-
-  app = created.app;
-  closeApp = created.close;
-  deps = created.deps;
-
-  const project = await deps.projectService.create({ name: "resolve-session-id-project" });
-  projectId = project.id;
-});
-
-afterAll(async () => {
-  await closeApp();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions/resolve-session-id", () => {
+describeProjectApp("POST /v1/sessions/resolve-session-id", (setup) => {
+  setup(async (created) => {
+    app = created.app;
+    deps = created.deps;
+    projectId = (await deps.projectService.create({ name: "resolve-session-id-project" })).id;
+  });
   test("returns mapped session id when a single match exists", async () => {
     const agentSessionId = makeAgentSessionId("single");
     const created = await createMappedSession({ agentSessionId, cwd: "/repo/a" });

@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HistorySessionReads } from "../../../services/personal-history/session-reads";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { testWithApp } from "../../../test-utils/test-with-app";
 
 for (const path of ["", "/queued-messages", "/queued-follow-ups"]) {
-  test(`session history ${path || "point"} HTTP reads join cancelled work before replying`, async () => {
-    const handle = await createTestApp();
+  testWithApp(`session history ${path || "point"} HTTP reads join cancelled work before replying`, async (open) => {
+    const handle = await open();
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const controller = new AbortController();
