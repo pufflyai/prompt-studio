@@ -153,10 +153,12 @@ export const createCorePublishedExtensions = (input: PublishedExtensionInput) =>
     if (undo.projectId !== input.projectId) throw new Error("Published undo belongs to another project");
     const id = publishedExtensionId(undo.extensionId);
     return input.serial("published-extensions", async () => {
-      const policy = await requireWrite([id]);
+      await requireWrite([id]);
       const current = await reader.read(id);
       if (current.choice.revision !== undo.removedRevision || !current.choice.removed) return false;
-      await save(current.at, [selectionEdit(id, undo.previous, policy)]);
+      // An undo restores the prior decision. Stamping it with today's policy
+      // would publish an old package again after the team released a newer one.
+      await save(current.at, [{ id: publishedSelectionId(id), kind: "published-extension", replace: undo.previous }]);
       return true;
     });
   };
