@@ -1,17 +1,17 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, mock, test } from "bun:test";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { type ExtensionRuntime, normalizeExtensionSources } from "pst-extensions";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { describeProjectApp } from "../../test-utils/test-project-home";
+import type { EndpointApp } from "../../test-utils/test-with-app";
 import { loadExtensionSource } from "./extension-runtime";
 import { createProjectExtensionLifecycle } from "./project-extension-lifecycle";
-import { publishExtension } from "./publication/catalog";
+import { openPublishedCatalog, publishExtension } from "./publication/catalog";
+import { readPublishedChoice } from "./publication/catalog-access";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
-import { openLegacyPublicationCatalog as openPublishedCatalog } from "./test-utils/open-legacy-publication-catalog";
 
 const installedSource = {
   id: "source-1",
@@ -373,22 +373,24 @@ describe("project extension lifecycle", () => {
   });
 });
 
-describe("published extension lifecycle", () => {
-  let app: Awaited<ReturnType<typeof createTestApp>>;
+describeProjectApp("published extension lifecycle", (setup) => {
+  let app: EndpointApp;
   let root: string;
-  beforeAll(async () => {
-    root = await mkdtemp(join(tmpdir(), "published-lifecycle-"));
-    app = await createTestApp();
-  });
-  afterAll(async () => {
-    await app.close();
-    await rm(root, { recursive: true, force: true });
+  setup((host, dir) => {
+    app = host;
+    root = dir;
   });
 
   const install = async (projectId: string, installName: string, name: string, extensionTs?: string) => {
-    const sourcePath = createTestExtensionSource({ root, installName, name, displayName: name });
+    const sourcePath = createTestExtensionSource({
+      extensionApiMode: app.deps.extensionApiMode,
+      root,
+      installName,
+      name,
+      displayName: name,
+    });
     if (extensionTs) await writeFile(join(sourcePath, "extension.ts"), extensionTs);
-    const loaded = await loadExtensionSource(sourcePath);
+    const loaded = await loadExtensionSource(sourcePath, { extensionApiMode: app.deps.extensionApiMode });
     const { instance } = await app.deps.extensionService.enableInstalledSourceForProject({
       projectId,
       sourcePath,
@@ -407,7 +409,7 @@ describe("published extension lifecycle", () => {
       expectedRevision: (await (await openPublishedCatalog(app.deps, projectId)).read(extensionId)).revision,
     });
   const selection = async (projectId: string, extensionId: string) =>
-    (await openPublishedCatalog(app.deps, projectId)).records.read(extensionId);
+    readPublishedChoice(await openPublishedCatalog(app.deps, projectId), extensionId);
 
   test("an enable this device refuses is not shared", async () => {
     const project = await app.deps.projectService.create({ name: "Refused enable" });
@@ -420,7 +422,7 @@ describe("published extension lifecycle", () => {
     await install(project.id, "prefix-local", "prefix-local", prefixed);
 
     await expectRejection(lifecycle.setEnabled(project.id, published, true)).toThrow("prefix");
-    expect((await selection(project.id, "test.prefix-published")).value).toMatchObject({ enabled: false });
+    expect((await selection(project.id, "test.prefix-published")).selector).toMatchObject({ enabled: false });
   });
 
   test("uninstalling a leftover copy keeps the published extension on every device", async () => {
@@ -431,9 +433,9 @@ describe("published extension lifecycle", () => {
     await publish(project.id, active, "test.copy");
 
     await lifecycle.uninstall({ projectId: project.id, instanceId: leftover, deleteUserData: true });
-    expect((await selection(project.id, "test.copy")).deleted).toBe(false);
+    expect((await selection(project.id, "test.copy")).removed).toBe(false);
     await lifecycle.uninstall({ projectId: project.id, instanceId: active, deleteUserData: true });
-    expect((await selection(project.id, "test.copy")).deleted).toBe(true);
+    expect((await selection(project.id, "test.copy")).removed).toBe(true);
   });
 
   test("disabling a leftover copy keeps the published extension enabled on every device", async () => {
@@ -444,9 +446,9 @@ describe("published extension lifecycle", () => {
     await publish(project.id, active, "test.spare");
 
     await lifecycle.setEnabled(project.id, leftover, false);
-    expect((await selection(project.id, "test.spare")).value).toMatchObject({ enabled: true });
+    expect((await selection(project.id, "test.spare")).selector).toMatchObject({ enabled: true });
     await lifecycle.setEnabled(project.id, active, false);
-    expect((await selection(project.id, "test.spare")).value).toMatchObject({ enabled: false });
+    expect((await selection(project.id, "test.spare")).selector).toMatchObject({ enabled: false });
   });
 
   const failingUninstall = (beforeFailure: () => Promise<void> = async () => {}) =>
@@ -470,7 +472,7 @@ describe("published extension lifecycle", () => {
     await expectRejection(
       failingUninstall().uninstall({ projectId: project.id, instanceId, deleteUserData: true }),
     ).toThrow("source folder is busy");
-    expect(await selection(project.id, "test.busy")).toMatchObject({ deleted: false, value: published.value });
+    expect(await selection(project.id, "test.busy")).toMatchObject({ removed: false, selector: published.selector });
   });
 
   test("a failed uninstall reports its own error when restoring the shared selection fails", async () => {
@@ -492,10 +494,15 @@ describe("published extension lifecycle", () => {
     const instanceId = await install(project.id, "raced", "raced");
     await publish(project.id, instanceId, "test.raced");
     const published = await selection(project.id, "test.raced");
-    const newer = { ...(published.value as { revision: string }), enabled: false };
+    const newer = { revision: published.selector!.revision, enabled: false };
     // Another device restores the extension with its own choice while this uninstall runs.
     const lifecycle = failingUninstall(async () => {
-      await (await openPublishedCatalog(app.deps, project.id)).records.commit({
+      const catalog = await openPublishedCatalog(app.deps, project.id);
+      if (catalog.storage === "records") {
+        await catalog.select({ ...published.publication!, enabled: false }, published.asset!);
+        return;
+      }
+      await catalog.records.commit({
         operationId: crypto.randomUUID(),
         edits: [{ recordId: "test.raced", replace: newer, deleted: false }],
       });
@@ -504,6 +511,6 @@ describe("published extension lifecycle", () => {
     await expectRejection(lifecycle.uninstall({ projectId: project.id, instanceId, deleteUserData: true })).toThrow(
       "source folder is busy",
     );
-    expect(await selection(project.id, "test.raced")).toMatchObject({ deleted: false, value: newer });
+    expect(await selection(project.id, "test.raced")).toMatchObject({ removed: false, selector: newer });
   });
 });
