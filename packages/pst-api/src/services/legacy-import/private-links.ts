@@ -2,9 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { resourceAnchorSchema } from "pst-api-contracts";
 import type { Json, JsonObject, Store } from "pstdio-records";
 import { historyItemId } from "../core-records/history/identity";
-import { hostReference } from "../core-records/history/relations-host";
+import { hostAnchorDetails, hostReference } from "../core-records/history/relations-host";
 import { historyTarget } from "../core-records/history/relations-state";
-import { validHostAnchor } from "../core-records/links-types";
+import { projectAnchorOwner, validHostAnchor } from "../core-records/links-types";
 import { coreItemReference } from "../records/references";
 import type { HistoryPlan, HistoryRow } from "./private-history";
 
@@ -69,12 +69,13 @@ export const privateLinks = async (store: Store, plan: HistoryPlan) => {
   ) => {
     const reference = peer
       ? coreItemReference("core", `history-${target.type}`, historyItemId(target.type, peer.device, target.id))
-      : hostReference(target);
+      : hostReference(projectAnchorOwner(target));
     const key = `${target.role}:${reference.target}`;
     const value = {
       ...reference.details,
-      target: JSON.parse(JSON.stringify(peer ? target : { ...target, projectId })),
-      ...(peer && { targetDeviceId: peer.device }),
+      ...(peer
+        ? { target: JSON.parse(JSON.stringify(target)), targetDeviceId: peer.device }
+        : hostAnchorDetails(projectId, target)),
       fromItem: true,
     };
     if (links[key] || !historyTarget(projectId, key, value)) throw unresolved();
@@ -83,7 +84,7 @@ export const privateLinks = async (store: Store, plan: HistoryPlan) => {
   return (row: HistoryRow, raw: Json | undefined, published: boolean) => {
     const links: JsonObject = {};
     for (const target of parse(raw ?? [])) {
-      const peer = validHostAnchor(target, projectId) ? undefined : resolve(target, published);
+      const peer = validHostAnchor(projectAnchorOwner(target), projectId) ? undefined : resolve(target, published);
       if (!target.role) {
         if (!peer) throw unresolved();
         verifyInverse(target, peer, row, published);

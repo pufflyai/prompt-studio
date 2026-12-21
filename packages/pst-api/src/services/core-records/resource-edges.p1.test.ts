@@ -211,3 +211,39 @@ test("review queries and stale removals cannot cross review IDs or affect projec
     await f.close();
   }
 });
+
+test("local project anchors retain their display fields across restart while edge queries use canonical identities", async () => {
+  const f = await setup();
+  const anchor = {
+    type: "project",
+    id: projectId,
+    label: "Project",
+    role: "primary",
+    metadata: { section: "intro" },
+  } as const;
+  const project = { type: "project", extensionId: "pstdio", id: projectId, projectId };
+  const canonical = { ...project, ...anchor };
+  try {
+    f.local.sessions.create({ project_id: projectId, id: "s", title: "notes" });
+    await expect(f.core.links.add(session, [{ ...anchor, id: "other" }])).rejects.toThrow("project");
+    await expect(f.core.links.add(session, [{ ...anchor, projectId: "other" }])).rejects.toThrow("project");
+    await f.core.links.add(session, [anchor]);
+    await f.restart();
+    expect(await f.core.links.readAnchors("session", projectId, session.id)).toEqual([anchor]);
+    expect((await f.core.links.relatedLocalIds("session", projectId, anchor, { limit: 10 })).ids).toEqual(["s"]);
+    const edge = { source: session, target: canonical };
+    expect(await f.core.resourceEdges.find(session, [project])).toEqual([edge]);
+    await f.core.resourceEdges.add(project, [{ ...session, role: "primary" }]);
+    expect(await f.core.links.readAnchors("session", projectId, session.id)).toEqual([anchor]);
+    expect((await f.core.resourceEdges.list({ resource: session, direction: "incoming" })).items).toEqual([
+      { source: project, target: { ...session, role: "primary" } },
+    ]);
+    await f.core.links.remove(session, [anchor]);
+    expect(await f.core.links.readAnchors("session", projectId, session.id)).toEqual([]);
+    expect((await f.core.resourceEdges.list({ resource: project })).items).toEqual([
+      { source: project, target: { ...session, role: "primary" } },
+    ]);
+  } finally {
+    await f.close();
+  }
+});

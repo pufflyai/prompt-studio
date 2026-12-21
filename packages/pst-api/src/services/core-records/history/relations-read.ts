@@ -4,6 +4,7 @@ import type { Json } from "pstdio-records";
 import { anchorKey, linkFlags, linkObject } from "../links-state";
 import { isPrivateHostAnchor } from "../links-types";
 import { historyBindingDevice } from "./relations-device";
+import { hostEndpoint } from "./relations-host";
 import type { HistoryIncoming } from "./relations-incoming";
 import type { HistoryLinkOwnership } from "./relations-owner";
 import { historyLinksIn, historyResource, historyTarget } from "./relations-state";
@@ -40,6 +41,22 @@ const requestedDirection = (
     (!options.incomingOnly && flags.fromItem) || ((options.incomingOnly || options.includeIncoming) && flags.fromTarget)
   );
 };
+const hostView = (
+  projectId: string,
+  target: ResourceAnchor,
+  value: Json,
+  options: { incomingOnly?: boolean; localView?: boolean },
+) => {
+  if (options.incomingOnly || !linkFlags(value).fromItem)
+    return { ...hostEndpoint(projectId, target), role: target.role };
+  if (!options.localView || target.type !== "project") return target;
+  const entry = linkObject(value);
+  const view = { ...target };
+  if (entry?.implicitOwner === true) delete view.extensionId;
+  if (entry?.implicitProject === true) delete view.projectId;
+  return view;
+};
+
 export const createHistoryLinkReads = (
   input: HistoryRelationInput,
   ownership: HistoryLinkOwnership,
@@ -70,7 +87,7 @@ export const createHistoryLinkReads = (
   };
   const read = async (
     source: HistoryLinkSource,
-    options: { incomingOnly?: boolean; includeIncoming?: boolean; signal?: AbortSignal } = {},
+    options: { incomingOnly?: boolean; includeIncoming?: boolean; signal?: AbortSignal; localView?: boolean } = {},
     owner?: HistorySourceOwner,
   ) => {
     options.signal?.throwIfAborted();
@@ -85,7 +102,7 @@ export const createHistoryLinkReads = (
   const collectDirect = (
     source: HistoryLinkSource,
     direct: HistoryLinkBinding,
-    options: { incomingOnly?: boolean; includeIncoming?: boolean },
+    options: { incomingOnly?: boolean; includeIncoming?: boolean; localView?: boolean },
     anchors: Map<string, ResourceAnchor>,
     owner?: HistorySourceOwner,
   ) => {
@@ -94,7 +111,7 @@ export const createHistoryLinkReads = (
       if (!target) continue;
       if (!requestedDirection(target, value, options)) continue;
       if (isPrivateHostAnchor(target)) {
-        anchors.set(anchorKey(target), target);
+        anchors.set(anchorKey(target), hostView(source.projectId, target, value, options));
         continue;
       }
       const deviceId = linkObject(value)?.targetDeviceId;

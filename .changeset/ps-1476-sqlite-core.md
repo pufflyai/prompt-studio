@@ -12,3 +12,5 @@ Project setup can load the final extension choices immediately, without a delay 
 SQLite hosts choose compatible catalog packages and apply published tools and enablement changes on synced devices. A setup failure can be retried while project data stays available.
 
 Editable Markdown workspace files on SQLite retain their full text through restart. Conflicting external edits stop the save so both versions remain available.
+
+SQLite workspaces and sessions accept links to their own project without requiring an extension ID. Project labels and metadata survive conversion and restart in private history.

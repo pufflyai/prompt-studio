@@ -5,7 +5,13 @@ import type { JsonObject } from "pstdio-records";
 import { joinPath } from "pstdio-records";
 import { authorChanges } from "../../records/author";
 import { coreItemReference } from "../../records/references";
-import { isLocalResource, isPrivateHostAnchor, type LocalLinkChange, type LocalResource } from "../links-types";
+import {
+  isLocalResource,
+  isPrivateHostAnchor,
+  type LocalLinkChange,
+  type LocalResource,
+  projectAnchorOwner,
+} from "../links-types";
 import { historyItemId } from "./identity";
 import { changeHostAnchor } from "./relations-host";
 import type { HistoryLinkOwnership } from "./relations-owner";
@@ -60,7 +66,8 @@ export const createHistoryLinkWrites = (input: HistoryRelationInput, ownership: 
     const role = anchor.role ?? "context";
     if (anchor.projectId && anchor.projectId !== resource.projectId)
       throw new Error("Resource belongs to another project");
-    if (isPrivateHostAnchor(anchor)) return changeHostAnchor(resource, links, anchor, operation, reverse);
+    if (isPrivateHostAnchor(projectAnchorOwner(anchor)))
+      return changeHostAnchor(resource, links, anchor, operation, reverse);
     if (!isLocalResource(anchor) || reverse) throw new Error("Invalid private history target");
     const target = { ...anchor, projectId: resource.projectId, extensionId: "pstdio" };
     const targetDeviceId = target.device?.id ?? input.deviceId;
