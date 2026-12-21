@@ -3,7 +3,7 @@ name: launch-cloud-demo
 description: Launch a runnable project preview from a repository branch or working tree in a signed-in Cloud workspace and open it with single-use invitation URLs.
 ---
 
-Sign in under **Settings → Cloud**. Check `pst pstdio.cloud-control status` for resource limits and preview support. Users define commands, resources and the preview port in `.pstdio/cloud.json`. Inspect the current checkout with `pst pstdio.cloud-control templates job-list`. Report missing deployment configuration or access.
+Sign in under **Settings → Cloud**. Before launching or opening a preview, each person must run `pst pstdio.cloud-control status` in their own environment. Continue only if both `available` and `preview` are true and the manual **Preview URL helper** is unset. Otherwise, stop and report the limitation. Users define commands, resources and the preview port in `.pstdio/cloud.json`. Inspect the current checkout with `pst pstdio.cloud-control templates job-list`.
 
 Run `pst pstdio.cloud-control preview run --path /absolute/repository --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the returned run ID, workspace ID and template.
 
