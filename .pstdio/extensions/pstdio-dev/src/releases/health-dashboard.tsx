@@ -16,12 +16,12 @@ import { HealthRuns, runVerification } from "./health-runs";
 import type { HealthBucket } from "./health-timeline";
 import { MergeThemesPlot, mergeThemeColors } from "./merge-themes-plot";
 import { mergeChartColors, PullRequestMergesPlot, VelocityPlot } from "./pull-request-merges-plot";
-import { etaSeries, formatHours } from "./release-eta";
+import { blockerLabel, etaSeries, repairLabel } from "./release-eta";
 import { RELEASE_ETA_DESCRIPTION, ReleaseEtaPlot } from "./release-eta-plot";
 import type { BugOriginCoverage, MergeThemeCoverage, ReleaseHealth } from "./types";
 
 const chartText = {
-  eta: { title: "ETA to release", description: RELEASE_ETA_DESCRIPTION },
+  eta: { title: "Release blockers", description: RELEASE_ETA_DESCRIPTION },
   merges: { title: "PR merges" },
   "merge-themes": { title: "PR merge themes" },
   "bug-failure-patterns": { title: "Bug failure patterns", description: "Patterns inferred from fixes" },
@@ -141,10 +141,12 @@ export function HealthDashboard(props: HealthDashboardProps) {
     {
       ...chartSource("eta"),
       metric: {
-        value: latestEta ? formatHours(latestEta.hours) : "—",
-        description: "Latest run with complete evidence",
+        value: latestEta ? blockerLabel(latestEta) : "—",
+        description: latestEta ? `Estimated test repair time · ${repairLabel(latestEta)}` : "No results",
       },
-      series: eta.map(({ key, latest }) => ({ label: key, value: latest.hours })),
+      series: eta.flatMap(({ key, latest }) =>
+        latest.blocking === undefined ? [] : [{ label: key, value: latest.blocking }],
+      ),
       colorSettings: { label: "Line color" },
       content: healthChart(<ReleaseEtaPlot runs={runs} grouping={aggregation} onChoose={onChoose} />),
     },

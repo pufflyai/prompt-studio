@@ -48,6 +48,10 @@ The pages use your GitHub CLI login. Run `gh auth login` in this repository firs
 
 Open **Release health** from the project navigation to see the release charts and run evidence on one dashboard. Use **Edit dashboard** on the right of the toolbar to arrange widgets for the open page.
 
+**Release blockers** counts failed, timed-out or canceled jobs. A failing test job counts once even if multiple assertions fail. A cleanup or setup failure also counts. The chart excludes quarantine and performance cases and avoids counting the same failure again at validation and certification. A gate that fails independently still counts. Each period shows the latest candidate and a smaller dot for an earlier higher count. A build-only nightly cannot clear a production failure.
+
+The test repair estimate uses the existing per-category time estimates for failed tests. Scheduling, setup, review, certification and publication have no fixed estimate. Completed run duration includes queue time and earlier attempts. Pending and incomplete results show known blockers or an unknown count until there is enough evidence. The run table links to the underlying jobs.
+
 **Range** and **Aggregation** apply to the dashboard charts. Choose the last 7, 30, or 90 days or all available history, grouped by day, week, or month in UTC. The last 7 days can also be grouped by hour. Weeks start on Monday. The range also applies to the **Release runs** widget, where each run has its duration, GitHub link, and verification evidence.
 
 Under **Edit dashboard**, add a **Scatterplot** or **Ring chart** with the **Release run analysis** source. The scatterplot places one point for each timed run with test evidence, using duration and failed test count. Its colors identify verification outcomes. The ring shows the share of those runs in each outcome.
@@ -72,7 +76,7 @@ Each PR has one category. The extension uses the project's saved GPT-6 Luna clas
 
 **Estimated bugs per feature** divides follow-up bug-fix PRs attributed to a feature by all feature PRs merged in the selected period. A fix counts toward the period when its originating feature merged. The saved Luna audit records the PR numbers, evidence, and confidence for explicit and inferred links, and identifies fixes with no reliable origin. The chart uses one merged fix PR as a proxy for one bug and includes fixes merged after their origin and through the review date. Recent features have had less time to receive fixes. The CLI exposes period counts under `bugOrigins` and review totals under `bugOriginCoverage`.
 
-The panel reads runner summaries, including quarantined cases, through your GitHub CLI login. It starts collection on the first open, then refreshes on demand and daily. Completed job counts are cached under this extension's project storage. Missing reports and unavailable logs remain explicit. A refresh preserves previous results if GitHub is unavailable. The initial history covers the latest ten release candidates among the latest 100 workflow runs, including main pushes that resume an unpublished release. Pushes that only update the version PR do not count toward that limit.
+The panel reads runner summaries, including quarantined cases, through your GitHub CLI login. It collects on first open and checks for new runs and publications every five minutes while visible. Manual and daily refreshes also collect PR history. Completed job counts are cached under this extension's project storage. Missing reports and unavailable logs remain explicit. A refresh preserves previous results if GitHub is unavailable. The initial history covers the latest ten release candidates among the latest 100 workflow runs, including main pushes that resume an unpublished release. Pushes that only update the version PR do not count toward that limit.
 
 ```sh
 pst pstdio.dev release-health sync
@@ -81,7 +85,7 @@ pst pstdio.dev release-health inspect
 pst pstdio.dev release-health inspect --run-id 43304493970
 ```
 
-All release-health data is available as CLI JSON. `sync` starts or reuses a background refresh. `history` returns the cached PR merge counts, release runs, test evidence, and collection errors shown on the page. Its `sync` field contains the background run's ID, exact status, timestamps, result, and structured error. It is `null` before a refresh or after that automation record expires. `syncedAt` records the most recent saved run, so it can advance while `syncing` is still true.
+All release-health data is available as CLI JSON. `sync` starts or reuses a background refresh. `history` returns the cached PR merge counts, release runs, test evidence, and collection errors shown on the page. Each run reports `blockingJobs`, `jobsWithoutTestFailures`, `testRepairHours` and `partial`. Unknown counts, estimates and publication state use `null`. Its `sync` field contains the background run's ID, exact status, timestamps, result, and structured error. It is `null` before a refresh or after that automation record expires. `syncedAt` records when the release scan finished. Check individual run errors for incomplete evidence.
 
 ```sh
 # Inspect refresh state without opening the page.
@@ -92,7 +96,7 @@ pst pstdio.dev release-health history | jq '{pullRequestMerges, pullRequestMerge
 pst pstdio.dev release-health history | jq '.runs | reverse | .[0]'
 ```
 
-`inspect` compares the latest GitHub release workflow run, or the requested run ID, with its cached evidence. It returns live run metadata and job statuses, the cached result (or `null`), sync state, collection limits, and an eligibility decision with its reason. If GitHub's job request fails, the command preserves run metadata, cached evidence and sync status, reports the error, and returns `null` for jobs and eligibility. Inspection uses the same eligibility rule as collection and does not download logs or change the cache. Eligibility does not imply a run is already cached: collection scans at most 100 workflow runs and processes the latest ten eligible candidates per refresh. The Runs table shows cached runs newest first; chart history stays oldest first.
+`inspect` compares the latest GitHub release workflow run, or the requested run ID, with its cached evidence. It returns live run metadata and job statuses, the cached result (or `null`), sync state, collection limits, and an eligibility decision with its reason. If GitHub's job request fails, the command preserves run metadata, cached evidence and sync status, reports the error, and returns `null` for jobs and eligibility. Inspection uses the same eligibility rule as collection and does not download logs or change the cache. Eligibility does not imply a run is already cached: collection scans at most 100 workflow runs and processes the latest ten eligible candidates per refresh. Each scan can also repair up to three previously cached runs with incomplete results or missing Windows failures. Older runs outside the discovery window are eligible for this recovery for 30 days. The Runs table shows cached runs newest first; chart history stays oldest first.
 
 ## Diagnostics
 
