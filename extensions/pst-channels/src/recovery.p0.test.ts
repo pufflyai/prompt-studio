@@ -764,3 +764,52 @@ test("the supervisor keeps its gateway lease during slow work only while it owns
     jest.useRealTimers();
   }
 });
+
+test.each(["status", "deliveries"])("supervise reports offline before alerts expire when %s hangs", async (phase) => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  const blocked = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const stall = async () => {
+    blocked.resolve();
+    await resume.promise;
+  };
+  mockWorker(ctx, async (operation) => {
+    if (operation === phase) await stall();
+    return "verified";
+  });
+  const query = storage.records.query.bind(storage.records);
+  storage.records.query = async (input) => {
+    if (input.index === phase) await stall();
+    return query(input);
+  };
+  const controller = new AbortController();
+  Object.assign(ctx, { signal: controller.signal });
+  const logs: unknown[] = [];
+  ctx.logger.info = (...args) => {
+    logs.push(args);
+  };
+  ctx.logger.warn = ctx.logger.info;
+  jest.useFakeTimers();
+  const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
+  try {
+    await blocked.promise;
+    expect((await readConnection(storage)).value?.health).toBe("verified");
+    jest.advanceTimersByTime(6 * 60_000);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "offline" });
+    await worker;
+    expect(JSON.stringify(logs)).toContain("stalled");
+    expect(JSON.stringify(logs)).toContain("verified");
+    expect(JSON.stringify(logs)).toContain("offline");
+    storage.records.query = query;
+    await connectionCommands.reconcile.run(ctx, {});
+    expect(runs).toHaveLength(1);
+    expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 1 });
+  } finally {
+    controller.abort();
+    resume.resolve();
+    await worker;
+    jest.useRealTimers();
+  }
+});

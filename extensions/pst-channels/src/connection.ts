@@ -86,6 +86,10 @@ const changeGeneration = async (
     if (!change) return;
     const next = { ...value, ...change };
     if (await writeConnection(ctx.storage, record, next)) {
+      const { runId, generation, health: from } = value;
+      if (from !== next.health) {
+        ctx.logger.info("Channel gateway health changed.", { runId, generation, from, to: next.health });
+      }
       await connectionChanged(ctx);
       return next;
     }

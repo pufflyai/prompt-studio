@@ -10,20 +10,20 @@ import {
   type SlackTarget,
   uploadTimestamp,
 } from "./delivery";
+import { monitorGateway } from "./gateway-monitor";
 import { type Inbound, readBinding } from "./inbound-store";
-import { outboundWorker, ownsGateway } from "./outbound";
+import { outboundWorker } from "./outbound";
 import {
   accountOf,
   conversationOf,
   describeConnection,
   installation,
-  installed,
   opaque,
   providerOf,
   slack,
   worker,
 } from "./providers";
-import { type Connection, type Health, readConnection } from "./store";
+import type { Connection, Health } from "./store";
 import { reactionRoutes } from "./task-reaction";
 
 const addressConversation = (target: SlackTarget) => conversationOf(target.channelId);
@@ -98,6 +98,7 @@ export const providerTransport = (
 ) => {
   const { features } = api.info;
   const send = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
+    ctx.signal.throwIfAborted();
     if (target.teamId !== running.teamId || target.generation !== running.generation)
       throw new Error("Stale provider request.");
     const id = crypto.randomUUID();
@@ -107,18 +108,22 @@ export const providerTransport = (
       thread: running.threads === false ? undefined : target.threadTs,
     };
     const request = { id, address, generation: running.generation, botUserId: target.botUserId, ...payload };
-    if (authorize && running.runId)
+    const revoke = () => permits.delete(id);
+    if (authorize && running.runId) {
+      ctx.signal.addEventListener("abort", revoke, { once: true });
       permits.set(id, {
         run: running.runId,
         project: ctx.projectId,
         remaining: payload.operation === "post" && payload.files ? 2 : 1,
         check: authorize,
       });
+    }
     try {
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
       return outcome.ok ? outcome.value : undefined;
     } finally {
-      permits.delete(id);
+      ctx.signal.removeEventListener("abort", revoke);
+      revoke();
     }
   };
   const write = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
@@ -296,49 +301,24 @@ export const runProvider = async (
     const verified = await report("verified", workerId, revision);
     if (!verified) return;
     running = verified;
-    const { transport, callbacks, reactions } = providerTransport(ctx, running, api);
-    const heartbeatMs = 15_000;
-    let nextHeartbeat = 0;
-    let stopped = false;
-    const check = async (background: boolean) => {
-      if (background) {
-        const current = await readConnection(ctx.storage, running.teamId);
-        if (stopped || ctx.signal.aborted || !ownsGateway(current.value, running)) return false;
-      }
-      nextHeartbeat = Date.now() + heartbeatMs;
-      const current = await describeConnection(ctx, running, "status").catch(() => null);
-      if (!(await installed(ctx, providerOf(running.teamId), revision))) {
-        stopped = true;
-        health = "provider_unavailable";
-        return false;
-      }
-      stopped ||= current?.info.health !== "verified" || current.info.workerId !== workerId;
-      return !stopped;
-    };
-    let checking: Promise<boolean> | undefined;
-    const active = async (idle: boolean | "heartbeat" = false) => {
-      if (stopped || ctx.signal.aborted) return false;
-      if (checking) return checking;
-      if (idle && Date.now() < nextHeartbeat) return true;
-      checking = check(idle === "heartbeat").finally(() => {
-        checking = undefined;
-      });
-      return checking;
-    };
-    // A file download can outlast the gateway lease while the worker awaits its receipt.
-    const heartbeat = setInterval(() => {
-      void active("heartbeat").catch(() => {
-        stopped = true;
-      });
-    }, heartbeatMs);
+    const monitor = monitorGateway(ctx, running, workerId, revision);
+    const context = { ...ctx, signal: monitor.signal };
+    const { transport, callbacks, reactions } = providerTransport(context, running, api);
     try {
       if (providerOf(running.teamId) === slack && api.info.features.includes("reactions"))
         reactionRoutes.set(ctx.projectId, reactions);
-      await outboundWorker({ ...ctx, ...callbacks }, running, transport, ctx.signal, active);
+      const work = outboundWorker(
+        { ...context, ...callbacks },
+        running,
+        transport,
+        monitor.signal,
+        monitor.active,
+        monitor.progress,
+      );
+      await Promise.race([work.then(monitor.ownershipLost), monitor.ended]);
     } finally {
       if (reactionRoutes.get(ctx.projectId) === reactions) reactionRoutes.delete(ctx.projectId);
-      clearInterval(heartbeat);
-      stopped = true;
+      if (monitor.close() === "provider_unavailable") health = "provider_unavailable";
     }
   } catch {
     ctx.logger.warn("Channel provider unavailable.");

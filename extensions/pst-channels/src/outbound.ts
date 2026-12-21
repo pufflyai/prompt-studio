@@ -57,6 +57,7 @@ export const outboundWorker = async (
   transport: DeliveryTransport,
   signal: AbortSignal,
   providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
+  progress: (phase: string) => void = () => {},
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
@@ -72,7 +73,10 @@ export const outboundWorker = async (
     )
       return false;
     if (!(await localGateway())) return "pending" as const;
-    if (delivery.id.startsWith("alert-")) return legacyAlertAllowed(ctx, delivery);
+    if (delivery.id.startsWith("alert-")) {
+      const allowed = await legacyAlertAllowed(ctx, delivery);
+      return signal.aborted ? ("pending" as const) : allowed;
+    }
     const allowed = delivery.id.startsWith("post-")
       ? await postAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
@@ -85,6 +89,7 @@ export const outboundWorker = async (
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
   while (await localGateway(true)) {
+    progress("mirrors");
     const version = queueVersion();
     if (Date.now() >= nextMirror) {
       mirrorCursor = await recoverMirrors(ctx, mirrorCursor).catch(() => undefined);
@@ -94,9 +99,12 @@ export const outboundWorker = async (
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
     const attemptInProgress = async (workerId: string, delivery: Delivery) =>
       workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
+    progress("reconcile");
     const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
     if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
+    progress("deliveries");
     const [queued, retryable] = await Promise.all([
       lookupPending(ctx, "queued", running.teamId),
       lookupPending(ctx, "failed", running.teamId),
@@ -107,6 +115,7 @@ export const outboundWorker = async (
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
+      progress("dispatch");
       const result = await dispatchDelivery({
         id: fields.id,
         journal,
@@ -123,6 +132,8 @@ export const outboundWorker = async (
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
+    progress("wait");
     await waitForQueue(version, pause, signal);
+    progress("gateway");
   }
 };
