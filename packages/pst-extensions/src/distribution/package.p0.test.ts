@@ -3,7 +3,14 @@ import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expectRejection } from "../test-utils/expect-rejection";
-import { packageMetadata, packageSha256, packExtension, readExtensionPackage, unpackExtension } from "./package";
+import {
+  packageMetadata,
+  packageSha256,
+  packExtension,
+  packExtensionSource,
+  readExtensionPackage,
+  unpackExtension,
+} from "./package";
 import { createPackageArchive } from "./package-archive";
 
 test("published extension packs retain validated publisher-qualified members", () => {
@@ -212,12 +219,28 @@ test("a historical first-party archive retains its authored release identity", a
   ).toThrow("identity does not match");
 });
 
-test("registry and runtime agree on the extension API range for pst manifests", () => {
+test("local source archives keep short manifests unchanged while release packages enforce the publication minimum", async () => {
+  const root = await fixture();
+  const path = join(root, "package.json");
+  const raw = JSON.parse(await readFile(path, "utf8"));
+  const source = JSON.stringify({ ...raw, engines: { pst: "^0.6.7" }, pst: { scope: "repo" } });
+  await writeFile(path, source);
+  await expectRejection(packExtension(root)).toThrow("0.6.8");
+  const local = await packExtensionSource(root);
+  expect(await (await readExtensionPackage(local.bytes)).files.get("package.json")!.text()).toBe(source);
+
+  const publishable = source.replace("^0.6.7", "^0.6.8");
+  await writeFile(path, publishable);
+  const packed = await packExtension(root);
+  expect(await (await readExtensionPackage(packed.bytes)).files.get("package.json")!.text()).toBe(publishable);
+});
+
+test("published pst manifests validate their API ranges and settings", () => {
   const raw = { publisher: "alice", name: "notes", version: "1.0.0", main: "extension.ts" };
-  expect(packageMetadata({ ...raw, engines: { pst: "^0.6.7" } }).enginesPstdio).toBe("^0.6.7");
+  expect(packageMetadata({ ...raw, engines: { pst: "^0.6.8" } }).enginesPstdio).toBe("^0.6.8");
   for (const pst of [{ scope: "unknown" }, { processEnvironment: ["PST_API_TOKEN"] }])
-    expect(() => packageMetadata({ ...raw, engines: { pst: "^0.6.7" }, pst })).toThrow("pst.");
-  for (const pst of ["^0.6.6", "^0.6.7 || ^0.5.0"])
+    expect(() => packageMetadata({ ...raw, engines: { pst: "^0.6.8" }, pst })).toThrow("pst.");
+  for (const pst of ["^0.6.6", "^0.6.8 || ^0.5.0"])
     expect(() => packageMetadata({ ...raw, engines: { pst } })).toThrow();
   expect(packageMetadata({ ...raw, engines: { pst: "other", pstdio: "^0.6.0" } }).enginesPstdio).toBe("^0.6.0");
 });

@@ -3,7 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pst-extensions/distribution";
+import {
+  createRegistryClient,
+  packExtension,
+  packExtensionReleaseBundle,
+  packExtensionSource,
+} from "pst-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";
@@ -63,6 +68,22 @@ afterAll(async () => {
   await connection.close();
   objects.close();
   await rm(root, { recursive: true, force: true });
+});
+
+test("rejects direct uploads that advertise short-only manifests to Prompt Studio 0.53.0", async () => {
+  await writeFile(
+    join(root, "package.json"),
+    JSON.stringify({
+      publisher: "alice",
+      name: "short-only",
+      version: "1.0.0",
+      main: "extension.ts",
+      engines: { pst: "^0.6.7" },
+    }),
+  );
+  await writeFile(join(root, "extension.ts"), "export default {}");
+  const source = await packExtensionSource(root);
+  expect((await publish(source.bytes, true, "alice-publisher")).status).toBe(400);
 });
 
 test("publishes immutable packages, permits identical retries, persists downloads and withdraws versions", async () => {

@@ -137,7 +137,7 @@ const validateStagedRelease = async (output: string, release: string, selection?
   const expected = selection.find(({ id, version }) => release === `${id}@${version}`);
   if (!expected) throw new Error(`Unexpected staged release: ${release}.`);
   const source = await Bun.file(resolve(output, release, "package.tgz")).bytes();
-  const { manifest } = await readExtensionPackage(source);
+  const { manifest } = await readExtensionPackage(source, "publish");
   if (expected.id !== manifest.id || expected.version !== manifest.version || expected.sha256 !== packageSha256(source))
     throw new Error(`Prepared source does not match selection for ${release}.`);
 };

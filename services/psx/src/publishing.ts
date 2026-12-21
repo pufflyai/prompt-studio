@@ -17,7 +17,7 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
   let icon: Uint8Array | undefined;
   try {
     bytes = new Uint8Array(await request.arrayBuffer());
-    const contents = await readExtensionPackage(bytes);
+    const contents = await readExtensionPackage(bytes, "publish");
     manifest = contents.manifest;
     metadata = await contents.files.get("package.json")!.json();
     if (typeof metadata.icon === "string" && metadata.icon.startsWith("./"))

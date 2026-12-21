@@ -10,7 +10,7 @@ export const manifestFields = (raw: Record<string, unknown>) => {
     return { engine: engines?.pstdio, metadata: raw.pstdio, key: "pstdio" as const, error: undefined };
 
   const conflict = raw.pstdio !== undefined && raw.pst !== undefined && !isDeepStrictEqual(raw.pst, raw.pstdio);
-  // Registry selection uses the advertised range before a host sees the archive.
+  // Local authoring predates registry support for short manifests.
   const terms = typeof engines.pst === "string" ? parseExtensionApiDeclaration(engines.pst) : null;
   const supported = terms?.every((version) => Bun.semver.order(version, "0.6.7") >= 0);
   const key = raw.pst === undefined && raw.pstdio !== undefined ? "pstdio" : "pst";

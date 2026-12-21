@@ -38,7 +38,7 @@ export const handler = async (
   try {
     const source = resolve(argv.source);
     const bytes = source.endsWith(".tgz") ? await Bun.file(source).bytes() : (await packExtension(source)).bytes;
-    const { manifest } = await readExtensionPackage(bytes);
+    const { manifest } = await readExtensionPackage(bytes, "publish");
     let preview = argv.preview && resolve(argv.preview);
     let runtime = argv.runtime && resolve(argv.runtime);
     if (!argv["source-only"] && !preview && !runtime) {
