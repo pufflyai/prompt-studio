@@ -874,6 +874,8 @@ test("shares the answer and screenshot together, rechecking permission before co
       )
     )
       return Response.json({ ok: false, error: mode });
+    if (mode === "delayed-pair" || mode === "conflicting-pair")
+      return Response.json({ ok: true, files: [{ id: "F123" }, { id: "F456" }] });
     if (mode === "partial" || mode === "conflict" || mode === "same") {
       const share = (ts: string) => ({ public: { C123: [{ ts, thread_ts: target.threadTs }] } });
       const shares = share("1710000002.000003");
@@ -888,7 +890,19 @@ test("shares the answer and screenshot together, rechecking permission before co
     }
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
-  const info = () => {
+  const lookups: string[] = [];
+  const pairInfo = (id: string) => {
+    lookups.push(id);
+    if (mode === "delayed-pair" && (lookups.length <= 2 || id === "F123"))
+      return Response.json({ ok: true, file: { id } });
+    const ts = id === "F123" ? "1710000004.000005" : "1710000002.000003";
+    return Response.json({
+      ok: true,
+      file: { id, shares: { private: { C123: [{ ts, thread_ts: target.threadTs }] } } },
+    });
+  };
+  const info = (id: string) => {
+    if (mode === "delayed-pair" || mode === "conflicting-pair") return pairInfo(id);
     if (mode === "delayed") {
       mode = "thread";
       return Response.json({ ok: true, file: { id: "F123", shares: {} } });
@@ -945,7 +959,7 @@ test("shares the answer and screenshot together, rechecking permission before co
         if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
         return new Response("OK");
       }
-      if (path === "/api/files.info") return info();
+      if (path === "/api/files.info") return info(String((await req.formData()).get("file")));
       if (path === "/api/files.completeUploadExternal") return complete(req);
       return new Response(null, { status: 400 });
     },
@@ -1014,6 +1028,14 @@ test("shares the answer and screenshot together, rechecking permission before co
     mode = "conflict";
     expect(await pair()).toEqual({ kind: "delivered", messageId: "F123" });
     expect(calls).not.toContain("/api/files.info");
+    calls.length = 0;
+    mode = "delayed-pair";
+    expect(await pair()).toEqual(mapped);
+    expect(lookups).toEqual(["F123", "F456", "F123", "F456"]);
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(1);
+    expect(calls.filter((path) => path === "/upload")).toHaveLength(2);
+    mode = "conflicting-pair";
+    expect(await pair()).toEqual({ kind: "delivered", messageId: "F123" });
     mode = "lost";
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";

@@ -107,7 +107,7 @@ async function confirmedReceipt(
   const file = files[0]!.id;
   if (!thread) {
     // A Supervisor root needs a timestamp for future replies. Allow manual confirmation if missing.
-    const ts = await lookupShare(client, channel, file);
+    const ts = await lookupShare(client, channel, [file]);
     return ts ? { kind: "delivered", messageId: ts } : { kind: "uncertain" };
   }
   // The first file confirms delivery. Reactions also need an unambiguous timestamp in this thread.
@@ -115,30 +115,43 @@ async function confirmedReceipt(
   const batch = confirmed?.filter((item) => files.some(({ id }) => id === item.id)).map((item) => item.shares) ?? [];
   const matches = threadTimestamps(batch, channel, thread);
   if (matches.size > 1) return receipt;
-  const uploadTs = [...matches][0] ?? (await lookupShare(client, channel, file, thread));
+  const uploadTs =
+    [...matches][0] ??
+    (await lookupShare(
+      client,
+      channel,
+      files.map(({ id }) => id),
+      thread,
+    ));
   return uploadTs ? { ...receipt, uploadTs } : receipt;
 }
 
-function readShare(shares: Shares, channel: string, thread?: string) {
+// A missing timestamp may appear on a later pass. Conflicting timestamps or
+// incomplete reads cannot authorize a reaction.
+async function readShare(client: WebClient, channel: string, ids: string[], deadline: number, thread?: string) {
+  const batch: Shares[] = [];
+  for (const file of ids) {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return null;
+    const request = client.files.info({ file });
+    const info = thread ? await Promise.race([request, sleep(remaining, undefined, { ref: false })]) : await request;
+    if (!info) return null;
+    if (info.file?.id !== file) return;
+    batch.push(info.file.shares);
+  }
   if (thread) {
-    const matches = threadTimestamps([shares], channel, thread);
+    const matches = threadTimestamps(batch, channel, thread);
     if (matches.size > 1) return null;
     return [...matches][0];
   }
+  const shares = batch[0];
   const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
   return ts && slackMessageId.test(ts) ? ts : undefined;
 }
 
-async function fileInfo(client: WebClient, file: string, deadline: number) {
-  if (!Number.isFinite(deadline)) return client.files.info({ file });
-  const remaining = deadline - performance.now();
-  if (remaining <= 0) return;
-  return Promise.race([client.files.info({ file }), sleep(remaining, undefined, { ref: false })]);
-}
-
 // Retry only the metadata lookup while Slack indexes the share. Keep optional
 // reaction metadata within three seconds even when a request stalls.
-async function lookupShare(client: WebClient, channel: string, file: string, thread?: string) {
+async function lookupShare(client: WebClient, channel: string, ids: string[], thread?: string) {
   let retryAfter = 0;
   let budget = 3000;
   const deadline = thread ? performance.now() + budget : Number.POSITIVE_INFINITY;
@@ -149,10 +162,7 @@ async function lookupShare(client: WebClient, channel: string, file: string, thr
     if (delay) await sleep(delay);
     retryAfter = 0;
     try {
-      const info = await fileInfo(client, file, deadline);
-      if (!info) break;
-      if (info.file?.id !== file) continue;
-      const ts = readShare(info.file.shares, channel, thread);
+      const ts = await readShare(client, channel, ids, deadline, thread);
       if (ts !== undefined) return ts;
     } catch (error) {
       const result = fileFailure(error);
