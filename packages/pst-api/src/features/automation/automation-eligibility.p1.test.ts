@@ -2,9 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAutomationDBService, createDb } from "pst-db";
 import { createTestApp } from "../../test-utils/create-test-app";
-import { COMMAND_ID, createAutomationProject, EXTENSION_ID, PRIVATE_COMMAND_ID } from "./automation-runs.fixture";
+import { createAutomationProject, EXTENSION_ID, queueLegacyRuns } from "./automation-runs.fixture";
 
 let tempRoot: string;
 let previousPstdioHome: string | undefined;
@@ -26,32 +25,6 @@ afterEach(() => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-const queueRuns = async (databasePath: string, projectId: string) => {
-  const database = await createDb({ path: databasePath });
-  try {
-    const db = createAutomationDBService(database.db);
-    const principal = await db.getExtensionPrincipal({ projectId, extensionId: EXTENSION_ID });
-    const queue = async (commandId: string, input: object) => {
-      const { run } = await db.createRun({
-        projectId,
-        principalId: principal.id,
-        tokenId: null,
-        commandId,
-        idempotencyKey: commandId,
-        inputHash: commandId,
-        inputJson: { commandId, input },
-      });
-      return run;
-    };
-    return {
-      eligible: await queue(COMMAND_ID, { params: { amount: 2 } }),
-      disabled: await queue(PRIVATE_COMMAND_ID, {}),
-    };
-  } finally {
-    await database.close();
-  }
-};
-
 test("startup recovery runs queued work only for commands still exposed to automation", async () => {
   const appOptions = { databasePath: join(tempRoot, "db"), storageRoot: join(tempRoot, "storage") };
   const setup = await createTestApp(appOptions);
@@ -62,7 +35,7 @@ test("startup recovery runs queued work only for commands still exposed to autom
     await setup.close();
   }
   // Runs accepted before a shutdown stay queued in the database until the next startup recovers them.
-  const queued = await queueRuns(appOptions.databasePath, projectId);
+  const queued = await queueLegacyRuns(appOptions.databasePath, projectId);
 
   const recovered = await createTestApp(appOptions);
   try {

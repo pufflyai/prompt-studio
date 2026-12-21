@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { createAutomationDBService, createDb } from "pst-db";
 import type { AppBindings } from "../../types";
 
 export const RUNTIME_TOKEN = "runtime-test-token";
@@ -32,7 +33,21 @@ export const issueAutomationToken = async (request: AppRequest, projectId: strin
   return response.json() as Promise<{ token: string }>;
 };
 
-const writeAutomationExtension = (root: string) => {
+export const writeAutomationExtension = (root: string, mode: ExtensionApiMode) => {
+  const launch =
+    mode.storage === "records"
+      ? `const records = ctx.storage.records;
+       const id = records.ids.derive("launch");
+       await records.commit({
+         operationId: records.ids.create(),
+         edits: [{ id, kind: "effect", replace: { count: params.amount, runId: ctx.run.id } }],
+       });
+       const { rows } = await records.query({ kind: "effect", limit: 10 });
+       const count = rows.reduce((total, row) => total + row.value.count, 0);
+       return { count, effectId: id, runId: ctx.run.id, effects: rows.length };`
+      : `const count = (await ctx.storage.get("count") ?? 0) + params.amount;
+       await ctx.storage.set("count", count);
+       return { count };`;
   const extensionRoot = join(root, "extensions", "automation-test");
   mkdirSync(extensionRoot, { recursive: true });
   writeFileSync(
@@ -42,7 +57,7 @@ const writeAutomationExtension = (root: string) => {
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${mode.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -51,6 +66,7 @@ const writeAutomationExtension = (root: string) => {
     let providerCreateStarted = false;
     let providerCancelCount = 0;
     export default {
+      ${mode.storage === "records" ? "storage: { kinds: { effect: {} } }," : ""}
       workspaceTypes: [
         {
           id: "remote",
@@ -131,9 +147,7 @@ const writeAutomationExtension = (root: string) => {
           automation: true,
           params: { amount: { type: "number", required: true } },
           async run(ctx, params) {
-            const count = (await ctx.storage.get("count") ?? 0) + params.amount;
-            await ctx.storage.set("count", count);
-            return { count };
+            ${launch}
           },
         },
         {
@@ -207,7 +221,11 @@ const writeAutomationExtension = (root: string) => {
   return extensionRoot;
 };
 
-export const createAutomationProject = async (request: AppRequest, root: string) => {
+export const createAutomationProject = async (
+  request: AppRequest,
+  root: string,
+  mode: ExtensionApiMode = legacyExtensionApi,
+) => {
   const projectResponse = await request("/v1/projects", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -228,11 +246,37 @@ export const createAutomationProject = async (request: AppRequest, root: string)
       name: "automation-test",
       sourceHash: null,
       sourceKind: "local_path",
-      sourcePath: writeAutomationExtension(root),
+      sourcePath: writeAutomationExtension(root, mode),
       sourceRef: null,
       version: null,
     }),
   });
   if (enableResponse.status !== 200) throw new Error(`Extension enable failed with HTTP ${enableResponse.status}.`);
   return projectId;
+};
+
+export const queueLegacyRuns = async (databasePath: string, projectId: string) => {
+  const database = await createDb({ path: databasePath });
+  try {
+    const db = createAutomationDBService(database.db);
+    const principal = await db.getExtensionPrincipal({ projectId, extensionId: EXTENSION_ID });
+    const queue = async (commandId: string, input: object) => {
+      const { run } = await db.createRun({
+        projectId,
+        principalId: principal.id,
+        tokenId: null,
+        commandId,
+        idempotencyKey: commandId,
+        inputHash: commandId,
+        inputJson: { commandId, input },
+      });
+      return run;
+    };
+    return {
+      eligible: await queue(COMMAND_ID, { params: { amount: 2 } }),
+      disabled: await queue(PRIVATE_COMMAND_ID, {}),
+    };
+  } finally {
+    await database.close();
+  }
 };
