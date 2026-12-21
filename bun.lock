@@ -255,7 +255,7 @@
     },
     "extensions/channel-slack": {
       "name": "channel-slack",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
         "@pstdio/sdk": "0.54.0-nightly.20261219191144",
@@ -388,7 +388,7 @@
     },
     "extensions/pst-channels": {
       "name": "channels",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "dependencies": {
         "@pstdio/sdk": "0.54.0-nightly.20261219191144",
       },

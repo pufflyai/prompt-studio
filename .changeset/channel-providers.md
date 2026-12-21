@@ -1,7 +1,5 @@
 ---
 "pstdio": patch
-"channels": minor
-"channel-slack": minor
 "agents": patch
 ---
 

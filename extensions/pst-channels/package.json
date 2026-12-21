@@ -1,6 +1,6 @@
 {
   "name": "channels",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "displayName": "Channels",
   "description": "Route saved messaging sources to sessions and inspect delivery status.",
   "publisher": "pstdio",
