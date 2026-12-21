@@ -145,18 +145,17 @@ export const removeSharedSelection = async (catalog: Catalog, extensionId: strin
   });
   return async () => {
     if (!removed) return;
-    await catalog
-      .change(extensionId, removed.revision, ({ records }) =>
-        records.commit({
-          operationId: crypto.randomUUID(),
-          edits: [
-            { recordId: extensionId, expectedRevision: removed.revision, replace: removed.value, deleted: false },
-          ],
-        }),
-      )
-      .catch((error) => {
-        if (!(error instanceof PublicationChangedError)) throw error;
+    // Recheck permission, then restore the exact selector under the same
+    // owner lock. A new choice would stamp the current team's decision.
+    await catalog.requireWrite([extensionId]);
+    await catalog.records.transaction(async (records) => {
+      const current = await records.read(extensionId);
+      if (current.revision !== removed.revision) return;
+      await records.commit({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId: extensionId, expectedRevision: removed.revision, replace: removed.value, deleted: false }],
       });
+    });
   };
 };
 
