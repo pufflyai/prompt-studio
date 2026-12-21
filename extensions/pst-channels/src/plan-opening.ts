@@ -175,3 +175,16 @@ export function completedWithTool(receipt: SessionSubmissionReceipt, messages: C
   if (!turn || turn.filter((m) => m.role === "assistant").length !== ids.length) return false;
   return turn.some((m) => m.role === "tool" || m.parts.some(isTool));
 }
+
+export function separateStep(parts: ConversationMessages[number]["parts"]) {
+  let text = false;
+  let boundary = false;
+  for (const part of parts) {
+    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
+    if (part.type === "text" && part.text.trim()) {
+      if (boundary) return true;
+      text = true;
+    }
+  }
+  return false;
+}

@@ -21,6 +21,7 @@ import {
   planSkipped,
   planStepIds,
   readOpening,
+  separateStep,
   workedAfterOpening,
 } from "./plan-opening";
 import { waitingForPosts } from "./post";
@@ -111,6 +112,9 @@ export const sendEarlyPlan = async (
     }
     if (!text || (await authorize()) !== true) return;
     const opener = openingMessage(receipt.requestId, started, receipt.assistantMessageIds);
+    // A settled sentence may be the caption. Wait for more work to distinguish a plan
+    // from a direct answer that still needs to be shared with its staged files.
+    if (event.replyFiles && opener && !workedAfterOpening(opener, started)) return;
     if (opener)
       // The opening can grow after it settled. Only the text posted here counts as the plan.
       await save(ctx.storage, await planMessage(ctx, id), {
@@ -207,7 +211,8 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   if (!prepared) return true;
   const { messages, shown } = prepared;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (event.customReplyDigest) return settleDraft(ctx, event, planId);
+  const draft = await settleDraft(ctx, event, planId);
+  if (draft !== "transcript") return draft;
   const { sameMessage, worked, planOnly, opening, separate, continuation } = await openingShape(
     ctx,
     planId,
@@ -228,7 +233,7 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-  if (repeatedAnswer(continuation, full, opening, planText, plan)) {
+  if (repeatedAnswer(event, continuation, full, opening, planText, plan)) {
     await setInboundStatus(ctx, event, "completed");
     return true;
   }
@@ -271,24 +276,15 @@ function completeAnswer(answer: string | undefined, posted: string | undefined, 
 }
 
 async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) {
+  if (!event.customReplyDigest) return "transcript" as const;
+  const { message } = await draftReply(ctx, event);
+  // A file-only draft still needs the answer from the transcript. A captioned
+  // upload must be shared even if its caption matches the opening.
+  if (event.replyFiles) return message ? undefined : ("transcript" as const);
   const plan = await deliveryJournal(ctx.storage).read(planId);
-  if (plan?.status !== "delivered" || (await draftReply(ctx, event)) !== (await readDeliveryText(ctx.storage, plan)))
-    return;
+  if (plan?.status !== "delivered" || message !== (await readDeliveryText(ctx.storage, plan))) return;
   await setInboundStatus(ctx, event, "completed");
   return true as const;
-}
-
-function separateStep(parts: ConversationMessages[number]["parts"]) {
-  let text = false;
-  let boundary = false;
-  for (const part of parts) {
-    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
-    if (part.type === "text" && part.text.trim()) {
-      if (boundary) return true;
-      text = true;
-    }
-  }
-  return false;
 }
 
 const isTool = (part: { type: string }) => part.type === "tool";
@@ -358,16 +354,28 @@ async function beforeAnswer(
   return !result || replyState(result) === "waiting";
 }
 
-function repeatedAnswer(continuation: boolean, full: string, opening: string, planText: string, plan?: Delivery) {
+function repeatedAnswer(
+  event: Inbound,
+  continuation: boolean,
+  full: string,
+  opening: string,
+  planText: string,
+  plan?: Delivery,
+) {
   return (
-    !continuation && full && full === opening && limitOpening(opening) === planText && plan?.status === "delivered"
+    !event.replyFiles &&
+    !continuation &&
+    full &&
+    full === opening &&
+    limitOpening(opening) === planText &&
+    plan?.status === "delivered"
   );
 }
 
 async function prepareAnswer(reply: FinalReply, planId: string) {
   const { ctx, event, receipt, running } = reply;
-  const conversation = await ctx.sessions.getConversation(receipt.sessionId).catch((error) => {
-    if (!event.customReplyDigest) throw error;
+  const conversation = await ctx.sessions.getConversation(receipt.sessionId).catch(async (error) => {
+    if (!event.customReplyDigest || (event.replyFiles && !(await draftReply(ctx, event)).message)) throw error;
     return { messages: [] };
   });
   const { messages } = conversation;
@@ -385,9 +393,8 @@ async function completedOpening(
 ) {
   const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
   const opening = opener && openingText(opener);
-  const final = event.customReplyDigest
-    ? await draftReply(ctx, event)
-    : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+  const custom = event.customReplyDigest ? (await draftReply(ctx, event)).message : undefined;
+  const final = custom ?? finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
   if (
     opener &&
     receipt.assistantMessageIds.includes(opener.id) &&
@@ -396,7 +403,7 @@ async function completedOpening(
     (final || completedWithTool(receipt, messages)) &&
     final !== "NO_SLACK_REPLY" &&
     opening !== final &&
-    (event.customReplyDigest || openingIsSeparate(opener, receipt, messages))
+    (custom || openingIsSeparate(opener, receipt, messages))
   ) {
     return opening;
   }

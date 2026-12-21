@@ -1,6 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
 import { channelSlot } from "./channel-records";
+import type { ReplyFile } from "./contracts";
 import {
   type Delivery,
   type DeliveryAuthorization,
@@ -43,6 +44,7 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   const stored = (await readDelivery(ctx.storage, first)).value as { streamAction?: string } | undefined;
   const legacy = await channelSlot(ctx.storage, `reply-stream/${first}`);
   if (stored?.streamAction || legacy.row) return delivered(digestOf([event.conversationId, requestId, "stop"]));
+  if (answer === undefined && event.replyFiles) answer = (await draftReply(ctx, event)).message;
   if (answer === undefined) return false;
   const plan = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));
   if (!plan) return false;
@@ -69,6 +71,7 @@ export const dispatchReply = (
   running: Connection,
   transport: DeliveryTransport,
   authorize: () => Promise<DeliveryAuthorization>,
+  files?: ReplyFile[],
 ) =>
   dispatchDelivery({
     id: reply.id,
@@ -76,7 +79,11 @@ export const dispatchReply = (
     journal: replyJournal(ctx, event),
     transport: {
       post: ({ target, ...request }) =>
-        transport.post({ target: { ...target, generation: running.generation }, ...request }),
+        transport.post({
+          target: { ...target, generation: running.generation },
+          ...(files ? { files } : {}),
+          ...request,
+        }),
     },
     workerId: running.runId ?? undefined,
     authorize,
@@ -93,6 +100,7 @@ export type FinalReply = {
   replyMode: Binding["replyMode"];
   // The answer decided below an early plan, without the plan. Retries reuse it.
   answer?: string;
+  files?: ReplyFile[];
 };
 
 const readAnswer = ({ ctx, event, receipt, answer }: FinalReply, limit = maxSlackMessageLength) =>
@@ -142,9 +150,11 @@ const sendMultipart = async (reply: FinalReply) => {
       const permission = await authorize();
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
+      const files = part.id === plan.parts[0]?.id ? reply.files : undefined;
       const pending =
-        (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text, plan.linksRewritten));
-      const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
+        (await journal.read(part.id)) ??
+        (await replyDelivery(ctx, event, part.id, part.text, plan.linksRewritten, !!files));
+      const result = await dispatchReply(ctx, event, pending, running, transport, authorize, files);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";
     },
@@ -163,11 +173,11 @@ const sendReply = async (final: FinalReply) => {
   let reply = await journal.read(replyId(event));
   if (!reply) {
     // A reply drafted with the reply command replaces the transcript's final text.
-    const text = event.customReplyDigest ? await draftReply(ctx, event) : await readAnswer(final);
+    const text = await readAnswer(final);
     if (!text) return;
-    reply = await replyDelivery(ctx, event, replyId(event), text);
+    reply = await replyDelivery(ctx, event, replyId(event), text, false, !!final.files);
   }
-  const result = await dispatchReply(ctx, event, reply, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, reply, running, transport, authorize, final.files);
   if (!result) return;
   if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (result.status === "uncertain") {
@@ -200,7 +210,13 @@ const sendStreamReply = async (reply: FinalReply, stream: NonNullable<DeliveryTr
 };
 
 /** Delivers the completed request's final text in the binding's reply format. */
-export const sendFinal = (reply: FinalReply) => {
+export const sendFinal = async (reply: FinalReply) => {
+  if (reply.event.customReplyDigest) {
+    const draft = await draftReply(reply.ctx, reply.event);
+    reply = { ...reply, answer: draft.message ?? reply.answer, files: draft.files };
+    // Slack streams cannot carry uploads. Split a long file answer using the normal segment journal.
+    if (draft.files && reply.replyMode) return sendMultipart(reply);
+  }
   const stream = reply.transport.stream;
   if (reply.replyMode === "stream" && stream) return sendStreamReply(reply, stream);
   if (reply.replyMode === "multipart") return sendMultipart(reply);

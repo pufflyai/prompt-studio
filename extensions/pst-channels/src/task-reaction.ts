@@ -24,8 +24,8 @@ async function inConversation(ctx: CommandContext, event: Inbound, messageTs: st
   if (value) return value.conversationId === event.conversationId && value.botUserId === event.botUserId;
   const { rows } = await channelPage(
     ctx.storage,
-    "root",
-    { receipt: messageTs, targetTeam: event.teamId, targetChannel: event.channelId },
+    "reaction",
+    { messageTs, targetTeam: event.teamId, targetChannel: event.channelId },
     1,
   );
   const id = rows[0]?.fields.id;
