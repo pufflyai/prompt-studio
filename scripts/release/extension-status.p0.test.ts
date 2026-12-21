@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { packageCatalogMetadata, type RegistryRelease } from "pst-extensions/distribution";
+import { selectCatalogRelease } from "./extension-release-targets";
 import { extensionStatus } from "./extension-status";
 
 const manifest = {
@@ -47,4 +48,15 @@ test("only repairs matching source and checks each runtime against its source", 
     reason: "Check preview, metadata, runtime for linux",
   });
   expect(extensionStatus(source, [{ ...incomplete, sha256: "b".repeat(64) }], hosts).action).toBe("Review");
+});
+
+test("stable catalog qualification requires every starter and every versioned or published tool", () => {
+  const pending = { id: release.id, version: "0.0.0" };
+  const select = (versions: RegistryRelease[]) => selectCatalogRelease(pending, versions, "0.6.8");
+  expect(() => selectCatalogRelease({ ...pending, id: "pstdio.home" }, [], "0.6.8")).toThrow();
+  expect(() => selectCatalogRelease(release, [], "0.6.8")).toThrow();
+  expect(() => select([{ ...release, withdrawn: true }])).toThrow();
+  expect(() => select([{ ...release, enginesPstdio: "^0.7.0" }])).toThrow();
+  expect(select([release])).toEqual(release);
+  expect(select([])).toBeNull();
 });

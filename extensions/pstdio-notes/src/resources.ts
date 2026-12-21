@@ -1,6 +1,6 @@
 import { defineCommandPaletteResource, l10n, viewDataEvents } from "@pstdio/sdk/extensions";
 import { notesFileAccess } from "./file-access";
-import { listNotes, readNote } from "./notes";
+import { listNotes } from "./notes";
 import { note, notesChanged, notesMount, noteTarget } from "./pages";
 
 export const noteResources = defineCommandPaletteResource({
@@ -12,21 +12,19 @@ export const noteResources = defineCommandPaletteResource({
     const { readable, writable } = await notesFileAccess(ctx);
     if (!readable) return { items: [] };
     const mount = notesMount(ctx);
-    const notes = await listNotes(mount);
+    // Each mount call is a storage round trip. One listing answers which sidecars exist.
+    const notes = await listNotes(mount, await mount.list());
     const query = input.query.trim().toLowerCase();
-    const items = [];
-    for (const note of notes) {
-      if (items.length >= input.limit) break;
-      if (query && !note.title.toLowerCase().includes(query)) {
-        if (!(await readNote(mount, note.id)).toLowerCase().includes(query)) continue;
-      }
-      items.push({
-        id: note.id,
-        label: note.title,
-        icon: "file-text",
-        target: noteTarget(note.id, note.title, ctx, writable),
-      });
-    }
-    return { items };
+    return {
+      items: notes
+        .filter((note) => !query || `${note.title}\n${note.body}`.toLowerCase().includes(query))
+        .slice(0, input.limit)
+        .map((note) => ({
+          id: note.id,
+          label: note.title,
+          icon: "file-text",
+          target: noteTarget(note.id, note.title, ctx, writable),
+        })),
+    };
   },
 });
