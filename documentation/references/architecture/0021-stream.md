@@ -38,15 +38,15 @@ The API streams database changes to connected clients in real time using Server-
 
 ### EventBus
 
-In-memory pub/sub with a monotonic sequence counter. Every event gets a `seq` number. A ring buffer (~1 000 events) enables reconnection replay.
+Each in-memory event bus has a unique `streamId` and a monotonic sequence counter. Every event gets a `seq` number. A ring buffer (~1 000 events) enables reconnection replay.
 
 Created once in `app.ts` and passed through `RouteDeps` to every endpoint that performs mutations.
 
 ### SSE endpoint
 
-`GET /v1/sync/stream` — first connect sends a full-state `init` event.
+`GET /v1/sync/stream` — first connect sends an `init` event with the full table snapshot, `seq` and `streamId`.
 
-`GET /v1/sync/stream?since=<seq>` — replays missed events from the ring buffer, then switches to live streaming. Heartbeat every 8-seconds.
+`GET /v1/sync/stream?since=<seq>&streamId=<streamId>` — replays missed events from the same buffer, then switches to live streaming. A new host sends a fresh snapshot even if its sequence numbers overlap the previous host’s. Invalid, expired and future cursors also receive a snapshot. Older clients can still send `since` alone. These clients cannot distinguish overlapping sequences after a restart. The server sends a heartbeat every eight seconds.
 
 When more than 5,000 events or 8 MiB of UTF-8 event data wait unread, the host replaces queued rows with a fresh `init` snapshot. Notifications the snapshot cannot cover stay in order, and the resume cursor advances only past state and notifications the stream has sent. If the retained notifications alone exceed the limit, the host closes the stream so the client can reconnect. Heartbeats report the cursor already sent.
 
@@ -63,7 +63,7 @@ commands, not core table sync.
 
 ## Client
 
-Each synced table maps to a TanStack DB `Collection`. A `fetch`-based SSE reader connects to the stream endpoint and routes events to collection writers. Auto-reconnects after 1 second with `?since=<lastSeq>`.
+Each synced table maps to a TanStack DB `Collection`. A `fetch`-based SSE reader connects to the stream endpoint and routes events to collection writers. The client reconnects after one second with the last sequence and, when available, the stream ID. On a new snapshot it replaces both values, even if the new sequence is lower.
 
 ### Querying collections
 
