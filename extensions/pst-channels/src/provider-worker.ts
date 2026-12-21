@@ -274,20 +274,21 @@ export const runProvider = async (
   let health: Health = "offline";
   let restore: (() => Promise<void>) | undefined;
   try {
+    const startup = new AbortController();
     const deadline = Date.now() + 45_000;
     const start = async () => {
       const provider = providerOf(running.teamId);
       if (!(await installation(ctx, provider))) return null;
       if (ctx.signal.aborted || Date.now() >= deadline) return;
-      let api = await describeConnection(ctx, running, "start");
+      let api = await describeConnection(ctx, running, "start", startup.signal);
       while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
         await Bun.sleep(500);
         if (ctx.signal.aborted || Date.now() >= deadline) return;
-        api = await describeConnection(ctx, running, "start");
+        api = await describeConnection(ctx, running, "start", startup.signal);
       }
       return { api, revision: await installation(ctx, provider) };
     };
-    const started = await bounded(start(), 60_000);
+    const started = await bounded(start(), 60_000).finally(() => startup.abort());
     if (started === undefined) {
       ctx.logger.warn("Channel gateway startup stalled.", { runId: running.runId, generation: running.generation });
       return;

@@ -24,9 +24,19 @@ export const unsentClaim = (current: Delivery) => {
     return previous;
 };
 
-export const restoreClaim = async (journal: DeliveryJournal, runId: string, previous: Delivery) => {
+export const restoreClaim = async (
+  journal: DeliveryJournal,
+  runId: string,
+  previous: Delivery,
+  write?: Promise<boolean>,
+) => {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const current = await journal.read(previous.id);
+    let current = await journal.read(previous.id);
+    // A committed claim is safe to restore even if its acknowledgement never arrives.
+    if (write && current?.revision === previous.revision) {
+      await write.catch(() => undefined);
+      current = await journal.read(previous.id);
+    }
     if (current?.status !== "sending" || current.workerId !== runId || current.revision !== previous.revision + 1)
       return;
     const { status, attempts, error, retryAt } = previous;

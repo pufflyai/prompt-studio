@@ -48,9 +48,15 @@ export const discoverProvider = async (ctx: ExtensionContextBase, provider: stri
   };
   return { inspect, write: send[0]!.command };
 };
-export const describeConnection = async (ctx: ExtensionContextBase, c: Connection, operation: string) => {
+export const describeConnection = async (
+  ctx: ExtensionContextBase,
+  c: Connection,
+  operation: string,
+  signal?: AbortSignal,
+) => {
   const provider = providerOf(c.teamId);
   const api = await discoverProvider(ctx, provider);
+  signal?.throwIfAborted();
   const info = await api.inspect({
     operation,
     account: accountOf(c.teamId),

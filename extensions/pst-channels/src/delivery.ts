@@ -266,7 +266,8 @@ export const recoverDelivery = async (journal: DeliveryJournal, id: string, obse
   const sending = observed ?? (await journal.read(id));
   if (sending?.status === "sending" && sending.id === id) {
     const previous = unsentClaim(sending);
-    if (previous && sending.workerId) return restoreClaim(journal, sending.workerId, previous);
+    // A refused rollback remains eligible for the next sweep. Other records can still recover.
+    if (previous && sending.workerId) return restoreClaim(journal, sending.workerId, previous).catch(() => undefined);
     return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
   }
   return sending;

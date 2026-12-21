@@ -5,7 +5,7 @@ import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import type { Delivery } from "./delivery";
-
+import { monitorGateway } from "./gateway-monitor";
 import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import {
@@ -17,6 +17,7 @@ import {
   stageDelivery,
   writeConnection,
 } from "./store";
+import { rememberUnsent } from "./unsent-claim";
 
 const baseConnection: Connection = {
   schema: 1,
@@ -992,6 +993,107 @@ test.each([
     controller.abort();
     resume.resolve();
     await worker;
+    jest.useRealTimers();
+  }
+});
+
+const pendingAlert = (id: string): Delivery => ({
+  id,
+  revision: 1,
+  destination: "updates",
+  target: { teamId: "T123", channelId: "C123", generation: 1 },
+  grantId: "routine",
+  status: "queued",
+  attempts: 0,
+  receipt: null,
+  error: null,
+  retryAt: null,
+  createdAt: Date.now(),
+});
+
+test("shutdown restores a claim that commits after cleanup first reads the queue", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  const previous = pendingAlert("alert-late");
+  await stageDelivery(storage, previous, "delayed");
+  const monitor = monitorGateway(ctx, baseConnection, "gateway", "revision");
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (input) => {
+    entered.resolve();
+    await resume.promise;
+    return commit(input);
+  };
+  const write = monitor.journal.save(previous, {
+    ...previous,
+    status: "sending",
+    workerId: "terminal",
+    attempts: 1,
+    revision: 2,
+  });
+  await entered.promise;
+  monitor.close();
+  const cleanup = monitor.restoreUnsent();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  resume.resolve();
+  await Promise.all([cleanup, write]);
+  expect(await monitor.journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0, revision: 3 });
+});
+
+test("a refused rollback leaves other deliveries and gateway replacement runnable", async () => {
+  const { ctx, storage, runs } = await setup(baseConnection);
+  const journal = deliveryJournal(storage);
+  const previous = pendingAlert("alert-a");
+  for (const id of [previous.id, "alert-b"]) {
+    await stageDelivery(
+      storage,
+      { ...previous, id, revision: 2, status: "sending", workerId: "terminal", attempts: 1 },
+      "message",
+    );
+  }
+  rememberUnsent("terminal", previous);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (input) => {
+    if ((input.edits[0]?.replace as Delivery)?.id === previous.id) return null;
+    return commit(input);
+  };
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toHaveLength(1);
+  expect(await journal.read("alert-b")).toMatchObject({ status: "uncertain" });
+  expect(await journal.read(previous.id)).toMatchObject({ status: "sending" });
+  storage.records.commitIfCurrent = commit;
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(await journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0 });
+});
+
+test("late provider discovery cannot enqueue a gateway after the startup deadline", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  const operations: string[] = [];
+  mockWorker(ctx, async (operation) => {
+    operations.push(operation);
+    return "verified";
+  });
+  const blocked = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const discover = ctx.commands.discover;
+  ctx.commands.discover = async (contract) => {
+    ctx.commands.discover = discover;
+    blocked.resolve();
+    await resume.promise;
+    return discover(contract);
+  };
+  jest.useFakeTimers();
+  try {
+    const work = connectionCommands.supervise.run(ctx, { generation: 1 });
+    await blocked.promise;
+    jest.advanceTimersByTime(60_000);
+    await work;
+    resume.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(operations).toEqual(["stop"]);
+  } finally {
+    resume.resolve();
     jest.useRealTimers();
   }
 });

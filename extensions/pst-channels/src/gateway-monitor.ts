@@ -27,7 +27,7 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   let lastProgress = Date.now();
   const deferred = new Map<string, number>();
   const journal = deliveryJournal(ctx.storage);
-  let unsent: Delivery | undefined;
+  let unsent: { previous: Delivery; write: Promise<boolean> } | undefined;
   // Only one dispatch runs at a time. Remember the original record before the claim write,
   // since storage can commit it without returning a response to this worker.
   const tracked: DeliveryJournal = {
@@ -35,7 +35,8 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
     async save(previous, next) {
       if (next.status === "sending") {
         signal.throwIfAborted();
-        unsent = previous;
+        unsent = { previous, write: journal.save(previous, next) };
+        return unsent.write;
       }
       return journal.save(previous, next);
     },
@@ -94,8 +95,8 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
     },
     async restoreUnsent() {
       if (!unsent || !running.runId) return;
-      if (signal.aborted) rememberUnsent(running.runId, unsent);
-      await restoreClaim(journal, running.runId, unsent);
+      if (signal.aborted) rememberUnsent(running.runId, unsent.previous);
+      await restoreClaim(journal, running.runId, unsent.previous, unsent.write);
     },
     batch(ids: Set<string>) {
       for (const id of deferred.keys()) if (!ids.has(id)) deferred.delete(id);
