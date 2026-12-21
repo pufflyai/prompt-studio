@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, gte, isNull, lt, sql } from "drizzle-orm";
 import { meta, projects, sessions, workspaces } from "../db/schemas.sqlite";
-import type { CoreClient } from "./client";
+import { type CoreClient, now } from "./client";
 import {
   claimHistorySource,
   dropProjectHistoryOwners,
@@ -72,6 +72,28 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
+  touchLinkSource(kind: Kind | "project", projectId: string, id: string) {
+    const stamp = { updated_at: now() };
+    if (kind === "project") {
+      if (id === projectId)
+        db.update(projects)
+          .set(stamp)
+          .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
+          .run();
+      return;
+    }
+    const table = kind === "session" ? sessions : workspaces;
+    db.update(table)
+      .set(stamp)
+      .where(
+        and(
+          eq(table.id, id),
+          eq(table.project_id, projectId),
+          kind === "workspace" ? isNull(workspaces.deleted_at) : undefined,
+        ),
+      )
+      .run();
+  },
   /** Existing committed journal clock; a notification hint never replaces pending/capture authority. */
   revision: () => historyRevision(db),
   change(kind: Kind, id: string) {
