@@ -1,46 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
 import { toProjectExtensionInstance } from "../features/extensions/project-extension-instance";
 import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
+import { type ExtensionFixtureDeps, testExtensionServices } from "./extension-services.test-fixture";
 
-let close: (() => Promise<void>) | undefined;
-let projectService: ReturnType<typeof createProjectService>;
-let installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
-let extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
-let extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+testExtensionServices("does not clear a current entry failure with success from a replaced entry", async (deps) => {
+  const { installedExtensionSourcesService } = deps;
 
-beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
-  close = result.close;
-  projectService = createProjectService({
-    syncService: createSyncService({ db: result.db }),
-    eventBus: new EventBus(),
-    projectsDBService: createProjectsDBService(result.db),
-  });
-  installedExtensionSourcesService = createInstalledExtensionSourcesDBService(result.db);
-  extensionInstancesService = createExtensionInstancesDBService(result.db);
-  extensionUserDataService = createExtensionUserDataDBService(result.db);
-});
-
-test("does not clear a current entry failure with success from a replaced entry", async () => {
   const service = createExtensionService({
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
+    ...deps,
   });
   const sourcePath = "/extensions/lab";
   const original = entryFor(sourcePath);
@@ -72,18 +42,12 @@ test("does not clear a current entry failure with success from a replaced entry"
   });
 });
 
-afterEach(async () => {
-  await close?.();
-});
+testExtensionServices("publication completion emits a distinct conditional version only once", async (deps) => {
+  const { installedExtensionSourcesService } = deps;
 
-test("publication completion emits a distinct conditional version only once", async () => {
   const events = new EventBus();
   const service = createExtensionService({
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
+    ...deps,
     eventBus: events,
   });
   const sourcePath = "/extensions/publication";
@@ -136,14 +100,11 @@ const reportedSource = (
   return result.source;
 };
 
-test("ignores a late build failure after uninstall", async () => {
+testExtensionServices("ignores a late build failure after uninstall", async (deps) => {
+  const { installedExtensionSourcesService, projectService } = deps;
   let refresh = async () => {};
   const buildService = createExtensionService({
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
+    ...deps,
     onInstalledSourcesChanged: () => refresh(),
   });
   const project = await projectService.create({ name: "Removed extension" });
@@ -178,26 +139,24 @@ test("ignores a late build failure after uninstall", async () => {
   expect(await installedExtensionSourcesService.get(enabled.installedSource.id)).toBeNull();
 });
 
-const health = async (id: string) =>
+const health = async ({ installedExtensionSourcesService, extensionApiMode }: ExtensionFixtureDeps, id: string) =>
   toProjectExtensionInstance(
     { id: "instance", scope_id: "project", display_name_override: null, enabled: true, config_json: {} },
     (await installedExtensionSourcesService.get(id))!,
     undefined,
-    { extensionApiMode: legacyExtensionApi },
+    { extensionApiMode },
   ).lastError?.message;
 
 describe("extensionService webview build status", () => {
-  test("records webview build failures and clears them after a successful rebuild", async () => {
+  testExtensionServices("records webview build failures and clears them after a successful rebuild", async (deps) => {
+    const { installedExtensionSourcesService } = deps;
+
     const eventBus = new EventBus();
     const events: { table: string; op: string; data: unknown }[] = [];
     let refreshCount = 0;
     eventBus.subscribe((event) => events.push(event));
     const buildService = createExtensionService({
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
+      ...deps,
       eventBus,
       onInstalledSourcesChanged: () => {
         refreshCount += 1;
@@ -245,12 +204,12 @@ describe("extensionService webview build status", () => {
       new Error("second failed"),
       await current(),
     );
-    expect(await health(registered.id)).toContain("pstdio.lab.view.page (/extensions/lab): build failed");
-    expect(await health(registered.id)).toContain("pstdio.lab.view.second (/extensions/lab): second failed");
+    expect(await health(deps, registered.id)).toContain("pstdio.lab.view.page (/extensions/lab): build failed");
+    expect(await health(deps, registered.id)).toContain("pstdio.lab.view.second (/extensions/lab): second failed");
     const partial = reportedSource(
       await buildService.reportWebviewBuildSuccess(registered.id, "pstdio.lab.view.second", await current()),
     );
-    expect(await health(registered.id)).not.toContain("second failed");
+    expect(await health(deps, registered.id)).not.toContain("second failed");
     expect(partial).toMatchObject({
       status: "error",
       last_error_json: { webviewId: "pstdio.lab.view.page", message: "build failed" },
@@ -279,16 +238,14 @@ describe("extensionService webview build status", () => {
     );
   });
 
-  test("ignores webview build success for an obsolete source hash", async () => {
+  testExtensionServices("ignores webview build success for an obsolete source hash", async (deps) => {
+    const { installedExtensionSourcesService } = deps;
+
     const eventBus = new EventBus();
     const events: { table: string; op: string; data: unknown }[] = [];
     eventBus.subscribe((event) => events.push(event));
     const buildService = createExtensionService({
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
+      ...deps,
       eventBus,
     });
 
@@ -320,16 +277,14 @@ describe("extensionService webview build status", () => {
     expect(events).toHaveLength(eventCount);
   });
 
-  test("ignores webview build failure for an obsolete source hash", async () => {
+  testExtensionServices("ignores webview build failure for an obsolete source hash", async (deps) => {
+    const { installedExtensionSourcesService } = deps;
+
     const eventBus = new EventBus();
     const events: { table: string; op: string; data: unknown }[] = [];
     eventBus.subscribe((event) => events.push(event));
     const buildService = createExtensionService({
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
+      ...deps,
       eventBus,
     });
 
@@ -365,54 +320,55 @@ describe("extensionService webview build status", () => {
     expect(events).toHaveLength(eventCount);
   });
 
-  test("records build status on the built source when another source shares its install name", async () => {
-    const buildService = createExtensionService({
-      extensionInstancesService,
-      installedExtensionSourcesService,
-      extensionUserDataService,
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-      projectService,
-    });
-    const register = (sourcePath: string) =>
-      buildService.registerInstalledSource({
-        installName: "font-editor",
-        displayName: "Font Editor",
-        extensionId: "pstdio.font-editor",
-        manifest: manifestFor("pstdio.font-editor", sourcePath),
-        name: "font-editor",
-        sourceHash: "hash-1",
-        sourceKind: "local_path",
-        sourcePath,
+  testExtensionServices(
+    "records build status on the built source when another source shares its install name",
+    async (deps) => {
+      const { installedExtensionSourcesService } = deps;
+
+      const buildService = createExtensionService({
+        ...deps,
       });
-    const workspaceCopy = await register("/workspaces/WS-4/.pstdio/extensions/font-editor");
-    const projectCopy = await register("/projects/app/.pstdio/extensions/font-editor");
+      const register = (sourcePath: string) =>
+        buildService.registerInstalledSource({
+          installName: "font-editor",
+          displayName: "Font Editor",
+          extensionId: "pstdio.font-editor",
+          manifest: manifestFor("pstdio.font-editor", sourcePath),
+          name: "font-editor",
+          sourceHash: "hash-1",
+          sourceKind: "local_path",
+          sourcePath,
+        });
+      const workspaceCopy = await register("/workspaces/WS-4/.pstdio/extensions/font-editor");
+      const projectCopy = await register("/projects/app/.pstdio/extensions/font-editor");
 
-    const failed = await buildService.reportWebviewBuildFailure(
-      projectCopy.id,
-      "pstdio.font-editor.view.page",
-      new Error("boom"),
-      {
-        updatedAt: (await installedExtensionSourcesService.get(projectCopy.id))!.updated_at,
-        sourceHash: "hash-1",
-        sourcePath: projectCopy.source_path,
-      },
-    );
-    const built = reportedSource(
-      await buildService.reportWebviewBuildSuccess(projectCopy.id, "pstdio.font-editor.view.page", {
-        updatedAt: (await installedExtensionSourcesService.get(projectCopy.id))!.updated_at,
+      const failed = await buildService.reportWebviewBuildFailure(
+        projectCopy.id,
+        "pstdio.font-editor.view.page",
+        new Error("boom"),
+        {
+          updatedAt: (await installedExtensionSourcesService.get(projectCopy.id))!.updated_at,
+          sourceHash: "hash-1",
+          sourcePath: projectCopy.source_path,
+        },
+      );
+      const built = reportedSource(
+        await buildService.reportWebviewBuildSuccess(projectCopy.id, "pstdio.font-editor.view.page", {
+          updatedAt: (await installedExtensionSourcesService.get(projectCopy.id))!.updated_at,
 
-        sourceHash: "hash-1",
-        sourcePath: projectCopy.source_path,
-      }),
-    );
+          sourceHash: "hash-1",
+          sourcePath: projectCopy.source_path,
+        }),
+      );
 
-    expect(failed.status).toBe("reported");
-    expect(built.id).toBe(projectCopy.id);
-    expect(built.status).toBe("loaded");
-    expect(built.loaded_revision).toBeString();
-    expect(await installedExtensionSourcesService.get(workspaceCopy.id)).toMatchObject({
-      last_error_json: null,
-      loaded_revision: null,
-    });
-  });
+      expect(failed.status).toBe("reported");
+      expect(built.id).toBe(projectCopy.id);
+      expect(built.status).toBe("loaded");
+      expect(built.loaded_revision).toBeString();
+      expect(await installedExtensionSourcesService.get(workspaceCopy.id)).toMatchObject({
+        last_error_json: null,
+        loaded_revision: null,
+      });
+    },
+  );
 });
