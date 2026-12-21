@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("agent and model catalogs page without assuming a small registry", async () => {
+testWithApp("agent and model catalogs page without assuming a small registry", async (open) => {
   const records = Array.from({ length: 52 }, (_, index) =>
     createTestHarnessRecord(`agent-${String(index).padStart(3, "0")}`, {
       provider: {
@@ -17,7 +17,7 @@ test("agent and model catalogs page without assuming a small registry", async ()
   );
   const disabled = records[0].id;
   const disabledByProject: Record<string, string[]> = {};
-  const { app, close } = await createTestApp({
+  const { app, close } = await open({
     harnessRegistry: createTestHarnessRegistry(records, { disabledByProject }),
   });
   try {
