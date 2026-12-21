@@ -47,6 +47,7 @@ const entryValue = (store: Store, projectId: string, id: string, value: JsonObje
     }
   }
   if (entry.replyToId) links[`reply:${key(activityEntryId(entry.replyToId))}`] = true;
+  if (entry.reviewFinding) links[`finding:${key(activityEntryId(entry.reviewFinding.reviewId))}`] = true;
   if (entry.kind === "review" && entry.implementationId)
     links[`implementation:${key(activityEntryId(entry.implementationId))}`] = true;
   for (const file of entry.attachments) links[`attachment:${key(activityAttachmentId(file.id))}`] = true;

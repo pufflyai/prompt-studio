@@ -1,5 +1,6 @@
 import type { ActivityAuthor, PublishResourceActivity, ResourceActivityEntry } from "pst-api-contracts";
 import { type JsonObject, type Records, type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import { activityDiscussion } from "../../features/activity/resource-activity-links";
 import { readActivityAttachmentMetadata } from "./activity-attachments";
 import { activityAttachmentId, activityEntry, activityEntryId } from "./activity-values";
 
@@ -15,13 +16,12 @@ export const activityEntryLinks = async (
 ) => {
   const scope = resourceKey(resource);
   const links: JsonObject = subject ? { [`subject:${subject.target}`]: subject.details } : {};
-  if (input.replyToId) {
-    const record = await records.get(activityEntryId(input.replyToId));
-    const parent = record && activityEntry(record.value);
-    if (!parent || resourceKey(parent.resource) !== scope || parent.kind !== "comment" || parent.replyToId)
-      throw new Error("Reply requires a discussion on this resource.");
-    links[`reply:${activityEntryId(input.replyToId)}`] = true;
-  }
+  const discussion = await activityDiscussion(resource, input, author, async (id) => {
+    const row = await records.get(activityEntryId(id));
+    return row && activityEntry(row.value);
+  });
+  if (input.replyToId) links[`reply:${activityEntryId(input.replyToId)}`] = true;
+  if (input.reviewFinding) links[`finding:${activityEntryId(input.reviewFinding.reviewId)}`] = true;
   if (input.kind === "review") {
     const record = await records.get(activityEntryId(input.implementationId!));
     const implementation = record && activityEntry(record.value);
@@ -42,5 +42,5 @@ export const activityEntryLinks = async (
     attachments.push(attachment);
     links[`attachment:${activityAttachmentId(id)}`] = true;
   }
-  return { attachments, links };
+  return { attachments, links, discussion };
 };
