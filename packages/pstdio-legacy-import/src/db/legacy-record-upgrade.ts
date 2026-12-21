@@ -76,6 +76,7 @@ export const upgradeLegacyRecords = async (
   options: {
     signal?: AbortSignal;
     failed?: (failure: LegacyConversionFailure) => void;
+    sqliteUpgradeClone?: boolean;
   } = {},
 ) => {
   const failed =
@@ -142,7 +143,9 @@ export const upgradeLegacyRecords = async (
       } else if (present) await convertLegacyOwner(db, owner, options.signal);
     } catch (error) {
       options.signal?.throwIfAborted();
-      if (!(await isolateFailedOwner(db, database, owner, row.id, error, failed, present))) {
+      if (
+        !(await isolateFailedOwner(db, database, owner, row.id, error, failed, present, options.sqliteUpgradeClone))
+      ) {
         retainUnadmittedOwner(db, owner, error);
         preserved = false;
       }
@@ -159,7 +162,11 @@ const isolateFailedOwner = async (
   error: unknown,
   failed: (failure: LegacyConversionFailure) => void,
   legacy: boolean,
+  sqliteUpgradeClone = false,
 ) => {
+  // An offline switch would eventually delete the working clone, including
+  // any isolated owner export. Keep the failed input available on every retry.
+  if (sqliteUpgradeClone) throw new Error("Incomplete legacy owner conversion", { cause: error });
   let backupPath: string | undefined;
   try {
     backupPath = await exportUnconvertedOwner(db, database, owner, id);

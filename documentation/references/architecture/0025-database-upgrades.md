@@ -8,6 +8,16 @@ The [SQLite pilot](../../adrs/0185-local-data-on-sqlite.md) requires Bun 1.4.4, 
 
 Offline qualification copies a locked PGlite database and stages the converted data under `upgrade/staged`. Import pages and their cursors commit together. On restart the importer verifies already committed pages before continuing. A conflicting value or a damaged snapshot stops verification. Staging leaves the live database in place and does not activate SQLite. Keep the original home intact. The staged directory alone is insufficient for recovery because some file references still point to the original storage.
 
+The separate conversion coordinator is exercised on disposable homes. It
+keeps the original database locked until all spaces are verified. It then
+commits a switch manifest in the legacy lock directory. Before that commit
+the previous runtime can reopen the original database. After it, the
+opted-in API can resume the file moves on startup. If either copy has
+changed, recovery stops. The final SQLite home marker appears only after
+the original database and sidecars are in the backup. Follow the generated
+`backups/sqlite-upgrade-<time>/README.md` for rollback. Keep the full
+storage directory and the temporary record edit log private.
+
 See the [database package guide](../../../packages/pst-db/README.md) for the pilot setup and tested upgrade paths. The following baseline and maintenance rules describe PGlite.
 
 ## The 0.49 baseline

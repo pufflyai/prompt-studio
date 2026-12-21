@@ -24,8 +24,9 @@ connection.close();
 ```
 
 Opening requires an explicit option or `PSTDIO_EXPERIMENTAL_SQLITE=1`. An existing
-home without this core's marker, and every home containing `pstdio.db*`, is
-refused. Reopening its own SQLite home is supported. Opening a home never starts conversion.
+home without this core's marker or with a live PGlite database is refused.
+Opening a home never starts conversion. The opted-in API can finish a
+previously committed switch before opening SQLite.
 
 The root export `stageSqliteCore({ home, startedAt, release })` is an offline
 qualification step. It holds the legacy lock and reads the private clone.
@@ -34,9 +35,31 @@ It stages the retained tables, submission receipts and device preferences in
 The importer checks the committed prefix again, compares each mapped column,
 and reports counts and fingerprints. A source change resets the affected table
 and the following tables in foreign-key order. An inconsistent staged row
-stops conversion. No step promotes the staged database or changes the live
-engine. Record conversion, external assets, secret migration and whole-home
-verification must complete before a switch can be safe.
+stops conversion. Core staging alone cannot promote the database.
+
+### Switching a verified home
+
+Only the internal `convertSqliteHome` coordinator initiates a switch. It is
+exercised on disposable homes. The released startup path does not call it.
+It verifies the complete table inventory, record spaces, file credentials
+and core integrity under the original lock. Joined projects must have
+matching relay inputs. An offline project retains its local orderer.
+
+After verification the coordinator closes the clone and staged databases.
+It writes restore instructions under `backups/sqlite-upgrade-<time>/` and
+commits a checksummed manifest in `pstdio.db.lock/sqlite-upgrade.json`.
+Older hosts refuse an extra file in that lock directory. A restart before
+this commit can reopen PGlite. Afterward the opted-in API verifies the
+original and converted files against the manifest and finishes interrupted
+moves. It retains the original database and sidecars in the backup, removes
+the working clone, writes the SQLite engine identity and installs the
+SQLite home marker last. The legacy lock inode and downgrade guard stay
+in place. Archived migration exports remain in the home.
+
+The credential check reads the original files without removing them.
+On the first signed startup the connection service moves each referenced
+secret only after a successful keychain readback. The database backup
+contains references. Keep the original storage directory with the home.
 
 The qualification tests use the five distinct SQL journals shipped from
 0.46.0 through 0.53.0. On Bun 1.4.4 on macOS ARM64, staging 100,000
@@ -47,6 +70,25 @@ with an uninterrupted conversion. These measurements cover core staging
 only. Old recovery points remain available in the original PGlite home.
 Relay preparation checks the compressed snapshot lengths and SHA-256 hashes
 on the private copy.
+
+The API also tests project records from each journal. The 0.46 fixture
+uses a Yjs document per invoice. For complete local 0.46 projections the
+clone can skip writing temporary resource files that the next step would
+immediately delete. It keeps the original database and captures the
+unchanged document archive before checking eligibility. The 0.47 and
+0.48 fixtures pair projections with ordered record bodies. The existing
+0.48 local reset expires settled deletion markers while moving to 0.49.
+Subsequent SQLite conversion preserves all remaining tombstones. An
+unreadable pending edit stops conversion before the old recovery path can
+isolate the affected owner in the disposable working directory.
+
+In local Bun 1.4.4 runs on macOS ARM64, 100,000 synthetic invoices took
+about 88 seconds from 0.46, 63 seconds from 0.47, 18 seconds from 0.48,
+11 seconds from the 0.49–0.51 schema and 13 seconds from the 0.52–0.53
+schema. The 0.46 case took 176 seconds before skipping temporary files.
+These are single offline runs from clone through the final home switch.
+They exclude seeding and the separate validation of every reopened row.
+They do not measure desktop responsiveness or customer data.
 
 The API's mixed upgrade tests use the current PGlite schema and 1,000,
 10,000 and 100,000 invoice records, with one percent deleted. They include

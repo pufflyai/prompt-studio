@@ -71,9 +71,41 @@ const verifySpace = (target: Target, { projectId, file, expected, relay }: Stage
   }
 };
 
+const verifyLayout = (home: string, spaces: StagedSpace[]) => {
+  const expected = new Map<string, Set<string>>();
+  for (const { projectId, file } of spaces) {
+    const files = expected.get(projectId) ?? new Set<string>();
+    files.add(file);
+    // stageDeviceLinks validates this optional device-only database under
+    // the same project signature, including an empty device link set.
+    if (file === "project.db") files.add("local-unclaimed.db");
+    expected.set(projectId, files);
+  }
+  const root = join(home, "records");
+  if (!lstatSync(root, { throwIfNoEntry: false }) && !expected.size) return;
+  if (!lstatSync(root).isDirectory()) throw new Error("Unexpected SQLite records directory");
+  for (const id of readdirSync(root)) {
+    const files = expected.get(id);
+    const folder = join(root, id);
+    if (!files || !lstatSync(folder).isDirectory()) throw new Error("Unexpected SQLite records project");
+    for (const name of readdirSync(folder)) {
+      const entry = lstatSync(join(folder, name));
+      const valid = [...files].some(
+        (file) =>
+          name === file ||
+          name === `${file}.writer.sqlite` ||
+          name === `${file}-wal` ||
+          name === `${file}-shm` ||
+          name === `${file}.documents`,
+      );
+      if (!valid || (name.endsWith("-wal") && entry.size)) throw new Error("Unexpected SQLite records file");
+    }
+  }
+};
+
 // Retain import checkpoints until every project and the core database have passed.
 // After a crash the same locked clone must verify every page again before retry.
-export const relayVerification = (input: RecordInput) => {
+export const relayVerification = (input: RecordInput, allowOffline = false) => {
   const spaces: StagedSpace[] = [];
   const requested = input.projects;
   const acceptPrivate = async (
@@ -125,12 +157,17 @@ export const relayVerification = (input: RecordInput) => {
       spaces.push({ projectId: group.projectId, file, expected: legacy });
     },
     finish(target: Target) {
-      if (!joined.size || joined.size !== requested.length || requested.some((p) => !joined.has(p.workbenchId)))
+      if (
+        (!joined.size && !allowOffline) ||
+        joined.size !== requested.length ||
+        requested.some((p) => !joined.has(p.workbenchId))
+      )
         throw new Error("Missing legacy relay space");
       // Check every space before marking any joined project. Offline projects
       // retain their local orderer and use normal first sync when they join.
       for (const space of spaces) verifySpace(target, space);
       for (const space of spaces) if (joined.has(space.projectId)) verifySpace(target, space, true);
+      if (allowOffline) verifyLayout(target.home, spaces);
     },
   };
 };

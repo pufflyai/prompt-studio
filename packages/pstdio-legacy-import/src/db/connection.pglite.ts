@@ -123,8 +123,31 @@ export type DbOpenPhase =
   | "database_migrated"
   | "database_index_nodes";
 
+const finishLegacyRecords = async (
+  db: DbClient,
+  dbPath: string,
+  openedPglite: PGlite,
+  migrationsFolder: string,
+  sqliteUpgradeClone: boolean,
+  options?: DbOpenOptions,
+) => {
+  if (
+    await upgradeLegacyRecords(db, dbPath, {
+      signal: options?.signal,
+      failed: options?.onLegacyConversionError,
+      sqliteUpgradeClone,
+    })
+  )
+    await retireLegacyRecordTables(openedPglite, migrationsFolder);
+};
+
 export { createDb } from "./open-database";
-export const openLockedDatabase = async (dbPath: string, releaseLock: () => void, options?: DbOpenOptions) => {
+export const openLockedDatabase = async (
+  dbPath: string,
+  releaseLock: () => void,
+  options?: DbOpenOptions,
+  sqliteUpgradeClone = false,
+) => {
   const onPhase = options?.onPhase ?? (() => {});
   let pglite: PGlite | undefined;
   let fresh = dbPath === ":memory:";
@@ -190,12 +213,8 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     await withMigrationsFolder(async (migrationsFolder) => {
       if (!fs.existsSync(migrationsFolder)) return;
       const prefix = releasedJournal ? (await verifyReleasedJournal(openedPglite, migrationsFolder)).applied : 0;
-      const finishLegacyAdmission = async () => {
-        if (
-          await upgradeLegacyRecords(db, dbPath, { signal: options?.signal, failed: options?.onLegacyConversionError })
-        )
-          await retireLegacyRecordTables(openedPglite, migrationsFolder);
-      };
+      const finishLegacyAdmission = () =>
+        finishLegacyRecords(db, dbPath, openedPglite, migrationsFolder, sqliteUpgradeClone, options);
       if (
         !reimport &&
         (await resumeCurrentPgliteSchema({
@@ -223,7 +242,12 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       const finishOwnerIndexUpgrade = await prepareOwnerIndexUpgrade(db, dbPath);
       const finishOwnerProjectionUpgrade = await prepareOwnerProjectionUpgrade(db, dbPath);
       const finishCanonicalNumberUpgrade = await prepareCanonicalNumberUpgrade(db, dbPath);
-      const finishDocumentOwnerUpgrade = await prepareDocumentOwnerUpgrade(db, dbPath, receipts);
+      const finishDocumentOwnerUpgrade = await prepareDocumentOwnerUpgrade(
+        db,
+        dbPath,
+        receipts,
+        sqliteUpgradeClone && prefix === 3,
+      );
       finishArtifactProjectionUpgrade = await prepareArtifactProjectionUpgrade(db, dbPath);
       const finishNativeOwnerUpgrade = await prepareNativeOwnerUpgrade(db, dbPath);
       const finishRecoveryOwnerUpgrade = await prepareRecoveryOwnerUpgrade(db, dbPath);
@@ -276,6 +300,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       migrated = true;
     }, releasedJournal);
     const storage = await admitStorageFiles({
+      sqliteUpgradeClone,
       db,
       dbPath,
       indexNodes,

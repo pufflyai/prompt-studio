@@ -6,6 +6,7 @@ import { createApp } from "./app";
 import { resolveAppConfig } from "./app-config";
 import { productionAppDependencies } from "./app-extension-services";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
+import { convertSqliteHome } from "./services/legacy-import/preferences";
 import { folderProjectInput } from "./test-utils/folder-project-input";
 
 const open = (home: string, storage = join(home, "storage")) => {
@@ -90,3 +91,63 @@ test("the opted-in SQLite API protects its routes, creates a folder project and 
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("SQLite API startup finishes a committed switch but leaves an uncommitted PGlite home untouched", async () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-resume-app-"));
+  const previous = process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+  const previousHome = process.env.PSTDIO_HOME;
+  const path = join(home, "pstdio.db");
+  try {
+    process.env.PSTDIO_HOME = home;
+    delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+    const legacy = await open(home);
+    const deviceId = legacy.deps.localDevice.deviceId;
+    let projectId: string;
+    try {
+      await legacy.extensionsReady;
+      await legacy.startupSettled;
+      const response = await legacy.app.request("/v1/projects", {
+        method: "POST",
+        headers: { authorization: "Bearer test-local", "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "From PGlite" })),
+      });
+      expect(response.status).toBe(201);
+      projectId = (await response.json()).id;
+      expect(projectId).toBeString();
+      await legacy.deps.extensionService.recordDefaultSourceChoice(projectId, "sample.removed");
+    } finally {
+      await legacy.close();
+    }
+    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
+    await expect(open(home)).rejects.toThrow("existing PGlite");
+    expect(existsSync(join(home, "app.db"))).toBe(false);
+    await expect(
+      convertSqliteHome({ home, deviceId, startedAt: 91, release: "0.53.0", projects: [] }, (phase) => {
+        if (phase === "backed-up") throw new Error("interrupted");
+      }),
+    ).rejects.toThrow("interrupted");
+    for (let i = 0; i < 2; i++) {
+      const app = await open(home);
+      try {
+        await app.extensionsReady;
+        await app.startupSettled;
+        expect(app.deps.localDevice.deviceId).toBe(deviceId);
+        expect(await app.deps.extensionService.hasDefaultSourceChoice(projectId, "sample.removed")).toBe(true);
+        expect(await app.deps.extensionService.hasDefaultSourceChoice(projectId, "sample.new")).toBe(false);
+        const response = await app.app.request("/v1/projects", { headers: { authorization: "Bearer test-local" } });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toContainEqual(expect.objectContaining({ id: projectId, name: "From PGlite" }));
+      } finally {
+        await app.close();
+      }
+    }
+    expect(existsSync(join(home, "backups/sqlite-upgrade-91/pstdio.db/PG_VERSION"))).toBe(true);
+    expect(existsSync(path)).toBe(false);
+  } finally {
+    if (previous === undefined) delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+    else process.env.PSTDIO_EXPERIMENTAL_SQLITE = previous;
+    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousHome;
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 30000);

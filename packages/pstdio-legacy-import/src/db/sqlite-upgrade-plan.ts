@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { documentFilesFor } from "../services/extension-storage/document-files";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
-import { createDb } from "./open-database";
+import { openUpgradeClone } from "./open-database";
 import { flushDirectory } from "./pglite-home-recovery";
 import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
 import { changedUpgradeUnits, readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
@@ -52,11 +52,12 @@ export const withPlannedClone = <T>(
   input: Upgrade,
   use: (
     plan: Plan,
-    db: Awaited<ReturnType<typeof createDb>>["pglite"],
+    db: Awaited<ReturnType<typeof openUpgradeClone>>["pglite"],
     backup: string,
     files: ReturnType<typeof documentFilesFor>,
     recovery: ReturnType<typeof recoveryFilesFor>,
   ) => Promise<T>,
+  afterClose?: (backup: string) => Promise<void>,
 ) =>
   withSqliteUpgradeClone(input, async ({ path, backup }) => {
     const folder = join(input.home, "upgrade");
@@ -64,11 +65,12 @@ export const withPlannedClone = <T>(
     if (!(await lstat(folder)).isDirectory()) throw new Error("Invalid SQLite upgrade plan directory");
     await flushDirectory(input.home);
     const source = `${input.startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
-    const clone = await createDb({ path });
+    const clone = await openUpgradeClone(path);
+    let result: T;
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
-      return await use(
+      result = await use(
         { inventory, changed: changedUpgradeUnits(original, inventory) },
         clone.pglite,
         backup,
@@ -78,6 +80,8 @@ export const withPlannedClone = <T>(
     } finally {
       await clone.close();
     }
+    await afterClose?.(backup);
+    return result;
   });
 
 export const planSqliteUpgrade = (input: Upgrade) => withPlannedClone(input, async (plan) => plan);

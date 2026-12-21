@@ -5,7 +5,7 @@ import type { createDb } from "./connection.pglite";
 export const scaleRow = (n: number) => createRow("small", 0, n, 3);
 
 // Materialize settled rows in the released wire layout without timing the legacy authoring loop.
-export const seedScaleRecords = async (source: Awaited<ReturnType<typeof createDb>>, count: number) => {
+export const seedScaleRecords = async (source: Pick<Awaited<ReturnType<typeof createDb>>, "pglite">, count: number) => {
   for (let start = 0; start < count; start += 1000) {
     const rows = Array.from({ length: Math.min(count - start, 1000) }, (_, i) => {
       const n = start + i;

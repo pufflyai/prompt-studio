@@ -33,7 +33,7 @@ import { createPersonalHistoryStore } from "../personal-history/store";
 import { privateFile } from "../records/space-file";
 import { parseRecordSkill } from "../records-skills/values";
 import { createLegacyBridge } from "../relay/legacy-bridge";
-import { prepareSqliteRelayCutover } from "./preferences";
+import { convertSqliteHome, prepareSqliteRelayCutover } from "./preferences";
 import type { RecordInput } from "./record-stage";
 
 const fixture = createTransportFixture();
@@ -181,7 +181,7 @@ const verifyReopened = (root: string, workbenchId: string, userId: string) => {
   const settings = `${extensionId}:${savedViewSettingsId(`${extensionId}.view.tasks`, "view")}`;
   for (const name of ["first", "second", "lagging"]) {
     const personalStore = openStore({
-      path: join(root, name, "upgrade/staged/records", workbenchId, privateFile(userId)),
+      path: join(root, name, "records", workbenchId, privateFile(userId)),
       schema: {},
     });
     try {
@@ -200,7 +200,7 @@ const verifyReopened = (root: string, workbenchId: string, userId: string) => {
       personalStore.close();
     }
     const store = openStore({
-      path: join(root, name, "upgrade/staged/records", workbenchId, "project.db"),
+      path: join(root, name, "records", workbenchId, "project.db"),
       schema: {},
     });
     try {
@@ -353,11 +353,11 @@ const verifyConversion = async (
     expect(result.records.pending).toBe(1);
     expect(result.privateHistory.pending).toBe(pending);
   }
+  await convertSqliteHome(input);
 };
 const openConverted = (home: string) => {
-  const staged = join(home, "upgrade/staged");
   return openSqliteAppDomain({
-    home: staged,
+    home,
     experimental: true,
     storageRoot: join(home, "storage"),
     eventBus: new EventBus(),

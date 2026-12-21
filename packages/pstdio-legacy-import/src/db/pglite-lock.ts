@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 
-export const acquirePgliteLock = (dbPath: string) => {
+export const acquirePgliteLock = (dbPath: string, resumeSwitch = false) => {
   const legacyPath = `${dbPath}.lock`;
   // Keep this file's inode: SQLite's OS locks survive PID namespaces and release on process death.
   const lock = new Database(`${dbPath}.lock.sqlite`, { create: true });
@@ -22,7 +22,9 @@ export const acquirePgliteLock = (dbPath: string) => {
     if (
       !fs.lstatSync(fence).isDirectory() ||
       fs.readdirSync(fence).length ||
-      fs.readdirSync(legacyPath).some((name) => name !== "sqlite-format.active")
+      fs
+        .readdirSync(legacyPath)
+        .some((name) => name !== "sqlite-format.active" && !(resumeSwitch && name === "sqlite-upgrade.json"))
     )
       throw new Error("A legacy pstdio.db lock exists. Stop its runtime before removing the legacy lock.");
   } catch (error) {

@@ -1,5 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { Transaction } from "@electric-sql/pglite";
+import { coreOwnerId } from "pst-sync/records";
+import { devicePreferencePages } from "./sqlite-upgrade-defaults";
 import { stageLegacyHistory } from "./sqlite-upgrade-history";
 import { withPlannedClone } from "./sqlite-upgrade-plan";
 import {
@@ -9,7 +11,8 @@ import {
   legacyPreferenceSource,
 } from "./sqlite-upgrade-preferences";
 import { type LegacyRecordSource, legacyRecordSource } from "./sqlite-upgrade-records";
-import { anonymousSeenPages, seenIdentity } from "./sqlite-upgrade-seen";
+import { seenIdentity } from "./sqlite-upgrade-seen";
+import { commitSqliteSwitch, type SwitchPhase } from "./sqlite-upgrade-switch";
 
 // Include admission receipts added since the plan, so a replay cannot submit work twice.
 const tables = [
@@ -96,7 +99,7 @@ const values = (row: Record<string, Value>, columns: Column[]) =>
     return value!;
   });
 
-async function* corePages(tx: Transaction, sql: string, extra?: ReturnType<typeof anonymousSeenPages>) {
+async function* corePages(tx: Transaction, sql: string, extra?: ReturnType<typeof devicePreferencePages>) {
   await tx.exec(`DECLARE core_rows NO SCROLL CURSOR FOR ${sql}`);
   for (;;) {
     const { rows } = await tx.query<Record<string, Value>>("FETCH FORWARD 1000 FROM core_rows");
@@ -112,7 +115,7 @@ const copyTable = async (
   db: Database,
   table: Table,
   cursor: Cursor,
-  extra: ReturnType<typeof anonymousSeenPages> | undefined,
+  extra: ReturnType<typeof devicePreferencePages> | undefined,
   progress?: (p: Progress) => void,
 ) => {
   const { sql, names, keys, columns } = await layout(tx, db, table);
@@ -162,7 +165,14 @@ const sourceSignature = (plan: Plan, table: Table, startedAt: number) => {
   if (!digest) throw new Error(`Missing upgrade table ${table}`);
   if (table !== "device_preferences") return JSON.stringify(digest);
   const anonymous = plan.inventory.owners.filter((owner) => seenIdentity(owner)?.reader === null);
-  return JSON.stringify([3, digest, anonymous, anonymous.length ? startedAt : null]);
+  const hostDocuments = plan.inventory.owners.filter((owner) => owner.extensionId === coreOwnerId && owner.documents);
+  return JSON.stringify([
+    4,
+    digest,
+    anonymous,
+    hostDocuments,
+    anonymous.length || hostDocuments.length ? startedAt : null,
+  ]);
 };
 
 const checkpoints = (db: Database, plan: Plan, startedAt: number) =>
@@ -215,45 +225,54 @@ export const copyLegacyCore = (
     stageSpaces?: (source: LegacyPreferenceSource, records: LegacyRecordSource) => Promise<void>;
   },
   progress?: (p: Progress) => void,
+  publish?: (phase: SwitchPhase) => void,
 ) =>
-  withPlannedClone(input, async (plan, engine, backup, files, recovery) => {
-    const { sqlite, close, stageSpaces, afterVerification } = open();
-    try {
-      const cursors = checkpoints(sqlite, plan, input.startedAt);
-      const verified = await engine.transaction(async (tx) => {
-        await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
-        const records = legacyRecordSource(tx, plan.inventory, files, recovery);
-        const counts: Partial<Record<Table, number>> = {};
-        const fingerprints: Partial<Record<Table, string>> = {};
-        for (const table of tables) {
-          const { count, xxhash64 } = await copyTable(
-            tx,
-            sqlite,
-            table,
-            cursors.get(table)!,
-            table === "device_preferences" ? anonymousSeenPages(records, input.startedAt) : undefined,
-            progress,
-          );
-          counts[table] = count;
-          fingerprints[table] = xxhash64;
-        }
-        await preserveQueueSequence(tx, sqlite);
-        const history = await stageLegacyHistory(tx, sqlite, backup);
-        await stageSpaces?.(legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature), records);
-        return { counts, fingerprints, history };
-      });
-      if (
-        sqlite.query("PRAGMA foreign_key_check").get() ||
-        sqlite.query("PRAGMA quick_check").values()[0]?.[0] !== "ok"
-      )
-        throw new Error("SQLite core integrity check failed");
-      afterVerification?.(verified.history);
-      // Make the main database self-contained before a later step can move it.
-      const writes = Number(sqlite.query("SELECT total_changes()").values()[0]![0]);
-      const [busy] = sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0]!;
-      if (busy !== 0) throw new Error("SQLite staging checkpoint is busy");
-      return { ...verified, writes, changed: plan.changed };
-    } finally {
-      close();
-    }
-  });
+  withPlannedClone(
+    input,
+    async (plan, engine, backup, files, recovery) => {
+      const { sqlite, close, stageSpaces, afterVerification } = open();
+      try {
+        if (publish && (!stageSpaces || !afterVerification || plan.changed.tables.length || plan.changed.owners.length))
+          throw new Error("SQLite switch requires the complete unchanged import");
+        const cursors = checkpoints(sqlite, plan, input.startedAt);
+        const verified = await engine.transaction(async (tx) => {
+          await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
+          const records = legacyRecordSource(tx, plan.inventory, files, recovery);
+          const counts: Partial<Record<Table, number>> = {};
+          const fingerprints: Partial<Record<Table, string>> = {};
+          for (const table of tables) {
+            const { count, xxhash64 } = await copyTable(
+              tx,
+              sqlite,
+              table,
+              cursors.get(table)!,
+              table === "device_preferences" ? devicePreferencePages(tx, files, records, input.startedAt) : undefined,
+              progress,
+            );
+            counts[table] = count;
+            fingerprints[table] = xxhash64;
+          }
+          await preserveQueueSequence(tx, sqlite);
+          const history = await stageLegacyHistory(tx, sqlite, backup);
+          await stageSpaces?.(legacyPreferenceSource(tx, cursors.get("device_preferences")!.signature), records);
+          return { counts, fingerprints, history };
+        });
+        if (
+          sqlite.query("PRAGMA foreign_key_check").get() ||
+          sqlite.query("PRAGMA quick_check").values()[0]?.[0] !== "ok"
+        )
+          throw new Error("SQLite core integrity check failed");
+        afterVerification?.(verified.history);
+        if (publish && sqlite.query("SELECT value FROM meta WHERE key='converted'").values()[0]?.[0] !== "true")
+          throw new Error("Cannot publish an unverified SQLite database");
+        // Make the main database self-contained before a later step can move it.
+        const writes = Number(sqlite.query("SELECT total_changes()").values()[0]![0]);
+        const [busy] = sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0]!;
+        if (busy !== 0) throw new Error("SQLite staging checkpoint is busy");
+        return { ...verified, writes, changed: plan.changed };
+      } finally {
+        close();
+      }
+    },
+    publish ? () => commitSqliteSwitch(input, publish) : undefined,
+  );

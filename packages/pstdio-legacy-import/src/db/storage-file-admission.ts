@@ -13,6 +13,7 @@ import { unadmittedStorageOwners } from "./storage-admission";
 // A matching clean checkpoint already covers receipt conversion, owner renames
 // and mirror admission. Otherwise re-run each step before exposing that storage.
 export const admitStorageFiles = async ({
+  sqliteUpgradeClone,
   db,
   dbPath,
   indexNodes,
@@ -21,6 +22,7 @@ export const admitStorageFiles = async ({
   current,
   finishArtifactProjectionUpgrade,
 }: {
+  sqliteUpgradeClone?: boolean;
   db: DbClient;
   dbPath: string;
   indexNodes: IndexNodeFiles;
@@ -70,10 +72,8 @@ export const admitStorageFiles = async ({
   });
   await finishArtifactProjectionUpgrade?.();
   await restoreArtifactProjectionAdmission(db, dbPath);
-  return {
-    deferredOwners,
-    changed: movedNodes || renamed,
-    complete:
-      complete && !deferredOwners.length && !unadmittedStorageOwners(db).length && !artifactProjectionRefusals(db),
-  };
+  const admitted =
+    complete && !deferredOwners.length && !unadmittedStorageOwners(db).length && !artifactProjectionRefusals(db);
+  if (sqliteUpgradeClone && !admitted) throw new Error("Incomplete legacy storage admission");
+  return { deferredOwners, changed: movedNodes || renamed, complete: admitted };
 };

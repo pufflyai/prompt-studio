@@ -14,6 +14,7 @@ import { restoreRecordRows } from "./record-row-upgrade";
 import type { ReleasedSaveReceipts } from "./released-save-receipts";
 import { restoreResourceNumbers } from "./resource-numbers-upgrade";
 import { storage_document_operations, storage_document_updates, storage_documents } from "./schemas/storage-documents";
+import { settledResourceOwners } from "./settled-resource-owners";
 import { decodeUpgradeBytes as decodeBytes } from "./upgrade-bytes";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 
@@ -150,8 +151,23 @@ const restoreBatch = async (
   if (missing.length) await tx.insert(table).values(missing);
 };
 
+const archivedResourceOwners = async (db: DbClient, resourceClone: boolean, ordered: boolean) => {
+  if (resourceClone) return settledResourceOwners(db);
+  if (!ordered) return [];
+  const { rows } = await db.execute<{ workbench_id: string; extension_id: string }>(sql`
+    SELECT o.workbench_id,o.extension_id FROM storage_ordered_owners o
+    WHERE NOT EXISTS (SELECT 1 FROM storage_documents d WHERE d.workbench_id=o.workbench_id
+      AND d.extension_id=o.extension_id AND d.document_id IN ('["ordered-conversion"]','resource-identities'))`);
+  return rows;
+};
+
 /** Capture the entire FK graph before required integer keys replace released owner addresses. */
-export const prepareDocumentOwnerUpgrade = async (db: DbClient, path: string, receipts?: ReleasedSaveReceipts) => {
+export const prepareDocumentOwnerUpgrade = async (
+  db: DbClient,
+  path: string,
+  receipts?: ReleasedSaveReceipts,
+  resourceClone = false,
+) => {
   documentFilesFor(db, path);
   const {
     rows: [columns],
@@ -159,7 +175,7 @@ export const prepareDocumentOwnerUpgrade = async (db: DbClient, path: string, re
     SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
       AND table_name='storage_documents' AND column_name='workbench_id') AS legacy,
       to_regclass('public.storage_ordered_owners') IS NOT NULL AND to_regclass('public.storage_record_sync') IS NOT NULL AS ordered`);
-  const convertedOwners = new Set<string>();
+  const archivedOwners = new Set<string>();
   const restorations: {
     restore: NonNullable<Awaited<ReturnType<typeof prepareUpgradeSnapshot>>>;
     flush: () => Promise<void>;
@@ -204,7 +220,7 @@ export const prepareDocumentOwnerUpgrade = async (db: DbClient, path: string, re
           fileRows &&
           typeof row.document_id === "string" &&
           row.document_id.startsWith('["resource",') &&
-          convertedOwners.has(JSON.stringify([row.workbench_id, row.extension_id]))
+          archivedOwners.has(JSON.stringify([row.workbench_id, row.extension_id]))
         )
           return;
         const bytes = Buffer.byteLength(JSON.stringify(row));
@@ -231,12 +247,9 @@ export const prepareDocumentOwnerUpgrade = async (db: DbClient, path: string, re
     // Keep the released snapshots in the normal archives. Already-converted owners would
     // immediately retire these resource files during admission. A saved conversion or
     // pending number migration can still need them, so keep its full input.
-    if (source.table === storage_documents && restore?.captured && columns!.ordered) {
-      const { rows } = await db.execute<{ workbench_id: string; extension_id: string }>(sql`
-        SELECT o.workbench_id,o.extension_id FROM storage_ordered_owners o
-        WHERE NOT EXISTS (SELECT 1 FROM storage_documents d WHERE d.workbench_id=o.workbench_id
-          AND d.extension_id=o.extension_id AND d.document_id IN ('["ordered-conversion"]','resource-identities'))`);
-      for (const owner of rows) convertedOwners.add(JSON.stringify([owner.workbench_id, owner.extension_id]));
+    if (source.table === storage_documents && restore?.captured) {
+      const rows = await archivedResourceOwners(db, resourceClone, columns!.ordered);
+      for (const owner of rows) archivedOwners.add(JSON.stringify([owner.workbench_id, owner.extension_id]));
     }
     if (restore) restorations.push({ restore, flush });
   }

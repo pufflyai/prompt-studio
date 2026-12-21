@@ -16,6 +16,7 @@ export const stageSqliteCore = (
     records: LegacyRecordSource,
   ) => Promise<void>,
   afterVerification?: (target: ReturnType<typeof openSqliteDatabase>) => void,
+  publish?: Parameters<typeof copyLegacyCore>[3],
 ) =>
   copyLegacyCore(
     input,
@@ -46,4 +47,5 @@ export const stageSqliteCore = (
       };
     },
     progress,
+    publish,
   );
