@@ -6,11 +6,11 @@ import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { uninstallProjectExtension } from "./extension-uninstall";
 import { createFileService } from "./file-service";
-import { testFileStore } from "./file-store.test-fixture";
+import { testLocalServices } from "./local-services.test-fixture";
 import { createSessionService } from "./session-service";
 
 for (const mode of ["direct", "session", "uninstall"] as const) {
-  testFileStore(`reports committed ${mode} deletion before deferred cleanup`, async (store, root) => {
+  testLocalServices(`reports committed ${mode} deletion before deferred cleanup`, async (store, root) => {
     try {
       const project = await store.projects.create({ name: "Deferred cleanup" });
       const db = store.files;
@@ -128,7 +128,7 @@ for (const mode of ["direct", "session", "uninstall"] as const) {
     }
   });
 }
-testFileStore("an edit settles interrupted byte rollback before updating the file", async (store, root) => {
+testLocalServices("an edit settles interrupted byte rollback before updating the file", async (store, root) => {
   const project = await store.projects.create({ name: "Recovery" });
   const db = store.files;
   const storage = createFilesStorageService(root);

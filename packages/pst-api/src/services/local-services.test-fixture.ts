@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inArray } from "drizzle-orm";
 import {
+  createActivityEventsDBService,
   createDb,
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
@@ -11,6 +12,7 @@ import {
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
+  createSessionQueueEntriesDBService,
   createSessionsDBService,
   files,
 } from "pst-db";
@@ -22,6 +24,9 @@ const openLegacy = async () => {
   const store = await createDb({ path: ":memory:" });
   const { db } = store;
   return {
+    db,
+    activity: createActivityEventsDBService(db),
+    queue: createSessionQueueEntriesDBService(db),
     projects: createProjectsDBService(db),
     files: createFilesDBService(db),
     sessions: createSessionsDBService(db),
@@ -43,7 +48,7 @@ const openSqlite = async (home: string, storageRoot: string) => {
       db: connection.db,
       home,
       storageRoot,
-      deviceId: "file-test",
+      deviceId: "local-test",
       eventBus: new EventBus(),
       identity: () => undefined,
       cleanup: {
@@ -54,6 +59,9 @@ const openSqlite = async (home: string, storageRoot: string) => {
       },
     });
     return {
+      sqlite: connection.sqlite,
+      activity: state.sessionEvents,
+      queue: state.app.sessionQueueEntriesDBService,
       projects: state.app.projectsDBService,
       files: state.app.filesDBService,
       sessions: state.app.sessionsDBService,
@@ -78,11 +86,11 @@ const openSqlite = async (home: string, storageRoot: string) => {
   }
 };
 
-type FileStore = Awaited<ReturnType<typeof openLegacy | typeof openSqlite>>;
-export const testFileStore = (name: string, run: (store: FileStore, storageRoot: string) => Promise<void>) => {
+type LocalServices = Awaited<ReturnType<typeof openLegacy | typeof openSqlite>>;
+export const testLocalServices = (name: string, run: (store: LocalServices, storageRoot: string) => Promise<void>) => {
   for (const open of [openLegacy, openSqlite]) {
     test(open === openLegacy ? name : `SQLite – ${name}`, async () => {
-      const home = await mkdtemp(join(tmpdir(), "file-store-"));
+      const home = await mkdtemp(join(tmpdir(), "local-services-"));
       const root = join(home, "storage");
       try {
         const store = await open(home, root);
@@ -96,4 +104,23 @@ export const testFileStore = (name: string, run: (store: FileStore, storageRoot:
       }
     });
   }
+};
+
+export const pauseFirstSessionRead = <T extends LocalServices["sessions"]>(raw: T) => {
+  const read = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let first = true;
+  const sessionsDb = {
+    ...raw,
+    get: async (id: string) => {
+      const snapshot = await raw.get(id);
+      if (first) {
+        first = false;
+        read.resolve();
+        await release.promise;
+      }
+      return snapshot;
+    },
+  };
+  return { sessionsDb, read: read.promise, release: release.resolve };
 };
