@@ -69,3 +69,5 @@ edits.** For up to 30 days, Prompt Studio keeps a local record of edits in
 it deletes the log. The log can help with manual recovery of project edits.
 It cannot replay new sessions or notifications. Keep it private along with
 your backup. Both may contain sensitive project content.
+
+*Updated at: 2026-12-21*
