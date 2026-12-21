@@ -3,11 +3,14 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { projectRecordId } from "@pstdio/sdk/data";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runTestCommand } from "../scripts/run-test-command";
+import { publishConversionFixture } from "./conversion-extension.fixture";
 import { buildBinary } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
+import { startRegistryWireFixture } from "./registry-wire.fixture";
 
 beforeAll(buildBinary, 300_000);
 
@@ -74,7 +77,9 @@ test(
     const folder = join(root, "project");
     mkdirSync(folder);
     mkdirSync(home);
+    const registry = await startRegistryWireFixture();
     const env = {
+      PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.origin}`,
       PSTDIO_HOME: home,
       PSTDIO_DB_PATH: join(home, "pstdio.db"),
       PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
@@ -83,22 +88,33 @@ test(
     const start = async (engine: "0" | "1") => {
       const runtime = await startPackagedServe(root, { ...env, PSTDIO_EXPERIMENTAL_SQLITE: engine });
       child = runtime.child;
-      return async (path: string, body?: unknown) => {
+      return async (path: string, body?: unknown, status = 200) => {
         const response = await fetch(`${runtime.baseUrl}/v1/${path}`, {
           method: body ? "POST" : "GET",
           headers: { ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" },
           body: body ? JSON.stringify(body) : undefined,
         });
-        expect(response.status).toBe(body ? 201 : 200);
-        return response.json();
+        const result = await response.json();
+        expect(response.status, JSON.stringify(result).slice(0, 320)).toBe(status);
+        return result;
       };
     };
     try {
+      await publishConversionFixture(registry, root, "legacy");
       const legacy = await start("0");
       const name = "Before conversion";
-      const { id } = (await legacy("projects", folderProjectInput({ name }, folder))) as { id: string };
+      const { id } = (await legacy("projects", folderProjectInput({ name }, folder), 201)) as { id: string };
       const { environmentId } = (await legacy("environment")) as { environmentId: string };
       expect(environmentId).toBeString();
+      const extensions = `projects/${id}/extensions`;
+      const settingId = projectRecordId(id, "counter");
+      const command = `${extensions}/commands/pstdio.notes.command.counter/execute`;
+      const installed = (await legacy(
+        `${extensions}/install`,
+        { source: { kind: "catalog", name: "pstdio.notes" } },
+        201,
+      )) as { extension: { id: string } };
+      expect(await legacy(command, {})).toMatchObject({ outcome: { ok: true, value: 41 } });
       if (child) await stopProcess(child);
       child = undefined;
       const control = "global/pg_control";
@@ -108,8 +124,17 @@ test(
       });
       const journal = join(home, "pstdio.db.lock/sqlite-upgrade.json");
       expect(existsSync(journal)).toBe(true);
+      await publishConversionFixture(registry, root, "records");
       for (let attempt = 0; attempt < 2; attempt++) {
         const sqlite = await start("1");
+        if (attempt === 0) {
+          expect(await sqlite(`${extensions}/${encodeURIComponent(installed.extension.id)}/upgrade`, {})).toMatchObject(
+            { extension: { version: "2.0.0" } },
+          );
+        }
+        expect(await sqlite(command, {})).toMatchObject({
+          outcome: { ok: true, value: { id: settingId, before: 41 + attempt, after: 42 + attempt } },
+        });
         expect(await sqlite("environment")).toMatchObject({ environmentId });
         expect(await sqlite(`projects/${id}`)).toMatchObject({ name, id });
         expect(existsSync(env.PSTDIO_DB_PATH)).toBe(false);
@@ -120,6 +145,7 @@ test(
       }
     } finally {
       if (child) await stopProcess(child);
+      await registry.close();
       rmSync(root, { recursive: true, force: true });
     }
   },
