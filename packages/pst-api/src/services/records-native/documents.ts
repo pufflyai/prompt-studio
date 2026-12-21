@@ -26,7 +26,6 @@ interface FieldRoom extends Room {
   controller: AbortController;
   stop: () => void;
   key: string;
-  projectFile?: (signal: AbortSignal) => Promise<void>;
 }
 
 const readOnly = () => new NativeDocumentSourceError(403, "source_read_only", "The text source is read only");
@@ -137,7 +136,6 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       const roomId = crypto.randomUUID();
       rooms.set(roomId, {
         editor,
-        projectFile,
         controller,
         stop,
         owner,
@@ -158,6 +156,16 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       throw error;
     }
   };
+  const verifyRoom = async (room: FieldRoom, projectId: string, signal: AbortSignal, write: boolean) => {
+    room.controller.signal.throwIfAborted();
+    const source = await resolveSource({ ...room.target, projectId, signal });
+    validateNativeSourceAuthority(source, room);
+    if (write && (!room.editable || source.content.editable === false)) throw readOnly();
+    signal.throwIfAborted();
+    room.controller.signal.throwIfAborted();
+    // Project with this invocation's observations, including the latest disk revision.
+    return "fileProjection" in source ? source.fileProjection?.project : undefined;
+  };
   const run = <T>(request: RoomRequest, mode: "read" | "write" | "release", action: (room: FieldRoom) => Promise<T>) =>
     track(request.projectId, async (signal) => {
       const room = rooms.get(request.roomId);
@@ -168,17 +176,10 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       )
         throw new NativeDocumentRoomError("not_found", "Editor room not found");
       const result = room.queue.then(async () => {
-        if (mode !== "release") {
-          room.controller.signal.throwIfAborted();
-          const source = await resolveSource({ ...room.target, projectId: request.projectId, signal });
-          validateNativeSourceAuthority(source, room);
-          if (mode === "write" && (!room.editable || source.content.editable === false)) throw readOnly();
-          signal.throwIfAborted();
-          room.controller.signal.throwIfAborted();
-        }
+        const projectFile =
+          mode === "release" ? undefined : await verifyRoom(room, request.projectId, signal, mode === "write");
         const result = await action(room);
-        if (mode === "write" && room.projectFile)
-          await room.projectFile(AbortSignal.any([room.controller.signal, signal]));
+        if (mode === "write" && projectFile) await projectFile(AbortSignal.any([room.controller.signal, signal]));
         return result;
       });
       room.queue = result.catch(() => {});
