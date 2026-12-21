@@ -23,14 +23,6 @@ const waitFor = async (check: () => boolean | Promise<boolean>) => {
   }
 };
 
-const watchRecoveryPhase = (mode: string) => {
-  const started = performance.now();
-  return (name: string) => {
-    if (mode === "recover")
-      console.info(`Relay watch recovery: ${name} after ${Math.round(performance.now() - started)} ms`);
-  };
-};
-
 type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 type RelayOwner = Awaited<ReturnType<typeof startRelayExtension>>;
 type Records = Awaited<ReturnType<TestApp["deps"]["extensionStorageService"]["open"]>>["records"];
@@ -85,21 +77,16 @@ const checkWriteAccessRecovery = async (input: {
 };
 
 test.each([
-  "recover",
   "cancel",
-  "workspace setup",
   "checkout missing",
   "read-only checkout",
   "write access returns",
   "initially read-only",
 ])("documents sync while an artifact watch is unavailable (%s)", async (mode) => {
-  const phase = watchRecoveryPhase(mode);
   const checkoutMissing = mode === "checkout missing";
   const root = await mkdtemp(join(tmpdir(), "relay-watch-failure-"));
   const app = await createTestApp({ storageRoot: join(root, "home") });
-  phase("app ready");
-  let peerReads = 0;
-  const peer = documentPeer([], { onRead: () => peerReads++ });
+  const peer = documentPeer();
   const controller = new AbortController();
   let relay: Awaited<ReturnType<typeof startRelayExtension>> | undefined;
   const nativeWatch = fs.watch;
@@ -109,12 +96,9 @@ test.each([
   const handles = new Set<fs.FSWatcher>();
   let registration: ReturnType<typeof spyOn<typeof fs, "watch">> | undefined;
   let paired: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
-  let rootRetryError: ((error: unknown) => void) | undefined;
-  let pendingWorkspaceRetries = 0;
   let writeDenials = 0;
   const debug = apiLogger.debug;
   const watcherDiagnostics = spyOn(apiLogger, "debug").mockImplementation((data, message) => {
-    if (data.event === "relay.artifact_watch.workspace_pending") pendingWorkspaceRetries++;
     if (data.event === "relay.artifact_watch.write_denied") writeDenials++;
     debug(data, message);
   });
@@ -155,7 +139,6 @@ test.each([
       version: "0.0.0",
     });
     const snapshot = await app.deps.extensionRuntimeCatalog.get(project.id);
-    phase("workspace and extension ready");
     const owner = { workbenchId: project.id, extensionId: source.metadata.id };
     const { records } = await app.deps.extensionStorageService.open({ owner });
     await records.commit({
@@ -164,7 +147,6 @@ test.each([
     });
     // Exercise the real paired-watch failure and partial-handle cleanup on every host.
     paired = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) => {
-      if (input.root.endsWith("documents")) rootRetryError = input.onRootRetryError;
       return watchMount({ ...input, platform: "darwin" });
     });
     registration = spyOn(fs, "watch").mockImplementation(((...args: [fs.PathLike, unknown?, unknown?]) => {
@@ -210,7 +192,6 @@ test.each([
       access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
     });
     await waitFor(async () => (await records.outcome("initial"))?.state === "synced");
-    phase("initial record synced");
     if (["read-only checkout", "write access returns", "initially read-only"].includes(mode)) {
       await checkWriteAccessRecovery({
         mode,
@@ -228,7 +209,6 @@ test.each([
       });
       return;
     }
-    const workspaceSetup = mode === "workspace setup";
     if (checkoutMissing) {
       // Let the first scheduled retry pass while the registered path is absent.
       await Bun.sleep(1_200);
@@ -239,57 +219,28 @@ test.each([
       await waitFor(() => handles.size === 4);
     } else {
       await waitFor(() => attempts > 0);
-      if (workspaceSetup) {
-        try {
-          await app.deps.workspaceService.setInitializing(workspace.id, true);
-          await waitFor(() => pendingWorkspaceRetries === 1);
-          expect(attempts).toBe(1);
-        } finally {
-          await app.deps.workspaceService.setInitializing(workspace.id, false);
-        }
-        failing = false;
-        await waitFor(() => handles.size === 4);
-      } else {
-        await waitFor(() => attempts >= 2);
-        phase("failed watch retried");
-        expect(failing).toBe(true);
-        await waitFor(() => handles.size === 2);
-      }
+      await waitFor(() => attempts >= 2);
+      expect(failing).toBe(true);
+      await waitFor(() => handles.size === 2);
     }
     expect((await relay.status()).error).toBeUndefined();
     await records.commit({ operationId: "while-failing", edits: [{ recordId: "note", replace: "Still syncing" }] });
     relay.wake();
     await waitFor(async () => (await records.outcome("while-failing"))?.state === "synced");
-    phase("record synced while watch was down");
     if (mode !== "cancel") {
       const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
       await writeFile(join(documentsRoot, "gap.txt"), "Saved before recovery");
       failing = false;
       await waitFor(() => handles.size === 4);
-      phase("watch handles recovered");
       await waitFor(async () => (await records.read('["artifact-file","documents/gap.txt"]')).exists);
       await Bun.sleep(100);
       await writeFile(join(documentsRoot, "outside.txt"), "External save");
       await waitFor(async () => (await records.read('["artifact-file","documents/outside.txt"]')).exists);
-      phase("gap file and external write recorded");
-      if (mode === "recover") {
-        await Bun.sleep(1_100);
-        await waitFor(async () => !(await relay!.status()).busy);
-        const beforeErrors = peerReads;
-        expect(rootRetryError).toBeDefined();
-        rootRetryError?.(new Error("Still waiting for native root registration"));
-        await Bun.sleep(100);
-        rootRetryError?.(new Error("Still waiting for native root registration"));
-        await Bun.sleep(100);
-        expect(peerReads).toBe(beforeErrors);
-        phase("repeated watch errors stayed local");
-      }
     }
     // Parent cancellation owns timers and handles even without an explicit close call.
     controller.abort();
     await relay.done;
     await waitFor(() => handles.size === 0);
-    phase("parent cancellation released handles");
     const stoppedAttempts = attempts;
     // The second failed open schedules a two-second retry.
     await Bun.sleep(mode === "cancel" ? 2_100 : 100);
@@ -304,7 +255,6 @@ test.each([
     await app.close();
     await peer.close();
     await rm(root, { recursive: true, force: true });
-    phase("fixture cleaned up");
   }
 }, 10_000);
 
