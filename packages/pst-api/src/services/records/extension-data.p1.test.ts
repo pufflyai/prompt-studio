@@ -41,3 +41,39 @@ test("disconnected projects that previously joined retain owner records on expli
     await f.close();
   }
 });
+
+test("local uninstall retires the owner's number only after unrelated links are gone, and never reuses it", async () => {
+  const f = createSqliteRecordsFixture();
+  const other = { projectId: "p", ownerId: "example.other" };
+  const resource = { projectId: "p", extensionId: owner.ownerId, kind: "file", id: "a" };
+  const source = { projectId: "p", extensionId: other.ownerId, kind: "note", id: "source" };
+  const request = { ...resource, prefix: "FL", operationId: "one", record: { kind: "note", value: { title: "One" } } };
+  const kinds = { note: { refs: "links" } };
+  try {
+    await f.records.registerKinds({ ...owner, kinds });
+    await f.records.registerKinds({ ...other, kinds });
+    await f.records
+      .forOwner(other)
+      .commit({ operationId: "create", edits: [{ id: source.id, kind: "note", replace: {} }] });
+    expect((await f.core.resourceNumbers.allocate(request)).shorthand).toBe("FL-1");
+    const from = { ...source, type: source.kind };
+    const to = { ...resource, type: resource.kind };
+    await f.core.resourceEdges.add(from, [to]);
+    await expectRejection(f.extensionData.clear(owner, () => {})).toThrow("Other records still reference");
+    expect((await f.core.resourceNumbers.identity(resource))?.shorthand).toBe("FL-1");
+    const existing = await f.core.resourceEdges.find(from, [to]);
+    await f.core.resourceEdges.removeValidated(from, [to], existing);
+    await f.extensionData.clear(owner, () => {});
+    await f.restart();
+    expect(await f.extensionData.has(owner)).toBe(false);
+    expect(await f.records.forOwner(other).get(source.id)).toBeDefined();
+    await f.records.registerKinds({ ...owner, kinds });
+    expect((await f.core.resourceNumbers.allocate({ ...request, id: "b", operationId: "two" })).shorthand).toBe("FL-2");
+    await f.records
+      .forOwner(owner)
+      .commit({ operationId: "reuse", edits: [{ id: resource.id, kind: "note", replace: {} }] });
+    expect(await f.core.resourceNumbers.identity(resource)).toBeNull();
+  } finally {
+    await f.close();
+  }
+});

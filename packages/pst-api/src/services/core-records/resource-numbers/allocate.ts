@@ -73,7 +73,7 @@ const chosenPrefix = (handle: SpaceHandle, input: NumberAllocations) => {
     return { prefix, extensionId: input.extensionId, resourceKind: input.kind, next: 1 } satisfies ResourcePrefixValue;
   const current = parsePrefix(row.val);
   if (current.extensionId !== input.extensionId || current.resourceKind !== input.kind)
-    throw new Error("resource_prefix_owned");
+    throw new Error(`resource_prefix_owned: ${prefix} belongs to ${current.extensionId} (${current.resourceKind})`);
   return current;
 };
 const createNumbers = (

@@ -1,14 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { createTestApp } from "../../../test-utils/create-test-app";
-import { createResourcesApi } from "./resources";
+import { type OpenTestApp, testWithApp } from "../../../test-utils/test-with-app";
+import { allocationApi } from "./resource-allocation.fixture";
 
-const createHarness = async () => {
+const createHarness = async (open: OpenTestApp) => {
   const root = mkdtempSync(join(tmpdir(), "resource-prefix-scenarios-"));
-  const app = await createTestApp();
+  const app = await open();
 
   const writeSource = (name: string, prefix: unknown) => {
     const sourcePath = join(root, name);
@@ -18,7 +17,7 @@ const createHarness = async () => {
       publisher: "example",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
     };
     writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
     writeFileSync(
@@ -43,7 +42,7 @@ const createHarness = async () => {
   };
 
   const allocate = (projectId: string, name: string) =>
-    createResourcesApi(app.deps, { projectId, extensionId: `example.${name}` }).allocate({ kind: name });
+    allocationApi(app, { projectId, extensionId: `example.${name}` }).allocate({ kind: name });
 
   return {
     allocate,
@@ -56,8 +55,8 @@ const createHarness = async () => {
   };
 };
 
-test("a project whose name has no letters can still allocate", async () => {
-  const harness = await createHarness();
+testWithApp("a project whose name has no letters can still allocate", async (open) => {
+  const harness = await createHarness(open);
   try {
     const project = await harness.app.deps.projectService.create({ name: "2026" });
     await harness.install(project.id, "planner", { $prefix: "project" });
@@ -70,8 +69,8 @@ test("a project whose name has no letters can still allocate", async () => {
   }
 });
 
-test("a rejected install leaves no installed source or project instance behind", async () => {
-  const harness = await createHarness();
+testWithApp("a rejected install leaves no installed source or project instance behind", async (open) => {
+  const harness = await createHarness(open);
   try {
     const project = await harness.app.deps.projectService.create({ name: "Prompt Studio" });
     await harness.install(project.id, "reports", "RP");
