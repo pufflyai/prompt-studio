@@ -20,7 +20,7 @@ export function usesSignedInRunner(values: Record<string, unknown>) {
 
 export class RunnerSignInChangedBeforeDispatch extends PocketCoderError {}
 
-async function transport(ctx: Context, expected?: string) {
+export async function transport(ctx: Context, expected?: string) {
   const account = ctx.account;
   const session = await account?.workspaceSession?.();
   if (!account || !session) throw new Error("Sign in to Cloud to run tests or previews.");
@@ -69,7 +69,7 @@ async function transport(ctx: Context, expected?: string) {
       "Cloud runner",
     );
   };
-  return { api, key };
+  return { api, key, manager: session.managerOrigin };
 }
 
 export const runnerKey = (runId: string) => `runner:${runId}`;
