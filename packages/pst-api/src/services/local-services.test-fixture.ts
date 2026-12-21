@@ -7,14 +7,17 @@ import {
   createActivityEventsDBService,
   createAutomationDBService,
   createDb,
+  createExtensionFilesDBService,
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
   createExtensionUserDataDBService,
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
+  createNotificationsDBService,
   createProjectsDBService,
   createSessionQueueEntriesDBService,
   createSessionsDBService,
+  createWorkspaceSessionsDBService,
   createWorkspacesDBService,
   files,
 } from "pst-db";
@@ -27,6 +30,8 @@ const openLegacy = async () => {
   const { db } = store;
   return {
     db,
+    pglite: store.pglite,
+    extensionFiles: createExtensionFilesDBService(db),
     automation: createAutomationDBService(db),
     activity: createActivityEventsDBService(db),
     queue: createSessionQueueEntriesDBService(db),
@@ -34,6 +39,8 @@ const openLegacy = async () => {
     files: createFilesDBService(db),
     sessions: createSessionsDBService(db),
     workspaces: createWorkspacesDBService(db),
+    notifications: createNotificationsDBService(db),
+    workspaceSessions: createWorkspaceSessionsDBService(db),
     sources: createInstalledExtensionSourcesDBService(db),
     instances: createExtensionInstancesDBService(db),
     extensionUserDataService: createExtensionUserDataDBService(db),
@@ -64,6 +71,7 @@ const openSqlite = async (home: string, storageRoot: string) => {
     });
     return {
       sqlite: connection.sqlite,
+      extensionFiles: state.app.extensionFilesDBService,
       state,
       automation: state.app.automationDBService,
       activity: state.sessionEvents,
@@ -72,6 +80,9 @@ const openSqlite = async (home: string, storageRoot: string) => {
       files: state.app.filesDBService,
       sessions: state.app.sessionsDBService,
       workspaces: state.app.workspacesDBService,
+      notifications: state.app.notificationsDBService,
+      workspaceSessions: state.app.workspaceSessionsDBService,
+      sqliteDb: connection.db,
       sources: state.app.installedExtensionSourcesDBService,
       instances: state.app.extensionInstancesDBService,
       extensionUserDataService: state.extensionBindings.extensionUserDataService,
