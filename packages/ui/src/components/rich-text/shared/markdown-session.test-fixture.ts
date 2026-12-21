@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createTextEditingClient, type TextEditingEvent, type TextEditingRequest } from "@pstdio/sdk/extensions";
 import * as Y from "yjs";
 
@@ -5,10 +6,18 @@ type Host = Parameters<typeof createTextEditingClient>[0];
 const encode = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 /** A controlled wire peer for real public SDK sessions, not host authorization or projection proof. */
-export const markdownSessionFixture = async (records = false, source = "source") => {
-  const root = records ? "t" : "content";
-  let document = new Y.Doc({ gc: false });
-  document.getText(root).insert(0, source);
+export const markdownSessionFixture = async (records: boolean | "converted" = false, source = "source") => {
+  const root = records === true ? "t" : "content";
+  const create = (source: string) => {
+    const document = new Y.Doc({ gc: false });
+    document.getText(root).insert(0, source);
+    if (records === "converted") {
+      const state = Y.encodeStateAsUpdate(document);
+      document.getMap("text-seeds").set(createHash("sha256").update(state).digest("hex"), encode(state));
+    }
+    return document;
+  };
+  let document = create(source);
   const documents = [document];
   const listeners = new Set<(event: unknown) => void>();
   const frames: Uint8Array[] = [];
@@ -126,8 +135,7 @@ export const markdownSessionFixture = async (records = false, source = "source")
       for (const listener of listeners) listener(event);
     },
     async replace(source: string, notify = true) {
-      document = new Y.Doc({ gc: false });
-      document.getText(root).insert(0, source);
+      document = create(source);
       documents.push(document);
       historyId = crypto.randomUUID();
       revision++;

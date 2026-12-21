@@ -42,6 +42,7 @@ export class NativeGraphViews {
     if (cached !== undefined) return cached;
     const h = await this.normalizeAsync(have);
     const r = await this.normalizeAsync(required);
+    if (h.seed !== r.seed && (r.seed || r.index.spans.length)) return false;
     let covered = await nativeStructureCoversAsync(h.index, r.index, this.signal);
     if (covered) {
       // The maintained required-first replay owns the content decision, including official UTF16 cuts.

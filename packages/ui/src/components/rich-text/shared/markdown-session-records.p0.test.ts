@@ -4,36 +4,37 @@ import { markdownSessionFixture } from "./markdown-session.test-fixture";
 import { createMarkdownSessionDocument } from "./markdown-session-document";
 import { createMarkdownTableDraft } from "./markdown-table-draft";
 
-test("Records Markdown uses the admitted writer across editing, undo and composition with a peer", async () => {
-  const f = await markdownSessionFixture(true);
-  const binding = createMarkdownSessionDocument(f.session);
-  try {
-    expect(binding.text.toString()).toBe("source");
-    binding.write("source A");
-    await f.session.flush();
-    expect(f.document.getText("t").toString()).toBe("source A");
-    binding.setComposing(true);
-    binding.write("source A 編");
-    f.remote((t) => t.insert(0, "peer "));
-    binding.write("source A 編集");
-    await binding.setComposing(false);
-    expect(binding.text.toString()).toBe("peer source A 編集");
-    expect(f.draftOpens.length).toBe(1);
-    binding.undo();
-    expect(binding.text.toString()).toBe("peer source A");
-    binding.redo();
-    await f.session.flush();
-    expect(f.document.getText("t").toString()).toBe("peer source A 編集");
-    expect([...f.document.share.keys()]).toEqual(["t"]);
-    expect(f.frames.flatMap((frame) => Y.decodeUpdate(frame).structs.map((s) => s.id.client))).toEqual([
-      2 ** 45,
-      2 ** 45,
-    ]);
-  } finally {
-    binding.destroy();
-    await f.dispose();
-  }
-});
+for (const root of ["t", "content"])
+  test(`Records Markdown uses the admitted writer across editing, undo and composition with a peer on ${root}`, async () => {
+    const f = await markdownSessionFixture(root === "t" ? true : "converted");
+    const binding = createMarkdownSessionDocument(f.session);
+    try {
+      expect(binding.text.toString()).toBe("source");
+      binding.write("source A");
+      await f.session.flush();
+      expect(f.document.getText(root).toString()).toBe("source A");
+      binding.setComposing(true);
+      binding.write("source A 編");
+      f.remote((t) => t.insert(0, "peer "));
+      binding.write("source A 編集");
+      await binding.setComposing(false);
+      expect(binding.text.toString()).toBe("peer source A 編集");
+      expect(f.draftOpens.length).toBe(1);
+      binding.undo();
+      expect(binding.text.toString()).toBe("peer source A");
+      binding.redo();
+      await f.session.flush();
+      expect(f.document.getText(root).toString()).toBe("peer source A 編集");
+      expect([...f.document.share.keys()]).toEqual(root === "t" ? ["t"] : ["content", "text-seeds"]);
+      expect(f.frames.flatMap((frame) => Y.decodeUpdate(frame).structs.map((s) => s.id.client))).toEqual([
+        2 ** 45,
+        2 ** 45,
+      ]);
+    } finally {
+      binding.destroy();
+      await f.dispose();
+    }
+  });
 
 test("a Records table draft keeps a failed preview and retries without losing a peer's other cell", async () => {
   const initial = "| A | B |\n| --- | --- |\n| left | right |";

@@ -1,13 +1,18 @@
 import { diffChars } from "diff";
 import * as Y from "yjs";
 
+// Records reserves writer IDs above the 32-bit Yjs range. Converted sources
+// keep "content" but still need the session's admitted writer, including IME.
+export const isRecordsDocument = (document: Y.Doc) =>
+  document.share.has("t") || (document.clientID >= 2 ** 32 && document.share.has("text-seeds"));
+
 type ChangeOrigin = "remote" | "history" | "composition" | "edit";
 /** A rendering replica keeps composition edits based on the source the person still sees. */
 export const createMarkdownTextDocument = (shared: Y.Doc, beforeRemote?: () => void, sharedOrigin?: object) => {
   // Records admits one specific Yjs writer. The session drains buffered input before
   // receiving peers and owns all tentative branches, so live edits can use that writer.
-  const records = shared.share.has("t") && !shared.share.has("content");
-  const root = records ? "t" : "content";
+  const records = isRecordsDocument(shared);
+  const root = shared.share.has("t") ? "t" : "content";
   const replica = records ? shared : new Y.Doc({ gc: false });
   if (!records) Y.applyUpdate(replica, Y.encodeStateAsUpdate(shared));
   const text = replica.getText(root);

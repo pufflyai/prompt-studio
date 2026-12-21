@@ -40,6 +40,11 @@ existing text field with `""`. Removing it or replacing it with `null` is refuse
 text edits carry their complete authored Yjs state so a later edit remains independent of a refused
 conditional predecessor.
 
+New editors use the Yjs root `t`. Converted documents keep their seeded `content` root and original
+character IDs so offline edits still refer to the same characters. Conversion prepares the same
+seed as the released editor for declared text fields that have never been opened. Native frames
+cannot edit seed or provenance maps, use their entries as characters, or mix the two text roots.
+
 Each space owns a `<space>.db.documents/` directory next to its SQLite file. Back up or restore both
 together under the writer lock. The 256 KiB record and 4 MiB save budgets apply to structured JSON.
 A string moves to file storage only when the corresponding Yjs state produces that exact text.

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import * as Y from "yjs";
+import { seedTextDocument } from "./text-document-seed";
 import { createTextReplica } from "./text-replica";
 
 const family = { body: "family", mac: "sig" };
@@ -173,5 +174,24 @@ test("Records freezes draft parents separately from later typing and ignores old
   } finally {
     replica.dispose();
     host.destroy();
+  }
+});
+
+test("a Records writer edits the original seeded content and refuses a mixed root", async () => {
+  const doc = new Y.Doc();
+  await seedTextDocument(doc, "already here", 19, "a".repeat(64));
+  const recordEditor = { family, exposure, writerId: 2 ** 45, resume: "original" };
+  const replica = createTextReplica({ ...snapshot(doc), recordEditor });
+  try {
+    expect(replica.text.toString()).toBe("already here");
+    replica.text.insert(0, "edit ");
+    const batch = replica.capture();
+    Y.applyUpdate(doc, batch.update!);
+    expect(doc.getText("content").toString()).toBe("edit already here");
+    doc.getText("t").insert(0, "bad");
+    expect(() => replica.receive({ ...snapshot(doc), recordEditor })).toThrow();
+  } finally {
+    replica.dispose();
+    doc.destroy();
   }
 });
