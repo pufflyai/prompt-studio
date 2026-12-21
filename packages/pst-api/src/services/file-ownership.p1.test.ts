@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { createAssetBytesStorage, createFilesStorageService, readableFilePath } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { createFileService } from "./file-service";
-import { testFileStore } from "./file-store.test-fixture";
+import { testLocalServices } from "./local-services.test-fixture";
 
-testFileStore(
+testLocalServices(
   "project file cleanup preserves another workbench's retained assets and updates existing stored paths",
   async (store, root) => {
     const projectId = "asset-bytes";
