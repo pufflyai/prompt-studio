@@ -4,6 +4,7 @@ import type { EndpointApp } from "../../../test-utils/test-with-app";
 
 export type PeerTask =
   | { kind: "open"; path: string }
+  | { kind: "claim-workspace"; path: string }
   | { kind: "delete"; projectId: string }
   | { kind: "bind"; path: string; projectId: string };
 
@@ -36,4 +37,13 @@ export const bindFolder = async (host: EndpointApp, path: string, projectId: str
     retried: retried.status,
     workspaceId: (await retried.json()).workspace.id,
   };
+};
+
+export const waitForClaimSignal = async (root: string, signal: "ready" | "start") => {
+  const file = Bun.file(join(root, signal));
+  const deadline = Date.now() + 15000;
+  while (!(await file.exists())) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for workspace claim ${signal}`);
+    await Bun.sleep(5);
+  }
 };

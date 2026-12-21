@@ -25,7 +25,14 @@ export const createSqliteWorkspacesAppService = (
       kind: "workspace",
       links,
       get: raw.get,
-      custom: ["create", "createStandalone", "createDefault", "softDelete", "setStartupLogFileId"],
+      custom: [
+        "create",
+        "createStandalone",
+        "createDefault",
+        "softDelete",
+        "setStartupLogFileId",
+        "updateProviderOperationProjection",
+      ],
     }),
   );
   const create = async <T extends Parameters<typeof raw.create>[0] | Parameters<typeof raw.createStandalone>[0]>(
@@ -52,33 +59,35 @@ export const createSqliteWorkspacesAppService = (
       );
     });
   };
-  const mutateAnchors = (id: string, refs: ResourceAnchor[] | ResourceRef[], operation: "add" | "remove") =>
+  // Check under the same lock as deletion. A late provider result loses its
+  // conditional update without trying to reopen the deleted history source.
+  const withActiveWorkspace = <T>(id: string, run: (row: NonNullable<ReturnType<typeof raw.get>>) => Promise<T>) =>
     withWorkspaceOperation(db, id, async () => {
       const current = raw.get(id);
       if (!current || current.deleted_at !== null) return null;
-      return admitLocalSource(links, "workspace", current, async () => {
-        const resource = { type: "workspace", id, projectId: current.project_id, extensionId: "pstdio" };
-        const changes =
-          operation === "add"
-            ? await links.add(resource, refs as ResourceAnchor[])
-            : await links.remove(resource, refs);
-        return changes.length ? { record: await service.get(id), changes } : null;
-      });
+      return admitLocalSource(links, "workspace", current, () => run(current));
+    });
+  const mutateAnchors = (id: string, refs: ResourceAnchor[] | ResourceRef[], operation: "add" | "remove") =>
+    withActiveWorkspace(id, async (current) => {
+      const resource = { type: "workspace", id, projectId: current.project_id, extensionId: "pstdio" };
+      const changes =
+        operation === "add" ? await links.add(resource, refs as ResourceAnchor[]) : await links.remove(resource, refs);
+      return changes.length ? { record: await service.get(id), changes } : null;
     });
   return {
     ...service,
+    updateProviderOperationProjection: (
+      id: string,
+      input: Parameters<typeof raw.updateProviderOperationProjection>[1],
+    ) => withActiveWorkspace(id, () => service.updateProviderOperationProjection(id, input)),
     recoverResourceRemovals: cleanup.drain,
     softDelete: (id: string, options?: Parameters<typeof raw.softDelete>[1]) =>
-      withWorkspaceOperation(db, id, async () => {
-        const source = raw.get(id);
-        if (!source || source.deleted_at !== null) return null;
-        return admitLocalSource(links, "workspace", source, async () => {
-          const deleted = raw.softDelete(id, options);
-          if (!deleted) return null;
-          const { workspace } = deleted;
-          const changes = await cleanup.afterRemove({ kind: "workspace", id, projectId: workspace.project_id });
-          return { workspace, changes };
-        });
+      withActiveWorkspace(id, async () => {
+        const deleted = raw.softDelete(id, options);
+        if (!deleted) return null;
+        const { workspace } = deleted;
+        const changes = await cleanup.afterRemove({ kind: "workspace", id, projectId: workspace.project_id });
+        return { workspace, changes };
       }),
     create: (input: Parameters<typeof raw.create>[0], beforeInsert?: Parameters<typeof create>[2]) =>
       create(input, raw.create, beforeInsert),
