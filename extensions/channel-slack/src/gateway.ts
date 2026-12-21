@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gatewayIngress } from "./gateway-ingress";
+import { gatewayWritePermissions } from "./gateway-permissions";
 import {
   encodeGatewayFrame,
   type GatewayFrame,
@@ -10,10 +11,15 @@ import {
 } from "./gateway-protocol";
 import { receiveReactions, retryCleanup } from "./gateway-reactions";
 import { receiveStatus } from "./gateway-status";
-import { gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { serveGatewayPost } from "./gateway-transport";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
 import { openSlackIngress } from "./slack-socket";
+
+const requestLane = (frame: unknown) =>
+  frame && typeof frame === "object" && "kind" in frame && frame.kind === "reaction" && "correlationId" in frame
+    ? String(frame.correlationId)
+    : "post";
 
 const stateDirectory = () => {
   let root = realpathSync(process.cwd());
@@ -62,7 +68,7 @@ export const runGatewayProgram = async (args: string[]) => {
       cleanup.signal,
       { audience: transport.statusAudience },
     );
-    let posting: Promise<void> | undefined;
+    const pending = new Map<string, Promise<void>>();
     try {
       if (appId) {
         closeInbound = await openSlackIngress({
@@ -96,9 +102,10 @@ export const runGatewayProgram = async (args: string[]) => {
       for await (const chunk of process.stdin) {
         for (const frame of read(chunk)) {
           if (status(frame) || reaction(frame) || ingress.receive(frame) || writePermissions.receive(frame)) continue;
-          if (posting) throw new Error("Unexpected concurrent Slack post.");
+          const lane = requestLane(frame);
+          if (pending.has(lane)) throw new Error("Unexpected concurrent Slack write.");
           // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
-          posting = serveGatewayPost(address, transport, frame, writePermissions.check, (chunk) => {
+          const posting = serveGatewayPost(address, transport, frame, writePermissions.check, (chunk) => {
             process.stdout.write(encodeGatewayFrame(chunk));
           })
             .then(
@@ -110,8 +117,9 @@ export const runGatewayProgram = async (args: string[]) => {
               },
             )
             .finally(() => {
-              posting = undefined;
+              pending.delete(lane);
             });
+          pending.set(lane, posting);
         }
       }
     } finally {
@@ -120,7 +128,7 @@ export const runGatewayProgram = async (args: string[]) => {
       writePermissions.close();
       await closeInbound?.();
       process.stdin.destroy();
-      await posting;
+      await Promise.all(pending.values());
       await transport.close();
     }
   } catch (error) {

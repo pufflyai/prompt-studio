@@ -69,6 +69,9 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   requestId?: string;
   /** The earlier message whose running request this message joined. That message posts the answer. */
   joinedId?: string;
+  /** The shared plan was already visible when this message joined the request. */
+  joinedAfterPlan?: true;
+  supervisor?: boolean;
   /** A joined mention still needs a diagnostic if the owner chose silence. */
   quiet?: true;
   connectionGeneration?: number;
@@ -281,6 +284,8 @@ const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage,
 const initialStatus = (message: SlackMessage) =>
   message.tooLong ? ({ status: "failed", diagnostic: "message_too_long" } as const) : ({ status: "queued" } as const);
 
+const supervisorEyes = (binding: Binding) => !!binding.agentTarget && !binding.teamId.startsWith("@");
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
@@ -320,6 +325,7 @@ export const acceptInbound = async (
     schema: 1,
     id,
     generation: binding.generation,
+    supervisor: supervisorEyes(binding),
     ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
     ...initialStatus(message),

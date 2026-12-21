@@ -5,7 +5,12 @@ import { slackChannelId } from "./gateway-protocol";
 
 // Empty files are private to the verified bot. Async I/O keeps the gateway
 // responsive even when the adapter's SQLite database is locked.
-export const reactionMarkers = (root: string, team: string, bot: string, kind: "eyes" | "status" = "eyes") => {
+export const reactionMarkers = (
+  root: string,
+  team: string,
+  bot: string,
+  kind: "eyes" | "status" | "chosen" | "removing" = "eyes",
+) => {
   const volatile = new Set<string>();
   const prefix = `${kind}-${Bun.CryptoHasher.hash("sha256", JSON.stringify([team, bot]), "hex")}-`;
   const path = (channel: string, ts: string) => {
@@ -19,8 +24,7 @@ export const reactionMarkers = (root: string, team: string, bot: string, kind: "
         return true;
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") return false;
-        // The write is already in flight. Preserve cleanup for this process
-        // even if the restart marker could not be saved.
+        if (kind !== "status") throw error;
         warn?.();
         volatile.add(path(channel, ts));
         return true;
