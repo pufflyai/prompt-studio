@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { copyLegacyCore, type LegacyPreferenceSource, type LegacyRecordSource } from "pstdio-legacy-import";
+import { sqliteMarkerName } from "../provider";
 import { stageUpgradeNotifications } from "./../sqlite-services/upgrade-notifications";
 import { openSqliteDatabase } from "./connection.sqlite";
 import { stageOwnership } from "./stage-ownership";
@@ -27,7 +28,7 @@ export const stageSqliteCore = (
         !lstatSync(home).isDirectory() ||
         readdirSync(home).some((name) => {
           const entry = lstatSync(join(home, name));
-          return name === ".pstdio-sqlite-home-v1" || name === "records"
+          return name === sqliteMarkerName || name === "records"
             ? !entry.isDirectory()
             : !entry.isFile() || entry.nlink !== 1;
         })

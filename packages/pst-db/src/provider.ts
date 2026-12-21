@@ -1,3 +1,5 @@
+export const sqliteMarkerName = ".pstdio-sqlite-home-v1";
+
 export const isExperimentalSqliteEnabled = (environment: Record<string, string | undefined> = process.env) =>
   environment.PSTDIO_EXPERIMENTAL_SQLITE === "1";
 
