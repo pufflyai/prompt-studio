@@ -238,3 +238,28 @@ test("project skill and automation choices survive provider changes without shar
     await state.close();
   }
 });
+
+test("connection recovery skips a project marked for deletion before file cleanup finishes", async () => {
+  const state = createSqliteRecordsFixture();
+  try {
+    let connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    const key = { projectId: "p", extensionId: "example.tools", contributionId: "api" };
+    const configuration = { baseUrl: "https://server.example/api", authType: "bearer" as const };
+    await connections.upsert({ ...key, ...configuration, secretRef: "project" });
+    await connections.upsert({ ...key, projectId: null, ...configuration, secretRef: "global" });
+    spyOn(state.core.preferences, "remove").mockRejectedValueOnce(new Error("Interrupted removal"));
+    await expect(connections.remove(key)).rejects.toThrow("Interrupted removal");
+    expect(state.local.projects.remove("p")).toBe(true);
+    await state.restart();
+    connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    await connections.recover();
+    expect(await connections.credentials.get(key)).toBeNull();
+    expect(await connections.get(key)).toBeNull();
+    expect(await connections.listByProject("p")).toEqual([]);
+    expect(await connections.listByExtension("p", key.extensionId)).toEqual([]);
+    expect(await connections.remove(key)).toBeNull();
+    expect((await connections.listAll()).map((row) => row.secret_ref)).toEqual(["global"]);
+  } finally {
+    await state.close();
+  }
+});
