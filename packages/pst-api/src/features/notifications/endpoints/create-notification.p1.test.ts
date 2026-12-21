@@ -1,63 +1,42 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import { waitForSyncEvent } from "../../../test-utils/wait-for-sync-event";
-import type { AppBindings } from "../../../types";
-import { createMemoryConnectionSecretStore } from "../../extensions/connection-secret-store";
 import { writeExtension } from "../../extensions/default-extensions-test-fixtures";
 
-let app: OpenAPIHono<AppBindings>;
-let appHandle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
-let previousDefaultExtensions: string | undefined;
-let previousLogTargets: string | undefined;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-notifications-test-"));
-  previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_LOG_TARGETS = "stdout";
-
-  appHandle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    buildWebviews: false,
-    connectionSecretStore: createMemoryConnectionSecretStore(),
+describeProjectApp("notification routes", (setup) => {
+  let app: EndpointApp["app"];
+  let appHandle: EndpointApp;
+  let tempRoot: string;
+  let previousLogTargets: string | undefined;
+  beforeAll(() => {
+    previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
+    process.env.PSTDIO_LOG_TARGETS = "stdout";
   });
-  app = appHandle.app;
-});
-
-afterAll(async () => {
-  await appHandle.close();
-  if (previousDefaultExtensions === undefined) {
-    delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  } else {
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-  }
-  if (previousLogTargets === undefined) {
-    delete process.env.PSTDIO_LOG_TARGETS;
-  } else {
-    process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
-  }
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-const createProject = async () => {
-  const res = await app.request("/v1/projects", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(folderProjectInput({ name: "Notifications Project" })),
+  setup(
+    (host, root) => {
+      appHandle = host;
+      app = host.app;
+      tempRoot = root;
+    },
+    () => ({ buildWebviews: false }),
+  );
+  afterAll(() => {
+    if (previousLogTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+    else process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
   });
-  expect(res.status).toBe(201);
-  return (await res.json()) as { id: string };
-};
+  const createProject = async () => {
+    const res = await app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(folderProjectInput({ name: "Notifications Project" })),
+    });
+    expect(res.status).toBe(201);
+    return (await res.json()) as { id: string };
+  };
 
-describe("notification routes", () => {
   test("creates, lists, counts, and emits sync events", async () => {
     const project = await createProject();
     const syncEvent = waitForSyncEvent(
@@ -94,19 +73,21 @@ describe("notification routes", () => {
     const created = (await createRes.json()) as { id: string; title: string; status: string };
     expect(created).toMatchObject({ title: "Ticket proposal refined", status: "open" });
     expect(await syncEvent).toMatchObject({ table: "notifications", op: "set" });
-    const activity = await appHandle.deps.activityEventsService.listByResource({
-      projectId: project.id,
-      resourceType: "notification",
-      resourceId: created.id,
-    });
-    expect(activity.events).toEqual([
-      expect.objectContaining({ event_type: "notification.created", source: "api", actor_type: "system" }),
-    ]);
-
+    // Only the legacy provider writes a second copy into the activity table.
+    if ("listByResource" in appHandle.deps.activityEventsService) {
+      const activity = await appHandle.deps.activityEventsService.listByResource({
+        projectId: project.id,
+        resourceType: "notification",
+        resourceId: created.id,
+      });
+      expect(activity.events).toEqual([
+        expect.objectContaining({ event_type: "notification.created", source: "api", actor_type: "system" }),
+      ]);
+    }
     const listRes = await app.request(`/v1/projects/${project.id}/notifications`);
     expect(listRes.status).toBe(200);
     expect(await listRes.json()).toMatchObject({
-      items: [{ id: created.id, title: "Ticket proposal refined" }],
+      items: [{ id: created.id, title: "Ticket proposal refined", source: "api", actorType: "system" }],
     });
 
     const countRes = await app.request(`/v1/projects/${project.id}/notifications/count`);
@@ -159,7 +140,7 @@ describe("notification routes", () => {
   test("creates webview notifications with extension attribution", async () => {
     const project = await createProject();
     const sourcePath = join(tempRoot, "notification-fixture");
-    writeExtension(sourcePath, "notification-fixture");
+    writeExtension(sourcePath, "notification-fixture", undefined, `^${appHandle.deps.extensionApiMode.apiVersion}`);
     await appHandle.deps.extensionService.enableInstalledSourceForProject({
       projectId: project.id,
       sourcePath,
