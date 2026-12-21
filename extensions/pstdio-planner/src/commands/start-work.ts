@@ -86,7 +86,7 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
   const launch = async (prompt: string, onRefused?: () => Promise<void>) => {
     try {
       const session = await ctx.sessions.create({
-        title: `Implement ticket: ${stored.shorthand}`,
+        title: `Implement: (${stored.shorthand}) ${"title" in ticket && ticket.title ? ticket.title : "Untitled"}`,
         workspaceId: workspace.id,
         deviceId: workspace.device?.id,
         anchors: [anchor],
