@@ -8,3 +8,5 @@ Stage the experimental SQLite app database, keychain secret storage, and stable 
 Cancelling an automation no longer interrupts publication of session history it already saved.
 
 Project setup can load the final extension choices immediately, without a delay for more changes after installation finishes.
+
+SQLite hosts choose compatible catalog packages and apply published tools and enablement changes on synced devices. A setup failure can be retried while project data stays available.

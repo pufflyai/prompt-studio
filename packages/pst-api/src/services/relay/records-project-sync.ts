@@ -6,6 +6,7 @@ import type { RecordsService, RecordsSpaceConnection } from "../records/types";
 import type { RelayDeps } from "./deps";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import { reconcileProjectInfo } from "./project-info-owner";
+import { createPublishedToolActivation } from "./published-tool-activation";
 import type { RelayWorkbench } from "./runtime";
 
 const incomplete = () => ({
@@ -34,6 +35,15 @@ export const startRecordsProjectSync = (input: {
   const checkedFolders = new Set<string>();
   let lease: AbortSignal | undefined;
   let projection = Promise.resolve();
+  let tools: ReturnType<typeof createPublishedToolActivation> | undefined;
+  let binding: AbortController | undefined;
+  let selection = 0;
+  let applied = -1;
+  const refreshTools = () => {
+    if (!tools || lease?.aborted || applied === selection || !spaces[0]?.status().downloaded) return;
+    applied = selection;
+    tools.select(String(selection));
+  };
   const reconcile = (active: AbortSignal) =>
     reconcileProjectInfo(
       { ...input.deps, projectInfoService: createCoreProjectInfo(input.records, active) },
@@ -42,13 +52,12 @@ export const startRecordsProjectSync = (input: {
       active,
     );
   const stopChanges = input.records.subscribeProjectChanges((event) => {
-    if (
-      event.projectId !== input.config.workbenchId ||
-      !event.kinds.includes("core/project") ||
-      !lease ||
-      !spaces[0]?.status().downloaded
-    )
-      return;
+    if (event.projectId !== input.config.workbenchId || !lease || lease.aborted) return;
+    if (event.origin === "reset" || (event.origin === "remote" && event.kinds.includes("core/published-extension"))) {
+      selection++;
+      refreshTools();
+    }
+    if (!event.kinds.includes("core/project") || !spaces[0]?.status().downloaded) return;
     const active = lease;
     projection = projection
       .then(async () => {
@@ -64,7 +73,10 @@ export const startRecordsProjectSync = (input: {
   const closeSpaces = async () => {
     const previous = spaces;
     spaces = [];
-    const results = await Promise.allSettled(previous.map((space) => space.disconnect()));
+    binding?.abort();
+    const previousTools = tools;
+    tools = undefined;
+    const results = await Promise.allSettled([...previous.map((space) => space.disconnect()), previousTools?.done()]);
     const failures = results.filter((result) => result.status === "rejected").map((result) => result.reason);
     if (failures.length) throw new AggregateError(failures, "Records project connection cleanup failed");
   };
@@ -99,7 +111,15 @@ export const startRecordsProjectSync = (input: {
         onStatusChange: input.statusChanged,
       };
       const results = await Promise.allSettled([
-        input.records.connectSpace({ ...common, syncSpace: keys.project }),
+        input.records.connectSpace({
+          ...common,
+          syncSpace: keys.project,
+          onStatusChange() {
+            if (attempt.aborted || lease !== attempt) return;
+            refreshTools();
+            input.statusChanged();
+          },
+        }),
         input.records.connectSpace({
           ...common,
           syncSpace: keys.personal,
@@ -127,6 +147,17 @@ export const startRecordsProjectSync = (input: {
         throw failure.reason;
       }
       attempt.throwIfAborted();
+      // Project Records already carry every owner. Reconcile even an unchanged
+      // selection once per binding, but never activate an incomplete download.
+      binding = new AbortController();
+      tools = createPublishedToolActivation({
+        deps: input.deps,
+        projectId: input.config.workbenchId,
+        signal: AbortSignal.any([attempt, binding.signal]),
+        changed: input.statusChanged,
+      });
+      selection++;
+      refreshTools();
       if (spaces[0]?.status().downloaded) await reconcile(attempt);
       input.statusChanged();
     },
@@ -140,6 +171,7 @@ export const startRecordsProjectSync = (input: {
       const failures = stopped.filter((result) => result.status === "rejected").map((result) => result.reason);
       if (failures.length) throw new AggregateError(failures, "Records relay shutdown failed");
     }),
+    toolSetup: () => tools?.status(),
     retry: connection.retry,
     restart: connection.restart,
     prepareRetry: connection.prepareRetry,
@@ -150,7 +182,10 @@ export const startRecordsProjectSync = (input: {
       try {
         await space.continueFromThisDevice(id);
         active.throwIfAborted();
-        if (source === "records" && space.status().downloaded) await reconcile(active);
+        if (source === "records" && space.status().downloaded) {
+          refreshTools();
+          await reconcile(active);
+        }
       } finally {
         input.statusChanged();
       }
@@ -158,7 +193,11 @@ export const startRecordsProjectSync = (input: {
     spaceStatuses: () => [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()],
     async status() {
       const statuses = [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()];
-      return { ...connection.status(), needsAttention: statuses.some((status) => status.needsAttention) };
+      return {
+        ...connection.status(),
+        needsAttention:
+          tools?.status()?.state === "needs-attention" || statuses.some((status) => status.needsAttention),
+      };
     },
   };
 };
