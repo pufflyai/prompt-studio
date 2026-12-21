@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { createProcessSampler } from "./process-sampler";
+import { createProcessSampler } from "pst-diagnostics/process-sampler";
 
 test("reports native CPU time in milliseconds", async () => {
   const sampler = await createProcessSampler();

@@ -264,6 +264,7 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
     if (message?.type === "ready") ready.resolve();
     else if (message?.type === "loaded") {
       recordRss(message.rss);
+      watchdog.answered(message.rss);
       if (message.ok) loaded.resolve(message.value);
       else loaded.reject(workerError(message.error));
     } else if (message?.type === "result") settle(message);
@@ -314,6 +315,7 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
       stopTree();
     },
     options.watchdog,
+    child.pid,
   );
 
   const exited = child.exited.then(async (code) => {
