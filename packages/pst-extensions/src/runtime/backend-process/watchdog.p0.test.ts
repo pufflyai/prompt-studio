@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWatchdog } from "./watchdog";
+import { createCpuBudget } from "./worker-usage";
 
 test("a host that was blocked does not blame a worker whose answers are still unread", async () => {
   const reasons: string[] = [];
@@ -56,4 +57,30 @@ test("an omitted limit keeps the default memory limit", () => {
   } finally {
     watchdog.stop();
   }
+});
+
+test("short CPU bursts recover but idle time cannot buy an unlimited burst", () => {
+  const overBudget = createCpuBudget(0.8, 6000);
+  expect(overBudget(0, 0)).toBe(false);
+  expect(overBudget(25000, 25000)).toBe(false);
+  expect(overBudget(125000, 25000)).toBe(false);
+  expect(overBudget(155000, 55000)).toBe(false);
+  expect(overBudget(155500, 55500)).toBe(true);
+});
+
+test("late replies after termination or normal shutdown do not stop the worker twice", () => {
+  const reasons: string[] = [];
+  const start = () =>
+    createWatchdog(
+      () => {},
+      (reason) => reasons.push(reason),
+      { memoryLimitBytes: 1 },
+    );
+  const failed = start();
+  failed.answered(2);
+  failed.answered(2);
+  const stopped = start();
+  stopped.stop();
+  stopped.answered(2);
+  expect(reasons).toHaveLength(1);
 });
