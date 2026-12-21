@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, setDefaultTimeout } from "bun:test";
 import { apiWebSocket } from "./app";
 import type { RuntimeHost } from "./features/runtime/routes";
-import { createTestApp } from "./test-utils/create-test-app";
+import { testProjectHome } from "./test-utils/test-project-home";
+import type { EndpointApp } from "./test-utils/test-with-app";
 
 const runtimeOrigin = "http://127.0.0.1:43123";
 const runtimeHost: RuntimeHost = {
@@ -18,62 +19,68 @@ const runtimeHost: RuntimeHost = {
 
 setDefaultTimeout(10_000);
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-
-beforeAll(async () => {
-  handle = await createTestApp({ host: { kind: "runtime", runtime: runtimeHost } });
-  handle.app.get("/v1/test-secret-error", () => {
-    throw new Error("failed with runtime-secret");
-  });
-});
-
-afterAll(async () => {
-  await handle?.close();
-});
-
 const loginCode = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get("browser-login") ?? "";
 
-const redeemLoginCode = (code: string) =>
-  handle.app.request(`${runtimeOrigin}/runtime/browser-session`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: runtimeOrigin },
-    body: JSON.stringify({ code }),
-  });
+const browserFixture = (handle: EndpointApp) => {
+  const redeemLoginCode = (code: string) =>
+    handle.app.request(`${runtimeOrigin}/runtime/browser-session`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: runtimeOrigin },
+      body: JSON.stringify({ code }),
+    });
 
-const signInBrowser = async (owner = false) => {
-  const created = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
-    method: "POST",
-    headers: {
-      authorization: "Bearer runtime-secret",
-      ...(owner ? { "x-pstdio-owner-bootstrap": "native-owner-secret" } : {}),
-    },
-  });
-  const { url } = (await created.json()) as { url: string };
-  const { secret } = (await (await redeemLoginCode(loginCode(url))).json()) as { secret: string };
-  return secret;
-};
-
-describe("runtime authentication", () => {
-  test("signs a browser in once through a login link that a bearer holder created", async () => {
+  const signInBrowser = async (owner = false) => {
     const created = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
       method: "POST",
-      headers: { authorization: "Bearer runtime-secret" },
+      headers: {
+        authorization: "Bearer runtime-secret",
+        ...(owner ? { "x-pstdio-owner-bootstrap": "native-owner-secret" } : {}),
+      },
     });
-    expect(created.status).toBe(200);
     const { url } = (await created.json()) as { url: string };
-    expect(url).toStartWith(`${runtimeOrigin}/#browser-login=`);
-    expect(url).not.toContain("runtime-secret");
+    const { secret } = (await (await redeemLoginCode(loginCode(url))).json()) as { secret: string };
+    return secret;
+  };
 
-    const code = loginCode(url);
-    const redeemed = await redeemLoginCode(code);
-    expect(redeemed.status).toBe(200);
-    const { secret } = (await redeemed.json()) as { secret: string };
-    expect(secret).not.toBe("runtime-secret");
-
-    expect((await redeemLoginCode(code)).status).toBe(401);
+  return { handle, redeemLoginCode, signInBrowser };
+};
+const testRuntime = (name: string, run: (fixture: ReturnType<typeof browserFixture>) => Promise<void>) =>
+  testProjectHome(name, async ({ open }) => {
+    const handle = await open({ host: { kind: "runtime", runtime: runtimeHost } });
+    try {
+      handle.app.get("/v1/test-secret-error", () => {
+        throw new Error("failed with runtime-secret");
+      });
+      await handle.startupSettled;
+      await run(browserFixture(handle));
+    } finally {
+      await handle.close();
+    }
   });
+describe("runtime authentication", () => {
+  testRuntime(
+    "signs a browser in once through a login link that a bearer holder created",
+    async ({ handle, redeemLoginCode }) => {
+      const created = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
+        method: "POST",
+        headers: { authorization: "Bearer runtime-secret" },
+      });
+      expect(created.status).toBe(200);
+      const { url } = (await created.json()) as { url: string };
+      expect(url).toStartWith(`${runtimeOrigin}/#browser-login=`);
+      expect(url).not.toContain("runtime-secret");
 
-  test("only the runtime token can create a login link", async () => {
+      const code = loginCode(url);
+      const redeemed = await redeemLoginCode(code);
+      expect(redeemed.status).toBe(200);
+      const { secret } = (await redeemed.json()) as { secret: string };
+      expect(secret).not.toBe("runtime-secret");
+
+      expect((await redeemLoginCode(code)).status).toBe(401);
+    },
+  );
+
+  testRuntime("only the runtime token can create a login link", async ({ handle, signInBrowser }) => {
     const anonymous = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, { method: "POST" });
     expect(anonymous.status).toBe(401);
 
@@ -84,7 +91,7 @@ describe("runtime authentication", () => {
     expect(browser.status).toBe(401);
   });
 
-  test("accepts the browser session as a bearer header for REST and SSE", async () => {
+  testRuntime("accepts the browser session as a bearer header for REST and SSE", async ({ handle, signInBrowser }) => {
     const authorization = `Bearer ${await signInBrowser()}`;
 
     const rest = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
@@ -103,38 +110,47 @@ describe("runtime authentication", () => {
     await sse.body?.cancel();
   });
 
-  test("rejects the browser session replayed as a cookie by another local server", async () => {
-    const cookie = `pstdio_runtime_session=${await signInBrowser()}`;
+  testRuntime(
+    "rejects the browser session replayed as a cookie by another local server",
+    async ({ handle, signInBrowser }) => {
+      const cookie = `pstdio_runtime_session=${await signInBrowser()}`;
 
-    const rest = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
-      headers: { cookie, host: "127.0.0.1:43123" },
-    });
-    expect(rest.status).toBe(401);
-
-    const websocket = await handle.app.request(`${runtimeOrigin}/v1/terminal`, {
-      headers: { connection: "Upgrade", cookie, host: "127.0.0.1:43123", upgrade: "websocket" },
-    });
-    expect(websocket.status).toBe(401);
-  });
-
-  test("authenticates the terminal WebSocket through its protocol list without echoing the secret", async () => {
-    const secret = await signInBrowser();
-    const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handle.app.fetch, websocket: apiWebSocket });
-    try {
-      const socket = new WebSocket(`ws://127.0.0.1:${server.port}/v1/terminal`, ["pstdio", `pstdio.bearer.${secret}`]);
-      const protocol = await new Promise<string>((resolve, reject) => {
-        socket.addEventListener("open", () => resolve(socket.protocol));
-        socket.addEventListener("error", () => reject(new Error("The terminal handshake failed.")));
+      const rest = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
+        headers: { cookie, host: "127.0.0.1:43123" },
       });
-      socket.close();
+      expect(rest.status).toBe(401);
 
-      expect(protocol).toBe("pstdio");
-    } finally {
-      await server.stop(true);
-    }
-  });
+      const websocket = await handle.app.request(`${runtimeOrigin}/v1/terminal`, {
+        headers: { connection: "Upgrade", cookie, host: "127.0.0.1:43123", upgrade: "websocket" },
+      });
+      expect(websocket.status).toBe(401);
+    },
+  );
 
-  test("allows signed read-only webview assets from opaque origins without cookies", async () => {
+  testRuntime(
+    "authenticates the terminal WebSocket through its protocol list without echoing the secret",
+    async ({ handle, signInBrowser }) => {
+      const secret = await signInBrowser();
+      const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handle.app.fetch, websocket: apiWebSocket });
+      try {
+        const socket = new WebSocket(`ws://127.0.0.1:${server.port}/v1/terminal`, [
+          "pstdio",
+          `pstdio.bearer.${secret}`,
+        ]);
+        const protocol = await new Promise<string>((resolve, reject) => {
+          socket.addEventListener("open", () => resolve(socket.protocol));
+          socket.addEventListener("error", () => reject(new Error("The terminal handshake failed.")));
+        });
+        socket.close();
+
+        expect(protocol).toBe("pstdio");
+      } finally {
+        await server.stop(true);
+      }
+    },
+  );
+
+  testRuntime("allows signed read-only webview assets from opaque origins without cookies", async ({ handle }) => {
     const basePath = handle.deps.extensionWebviewAccess
       .runtimeUrl({ installedExtensionId: "missing", webviewId: "missing" })
       .replace(/\/runtime$/, "");
@@ -190,8 +206,8 @@ describe("runtime authentication", () => {
     expect(foreign.status).toBe(403);
   });
 
-  test("invalidates webview capabilities when the runtime is replaced", async () => {
-    const previous = await createTestApp();
+  testProjectHome("invalidates webview capabilities when the runtime is replaced", async ({ open }) => {
+    const previous = await open();
     let staleRuntimeUrl: string;
     try {
       staleRuntimeUrl = previous.deps.extensionWebviewAccess.runtimeUrl({
@@ -201,14 +217,19 @@ describe("runtime authentication", () => {
     } finally {
       await previous.close();
     }
-    const response = await handle.app.request(`${runtimeOrigin}${staleRuntimeUrl}`, {
-      headers: { origin: "null" },
-    });
+    const handle = await open({ host: { kind: "runtime", runtime: runtimeHost } });
+    try {
+      const response = await handle.app.request(`${runtimeOrigin}${staleRuntimeUrl}`, {
+        headers: { origin: "null" },
+      });
 
-    expect(response.status).toBe(404);
+      expect(response.status).toBe(404);
+    } finally {
+      await handle.close();
+    }
   });
 
-  test("rejects arbitrary origins and unauthenticated WebSocket handshakes", async () => {
+  testRuntime("rejects arbitrary origins and unauthenticated WebSocket handshakes", async ({ handle }) => {
     const foreign = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
       headers: { authorization: "Bearer runtime-secret", origin: "http://attacker.example" },
     });
@@ -220,7 +241,7 @@ describe("runtime authentication", () => {
     expect(websocket.status).toBe(401);
   });
 
-  test("allows only exact-origin credentialed preflights", async () => {
+  testRuntime("allows only exact-origin credentialed preflights", async ({ handle }) => {
     const exact = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
       method: "OPTIONS",
       headers: {
@@ -241,28 +262,31 @@ describe("runtime authentication", () => {
     expect(foreign.status).toBe(403);
   });
 
-  test("keeps only liveness public while protecting readiness details and API documentation", async () => {
-    expect((await handle.app.request(`${runtimeOrigin}/healthz`)).status).toBe(200);
-    expect((await handle.app.request(`${runtimeOrigin}/ping`)).status).toBe(200);
-    expect((await handle.app.request(`${runtimeOrigin}/readyz`)).status).toBe(401);
-    expect((await handle.app.request(`${runtimeOrigin}/openapi.json`)).status).toBe(401);
-    expect(
-      (
-        await handle.app.request(`${runtimeOrigin}/readyz`, {
-          headers: { authorization: "Bearer runtime-secret" },
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await handle.app.request(`${runtimeOrigin}/openapi.json`, {
-          headers: { authorization: "Bearer runtime-secret" },
-        })
-      ).status,
-    ).toBe(200);
-  });
+  testRuntime(
+    "keeps only liveness public while protecting readiness details and API documentation",
+    async ({ handle }) => {
+      expect((await handle.app.request(`${runtimeOrigin}/healthz`)).status).toBe(200);
+      expect((await handle.app.request(`${runtimeOrigin}/ping`)).status).toBe(200);
+      expect((await handle.app.request(`${runtimeOrigin}/readyz`)).status).toBe(401);
+      expect((await handle.app.request(`${runtimeOrigin}/openapi.json`)).status).toBe(401);
+      expect(
+        (
+          await handle.app.request(`${runtimeOrigin}/readyz`, {
+            headers: { authorization: "Bearer runtime-secret" },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await handle.app.request(`${runtimeOrigin}/openapi.json`, {
+            headers: { authorization: "Bearer runtime-secret" },
+          })
+        ).status,
+      ).toBe(200);
+    },
+  );
 
-  test("redacts the runtime token from API error payloads", async () => {
+  testRuntime("redacts the runtime token from API error payloads", async ({ handle }) => {
     const response = await handle.app.request(`${runtimeOrigin}/v1/test-secret-error`, {
       headers: { authorization: "Bearer runtime-secret" },
     });
@@ -273,7 +297,7 @@ describe("runtime authentication", () => {
 });
 
 describe("app host ownership", () => {
-  test("uses the runtime token when a different standalone token is present", async () => {
+  testProjectHome("uses the runtime token when a different standalone token is present", async ({ open }) => {
     const previousToken = process.env.PSTDIO_API_TOKEN;
     process.env.PSTDIO_API_TOKEN = "standalone-secret";
     const runtimeHost: RuntimeHost = {
@@ -287,19 +311,18 @@ describe("app host ownership", () => {
       token: "runtime-secret",
     };
 
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      host: { kind: "runtime", runtime: runtimeHost },
-    });
-
+    let handle: EndpointApp | undefined;
     try {
+      handle = await open({
+        host: { kind: "runtime", runtime: runtimeHost },
+      });
       const response = await handle.app.request(`${runtimeOrigin}/runtime/ready`, {
         headers: { authorization: "Bearer runtime-secret" },
       });
 
       expect(response.status).toBe(200);
     } finally {
-      await handle.close();
+      await handle?.close();
       if (previousToken === undefined) {
         delete process.env.PSTDIO_API_TOKEN;
       } else {
@@ -309,26 +332,28 @@ describe("app host ownership", () => {
   });
 });
 
-test("normal browser command actions carry local owner proof into isolated handlers", async () => {
-  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { legacyExtensionApi } = await import("pst-api-contracts/extension-host");
-  const source = await mkdtemp(join(tmpdir(), "owner-authority-"));
-  try {
-    await writeFile(
-      join(source, "package.json"),
-      JSON.stringify({
-        name: "owner-authority",
-        publisher: "example",
-        version: "1.0.0",
-        main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
-      }),
-    );
-    await writeFile(
-      join(source, "extension.ts"),
-      `const can = async action => {
+testRuntime(
+  "normal browser command actions carry local owner proof into isolated handlers",
+  async ({ handle, signInBrowser }) => {
+    const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const mode = handle.deps.extensionApiMode;
+    const source = await mkdtemp(join(tmpdir(), "owner-authority-"));
+    try {
+      await writeFile(
+        join(source, "package.json"),
+        JSON.stringify({
+          name: "owner-authority",
+          publisher: "example",
+          version: "1.0.0",
+          main: "./extension.ts",
+          engines: { pstdio: `^${mode.apiVersion}` },
+        }),
+      );
+      await writeFile(
+        join(source, "extension.ts"),
+        `const can = async action => {
         try { await action(); return true; } catch { return false; }
       };
       const privateAccess = async ctx => ({
@@ -351,56 +376,60 @@ test("normal browser command actions carry local owner proof into isolated handl
             if (access.storage || access.status) return ctx.commands.reject({code:"private_boundary",reason:"Private capabilities belong to the approved action"});
           } }
       ] };`,
-    );
-    const project = await handle.deps.projectService.create({ name: "Local owner authority" });
-    await handle.deps.accountService.registerLocalProject(project.id);
-    await handle.deps.extensionService.enableInstalledSourceForProject({
-      projectId: project.id,
-      installName: "owner-authority",
-      extensionId: "example.owner-authority",
-      name: "owner-authority",
-      displayName: "Owner authority",
-      sourcePath: source,
-      sourceKind: "local_path",
-      manifest: {},
-    });
-    const call = async (token: string, command = "inspect", ownerConfirmed?: true) => {
-      const response = await handle.app.request(
-        `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.${command}/execute`,
-        {
-          method: "POST",
-          headers: { authorization: `Bearer ${token}`, "content-type": "application/json", origin: runtimeOrigin },
-          body: JSON.stringify({ source: "dashboard", ownerConfirmed, metadata: { principalId: "forged" } }),
-        },
       );
-      expect(response.status).toBe(200);
-      return (await response.json()).outcome;
-    };
-    expect(await call("runtime-secret")).toMatchObject({ value: { version: 1, subject: null } });
-    expect(await call(await signInBrowser())).toMatchObject({ value: { version: 1, subject: null } });
-    const owner = await signInBrowser(true);
-    expect(await call(owner)).toMatchObject({ value: { version: 1, subject: null } });
-    expect(await call(owner, "inspect", true)).toMatchObject({ value: { version: 1, subject: null } });
-    expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
-    expect(await call("runtime-secret", "change", true)).toMatchObject({
-      code: "owner_confirmation_required",
-      reason: "Run this action directly in the Prompt Studio desktop app.",
-    });
-    expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
-    expect(await call(owner, "private-action", true)).toMatchObject({
-      value: { owner: { storage: true, status: true }, nested: { storage: false, status: false } },
-    });
-    expect((await call(owner, "change", true)).value).toMatchObject({
-      version: 1,
-      projectId: project.id,
-      subject: { kind: "human" },
-    });
-  } finally {
-    await rm(source, { recursive: true, force: true });
-  }
-});
+      const project = await handle.deps.projectService.create({ name: "Local owner authority" });
+      await handle.deps.accountService.registerLocalProject(project.id);
+      await handle.deps.extensionService.enableInstalledSourceForProject({
+        projectId: project.id,
+        installName: "owner-authority",
+        extensionId: "example.owner-authority",
+        name: "owner-authority",
+        displayName: "Owner authority",
+        sourcePath: source,
+        sourceKind: "local_path",
+        manifest: {},
+      });
+      const call = async (token: string, command = "inspect", ownerConfirmed?: true) => {
+        const response = await handle.app.request(
+          `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.${command}/execute`,
+          {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}`, "content-type": "application/json", origin: runtimeOrigin },
+            body: JSON.stringify({ source: "dashboard", ownerConfirmed, metadata: { principalId: "forged" } }),
+          },
+        );
+        expect(response.status).toBe(200);
+        return (await response.json()).outcome;
+      };
+      expect(await call("runtime-secret")).toMatchObject({ value: { version: 1, subject: null } });
+      expect(await call(await signInBrowser())).toMatchObject({ value: { version: 1, subject: null } });
+      const owner = await signInBrowser(true);
+      expect(await call(owner)).toMatchObject({ value: { version: 1, subject: null } });
+      expect(await call(owner, "inspect", true)).toMatchObject({ value: { version: 1, subject: null } });
+      expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
+      expect(await call("runtime-secret", "change", true)).toMatchObject({
+        code: "owner_confirmation_required",
+        reason: "Run this action directly in the Prompt Studio desktop app.",
+      });
+      expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
+      expect(await call(owner, "private-action", true)).toMatchObject({
+        value: {
+          owner: { storage: mode.storage === "legacy", status: true },
+          nested: { storage: false, status: false },
+        },
+      });
+      expect((await call(owner, "change", true)).value).toMatchObject({
+        version: 1,
+        projectId: project.id,
+        subject: { kind: "human" },
+      });
+    } finally {
+      await rm(source, { recursive: true, force: true });
+    }
+  },
+);
 
-test("the ordinary API bearer cannot bootstrap owner authority", async () => {
+testRuntime("the ordinary API bearer cannot bootstrap owner authority", async ({ handle, signInBrowser }) => {
   const response = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
     method: "POST",
     headers: { authorization: "Bearer runtime-secret", "x-pstdio-owner-bootstrap": "runtime-secret" },
