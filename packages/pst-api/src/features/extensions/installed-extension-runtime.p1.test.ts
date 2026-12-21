@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,11 +10,14 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pst-db";
+import { PreparationStoppedError } from "pst-extensions/preparation-client";
+import { apiLogger } from "../../lib/logger";
 import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
+import { ExtensionWatchStopped } from "./extension-watch-process";
 import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
 import { createInstalledExtensionRuntime, selectExistingSources } from "./installed-extension-runtime";
 
@@ -84,6 +87,46 @@ describe("selectExistingSources", () => {
     }
   });
 });
+
+for (const watcher of ["source", "root"]) {
+  test(`reports ${watcher} watcher errors except for preparation cancelled by shutdown`, async () => {
+    let report: ((error: Error) => void) | undefined;
+    const runtime = createInstalledExtensionRuntime({
+      ...noopRuntimeDeps,
+      extensionService: {} as never,
+      installedExtensionSourcesService: { list: async () => [] } as never,
+      projectService: { list: async () => [] } as never,
+      workspaceService: { getDefault: async () => null } as never,
+      webviewBuilds: false,
+      createRootWatcher: async (input) => {
+        if (watcher === "root") report = input.onError;
+        return createProcess();
+      },
+      createSourceWatcher: async (input) => {
+        if (watcher === "source") report = input.onError;
+        return createProcess();
+      },
+      createWebviewBuildManager: () => createProcess(),
+    });
+    try {
+      await runtime.ready;
+      using errors = spyOn(apiLogger, "error").mockImplementation(() => {});
+      const stopped = new PreparationStoppedError("Extension preparation stopped.");
+      report?.(stopped);
+      expect(errors).toHaveBeenCalledTimes(1);
+      await runtime.stopPreparation();
+      report?.(stopped);
+      report?.(new ExtensionWatchStopped());
+      expect(errors).toHaveBeenCalledTimes(1);
+      const failure = new Error("Cannot read extension");
+      report?.(failure);
+      expect(errors).toHaveBeenCalledTimes(2);
+      expect(errors.mock.calls[1][0]).toMatchObject({ err: failure, event: `extensions.${watcher}_watcher.error` });
+    } finally {
+      await runtime.dispose();
+    }
+  });
+}
 
 describe("createInstalledExtensionRuntime", () => {
   test("does not wait for webview builds when refreshing after source changes", async () => {

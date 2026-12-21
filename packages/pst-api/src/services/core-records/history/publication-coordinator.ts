@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate } from "node:timers/promises";
 import type { createSqliteCoreServices, HistoryChange } from "pst-db/sqlite";
 import { type createProjectWork, ProjectRemovalInProgress } from "../../project-work";
@@ -158,11 +159,14 @@ export const createHistoryPublicationCoordinator = (input: PublicationInput) => 
     } while (dirty);
     return total;
   };
+  // A mutation only wakes the host. A cancelled command must not lend
+  // its project lease to publication of an already committed write.
+  const publish = AsyncLocalStorage.bind(pump);
   const drain = () => {
     if (closing) return Promise.reject(closedReason);
     dirty = true;
     if (running) return running;
-    const operation = Promise.resolve().then(pump);
+    const operation = Promise.resolve().then(publish);
     running = operation;
     // Install both settlement paths before exposing a background wake or its awaitable result.
     void operation.then(

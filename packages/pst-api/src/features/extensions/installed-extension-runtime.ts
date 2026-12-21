@@ -55,15 +55,16 @@ const createInstalledPreparationOwner = () => {
   const releasePreparation = retainExtensionPreparation();
   const watchProcess = process.platform === "darwin" ? createExtensionWatchProcess() : undefined;
   let stopping = false;
-  const reportError = (err: unknown) => {
-    if (stopping && err instanceof PreparationStoppedError) return;
-    apiLogger.error({ err, event: "extensions.webview_build.error" }, "Extension webview build manager failed");
+  const reportFailure = (event: string, message: string) => (err: unknown) => {
+    if (stopping && (err instanceof PreparationStoppedError || err instanceof ExtensionWatchStopped)) return;
+    apiLogger.error({ err, event }, message);
   };
+  const reportError = reportFailure("extensions.webview_build.error", "Extension webview build manager failed");
   const stopPreparation = async () => {
     stopping = true;
     await Promise.all([releasePreparation(), watchProcess?.stop()]);
   };
-  return { watchProcess, stopPreparation, reportError, stopping: () => stopping };
+  return { watchProcess, stopPreparation, reportError, reportFailure, stopping: () => stopping };
 };
 
 const userRoot = (input: InstalledExtensionRuntimeInput, userHome: string, userExtensionsRoot: string) => {
@@ -82,7 +83,7 @@ const userRoot = (input: InstalledExtensionRuntimeInput, userHome: string, userE
 };
 export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntimeInput) => {
   const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
-  const { watchProcess, stopPreparation, reportError, stopping } = createInstalledPreparationOwner();
+  const { watchProcess, stopPreparation, reportError, reportFailure, stopping } = createInstalledPreparationOwner();
   let disposing = false;
   const userHome = resolvePstHome({ env: process.env });
   const userExtensionsRoot = join(userHome, "extensions");
@@ -127,8 +128,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
   const rootWatcher = createRootWatcher(
     {
       listExtensionRoots: async () => [userExtensionRootRegistration, ...(await listRepoExtensionRootRegistrations())],
-      onError: (err) =>
-        apiLogger.error({ err, event: "extensions.root_watcher.error" }, "Extension root watcher failed"),
+      onError: reportFailure("extensions.root_watcher.error", "Extension root watcher failed"),
     },
     watchProcess,
   );
@@ -254,7 +254,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
       onSourceChanged: (sourcePath) => refreshFrontend(sourcePath),
       onSourceAttached: (sourcePath) => refreshFrontend(sourcePath, "attachment"),
       afterSourceChanged: health.afterSourceChanged,
-      onError: (err) => apiLogger.error({ err, event: "extensions.source_watcher.error" }, "Extension watcher failed"),
+      onError: reportFailure("extensions.source_watcher.error", "Extension watcher failed"),
     },
     watchProcess,
   );

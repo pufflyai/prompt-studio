@@ -648,3 +648,30 @@ test("close preserves an asset cleanup failure while still joining the physical 
     await state.close();
   }
 });
+
+test("automation cancellation after a local write cannot cancel its independent history publication", async () => {
+  const state = await publicationFixture();
+  try {
+    const coordinator = await state.coordinator();
+    coordinator.start();
+    await coordinator.drain();
+    const command = new AbortController();
+    await state.projectWork.run(
+      "p",
+      async () => {
+        state.local.sessions.create({ id: "created", project_id: "p", title: "Committed before cancellation" });
+        state.local.history.claim("session", "created", "p", historyAccount);
+        state.notify();
+        command.abort(new DOMException("Command cancelled", "AbortError"));
+        await coordinator.drain();
+      },
+      command.signal,
+    );
+    await state.retire(coordinator);
+    expect(state.errors).toEqual([]);
+    expect(state.local.history.pending()).toEqual([]);
+    expect((await state.query().session("created"))?.row.title).toBe("Committed before cancellation");
+  } finally {
+    await state.close();
+  }
+});
