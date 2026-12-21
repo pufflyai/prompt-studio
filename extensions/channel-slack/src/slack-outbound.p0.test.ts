@@ -874,16 +874,25 @@ test("shares the answer and screenshot together, rechecking permission before co
       )
     )
       return Response.json({ ok: false, error: mode });
-    if (mode === "immediate")
+    if (mode === "partial" || mode === "conflict" || mode === "same") {
+      const share = (ts: string) => ({ public: { C123: [{ ts, thread_ts: target.threadTs }] } });
+      const shares = share("1710000002.000003");
+      const first = mode === "same" ? shares : share("1710000004.000005");
       return Response.json({
         ok: true,
         files: [
-          { id: "F123", shares: { public: { C123: [{ ts: "1710000002.000003", thread_ts: target.threadTs }] } } },
+          { id: "F123", shares: mode === "partial" ? undefined : first },
+          { id: "F456", shares },
         ],
       });
+    }
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
   const info = () => {
+    if (mode === "delayed") {
+      mode = "thread";
+      return Response.json({ ok: true, file: { id: "F123", shares: {} } });
+    }
     if (mode === "thread" || mode === "other") {
       const thread_ts = mode === "thread" ? target.threadTs : "1710000003.000004";
       return Response.json({
@@ -917,9 +926,18 @@ test("shares the answer and screenshot together, rechecking permission before co
         if (["missing_scope", "file_uploads_disabled", "file_upload_size_restricted", "internal_error"].includes(mode))
           return Response.json({ ok: false, error: mode });
         const fields = await req.formData();
-        expect(fields.get("filename")).toBe("shot.png");
+        const filename = String(fields.get("filename"));
+        const ids = new Map([
+          ["shot.png", "F123"],
+          ["other.png", "F456"],
+        ]);
+        expect(ids.has(filename)).toBe(true);
         expect(fields.get("length")).toBe(String(data.length));
-        return Response.json({ ok: true, file_id: "F123", upload_url: new URL("/upload", req.url).href });
+        return Response.json({
+          ok: true,
+          file_id: ids.get(filename),
+          upload_url: new URL("/upload", req.url).href,
+        });
       }
       if (path === "/upload") {
         expect(req.headers.has("authorization")).toBe(false);
@@ -975,12 +993,26 @@ test("shares the answer and screenshot together, rechecking permission before co
     expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
     mode = "other";
     expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
-    mode = "thread";
+    mode = "delayed";
+    calls.length = 0;
     const mapped = { kind: "delivered", messageId: "F123", uploadTs: "1710000002.000003" } as const;
     expect(await post()).toEqual(mapped);
-    mode = "immediate";
+    expect(calls.filter((path) => path === "/api/files.info")).toHaveLength(2);
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(1);
     calls.length = 0;
-    expect(await post()).toEqual(mapped);
+    const pair = () =>
+      client.post({
+        target,
+        text: "Two screenshots",
+        files: ["shot.png", "other.png"].map((name) => ({ name, data: data.toString("base64") })),
+        authorize: async () => true,
+      });
+    mode = "partial";
+    expect(await pair()).toEqual(mapped);
+    mode = "same";
+    expect(await pair()).toEqual(mapped);
+    mode = "conflict";
+    expect(await pair()).toEqual({ kind: "delivered", messageId: "F123" });
     expect(calls).not.toContain("/api/files.info");
     mode = "lost";
     expect(await post()).toEqual({ kind: "uncertain" });
@@ -1008,7 +1040,7 @@ test("shares the answer and screenshot together, rechecking permission before co
     await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
   }
-});
+}, 10000);
 
 test("bot reactions check permission, preserve deliberate eyes and report Slack rejections once", async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), "channels-agent-reactions-"));

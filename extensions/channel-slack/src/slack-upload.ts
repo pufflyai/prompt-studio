@@ -80,75 +80,84 @@ export const uploadReply = async (
   }
 };
 
-function confirmedReceipt(
+type Shares = NonNullable<Awaited<ReturnType<WebClient["files"]["info"]>>["file"]>["shares"];
+
+function threadTimestamps(batch: Shares[], channel: string, thread: string) {
+  const matches = new Set<string>();
+  for (const shares of batch) {
+    for (const entries of [shares?.private?.[channel], shares?.public?.[channel]]) {
+      if (!Array.isArray(entries)) continue;
+      for (const share of entries) {
+        if (share?.thread_ts === thread && typeof share.ts === "string" && slackMessageId.test(share.ts))
+          matches.add(share.ts);
+      }
+    }
+  }
+  return matches;
+}
+
+async function confirmedReceipt(
   client: WebClient,
   channel: string,
   thread: string | undefined,
   files: { id: string }[],
   confirmed: Awaited<ReturnType<WebClient["files"]["completeUploadExternal"]>>["files"],
-): PostResult | Promise<PostResult> {
-  // Slack returns file IDs instead of a chat timestamp. Keep the first as the batch receipt.
+): Promise<PostResult> {
   if (!files.every(({ id }) => confirmed?.some((file) => file.id === id))) return { kind: "uncertain" };
   const file = files[0]!.id;
-  if (!thread) return uploadReceipt(client, channel, file);
-  const completed = confirmed?.find((item) => item.id === file);
-  return threadReceipt(client, file, channel, thread, completed?.shares);
+  if (!thread) {
+    // A Supervisor root needs a timestamp for future replies. Allow manual confirmation if missing.
+    const ts = await lookupShare(client, channel, file);
+    return ts ? { kind: "delivered", messageId: ts } : { kind: "uncertain" };
+  }
+  // The first file confirms delivery. Reactions also need an unambiguous timestamp in this thread.
+  const receipt = { kind: "delivered" as const, messageId: file };
+  const batch = confirmed?.filter((item) => files.some(({ id }) => id === item.id)).map((item) => item.shares) ?? [];
+  const matches = threadTimestamps(batch, channel, thread);
+  if (matches.size > 1) return receipt;
+  const uploadTs = [...matches][0] ?? (await lookupShare(client, channel, file, thread));
+  return uploadTs ? { ...receipt, uploadTs } : receipt;
 }
 
-type Shares = NonNullable<Awaited<ReturnType<WebClient["files"]["info"]>>["file"]>["shares"];
-
-function shareTimestamp(shares: Shares, channel: string, thread: string) {
-  const matches = (shares?.private?.[channel] ?? shares?.public?.[channel] ?? []).filter(
-    (share) => share.thread_ts === thread,
-  );
-  const ts = matches.length === 1 && matches[0]?.ts;
+function readShare(shares: Shares, channel: string, thread?: string) {
+  if (thread) {
+    const matches = threadTimestamps([shares], channel, thread);
+    if (matches.size > 1) return null;
+    return [...matches][0];
+  }
+  const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
   return ts && slackMessageId.test(ts) ? ts : undefined;
 }
 
-// A reaction needs the share timestamp. Missing metadata must never undo a confirmed delivery.
-async function threadReceipt(
-  client: WebClient,
-  file: string,
-  channel: string,
-  thread: string,
-  shares: Shares,
-): Promise<PostResult> {
-  const receipt = { kind: "delivered" as const, messageId: file };
-  try {
-    const ts = shareTimestamp(shares, channel, thread);
-    if (ts) return { ...receipt, uploadTs: ts };
-    const info = await Promise.race([client.files.info({ file }), sleep(1500, undefined, { ref: false })]);
-    if (info?.file?.id !== file) return receipt;
-    const uploadTs = shareTimestamp(info.file.shares, channel, thread);
-    return uploadTs ? { ...receipt, uploadTs } : receipt;
-  } catch {
-    return receipt;
-  }
+async function fileInfo(client: WebClient, file: string, deadline: number) {
+  if (!Number.isFinite(deadline)) return client.files.info({ file });
+  const remaining = deadline - performance.now();
+  if (remaining <= 0) return;
+  return Promise.race([client.files.info({ file }), sleep(remaining, undefined, { ref: false })]);
 }
 
-// A Supervisor root can start a conversation. Retry only the metadata lookup
-// while Slack indexes the share. Never send the confirmed upload again.
-async function uploadReceipt(client: WebClient, channel: string, file: string): Promise<PostResult> {
+// Retry only the metadata lookup while Slack indexes the share. Keep optional
+// reaction metadata within three seconds even when a request stalls.
+async function lookupShare(client: WebClient, channel: string, file: string, thread?: string) {
   let retryAfter = 0;
   let budget = 3000;
+  const deadline = thread ? performance.now() + budget : Number.POSITIVE_INFINITY;
   for (const backoff of [0, 250, 1000]) {
     const delay = Math.max(backoff, retryAfter);
-    if (delay > budget) break;
+    if (delay > Math.min(budget, deadline - performance.now())) break;
     budget -= delay;
     if (delay) await sleep(delay);
     retryAfter = 0;
     try {
-      const info = await client.files.info({ file });
+      const info = await fileInfo(client, file, deadline);
+      if (!info) break;
       if (info.file?.id !== file) continue;
-      const shares = info.file.shares;
-      const ts = (shares?.private?.[channel] ?? shares?.public?.[channel])?.[0]?.ts;
-      if (ts && slackMessageId.test(ts)) return { kind: "delivered", messageId: ts };
+      const ts = readShare(info.file.shares, channel, thread);
+      if (ts !== undefined) return ts;
     } catch (error) {
       const result = fileFailure(error);
       if (result.kind === "rateLimited") retryAfter = result.retryAfterMs;
       else if (result.kind !== "retry") break;
     }
   }
-  // Manual confirmation supplies the root timestamp if Slack never returned it.
-  return { kind: "uncertain" };
 }
