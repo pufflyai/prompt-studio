@@ -1,11 +1,9 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, mock, test } from "bun:test";
 import type { HarnessResumeInput, HarnessStartInput } from "pst-api-contracts";
 import { harnessParamsPreferenceKey } from "pst-db";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -27,8 +25,7 @@ const resumeParamAgent = mock((_ctx: unknown, input: HarnessResumeInput) => ({
   stop: () => {},
 }));
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
+let handle: EndpointApp;
 
 const waitForStart = async () => {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -37,45 +34,43 @@ const waitForStart = async () => {
   }
 };
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-create-session-harness-params-test-"));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([
-      createTestHarnessRecord("param-agent", {
-        provider: {
-          params: {
-            effort: {
-              type: "select",
-              defaultValue: "low",
-              options: [
-                { label: "Low", value: "low" },
-                { label: "High", value: "high" },
-              ],
+describeProjectApp("POST /v1/sessions harness params", (setup) => {
+  setup(
+    (host) => {
+      handle = host;
+    },
+    () => ({
+      harnessRegistry: createTestHarnessRegistry([
+        createTestHarnessRecord("param-agent", {
+          provider: {
+            params: {
+              effort: {
+                type: "select",
+                defaultValue: "low",
+                options: [
+                  { label: "Low", value: "low" },
+                  { label: "High", value: "high" },
+                ],
+              },
+              dryRun: { type: "boolean", defaultValue: false },
             },
-            dryRun: { type: "boolean", defaultValue: false },
+            listModels: () => [{ id: "large" }, { id: "small", paramOverrides: { effort: null } }],
+            start: startParamAgent,
+            resume: resumeParamAgent,
           },
-          listModels: () => [{ id: "large" }, { id: "small", paramOverrides: { effort: null } }],
-          start: startParamAgent,
-          resume: resumeParamAgent,
-        },
-      }),
-      createTestHarnessRecord("no-param-agent", {
-        provider: {
-          resume: resumeParamAgent,
-        },
-      }),
-    ]),
-  });
+        }),
+        createTestHarnessRecord("no-param-agent", {
+          provider: {
+            resume: resumeParamAgent,
+          },
+        }),
+      ]),
+    }),
+  );
+  registerStartCases();
+  registerFollowUpCases();
 });
-
-afterAll(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions harness params", () => {
+function registerStartCases() {
   test("passes defaulted and overridden harness params to the selected harness start input", async () => {
     startParamAgent.mockClear();
     const projectRes = await handle.app.request("/v1/projects", {
@@ -177,7 +172,8 @@ describe("POST /v1/sessions harness params", () => {
     expect(startParamAgent).toHaveBeenCalledTimes(1);
     expect(startParamAgent.mock.calls[0]?.[1].params).toEqual({ effort: "high", dryRun: false });
   });
-
+}
+function registerFollowUpCases() {
   test("ignores stale persisted session params on same-agent follow-up", async () => {
     startParamAgent.mockClear();
     resumeParamAgent.mockClear();
@@ -317,4 +313,4 @@ describe("POST /v1/sessions harness params", () => {
     await waitForStart();
     expect(startParamAgent.mock.calls[0]?.[1].params).toEqual({ dryRun: true });
   });
-});
+}

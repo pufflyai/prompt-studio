@@ -1,46 +1,25 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
-import type { AppBindings } from "../../../types";
+import { testProjectHome } from "../../../test-utils/test-project-home";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { sessionEvents } from "./session-events.fixture";
 
-let app: OpenAPIHono<AppBindings>;
-let closeApp: () => Promise<void>;
-let tempRoot: string;
-let projectId: string;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-archive-session-test-"));
-  ({ app, close: closeApp } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake")]),
-  }));
-
-  const projectRes = await app.request("/v1/projects", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(folderProjectInput({ name: "archive-session-project" })),
-  });
-  const project = await projectRes.json();
-  projectId = project.id;
-});
-
-afterAll(async () => {
-  await closeApp();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions/:id/archive", () => {
-  test("archives a session and emits one activity event", async () => {
+testProjectHome("archiving a session records one archive event", async ({ open, storageRoot }) => {
+  const handle = await open({ harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake")]) });
+  try {
+    await handle.startupSettled;
+    const { app } = handle;
+    const projectRes = await app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(folderProjectInput({ name: "archive-session-project" })),
+    });
+    const project = await projectRes.json();
+    const projectId = project.id;
     const createRes = await app.request("/v1/sessions", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -57,11 +36,10 @@ describe("POST /v1/sessions/:id/archive", () => {
     const archiveRes = await app.request(`/v1/sessions/${session.id}/archive`, { method: "POST" });
     expect(archiveRes.status).toBe(200);
 
-    const activityRes = await app.request(`/v1/sessions/${session.id}/activity`);
-    expect(activityRes.status).toBe(200);
-    const activity = (await activityRes.json()) as {
-      events: Array<{ event_type: string }>;
-    };
-    expect(activity.events[0].event_type).toBe("session_archived");
-  });
+    const events = await sessionEvents(handle, storageRoot, projectId, session.id);
+    expect(events[0]?.event_type).toBe("session_archived");
+    expect(events.filter((e) => e.event_type === "session_archived")).toHaveLength(1);
+  } finally {
+    await handle.close();
+  }
 });
