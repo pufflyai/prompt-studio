@@ -51,6 +51,16 @@ It verifies the complete table inventory, record spaces, file credentials
 and core integrity under the original lock. Joined projects must have
 matching relay inputs. An offline project retains its local orderer.
 
+For an extension replacement, the caller supplies the exact installed
+source path and a prepared Records revision in `extensionUpgrades`. The
+coordinator inspects that immutable revision before opening the database.
+It matches the target and owner against the staged installation registry
+and selects the source attached to each project. An enabled source takes
+precedence over a disabled predecessor. Duplicate, mismatched, missing or
+ambiguous replacements for a selected owner stop the switch. Database paths
+never supply code to load. Rehearsals with explicit `declarations` must keep
+them separate from prepared upgrades.
+
 After verification the coordinator closes the clone and staged databases.
 It writes restore instructions under `backups/sqlite-upgrade-<time>/` and
 commits a checksummed manifest in `pstdio.db.lock/sqlite-upgrade.json`.

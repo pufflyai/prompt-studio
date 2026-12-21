@@ -127,21 +127,23 @@ test(
         `${extensions}/install`,
         { source: { kind: "catalog", name: "pstdio.notes" } },
         201,
-      )) as { extension: { id: string } };
+      )) as { extension: { id: string; sourcePath: string } };
       expect(await legacy(command, {})).toMatchObject({ outcome: { ok: true, value: 41 } });
       if (child) await stopProcess(child);
       child = undefined;
       const control = "global/pg_control";
       expect(existsSync(join(env.PSTDIO_DB_PATH, control))).toBe(true);
+      // The fallback KV kind is "setting". Only the replacement declares "tally".
+      await publishConversionFixture(registry, root, "records", "tally");
       await runTestCommand(process.execPath, ["run", "test:interrupt-upgrade", basename(root), environmentId], {
         cwd: join(import.meta.dirname, "../../../pst-api"),
+        env: { ...process.env, ...env, PSTDIO_TEST_UPGRADE_PATH: installed.extension.sourcePath },
       });
       const journal = join(home, "pstdio.db.lock/sqlite-upgrade.json");
       expect(existsSync(journal)).toBe(true);
       const backups = join(home, "backups");
       const originals = readdirSync(backups).filter((name) => /^sqlite-upgrade-[0-9]+$/.test(name));
       expect(originals).toHaveLength(1);
-      await publishConversionFixture(registry, root, "records");
       for (let attempt = 0; attempt < 2; attempt++) {
         const sqlite = await start("1");
         if (attempt === 0) {
