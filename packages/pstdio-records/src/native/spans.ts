@@ -1,5 +1,7 @@
 import * as Y from "yjs";
+import { nativeHash } from "./binding";
 import { nativeGraphStructStride, yieldNativeGraph } from "./graph-yield";
+import { nativeTextHistory } from "./released-text";
 import { nativeSpanDigest, nativeSpanDigestAsync, nativeSpanRanges } from "./span-digest";
 import { NativeSpanIndex } from "./span-index";
 import {
@@ -73,13 +75,17 @@ const assertOrigins = (index: NativeSpanIndex) => {
       if (ref && !index.find(ref[0], ref[1])) throw new NativeGraphError("Missing native causal origin");
 };
 
-function* nativeItems(document: Y.Doc) {
-  if ([...document.share.keys()].some((name) => name !== "t")) throw new NativeGraphError("Unrelated native root");
+function* nativeItems(document: Y.Doc, history: ReturnType<typeof nativeTextHistory>) {
   if (document.store.pendingStructs || document.store.pendingDs) throw new NativeGraphError("Incomplete native graph");
-  const root = document.getText("t");
+  const root = document.getText(history.root);
   for (const [client, structs] of document.store.clients) {
     let end = -1;
     for (const item of structs) {
+      if (item instanceof Y.Item && item.parent !== root && history.append) {
+        history.append(item);
+        yield undefined;
+        continue;
+      }
       if (!(item instanceof Y.Item) || item.parent !== root || item.parentSub !== null)
         throw new NativeGraphError("Native graph is not plain text or has erased parent identity");
       const span = itemSpan(item);
@@ -111,11 +117,19 @@ const finish = ({ input, cuts }: ReturnType<typeof collection>) => {
   assertOrigins(index);
   return { spans, index };
 };
-const facts = ({ spans, index }: ReturnType<typeof finish>, digest: string) => {
+const facts = (
+  { spans, index }: ReturnType<typeof finish>,
+  digest: string,
+  history: ReturnType<typeof nativeTextHistory>,
+) => {
+  const metadata = history.entries && nativeHash(JSON.stringify(history.entries.sort()));
   return {
     normalization: nativeNormalization,
     index,
-    digest,
+    root: history.root,
+    seed: history.seed,
+    metadata,
+    digest: metadata ? nativeHash(JSON.stringify([history.root, metadata, digest])) : digest,
     insertions: nativeSpanRanges(spans, false),
     deletions: nativeSpanRanges(spans, true),
   };
@@ -124,20 +138,23 @@ const facts = ({ spans, index }: ReturnType<typeof finish>, digest: string) => {
 /** Both drivers consume the same validated Item stream and canonical structural rules. */
 export const nativeDocumentSpans = (document: Y.Doc) => {
   const state = collection();
-  for (const span of nativeItems(document)) append(state, span);
+  const history = nativeTextHistory(document);
+  for (const span of nativeItems(document, history)) if (span) append(state, span);
   const graph = finish(state);
-  return facts(graph, nativeSpanDigest(graph.spans));
+  return facts(graph, nativeSpanDigest(graph.spans), history);
 };
 
 export const nativeDocumentSpansAsync = async (document: Y.Doc, signal: AbortSignal) => {
   const state = collection();
-  for (const span of nativeItems(document)) {
+  const history = nativeTextHistory(document);
+  let count = 0;
+  for (const span of nativeItems(document, history)) {
     signal.throwIfAborted();
-    append(state, span);
-    if (state.input.length % nativeGraphStructStride === 0) await yieldNativeGraph(signal);
+    if (span) append(state, span);
+    if (++count % nativeGraphStructStride === 0) await yieldNativeGraph(signal);
   }
   await yieldNativeGraph(signal);
   const graph = finish(state);
   await yieldNativeGraph(signal);
-  return facts(graph, await nativeSpanDigestAsync(graph.spans, signal));
+  return facts(graph, await nativeSpanDigestAsync(graph.spans, signal), history);
 };

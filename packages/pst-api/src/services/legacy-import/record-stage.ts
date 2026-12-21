@@ -107,7 +107,7 @@ export const recordPlan = async (
   );
   const documents = await documentPlan(source, projectId, owners);
   const signature = requestHash([
-    19,
+    20,
     references?.digest ?? null,
     source.projectionDigest ?? null,
     documents,

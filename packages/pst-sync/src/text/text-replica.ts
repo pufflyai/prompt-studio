@@ -1,4 +1,4 @@
-import type { RecordEditor } from "pst-sync-contracts";
+import { type RecordEditor, recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 
 export interface TextReplicaSnapshot {
@@ -37,16 +37,18 @@ export const createTextReplica = (initial: TextReplicaSnapshot) => {
     received.on("update", () => {
       advanced = true;
     });
+  let root: "t" | "content" | undefined;
   const receiveState = (state: Uint8Array) => {
     advanced = false;
     Y.applyUpdate(received, state);
-    if (writer !== undefined && [...received.share.keys()].some((key) => key !== "t"))
-      throw new Error("Unexpected Records text root");
+    const incoming = writer === undefined ? "content" : recordTextRoot(received.share);
+    if (root && root !== incoming) throw new Error("Records text root changed");
+    root = incoming;
     Y.applyUpdate(document, state, hostOrigin);
   };
   receiveState(initial.state);
   if (writer !== undefined) document.clientID = writer;
-  const text = document.getText(writer === undefined ? "content" : "t");
+  const text = document.getText(root!);
   const local = (update: Uint8Array, origin: unknown) => {
     if (origin === hostOrigin) return;
     frames.push(update);

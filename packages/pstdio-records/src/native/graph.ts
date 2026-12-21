@@ -10,7 +10,6 @@ export const encodeNativeState = (document: Y.Doc) => Buffer.from(Y.encodeStateA
 export const withNativeDocument = <T>(state: string | undefined, work: (document: Y.Doc) => T) => {
   const document = new Y.Doc({ gc: false });
   try {
-    document.getText("t");
     if (state) Y.applyUpdate(document, nativeStateBytes(state));
     return work(document);
   } finally {
@@ -31,6 +30,7 @@ export const normalizeNativeGraph = (state: string) => withNativeDocument(state,
 export const nativeGraphCovers = (have: string, required: string) => {
   const h = normalizeNativeGraph(have);
   const r = normalizeNativeGraph(required);
+  if (h.seed !== r.seed && (r.seed || r.index.spans.length)) return false;
   if (!nativeStructureCovers(h.index, r.index)) return false;
   // Required-first maintained replay is the content check: official UTF16 cuts can change a live unit.
   const replay = withNativeDocument(required, (document) => {

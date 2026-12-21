@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { deriveTextWriterId, type EditorSignature } from "pst-sync-contracts";
+import { deriveTextWriterId, type EditorSignature, recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { textEditingError } from "./text-editing-codec";
 import type { TextEditingDraft } from "./text-editing-types";
@@ -39,7 +39,7 @@ export const createTextEditingDraft = (input: {
     document.destroy();
   };
   const draft: TextEditingDraft = {
-    text: document.getText(input.family ? "t" : "content"),
+    text: document.getText(input.family ? recordTextRoot(document.share) : "content"),
     commit() {
       if (done) return Promise.resolve();
       if (work) return work;

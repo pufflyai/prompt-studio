@@ -3,7 +3,7 @@ import { assetReferenceSchema, resourceActivityOwnerId } from "pst-api-contracts
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclaration } from "pst-api-contracts/extension-kernel";
 import type { LegacyRecordOwner, LegacyRecordRow } from "pst-db";
-import { type OrderedOperation, type OrderedTextChange, openOrderedText, orderedBody } from "pst-sync/records";
+import { type OrderedOperation, orderedBody } from "pst-sync/records";
 import {
   applyVisible,
   type Change,
@@ -13,13 +13,11 @@ import {
   type Json,
   type JsonObject,
   joinPath,
-  mergeText,
   type RecordState,
   type Save,
   type Schema,
   type Store,
   splitPath,
-  valueAt,
   visible,
 } from "pstdio-records";
 import { publishedExtensionsId } from "../../features/extensions/publication/types";
@@ -32,6 +30,7 @@ import { withAsset } from "./assets";
 import { coreOwnerRecord } from "./core-owner";
 import type { stageLinks } from "./links";
 import { publicationMapping } from "./publications";
+import { prepareImportedText, rememberTextEdits, seedDeclaredFields } from "./record-text";
 
 export type RecordOwner = LegacyRecordOwner & {
   installed: boolean;
@@ -109,13 +108,6 @@ const confirmed = (row: LegacyRecordRow, id: string, kind: string) => {
   if (!row.deleted && Object.keys(body.nativeSources).length && !row.native)
     throw new Error("Unsupported legacy canonical channel");
   record.val = importedValue(body.value, body.asset, body.shared);
-  for (const [key, graph] of Object.entries(row.canonical.texts ?? {})) {
-    if (!key.startsWith("/value/") || graph.pending.length) throw new Error("Unresolved legacy text history");
-    const path = key.slice("/value".length);
-    if (mergeText([graph.state]).text !== valueAt(record.val, path)) throw new Error("Legacy text mismatch");
-    record.texts![path] = graph.state;
-  }
-  checkLimits([record]);
   return stamp(record);
 };
 
@@ -173,14 +165,11 @@ const applyField = (change: Change, field: LegacyField) => {
     change.set[joinPath(...keys)] = field.set;
   }
 };
-// Only the self-contained state enters the new wire format. Keep the original
-// seed and path with the change until replay has checked its provenance.
-const sources = new WeakMap<Change, OrderedTextChange[]>();
 const pendingChange = (owner: RecordOwner, edit: OrderedOperation["edits"][number]) => {
   const change: Change = address(owner, edit.recordId);
   if (edit.deleted) return { ...change, del: true as const };
   for (const field of edit.changes) applyField(change, field);
-  if (edit.texts?.length) sources.set(change, edit.texts);
+  if (edit.texts?.length) rememberTextEdits(change, edit.texts);
   for (const text of edit.texts ?? []) {
     const [channel, ...keys] = text.path;
     if (channel !== "value" || !keys.length) throw new Error("Invalid legacy text address");
@@ -199,36 +188,6 @@ export const pendingOperation = (owner: RecordOwner, operation: OrderedOperation
     ...(operation.edits.some((edit) => edit.condition) && { conditional: true }),
     changes: operation.edits.map((edit) => pendingChange(owner, edit)),
   }) satisfies Save;
-
-// Convert deltas into self-contained drafts before writing pending pages. A
-// refused earlier operation can no longer strand its successor's insertions.
-const completeTexts = async (id: string, row: LegacyRecordRow, canonical: RecordState | undefined, pending: Save[]) => {
-  const states = { ...canonical?.texts };
-  for (const save of pending) {
-    for (const change of save.changes) {
-      if (change.id !== id || !change.text) continue;
-      for (const text of sources.get(change) ?? []) {
-        const path = joinPath(...text.path.slice(1));
-        const { state } = mergeText([states[path], text.update]);
-        const { document } = await openOrderedText(
-          row.recordId,
-          row.canonical?.lifetime ?? "initial",
-          text.path,
-          row.canonical?.value ?? null,
-          { state, seed: text.seed, pending: [] },
-        );
-        try {
-          if (document.store.pendingStructs || document.store.pendingDs)
-            throw new Error("Incomplete legacy text history");
-          change.text[path] = states[path] = state;
-        } finally {
-          document.destroy();
-        }
-      }
-      sources.delete(change);
-    }
-  }
-};
 
 const attachLinks = (
   record: RecordState,
@@ -288,6 +247,18 @@ const registerArtifact = (store: Store, kind: string) => {
   if (!store.schema[kind]) store.registerKinds({ [kind]: { indexes: [["id"]] } });
 };
 
+const settleLocalRecord = async (record: RecordState, row: LegacyRecordRow, fields?: readonly string[]) => {
+  const settled = emptyRecord(record.id, record.kind);
+  settled.deleted = settled.vdeleted = record.vdeleted;
+  if (!record.vdeleted) {
+    settled.val = record.val;
+    settled.texts = record.optimisticTexts ?? record.texts;
+    if (fields?.length) await seedDeclaredFields(row, settled, fields);
+    checkLimits([settled]);
+  }
+  return stamp(settled);
+};
+
 export const importRecord = async (
   owner: RecordOwner,
   row: LegacyRecordRow,
@@ -302,7 +273,9 @@ export const importRecord = async (
   const base = confirmed(row, id, kind);
   const pending = queue.get(id) ?? [];
   queue.delete(id);
-  if (pending.length) await completeTexts(id, row, base, pending);
+  const fields = owner.schema[kind]?.text;
+  await prepareImportedText(id, row, base, pending, fields, joined);
+  if (base) checkLimits([base]);
   let record = visible(id, kind, base, pending);
   const expected = row.deleted ? {} : importedValue(row.value, row.asset, row.shared);
   if (!record || row.deleted !== record.vdeleted || (!row.deleted && !isDeepStrictEqual(record.val, expected)))
@@ -354,13 +327,9 @@ export const importRecord = async (
       pending,
       stamp,
     );
-  checkLimits([record]);
-  if (joined || !pending.length) return record;
-  const settled = emptyRecord(record.id, record.kind);
-  settled.deleted = settled.vdeleted = record.vdeleted;
-  if (!record.vdeleted) {
-    settled.val = record.val;
-    settled.texts = record.optimisticTexts ?? record.texts;
+  if (joined || !pending.length) {
+    checkLimits([record]);
+    return record;
   }
-  return stamp(settled);
+  return settleLocalRecord(record, row, fields);
 };

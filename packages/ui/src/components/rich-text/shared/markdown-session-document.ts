@@ -1,7 +1,7 @@
 import type { TextEditingSession } from "@pstdio/sdk/extensions";
 import { diffChars } from "diff";
 import * as Y from "yjs";
-import { createMarkdownTextDocument } from "./markdown-text-document";
+import { createMarkdownTextDocument, isRecordsDocument } from "./markdown-text-document";
 
 type Origin = "remote" | "history" | "composition" | "edit" | "reset";
 const clone = (document: Y.Doc) => {
@@ -18,7 +18,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
   let draftHistory = historyId;
   const startDraft = () => {
     const draft = session.createDraft();
-    const captured = draft.text.doc!.share.has("t")
+    const captured = isRecordsDocument(draft.text.doc!)
       ? new Y.UndoManager(draft.text, { captureTimeout: Number.POSITIVE_INFINITY })
       : undefined;
     return { ...draft, captured };
@@ -121,7 +121,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
   };
   return {
     get text() {
-      return preview?.getText(draft?.captured ? "t" : "content") ?? draft?.text ?? binding.text;
+      return preview?.getText(draft?.text.doc?.share.has("t") ? "t" : "content") ?? draft?.text ?? binding.text;
     },
     write(source: string, group?: object) {
       if (preview) throw new Error("This composition is still waiting to be saved");

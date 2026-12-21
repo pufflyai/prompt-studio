@@ -7,7 +7,6 @@ export const normalizeNativeGraphAsync = async (state: string, signal: AbortSign
   signal.throwIfAborted();
   const document = new Y.Doc({ gc: false });
   try {
-    document.getText("t");
     if (state) Y.applyUpdate(document, new Uint8Array(Buffer.from(state, "base64")));
     await yieldNativeGraph(signal);
     return await nativeDocumentSpansAsync(document, signal);

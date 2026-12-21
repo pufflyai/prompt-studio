@@ -30,15 +30,16 @@ function* claims(raw: Y.Item, cuts: number[]) {
   parts.push(tail.str);
   return parts.join("");
 }
-const assertItem = (raw: Y.Item) => {
+const assertItem = (raw: Y.Item, root: string) => {
   const parent: unknown = raw.parent;
-  if (raw.parentSub !== null || (parent !== null && parent !== "t"))
+  if (raw.parentSub !== null || (parent !== null && parent !== root))
     throw new NativeGraphError("Native frame has an unsupported parent");
   if (!(raw.content instanceof Y.ContentString) && !(raw.content instanceof Y.ContentDeleted))
     throw new NativeGraphError("Native frame has unsupported content");
 };
 
 interface FrameClaims {
+  root: string;
   before: NativeSpanIndex;
   result: NativeSpanIndex;
   declaredWriters: ReadonlySet<number>;
@@ -74,7 +75,7 @@ function* assertContent(
 }
 
 function* assertClaims(raw: Y.Item, context: FrameClaims) {
-  assertItem(raw);
+  assertItem(raw, context.root);
   const end = nativeRangeEnd(raw.id.client, raw.id.clock, raw.length);
   const live = yield* claims(raw, context.result.itemCuts(raw.id.client, raw.id.clock, end));
   const range = context.result.range(raw.id.client, raw.id.clock, end);
@@ -130,6 +131,15 @@ function* frameChecks(update: string, context: FrameClaims) {
   yield* assertDeletions(decoded, context.result);
 }
 
+const frameContext = (
+  before: ReturnType<typeof normalizeNativeGraph>,
+  after: ReturnType<typeof normalizeNativeGraph>,
+  declaredWriters: ReadonlySet<number>,
+) => {
+  if (before.root !== after.root || before.metadata !== after.metadata)
+    throw new NativeGraphError("Native frame changed its source history");
+  return { before: before.index, result: after.index, root: before.root, declaredWriters };
+};
 const completeFrame = (basis: string, update: string) =>
   withNativeDocument(basis, (document) => {
     Y.applyUpdate(document, nativeStateBytes(update));
@@ -141,7 +151,7 @@ export const validateNativeFrame = (basis: string, update: string, declaredWrite
   const before = normalizeNativeGraph(basis);
   const completed = completeFrame(basis, update);
   const after = normalizeNativeGraph(completed);
-  const context = { before: before.index, result: after.index, declaredWriters };
+  const context = frameContext(before, after, declaredWriters);
   for (const _ of frameChecks(update, context)) {
   }
   if (!nativeGraphCovers(completed, basis)) throw new NativeGraphError("Native frame lost its basis");
@@ -160,7 +170,7 @@ export const validateNativeFrameAsync = async (
   const completed = completeFrame(basis, update);
   const after = await views.normalizeAsync(completed);
   let count = 0;
-  for (const _ of frameChecks(update, { before: before.index, result: after.index, declaredWriters })) {
+  for (const _ of frameChecks(update, frameContext(before, after, declaredWriters))) {
     signal.throwIfAborted();
     if (++count % nativeGraphStructStride === 0) await yieldNativeGraph(signal);
   }
