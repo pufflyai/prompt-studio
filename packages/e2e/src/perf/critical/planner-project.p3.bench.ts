@@ -118,6 +118,8 @@ await runScenario("B6", async (capture) => {
         pages().findLast(
           (result) =>
             result.request?.search === "Planner stress background" &&
+            // Filter statistics also use offset zero, but never carry a row cursor.
+            result.request.limit > 0 &&
             result.request.offset === 0 &&
             !result.request.cursor,
         );
@@ -170,15 +172,23 @@ await runScenario("B6", async (capture) => {
       });
       capture.record("page", performance.now() - paging);
       const mounted = await rows.count();
-      const title = (await rows.first().innerText()).match(
-        /Planner stress background \d{4}(?: with a longer title that wraps across several lines of the shared card)?/,
-      )?.[0];
-      assert(title, "Expected generated ticket title missing");
+      // Virtualized lists mount overscan rows that can disappear during a refresh.
+      // Move a ticket the user can actually see, keeping its identity across the update.
+      const visibleId = await rows.evaluateAll((elements) => {
+        const viewport = elements[0]?.closest('[aria-label="Collection list"]')?.getBoundingClientRect();
+        if (!viewport) return;
+        return elements.find((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.height > 0 && rect.top >= viewport.top && rect.bottom <= viewport.bottom;
+        })?.id;
+      });
+      assert(visibleId, "No ticket in the list viewport");
       await drain();
-      const ticket = requests
-        .flatMap((entry) => entry.rows)
-        .find((entry) => (entry.title ?? entry.values?.title) === title);
+      const ticket = requests.flatMap((entry) => entry.rows).find((entry) => entry.id === visibleId);
       assert(ticket, "The visible ticket must have a measured query result identity");
+      const title = ticket.title ?? ticket.values?.title;
+      assert(title, "Expected generated ticket title missing");
+      assert.match(title, /^Planner stress background \d{4}/);
       const moving = performance.now();
       await runtime.execute(fixture.projectId, "update-ticket", { id: ticket.id, status: "In Progress" });
       await expect(rows.filter({ hasText: title })).toContainText("In Progress");

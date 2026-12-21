@@ -13,15 +13,17 @@ await runScenario("B1", (capture) =>
     const lifecycle = app.browser
       .contexts()[0]!
       .pages()
-      .find((page) => !page.url().startsWith(app.runtime.origin));
+      .find((page) => page.url() === "pstdio://lifecycle/index.html");
     assert(lifecycle, "Startup window missing");
     const painted = await lifecycle.evaluate(() => {
       const paint = performance.getEntriesByName("first-contentful-paint")[0];
-      if (!paint) throw new Error("Startup window did not report its first paint");
-      return performance.timeOrigin + paint.startTime;
+      return paint ? performance.timeOrigin + paint.startTime : undefined;
     });
     const budgets = desktopBudgets();
-    capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
+    // ADR 0037: Chromium can omit paint timing on Linux. Keep measuring the
+    // remaining phases. capture.finish() still fails for the missing window metric.
+    if (painted === undefined) capture.detail("missing-paint", "Startup window did not report first contentful paint");
+    else capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
     capture.record("shell", performance.now() - app.startedAt, budgets.coldStartMs);
     const projects = await request(app.runtime, "/projects");
     assert.equal(projects.length, 0, "First launch must begin with an empty home");

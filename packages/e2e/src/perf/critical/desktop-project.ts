@@ -132,8 +132,11 @@ export const selectProject = async (page: Page, name: string) => {
 export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFixture) => ({
   async home() {
     await selectProject(page, fixture.project.name);
-    // Selecting the already active project leaves its open Sidenav level.
-    await page.getByRole("tab", { name: fixture.project.name, exact: true }).click();
+    // A restored workbench can still be inside a level after switching projects.
+    // Use its own navigation control instead of clicking the switching tab twice.
+    const back = page.getByRole("button", { name: "Back to project", exact: true });
+    if (await back.isVisible()) await back.click();
+    else await page.getByRole("tab", { name: fixture.project.name, exact: true }).click();
   },
   async conversation() {
     await this.home();
