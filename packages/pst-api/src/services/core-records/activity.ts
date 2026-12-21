@@ -6,6 +6,7 @@ import {
   resourceActivityEntrySchema,
 } from "pst-api-contracts";
 import { type JsonObject, type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import { discussionContent } from "../../features/activity/resource-activity-links";
 import { localId, recordId } from "../records/identity";
 import { createActivityAttachments } from "./activity-attachments";
 import { activityEntryLinks } from "./activity-links";
@@ -100,10 +101,9 @@ export const createCoreResourceActivity = (input: ActivityInput) => {
       if (existing) return hydrate(existing.value);
       const previous = await records.query({ kind: "activity", where: { type: "entry", scope, retryKey }, limit: 1 });
       if (previous.rows.length) throw new Error("Activity key was reused with changed content.");
-      const { attachments, links } = await activityEntryLinks(records, resource, body, author, subject);
-      const { key: _key, attachmentIds: _ids, ...content } = body;
+      const { attachments, links, discussion } = await activityEntryLinks(records, resource, body, author, subject);
       const entry = resourceActivityEntrySchema.parse({
-        ...content,
+        ...discussionContent(body, discussion, preserved?.source),
         id,
         resource,
         author,
@@ -228,11 +228,20 @@ export const createCoreResourceActivity = (input: ActivityInput) => {
     resolve: (resource: ResourceRef, id: string, resolved: boolean) =>
       update(resource, id, (entry) => ({ ...entry, resolved })),
     ...createActivityAttachments(input, records, assets),
-    watch(resource: ResourceRef, listener: () => void) {
-      activityScope(input.projectId, resource);
-      return input.records.subscribeProjectChanges((event) => {
-        if (event.projectId === input.projectId && (event.origin === "reset" || event.kinds.includes("core/activity")))
-          listener();
+    async includesResource(resource: ResourceRef, ids: string[]) {
+      const scope = activityScope(input.projectId, resource);
+      const rows = await records.getMany(ids);
+      // A removed entry no longer carries its old scope. Refresh conservatively.
+      return rows.some((row) => !row || row.value.scope === scope);
+    },
+    watchEntries(listener: (ids?: string[]) => void) {
+      return input.records.subscribeSpaceChanges(input.projectId, (event, ids) => {
+        if (event.space.type !== "project") return;
+        if (event.origin === "reset") return listener();
+        if (!event.kinds.includes("core/activity")) return;
+        if (!ids.length) return listener();
+        const entries = ids.filter((id) => id.startsWith("core:activity:entry:")).map((id) => localId("core", id));
+        if (entries.length) listener(entries);
       });
     },
   };

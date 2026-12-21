@@ -14,7 +14,7 @@ import type { createExtensionStorageDBService } from "pst-db";
 import type { AssetStore } from "pst-sync";
 import { initialRecordRevision } from "pst-sync/records";
 import { canonicalJson, type Json, type StorageRecordIndex } from "pst-sync-contracts";
-import { activityEntryLinks } from "./resource-activity-links";
+import { activityEntryLinks, discussionContent } from "./resource-activity-links";
 
 export { resourceActivityOwnerId };
 export const activityStorageOwner = (projectId: string) => ({
@@ -140,17 +140,9 @@ export const createResourceActivityStore = (
     const result = await store.transaction(async (locked) => {
       const previous = await replayActivity(locked, { receiptId, request, recordId, scope, retryKey });
       if (previous) return previous;
-      const { attachments, reviewQuote, discussionSessionId } = await activityEntryLinks(
-        locked,
-        resource,
-        input,
-        author,
-      );
-      const { key: _key, attachmentIds: _ids, ...content } = input;
+      const { attachments, discussion } = await activityEntryLinks(locked, resource, input, author);
       const entry = resourceActivityEntrySchema.parse({
-        ...content,
-        sessionId: preserved?.source ? undefined : discussionSessionId,
-        ...(reviewQuote ? { quote: reviewQuote } : {}),
+        ...discussionContent(input, discussion, preserved?.source),
         id,
         resource,
         author,

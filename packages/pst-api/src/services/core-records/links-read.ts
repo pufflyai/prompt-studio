@@ -74,7 +74,7 @@ export const relatedSharedLocalIds = (
   const row = linkedItem(handle, projectId, anchor);
   if (!row) return { ids: [], next: null };
   const direction = options.direction ?? "outgoing";
-  const scope = requestHash([projectId, kind, row.id, direction]);
+  const scope = requestHash([projectId, kind, row.id, anchor.type, direction]);
   const page = handle.store.referencePage({
     id: row.id,
     dir: "out",
@@ -88,6 +88,7 @@ export const relatedSharedLocalIds = (
     const value = links[`${ref.role}:${ref.dst}`];
     const target = localReferenceTarget(value, ref.dst);
     if (!target || target.type !== kind || !roles.has(ref.role)) continue;
+    if (itemAnchor(projectId, row, ref.role, value).type !== anchor.type) continue;
     const flags = linkFlags(value);
     if ((direction !== "incoming" && flags.fromTarget) || (direction !== "outgoing" && flags.fromItem))
       ids.add(target.id);

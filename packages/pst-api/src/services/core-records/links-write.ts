@@ -2,7 +2,7 @@ import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-ke
 import type { Change, Json } from "pstdio-records";
 import { authorChanges } from "../records/author";
 import type { SpaceHandle } from "../records/service";
-import { itemLinks, linkedItem, linkFlags, linkObject, linkPointer } from "./links-state";
+import { itemAnchor, itemLinks, linkedItem, linkFlags, linkObject, linkPointer } from "./links-state";
 import type { LocalLinkChange, LocalResource } from "./links-types";
 
 const updateEntry = (input: {
@@ -16,7 +16,12 @@ const updateEntry = (input: {
 }) => {
   const { change, resource, anchor, previous, operation } = input;
   const path = linkPointer(input.field, input.key);
-  if (change.unset?.includes(path) || change.set?.[`${path}/fromTarget`] === true) return false;
+  if (
+    change.unset?.includes(path) ||
+    change.unset?.includes(`${path}/fromTarget`) ||
+    change.set?.[`${path}/fromTarget`] === true
+  )
+    return false;
   const flags = linkFlags(previous);
   if (flags.fromTarget === (operation === "add")) return false;
   if (operation === "add") {
@@ -46,7 +51,6 @@ export const mutateSharedLinks = async (input: {
   for (const anchor of input.anchors) {
     const row = linkedItem(handle, resource.projectId, anchor, operation === "add");
     if (!row) continue;
-    if (operation === "remove" && changes.has(row.id)) continue;
     const { field, links } = itemLinks(handle, row);
     if (!field) throw new Error("Linked item has no declared reference field");
     const change = changes.get(row.id) ?? { id: row.id, kind: row.kind };
@@ -55,6 +59,11 @@ export const mutateSharedLinks = async (input: {
         ? [`${("role" in anchor && anchor.role) || "context"}:${target}`]
         : Object.keys(links).filter((key) => key.slice(key.indexOf(":") + 1) === target);
     for (const key of keys) {
+      if (
+        operation === "remove" &&
+        itemAnchor(resource.projectId, row, key.slice(0, key.indexOf(":")), links[key]).type !== anchor.type
+      )
+        continue;
       if (!updateEntry({ change, field, key, resource, anchor, previous: links[key], operation })) continue;
       changes.set(row.id, change);
       events.push({

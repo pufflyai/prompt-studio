@@ -76,6 +76,28 @@ const seed = async (home: string, joined: boolean) => {
       { key: "reply-1", kind: "comment", body: "I agree", replyToId: comment.id },
       author,
     );
+    const implementation = await activity.append(
+      ref,
+      { key: "implementation", kind: "implementation", body: "Ready" },
+      author,
+    );
+    const review = await activity.append(
+      ref,
+      {
+        key: "review",
+        kind: "review",
+        body: "See finding",
+        implementationId: implementation.id,
+        verdict: "changes_requested",
+        findings: [{ severity: "minor", body: "Check the data", path: "example.ts", startLine: 42 }],
+      },
+      { ...author, id: "reviewer" },
+    );
+    const finding = await activity.append(
+      ref,
+      { key: "answer", kind: "comment", body: "Addressed", reviewFinding: { reviewId: review.id, index: 0 } },
+      author,
+    );
     await storage.flushStatistics();
     const space = await createSyncSpace({
       projectId: "p",
@@ -101,6 +123,8 @@ const seed = async (home: string, joined: boolean) => {
           : [],
       },
       comment,
+      review,
+      finding,
       reply,
       input,
       attachment,
@@ -116,13 +140,16 @@ test.each([
 ])("activity comments, replies, files and retries use their core addresses after staging, joined=%p", async (joined) => {
   const home = await mkdtemp(join(tmpdir(), "ps-activity-"));
   try {
-    const { options, comment, reply, input, attachment } = await seed(home, joined);
+    const { options, comment, reply, review, finding, input, attachment } = await seed(home, joined);
     await stageSqliteRecords(options);
-    expect((await stageSqliteRecords(options)).records).toMatchObject({ live: 4, pending: joined ? 3 : 0 });
+    expect((await stageSqliteRecords(options)).records).toMatchObject({ live: 7, pending: joined ? 6 : 0 });
     const staged = join(home, "upgrade/staged");
     const store = openPreferenceStage(staged, "p", "project.db");
     try {
-      expect(store.count("core/activity")).toBe(4);
+      expect(store.count("core/activity")).toBe(7);
+      expect(
+        store.referencePage({ id: `core:${activityEntryId(review.id)}`, dir: "in", role: "finding", limit: 10 }).rows,
+      ).toMatchObject([{ src: `core:${activityEntryId(finding.id)}` }]);
       const id = `core:${activityEntryId(comment.id)}`;
       expect(store.referencePage({ id, dir: "in", limit: 10 }).rows).toMatchObject([
         { role: "reply", src: `core:${activityEntryId(reply.id)}` },
@@ -145,8 +172,9 @@ test.each([
       const activity = manager.core.resourceActivity({ projectId: "p" });
       expect(await activity.get(ref, comment.id)).toEqual(comment);
       expect(await activity.append(ref, input, author)).toEqual(comment);
-      expect((await activity.query(ref)).items).toHaveLength(2);
-      expect(await activity.unresolved(ref)).toBe(1);
+      expect((await activity.query(ref)).items).toHaveLength(5);
+      expect((await activity.get(ref, finding.id)).quote).toBe("Finding 1 · example.ts:42 · Check the data");
+      expect(await activity.unresolved(ref)).toBe(2);
       expect(
         await activity.attach(ref, {
           key: "upload",
