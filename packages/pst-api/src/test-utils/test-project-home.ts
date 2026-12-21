@@ -6,7 +6,7 @@ import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "
 import { createMemoryConnectionSecretStore } from "../features/extensions/connection-secret-store";
 import { openTestApp, type TestAppOptions } from "./create-test-app";
 
-type TestHome = {
+export type TestHome = {
   root: string;
   home: string;
   mode: ExtensionApiMode;
