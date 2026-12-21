@@ -1017,8 +1017,10 @@ test.each([
   "normal",
   "restart",
   "superseded",
+  "older reservation",
 ])("explicit eyes removal reconciles a late temporary add (%s)", async (scenario) => {
   const supersede = scenario === "superseded";
+  const lostAdds = scenario === "older reservation" ? 2 : 1;
   const root = mkdtempSync(join(tmpdir(), "channels-late-"));
   const controller = new AbortController();
   const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
@@ -1029,7 +1031,7 @@ test.each([
   const client = {
     reactions: {
       async add() {
-        if (++adds === 1) throw new Error("Lost response");
+        if (++adds <= lostAdds) throw new Error("Lost response");
         visible = true;
       },
       async remove() {
@@ -1047,6 +1049,7 @@ test.each([
     transport.reaction({ target, messageTs, emoji: "eyes", action, protect: true, authorize: async () => true });
   try {
     await expect(transport.react("add", "C123", messageTs)).rejects.toThrow("Lost response");
+    if (lostAdds === 2) expect((await react("add")).kind).toBe("uncertain");
     const removal = react("remove");
     await absent.promise;
     if (supersede) expect((await react("add")).kind).toBe("delivered");
@@ -1062,7 +1065,7 @@ test.each([
     }
     await active.react("add", "C123", messageTs);
     await active.react("remove", "C123", messageTs);
-    expect(adds).toBe(supersede ? 2 : 1);
+    expect(adds).toBe(supersede ? 2 : lostAdds);
     expect(visible).toBe(supersede);
   } finally {
     controller.abort();
@@ -1070,7 +1073,7 @@ test.each([
   }
 });
 
-test("a protected eyes add fails before contacting Slack when the override cannot be saved", async () => {
+test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejection (%s)", async (failure) => {
   const root = mkdtempSync(join(tmpdir(), "channels-override-"));
   const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
   let adds = 0;
@@ -1078,12 +1081,16 @@ test("a protected eyes add fails before contacting Slack when the override canno
     reactions: {
       async add() {
         adds++;
+        rmSync(join(root, "markers"), { recursive: true, force: true });
+        await Bun.write(join(root, "markers"), "not a directory");
+        throw { data: { error: "invalid_name" } };
       },
     },
   } as unknown as WebClient;
+  if (failure === "rollback") mkdirSync(join(root, "markers"));
   const transport = botReactions(
     client,
-    join(root, "unavailable"),
+    join(root, "markers"),
     "T123",
     "U123",
     new AbortController().signal,
@@ -1099,7 +1106,7 @@ test("a protected eyes add fails before contacting Slack when the override canno
       authorize: async () => true,
     });
     expect(result.kind).toBe("rejected");
-    expect(adds).toBe(0);
+    expect(adds).toBe(failure === "reserve" ? 0 : 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

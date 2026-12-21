@@ -123,7 +123,9 @@ function agentReactions(
       if (reserved === null) return { kind: "rejected" } as const;
       const outcome = await writeReaction(client, args, action);
       if (reserved && outcome && outcome !== "absent" && outcome.kind !== "uncertain")
-        await chosen.forget(args.channel, messageTs);
+        await chosen.forget(args.channel, messageTs).catch(() => {
+          console.warn("Could not roll back the rejected Slack eyes reservation.");
+        });
       return outcome;
     };
     const run = async (): Promise<PostResult | undefined> => {
@@ -135,6 +137,8 @@ function agentReactions(
         // no_reaction does not rule out a late temporary add. Suppress replay
         // across restarts without relinquishing ownership to a deliberate add.
         await removing.remember(args.channel, messageTs);
+        // Under the message lock only an older deliberate add can own this marker.
+        await chosen.forget(args.channel, messageTs);
         return;
       }
       if (emoji === "eyes") await override();
