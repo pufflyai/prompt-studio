@@ -23,18 +23,27 @@ export const enableSkillSource = async (
   });
 };
 
-export const seedRecordSkills = async (handle: EndpointApp, sourcePath: string, projectId: string, names: string[]) => {
+export const seedRecordSkills = async (
+  handle: EndpointApp,
+  sourcePath: string,
+  projectId: string,
+  names: Array<string | { name: string; description: string; content: string }>,
+) => {
   await enableSkillSource(handle, projectId, sourcePath, "skill-browser");
   const owner = { projectId, ownerId: "pstdio.skill-browser" };
   const service = handle.deps.recordsService!;
   await service.registerKinds({ ...owner, kinds: { skill: { indexes: [{ equality: ["name"] }] } } });
   await service.forOwner(owner).commit({
     operationId: "seed",
-    edits: names.map((name) => ({
-      id: `skill:${name}`,
-      kind: "skill",
-      replace: { name, description: "A skill", files: { "SKILL.md": `# ${name}` } },
-    })),
+    edits: names.map((row) => {
+      const { name, description, content } =
+        typeof row === "string" ? { name: row, description: "A skill", content: `# ${row}` } : row;
+      return {
+        id: `skill:${name}`,
+        kind: "skill",
+        replace: { name, description, files: { "SKILL.md": content } },
+      };
+    }),
   });
 };
 

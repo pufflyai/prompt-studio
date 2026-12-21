@@ -53,7 +53,7 @@ export const loadSkillContext = async (input: RecordsSkillsInput, projectId: str
   signal.throwIfAborted();
   if (snapshot.stale || input.catalog.readPublishedSnapshot(projectId)?.generation !== snapshot.generation)
     throw new StaleRecordSkill("Skill contribution generation changed");
-  const context: SkillContext = { projectId, snapshot, units: [], diagnostics: new Map() };
+  const context: SkillContext = { projectId, snapshot, units: [], packageSkills: new Map(), diagnostics: new Map() };
   for (const skill of snapshot.runtime.skills) {
     const enabled = resolveEnabledSourceForRecord(
       skill.sourcePath,
@@ -112,7 +112,12 @@ export const loadSkillContext = async (input: RecordsSkillsInput, projectId: str
         pref: undefined,
         projectId,
       });
-      if (item) context.units.push({ ...identity, id: item.id, type: "static", skill: item });
+      if (item) {
+        context.units.push({ ...identity, id: item.id, type: "static", skill: item });
+        const sameName = context.packageSkills.get(item.name) ?? [];
+        sameName.push(item);
+        context.packageSkills.set(item.name, sameName);
+      }
     }
   }
   return context;
