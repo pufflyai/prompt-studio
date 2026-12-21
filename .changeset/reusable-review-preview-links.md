@@ -2,4 +2,4 @@
 "cloud-control": patch
 ---
 
-Explain in the launch-cloud-demo skill that preview URLs work for one open only, and how to share a reusable link without posting them.
+Explain how authorized reviewers can reopen a preview in Prompt Studio Cloud without exposing the local machine.
