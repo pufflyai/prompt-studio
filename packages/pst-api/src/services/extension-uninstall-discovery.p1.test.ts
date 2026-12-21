@@ -1,31 +1,14 @@
-import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect } from "bun:test";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
-import { EventBus } from "../features/sync/event-bus";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
+import { testExtensionServices } from "./extension-services.test-fixture";
 
-test.each(["before registration", "during registration"])("uninstall wins over discovery %s", async (phase) => {
-  const root = mkdtempSync(join(tmpdir(), "extension-uninstall-discovery-"));
-  const sourcePath = join(root, ".pstdio", "extensions", "planner");
-  mkdirSync(sourcePath, { recursive: true });
-  const database = await createDb({ path: ":memory:" });
-  try {
-    const projectService = createProjectService({
-      syncService: createSyncService({ db: database.db }),
-      eventBus: new EventBus(),
-      projectsDBService: createProjectsDBService(database.db),
-    });
-    const sources = createInstalledExtensionSourcesDBService(database.db);
+for (const phase of ["before registration", "during registration"]) {
+  testExtensionServices(`uninstall wins over discovery ${phase}`, async (deps, root) => {
+    const sourcePath = join(root, ".pstdio", "extensions", "planner");
+    mkdirSync(sourcePath, { recursive: true });
+    const { projectService, installedExtensionSourcesService: sources, extensionInstancesService: instances } = deps;
     const readSource = sources.getBySourcePath;
     const discoveryRead = Promise.withResolvers<void>();
     const releaseDiscovery = Promise.withResolvers<void>();
@@ -39,14 +22,7 @@ test.each(["before registration", "during registration"])("uninstall wins over d
       }
       return source;
     };
-    const instances = createExtensionInstancesDBService(database.db);
-    const service = createExtensionService({
-      projectService,
-      installedExtensionSourcesService: sources,
-      extensionInstancesService: instances,
-      extensionUserDataService: createExtensionUserDataDBService(database.db),
-      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    });
+    const service = createExtensionService(deps);
     const project = await projectService.create({ name: "Discovery race" });
     const snapshot = {
       projectId: project.id,
@@ -80,8 +56,5 @@ test.each(["before registration", "during registration"])("uninstall wins over d
 
     expect(await sources.getBySourcePath(sourcePath)).toBeNull();
     expect(await instances.list({ scope_id: project.id, scope_type: "project" })).toEqual([]);
-  } finally {
-    await database.close();
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+  });
+}
