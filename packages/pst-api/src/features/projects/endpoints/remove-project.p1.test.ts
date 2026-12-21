@@ -4,10 +4,11 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { savedViewsKind } from "@pstdio/sdk/extensions";
 import { createTextReplica } from "pst-sync/text";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
-import { testProjectHome } from "../../../test-utils/test-project-home";
+import { testProjectHome, testSqliteProjectHome } from "../../../test-utils/test-project-home";
 import type { EndpointApp } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 import { fireExtensionEvent, fireExtensionEventAsync } from "../../extensions/extension-event-runtime";
@@ -265,7 +266,8 @@ describe("DELETE /v1/projects/:id", () => {
     expect(worktreePath).toBeTruthy();
     expect(existsSync(worktreePath!)).toBe(true);
 
-    await app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+    const removed = await app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+    expect(removed.status, await removed.text()).toBe(204);
 
     expect(existsSync(worktreePath!)).toBe(false);
     expect(existsSync(join(repoRoot, "README.md"))).toBe(true);
@@ -586,4 +588,38 @@ removalTest("an offline team copy cannot bypass Cloud's local removal checks", a
   routes.openapi(removeProjectRoute, removeProjectHandler({ ...appHandle.deps, accountService }));
   expect((await routes.request(`/projects/${project.id}`, { method: "DELETE" })).status).toBe(409);
   expect(await appHandle.deps.projectService.get(project.id)).not.toBeNull();
+});
+
+testSqliteProjectHome("deleting a project with saved views works while another project is frozen", async ({ open }) => {
+  const host = await open();
+  try {
+    await host.startupSettled;
+    const { projectService, recordsService } = host.deps;
+    const create = async (name: string) => {
+      const { id } = await projectService.create({ name });
+      await recordsService!.registerKinds({
+        projectId: id,
+        ownerId: "example.boards",
+        kinds: { "saved-view": savedViewsKind },
+      });
+      return id;
+    };
+    const frozen = await create("Already removing");
+    const target = await create("Delete this");
+    projectService.work.freeze(frozen);
+    try {
+      expect((await host.deps.syncService.getFullState()).projects).toContainEqual(
+        expect.objectContaining({ id: target }),
+      );
+      const response = await host.app.request(`/v1/projects/${target}`, { method: "DELETE" });
+      expect(response.status, await response.text()).toBe(204);
+      expect(await projectService.get(target)).toBeNull();
+      expect(projectService.work.blocked(frozen)).toBe(true);
+      expect(await projectService.get(frozen)).not.toBeNull();
+    } finally {
+      projectService.work.release(frozen);
+    }
+  } finally {
+    await host.close();
+  }
 });

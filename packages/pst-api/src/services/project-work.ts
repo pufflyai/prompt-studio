@@ -40,6 +40,14 @@ export const createProjectWork = () => {
       }
     },
     assertAvailable,
+    assertRecordAccess(id: string) {
+      if (!suspended.has(id)) return;
+      const owner = cleanup.getStore();
+      if (owner?.id === id && owner.active) return;
+      const lease = leaseContext.getStore();
+      if (lease?.id === id && lease.active && !lease.signal.aborted) return;
+      throw new ProjectRemovalInProgress();
+    },
     freeze(id: string) {
       suspended.add(id);
       for (const [controller, lease] of active.get(id) ?? [])
