@@ -241,7 +241,8 @@ test("one collaborative document survives large encrypted updates, catch-up and 
   const cluster = await openCluster(fixture, 2);
   try {
     const [writer, reader] = cluster.devices;
-    const body = Array.from({ length: 24 }, () =>
+    // A single 5.12 MB document crosses both the relay update and structured commit boundaries.
+    const body = Array.from({ length: 64 }, () =>
       Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString("base64"),
     ).join("");
     writer!.replica.saveValue("large", "test/ticket", { title: "Shared", body });
