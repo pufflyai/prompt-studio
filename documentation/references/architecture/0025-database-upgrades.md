@@ -6,6 +6,21 @@ Prompt Studio opens an embedded PGlite database by default. Existing homes keep 
 
 The [SQLite pilot](../../adrs/0185-local-data-on-sqlite.md) requires Bun 1.4.4, matching extension builds and a separate, initially empty home. The host checks for the SQLite home marker on subsequent opens. It refuses to open a PGlite home in SQLite mode. Switching the flag off does not convert an experimental home back to PGlite. To return to the released runtime, use the original home with the flag unset.
 
+The core schema lives in `packages/pst-db/src/db/schemas.sqlite.ts`.
+Generate SQLite migrations with `bun run --cwd packages/pst-db db:generate`.
+The Bun SQLite connection applies the packaged Drizzle journal to `app.db`.
+Each Records space has its own store schema and indexes.
+
+The bridge saves the last applied position and a digest of the complete
+Yjs state for project information, history references and the private
+history index. These live checkpoints under `state/sync-checkpoints` do
+not disable uploads. The importer reconstructs each document from its
+snapshot and updates before trusting a checkpoint. A changed document
+cannot reuse an older checkpoint. The separate `state/sync-upgrades`
+directory records a frozen project and its verified completion receipts.
+The [relay cutover](0029-blind-relay.md#protocol-2-and-project-upgrades)
+happens separately from the local conversion.
+
 Offline qualification copies a locked PGlite database and stages the converted data under `upgrade/staged`. Import pages and their cursors commit together. On restart the importer verifies already committed pages before continuing. A conflicting value or a damaged snapshot stops verification. Staging leaves the live database in place and does not activate SQLite. Keep the original home intact. The staged directory alone is insufficient for recovery because some file references still point to the original storage.
 
 The separate conversion coordinator is exercised on disposable homes. It

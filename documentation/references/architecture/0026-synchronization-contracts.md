@@ -4,7 +4,45 @@
 
 The opt-in [Records engine](../../adrs/0184-records-on-items-per-space.md) uses one encrypted stream per project space. The shared project space and each user's private space have separate replicas, SQLite files and relay documents. Extension ownership still controls access inside each space. A save is atomic within one space. Local changes become visible after durable commit, and offline edits stay queued until the relay accepts them.
 
-The pilot requires extension API 0.7 and [declared record kinds](../sdk/0004-storage.md). Existing homes use the released PGlite runtime and extension API 0.6.8. The rest of this page describes that runtime.
+The pilot requires extension API 0.7 and [declared record kinds](../sdk/0004-storage.md). Existing homes use the released PGlite runtime and extension API 0.6.8. The last section below covers that runtime.
+
+### How replicas converge
+
+| Rule | What happens |
+| --- | --- |
+| 1. Relay order | Apply batches in sequence order and each save in its batch position. Wall clocks never break ties. |
+| 2. Field conflicts | Compare each changed path with the position the writer observed. A returning device cannot overwrite a newer value on that path. |
+| 3. Shape changes | Merge independent object paths. A replacement of a parent conflicts with an edit below it. |
+| 4. Deletion | A deletion marker prevents late edits from reviving a deleted item. |
+| 5. Conditional saves | If a requested condition fails, refuse the whole save and record the outcome. Ordinary saves can retain unaffected paths. |
+| 6. Atomic groups | All edits in one save share a pending entry. The replica commits an ordered batch in one SQLite transaction. |
+| 7. Collaborative text | Merge Yjs updates for declared fields with a common history. Keep unrelated legacy text for recovery on its original device. |
+| 8. Manual order | Store a position on each item. A move changes the item's position between its neighbors. |
+| 9. Retries | Reuse the update ID. Encrypted device counters prevent duplicate application after relay cleanup. |
+| 10. Offline edits | Above 1,000 unsent saves, combine eligible edits. Leave imported operations intact until the device has reconciled its legacy state. |
+| 11. Catch-up | Verify the latest state, then apply subsequent batches. Its device counters identify local batches already included. |
+| 12. Rebuild | A complete replica can establish a replacement state on an empty relay. Other replicas adopt it before sending remaining work. |
+| 13. Live changes | Notify local subscribers after durable commit so a refreshed query sees committed values. |
+
+### Which device starts a converted space
+
+On [project cutover](0029-blind-relay.md#protocol-2-and-project-upgrades),
+a device compares the verified legacy cursors with the relay's frozen heads
+for that space. Every document must match, with no skipped data. A complete
+device publishes its canonical values first, then sends pending edits as
+ordinary saves. If two devices race, the relay accepts only one initial
+state. The other device adopts the accepted state.
+
+If no complete device has connected yet, the user can wait or explicitly
+continue from this device. The choice applies to one space and one set of
+heads. A change to that evidence invalidates the choice.
+
+Returning devices compare pending edits against both the legacy base and
+the accepted changes since cutover. A dropped path gets an outcome and a
+local recovery copy. Items that were never shared, including saved views,
+team preferences and project skills, are created only if absent. For a
+conflicting ID the existing shared value wins. The device keeps its local
+version for recovery without attributing a shared edit to the user.
 
 ## Released record streams
 
