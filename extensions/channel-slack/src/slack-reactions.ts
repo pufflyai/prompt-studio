@@ -66,7 +66,7 @@ export const removeEyes = async (
   }
 };
 
-// A deliberate eyes reaction transfers ownership from the temporary indicator.
+// The parent may expire a receipt before this child finishes authorization or the Slack call.
 export const orderReactions = () => {
   const pending = new Map<string, Promise<unknown>>();
   return <T>(channel: string, ts: string, run: () => Promise<T>) => {
@@ -87,6 +87,8 @@ function agentReactions(
   client: WebClient,
   markers: ReturnType<typeof reactionMarkers>,
   chosen: ReturnType<typeof reactionMarkers>,
+  removing: ReturnType<typeof reactionMarkers>,
+  signal: AbortSignal,
   bot: string,
   ordered: ReturnType<typeof orderReactions>,
   check: CheckWrite,
@@ -101,24 +103,43 @@ function agentReactions(
   }) => {
     if (target.botUserId !== bot || !target.threadTs || !emojiName.test(emoji) || !slackMessageId.test(messageTs))
       return { kind: "accessDenied" };
-    const run = async (): Promise<PostResult> => {
+    const args = { channel: target.channelId, timestamp: messageTs, name: emoji };
+    const override = async () => {
+      // Keep the override through a restart, until the working request ends.
+      if (protect || (await markers.owns(args.channel, messageTs))) await chosen.remember(args.channel, messageTs);
+      await markers.forget(args.channel, messageTs);
+      await removing.forget(args.channel, messageTs);
+    };
+    const run = async (): Promise<PostResult | undefined> => {
       const unavailable = await check(target, authorize);
       if (unavailable) return unavailable;
-      const args = { channel: target.channelId, timestamp: messageTs, name: emoji };
       try {
         await client.reactions[action](args);
       } catch (error) {
         const failure = reactionFailure(action, error);
         if (failure) return failure;
+        if (emoji === "eyes" && action === "remove" && (await markers.owns(args.channel, messageTs))) {
+          // no_reaction does not rule out a late temporary add. Suppress replay
+          // across restarts without relinquishing ownership to a deliberate add.
+          await removing.remember(args.channel, messageTs);
+          return;
+        }
       }
-      if (emoji === "eyes") {
-        // Keep the override through a restart, until the working request ends.
-        if (protect || (await markers.owns(args.channel, messageTs))) await chosen.remember(args.channel, messageTs);
-        await markers.forget(args.channel, messageTs);
-      }
+      if (emoji === "eyes") await override();
       return { kind: "delivered", messageId: messageTs };
     };
-    return emoji === "eyes" ? ordered(target.channelId, messageTs, run) : run();
+    const result = await ordered(args.channel, messageTs, run);
+    if (result) return result;
+    // Leave the queue between checks so a newer deliberate add can supersede removal.
+    const wait = (ms: number) => sleep(ms, undefined, { signal });
+    const owns = () => removing.owns(args.channel, messageTs);
+    await wait(1000);
+    const removed = await removeEyes(client, args, wait, owns, undefined, ordered);
+    if (!removed) return { kind: "uncertain" };
+    await ordered(args.channel, messageTs, async () => {
+      if (await owns()) await override();
+    });
+    return { kind: "delivered", messageId: messageTs };
   };
   return reaction;
 }
@@ -141,6 +162,7 @@ export function botReactions(
 ) {
   const markers = reactionMarkers(root, team, bot);
   const chosen = reactionMarkers(root, team, bot, "chosen");
+  const removing = reactionMarkers(root, team, bot, "removing");
   const ordered = orderReactions();
   const retries = new Map<string, ReturnType<typeof setTimeout>>();
   signal.addEventListener(
@@ -152,7 +174,12 @@ export function botReactions(
     { once: true },
   );
   const add = async (args: EyesArgs, key: string, warn?: () => void): Promise<void> => {
-    if (signal.aborted || (await chosen.owns(args.channel, args.timestamp))) return;
+    if (
+      signal.aborted ||
+      (await chosen.owns(args.channel, args.timestamp)) ||
+      (await removing.owns(args.channel, args.timestamp))
+    )
+      return;
     try {
       await addEyes(client, args, markers, warn);
     } catch (error) {
@@ -175,8 +202,9 @@ export function botReactions(
     async recoverReactions(visit: (channel: string, ts: string) => void) {
       await markers.recover(visit);
       await chosen.recover(visit);
+      await removing.recover(visit);
     },
-    reaction: agentReactions(client, markers, chosen, bot, ordered, check),
+    reaction: agentReactions(client, markers, chosen, removing, signal, bot, ordered, check),
     async react(action: "add" | "remove", channel: string, timestamp: string, warn?: () => void) {
       const key = `${channel}:${timestamp}`;
       const args = { channel, timestamp, name: "eyes" };
@@ -185,6 +213,7 @@ export function botReactions(
       const owns = async () => {
         clearTimeout(retries.get(key));
         retries.delete(key);
+        await removing.forget(channel, timestamp);
         if (await chosen.owns(channel, timestamp)) {
           await markers.forget(channel, timestamp);
           await chosen.forget(channel, timestamp);

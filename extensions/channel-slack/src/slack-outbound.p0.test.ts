@@ -983,3 +983,89 @@ test("working eyes retry after Slack's delay only while the request is active", 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the child orders reactions after the parent stops waiting for an add receipt", async () => {
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const client = {
+    reactions: {
+      async add() {
+        started.resolve();
+        await finish.promise;
+        calls.push("add");
+      },
+      async remove({ timestamp }: { timestamp: string }) {
+        calls.push(timestamp);
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, "", "T123", "U123", new AbortController().signal, async () => undefined);
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const react = (action: "add" | "remove", messageTs = target.threadTs) =>
+    transport.reaction({ target, messageTs, emoji: "white_check_mark", action, authorize: async () => true });
+  const add = react("add");
+  await started.promise;
+  const remove = react("remove");
+  await react("remove", "1710000001.000002");
+  finish.resolve();
+  await Promise.all([add, remove]);
+  expect(calls).toEqual(["1710000001.000002", "add", target.threadTs]);
+});
+
+test.each([
+  "normal",
+  "restart",
+  "superseded",
+])("explicit eyes removal reconciles a late temporary add (%s)", async (scenario) => {
+  const supersede = scenario === "superseded";
+  const root = mkdtempSync(join(tmpdir(), "channels-late-"));
+  const controller = new AbortController();
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = target.threadTs;
+  const absent = Promise.withResolvers<void>();
+  let visible = false;
+  let adds = 0;
+  const client = {
+    reactions: {
+      async add() {
+        if (++adds === 1) throw new Error("Lost response");
+        visible = true;
+      },
+      async remove() {
+        if (!visible) {
+          visible = true;
+          absent.resolve();
+          throw { data: { error: "no_reaction" } };
+        }
+        visible = false;
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, root, "T123", "U123", controller.signal, async () => undefined);
+  const react = (action: "add" | "remove") =>
+    transport.reaction({ target, messageTs, emoji: "eyes", action, protect: true, authorize: async () => true });
+  try {
+    await expect(transport.react("add", "C123", messageTs)).rejects.toThrow("Lost response");
+    const removal = react("remove");
+    await absent.promise;
+    if (supersede) expect((await react("add")).kind).toBe("delivered");
+    let active = transport;
+    if (scenario === "restart") {
+      controller.abort();
+      await expect(removal).rejects.toThrow();
+      active = botReactions(client, root, "T123", "U123", new AbortController().signal, async () => undefined);
+    } else {
+      const result = await removal;
+      expect(result.kind).toBe(supersede ? "uncertain" : "delivered");
+      expect(visible).toBe(supersede);
+    }
+    await active.react("add", "C123", messageTs);
+    await active.react("remove", "C123", messageTs);
+    expect(adds).toBe(supersede ? 2 : 1);
+    expect(visible).toBe(supersede);
+  } finally {
+    controller.abort();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

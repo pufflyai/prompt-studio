@@ -9,7 +9,7 @@ export const reactionMarkers = (
   root: string,
   team: string,
   bot: string,
-  kind: "eyes" | "status" | "chosen" = "eyes",
+  kind: "eyes" | "status" | "chosen" | "removing" = "eyes",
 ) => {
   const volatile = new Set<string>();
   const prefix = `${kind}-${Bun.CryptoHasher.hash("sha256", JSON.stringify([team, bot]), "hex")}-`;
