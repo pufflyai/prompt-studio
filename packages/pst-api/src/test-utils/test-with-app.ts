@@ -1,4 +1,4 @@
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,13 +13,19 @@ export const testWithApp = (name: string, run: (open: Open) => Promise<void>) =>
   // These are steady-state endpoint cases. Let initialization finish even
   // when a short request would otherwise close the runtime during startup.
   const ready =
-    (open: Open): Open =>
+    (open: Open, storage: "legacy" | "records"): Open =>
     async (options) => {
       const app = await open(options);
-      await app.extensionsReady;
-      return app;
+      try {
+        expect(app.deps.extensionApiMode.storage).toBe(storage);
+        await app.extensionsReady;
+        return app;
+      } catch (error) {
+        await app.close();
+        throw error;
+      }
     };
-  test(name, () => run(ready(createTestApp)));
+  test(name, () => run(ready(createTestApp, "legacy")));
   test(`SQLite – ${name}`, async () => {
     const home = mkdtempSync(join(tmpdir(), "pst-test-sqlite-"));
     const previous = process.env.PSTDIO_HOME;
@@ -28,13 +34,15 @@ export const testWithApp = (name: string, run: (open: Open) => Promise<void>) =>
       process.env.PSTDIO_HOME = home;
       process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
       await run(
-        ready((options) =>
-          openTestApp({
-            connectionSecretStore: createMemoryConnectionSecretStore(),
-            ...options,
-            databasePath: join(home, "pstdio.db"),
-            storageRoot: join(home, "storage"),
-          }),
+        ready(
+          (options) =>
+            openTestApp({
+              connectionSecretStore: createMemoryConnectionSecretStore(),
+              ...options,
+              databasePath: join(home, "pstdio.db"),
+              storageRoot: join(home, "storage"),
+            }),
+          "records",
         ),
       );
     } finally {
@@ -46,3 +54,19 @@ export const testWithApp = (name: string, run: (open: Open) => Promise<void>) =>
     }
   });
 };
+
+// Give each endpoint case its own ready runtime and close it even on a failed assertion.
+export type EndpointApp = Awaited<ReturnType<Open>>;
+export const testEndpoint = (
+  name: string,
+  run: (handle: EndpointApp) => Promise<void>,
+  options?: () => Parameters<Open>[0],
+) =>
+  testWithApp(name, async (open) => {
+    const handle = await open(options?.());
+    try {
+      await run(handle);
+    } finally {
+      await handle.close();
+    }
+  });
