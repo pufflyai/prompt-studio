@@ -38,6 +38,7 @@ export type DesktopStartupPhase =
   | "spawning"
   | "database"
   | "retiring"
+  | "installing"
   | "migrations"
   | "extensions"
   | "readiness";

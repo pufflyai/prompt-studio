@@ -37,6 +37,8 @@ const parseCommit = (c: Commit) => {
 };
 type Input = Pick<Commit, "startedAt" | "release"> & { home: string };
 export type SwitchPhase =
+  | "copying"
+  | "resuming"
   | "verified"
   | "committed"
   | "moved-database"
@@ -232,7 +234,10 @@ export const resumeSqliteSwitch = async (input: Input | Pick<Input, "home">, pro
       await regular(join(home, "app.db"));
       if ((await read(join(home, engineFile))) !== engine || (await info(join(home, "pstdio.db"))))
         throw new Error("Incomplete SQLite switch");
-    } else await finish(home, commit, progress);
+    } else {
+      progress?.("resuming");
+      await finish(home, commit, progress);
+    }
     return true;
   } finally {
     release();

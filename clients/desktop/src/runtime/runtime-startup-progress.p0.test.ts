@@ -15,6 +15,17 @@ test("shows the work following the latest completed startup step", () => {
   expect(readRuntimeStartupPhase(log("app_ready"))).toBe("readiness");
 });
 
+test("SQLite conversion and a restart during installation show the current step", () => {
+  const conversion = ["database_sqlite_backup", "database_sqlite_copy", "database_sqlite_install"];
+  expect(conversion.map((phase) => readRuntimeStartupPhase(log(phase)))).toEqual([
+    "retiring",
+    "migrations",
+    "installing",
+  ]);
+  const resume = [log("database_sqlite_install"), log("database_migrated")];
+  expect(readRuntimeStartupPhase(resume.join("\n"))).toBe("extensions");
+});
+
 test("offline database maintenance does not replace the current startup step", () => {
   const output = ["database_index_nodes", "database_cleaning", "database_compacting"].map(log).join("\n");
 

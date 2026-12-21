@@ -230,6 +230,7 @@ export const copyLegacyCore = (
   withPlannedClone(
     input,
     async (plan, engine, backup, files, recovery) => {
+      publish?.("copying");
       const { sqlite, close, stageSpaces, afterVerification } = open();
       try {
         if (publish && (!stageSpaces || !afterVerification || plan.changed.tables.length || plan.changed.owners.length))

@@ -18,6 +18,9 @@ export const BackingUpPreviousData: Story = {
 export const UpdatingLocalData: Story = {
   args: { phase: "migrations" },
 };
+export const FinishingLocalUpdate: Story = {
+  args: { phase: "installing" },
+};
 export const UpdateTakingLonger: Story = {
   args: { phase: "migrations", takingLonger: true },
 };
