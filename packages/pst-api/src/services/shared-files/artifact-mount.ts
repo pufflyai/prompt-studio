@@ -25,22 +25,27 @@ type FileDeps = Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTran
 type ArtifactStorage = Awaited<ReturnType<FileDeps["extensionStorageService"]["open"]>>;
 const missing = (path: string) => Object.assign(new Error(`Artifact not found: ${path}`), { code: "ENOENT" });
 
+const canReconcile = async (assertWritable?: () => Promise<void>) => {
+  try {
+    await assertWritable?.();
+    return true;
+  } catch (error) {
+    if (!(error instanceof PublicationUpdateRequiredError)) throw error;
+    return false;
+  }
+};
+
 const openArtifactStorage = async (
   input: {
     assertWritable?: () => Promise<void>;
     open: () => Promise<ArtifactStorage>;
-    unchanged: (path: string) => Promise<ArtifactStorage | undefined>;
+    unchanged?: (path: string) => Promise<ArtifactStorage | undefined>;
     reconcile: (path?: string) => Promise<ArtifactStorage>;
   },
   target?: string,
 ) => {
-  try {
-    await input.assertWritable?.();
-  } catch (error) {
-    if (!(error instanceof PublicationUpdateRequiredError)) throw error;
-    return input.open();
-  }
-  const storage = target === undefined ? undefined : await input.unchanged(target);
+  if (!(await canReconcile(input.assertWritable))) return input.open();
+  const storage = target === undefined ? undefined : await input.unchanged?.(target);
   return storage ?? withoutStorageObservation(() => input.reconcile(target));
 };
 
@@ -52,6 +57,38 @@ const matchesImport = async (key: string, paths: string[], unchanged: (path: str
     (states) => states.every(Boolean),
     () => false,
   ));
+
+const createImportCheck = (input: {
+  assertBoundary: (path: string) => Promise<void>;
+  prefix: string;
+  tree: ReturnType<typeof createFileTree>;
+  open: () => Promise<ArtifactStorage>;
+  projection: ReturnType<typeof fileProjection>;
+  io: ReturnType<typeof createFileProjectionIO>;
+}) => {
+  const { assertBoundary, prefix, tree, open, projection, io } = input;
+  // A point read can reuse its projection when both the journal and local bytes still match.
+  // Recheck ancestors and the real-path boundary each time; remote edits and deletes fall back
+  // to reconciliation, as do external filesystem edits and cold reads.
+  return async (path: string, source: "read" | "watch" = "read") => {
+    await assertBoundary(posix.relative(prefix, path));
+    const paths = [...tree.ancestors(path), path];
+    const storage = await open();
+    const state = await projection.read(paths);
+    const records = [];
+    for (const current of paths) {
+      const previous = state[current];
+      // A reported directory can have different children even when its kind matches.
+      if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
+      const record = await storage.records.read(fileRecordId(current));
+      if (!record.exists || record.deleted || record.revision !== previous.revision) return;
+      records.push(record);
+      const disk = await io.source(current);
+      if (!disk || !sameFile(disk, { kind: previous.node.kind, hash: previous.hash })) return;
+    }
+    return { storage, records };
+  };
+};
 
 export const createSharedArtifactMount = (
   deps: FileDeps,
@@ -116,26 +153,25 @@ export const createSharedArtifactMount = (
     const entry = (await pointTree(storage, target)).live.get(target);
     return entry?.node.kind === "file" ? { record: entry.record, node: entry.node } : undefined;
   };
-  // A point read can reuse its projection when both the journal and local bytes still match.
-  // Recheck ancestors and the real-path boundary each time; remote edits and deletes fall back
-  // to reconciliation, as do external filesystem edits and cold reads.
-  const unchanged = async (path: string, source: "read" | "watch" = "read") => {
-    await assertBoundary(posix.relative(prefix, path));
-    const paths = [...tree.ancestors(path), path];
-    const storage = await open();
-    const state = await projection.read(paths);
-    for (const current of paths) {
-      const previous = state[current];
-      // A reported directory can have different children even when its kind matches.
-      if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
-      const record = await storage.records.read(fileRecordId(current));
-      if (!record.exists || record.deleted || record.revision !== previous.revision) return;
-      const disk = await io.source(current);
-      if (!disk || !sameFile(disk, { kind: previous.node.kind, hash: previous.hash })) return;
+  const unchanged = createImportCheck({ assertBoundary, prefix, tree, open, projection, io });
+  const guarded = { assertWritable: input.assertWritable, open, reconcile };
+  const mountStorage = { ...guarded, unchanged: async (path: string) => (await unchanged(path))?.storage };
+  // Only reconciliation can write during a point read. Use the records just checked
+  // inside this serialized operation, without retaining anything across calls.
+  const readPoint = async (target: string) => {
+    let match: Awaited<ReturnType<typeof unchanged>>;
+    try {
+      match = await unchanged(target);
+    } catch (error) {
+      // A stale publication can still use shared records if its local copy is unreadable.
+      if (await canReconcile(input.assertWritable)) throw error;
+      await assertBoundary(posix.relative(prefix, target));
+      return (await pointTree(await open(), target)).live.get(target);
     }
-    return storage;
+    if (match) return tree.active(match.records).live.get(target);
+    const storage = await openArtifactStorage(guarded, target);
+    return (await pointTree(storage, target)).live.get(target);
   };
-  const mountStorage = { assertWritable: input.assertWritable, open, unchanged, reconcile };
   const run = <T>(action: (storage: ArtifactStorage) => Promise<T>, target?: string) =>
     serializeFiles(key, () => openArtifactStorage(mountStorage, target).then(action));
   const write = (path: string, value: Blob, update: boolean) =>
@@ -196,21 +232,22 @@ export const createSharedArtifactMount = (
       await withoutStorageObservation(() => reconcile(target));
     }, fullPath(path));
   const read = (path: string) =>
-    run(async (storage) => {
-      const entry = await pointFile(storage, fullPath(path));
-      if (!entry?.record.asset) throw missing(path);
+    serializeFiles(key, async () => {
+      const entry = await readPoint(fullPath(path));
+      await assertBoundary(path);
+      if (entry?.node.kind !== "file" || !entry.record.asset) throw missing(path);
       const key = nativeTextAssetKey(entry.record);
       if (key)
         return new Blob([await deps.extensionStorageService.openNativeTextDocument({ owner, fileId: key }).read()]);
       return assets.read(owner, entry.record.asset, input.signal);
-    }, fullPath(path));
+    });
   const api: ArtifactMount = {
     exists: (path) =>
-      run(
-        async (storage) =>
-          fullPath(path) === prefix || (await pointTree(storage, fullPath(path))).live.has(fullPath(path)),
-        fullPath(path),
-      ),
+      serializeFiles(key, async () => {
+        const target = fullPath(path);
+        const entry = await readPoint(target);
+        return target === prefix || !!entry;
+      }),
     readText: async (path) =>
       new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
         await new Response(await read(path)).arrayBuffer(),
