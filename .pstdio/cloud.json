@@ -8,7 +8,7 @@
   },
   "preview": {
     "name": "pstdio-preview",
-    "command": "bun install --frozen-lockfile && bun run build -- --scope pst-dashboard --include-dependencies && bun --conditions=source .pstdio/cloud/preview.ts",
+    "command": "bun .pstdio/extensions/pstdio-dev/src/tour/model.ts && bun install --frozen-lockfile && bun run build -- --scope pst-dashboard --include-dependencies && bun --conditions=source .pstdio/cloud/preview.ts",
     "port": 3000,
     "cpu": "4",
     "memory": "8Gi",

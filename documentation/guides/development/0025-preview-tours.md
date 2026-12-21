@@ -1,0 +1,43 @@
+# Give a preview a welcome tour
+
+Set up a tour for every runnable Prompt Studio preview you build for review. Each tip highlights one control. Clicking it performs the real action and advances the tour. **Next** appears only when the next control is visible. It advances without performing an action. **Skip tour** dismisses the guide. **Dev tools → Restart tour** starts again with the reviewer's changes intact.
+
+## Describe the demo
+
+Copy the [example tour](../../../.pstdio/extensions/pstdio-dev/src/tour/example.json) to a temporary JSON file outside the checkout. Replace its contents for this revision. Use plain text in the reviewer's language.
+
+- In `setup`, describe the demo, starting state and any limits such as sample data or disconnected services. This is the agent's setup record. Prepare that state yourself.
+- Write one or more `steps`. Each card shows only its `action`. Use a single short instruction with the control's exact label. Include the demo's purpose in the first instruction. Avoid restating information already visible on screen or in a previous tip.
+- If a menu can close or a control can disappear, provide an optional `recovery` instruction explaining how to reveal it. This replaces the action while the target is missing.
+
+## Attach each tip to a control
+
+Set `target` to a CSS selector for a single clickable element. Use a stable attribute from the running app. Avoid positional selectors, generated IDs and screen coordinates.
+
+- For a dashboard control, use a selector such as `[data-status-bar-item='pstdio.dev.status-bar-item.feature-flags']`.
+- Inside a sandboxed extension view, also set `view` to the host's exact `data-workbench-view` value. The selector runs inside that view. For example, the Dev tools popover has `view` set to `pstdio.dev.view.feature-flag-controls`. The selector `label:has(input[aria-label='Notifications'])` highlights the visible switch around its hidden checkbox.
+- Choose the steps in the order the reviewer can perform them. Start with a visible control. If a click opens a menu, put the menu item in the next step. The tour waits for it to appear. Prepare the starting state so the same actions work in the reviewer's browser.
+
+Keep it short. The text travels in the launch command and may appear in logs. Leave out secrets, private links and personal data. Do not commit the temporary file.
+
+## Launch and check
+
+For Cloud, follow the [launch-cloud-demo skill](../../../extensions/cloud-control/skills/launch-cloud-demo/SKILL.md). Run this repository's launcher from the repository root.
+
+```sh
+bun run demo --tour /tmp/tour.json --ref HEAD --timeout-minutes 60
+```
+
+Use the reviewed commit for a PR (004.1.12). Omit `--ref` to include working changes. Save the returned run and workspace IDs. Open the private preview through Cloud Control. The launcher checks the tour before provisioning and passes it separately from the commit. This repository's Cloud preview requires a tour.
+
+For a local demo, choose a fresh name and use the working checkout.
+
+```sh
+bun run demo --local --name my-demo --tour /tmp/tour.json
+```
+
+Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name my-demo --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
+
+Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and check the first tip again. Fix discrepancies and relaunch before handing it over.
+
+Keep Cloud invitation URLs out of messages. A chat link preview can consume a single-use invitation. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.

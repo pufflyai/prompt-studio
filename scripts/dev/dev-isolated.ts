@@ -104,11 +104,21 @@ export const resolveIsolatedDefaultExtensions = (
   repoRoot: string,
   env: Record<string, string | undefined> = process.env,
   platform: NodeJS.Platform = process.platform,
-) =>
-  env.PSTDIO_DEFAULT_EXTENSIONS ??
-  JSON.stringify(
-    resolveWorkingTreeDefaultExtensions(platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, posix.resolve),
-  );
+) => {
+  const root = platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot;
+  const defaults =
+    env.PSTDIO_DEFAULT_EXTENSIONS ?? JSON.stringify(resolveWorkingTreeDefaultExtensions(root, posix.resolve));
+  if (!env.PSTDIO_PREVIEW_TOUR) return defaults;
+  const config = JSON.parse(defaults);
+  const entries = Array.isArray(config) ? config : config.defaultExtensions;
+  entries.push({
+    source: posix.resolve(root, ".pstdio/extensions/pstdio-dev"),
+    installName: "pstdio-dev",
+    force: true,
+    skipInstall: true,
+  });
+  return JSON.stringify(config);
+};
 
 export const composeMountPaths = ({
   gitCommonDir,
