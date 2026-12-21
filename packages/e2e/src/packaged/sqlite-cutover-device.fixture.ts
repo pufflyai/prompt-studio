@@ -76,6 +76,19 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
         installedSourcePath = result.extension.sourcePath;
         return result.extension.id;
       },
+      async publication(projectId: string) {
+        const response = await fetch(`${runtime.baseUrl}/v1/projects/${projectId}/extension-publications`, {
+          headers: runtimeAuthorization(runtime.descriptor),
+        });
+        expect(response.status).toBe(200);
+        const rows = (await response.json()) as {
+          recordId: string;
+          revision: string;
+          value: { revision: string; enabled: boolean; version: string } | null;
+        }[];
+        return rows.find((row) => row.recordId === "pstdio.notes");
+      },
+      changePublication: (projectId: string, body: object) => post(`${projectId}/extension-publications`, body),
       async upgrade(projectId: string, instanceId: string) {
         const result = await post(`${projectId}/extensions/${encodeURIComponent(instanceId)}/upgrade`);
         expect(result).toMatchObject({ extension: { version: "2.0.0" } });

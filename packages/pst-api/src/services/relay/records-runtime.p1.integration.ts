@@ -4,6 +4,7 @@ import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createTransportFixture, startRelay } from "pst-relay/testing";
 import { createLiveConnection } from "pst-sync/relay";
 import { openStore } from "pstdio-records";
+import { createAppRecordsBindings } from "../../app-records-bindings";
 import { EventBus } from "../../features/sync/event-bus";
 import { createCoreProjectInfo } from "../core-records/project-info";
 import { managerAssetFixture } from "../record-storage/manager-assets.fixture";
@@ -80,6 +81,7 @@ const confirmIncomplete = async (source: ReturnType<typeof startRecordsProjectSy
     return "continuationId" in status ? status.continuationId : undefined;
   };
   await until(() => !!choice(), "waiting for first device");
+  expect(source.toolSetup()).toBeUndefined();
   const decision = choice()!;
   await expect(source.continueFromThisDevice("private", decision)).rejects.toThrow("expired");
   await source.continueFromThisDevice("records", decision);
@@ -109,6 +111,8 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
     managerOrigin: managerServer.url.origin,
     renewalGrant: manager.deviceCredential,
   });
+  let denyPolicy = true;
+  let receiverActivations = 0;
   const start = (manager: typeof a) => {
     const config = configuration(manager);
     const controller = new AbortController();
@@ -124,14 +128,27 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
     channels.push(live);
     const deps = {
       extensionApiMode: recordsExtensionApi,
-      recordsService: manager.records,
-      projectInfoService: createCoreProjectInfo(manager.records),
+      ...createAppRecordsBindings(manager),
+      accountService: {
+        async readManagedProjectPolicy() {
+          if (manager === b && denyPolicy) throw new Error("Policy unavailable");
+          return [];
+        },
+      },
+      extensionService: {
+        async listProjectExtensionInstances() {
+          return [];
+        },
+        async activatePublishedExtensions() {
+          if (manager === b) receiverActivations++;
+        },
+      },
       projectService: {
         get: async (id: string) => manager.local.projects.get(id),
         update: async (id: string, value: { name: string }) => manager.local.projects.update(id, value),
       },
       workspaceService: { getDefault: async () => null },
-      extensionRuntimeCatalog: { invalidate() {} },
+      extensionRuntimeCatalog: { invalidate() {}, async validateResourcePrefixSet() {} },
       eventBus: new EventBus(),
     };
     const source = startRecordsProjectSync({
@@ -180,6 +197,14 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
       () => a.local.projects.get(owner.projectId)?.name === "Renamed before runtime",
       "project metadata projection",
     );
+    await until(() => receiver.toolSetup()?.state === "needs-attention", "tool setup policy failure");
+    expect(receiver.toolSetup()).toMatchObject({ error: "Policy unavailable" });
+    expect((await receiver.status()).needsAttention).toBe(true);
+    expect(receiverActivations).toBe(0);
+    denyPolicy = false;
+    await receiver.prepareRetry()();
+    await until(() => receiverActivations > 0 && !receiver.toolSetup(), "retried tool setup");
+    expect((await receiver.status()).needsAttention).toBe(false);
     await receiver.restart();
     await until(
       () => receiver.spaceStatuses().every((status) => status.downloaded && !status.needsAttention),

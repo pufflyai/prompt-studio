@@ -14,7 +14,7 @@ export const createPublishedToolActivation = (input: {
   projectId: string;
   signal: AbortSignal;
   changed?: () => void;
-  requiredOwners(ids: string[]): void;
+  requiredOwners?(ids: string[]): void;
 }) => {
   const { deps, projectId, signal } = input;
   let desired: string | undefined;
@@ -32,7 +32,7 @@ export const createPublishedToolActivation = (input: {
         const catalog = await openPublishedCatalog(deps, projectId, signal);
         const policy = await catalog.readPolicy();
         signal.throwIfAborted();
-        input.requiredOwners(
+        input.requiredOwners?.(
           policy
             .filter(({ required }) => required)
             .map(({ extensionId }) => extensionId)

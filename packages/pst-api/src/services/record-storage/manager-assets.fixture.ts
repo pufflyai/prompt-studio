@@ -23,8 +23,8 @@ export const managerAssetFixture = async (context: Context, owner: RecordsOwner)
     platform: "linux",
   });
   const access = await context.issue(device.token);
-  const create = () => createAppRecordsServices({ home, storageRoot, local, deviceId }).records;
-  let records = create();
+  const create = () => createAppRecordsServices({ home, storageRoot, local, deviceId });
+  let manager = create();
   return {
     root,
     home,
@@ -35,16 +35,19 @@ export const managerAssetFixture = async (context: Context, owner: RecordsOwner)
     deviceCredential: device.token,
     local,
     get records() {
-      return records;
+      return manager.records;
+    },
+    get core() {
+      return manager.core;
     },
     async reopen(clearBytes = false) {
-      await records.close();
+      await manager.records.close();
       if (clearBytes) await rm(join(storageRoot, "asset-bytes"), { recursive: true, force: true });
-      records = create();
+      manager = create();
     },
     async close() {
       try {
-        await records.close();
+        await manager.records.close();
       } finally {
         connection.close();
         await rm(root, { recursive: true, force: true });
