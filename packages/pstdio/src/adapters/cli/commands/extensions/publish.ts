@@ -2,6 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  createRegistryClient,
+  manifestFields,
   packageSha256,
   packExtension,
   readContributionPreview,
@@ -9,7 +11,12 @@ import {
 } from "pst-extensions/distribution";
 import { isPackagedRuntime } from "pst-paths";
 import type { Arguments, Argv } from "yargs";
-import { defaultRegistry, publisherCredential, registryMutation } from "@/features/extensions/registry-publishing";
+import {
+  defaultRegistry,
+  publisherCredential,
+  registryAddress,
+  registryMutation,
+} from "@/features/extensions/registry-publishing";
 export const command = "publish <source>";
 export const describe = "Publish an immutable extension release using its publisher credential";
 export const builder = (yargs: Argv) =>
@@ -24,6 +31,19 @@ export const builder = (yargs: Argv) =>
       describe: "Publish source without preparing or uploading other artifacts",
     })
     .conflicts("source-only", ["preview", "runtime"]);
+
+const readPublicationManifest = async (bytes: Uint8Array, registry: string) => {
+  const { manifest, files } = await readExtensionPackage(bytes);
+  const { error } = manifestFields(await files.get("package.json")!.json(), "publish");
+  if (error) {
+    // A retry can repair metadata only for the exact archive already stored by this registry.
+    const releases = await createRegistryClient(registryAddress(registry)).versions(manifest.id);
+    const existing = releases.find((release) => release.version === manifest.version);
+    if (!existing || existing.sha256 !== packageSha256(bytes)) throw new Error(error);
+  }
+  return manifest;
+};
+
 export const handler = async (
   argv: Arguments<{
     source: string;
@@ -37,8 +57,10 @@ export const handler = async (
   const work = await mkdtemp(join(tmpdir(), "pstdio-publish-"));
   try {
     const source = resolve(argv.source);
-    const bytes = source.endsWith(".tgz") ? await Bun.file(source).bytes() : (await packExtension(source)).bytes;
-    const { manifest } = await readExtensionPackage(bytes, "publish");
+    const bytes = source.endsWith(".tgz")
+      ? await Bun.file(source).bytes()
+      : (await packExtension(source, "local")).bytes;
+    const manifest = await readPublicationManifest(bytes, argv.registry);
     let preview = argv.preview && resolve(argv.preview);
     let runtime = argv.runtime && resolve(argv.runtime);
     if (!argv["source-only"] && !preview && !runtime) {

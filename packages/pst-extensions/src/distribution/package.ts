@@ -68,7 +68,7 @@ export const packageMetadata = (raw: Record<string, unknown>, purpose: PackagePu
   };
 };
 
-export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = packageMetadata(raw)) => ({
+export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = packageMetadata(raw, "local")) => ({
   displayName:
     typeof raw.displayName === "string" && raw.displayName.trim()
       ? raw.displayName.slice(0, 200)
@@ -123,7 +123,11 @@ export const unpackExtension = async (bytes: Uint8Array, target: string, expecte
   return contents.manifest;
 };
 
-const archiveExtension = async (root: string, raw: Record<string, unknown>, format: "publish" | "source" | "zip") => {
+const archiveExtension = async (
+  root: string,
+  raw: Record<string, unknown>,
+  format: PackagePurpose | "source" | "zip",
+) => {
   const zip = format === "zip";
   const includes: string[] | null = format !== "source" && Array.isArray(raw.files) ? raw.files : null;
   const purpose = format === "publish" ? "publish" : "local";
@@ -166,9 +170,9 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, form
   };
 };
 
-export const packExtension = async (root: string) => {
+export const packExtension = async (root: string, purpose: PackagePurpose = "publish") => {
   const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  return archiveExtension(root, raw, "publish");
+  return archiveExtension(root, raw, purpose);
 };
 
 export const packExtensionSource = async (root: string) => {

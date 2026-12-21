@@ -12,6 +12,7 @@ import {
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";
+import { objectKey } from "./releases";
 import { extensionReleases } from "./schema";
 import { createPsx } from "./service";
 
@@ -68,22 +69,6 @@ afterAll(async () => {
   await connection.close();
   objects.close();
   await rm(root, { recursive: true, force: true });
-});
-
-test("rejects direct uploads that advertise short-only manifests to Prompt Studio 0.53.0", async () => {
-  await writeFile(
-    join(root, "package.json"),
-    JSON.stringify({
-      publisher: "alice",
-      name: "short-only",
-      version: "1.0.0",
-      main: "extension.ts",
-      engines: { pst: "^0.6.7" },
-    }),
-  );
-  await writeFile(join(root, "extension.ts"), "export default {}");
-  const source = await packExtensionSource(root);
-  expect((await publish(source.bytes, true, "alice-publisher")).status).toBe(400);
 });
 
 test("publishes immutable packages, permits identical retries, persists downloads and withdraws versions", async () => {
@@ -356,4 +341,44 @@ test("the optional GitHub extension appears in the public catalog after publicat
   expect((await publish(packed.bytes)).status).toBe(201);
   const page = await (await request("/api/catalog?apiVersion=0.2.0")).json();
   expect(page.items).toContainEqual(expect.objectContaining({ id: "pstdio.github", version: "0.2.0" }));
+});
+
+test("only identical retries can restore catalog metadata for a short-only 0.6.7 release", async () => {
+  const raw = {
+    publisher: "alice",
+    name: "short-only",
+    version: "1.0.0",
+    main: "extension.ts",
+    engines: { pst: "^0.6.7" },
+    displayName: "Writing tools",
+    extensionPack: ["pstdio.notes"],
+  };
+  await writeFile(join(root, "package.json"), JSON.stringify(raw));
+  await writeFile(join(root, "extension.ts"), "export default {}");
+  const source = await packExtensionSource(root);
+  const upload = (bytes: Uint8Array) => publish(bytes, true, "alice-publisher");
+  expect((await upload(source.bytes)).status).toBe(400);
+
+  // Seed the immutable source as stored before PSX enforced the publication minimum.
+  const release = {
+    extensionId: source.manifest.id,
+    version: raw.version,
+    enginesPstdio: raw.engines.pst,
+    sha256: source.sha256,
+  };
+  await objects.put(objectKey(release), source.bytes);
+  await connection.db.insert(extensionReleases).values(release);
+  expect((await publish(source.bytes)).status).toBe(403);
+  await writeFile(join(root, "extension.ts"), "export default { changed: true }");
+  expect((await upload((await packExtensionSource(root)).bytes)).status).toBe(409);
+  expect((await upload(source.bytes)).status).toBe(200);
+  const versions = await (await request("/api/alice/short-only/versions")).json();
+  expect(versions.versions).toMatchObject([
+    {
+      sha256: source.sha256,
+      displayName: raw.displayName,
+      extensionPack: raw.extensionPack,
+      enginesPstdio: raw.engines.pst,
+    },
+  ]);
 });
