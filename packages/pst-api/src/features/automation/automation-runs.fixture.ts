@@ -1,8 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createAutomationDBService, createDb } from "pst-db";
+import { prepareExtensionRevision, stopExtensionPreparation } from "pst-extensions";
+import { convertSqliteHome } from "../../services/legacy-import/preferences";
 import type { AppBindings } from "../../types";
 
 export const RUNTIME_TOKEN = "runtime-test-token";
@@ -278,5 +280,27 @@ export const queueLegacyRuns = async (databasePath: string, projectId: string) =
     };
   } finally {
     await database.close();
+  }
+};
+
+export const convertAutomationHome = async (root: string, deviceId: string) => {
+  const home = join(root, "home");
+  const startedAt = Date.now();
+  const installedSourcePath = writeAutomationExtension(root, recordsExtensionApi);
+  try {
+    const preparedRevision = await prepareExtensionRevision(installedSourcePath, {
+      extensionApiMode: recordsExtensionApi,
+    });
+    await convertSqliteHome({
+      home,
+      startedAt,
+      deviceId,
+      projects: [],
+      release: "0.53.0",
+      extensionUpgrades: [{ installedSourcePath, preparedRevision }],
+    });
+    return join(home, "backups", `sqlite-upgrade-${startedAt}`, "automation-runs.jsonl");
+  } finally {
+    await stopExtensionPreparation();
   }
 };
