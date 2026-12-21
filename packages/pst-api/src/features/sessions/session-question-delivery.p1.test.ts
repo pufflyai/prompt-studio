@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessExit, SessionMessage, ToolPart } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { type OpenTestApp, testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 
-const openDelayedQuestion = async () => {
+const openDelayedQuestion = async (open: OpenTestApp) => {
   const received = Promise.withResolvers<void>();
   const publish = Promise.withResolvers<void>();
   const finished = Promise.withResolvers<HarnessExit>();
@@ -63,7 +63,7 @@ const openDelayedQuestion = async () => {
       },
     }),
   ]);
-  const handle = await createTestApp({ harnessRegistry: registry });
+  const handle = await open({ harnessRegistry: registry });
   const project = await (
     await handle.app.request("/v1/projects", {
       method: "POST",
@@ -116,8 +116,8 @@ const openDelayedQuestion = async () => {
   return { answer, received, publish, finished, finish, cancel, close, resumeCalls: () => resumeCalls };
 };
 
-test("an answer succeeds only after its question result reaches the conversation", async () => {
-  const fixture = await openDelayedQuestion();
+testWithApp("an answer succeeds only after its question result reaches the conversation", async (open) => {
+  const fixture = await openDelayedQuestion(open);
   try {
     let settled = false;
     const answer = fixture.answer().then((response) => {
@@ -134,8 +134,8 @@ test("an answer succeeds only after its question result reaches the conversation
   }
 });
 
-test("a repeated answer while the provider publishes its result never starts another turn", async () => {
-  const fixture = await openDelayedQuestion();
+testWithApp("a repeated answer while the provider publishes its result never starts another turn", async (open) => {
+  const fixture = await openDelayedQuestion(open);
   try {
     const first = fixture.answer();
     await fixture.received.promise;
@@ -151,8 +151,8 @@ test("a repeated answer while the provider publishes its result never starts ano
   }
 });
 
-test("a repeated answer after the run finishes is rejected from saved question history", async () => {
-  const fixture = await openDelayedQuestion();
+testWithApp("a repeated answer after the run finishes is rejected from saved question history", async (open) => {
+  const fixture = await openDelayedQuestion(open);
   try {
     fixture.publish.resolve();
     expect((await fixture.answer()).status).toBe(200);
@@ -164,8 +164,8 @@ test("a repeated answer after the run finishes is rejected from saved question h
   }
 });
 
-test("cancelling during answer delivery settles the reply without starting another turn", async () => {
-  const fixture = await openDelayedQuestion();
+testWithApp("cancelling during answer delivery settles the reply without starting another turn", async (open) => {
+  const fixture = await openDelayedQuestion(open);
   try {
     const answer = fixture.answer();
     await fixture.received.promise;

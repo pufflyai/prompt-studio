@@ -1,26 +1,14 @@
-import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createDb, createFilesDBService, createProjectsDBService, createSessionsDBService } from "pst-db";
-import { createFilesStorageService } from "pst-storage";
-import { createFileService } from "../../services/file-service";
+import { testEndpoint } from "../../test-utils/test-with-app";
 import { testHarnessId } from "../harnesses/test-harness-registry";
-import { EventBus } from "../sync/event-bus";
 import { latestReply, persistSessionMessages } from "./session-messages";
 
-test("checkpoints save exact complete arrays, including empty slots and an intentional empty replacement", async () => {
-  const root = await mkdtemp(join(tmpdir(), "session-checkpoints-"));
-  const conn = await createDb({ path: ":memory:" });
-  const sessionService = createSessionsDBService(conn.db);
-  const fileService = createFileService({
-    eventBus: new EventBus(),
-    filesDBService: createFilesDBService(conn.db),
-    filesStorageService: createFilesStorageService(root),
-  });
-  try {
-    const project = await createProjectsDBService(conn.db).create({ name: "history" });
+testEndpoint(
+  "checkpoints save exact complete arrays, including empty slots and an intentional empty replacement",
+  async ({ deps }) => {
+    const { sessionService, fileService } = deps;
+    const project = await deps.projectService.create({ name: "history" });
     const session = await sessionService.create({
       project_id: project.id,
       title: "history",
@@ -67,8 +55,5 @@ test("checkpoints save exact complete arrays, including empty slots and an inten
     expect(await Bun.file(file!.storage_path).json()).toEqual([]);
     expect((await sessionService.get(session.id))!.usage_json).toBeNull();
     expect((await sessionService.get(session.id))!.session_file_id).toBe(saved!.session_file_id);
-  } finally {
-    await conn.close();
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  },
+);

@@ -1,48 +1,22 @@
-import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect } from "bun:test";
 import { jsonSchema } from "pst-sync-contracts";
-import { AccountRequestError, nativeAccountFile } from "../../services/account/native-account";
-import { createNativeStore } from "../../services/account/native-store";
-import { createPersonalHistoryStore } from "../../services/personal-history/store";
+import { AccountRequestError } from "../../services/account/native-account";
 import { withDeviceCommandAttachments } from "../../services/relay/device-command-attachments";
 import { createDeviceCommandExecutor } from "../../services/relay/device-command-executor";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { type RemoteHosts, remoteHistory, testRemoteSession } from "./remote-session.fixture";
 
-const remoteQueue = async () => {
-  const root = await mkdtemp(join(tmpdir(), "remote-queue-"));
-  const source = await createTestApp({ storageRoot: join(root, "source") });
-  const target = await createTestApp();
+const remoteQueue = async (hosts: RemoteHosts) => {
+  const { source, target } = hosts;
   const project = await target.deps.projectService.create({ name: "Queue" });
   await source.deps.projectService.create({ id: project.id, name: project.name });
-  const { environmentId: sourceId } = await source.deps.environmentService.get();
-  const { environmentId: targetId } = await target.deps.environmentService.get();
-  const login = {
-    accountId: "owner",
-    deviceId: sourceId,
-    token: "fixture",
-    managerOrigin: "https://127.0.0.1:1",
-    relayOrigin: "https://127.0.0.1:1",
-  };
-  await createNativeStore(nativeAccountFile(":memory:", join(root, "source"))).save(login);
-  await source.deps.personalHistoryService.refreshIdentity();
+  const history = await remoteHistory(hosts, project.id, "Laptop");
+  const { targetId } = history;
   const session = await target.deps.sessionService.create({
     project_id: project.id,
     title: "Remote",
     agent: "unavailable",
   });
-  const history = createPersonalHistoryStore({
-    ...login,
-    projectId: project.id,
-    documents: source.deps.extensionStorageService.documents,
-    index: source.deps.extensionStorageService.personalHistoryIndex,
-    logs: source.deps.extensionStorageService.logs,
-    files: source.deps.personalHistoryService.logs,
-  });
-  await history.writeRecords("sessions", { ownerId: login.accountId, id: targetId, name: "Laptop" }, [
-    { ...session, workspace_id: null },
-  ]);
+  await history.session(session);
   const execute = createDeviceCommandExecutor(target.deps, project.id);
   let online = true;
   source.deps.accountService.start(
@@ -77,17 +51,13 @@ const remoteQueue = async () => {
     offline: () => {
       online = false;
     },
-    close: async () => {
-      await source.close();
-      await target.close();
-      await rm(root, { recursive: true, force: true });
-    },
   };
 };
 
-test("normal remote queue reads and edits retain target ownership and stale revision checks", async () => {
-  const fixture = await remoteQueue();
-  try {
+testRemoteSession(
+  "normal remote queue reads and edits retain target ownership and stale revision checks",
+  async (hosts) => {
+    const fixture = await remoteQueue(hosts);
     const { target, source, session, request } = fixture;
     const queue = target.deps.sessionQueueEntriesService;
     const first = await queue.create({
@@ -132,14 +102,13 @@ test("normal remote queue reads and edits retain target ownership and stale revi
     expect((await (await request()).json()).requests).toEqual([]);
     expect(await source.deps.sessionService.get(session.id)).toBeNull();
     expect(await target.deps.sessionService.get(session.id)).not.toBeNull();
-  } finally {
-    await fixture.close();
-  }
-});
+  },
+);
 
-test("remote queue updates keep target-only attachments and import new attachments atomically", async () => {
-  const fixture = await remoteQueue();
-  try {
+testRemoteSession(
+  "remote queue updates keep target-only attachments and import new attachments atomically",
+  async (hosts) => {
+    const fixture = await remoteQueue(hosts);
     const { source, target, project, session, request } = fixture;
     const upload = async (app: typeof source, name: string) => {
       const response = await app.app.request(`/v1/projects/${project.id}/session-attachments`, {
@@ -178,27 +147,21 @@ test("remote queue updates keep target-only attachments and import new attachmen
     expect(await target.deps.fileService.get(unusedFile)).toBeNull();
     expect(await target.deps.fileService.get(oldFile)).not.toBeNull();
     expect(await source.deps.fileService.get(oldFile)).toBeNull();
-  } finally {
-    await fixture.close();
-  }
-});
+  },
+);
 
-test("offline remote queue reads keep the shared preview and never save failed edits locally", async () => {
-  const fixture = await remoteQueue();
-  try {
-    const { source, target, project, session, history, targetId, request } = fixture;
+testRemoteSession(
+  "offline remote queue reads keep the shared preview and never save failed edits locally",
+  async (hosts) => {
+    const fixture = await remoteQueue(hosts);
+    const { source, target, project, session, history, request } = fixture;
     const entry = await target.deps.sessionQueueEntriesService.create({
       session_id: session.id,
       request_kind: "follow_up",
       prompt: "Saved on Laptop",
     });
-    await history.writeRecords("queues", { ownerId: "owner", id: targetId, name: "Laptop" }, [
-      {
-        id: session.id,
-        requests: [
-          { queuePosition: entry.queue_position, revision: entry.revision, prompt: "Saved on Laptop", model: null },
-        ],
-      },
+    await history.queue(session.id, [
+      { queuePosition: entry.queue_position, revision: entry.revision, prompt: "Saved on Laptop", model: null },
     ]);
     fixture.offline();
     const queue = await request();
@@ -231,7 +194,5 @@ test("offline remote queue reads keep the shared preview and never save failed e
       }),
     ).toMatchObject({ status: 404 });
     expect(project.id).not.toBe(other.id);
-  } finally {
-    await fixture.close();
-  }
-});
+  },
+);

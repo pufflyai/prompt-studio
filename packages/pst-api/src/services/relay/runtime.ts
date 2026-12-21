@@ -328,6 +328,9 @@ export const connectAppRelay = async <T extends { deps: RelayDeps; close: () => 
   },
 ) => {
   const close = async (relay?: Awaited<ReturnType<typeof startRelayRuntime>>) => {
+    // Stop launches synchronously. Relay and account shutdown can yield to
+    // pending dispatches before the runtime drains the session queue.
+    app.deps.sessionQueueLifecycle.beginHostShutdown();
     try {
       await relay?.close();
     } finally {
