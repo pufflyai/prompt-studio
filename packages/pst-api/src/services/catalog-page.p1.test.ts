@@ -47,7 +47,7 @@ export default {
       }),
     });
     expect(enabled.status).toBe(200);
-    // Records advances by skill source or storage kind. An active-only view page
+    // Records advances by storage kind. An active-only view page
     // can be empty, so only a null cursor establishes the end.
     const readPages = async (path: string, count: number, sparse = false) => {
       const items: { id: string; title?: string }[] = [];
@@ -80,11 +80,21 @@ export default {
       ["skills/query", "skills", 53],
     ] as const) {
       const base = `/v1/projects/${project.id}/`;
-      const pageItems = await readPages(base + query, minimum, records && query === "skills/query");
+      const pageItems = await readPages(base + query, minimum);
       const ids = pageItems.map((item) => item.id);
       const full = await (await app.request(base + legacy)).json();
       expect(full).toHaveLength(minimum);
       expect(new Set(full.map((row: { id: string }) => row.id))).toEqual(new Set(ids));
+    }
+    if (records) {
+      // Disabled entries use a position in the bounded window but return no file content.
+      const skills = deps.skillService;
+      await skills.setPreference(project.id, "000", { enabled: false });
+      const start = await skills.query(project.id, { limit: 2 });
+      expect(start.items.map((row) => row.name)).toEqual(["001"]);
+      expect(start.nextCursor).toBeString();
+      const next = await skills.query(project.id, { limit: 2, cursor: start.nextCursor! });
+      expect(next.items.map((row) => row.name)).toEqual(["002", "003"]);
     }
     const createView = async (board: string, title: string) => {
       const response = await app.request(`/v1/projects/${project.id}/boards/test.catalog-pages.view.${board}/views`, {
