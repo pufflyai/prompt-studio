@@ -40,6 +40,15 @@ test("never recommends publishing an older, withdrawn or unsupported version", (
   expect(extensionStatus(source, [{ ...release, withdrawn: true }], hosts).action).toBe("Review");
 });
 
+test("reports missing catalog data on an identical short-only 0.6.7 release", () => {
+  const historical = { ...source, manifest: { ...manifest, engines: { pst: "^0.6.7" } } };
+  const existing = { ...release, enginesPstdio: "^0.6.7", displayName: null };
+  expect(extensionStatus(historical, [existing], hosts)).toMatchObject({
+    action: "Repair",
+    reason: "Check metadata",
+  });
+});
+
 test("only repairs matching source and checks each runtime against its source", () => {
   const bundles = release.bundles?.map((b) => (b.host === "linux" ? { ...b, sourceSha256: "c".repeat(64) } : b));
   const incomplete = { ...release, preview: undefined, bundles, description: "old" };
