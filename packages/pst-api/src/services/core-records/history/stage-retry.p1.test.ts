@@ -31,7 +31,12 @@ for (const restart of [false, true]) {
       });
       const revision = state.local.history.pending()[0].revision;
       const publisher = state.publisher();
-      await expect(publisher.drain()).rejects.toThrow("EEXIST");
+      // Inspecting a child of the obstructing file fails with ENOTDIR.
+      // Creating the directory first reports EEXIST instead.
+      await expect(publisher.drain()).rejects.toMatchObject({
+        code: expect.stringMatching(/^(ENOTDIR|EEXIST)$/),
+        path: expect.stringContaining(versions),
+      });
       expect(state.local.history.pending()[0].revision).toBe(revision);
       expect(await state.query().session("s")).toBeUndefined();
       sqlite = new Database(await state.privateDatabase());
