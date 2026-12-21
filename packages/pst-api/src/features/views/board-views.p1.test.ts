@@ -1,37 +1,19 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { savedViewsKind } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testWithProjectFixture } from "../../test-utils/test-project-home";
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let root: string;
-let projectId: string;
-let priorHome: string | undefined;
-let priorExtensions: string | undefined;
 const boardId = "test.boards.view.tasks";
-const request = (path: string, method = "GET", body?: unknown) =>
-  handle.app.request(`/v1/projects/${projectId}${path}`, {
-    method,
-    headers: { "content-type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
 const settings = { viewMode: "board", columnGrouping: "state", rowGrouping: "none", displayProperties: ["state"] };
 const stateIs = (...value: string[]) => ({
   conjunction: "and",
   rules: [{ attributeId: "state", condition: "is-any-of", value }],
 });
-const command = (name: string) =>
-  request(`/extensions/commands/test.boards.command.${name}/execute`, "POST", { params: {} });
-
-beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), "board-views-api-"));
-  priorHome = process.env.PSTDIO_HOME;
-  priorExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
+const testCase = testWithProjectFixture(async (handle, root) => {
+  const records = handle.deps.extensionApiMode.storage === "records";
+  const storage = JSON.stringify(records ? { kinds: { view: savedViewsKind } } : undefined);
   const source = join(root, "boards");
   mkdirSync(source);
   writeFileSync(
@@ -41,7 +23,7 @@ beforeEach(async () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -55,16 +37,29 @@ commands:[{id:"remove",ref:{kind:"command",id:"remove"},title:"Remove",params:{}
 views:[{id:"fields",ref:{kind:"view",id:"fields"},title:"Fields",body:{kind:"kanban",supportsFieldsOnly:true,query:(_,input)=>{if(!input.fieldsOnly)throw Error("Unexpected row request");if(fail)return {rows:[]};return {rows:[],attributes:[{id:"state",label:"State",type:{kind:"enum",options:values},filterable:true}]};}}},{id:"explicit",ref:{kind:"view",id:"explicit"},title:"Explicit",body:{kind:"kanban",defaultActiveViewId:"second",defaultViews:[{id:"first",title:"First",settings,filter,sorts:[]},{id:"second",title:"Second",settings,filter,sorts:[]}],query:()=>({rows:[]})}},{id:"other",ref:{kind:"view",id:"other"},title:"Other",body:{kind:"kanban",query:()=>{throw Error("Other unavailable")}}},{id:"tasks",ref:{kind:"view",id:"tasks"},title:"Tasks",body:{kind:"kanban",defaultSettings:settings,defaultViews:[{id:"all",title:"All",settings,filter,sorts:[]}],query:(_,input)=>{if("fieldsOnly" in input)throw Error("Unexpected option on legacy board");if(fail)throw Error("Unavailable");return {rows:[],attributes:[{id:"state",label:"State",type:{kind:"enum",options:values},filterable:true,groupable:true,displayable:true,sortable:true}]};}}},{id:"scores",ref:{kind:"view",id:"scores"},title:"Scores",body:{kind:"dataTable",columns:[{id:"name",label:"Name"},{id:"status",label:"Status",groupable:true,filterable:false},{id:"score",label:"Score"},{id:"updated",label:"Updated",renderer:{type:"date"}}],defaultSorts:[{attributeId:"score",direction:"desc"}],query:()=>({rows:[{id:"a",values:{name:"Chat",status:"open",score:80,updated:"2026-10-01"}},{id:"b",values:{name:"Docs",status:null,score:40,updated:"2026-10-02"}}]})}},{id:"inbox",ref:{kind:"view",id:"inbox"},title:"Inbox",body:{kind:"dataTable",query:()=>({rows:inbox})}}]
 };
 extension.views.push({id:"badges",ref:{kind:"view",id:"badges"},title:"Badges",body:{kind:"kanban",defaultSettings:{...settings,displayProperties:["badge"]},query:()=>({rows:[],attributes:[{id:"badge",label:"Badge",type:{kind:"enum",options:[{value:"mention",label:"Mention"}]}},{id:"private",label:"Private",type:{kind:"string"},displayable:false}]})}});
+if (${records}) {
+  extension.storage = ${storage};
+  for (const view of extension.views) view.body.views = {kind:"view"};
+}
 export default extension;
 `,
   );
-  handle = await createTestApp();
+
   const created = await handle.app.request("/v1/projects", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(folderProjectInput({ name: "Boards" })),
   });
-  projectId = (await created.json()).id;
+  const projectId = (await created.json()).id;
+  const request = (path: string, method = "GET", body?: unknown) =>
+    handle.app.request(`/v1/projects/${projectId}${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const command = (name: string) =>
+    request(`/extensions/commands/test.boards.command.${name}/execute`, "POST", { params: {} });
+
   const enabled = await request("/extensions/installed/boards/enable", "POST", {
     displayName: "Boards",
     extensionId: "test.boards",
@@ -77,17 +72,18 @@ export default extension;
     version: null,
   });
   expect(enabled.status).toBe(200);
+  const { instanceId } = await enabled.json();
+  const removeBoards = async () => {
+    writeFileSync(
+      join(source, "extension.ts"),
+      records ? `export default {storage:${storage}};` : "export default {};",
+    );
+    const response = await request(`/extensions/${instanceId}/reload`, "POST");
+    expect(response.status).toBe(200);
+  };
+  return { handle, records, request, command, removeBoards };
 });
-afterEach(async () => {
-  await handle?.close();
-  if (priorHome === undefined) delete process.env.PSTDIO_HOME;
-  else process.env.PSTDIO_HOME = priorHome;
-  if (priorExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  else process.env.PSTDIO_DEFAULT_EXTENSIONS = priorExtensions;
-  rmSync(root, { recursive: true, force: true });
-});
-
-test("keeps the project default above the extension's initial active view", async () => {
+testCase("keeps the project default above the extension's initial active view", async ({ request }) => {
   const path = "/boards/test.boards.view.explicit/views";
   const initial = await (await request(path)).json();
   const first = initial.views.find((view: { title: string }) => view.title === "First");
@@ -96,7 +92,7 @@ test("keeps the project default above the extension's initial active view", asyn
   expect(await (await request(path)).json()).toMatchObject({ defaultViewId: first.id });
 });
 
-test("requests fresh fields from an opted-in board without requesting rows", async () => {
+testCase("requests fresh fields from an opted-in board without requesting rows", async ({ request, command }) => {
   const path = "/boards/test.boards.view.fields";
   const read = async () => {
     const response = await request(path);
@@ -109,7 +105,7 @@ test("requests fresh fields from an opted-in board without requesting rows", asy
   expect(await read()).toMatchObject([{ value: "todo" }]);
 });
 
-test("preserves saved filters if a fields-only response omits its attributes", async () => {
+testCase("preserves saved filters if a fields-only response omits its attributes", async ({ request, command }) => {
   const path = "/boards/test.boards.view.fields/views";
   const response = await request(path, "POST", { title: "Keep", filter: stateIs("gone") });
   expect(response.status).toBe(201);
@@ -119,7 +115,7 @@ test("preserves saved filters if a fields-only response omits its attributes", a
   expect(views.find((view: { id: string }) => view.id === created.id).filter).toEqual(stateIs("gone"));
 });
 
-test("exposes runtime fields and shares create/default/order/delete", async () => {
+testCase("exposes runtime fields and shares create/default/order/delete", async ({ request }) => {
   const boards = await request(`/boards/${boardId}`);
   expect(boards.status).toBe(200);
   expect(await boards.json()).toMatchObject({
@@ -156,7 +152,7 @@ test("exposes runtime fields and shares create/default/order/delete", async () =
   expect((await (await request(`/boards/${boardId}/views`)).json()).defaultViewId).toBe(initial.id);
 });
 
-test("initial views can be renamed edited and deleted while one view remains", async () => {
+testCase("initial views can be renamed edited and deleted while one view remains", async ({ request }) => {
   const path = `/boards/${boardId}/views`;
   const initial = (await (await request(path)).json()).views[0];
   expect(initial.builtIn).toBe(false);
@@ -173,7 +169,7 @@ test("initial views can be renamed edited and deleted while one view remains", a
   expect((await (await request(path)).json()).views).toHaveLength(1);
 });
 
-test("starting views retain displayed attributes unless display is explicitly disabled", async () => {
+testCase("starting views retain displayed attributes unless display is explicitly disabled", async ({ request }) => {
   const path = "/boards/test.boards.view.badges/views";
   const initial = (await (await request(path)).json()).views[0];
   expect(initial.settings.displayProperties).toEqual(["badge"]);
@@ -191,18 +187,19 @@ test("starting views retain displayed attributes unless display is explicitly di
   ).toBe(400);
 });
 
-test("orphaned views can be fully removed after their board disappears", async () => {
-  const initial = (await (await request(`/boards/${boardId}/views`)).json()).views[0];
-  const row = (await handle.deps.boardViewsService.get(projectId, initial.id))!;
-  const orphan = await handle.deps.boardViewsService.create({ ...row, board_id: "removed-board", title: "Old view" });
+testCase("orphaned views can be fully removed after their board disappears", async ({ request, removeBoards }) => {
+  const { views } = await (await request(`/boards/${boardId}/views`)).json();
+  expect(views.length).toBeGreaterThan(0);
+  await removeBoards();
+  const orphan = views[0];
   expect(await (await request("/board-views?orphaned=true")).json()).toContainEqual(
     expect.objectContaining({ id: orphan.id }),
   );
-  expect((await request(`/board-views/${orphan.id}`, "DELETE")).status).toBe(200);
+  for (const item of views) expect((await request(`/board-views/${item.id}`, "DELETE")).status).toBe(200);
   expect(await (await request("/board-views?orphaned=true")).json()).toEqual([]);
 });
 
-test("retains saved rules when the board query fails", async () => {
+testCase("retains saved rules when the board query fails", async ({ request, command }) => {
   const first = await (
     await request(`/boards/${boardId}/views`, "POST", { title: "Gone", filter: stateIs("gone") })
   ).json();
@@ -211,7 +208,7 @@ test("retains saved rules when the board query fails", async () => {
   expect(failed.views.find((view: { id: string }) => view.id === first.id).filter).toEqual(stateIs("gone"));
 });
 
-test("read-time cleanup persists removed options", async () => {
+testCase("read-time cleanup persists removed options", async ({ request, command }) => {
   const created = await (
     await request(`/boards/${boardId}/views`, "POST", { title: "Gone", filter: stateIs("todo", "gone") })
   ).json();
@@ -220,11 +217,11 @@ test("read-time cleanup persists removed options", async () => {
   expect(result.views.find((view: { id: string }) => view.id === created.id).filter).toEqual(stateIs("todo"));
 });
 
-test("returns not found for a missing project", async () => {
+testCase("returns not found for a missing project", async ({ handle }) => {
   expect((await handle.app.request("/v1/projects/missing/boards")).status).toBe(404);
 });
 
-test("single reads clean stale options before a title edit", async () => {
+testCase("single reads clean stale options before a title edit", async ({ request, command }) => {
   const created = await (
     await request(`/boards/${boardId}/views`, "POST", { title: "Gone", filter: stateIs("todo", "gone") })
   ).json();
@@ -234,7 +231,7 @@ test("single reads clean stale options before a title edit", async () => {
   expect((await request(`/board-views/${created.id}`, "PATCH", { title: "Renamed" })).status).toBe(200);
 });
 
-test("data table views resolve fields from columns and save shared views", async () => {
+testCase("data table views resolve fields from columns and save shared views", async ({ request, records }) => {
   const tableId = "test.boards.view.scores";
   expect(await (await request(`/boards/${tableId}`)).json()).toMatchObject({
     kind: "dataTable",
@@ -284,10 +281,12 @@ test("data table views resolve fields from columns and save shared views", async
   expect(listed.views.map((saved: { id: string }) => saved.id)).toEqual([builtIns.views[0].id, view.id]);
   const wrongKind = await request(`/board-views/${view.id}`, "PATCH", { settings: { viewMode: "list" } });
   expect(wrongKind.status).toBe(400);
-  expect(await wrongKind.text()).toContain("do not fit a data table view");
+  const { error } = await wrongKind.json();
+  expect(error).toContain(records ? 'Unrecognized key: "viewMode"' : "do not fit a data table view");
+  expect(await (await request(`/boards/${tableId}/views`)).json()).toEqual(listed);
 });
 
-test("a table that cannot describe its columns keeps its saved views", async () => {
+testCase("a table that cannot describe its columns keeps its saved views", async ({ request, command }) => {
   const tableId = "test.boards.view.inbox";
   const filter = { conjunction: "and", rules: [{ attributeId: "score", condition: "gte", value: 1 }] };
   const created = await request(`/boards/${tableId}/views`, "POST", { title: "Scored", filter });
@@ -298,7 +297,7 @@ test("a table that cannot describe its columns keeps its saved views", async () 
   expect(listed.views.find((saved: { id: string }) => saved.id === view.id)).toMatchObject({ filter });
 });
 
-test("date-rendered table filters can be saved and reopened", async () => {
+testCase("date-rendered table filters can be saved and reopened", async ({ request }) => {
   const path = "/boards/test.boards.view.scores/views";
   const filter = { conjunction: "and", rules: [{ attributeId: "updated", condition: "is-before", value: "today" }] };
   const response = await request(path, "POST", { title: "Earlier", filter });
@@ -308,7 +307,7 @@ test("date-rendered table filters can be saved and reopened", async () => {
   expect(saved.filter).toEqual(filter);
 });
 
-test("exact scalar lists stay flat through edits and saved-view reads", async () => {
+testCase("exact scalar lists stay flat through edits and saved-view reads", async ({ request }) => {
   const path = "/boards/test.boards.view.scores/views";
   const filter = {
     conjunction: "and",
@@ -327,7 +326,7 @@ test("exact scalar lists stay flat through edits and saved-view reads", async ()
   expect((await (await request(`/board-views/${view.id}`)).json()).filter).toEqual(filter);
 });
 
-test("advanced groups survive saved-view creation, edits, and field cleanup", async () => {
+testCase("advanced groups survive saved-view creation, edits, and field cleanup", async ({ request, command }) => {
   const filter = {
     conjunction: "and",
     rules: [{ attributeId: "title", condition: "contains", value: "task" }],

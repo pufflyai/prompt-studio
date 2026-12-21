@@ -1,9 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { deviceCommandInputLimit } from "pst-sync-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 
-test("remote device commands reject missing and non-JSON bodies before dispatch", async () => {
-  const app = await createTestApp();
+testWithApp("remote device commands reject missing and non-JSON bodies before dispatch", async (open) => {
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Command validation" });
     const path = `/v1/account/projects/${project.id}/devices/other/commands`;
@@ -21,8 +21,8 @@ test("remote device commands reject missing and non-JSON bodies before dispatch"
   }
 });
 
-test("a valid streamed command reaches dispatch after its bytes are checked", async () => {
-  const app = await createTestApp();
+testWithApp("a valid streamed command reaches dispatch after its bytes are checked", async (open) => {
+  const app = await open();
   try {
     const response = await app.app.request("/v1/account/projects/project/devices/other/commands", {
       method: "POST",
@@ -41,36 +41,35 @@ test("a valid streamed command reaches dispatch after its bytes are checked", as
   }
 });
 
-test.each([
-  undefined,
-  "1",
-])("rejects excessive actual command bytes before parsing with content length %s", async (length) => {
-  const app = await createTestApp();
-  let cancelled = false;
-  let chunks = 0;
-  const chunk = new Uint8Array(1024 * 1024).fill(32);
-  const body = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (chunks++ < deviceCommandInputLimit / chunk.byteLength + 5) controller.enqueue(chunk);
-      else {
-        controller.enqueue(new TextEncoder().encode("{}"));
-        controller.close();
-      }
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  try {
-    const response = await app.app.request("/v1/account/projects/project/devices/other/commands", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(length ? { "content-length": length } : {}) },
-      body,
+for (const length of [undefined, "1"]) {
+  testWithApp(`rejects excessive actual command bytes before parsing with content length ${length}`, async (open) => {
+    const app = await open();
+    let cancelled = false;
+    let chunks = 0;
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (chunks++ < deviceCommandInputLimit / chunk.byteLength + 5) controller.enqueue(chunk);
+        else {
+          controller.enqueue(new TextEncoder().encode("{}"));
+          controller.close();
+        }
+      },
+      cancel() {
+        cancelled = true;
+      },
     });
-    expect(response.status).toBe(413);
-    expect(cancelled).toBe(true);
-    expect(chunks).toBeLessThanOrEqual(deviceCommandInputLimit / chunk.byteLength + 2);
-  } finally {
-    await app.close();
-  }
-});
+    try {
+      const response = await app.app.request("/v1/account/projects/project/devices/other/commands", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(length ? { "content-length": length } : {}) },
+        body,
+      });
+      expect(response.status).toBe(413);
+      expect(cancelled).toBe(true);
+      expect(chunks).toBeLessThanOrEqual(deviceCommandInputLimit / chunk.byteLength + 2);
+    } finally {
+      await app.close();
+    }
+  });
+}
