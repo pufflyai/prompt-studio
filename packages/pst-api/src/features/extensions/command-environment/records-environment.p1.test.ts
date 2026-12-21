@@ -9,6 +9,7 @@ import { createAppRecordsBindings } from "../../../app-records-bindings";
 import { createSqliteRecordsFixture } from "../../../test-utils/sqlite-records.fixture";
 import { createWorkspaceContextFixture } from "../workspace-context.test-fixture";
 import { createCommandEnvironment } from "./index";
+import { createRecordsStorageApi } from "./records-storage";
 
 const requireRecords = (environment: HostCommandRunnerEnvironment): RecordsCommandRunnerEnvironment => {
   if (environment.extensionApiMode?.storage !== "records") throw new Error("Records mode required");
@@ -288,6 +289,59 @@ test("a worker can stream a staged asset without transferring the entire Blob to
     await assets.verifyComplete([ref]);
     expect(await new Response(await assets.read(ref)).text()).toBe(text);
   } finally {
+    await f.close();
+  }
+});
+
+test("a write flood cannot queue publication checks ahead of Records admission", async () => {
+  const f = await setup();
+  const gate = Promise.withResolvers<void>();
+  let checks = 0;
+  let active = true;
+  try {
+    const { files } = requireRecords(f.environment()).storage;
+    const port = (runId: string) =>
+      createRecordsStorageApi({
+        projectId: "project-1",
+        extensionId: "example.context",
+        runId,
+        files,
+        records: f.local.records,
+        access: {
+          async write() {
+            checks++;
+            await gate.promise;
+            if (!active) throw new Error("superseded");
+          },
+          migrate: async () => false,
+        },
+      }).records;
+    const request = (i: number) => ({
+      operationId: `job-${i}`,
+      edits: [{ kind: "task", id: String(i), replace: { title: "ok" } }],
+    });
+    const pending = Promise.allSettled(Array.from({ length: 32 }, (_, i) => port(String(i)).commit(request(i))));
+    const accepted = checks;
+    const current = port("current");
+    expect(await current.get("0")).toBeUndefined();
+    active = false;
+    gate.resolve();
+    const results = await pending;
+    expect(accepted).toBe(8);
+    expect(checks).toBe(accepted);
+    expect(
+      results.filter((result) => result.status === "rejected" && result.reason.code === "records_busy"),
+    ).toHaveLength(24);
+    expect(
+      results.filter((result) => result.status === "rejected" && result.reason.message === "superseded"),
+    ).toHaveLength(8);
+    expect(await current.count({ kind: "task" })).toBe(0);
+    active = true;
+    await current.commit(request(0));
+    expect((await current.get("0"))?.value.title).toBe("ok");
+    expect(checks).toBe(9);
+  } finally {
+    gate.resolve();
     await f.close();
   }
 });

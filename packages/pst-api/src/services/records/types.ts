@@ -55,7 +55,8 @@ export interface RecordsService {
     projectId: string,
     listener: (event: SpaceRecordsChange, ids: readonly string[]) => void,
   ): () => void;
-  forOwner(input: RecordsOwner): Records;
+  /** Extension publication checks run inside the owner budget, before any commit work. */
+  forOwner(input: RecordsOwner, authorizeCommit?: () => Promise<void>): Records;
   forReadModels(input: RecordsOwner): RecordReadModels;
   prepareDeclaredReadModel: ReturnType<typeof createRecordReadModelManager>["prepareDeclared"];
   assertPreparedReadModel: ReturnType<typeof createRecordReadModelManager>["assertPrepared"];
