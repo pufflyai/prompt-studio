@@ -76,3 +76,52 @@ test("cancelling one input refresh waiter preserves an uncancelled reader and wa
     await watch.close();
   }
 });
+
+test("owner window and model watches share a budget and release it on abort and close", async () => {
+  const f = await fixture();
+  const prepared = await f.prepare();
+  const api = f.records.forOwner(f.owner);
+  const controller = new AbortController();
+  const watch = () =>
+    api.readModels.watch(
+      { binding: prepared.binding, plan: "all" },
+      {
+        next() {},
+        error(error) {
+          throw error;
+        },
+      },
+    );
+  const first = watch();
+  await first.ready;
+  const stops = Array.from({ length: 63 }, () =>
+    api.watch({ kind: "task", limit: 1 }, () => {}, { signal: controller.signal }),
+  );
+  expect(watch).toThrow("Records busy");
+  expect(() => api.watch({ kind: "task", limit: 1 }, () => {})).toThrow("Records busy");
+  controller.abort();
+  for (const stop of stops) stop();
+  await first.close();
+  const second = watch();
+  await second.ready;
+  await second.close();
+  await prepared.close();
+});
+
+test("concurrent preparations cannot exceed the retained binding budget and closing frees capacity", async () => {
+  const f = await fixture();
+  const live = [];
+  try {
+    for (let i = 0; i < 31; i++) live.push(await f.prepare());
+    const results = await Promise.allSettled([f.prepare(), f.prepare()]);
+    for (const result of results) if (result.status === "fulfilled") live.push(result.value);
+    expect(live).toHaveLength(32);
+    expect(results).toContainEqual(
+      expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ code: "records_busy" }) }),
+    );
+    await live.pop()!.close();
+    live.push(await f.prepare());
+  } finally {
+    await Promise.all(live.map((binding) => binding.close()));
+  }
+});

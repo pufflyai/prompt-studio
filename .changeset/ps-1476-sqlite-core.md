@@ -20,3 +20,5 @@ If you forget a workspace while its provider is still creating it, SQLite now ig
 After an upgrade or restart, reconnecting clients refresh their project list even when the new host reuses event sequence numbers.
 
 SQLite skill queries return a page of skills from the same package in one request.
+
+New SQLite projects write large batches faster. Extensions share a per-project allowance across their invocations for concurrent record operations, subscriptions and retained read models. Excess calls report `records_busy` and can be retried after outstanding work finishes.

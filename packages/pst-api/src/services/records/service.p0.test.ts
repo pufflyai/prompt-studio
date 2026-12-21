@@ -371,3 +371,66 @@ test("converted projects keep edits pending before a relay connects and after a 
     verified.close();
   }
 });
+
+test("owner windows and counts reject internal scans even on a primary key lookup", async () => {
+  const { records } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  await records.registerKinds({ ...owner, kinds });
+  const api = records.forOwner(owner);
+  for (const extra of [{ offset: 1000000 }, { prefix: { field: "body", value: "x" } }]) {
+    const query = { kind: "note", ...extra };
+    await expect(api.query({ ...query, limit: 1 })).rejects.toThrow("Unsupported record query");
+    await expect(api.count({ ...query, where: { id: "missing" } })).rejects.toThrow("Unsupported record query");
+  }
+});
+
+test("read floods across invocations yield to another owner and queued reads observe cancellation", async () => {
+  const { records } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  const peer = { ...owner, ownerId: "example.b" };
+  await records.registerKinds({ ...owner, kinds });
+  await records.registerKinds({ ...peer, kinds });
+  const other = records.forOwner(peer);
+  await other.commit({ operationId: "seed", edits: [{ kind: "note", id: "one", replace: { title: "ready" } }] });
+  const ctrl = new AbortController();
+  const calls = [0, 1].map((id) => records.forOwner({ ...owner, signal: ctrl.signal, runId: String(id) }));
+  let done = 0;
+  const flood = Promise.allSettled(
+    Array.from({ length: 256 }, (_, i) => calls[i % 2].query({ kind: "note", limit: 1 }).then(() => ++done)),
+  );
+  expect((await other.get("one"))?.value.title).toBe("ready");
+  expect(done).toBeLessThan(32);
+  ctrl.abort(new Error("stop reads"));
+  const results = await flood;
+  const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason.message] : []));
+  expect(errors).toContain("stop reads");
+  expect(errors).toContain("Records busy");
+  const fresh = records.forOwner(owner);
+  await expect(fresh.query({ kind: "invalid", limit: 1 })).rejects.toThrow("Undeclared");
+  expect((await fresh.query({ kind: "note", limit: 1 })).rows).toEqual([]);
+});
+
+test("a saturated writer rejects before admission, leaves reads available and can retry after drain", async () => {
+  const { records, create } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  await records.registerKinds({ ...owner, kinds });
+  const api = records.forOwner(owner);
+  const request = (i: number) => ({
+    operationId: `save-${i}`,
+    edits: [{ kind: "note", id: String(i), replace: { title: String(i) } }],
+  });
+  const burst = Promise.allSettled(
+    Array.from({ length: 32 }, (_, i) => records.forOwner({ ...owner, runId: String(i) }).commit(request(i))),
+  );
+  await api.get("0");
+  const results = await burst;
+  const refused = results.findIndex((r) => r.status === "rejected" && r.reason.message === "Records busy");
+  expect(refused).toBeGreaterThan(0);
+  expect(await api.get(String(refused))).toBeUndefined();
+  expect(await api.outcome(request(refused).operationId)).toBeUndefined();
+  await api.commit(request(refused));
+  await records.close();
+  const reopened = create().forOwner(owner);
+  expect((await reopened.get(String(refused)))?.value.title).toBe(String(refused));
+  expect(await reopened.count({ kind: "note" })).toBe(results.filter((r) => r.status === "fulfilled").length + 1);
+});
