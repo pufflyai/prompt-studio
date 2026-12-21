@@ -1,6 +1,7 @@
 import {
   type DeliveryAuthorization,
   type DeliveryTransport,
+  type MessageReaction,
   maxSlackFileBytes,
   type PostResult,
   type SlackFileResult,
@@ -12,10 +13,12 @@ import {
   encodeGatewayFrame,
   type GatewayAddress,
   matchesGateway,
-  maxSlackMessageLength,
+  readStreamAction,
   slackChannelId,
   slackUserId,
+  validText,
 } from "./gateway-protocol";
+import { serveReaction } from "./gateway-reactions";
 import { gatewayInput, readUploads, writeUploads } from "./gateway-uploads";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { validUploads } from "./slack-upload";
@@ -25,6 +28,7 @@ type GatewayResult = PostResult | { kind: "audienceConfirmed" } | SlackFileResul
 type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
 type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correlationId: string; data: string };
 type GatewayOperation =
+  | ({ kind: "reaction" } & MessageReaction)
   | { kind: "post"; text: string; names?: string[]; independent?: boolean }
   | { kind: "stream"; action: SlackStreamAction }
   | { kind: "audience" }
@@ -111,6 +115,7 @@ export const gatewayRequests = (
         finish: (result: GatewayResult) => void;
       }
     | undefined;
+  let reactions = Promise.resolve();
   let closed = false;
   const close = () => {
     closed = true;
@@ -141,7 +146,11 @@ export const gatewayRequests = (
         onTransportLost();
       };
       const download = operation.kind === "file" && operation.maxBytes !== undefined;
-      const timeout = setTimeout(fail, download || uploads ? fileDownloadTimeoutMs : receiptTimeoutMs);
+      const expire = () => {
+        if (operation.kind !== "reaction") return fail();
+        if (pending?.id === correlationId) pending.finish(uncertain);
+      };
+      const timeout = setTimeout(expire, download || uploads ? fileDownloadTimeoutMs : receiptTimeoutMs);
       const file =
         operation.kind === "file" ? { maxBytes: operation.maxBytes ?? 0, chunks: [], received: 0 } : undefined;
       pending = {
@@ -206,6 +215,16 @@ export const gatewayRequests = (
           });
       }
     },
+    async reaction({ target, authorize, action, emoji, messageTs, protect }) {
+      const result = reactions.then(() =>
+        send(target, { kind: "reaction", action, emoji, messageTs, protect }, authorize),
+      );
+      reactions = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return postResult(await result);
+    },
     async audience(target) {
       const { kind } = await send(target, { kind: "audience" });
       if (kind === "audienceConfirmed") return true;
@@ -238,34 +257,6 @@ export const gatewayRequests = (
     },
   };
 };
-
-const validText = (text: unknown): text is string =>
-  typeof text === "string" && !!text.trim() && text.length <= maxSlackMessageLength;
-
-const readAction = (value: unknown): SlackStreamAction | undefined => {
-  if (!value || typeof value !== "object" || !("kind" in value)) return;
-  if (
-    value.kind === "start" &&
-    "recipientId" in value &&
-    typeof value.recipientId === "string" &&
-    /^[UW][A-Z0-9]{2,40}$/.test(value.recipientId) &&
-    "text" in value &&
-    validText(value.text)
-  )
-    return { kind: "start", recipientId: value.recipientId, text: value.text };
-  if (!("messageId" in value) || typeof value.messageId !== "string" || !slackMessageId.test(value.messageId)) return;
-  if (value.kind === "stop") return { kind: "stop", messageId: value.messageId };
-  if (
-    value.kind === "append" &&
-    "text" in value &&
-    typeof value.text === "string" &&
-    value.text.length > 0 &&
-    value.text.length <= maxSlackMessageLength
-  )
-    return { kind: "append", messageId: value.messageId, text: value.text };
-};
-
-export { gatewayWritePermissions } from "./gateway-permissions";
 
 const fileRequest = (value: Record<string, unknown>) => {
   const { kind, fileId, maxBytes } = value;
@@ -334,13 +325,15 @@ export const serveGatewayPost = async (
       independent: value.independent === true,
       ...authorization,
     });
+  } else if (value.kind === "reaction") {
+    request = serveReaction(transport, target, value, authorization.authorize);
   } else if (value.kind === "audience" && target.threadTs) {
     request = Promise.resolve(transport.audience?.(target)).then((allowed) => {
       if (allowed === true) return { kind: "audienceConfirmed" };
       return allowed === false ? { kind: "rejected" } : uncertain;
     });
   } else if (value.kind === "stream" && target.threadTs) {
-    const action = readAction(value.action);
+    const action = readStreamAction(value.action);
     if (!action) throw new Error("Invalid Slack stream action.");
     request = transport.stream?.({ target, action, ...authorization }) ?? Promise.resolve({ kind: "rejected" });
   } else {

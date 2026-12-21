@@ -11,10 +11,12 @@ type WorkingEvent = {
   channelId: string;
   threadTs: string;
   messageTs: string;
+  supervisor?: boolean;
   botUserId?: string;
 };
 export type ReplyFile = { name: string; data: string };
 export type Operation =
+  | { operation: "reaction"; action: "add" | "remove"; emoji: string; messageTs: string; working?: WorkingEvent }
   | {
       operation: "post";
       files?: ReplyFile[];

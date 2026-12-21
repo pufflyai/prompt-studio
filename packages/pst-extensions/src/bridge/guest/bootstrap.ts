@@ -115,7 +115,12 @@ const start = async () => {
     if (sizing === "content-width")
       stopSizing = observeContentWidth(mount, (width) => connection.remote.contentWidthChanged(width));
     if (sizesToContentHeight(sizing))
-      stopSizing = observeContentHeight(mount, (height) => connection.remote.contentHeightChanged?.(height), sizing);
+      stopSizing = observeContentHeight(
+        mount,
+        (height) => connection.remote.contentHeightChanged?.(height),
+        sizing,
+        (width) => connection.remote.contentWidthChanged(width),
+      );
   };
   const viewLifecycle = createViewLifecycle(async (message: InitMessage) => {
     injectStyles(message.styles);

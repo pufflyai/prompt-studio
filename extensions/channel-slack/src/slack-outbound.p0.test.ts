@@ -1,16 +1,18 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
+import type { DeliveryTransport, PostResult } from "./delivery";
 import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
+import { gatewayWritePermissions } from "./gateway-permissions";
 import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
-import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
+import { gatewayRequests, serveGatewayPost } from "./gateway-transport";
 import { gatewayInput } from "./gateway-uploads";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
-import { removeEyes } from "./slack-reactions";
+import { botReactions, removeEyes } from "./slack-reactions";
 
 // Delivered text arrives with its links rewritten; the transport posts it as is. A dashboard path left in
 // the text, such as one quoted in a code block that an earlier part opened, keeps its text.
@@ -18,25 +20,64 @@ const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.plann
 const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
 const codeTail = `${reply}\n\`\`\``;
 
-const gatewayClient = (
-  target: { teamId: string; generation: number },
-  transport: Awaited<ReturnType<typeof openSlackOutbound>>,
-) => {
+const gatewayClient = (target: { teamId: string; generation: number }, transport: DeliveryTransport) => {
   const address = { teamId: target.teamId, generation: target.generation };
   const readChild = gatewayInput();
   const readHost = gatewayStream();
+  const receive = (value: unknown) => {
+    client.receive(value);
+    reactions.receive(value);
+  };
   const permissions = gatewayWritePermissions(address, (frame) => {
-    for (const value of readHost(frame)) client.receive(value);
+    for (const value of readHost(frame)) receive(value);
   });
-  const client = gatewayRequests(address, async (frame) => {
+  const write = async (frame: Uint8Array) => {
     for (const value of readChild(frame)) {
       if (!permissions.receive(value)) {
-        client.receive(await serveGatewayPost(address, transport, value, permissions.check));
+        receive(await serveGatewayPost(address, transport, value, permissions.check));
       }
     }
-  });
-  return { client, permissions, address };
+  };
+  const client = gatewayRequests(address, write);
+  const reactions = gatewayRequests(address, write);
+  return { client, reactions, permissions, address };
 };
+
+test("a concurrent reaction cannot consume either upload permission", async () => {
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs: "1710000000.000001" };
+  const files = [{ name: "shot.png", data: Buffer.alloc(90000, 42).toString("base64") }];
+  const { client, reactions } = gatewayClient(target, {
+    async post(request) {
+      if ((await request.authorize?.()) !== true || (await request.authorize?.()) !== true)
+        return { kind: "accessDenied" };
+      return { kind: "delivered", messageId: "F123" };
+    },
+    async reaction({ authorize, messageTs }) {
+      return (await authorize()) === true ? { kind: "delivered", messageId: messageTs } : { kind: "accessDenied" };
+    },
+  });
+  let checks = 0;
+  let reactionResult: PostResult | undefined;
+  const result = await client.post({
+    target,
+    text: "Screenshot",
+    files,
+    authorize: async () => {
+      if (++checks === 2)
+        reactionResult = await reactions.reaction!({
+          target,
+          action: "add",
+          emoji: "eyes",
+          messageTs: target.threadTs,
+          authorize: async () => false,
+        });
+      return true;
+    },
+  });
+  expect(reactionResult).toEqual({ kind: "accessDenied" });
+  expect(checks).toBe(2);
+  expect(result).toEqual({ kind: "delivered", messageId: "F123" });
+});
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
@@ -573,9 +614,16 @@ test.each([
     } finally {
       await first.close();
     }
+    // Both a lost acknowledgement and a crash before the call leave intent on disk.
+    const markers = reactionMarkers(stateRoot, "T123", "U123");
+    expect(await markers.remember("C123", "1710000001.000003")).toBeTrue();
+    await markers.remember("C123", "1710000001.000004");
     const second = await open();
     try {
+      await second.react("add", "C123", "1710000001.000003");
+      await second.react("add", "C123", "1710000001.000004");
       await second.react("remove", "C123", "1710000001.000003");
+      await second.react("remove", "C123", "1710000001.000004");
       await second.react("remove", "C123", "1710000001.000002");
       await second.react("remove", "C123", "1710000001.000002");
     } finally {
@@ -584,6 +632,10 @@ test.each([
     expect(calls).toEqual([
       "/api/reactions.add 1710000001.000002",
       "/api/reactions.add 1710000001.000003",
+      "/api/reactions.add 1710000001.000003",
+      "/api/reactions.add 1710000001.000004",
+      "/api/reactions.remove 1710000001.000003",
+      "/api/reactions.remove 1710000001.000004",
       "/api/reactions.remove 1710000001.000002",
     ]);
   } finally {
@@ -718,10 +770,10 @@ test("cleanup retries an unreadable marker without removing unowned reactions", 
   }
 });
 
-test("failed marker storage still permits cleanup in the current gateway", async () => {
+test("failed status marker storage still permits cleanup in the current gateway", async () => {
   const root = mkdtempSync(join(tmpdir(), "channels-volatile-"));
   try {
-    const markers = reactionMarkers(join(root, "missing"), "T123", "U123");
+    const markers = reactionMarkers(join(root, "missing"), "T123", "U123", "status");
     let warned = false;
     const target = ["C123", "1710000001.000002"] as const;
     await markers.remember(...target, () => {
@@ -931,5 +983,306 @@ test("shares the answer and screenshot together, rechecking permission before co
     await transport.close();
     await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("bot reactions check permission, preserve deliberate eyes and report Slack rejections once", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-agent-reactions-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = "1710000001.000002";
+  const calls: string[] = [];
+  const markers = reactionMarkers(stateRoot, target.teamId, target.botUserId);
+  let recorded = false;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      const fields = await request.formData();
+      const name = fields.get("name");
+      calls.push([method, fields.get("channel"), fields.get("timestamp"), name].join(" "));
+      if (name === "eyes") {
+        if (calls.length === 1) recorded = await markers.owns("C123", messageTs);
+        else return Response.json({ ok: false, error: "already_reacted" });
+      }
+      if (name === "unknown") return Response.json({ ok: false, error: "invalid_name" });
+      return Response.json({ ok: true });
+    },
+  });
+  try {
+    const transport = await openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      const { client } = gatewayClient(target, transport);
+      const react = (emoji: string, action: "add" | "remove" = "add", allowed = true) =>
+        client.reaction!({ target, messageTs, emoji, action, authorize: async () => allowed });
+      await transport.react("add", "C123", messageTs);
+      expect(recorded).toBeTrue();
+      expect(await react("white_check_mark", "add", false)).toEqual({ kind: "accessDenied" });
+      const results = await Promise.all([
+        react("white_check_mark"),
+        client.reaction!({
+          target: { ...target, threadTs: "1710000002.000003" },
+          messageTs: "1710000002.000003",
+          emoji: "x",
+          action: "remove",
+          authorize: async () => true,
+        }),
+      ]);
+      expect(results).toEqual([
+        { kind: "delivered", messageId: messageTs },
+        { kind: "delivered", messageId: "1710000002.000003" },
+      ]);
+      expect(await react("unknown")).toEqual({ kind: "rejected" });
+      expect(await react("eyes")).toMatchObject({ kind: "delivered" });
+      await transport.react("remove", "C123", messageTs);
+      expect(calls).toEqual([
+        `/api/reactions.add C123 ${messageTs} eyes`,
+        `/api/reactions.add C123 ${messageTs} white_check_mark`,
+        "/api/reactions.remove C123 1710000002.000003 x",
+        `/api/reactions.add C123 ${messageTs} unknown`,
+        `/api/reactions.add C123 ${messageTs} eyes`,
+      ]);
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("deliberate eyes survive a restart and supersede rate-limited cleanup without holding replies", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-chosen-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = "1710000001.000002";
+  const calls: string[] = [];
+  const limited = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      calls.push(method);
+      if (method === "/api/reactions.remove")
+        return new Response("", { status: 429, headers: { "retry-after": "30" } });
+      if (method === "/api/chat.postMessage")
+        return Response.json({ ok: true, channel: "C123", ts: "1710000002.000003", message: { text: "Done" } });
+      if (calls.length > 1) return Response.json({ ok: false, error: "already_reacted" });
+      return Response.json({ ok: true });
+    },
+  });
+  const open = () =>
+    openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+  try {
+    const first = await open();
+    try {
+      await first.react("add", "C123", messageTs);
+      const cleanup = first.react("remove", "C123", messageTs, () => limited.resolve()).catch(() => undefined);
+      await limited.promise;
+      const { client } = gatewayClient(target, first);
+      const [reaction, reply] = await Promise.all([
+        client.reaction!({ target, messageTs, emoji: "eyes", action: "add", authorize: async () => true }),
+        first.post({ target, text: "Done", authorize: async () => true }),
+      ]);
+      expect(reaction.kind).toBe("delivered");
+      expect(reply.kind).toBe("delivered");
+      await first.close();
+      await cleanup;
+    } catch (error) {
+      await first.close();
+      throw error;
+    }
+    const next = await open();
+    try {
+      const count = calls.length;
+      await next.react("add", "C123", messageTs);
+      await next.react("remove", "C123", messageTs);
+      expect(calls).toHaveLength(count);
+    } finally {
+      await next.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("working eyes retry after Slack's delay only while the request is active", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-limit-"));
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const retried = Promise.withResolvers<void>();
+  const client = {
+    reactions: {
+      async add({ timestamp }: { timestamp: string }) {
+        calls.push(timestamp);
+        if (calls.length <= 2) throw { code: "RATE_LIMITED", retryAfter: 1 };
+        retried.resolve();
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, root, "T123", "U123", controller.signal, async () => undefined);
+  try {
+    const ended = "1710000001.000001";
+    const active = "1710000001.000002";
+    await transport.react("add", "C123", ended);
+    await transport.react("remove", "C123", ended);
+    await transport.react("add", "C123", active);
+    await retried.promise;
+    expect(calls).toEqual([ended, active, active]);
+  } finally {
+    controller.abort();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the child orders reactions after the parent stops waiting for an add receipt", async () => {
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const client = {
+    reactions: {
+      async add() {
+        started.resolve();
+        await finish.promise;
+        calls.push("add");
+      },
+      async remove({ timestamp }: { timestamp: string }) {
+        calls.push(timestamp);
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, "", "T123", "U123", new AbortController().signal, async () => undefined);
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const react = (action: "add" | "remove", messageTs = target.threadTs) =>
+    transport.reaction({ target, messageTs, emoji: "white_check_mark", action, authorize: async () => true });
+  const add = react("add");
+  await started.promise;
+  const remove = react("remove");
+  await react("remove", "1710000001.000002");
+  finish.resolve();
+  await Promise.all([add, remove]);
+  expect(calls).toEqual(["1710000001.000002", "add", target.threadTs]);
+});
+
+test.each([
+  "normal",
+  "restart",
+  "superseded",
+  "older reservation",
+])("explicit eyes removal reconciles a late temporary add (%s)", async (scenario) => {
+  const supersede = scenario === "superseded";
+  const lostAdds = scenario === "older reservation" ? 2 : 1;
+  const root = mkdtempSync(join(tmpdir(), "channels-late-"));
+  const controller = new AbortController();
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  const messageTs = target.threadTs;
+  const absent = Promise.withResolvers<void>();
+  let visible = false;
+  let adds = 0;
+  const client = {
+    reactions: {
+      async add() {
+        if (++adds <= lostAdds) throw new Error("Lost response");
+        visible = true;
+      },
+      async remove() {
+        if (!visible) {
+          visible = true;
+          absent.resolve();
+          throw { data: { error: "no_reaction" } };
+        }
+        visible = false;
+      },
+    },
+  } as unknown as WebClient;
+  const transport = botReactions(client, root, "T123", "U123", controller.signal, async () => undefined);
+  const react = (action: "add" | "remove") =>
+    transport.reaction({ target, messageTs, emoji: "eyes", action, protect: true, authorize: async () => true });
+  try {
+    await expect(transport.react("add", "C123", messageTs)).rejects.toThrow("Lost response");
+    if (lostAdds === 2) expect((await react("add")).kind).toBe("uncertain");
+    const removal = react("remove");
+    await absent.promise;
+    if (supersede) expect((await react("add")).kind).toBe("delivered");
+    let active = transport;
+    if (scenario === "restart") {
+      controller.abort();
+      await expect(removal).rejects.toThrow();
+      active = botReactions(client, root, "T123", "U123", new AbortController().signal, async () => undefined);
+    } else {
+      const result = await removal;
+      expect(result.kind).toBe(supersede ? "uncertain" : "delivered");
+      expect(visible).toBe(supersede);
+    }
+    await active.react("add", "C123", messageTs);
+    await active.react("remove", "C123", messageTs);
+    expect(adds).toBe(supersede ? 2 : lostAdds);
+    expect(visible).toBe(supersede);
+  } finally {
+    controller.abort();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejection (%s)", async (failure) => {
+  const root = mkdtempSync(join(tmpdir(), "channels-override-"));
+  const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
+  let adds = 0;
+  const client = {
+    reactions: {
+      async add() {
+        adds++;
+        if (adds > 1) return;
+        renameSync(join(root, "markers"), join(root, "saved"));
+        await Bun.write(join(root, "markers"), "not a directory");
+        throw { data: { error: "invalid_name" } };
+      },
+    },
+  } as unknown as WebClient;
+  if (failure === "rollback") mkdirSync(join(root, "markers"));
+  const transport = botReactions(
+    client,
+    join(root, "markers"),
+    "T123",
+    "U123",
+    new AbortController().signal,
+    async () => undefined,
+  );
+  try {
+    const result = await transport.reaction({
+      target,
+      messageTs: target.threadTs,
+      emoji: "eyes",
+      action: "add",
+      protect: true,
+      authorize: async () => true,
+    });
+    expect(result.kind).toBe("rejected");
+    expect(adds).toBe(failure === "reserve" ? 0 : 1);
+    if (failure === "rollback") {
+      rmSync(join(root, "markers"));
+      renameSync(join(root, "saved"), join(root, "markers"));
+      await transport.react("add", "C123", target.threadTs);
+      expect(adds).toBe(2);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

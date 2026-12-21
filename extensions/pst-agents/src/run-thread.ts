@@ -89,6 +89,8 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
 }
 
 export class AgentBusy extends Error {}
+// Waiting does not help: a person must resolve the earlier run first.
+export class UnresolvedRun extends AgentBusy {}
 export class PendingReply extends Error {}
 
 export async function checkCompetingRun(ctx: CommandContext, agent: Agent, manual: boolean) {
@@ -101,6 +103,14 @@ export async function checkCompetingRun(ctx: CommandContext, agent: Agent, manua
 
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
+function admissionBusy(active: AgentRun, receipt?: SessionSubmissionReceipt) {
+  // After the grace period an unconfirmed admission needs a person, not another wait.
+  if (!receipt && active.status === "uncertain" && needsResolution(active)) {
+    return new UnresolvedRun("Review and resolve the uncertain run before waking again.");
+  }
+  return new AgentBusy("This agent already has an active request.");
+}
+
 export async function checkActiveRun(
   ctx: ExtensionContextBase,
   active: AgentRun,
@@ -112,9 +122,10 @@ export async function checkActiveRun(
   if (active.admissionKey) {
     if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
     if (sameThread && receipt) return active;
-    throw new AgentBusy("This agent already has an active request.");
+    throw admissionBusy(active, receipt);
   }
-  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
+  if (active.status === "uncertain")
+    throw new UnresolvedRun("Review and resolve the uncertain run before waking again.");
   if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
   if (active.status === "submitted" && active.sessionId) {
     const session = await ctx.sessions.get(active.sessionId);
@@ -126,10 +137,12 @@ export async function checkActiveRun(
 const unconfirmed = "Acceptance is unconfirmed. Review this reply or retry it.";
 const admissionGraceMs = 30_000;
 
+const needsResolution = (run: AgentRun) => !!run.reason || Date.now() - Date.parse(run.createdAt) >= admissionGraceMs;
+
 export function checkPendingReply(run: AgentRun) {
   // A worker that exits abruptly cannot mark its intent. After the grace period
   // require explicit recovery with the original key, never a new submission.
-  if (run.reason || Date.now() - Date.parse(run.createdAt) >= admissionGraceMs) {
+  if (needsResolution(run)) {
     const message = run.targetSessionId
       ? unconfirmed
       : "Check the unconfirmed task in Supervisor Activity before sending another message.";

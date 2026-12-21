@@ -1,3 +1,5 @@
+import { type SlackStreamAction, slackMessageId } from "./delivery";
+
 export const slackTokenVariable = "CHANNELS_SLACK_BOT_TOKEN";
 export const slackTeamId = /^T[A-Z0-9]{2,40}$/;
 export const slackUserId = /^[UW][A-Z0-9]{2,40}$/;
@@ -63,4 +65,30 @@ export const matchesGateway = (
 export const readGatewayHealth = (value: unknown, address: GatewayAddress) => {
   if (!matchesGateway(value, address)) return;
   return gatewayHealth.find((health) => health === value.health);
+};
+
+export const validText = (text: unknown): text is string =>
+  typeof text === "string" && !!text.trim() && text.length <= maxSlackMessageLength;
+
+export const readStreamAction = (value: unknown): SlackStreamAction | undefined => {
+  if (!value || typeof value !== "object" || !("kind" in value)) return;
+  if (
+    value.kind === "start" &&
+    "recipientId" in value &&
+    typeof value.recipientId === "string" &&
+    slackUserId.test(value.recipientId) &&
+    "text" in value &&
+    validText(value.text)
+  )
+    return { kind: "start", recipientId: value.recipientId, text: value.text };
+  if (!("messageId" in value) || typeof value.messageId !== "string" || !slackMessageId.test(value.messageId)) return;
+  if (value.kind === "stop") return { kind: "stop", messageId: value.messageId };
+  if (
+    value.kind === "append" &&
+    "text" in value &&
+    typeof value.text === "string" &&
+    value.text.length > 0 &&
+    value.text.length <= maxSlackMessageLength
+  )
+    return { kind: "append", messageId: value.messageId, text: value.text };
 };
