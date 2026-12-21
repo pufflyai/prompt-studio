@@ -25,6 +25,16 @@ type FileDeps = Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTran
 type ArtifactStorage = Awaited<ReturnType<FileDeps["extensionStorageService"]["open"]>>;
 const missing = (path: string) => Object.assign(new Error(`Artifact not found: ${path}`), { code: "ENOENT" });
 
+const canReconcile = async (assertWritable?: () => Promise<void>) => {
+  try {
+    await assertWritable?.();
+    return true;
+  } catch (error) {
+    if (!(error instanceof PublicationUpdateRequiredError)) throw error;
+    return false;
+  }
+};
+
 const openArtifactStorage = async (
   input: {
     assertWritable?: () => Promise<void>;
@@ -34,12 +44,7 @@ const openArtifactStorage = async (
   },
   target?: string,
 ) => {
-  try {
-    await input.assertWritable?.();
-  } catch (error) {
-    if (!(error instanceof PublicationUpdateRequiredError)) throw error;
-    return input.open();
-  }
+  if (!(await canReconcile(input.assertWritable))) return input.open();
   const storage = target === undefined ? undefined : await input.unchanged?.(target);
   return storage ?? withoutStorageObservation(() => input.reconcile(target));
 };
@@ -154,7 +159,15 @@ export const createSharedArtifactMount = (
   // Only reconciliation can write during a point read. Use the records just checked
   // inside this serialized operation, without retaining anything across calls.
   const readPoint = async (target: string) => {
-    const match = await unchanged(target);
+    let match: Awaited<ReturnType<typeof unchanged>>;
+    try {
+      match = await unchanged(target);
+    } catch (error) {
+      // A stale publication can still use shared records if its local copy is unreadable.
+      if (await canReconcile(input.assertWritable)) throw error;
+      await assertBoundary(posix.relative(prefix, target));
+      return (await pointTree(await open(), target)).live.get(target);
+    }
     if (match) return tree.active(match.records).live.get(target);
     const storage = await openArtifactStorage(guarded, target);
     return (await pointTree(storage, target)).live.get(target);

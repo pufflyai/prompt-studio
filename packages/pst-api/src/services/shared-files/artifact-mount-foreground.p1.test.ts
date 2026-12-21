@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createExtensionStorageDBService } from "pst-db";
@@ -152,6 +152,34 @@ test("unchanged artifact reads need no write check but external edits still requ
     expect(checks).toBeGreaterThan(0);
     expect(await Bun.file(file).text()).toBe("external");
     expect(await f.mount().readText("note/content.md")).toBe("external");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a read-only publication can read shared content when local bytes are unreadable", async () => {
+  const f = await artifactFilesFixture();
+  try {
+    await f.mount().writeText("note.md", "shared");
+    const readOnly = createSharedArtifactMount(f.deps, {
+      ...f.input,
+      assertWritable: async () => {
+        throw new PublicationUpdateRequiredError();
+      },
+    });
+    // Fail the byte read after realpath succeeds, even on platforms where chmod blocks realpath.
+    const unavailable = () => {
+      throw new Error("Local file unavailable");
+    };
+    const stream = spyOn(Blob.prototype, "stream");
+    try {
+      stream.mockImplementationOnce(unavailable);
+      await expect(f.mount().readText("note.md")).rejects.toThrow("Local file unavailable");
+      stream.mockImplementationOnce(unavailable);
+      expect(await readOnly.readText("note.md")).toBe("shared");
+    } finally {
+      stream.mockRestore();
+    }
   } finally {
     await f.close();
   }
