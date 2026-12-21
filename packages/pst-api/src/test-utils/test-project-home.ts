@@ -89,7 +89,10 @@ export const testProjectHome = registerHomes(modes);
 export const testSqliteProjectHome = registerHomes([recordsExtensionApi]);
 
 type App = Awaited<ReturnType<TestHome["open"]>>;
-type Setup = (run: (app: App, root: string) => Promise<void>, options?: () => Parameters<TestHome["open"]>[0]) => void;
+type Setup = (
+  run: (app: App, root: string, storageRoot: string) => Promise<void> | void,
+  options?: () => Parameters<TestHome["open"]>[0],
+) => void;
 
 // Some endpoint suites share one running app across related requests. Scope
 // their lifecycle hooks to one provider so no handle or home crosses modes.
@@ -104,7 +107,7 @@ export const describeProjectApp = (name: string, register: (setup: Setup) => voi
           const { fixture } = fixtureHome;
           handle = await fixture.open(options?.());
           await handle.startupSettled;
-          await run(handle, fixture.root);
+          await run(handle, fixture.root, fixture.storageRoot);
         });
         afterAll(async () => {
           try {
