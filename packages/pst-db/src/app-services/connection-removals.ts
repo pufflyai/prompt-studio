@@ -1,7 +1,8 @@
 import { and, eq, gte, lt } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
-import { meta, projects } from "../db/schemas.sqlite";
+import { meta } from "../db/schemas.sqlite";
 import { createSqlitePreferencesService } from "../sqlite-services/local-state";
+import { createSqliteProjectsService } from "../sqlite-services/projects";
 import { configuredCredentialKey, connectionCheckPreference, connectionPreference } from "./connection-values";
 import type { CorePreferenceAdmission } from "./core-preferences";
 import { type CredentialKey, createSqliteCredentialOperations } from "./credentials";
@@ -28,6 +29,8 @@ const parse = (value: unknown) => {
 };
 
 export const createConnectionRemovals = (db: SqliteDbClient, core: CorePreferenceAdmission) => {
+  const projects = createSqliteProjectsService(db);
+  const active = (key: CredentialKey) => key.projectId === null || !!projects.get(key.projectId);
   const credentials = createSqliteCredentialOperations(db);
   const preferences = createSqlitePreferencesService(db);
   const complete = (receipt: Removal) =>
@@ -47,12 +50,8 @@ export const createConnectionRemovals = (db: SqliteDbClient, core: CorePreferenc
       { behavior: "immediate" },
     );
   const finish = async (receipt: Removal) => {
-    // Project teardown owns its entire records file and cascades credential rows.
-    if (
-      receipt.key.projectId === null ||
-      db.select({ id: projects.id }).from(projects).where(eq(projects.id, receipt.key.projectId)).get()
-    )
-      await core.remove(connectionPreference(receipt.key));
+    // Teardown owns the Records file as soon as the project is marked for deletion.
+    if (active(receipt.key)) await core.remove(connectionPreference(receipt.key));
     return complete(receipt);
   };
   let recovering: Promise<void> | undefined;
@@ -80,7 +79,7 @@ export const createConnectionRemovals = (db: SqliteDbClient, core: CorePreferenc
     async remove(key: CredentialKey) {
       await recover();
       return core.withOwnerAdmission(key.extensionId, async () => {
-        if (!(await core.get(connectionPreference(key)))) return null;
+        if (!active(key) || !(await core.get(connectionPreference(key)))) return null;
         // This security receipt is removed only after the ordered records and local metadata edits.
         const receipt: Removal = { key, secretRef: credentials.get(configuredCredentialKey(key))?.secret_ref ?? null };
         db.insert(meta)
