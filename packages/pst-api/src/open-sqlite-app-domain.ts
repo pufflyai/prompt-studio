@@ -46,7 +46,12 @@ export const openSqliteAppDomain = async (input: OpenInput) => {
     await state.app.recover();
     const { records } = state.manager;
     await recoverPromotedFiles(db, records, storageRoot);
-    const boards = createRecordsBoardSync({ records, eventBus, projectIds: state.app.syncState.projectIds });
+    const boards = createRecordsBoardSync({
+      records,
+      eventBus,
+      projectWork: state.projectWork,
+      projectIds: state.app.syncState.projectIds,
+    });
     stops.push(boards.close);
     const local = createAppLocalDomainServices({
       dbs: state.app,

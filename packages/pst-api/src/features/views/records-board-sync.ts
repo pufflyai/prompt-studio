@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { apiLogger } from "../../lib/logger";
+import type { createProjectWork } from "../../services/project-work";
 import type { RecordsService } from "../../services/records/types";
 import type { EventBus } from "../sync/event-bus";
 import { isSavedViewIndex } from "./records-board-index";
@@ -17,6 +18,7 @@ type Rows = ReturnType<typeof emptyRows>;
 /** Disposable read projection for the existing native dashboard stream. Records remain authoritative. */
 export const createRecordsBoardSync = (input: {
   records: RecordsService;
+  projectWork?: Pick<ReturnType<typeof createProjectWork>, "readDuringCleanup">;
   eventBus: EventBus;
   projectIds: () => Promise<string[]>;
 }) => {
@@ -79,7 +81,10 @@ export const createRecordsBoardSync = (input: {
         continue;
       const source = { projectId, ...definition };
       const key = JSON.stringify([projectId, source.ownerId, source.kind]);
-      const snapshot = await readRecordsBoardSnapshot(input.records, source);
+      // The dashboard still needs a consistent snapshot while extension work
+      // is frozen. Only the host read runs here, never the event subscribers.
+      const read = () => readRecordsBoardSnapshot(input.records, source);
+      const snapshot = await (input.projectWork?.readDuringCleanup(projectId, read) ?? read());
       if (closed) throw new Error("Saved-view sync is closed");
       if (deleting.has(projectId)) return;
       const { before, rows } = install(key, source, snapshot);
@@ -113,16 +118,25 @@ export const createRecordsBoardSync = (input: {
     }).catch(failed);
   });
   return {
-    snapshot: () =>
+    snapshot: (onlyProject?: string) =>
       run(async () => {
-        const projects = new Set(await input.projectIds());
-        for (const { source } of [...cached.values()])
-          if (!projects.has(source.projectId)) removeProject(source.projectId, initialized);
-        for (const projectId of projects) await refresh(projectId, initialized);
-        initialized = true;
+        if (onlyProject !== undefined) {
+          // A deletion needs only this project's rows. Other projects may be
+          // draining their own work and cannot be opened for this cleanup.
+          await refresh(onlyProject, initialized);
+        } else {
+          const projects = new Set(await input.projectIds());
+          for (const { source } of [...cached.values()])
+            if (!projects.has(source.projectId)) removeProject(source.projectId, initialized);
+          for (const projectId of projects) await refresh(projectId, initialized);
+          initialized = true;
+        }
+        const entries = [...cached.values()].filter(
+          ({ source }) => onlyProject === undefined || source.projectId === onlyProject,
+        );
         return {
-          board_views: [...cached.values()].flatMap(({ rows }) => [...rows.board_views.values()]),
-          board_default_views: [...cached.values()].flatMap(({ rows }) => [...rows.board_default_views.values()]),
+          board_views: entries.flatMap(({ rows }) => [...rows.board_views.values()]),
+          board_default_views: entries.flatMap(({ rows }) => [...rows.board_default_views.values()]),
         };
       }),
     async close() {

@@ -151,6 +151,13 @@ test("snapshot identities include project and kind, private rows stay private, a
     expect(new Set(snapshot.board_views.map((row) => row.id)).size).toBe(3);
     expect(new Set(snapshot.board_default_views.map((row) => row.id)).size).toBe(3);
     expect(snapshot.board_views.some((row) => row.title === "PRIVATE")).toBeFalse();
+    const [target] = f.projects;
+    const projectRows = await f.sync.snapshot(target!);
+    expect(projectRows.board_views).toEqual(snapshot.board_views.filter((row) => row.project_id === target));
+    expect(projectRows.board_default_views).toEqual(
+      snapshot.board_default_views.filter((row) => row.project_id === target),
+    );
+    expect(await f.sync.snapshot()).toEqual(snapshot);
     await f.sync.close();
     const before = f.bus.seq;
     await firstApi.update(board, first.id, { title: "After close" });

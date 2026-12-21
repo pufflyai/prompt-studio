@@ -9,6 +9,7 @@ import type { ChangeEvent, NativeFieldBinding, StoreOptions } from "pstdio-recor
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
+import type { createProjectWork } from "../project-work";
 import type { RecordAssetTransfers } from "../record-storage/asset-types";
 import type { RecordReadModelManagerInput } from "./read-model-types";
 import type { createRecordReadModelManager } from "./read-models";
@@ -121,6 +122,7 @@ export type LocalRecordServices = Pick<
 >;
 
 export interface AppRecordsInput {
+  projectWork?: Pick<ReturnType<typeof createProjectWork>, "run" | "assertRecordAccess">;
   upgradeJournal?: StoreOptions["upgradeJournal"];
   readModels?: Pick<RecordReadModelManagerInput, "declarations" | "inputs">;
   home: string;

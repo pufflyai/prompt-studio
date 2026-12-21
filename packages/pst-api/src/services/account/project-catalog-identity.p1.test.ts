@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAccountHostFixture } from "./native-host.fixture";
+import { type OpenAccountHost, testAccountHost } from "./account-host.test-fixture";
 import { createNativeStore } from "./native-store";
 
-const fixture = async () => {
+const fixture = async (openAccount: OpenAccountHost) => {
   const root = await mkdtemp(join(tmpdir(), "catalog-identity-"));
-  let host = await createAccountHostFixture(root);
+  let host = await openAccount(root);
   const projectId = crypto.randomUUID();
   const deletion = {
     workbenchId: crypto.randomUUID(),
@@ -63,7 +63,7 @@ const fixture = async () => {
     },
     async reopen() {
       await host.close();
-      host = await createAccountHostFixture(root);
+      host = await openAccount(root);
       await host.account.refresh();
     },
     async close() {
@@ -74,70 +74,79 @@ const fixture = async () => {
   };
 };
 
-test("a fresh catalog and account status cannot reuse another manager's equal-token snapshot", async () => {
-  const device = await fixture();
-  try {
-    expect((await device.host().account.catalogProjects()).projects).toHaveLength(1);
-    await device.store.save(device.replacement);
-    expect(await device.host().account.catalogProjects()).toMatchObject({ projects: [], deletions: [] });
-    expect(await device.host().account.status()).toMatchObject({
-      cloudProjects: [],
-      cloudProjectsLoaded: false,
-      features: null,
-    });
-  } finally {
-    await device.close();
-  }
-});
+testAccountHost(
+  "a fresh catalog and account status cannot reuse another manager's equal-token snapshot",
+  async (openAccount) => {
+    const device = await fixture(openAccount);
+    try {
+      expect((await device.host().account.catalogProjects()).projects).toHaveLength(1);
+      await device.store.save(device.replacement);
+      expect(await device.host().account.catalogProjects()).toMatchObject({ projects: [], deletions: [] });
+      expect(await device.host().account.status()).toMatchObject({
+        cloudProjects: [],
+        cloudProjectsLoaded: false,
+        features: null,
+      });
+    } finally {
+      await device.close();
+    }
+  },
+);
 
-test("a catalog read rejects a same-token manager switch while metadata is being read", async () => {
-  const device = await fixture();
-  const projects = device.host().projects;
-  const original = projects.get;
-  const entered = Promise.withResolvers<void>();
-  const proceed = Promise.withResolvers<void>();
-  projects.get = async (id) => {
-    entered.resolve();
-    await proceed.promise;
-    return original(id);
-  };
-  const pending = device.host().account.catalogProjects();
-  const outcome = pending.catch((error) => error);
-  try {
-    await entered.promise;
-    await device.store.save(device.replacement);
-    proceed.resolve();
-    expect(await outcome).toBeInstanceOf(Error);
-  } finally {
-    proceed.resolve();
-    await outcome;
-    projects.get = original;
-    await device.close();
-  }
-});
+testAccountHost(
+  "a catalog read rejects a same-token manager switch while metadata is being read",
+  async (openAccount) => {
+    const device = await fixture(openAccount);
+    const projects = device.host().projects;
+    const original = projects.get;
+    const entered = Promise.withResolvers<void>();
+    const proceed = Promise.withResolvers<void>();
+    projects.get = async (id) => {
+      entered.resolve();
+      await proceed.promise;
+      return original(id);
+    };
+    const pending = device.host().account.catalogProjects();
+    const outcome = pending.catch((error) => error);
+    try {
+      await entered.promise;
+      await device.store.save(device.replacement);
+      proceed.resolve();
+      expect(await outcome).toBeInstanceOf(Error);
+    } finally {
+      proceed.resolve();
+      await outcome;
+      projects.get = original;
+      await device.close();
+    }
+  },
+);
 
-test("cold membership discovery survives deletion-status failure and keeps the saved receipt", async () => {
-  const device = await fixture();
-  try {
-    expect(
-      device
-        .host()
-        .synced()
-        .map((connection) => connection.workbenchId),
-    ).toEqual([device.projectId]);
-    device.unavailable();
-    await device.reopen();
-    expect(
-      device
-        .host()
-        .synced()
-        .map((connection) => connection.workbenchId),
-    ).toEqual([device.projectId]);
-    expect(await device.host().account.catalogProjects()).toMatchObject({
-      deletions: [{ operationId: device.deletion.operationId }],
-    });
-    expect((await device.host().account.status()).cloudProjectsLoaded).toBe(true);
-  } finally {
-    await device.close();
-  }
-});
+testAccountHost(
+  "cold membership discovery survives deletion-status failure and keeps the saved receipt",
+  async (openAccount) => {
+    const device = await fixture(openAccount);
+    try {
+      expect(
+        device
+          .host()
+          .synced()
+          .map((connection) => connection.workbenchId),
+      ).toEqual([device.projectId]);
+      device.unavailable();
+      await device.reopen();
+      expect(
+        device
+          .host()
+          .synced()
+          .map((connection) => connection.workbenchId),
+      ).toEqual([device.projectId]);
+      expect(await device.host().account.catalogProjects()).toMatchObject({
+        deletions: [{ operationId: device.deletion.operationId }],
+      });
+      expect((await device.host().account.status()).cloudProjectsLoaded).toBe(true);
+    } finally {
+      await device.close();
+    }
+  },
+);

@@ -69,6 +69,7 @@ export const createSqliteAppRecordsState = (input: {
   });
   const rollback = openRollbackJournal(input.home, input.db, local, input.eventBus);
   const manager = createAppRecordsServices({
+    projectWork,
     upgradeJournal: rollback?.journal,
     home: input.home,
     storageRoot: input.storageRoot,

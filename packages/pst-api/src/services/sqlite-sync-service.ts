@@ -17,7 +17,7 @@ export const createSqliteSyncService = (input: {
       }
       const local = await input.local.cascadeDeletes(table, id);
       if (table !== "projects" || !local.length) return local;
-      const snapshot = await input.boards.snapshot();
+      const snapshot = await input.boards.snapshot(id);
       const derived = (["board_views", "board_default_views"] as const).flatMap((table) =>
         snapshot[table].filter((row) => row.project_id === id).map((row) => ({ table, id: row.id })),
       );
