@@ -1,20 +1,18 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createDb, createFilesDBService, createProjectsDBService } from "pst-db";
 import { createAssetBytesStorage, createFilesStorageService, readableFilePath } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { createFileService } from "./file-service";
+import { testFileStore } from "./file-store.test-fixture";
 
-test("project file cleanup preserves another workbench's retained assets and updates existing stored paths", async () => {
-  const root = await mkdtemp(join(tmpdir(), "file-ownership-"));
-  const database = await createDb({ path: ":memory:" });
-  try {
+testFileStore(
+  "project file cleanup preserves another workbench's retained assets and updates existing stored paths",
+  async (store, root) => {
     const projectId = "asset-bytes";
-    await createProjectsDBService(database.db).create({ id: projectId, name: "Opaque workbench identity" });
-    const files = createFilesDBService(database.db);
+    await store.projects.create({ id: projectId, name: "Opaque workbench identity" });
+    const files = store.files;
     const service = createFileService({
       filesDBService: files,
       filesStorageService: createFilesStorageService(root),
@@ -60,8 +58,5 @@ test("project file cleanup preserves another workbench's retained assets and upd
     expect(await Bun.file(legacyPath).exists()).toBe(false);
     expect(await Bun.file(readable).exists()).toBe(false);
     expect(await new Response(await bytes.open(assetOwner, asset)).text()).toBe("retained");
-  } finally {
-    await database.close();
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  },
+);
