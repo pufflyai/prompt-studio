@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { expect } from "bun:test";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { inertSessionChannelHooks } from "./session-store.test-utils";
 
-test("a reply enters an idle run after its previous queue work has settled", async () => {
-  const handle = await createTestApp({
+testWithApp("a reply enters an idle run after its previous queue work has settled", async (open) => {
+  const handle = await open({
     harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("idle")]),
   });
   try {
