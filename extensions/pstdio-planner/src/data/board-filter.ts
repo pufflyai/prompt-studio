@@ -7,6 +7,7 @@ import type {
   ViewFilterRule,
 } from "@pstdio/sdk/extensions";
 import { addDays } from "../milestones/days";
+import { resolveBoardNumbers } from "./board-numbers";
 import { ticketTagAttributeId } from "./mappers";
 import { isSingleSelectTicketTag } from "./ticket-tags";
 import type { StoredTag } from "./types";
@@ -31,7 +32,7 @@ const selected: Expression = {
   mode: "filter",
   where: op("eq", { get: entry("known"), key: { variable: "candidate" } }, literal(true)),
 };
-const basicFields = new Set([...basicText, ...basicEnums, "tag"]);
+const basicFields = new Set([...basicText, ...basicEnums, "tag", "logical"]);
 export const simpleBoardRules = (groups: { rules: JsonObject[] }[]) =>
   groups.every((group) => group.rules.every((rule) => typeof rule.field === "string" && basicFields.has(rule.field)));
 
@@ -56,6 +57,7 @@ const groupComparison = (basic: boolean) => {
     op("and", condition("empty"), op("not", op("gt", op("length", property), literal(0)))),
     op("and", condition("contains"), op("textContains", text, value)),
     op("and", condition("is"), op("equalsIgnoreCase", text, value)),
+    op("and", condition("number"), op("eq", { get: value, key: field("logical") }, literal(true))),
     op("and", condition("parent"), op("eq", { get: value, key: field("parentId") }, literal(true))),
     op("and", condition("in"), op("eq", { get: value, key: option }, literal(true))),
     op("and", condition("single"), op("eq", { get: value, key: op("first", selected) }, literal(true))),
@@ -85,7 +87,6 @@ const fields: Record<string, string> = {
   status: "statusId",
   created: "createdAt",
   updated: "updatedAt",
-  parent: "parentId",
 };
 const days: Record<string, string> = { created: "createdDay", updated: "updatedDay", milestoneDate: "milestoneDay" };
 const dateNumber = (value: string, today: string) => {
@@ -148,26 +149,8 @@ const ruleInput = (
   };
 };
 
-const parentNumbers = async (resources: ExtensionContextBase["resources"], rules: ViewFilterRule[]) => {
-  const numbers = new Map<string, JsonObject>();
-  for (const rule of rules) {
-    if (rule.attributeId !== "parent" || !["is", "is-not"].includes(rule.condition) || typeof rule.value !== "string")
-      continue;
-    const shorthand = rule.value.trim().toUpperCase();
-    if (!shorthand || numbers.has(shorthand)) continue;
-    const matches = await resources.findByShorthand({ kind: "ticket", shorthand });
-    // Renumbered tickets can keep an old alias. The board displays the current number.
-    numbers.set(
-      shorthand,
-      Object.fromEntries(
-        matches.filter((identity) => identity.shorthand === shorthand).map((identity) => [identity.id, true]),
-      ),
-    );
-  }
-  return numbers;
-};
 export const boardFilterInputs = async (
-  resources: ExtensionContextBase["resources"],
+  ctx: Pick<ExtensionContextBase, "resources" | "storage">,
   input: Partial<KanbanRendererQueryParams>,
   definitions: StoredTag[],
   today: string,
@@ -175,16 +158,9 @@ export const boardFilterInputs = async (
 ) => {
   const tags = new Map(definitions.map((tag) => [ticketTagAttributeId(tag), tag]));
   const filters = input.filter ? [input.filter, ...(input.filter.groups ?? [])] : [];
-  const parents = await parentNumbers(
-    resources,
-    filters.flatMap((group) => group.rules),
-  );
   const rules = filters.flatMap((group) => {
     const rules = group.rules.flatMap<JsonObject>((rule) => {
-      const input = ruleInput(rule, tags, today);
-      if (rule.attributeId === "parent" && input?.op === "is" && typeof rule.value === "string")
-        return { ...input, op: "parent", value: parents.get(rule.value.trim().toUpperCase()) ?? {} };
-      return input ?? [];
+      return ruleInput(rule, tags, today) ?? [];
     });
     return rules.length ? [{ rules, any: group.conjunction === "or" }] : [];
   });
@@ -213,5 +189,7 @@ export const boardFilterInputs = async (
         return ruleInput({ attributeId, condition: "contains", value: search }, tags, today, true) ?? [];
       })
     : [];
-  return { rules, search: search ? [{ any: true, rules: terms }] : [] };
+  const searches = search ? [{ any: true, rules: terms }] : [];
+  await resolveBoardNumbers(ctx, [...rules, ...searches]);
+  return { rules, search: searches };
 };

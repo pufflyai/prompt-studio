@@ -48,7 +48,7 @@ export const prepareTicketViewQuery = async (ctx: TicketQueryContext, input: Par
     done,
     blocked: flags(workflow.blockedStatusIds),
     ...boardGroupInputs(input, tags, attributes),
-    ...(await boardFilterInputs(ctx.resources, input, tags, today, attributes)),
+    ...(await boardFilterInputs(ctx, input, tags, today, attributes)),
   };
   return { parameters, attributes, tags, statuses, workflow, metadata, revision };
 };

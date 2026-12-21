@@ -13,6 +13,19 @@ import { readTicketFilterStatistics } from "./ticket-filter-statistics";
 import { commandFields } from "./ticket-scope";
 import type { BoardView, TicketQueryContext } from "./ticket-view-selection";
 
+// Keep small number-only search results out of the model binding so a new
+// search can reuse the same indexes, counts and ordering as the unfiltered board.
+const numberSearch = ({ rules, search }: BoardView["parameters"]) => {
+  const [group] = search;
+  if (rules.length || search.length !== 1 || !group?.any) return;
+  const ids = new Set<string>();
+  for (const rule of group.rules) {
+    if (rule.op !== "number" || !rule.positive || !rule.value) return;
+    for (const id of Object.keys(rule.value)) ids.add(id);
+  }
+  if (ids.size <= 500) return { ids: [...ids] };
+};
+
 const planName = (base: string, sorts?: KanbanRendererQueryParams["sorts"]) => {
   const first = sorts?.[0];
   if (!first) return base;
@@ -20,6 +33,16 @@ const planName = (base: string, sorts?: KanbanRendererQueryParams["sorts"]) => {
   const plan = `${base}-${key}-${first.direction}`;
   if (!Object.hasOwn(boardModel.plans, plan) || sorts.length > 1) throw new Error("Unsupported Planner board order");
   return plan;
+};
+const boardPlans = (parameters: BoardView["parameters"], numbered: boolean) => {
+  const simple = simpleBoardRules(parameters.rules) && simpleBoardRules(parameters.search);
+  const prefix = simple ? "basic-" : "";
+  const before = parameters.rules.length ? `${prefix}filtered` : "all";
+  let base = before;
+  if (parameters.search.length) base = prefix + (before === "all" ? "searched" : "both");
+  if (numbered) base = "numbered";
+  const collapsed = parameters.visibility.hideEmpty || Object.keys(parameters.visibility.hidden).length > 0;
+  return { before, base, collapsed };
 };
 export const readBoardPage = async (
   ctx: TicketQueryContext,
@@ -31,19 +54,21 @@ export const readBoardPage = async (
   const { page } = input;
   const at = page?.revision as RecordModelReadAt | undefined;
   const { parameters } = view;
-  const prepared = await models.prepare({ bundle: boardModel.id, parameters, at });
+  const args = numberSearch(parameters);
+  const prepared = await models.prepare({
+    bundle: boardModel.id,
+    parameters: args ? { ...parameters, search: [] } : parameters,
+    at,
+  });
   try {
     const { binding } = prepared;
-    const simple = simpleBoardRules(parameters.rules) && simpleBoardRules(parameters.search);
-    const prefix = simple ? "basic-" : "";
-    const before = parameters.rules.length ? `${prefix}filtered` : "all";
-    let base = before;
-    if (parameters.search.length) base = prefix + (before === "all" ? "searched" : "both");
-    const collapsed = parameters.visibility.hideEmpty || Object.keys(parameters.visibility.hidden).length > 0;
+    const { before, base, collapsed } = boardPlans(parameters, Boolean(args));
     const plan = planName(collapsed ? `visible-${base}` : base, input.sorts);
-    const selected = await models.select({ binding, plan, at });
+    const selected = await models.select({ binding, plan, at, args });
     const { selection, at: revision } = selected;
-    const population = collapsed ? (await models.select({ binding, plan: base, at: revision })).selection : selection;
+    const population = collapsed
+      ? (await models.select({ binding, plan: base, at: revision, args })).selection
+      : selection;
     const counts = new Map<string, Promise<RecordModelSummary>>();
     const summarize = (summary: string) => {
       const cached = counts.get(summary);
@@ -56,7 +81,7 @@ export const readBoardPage = async (
       const tagged = await models.select({
         binding,
         plan: `${base}-${single ? "single" : "tag"}`,
-        args: { tokens: [token] },
+        args: { ...args, tokens: [token] },
         at: revision,
       });
       return (await models.summarize({ selection: tagged.selection, summary: "count" })).count;

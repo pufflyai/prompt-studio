@@ -151,20 +151,31 @@ const position = { field: "position", direction: "asc" } as const;
 const match = (field: string) => ({ field, op: "eq", value: true }) as const;
 const base = { model: "tickets", fields, orderBy: [position], summaries } as const;
 const plans: Record<string, RecordReadModelPlan> = {};
-for (const prefix of ["all", "filtered", "searched", "both", "basic-filtered", "basic-searched", "basic-both"]) {
+for (const prefix of [
+  "all",
+  "filtered",
+  "searched",
+  "both",
+  "basic-filtered",
+  "basic-searched",
+  "basic-both",
+  "numbered",
+]) {
   const all = [];
+  const inputs = prefix === "numbered" ? { parameters: { ids: { type: "strings" } } as const } : {};
+  if (prefix === "numbered") all.push({ field: "logical", op: "in", value: { parameter: "ids" } } as const);
   const basic = prefix.startsWith("basic-");
   if (prefix.endsWith("filtered") || prefix.endsWith("both")) all.push(match(basic ? "basicFilter" : "included"));
   if (prefix.endsWith("searched") || prefix.endsWith("both")) all.push(match(basic ? "basicSearch" : "found"));
-  plans[prefix] = { ...base, ...(all.length ? { where: { all } } : {}) };
+  plans[prefix] = { ...base, ...inputs, ...(all.length ? { where: { all } } : {}) };
   for (const [suffix, field] of [
     ["tag", "options"],
     ["single", "singleSelectOptions"],
   ] as const)
     plans[`${prefix}-${suffix}`] = {
       ...base,
-      parameters: { tokens: { type: "strings" } },
-      where: { all: [...all, { field, op: "overlaps", value: { parameter: "tokens" } }] },
+      parameters: { ...inputs.parameters, tokens: { type: "strings" } },
+      where: { all: [...all, { field, op: "containsAll", value: { parameter: "tokens" } }] },
       summaries: { count: {} },
     };
   for (const visible of [false, true]) {
@@ -172,6 +183,7 @@ for (const prefix of ["all", "filtered", "searched", "both", "basic-filtered", "
     const plan = visible
       ? {
           ...base,
+          ...inputs,
           where: { all: [...all, { field: "visible", op: "eq", value: true } as const] },
           summaries: { count: {} },
         }
@@ -189,7 +201,7 @@ for (const prefix of ["all", "filtered", "searched", "both", "basic-filtered", "
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 5,
+  version: 6,
   inputs: {
     ...Object.fromEntries(
       ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [

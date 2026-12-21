@@ -105,6 +105,7 @@ test("Board selects late matching tickets and global counts without loading tick
     previous = position;
     await putTicket(storage, {
       id: `ticket-${String(i).padStart(4, "0")}`,
+      parentId: i === 1002 ? "ticket-0000" : undefined,
       shorthand: `T-${i + 1}`,
       title: "Stored title",
       content: `# ${i > 999 ? "Late match" : "Background"} ${i}\n\n${"Body. ".repeat(1000)}`,
@@ -165,6 +166,27 @@ test("Board selects late matching tickets and global counts without loading tick
   expect(result.rows.map((row) => row.resource.extensionId)).toEqual(["pstdio.planner", "pstdio.planner"]);
   expect(selectedFields.flat()).not.toContain("needsAttention");
   expect(selectedFields.flat()).not.toContain("reviewRequests");
+  const batches: number[] = [];
+  const identities = ctx.resources.identityMany;
+  ctx.resources.identityMany = async (input) => {
+    if (input.ids.length > 100) throw new Error("Unbounded number lookup");
+    batches.push(input.ids.length);
+    return identities(input);
+  };
+  const page = { limit: 1, offset: 0, fields: ["id"], searchFields: ["id"], search: "t-100" };
+  const numbers = await queryTickets(ctx, { page });
+  expect(numbers.page.filteredTotal).toBe(5);
+  expect(numbers.rows[0]?.attributes.id).toBe("T-100");
+  expect(numbers.page.cursor).toBeString();
+  const next = await queryTickets(ctx, {
+    page: { ...page, cursor: numbers.page.cursor!, revision: numbers.page.revision },
+  });
+  expect(next.rows[0]?.attributes.id).toBe("T-1000");
+  expect(next.page.filteredTotal).toBe(5);
+  expect(batches).toContain(100);
+  const descendant = await queryTickets(ctx, { page: { ...page, search: "T-1 / T-1003" } });
+  expect(descendant.page.filteredTotal).toBe(1);
+  expect(descendant.rows[0]?.attributes.id).toBe("T-1 / T-1003");
 }, 20_000);
 
 test("Board filter counts include unloaded tickets and count multi-select options independently", async () => {
@@ -220,6 +242,17 @@ test("Board filter counts include unloaded tickets and count multi-select option
   });
   expect(second.rows.map(({ id }) => id)).toEqual(["b"]);
   expect(second.page.statistics).toEqual(first.page.statistics);
+  const numbered = await queryTickets(ctx, {
+    page: { ...page, searchFields: ["id"], search: "T-b" },
+    sorts: [{ attributeId: "title", direction: "desc" }],
+  });
+  expect(numbered.rows.map(({ id }) => id)).toEqual(["b"]);
+  expect(numbered.page.statistics?.labels).toMatchObject({
+    type: "top-values",
+    values: [{ label: "urgent", count: 1, percentage: 100 }],
+  });
+  const combined = await queryTickets(ctx, { page: { ...page, searchFields: ["title", "id"], search: "T-c" } });
+  expect(combined.rows.map(({ id }) => id)).toEqual(["c"]);
 });
 
 test("Board does not resolve hidden relationship badges or query reviews for an empty page", async () => {
@@ -337,3 +370,58 @@ test("Board filters on the current parent shorthand before counting and paging",
   expect((await query("T-1")).page.total).toBe(0);
   expect((await query("T-99")).page.total).toBe(2);
 });
+
+test("Board matches visible ID breadcrumbs and parent numbers before paging, including renumbering", async () => {
+  const storage = plannerStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  const save = (id: string, shorthand: string, parentId?: string, aliases?: string[]) =>
+    putTicket(storage, {
+      id,
+      shorthand,
+      parentId,
+      aliases,
+      title: "Example",
+      content: "# Example",
+      statusId: "ready",
+      archived: false,
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+    });
+  await save("root-key", "PS-998");
+  await save("branch-key", "PS-22", "root-key");
+  await save("leaf-key", "PS-31", "branch-key");
+  await save("other-key", "PS-2", undefined, ["PS-998"]);
+  await save("orphan-key", "PS-40", "missing-key");
+  const search = (term: string, field = "id", offset = 0) =>
+    queryTickets(ctx, {
+      page: { limit: 1, offset, fields: ["id", "parent"], searchFields: [field], search: term },
+    });
+  const filter = (
+    attributeId: string,
+    condition: "is" | "contains" | "does-not-contain" | "is-empty" | "is-not",
+    value: string,
+  ) =>
+    queryTickets(ctx, {
+      filter: { conjunction: "and", rules: [{ attributeId, condition, value }] },
+      page: { limit: 1, offset: 0, fields: ["id", "parent"], search: "" },
+    });
+  const result = await search("s-99");
+  expect(result.page.total).toBe(5);
+  expect(result.page.filteredTotal).toBe(3);
+  expect(result.rows).toHaveLength(1);
+  expect((await search("PS-998", "id", 2)).rows).toHaveLength(1);
+  expect((await search("22 / ps-31")).rows[0]?.attributes.id).toBe("PS-998 / PS-22 / PS-31");
+  expect((await search("root-key", "parent")).page.filteredTotal).toBe(0);
+  expect((await search("-99", "parent")).rows[0]?.id).toBe("branch-key");
+  expect((await filter("parent", "contains", "s-2")).rows[0]?.id).toBe("leaf-key");
+  expect((await filter("parent", "does-not-contain", "s-2")).page.total).toBe(4);
+  expect((await filter("parent", "is-empty", "")).page.total).toBe(3);
+  expect((await filter("id", "is", "ps-998 / ps-22")).rows[0]?.id).toBe("branch-key");
+  expect((await filter("id", "is-not", "ps-998 / ps-22")).page.total).toBe(4);
+  await save("root-key", "PS-57", undefined, ["PS-998"]);
+  expect((await search("PS-998")).page.filteredTotal).toBe(0);
+  expect((await search("PS-57")).page.filteredTotal).toBe(3);
+  await save("branch-key", "PS-22", "other-key");
+  expect((await search("PS-57")).page.filteredTotal).toBe(1);
+  expect((await search("PS-2 / PS-22")).page.filteredTotal).toBe(2);
+}, 15000);

@@ -85,14 +85,13 @@ const createTicketResourceIdentity = (
   };
 };
 
-export const resolveTicketHierarchy = (
-  ticket: TicketSummary,
-  parentLookup: TicketParentLookup = new Map(),
-  extensionId = "pstdio.planner",
+export const ticketLineage = <T extends { id: string; parentId?: string | null }>(
+  ticket: T,
+  parentLookup: ReadonlyMap<string, T>,
 ) => {
   const lineage = [];
   const visitedTicketIds = new Set<string>();
-  let current: TicketSummary | undefined = ticket;
+  let current: T | undefined = ticket;
 
   while (current && !visitedTicketIds.has(current.id)) {
     lineage.push(current);
@@ -100,7 +99,15 @@ export const resolveTicketHierarchy = (
     current = current.parentId ? parentLookup.get(current.parentId) : undefined;
   }
 
-  lineage.reverse();
+  return lineage.reverse();
+};
+
+export const resolveTicketHierarchy = (
+  ticket: TicketSummary,
+  parentLookup: TicketParentLookup = new Map(),
+  extensionId = "pstdio.planner",
+) => {
+  const lineage = ticketLineage(ticket, parentLookup);
   const identity = createTicketResourceIdentity(lineage, lineage.length - 1, extensionId);
   // Menus read the state of the open or clicked ticket. When expressions only match
   // equal values, so the state is always present.

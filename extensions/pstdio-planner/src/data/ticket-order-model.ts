@@ -205,7 +205,7 @@ export const ticketColumnModel = {
 const projection = (field: RecordModelField) => ({ ...field, role: "projection" as const });
 export const navigationModel = {
   id: "ticket-navigation",
-  version: 2,
+  version: 3,
   inputs: { tagOptions: { type: "object", source: "parameter", optional: true } },
   models: {
     tickets: {
@@ -236,6 +236,8 @@ export const navigationModel = {
   },
   plans: {
     ...navigationPlans,
+    numbers: { ...columnPlan, fields: ["logical", "importedId", "parentId"] },
+    numberParents: { ...columnPlan, fields: ["logical", "importedId", "parentId"], parameters, where: selected },
     ...ticketCommandPlans,
     selected: {
       ...orderPlan,
