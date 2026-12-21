@@ -8,6 +8,7 @@ import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-
 // Record a local sample so the controls work offline without a committed movie.
 const VideoExample = () => {
   const [sample, setSample] = useState<string | null>();
+  const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState("Recording");
   useEffect(() => {
     if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported("video/mp4")) {
@@ -66,11 +67,14 @@ const VideoExample = () => {
         )}
         {!unavailable && (sample !== undefined || mode === "Unplayable") && (
           <VideoPreview
-            key={mode}
+            key={`${mode}-${attempt}`}
             title="demo.mp4"
             src={mode === "Unplayable" ? undefined : (sample ?? undefined)}
             seeking={mode.startsWith("Seeking")}
-            onRetry={() => setMode("Recording")}
+            onRetry={() => {
+              setMode("Recording");
+              setAttempt((value) => value + 1);
+            }}
           />
         )}
         {sample === undefined && mode !== "Unplayable" && <Spinner />}

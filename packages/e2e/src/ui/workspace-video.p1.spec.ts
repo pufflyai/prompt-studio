@@ -98,6 +98,19 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
     await select("broken.mp4");
     await expect(page.getByRole("alert").filter({ visible: true })).toBeVisible();
     await expect(player).toHaveCount(0);
+    // A previous secure runtime may have saved a credential at this same origin.
+    await page.evaluate(() => localStorage.setItem("pstdio.browserSession", "video-fixture"));
+    await select("Demo #1.MP4");
+    await expect(player).toBeVisible();
+    await expect(player).toHaveAttribute("src", /\/workspaces\/[^/]+\/media\?path=Demo/);
+    await select("note.txt");
+    await expectWorkspaceDocument(page, "note.txt");
+    // A denied grant must still fail even when the direct route would play.
+    await page.route(media, (route) => route.fulfill({ status: 401 }), { times: 1 });
+    await select("Demo #1.MP4");
+    const retry = page.getByRole("alert").getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+    await expect(player).toHaveCount(0);
     // This isolated server runs without auth. Exercise the browser's authenticated
     // path with an expiring grant issuer, forwarding valid reads to the real endpoint.
     const grants = new Map<string, string>();
@@ -116,8 +129,7 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
       if (!url) return route.fulfill({ status: 401 });
       await route.continue({ url });
     });
-    await page.evaluate(() => localStorage.setItem("pstdio.browserSession", "video-fixture"));
-    await select("Demo #1.MP4");
+    await retry.click();
     const ready = () => player.evaluate((element) => (element as HTMLVideoElement).readyState);
     await expect.poll(ready).toBeGreaterThan(0);
     const original = await player.getAttribute("src");

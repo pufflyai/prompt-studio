@@ -192,6 +192,9 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
             signal,
             redirect: "error",
           });
+          // A loopback server without a grant issuer can reuse a previously authenticated origin.
+          // Its direct GET still enforces the runtime's access checks. Never fall back on 401 or 403.
+          if (response.status === 404) return url;
           if (!response.ok) throw new Error("Cannot open workspace video");
           const { grant } = await response.json();
           return buildAbsoluteApiUrl(`/v1/workspace-media?${new URLSearchParams({ grant })}`);
