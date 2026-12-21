@@ -40,7 +40,9 @@ test("Prompt Studio 0.53.0 selects an archive it can read", async () => {
     const source = { ...raw, engines: { pst } };
     expect(() => packageMetadata(source)).toThrow("0.6.8");
     const bytes = await archive(source);
-    expect((await readExtensionPackage(bytes)).manifest.enginesPstdio).toBe(pst);
+    const local = await readExtensionPackage(bytes);
+    expect(local.manifest.enginesPstdio).toBe(pst);
+    expect(await readManifest0530(local.files)).toBeNull();
     await expectRejection(readExtensionPackage(bytes, "publish")).toThrow("0.6.8");
   }
 
@@ -60,7 +62,6 @@ test("Prompt Studio 0.53.0 selects an archive it can read", async () => {
     version: selected?.version,
     enginesPstdio: selected?.enginesPstdio,
   });
-  expect(await readManifest0530(releases[1]!.files)).toBeNull();
   expect(chooseCompatibleRelease(releases, "0.6.8")?.version).toBe("2.0.0");
 });
 
