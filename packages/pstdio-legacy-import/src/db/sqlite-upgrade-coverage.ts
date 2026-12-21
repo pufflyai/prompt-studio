@@ -1,6 +1,11 @@
 import type { Transaction } from "@electric-sql/pglite";
 import { coreOwnerId, projectInfoDocumentId } from "pst-sync/records";
+import { directoryMarker } from "../services/extension-storage/document-directory";
+import { readFileDocumentState } from "../services/extension-storage/document-file-persistence";
+import type { documentFilesFor } from "../services/extension-storage/document-files";
+import { encodeOrderedJson } from "../services/extension-storage/ordered-sql";
 import type { recoveryFilesFor } from "../services/extension-storage/recovery-files";
+import type { documents } from "./schemas/documents";
 import { defaultChoicePattern } from "./sqlite-upgrade-defaults";
 import type { readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
 import { sharedHistoryKey } from "./sqlite-upgrade-metadata";
@@ -46,6 +51,7 @@ export const checkRelayCoverage = async (
   tx: Transaction,
   inventory: Awaited<ReturnType<typeof readSqliteUpgradeInventory>>,
   recovery: ReturnType<typeof recoveryFilesFor>,
+  files: ReturnType<typeof documentFilesFor>,
 ) => {
   const unresolved = inventory.tables.filter((t) => t.count > 0 && !covered.has(t.name));
   if (unresolved.length)
@@ -62,8 +68,8 @@ export const checkRelayCoverage = async (
       await recovery.verifyBackup(row.project_id, row.hours, { sha256: row.sha256, bytes: Number(row.bytes) });
   }
   await checkPrivateCoverage(tx, inventory.owners);
-  const invalid = await tx.query(
-    `SELECT 1 FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
+  await tx.query(
+    `DECLARE unclaimed_documents NO SCROLL CURSOR FOR SELECT d.*,o.project_id FROM documents d JOIN owners o ON o.id=d.owner_id WHERE NOT (
     (d.kind='local' AND d.key='records') OR
     (d.kind='local' AND o.extension_id=$2 AND d.key LIKE $4) OR
     (d.kind='shared' AND d.key=$1 AND o.extension_id=$2) OR
@@ -74,10 +80,29 @@ export const checkRelayCoverage = async (
       WHERE parent.id=d.room_of AND parent.owner_id=d.owner_id AND parent.key LIKE '["native-markdown",%')) OR
     (d.kind='local' AND d.key LIKE '["ordered-native-room",%' AND EXISTS (
       SELECT 1 FROM documents room WHERE room.owner_id=d.owner_id AND room.kind='room'
-      AND room.key='["editor-room",' || substr(d.key,length('["ordered-native-room",')+1)))) LIMIT 1`,
+      AND room.key='["editor-room",' || substr(d.key,length('["ordered-native-room",')+1))))`,
     [projectInfoDocumentId, coreOwnerId, sharedHistoryKey, defaultChoicePattern],
   );
-  if (invalid.rows.length) throw new Error("Unconverted legacy documents");
+  // The legacy discovery sweep only records that its directory was initialized.
+  // Never discard another local document just because its key looks like a marker.
+  const ready = Buffer.from(encodeOrderedJson({ ready: true }));
+  while (true) {
+    const { rows } = await tx.query<typeof documents.$inferSelect & { project_id: string }>(
+      "FETCH FORWARD 100 FROM unclaimed_documents",
+    );
+    if (!rows.length) break;
+    for (const row of rows) {
+      if (
+        row.kind !== "local" ||
+        row.key !== directoryMarker ||
+        row.target !== null ||
+        row.room_of !== null ||
+        !ready.equals(await readFileDocumentState(files, row.project_id, row))
+      )
+        throw new Error("Unconverted legacy documents");
+    }
+  }
+  await tx.exec("CLOSE unclaimed_documents");
   const incomplete = await tx.query(
     `SELECT 1 FROM operations WHERE settled_epoch IS NULL AND envelope IS NULL LIMIT 1`,
   );

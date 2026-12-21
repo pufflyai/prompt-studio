@@ -127,7 +127,7 @@ export const legacyRecordSource = (
   privatePages: (ownerId: number) => privatePages(tx, ownerId),
   privateReferences: (ownerId: number) => privateReferences(tx, ownerId),
   historyClaims: () => legacyHistoryClaims(tx, files, inventory.owners),
-  checkRelayCoverage: () => checkRelayCoverage(tx, inventory, recovery),
+  checkRelayCoverage: () => checkRelayCoverage(tx, inventory, recovery, files),
   addresses: (projectId: string) => legacyAddresses(tx, projectId),
   links: (projectId: string) => legacyLinks(tx, projectId),
   async fieldCount(projectId: string) {
