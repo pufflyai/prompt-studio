@@ -10,7 +10,7 @@ import { DocumentStorage, visibleJson } from "./document-storage";
 import { retainLocalItems } from "./local-recovery";
 import { writeOutcomes } from "./outcomes";
 import { applyPending, readNativeRetainedPending, readPending } from "./pending";
-import { windowSql } from "./query";
+import { explainQuery, windowSql } from "./query";
 import { hasReference, type ReferenceTargetQuery, referencePage, referenceTargetPage } from "./ref-query";
 import { references } from "./references";
 import { ownerOf, readKinds, registerKinds } from "./registry";
@@ -258,8 +258,7 @@ export class SqliteIndex {
 
   explain(query: WindowQuery) {
     const plan = windowSql(query, this.schema[query.kind]);
-    const explain = (sql: string, params: SQLQueryBindings[]) =>
-      (this.db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as { detail: string }[]).map((row) => row.detail);
+    const explain = (sql: string, params: SQLQueryBindings[]) => explainQuery(this.db, sql, params);
     return [
       ...plan.ranges.flatMap((range) =>
         explain(range.sql, [...range.params, query.limit + 1, query.after ? 0 : (query.offset ?? 0)]),
