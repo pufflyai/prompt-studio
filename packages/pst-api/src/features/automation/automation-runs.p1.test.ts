@@ -4,15 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { prepareExtensionRevision } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { createNativeStore } from "../../services/account/native-store";
-import { convertSqliteHome } from "../../services/legacy-import/preferences";
 import { openTestApp } from "../../test-utils/create-test-app";
 import type { AppBindings } from "../../types";
 import {
   BLOCKING_COMMAND_ID,
   COMMAND_ID,
+  convertAutomationHome,
   createAutomationProject,
   EXTENSION_ID,
   INSPECT_COMMAND_ID,
@@ -24,7 +23,6 @@ import {
   queueLegacyRuns,
   RUNTIME_TOKEN,
   requestWithToken,
-  writeAutomationExtension,
 } from "./automation-runs.fixture";
 
 let app: OpenAPIHono<AppBindings>;
@@ -535,18 +533,15 @@ test("upgraded machine credentials retain their scope and revocations, and queue
   expect((await runtimeRequest(`/v1/auth/tokens/${listed.tokens[0].id}`, { method: "DELETE" })).status).toBe(204);
   const { token } = await issueToken();
   await stopRuntime();
-  await queueLegacyRuns(join(tempRoot, "home", "pstdio.db"), projectId);
-  const installedSourcePath = writeAutomationExtension(tempRoot, recordsExtensionApi);
-  const preparedRevision = await prepareExtensionRevision(installedSourcePath, {
-    extensionApiMode: recordsExtensionApi,
-  });
-  await convertSqliteHome({
-    home: join(tempRoot, "home"),
-    release: "0.53.0",
-    deviceId,
-    projects: [],
-    extensionUpgrades: [{ installedSourcePath, preparedRevision }],
-  });
+  const queued = await queueLegacyRuns(join(tempRoot, "home", "pstdio.db"), projectId);
+  const archive = await convertAutomationHome(tempRoot, deviceId);
+  const rows = (await Bun.file(archive).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(rows).toHaveLength(2);
+  for (const id of [queued.eligible.id, queued.disabled.id])
+    expect(rows).toContainEqual(expect.objectContaining({ id, status: "queued" }));
   process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
   await startRuntime(true);
   const checkUpgradeNotice = async () => {

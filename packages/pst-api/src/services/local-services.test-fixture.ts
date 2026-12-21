@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { inArray } from "drizzle-orm";
 import {
   createActivityEventsDBService,
+  createAutomationDBService,
   createDb,
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
@@ -25,6 +26,7 @@ const openLegacy = async () => {
   const { db } = store;
   return {
     db,
+    automation: createAutomationDBService(db),
     activity: createActivityEventsDBService(db),
     queue: createSessionQueueEntriesDBService(db),
     projects: createProjectsDBService(db),
@@ -60,6 +62,7 @@ const openSqlite = async (home: string, storageRoot: string) => {
     });
     return {
       sqlite: connection.sqlite,
+      automation: state.app.automationDBService,
       activity: state.sessionEvents,
       queue: state.app.sessionQueueEntriesDBService,
       projects: state.app.projectsDBService,

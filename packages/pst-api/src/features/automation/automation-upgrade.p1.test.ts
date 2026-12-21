@@ -4,29 +4,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAutomationDBService, createDb, createEnvironmentDBService, createSettingsDBService } from "pst-db";
 import { restoreReleasedPreferenceTables } from "pst-db/test-fixtures";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { openTestApp } from "../../test-utils/create-test-app";
+import { createMemoryConnectionSecretStore } from "../extensions/connection-secret-store";
 import { inputHash } from "./automation-policy";
 import {
   COMMAND_ID,
+  convertAutomationHome,
   createAutomationProject,
   issueAutomationToken,
   RUNTIME_TOKEN,
   requestWithToken,
 } from "./automation-runs.fixture";
 
-test("a released replacement credential retries, executes and polls after upgrade", async () => {
+const checkUpgrade = async (sqlite: boolean) => {
   const root = await mkdtemp(join(tmpdir(), "automation-api-upgrade-"));
-  const databasePath = join(root, "database");
+  const home = join(root, "home");
+  const databasePath = join(home, "pstdio.db");
+  const previousFlag = process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+  process.env.PSTDIO_EXPERIMENTAL_SQLITE = "0";
+  const connectionSecretStore = createMemoryConnectionSecretStore();
   const previousHome = process.env.PSTDIO_HOME;
   const previousExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  process.env.PSTDIO_HOME = join(root, "home");
+  process.env.PSTDIO_HOME = home;
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  let app: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  let app: Awaited<ReturnType<typeof openTestApp>> | undefined;
   let source: Awaited<ReturnType<typeof createDb>> | undefined;
   const open = () =>
-    createTestApp({
+    openTestApp({
       databasePath,
-      storageRoot: join(root, "storage"),
+      storageRoot: join(home, "storage"),
+      connectionSecretStore,
       host: { kind: "standalone", token: RUNTIME_TOKEN },
     });
   try {
@@ -116,7 +123,19 @@ test("a released replacement credential retries, executes and polls after upgrad
     );
     await source.close();
     source = undefined;
+    if (sqlite) {
+      const archive = await convertAutomationHome(root, environment.environmentId);
+      expect(JSON.parse(await Bun.file(archive).text())).toMatchObject({
+        id: retainedId,
+        status: "succeeded",
+        command_id: COMMAND_ID,
+        result_json: { count: 5 },
+      });
+      process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
+    }
     app = await open();
+    await app.startupSettled;
+    expect(app.deps.extensionApiMode.storage).toBe(sqlite ? "records" : "legacy");
     const path = `/v1/projects/${projectId}/automation-runs`;
     const machine = (url: string, init?: RequestInit) => requestWithToken(app!.app, rotatedToken, url, init);
     const start = (key: string, body: object) =>
@@ -126,20 +145,37 @@ test("a released replacement credential retries, executes and polls after upgrad
         body: JSON.stringify(body),
       });
     expect((await requestWithToken(app.app, token, `${path}/${retainedId}`)).status).toBe(401);
-    expect((await machine(`${path}/${retainedId}`)).status).toBe(200);
-    const retry = await start("retained", retainedBody);
-    expect(retry.status).toBe(202);
-    expect(await retry.json()).toMatchObject({ id: retainedId, status: "succeeded", result: { count: 5 } });
+    if (sqlite) {
+      const previous = await machine(`${path}/${retainedId}`);
+      expect(previous.status).toBe(404);
+      expect(await previous.json()).toMatchObject({ code: "run_unknown" });
+    } else {
+      expect((await machine(`${path}/${retainedId}`)).status).toBe(200);
+      const retry = await start("retained", retainedBody);
+      expect(retry.status).toBe(202);
+      expect(await retry.json()).toMatchObject({ id: retainedId, status: "succeeded", result: { count: 5 } });
+    }
     const { token: freshToken } = await issueAutomationToken(runtimeRequest, projectId);
     expect((await requestWithToken(app.app, freshToken, `${path}/${retainedId}`)).status).toBe(404);
-    const started = await start("new-after-upgrade", { commandId: COMMAND_ID, input: { params: { amount: 2 } } });
+    const started = sqlite
+      ? await start("retained", retainedBody)
+      : await start("new-after-upgrade", { commandId: COMMAND_ID, input: { params: { amount: 2 } } });
     expect(started.status).toBe(202);
     let run = await started.json();
     for (let attempt = 0; attempt < 50 && run.status !== "succeeded"; attempt++) {
       await Bun.sleep(10);
       run = await (await machine(`${path}/${run.id}`)).json();
     }
-    expect(run).toMatchObject({ status: "succeeded", result: { count: 2 } });
+    if (sqlite) {
+      expect(run.id).not.toBe(retainedId);
+      expect(run).toMatchObject({ status: "succeeded", result: { count: 5, effects: 1, runId: run.id } });
+      const retry = await start("retained", retainedBody);
+      expect(retry.status).toBe(202);
+      expect(await retry.json()).toMatchObject({ id: run.id, status: "succeeded", result: run.result });
+      expect((await requestWithToken(app.app, freshToken, `${path}/${run.id}`)).status).toBe(404);
+    } else {
+      expect(run).toMatchObject({ status: "succeeded", result: { count: 2 } });
+    }
     const response = await machine(`${path}/${run.id}/events`);
     expect(response.status).toBe(200);
     const { events } = await response.json();
@@ -155,6 +191,10 @@ test("a released replacement credential retries, executes and polls after upgrad
     else process.env.PSTDIO_HOME = previousHome;
     if (previousExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousExtensions;
+    if (previousFlag === undefined) delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
+    else process.env.PSTDIO_EXPERIMENTAL_SQLITE = previousFlag;
     await rm(root, { recursive: true, force: true });
   }
-}, 30_000);
+};
+test("a released replacement credential retries, executes and polls after upgrade", () => checkUpgrade(false), 30_000);
+test("SQLite retains replacement credentials but drops historical automation runs", () => checkUpgrade(true), 30_000);
