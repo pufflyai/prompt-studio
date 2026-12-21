@@ -35,6 +35,22 @@ or copy individual files between devices.
   directory and backup. Save the error from [the runtime log](0005-troubleshooting.md#read-the-log)
   before requesting help.
 
+## When another device upgrades a shared project
+
+The first verified copy can start syncing automatically. An older client
+that shows an upgrade notice keeps your local edits. Update that device
+before expecting its changes to appear elsewhere.
+
+If you see **Waiting for a device that has all of this project’s changes**,
+open the most recently synced device with the upgraded build. Leave it
+connected until sync finishes. The project and your private history can
+finish at different times.
+
+If no complete device is available, **Continue from this device** starts
+the named part of the project from this copy. Other devices send their
+remaining edits when they reconnect. Keep those copies until you have
+checked for conflicting changes.
+
 ## After a conversion
 
 Check your project list, recent edits, attachments and extension settings.
