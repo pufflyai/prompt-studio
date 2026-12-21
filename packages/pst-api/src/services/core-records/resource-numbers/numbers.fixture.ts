@@ -4,9 +4,13 @@ import { join } from "node:path";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { openStore, Replica, type Save } from "pstdio-records";
 import { createAppRecordsServices } from "../../records/service";
+import { createNumberNotifications } from "./notifications";
 import { resourceNumberPolicy } from "./ordered-policy";
 
 export const numbersFixture = async (deviceId: string, offline = false) => {
+  const renumbered: unknown[] = [];
+  const notifications = createNumberNotifications();
+  notifications.subscribe((_project, event) => renumbered.push(event));
   const home = await mkdtemp(join(tmpdir(), "core-numbers-"));
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
   const local = createSqliteCoreServices(connection.db);
@@ -24,7 +28,7 @@ export const numbersFixture = async (deviceId: string, offline = false) => {
   await services.records.registerKinds({ ...owner, kinds: { task: { text: ["/body"] } } });
   const withReplica = async <T>(run: (replica: Replica) => T | Promise<T>) => {
     await services.records.close();
-    const store = openStore({ path, schema: {} });
+    const store = openStore({ path, schema: {}, prepareNotification: notifications.forProject("p") });
     const replica = new Replica({ store, device: deviceId, schema: store.schema, orderedPolicy: resourceNumberPolicy });
     try {
       return await run(replica);
@@ -36,6 +40,7 @@ export const numbersFixture = async (deviceId: string, offline = false) => {
   };
   return {
     path,
+    renumbered,
     owner,
     withReplica,
     get services() {
