@@ -32,12 +32,13 @@ test(
       mkdirSync(home);
       mkdirSync(folder);
       const env = {
+        PSTDIO_HOME: home,
         PSTDIO_LOG_PATH: join(root, "host.jsonl"),
         PSTDIO_EXPERIMENTAL_SQLITE: "1",
         PSTDIO_DB_PATH: join(home, "pstdio.db"),
         PSTDIO_DEFAULT_EXTENSIONS: await packagedFixtureExtensions(root, [], ["panels", "mode"]),
       };
-      host = await startPackagedServe(home, env);
+      host = await startPackagedServe(root, env);
       const project = await post("", folderProjectInput({ name: "Letters" }, folder));
       const command = async (name: string, resource?: { id: string }) => {
         const { outcome } = await post(`/${project.id}/extensions/commands/test.panel-views.command.${name}/execute`, {
@@ -67,7 +68,7 @@ test(
       expect(letter).toMatchObject({ type: "letter", projectId: project.id });
       await stopProcess(host.child);
       host = undefined;
-      host = await startPackagedServe(home, env);
+      host = await startPackagedServe(root, env);
       expect(await chat("loadDraft")).toEqual(draft);
       expect(await command("read-letter", letter)).toEqual(letter);
       await command("delete-letter", letter);
