@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testSqliteProjectHome } from "../../../test-utils/test-project-home";
 import type { AppBindings } from "../../../types";
 
 let app: OpenAPIHono<AppBindings>;
@@ -92,4 +93,21 @@ describe("GET /v1/workspaces/:id/activity", () => {
     const toFiltered = (await toRes.json()) as { events: Array<{ event_type: string }> };
     expect(toFiltered.events.length).toBeGreaterThanOrEqual(1);
   });
+});
+
+testSqliteProjectHome("omits the retired activity list for an existing workspace", async ({ open }) => {
+  const handle = await open();
+  try {
+    await handle.startupSettled;
+    const project = await handle.deps.projectService.create({ name: "Activity boundary" });
+    const workspace = await handle.deps.workspaceService.createStandalone({ project_id: project.id });
+    const path = `/v1/workspaces/${workspace.id}`;
+    const query = new URLSearchParams({ project_id: project.id, shorthand: workspace.workspace_shorthand });
+    const response = await handle.app.request(`/v1/workspaces/by-shorthand?${query}`);
+    expect(response.status).toBe(200);
+    expect((await response.json()).id).toBe(workspace.id);
+    expect((await handle.app.request(`${path}/activity`)).status).toBe(404);
+  } finally {
+    await handle.close();
+  }
 });
