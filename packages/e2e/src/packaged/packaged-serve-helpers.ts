@@ -171,7 +171,7 @@ export const startPackagedServe = async (
     const descriptor = await waitForPackagedReady(descriptorPath, child, observe);
     child.stdout!.resume();
     child.stderr!.resume();
-    return { child, baseUrl: descriptor.origin, descriptor };
+    return { child, baseUrl: descriptor.origin, descriptor, home };
   } catch (error) {
     await stopProcess(child);
     throw error;

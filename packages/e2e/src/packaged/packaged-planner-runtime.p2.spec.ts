@@ -218,13 +218,12 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
       runtimeOutput.push(String(chunk));
       if (runtimeOutput.length > 100) runtimeOutput.shift();
     });
-    const host = { baseUrl: started.baseUrl, descriptor: started.descriptor, home };
+    const host = started;
     phase("runtime ready");
     const conflicting = await createProject(host, "conflicting-track");
     const valid = await createProject(host, "valid-track");
 
     phase("install start");
-    // Planner uses SDK and UI APIs that may not be on npm yet, so install it with the workspace builds.
     await installPlanner(
       host,
       conflicting.folder,
