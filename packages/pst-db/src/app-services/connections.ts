@@ -1,11 +1,10 @@
-import { eq } from "drizzle-orm";
 import type { ExtensionConnectionSignInScope } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { JsonValue } from "pst-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
-import { projects } from "../db/schemas.sqlite";
 import type { ExtensionConnectionCheck } from "../db/sqlite-schema/credentials";
 import { createSqlitePreferencesService } from "../sqlite-services/local-state";
+import { createSqliteProjectsService } from "../sqlite-services/projects";
 import { createConnectionPages } from "./connection-pages";
 import { createConnectionRemovals } from "./connection-removals";
 import {
@@ -48,8 +47,7 @@ export const createSqliteExtensionConnectionsAppService = (db: SqliteDbClient, c
   const device = createSqlitePreferencesService(db);
   const removals = createConnectionRemovals(db, core);
   const pages = createConnectionPages(db, core);
-  const projectExists = (id: string | null) =>
-    id === null || !!db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).get();
+  const projects = createSqliteProjectsService(db);
   const fromRow = (row: CorePreferenceRow) => {
     const config = row.value as unknown as ConnectionConfiguration;
     const key = {
@@ -74,7 +72,7 @@ export const createSqliteExtensionConnectionsAppService = (db: SqliteDbClient, c
     };
   };
   const read = async (input: CredentialKey) => {
-    if (!projectExists(input.projectId)) return null;
+    if (input.projectId !== null && !projects.get(input.projectId)) return null;
     const row = await core.get(connectionPreference(input));
     return row ? fromRow(row) : null;
   };

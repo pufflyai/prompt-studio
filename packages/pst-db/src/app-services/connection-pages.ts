@@ -1,9 +1,11 @@
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
-import { device_preferences, projects } from "../db/schemas.sqlite";
+import { device_preferences } from "../db/schemas.sqlite";
+import { createSqliteProjectsService } from "../sqlite-services/projects";
 import type { CorePreferenceAdmission, CorePreferenceRow } from "./core-preferences";
 
 export const createConnectionPages = (db: SqliteDbClient, core: CorePreferenceAdmission) => {
+  const projects = createSqliteProjectsService(db);
   const project = async (projectId: string, extensionId?: string) => {
     const rows: CorePreferenceRow[] = [];
     let after: string | undefined;
@@ -53,19 +55,14 @@ export const createConnectionPages = (db: SqliteDbClient, core: CorePreferenceAd
     }
   };
   return {
-    project,
+    project: (projectId: string, extensionId?: string) =>
+      projects.get(projectId) ? project(projectId, extensionId) : [],
     global,
     async all() {
       const rows = global();
       let after: string | undefined;
       while (true) {
-        const page = db
-          .select({ id: projects.id })
-          .from(projects)
-          .where(after ? gt(projects.id, after) : undefined)
-          .orderBy(projects.id)
-          .limit(200)
-          .all();
+        const page = projects.page(after, 200);
         for (const row of page) rows.push(...(await project(row.id)));
         if (page.length < 200) return rows;
         after = page.at(-1)!.id;
