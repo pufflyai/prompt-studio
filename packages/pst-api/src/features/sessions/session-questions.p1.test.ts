@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import type { HarnessExit, HarnessSession, HarnessStartInput, QuestionResponse } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { type OpenTestApp, testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { ANSWER_WITH_FILES_ERROR } from "./live-question-reply";
 
@@ -50,19 +50,13 @@ const createAskingProvider = () => {
   return { state, provider: { start, resume, getMessages: () => [] } };
 };
 
-const openApp = async () => {
+const openApp = async (open: OpenTestApp) => {
   const asking = createAskingProvider();
-  const handle = await createTestApp({
+  const handle = await open({
     harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("asking", { provider: asking.provider })]),
   });
   return { ...handle, asking };
 };
-
-let close: (() => Promise<void>) | null = null;
-afterEach(async () => {
-  await close?.();
-  close = null;
-});
 
 const startAskingSession = async (app: Awaited<ReturnType<typeof openApp>>["app"]) => {
   const projectRes = await app.request("/v1/projects", {
@@ -96,95 +90,105 @@ const waitForStatus = async (app: Awaited<ReturnType<typeof openApp>>["app"], id
 };
 
 describe("harness questions", () => {
-  test("an open question makes the session wait for the person", async () => {
-    const handle = await openApp();
-    close = handle.close;
+  testWithApp("an open question makes the session wait for the person", async (open) => {
+    const handle = await openApp(open);
+    try {
+      const session = await startAskingSession(handle.app);
 
-    const session = await startAskingSession(handle.app);
-
-    await waitForStatus(handle.app, session.id, "awaiting_input");
-    expect(handle.deps.sessionService.store.get(session.id)?.questionService.hasPending()).toBe(true);
+      await waitForStatus(handle.app, session.id, "awaiting_input");
+      expect(handle.deps.sessionService.store.get(session.id)?.questionService.hasPending()).toBe(true);
+    } finally {
+      await handle.close();
+    }
   });
 
-  test("a follow-up answers the open question in the same run", async () => {
-    const handle = await openApp();
-    close = handle.close;
+  testWithApp("a follow-up answers the open question in the same run", async (open) => {
+    const handle = await openApp(open);
+    try {
+      const session = await startAskingSession(handle.app);
+      await waitForStatus(handle.app, session.id, "awaiting_input");
 
-    const session = await startAskingSession(handle.app);
-    await waitForStatus(handle.app, session.id, "awaiting_input");
+      const followUp = await handle.app.request(`/v1/sessions/${session.id}/follow-up`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Blue" }),
+      });
+      expect(followUp.status).toBe(200);
+      expect(await followUp.json()).toMatchObject({ follow_up: { status: "dispatched" } });
 
-    const followUp = await handle.app.request(`/v1/sessions/${session.id}/follow-up`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: "Blue" }),
-    });
-    expect(followUp.status).toBe(200);
-    expect(await followUp.json()).toMatchObject({ follow_up: { status: "dispatched" } });
+      await waitForStatus(handle.app, session.id, "completed");
+      expect(handle.asking.state.answer).toEqual({ answers: [["Blue"]] });
+      expect(handle.asking.state.resumeCalls).toBe(0);
 
-    await waitForStatus(handle.app, session.id, "completed");
-    expect(handle.asking.state.answer).toEqual({ answers: [["Blue"]] });
-    expect(handle.asking.state.resumeCalls).toBe(0);
-
-    const queued = await handle.app.request(`/v1/sessions/${session.id}/queued-messages`);
-    expect(await queued.json()).toMatchObject({
-      messages: [],
-      queue: { requests: [], steeringAvailable: false },
-    });
+      const queued = await handle.app.request(`/v1/sessions/${session.id}/queued-messages`);
+      expect(await queued.json()).toMatchObject({
+        messages: [],
+        queue: { requests: [], steeringAvailable: false },
+      });
+    } finally {
+      await handle.close();
+    }
   });
 
-  test("an answer cannot carry files, so the question stays open instead of losing them", async () => {
-    const handle = await openApp();
-    close = handle.close;
+  testWithApp("an answer cannot carry files, so the question stays open instead of losing them", async (open) => {
+    const handle = await openApp(open);
+    try {
+      const session = await startAskingSession(handle.app);
+      await waitForStatus(handle.app, session.id, "awaiting_input");
+      const upload = await handle.app.request(`/v1/projects/${session.project_id}/session-attachments`, {
+        method: "POST",
+        headers: { "content-type": "text/plain", "x-file-name": "notes.txt" },
+        body: "notes",
+      });
+      const attachment = await upload.json();
 
-    const session = await startAskingSession(handle.app);
-    await waitForStatus(handle.app, session.id, "awaiting_input");
-    const upload = await handle.app.request(`/v1/projects/${session.project_id}/session-attachments`, {
-      method: "POST",
-      headers: { "content-type": "text/plain", "x-file-name": "notes.txt" },
-      body: "notes",
-    });
-    const attachment = await upload.json();
+      const followUp = await handle.app.request(`/v1/sessions/${session.id}/follow-up`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Blue", attachments: [{ file_id: attachment.file_id }] }),
+      });
 
-    const followUp = await handle.app.request(`/v1/sessions/${session.id}/follow-up`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: "Blue", attachments: [{ file_id: attachment.file_id }] }),
-    });
-
-    expect(followUp.status).toBe(400);
-    expect(await followUp.json()).toEqual({ error: ANSWER_WITH_FILES_ERROR });
-    expect(handle.asking.state.answer).toBeNull();
-    expect(handle.deps.sessionService.store.get(session.id)?.questionService.hasPending()).toBe(true);
-    expect((await handle.deps.sessionService.get(session.id))?.status).toBe("awaiting_input");
+      expect(followUp.status).toBe(400);
+      expect(await followUp.json()).toEqual({ error: ANSWER_WITH_FILES_ERROR });
+      expect(handle.asking.state.answer).toBeNull();
+      expect(handle.deps.sessionService.store.get(session.id)?.questionService.hasPending()).toBe(true);
+      expect((await handle.deps.sessionService.get(session.id))?.status).toBe("awaiting_input");
+    } finally {
+      await handle.close();
+    }
   });
 
-  test("an answer that lands after the run ended leaves the terminal status alone", async () => {
-    const handle = await openApp();
-    close = handle.close;
+  testWithApp("an answer that lands after the run ended leaves the terminal status alone", async (open) => {
+    const handle = await openApp(open);
+    try {
+      const session = await startAskingSession(handle.app);
+      await waitForStatus(handle.app, session.id, "awaiting_input");
 
-    const session = await startAskingSession(handle.app);
-    await waitForStatus(handle.app, session.id, "awaiting_input");
-
-    await handle.deps.sessionService.transitionStatus(session.id, "failed");
-    expect(await handle.deps.sessionService.resume(session.id, { expectedStatus: "awaiting_input" })).toBeNull();
-    expect((await handle.deps.sessionService.get(session.id))?.status).toBe("failed");
+      await handle.deps.sessionService.transitionStatus(session.id, "failed");
+      expect(await handle.deps.sessionService.resume(session.id, { expectedStatus: "awaiting_input" })).toBeNull();
+      expect((await handle.deps.sessionService.get(session.id))?.status).toBe("failed");
+    } finally {
+      await handle.close();
+    }
   });
 
-  test("stopping a waiting session ends the open question", async () => {
-    const handle = await openApp();
-    close = handle.close;
+  testWithApp("stopping a waiting session ends the open question", async (open) => {
+    const handle = await openApp(open);
+    try {
+      const session = await startAskingSession(handle.app);
+      await waitForStatus(handle.app, session.id, "awaiting_input");
 
-    const session = await startAskingSession(handle.app);
-    await waitForStatus(handle.app, session.id, "awaiting_input");
+      await handle.app.request(`/v1/sessions/${session.id}/status`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      });
 
-    await handle.app.request(`/v1/sessions/${session.id}/status`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status: "cancelled" }),
-    });
-
-    await waitForStatus(handle.app, session.id, "cancelled");
-    for (let attempt = 0; attempt < 60 && handle.asking.state.askError === null; attempt += 1) await Bun.sleep(25);
-    expect(handle.asking.state.askError).toBeInstanceOf(Error);
+      await waitForStatus(handle.app, session.id, "cancelled");
+      for (let attempt = 0; attempt < 60 && handle.asking.state.askError === null; attempt += 1) await Bun.sleep(25);
+      expect(handle.asking.state.askError).toBeInstanceOf(Error);
+    } finally {
+      await handle.close();
+    }
   });
 });

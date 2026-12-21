@@ -1,11 +1,11 @@
 import { describe, expect, mock, test } from "bun:test";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createSessionScheduler } from "./session-scheduler";
 
 describe("session scheduler cancellation", () => {
-  test("a delayed capacity drain preserves follow-ups accepted by a replacement run", async () => {
-    const handle = await createTestApp();
+  testWithApp("a delayed capacity drain preserves follow-ups accepted by a replacement run", async (open) => {
+    const handle = await open();
     const read = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     try {
@@ -72,8 +72,8 @@ describe("session scheduler cancellation", () => {
   });
 });
 
-test("automatic continuation rejects a user stop after scheduler observation", async () => {
-  const handle = await createTestApp();
+testWithApp("automatic continuation rejects a user stop after scheduler observation", async (open) => {
+  const handle = await open();
   try {
     const service = handle.deps.sessionService;
     const project = await handle.deps.projectService.create({ name: "Automatic recovery" });

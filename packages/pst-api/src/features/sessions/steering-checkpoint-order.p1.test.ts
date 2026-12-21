@@ -1,11 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { initializeConversation } from "./initialize-conversation";
 import { steerQueuedFollowUp } from "./queued-steering";
 
-test("an accepted steer remains durable when an older idle checkpoint was held", async () => {
-  const handle = await createTestApp();
+testWithApp("an accepted steer remains durable when an older idle checkpoint was held", async (open) => {
+  const handle = await open();
   const firstEntered = Promise.withResolvers<void>();
   const secondEntered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();

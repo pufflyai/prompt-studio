@@ -1,12 +1,12 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createCommandEnvironment } from "../extensions/command-environment";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../harnesses/test-harness-registry";
 
-test("HTTP and extension sessions share the exact folder and pass attachments to the harness", async () => {
+testWithApp("HTTP and extension sessions share the exact folder and pass attachments to the harness", async (open) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "folder-sessions-")));
   const starts: Array<{ cwd?: string; workspaceId?: string; attachments?: unknown[] }> = [];
   const harnessRegistry = createTestHarnessRegistry([
@@ -19,7 +19,7 @@ test("HTTP and extension sessions share the exact folder and pass attachments to
       },
     }),
   ]);
-  const handle = await createTestApp({ harnessRegistry });
+  const handle = await open({ harnessRegistry });
   try {
     await writeFile(join(root, "notes.md"), "user notes");
     const response = await handle.app.request("/v1/projects", {

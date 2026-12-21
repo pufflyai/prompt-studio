@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessExit, SessionMessage } from "pst-api-contracts";
 import type { HarnessProvider } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { type OpenTestApp, testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { getSessionMessages } from "./get-session-messages";
 import { initializeConversation } from "./initialize-conversation";
@@ -14,7 +14,7 @@ const saved: SessionMessage[] = [
   { id: "reply", role: "assistant", parts: [{ type: "text", text: "Saved answer" }] },
 ];
 
-const setup = async (provider: Partial<HarnessProvider>) => {
+const setup = async (open: OpenTestApp, provider: Partial<HarnessProvider>) => {
   const resumed: string[] = [];
   const finished = (): { done: Promise<HarnessExit>; stop: () => void } => ({
     done: Promise.resolve({ status: "completed" }),
@@ -30,7 +30,7 @@ const setup = async (provider: Partial<HarnessProvider>) => {
       ...provider,
     },
   });
-  const handle = await createTestApp({ harnessRegistry: createTestHarnessRegistry([record]) });
+  const handle = await open({ harnessRegistry: createTestHarnessRegistry([record]) });
   const project = await handle.deps.projectService.create({ name: "History dispatch" });
   const session = await handle.deps.sessionService.create({
     project_id: project.id,
@@ -55,8 +55,8 @@ const unpaired: Partial<HarnessProvider> = {
   recoverMessages: () => ({ kind: "conflict", category: "unpairable" }),
 };
 
-test("a follow-up starts when the harness cannot pair the saved and native histories", async () => {
-  const { handle, session, resumed, settled } = await setup(unpaired);
+testWithApp("a follow-up starts when the harness cannot pair the saved and native histories", async (open) => {
+  const { handle, session, resumed, settled } = await setup(open, unpaired);
   try {
     const result = await createSessionScheduler(handle.deps).startOrQueueExisting({ session, prompt: "Continue" });
     expect(result).toEqual({ status: "dispatched" });
@@ -68,8 +68,8 @@ test("a follow-up starts when the harness cannot pair the saved and native histo
   }
 });
 
-test("a queued follow-up drains when the harness cannot pair the histories", async () => {
-  const { handle, session, resumed, settled } = await setup(unpaired);
+testWithApp("a queued follow-up drains when the harness cannot pair the histories", async (open) => {
+  const { handle, session, resumed, settled } = await setup(open, unpaired);
   try {
     await handle.deps.sessionService.queueExistingWithEntry({
       id: session.id,
@@ -85,8 +85,8 @@ test("a queued follow-up drains when the harness cannot pair the histories", asy
   }
 });
 
-test("an unreadable native transcript keeps the saved conversation", async () => {
-  const { handle, session } = await setup({
+testWithApp("an unreadable native transcript keeps the saved conversation", async (open) => {
+  const { handle, session } = await setup(open, {
     getMessages: () => {
       throw new Error("Native history unavailable");
     },
@@ -100,8 +100,8 @@ test("an unreadable native transcript keeps the saved conversation", async () =>
   }
 });
 
-test("summary history treats a deleted session as empty", async () => {
-  const handle = await createTestApp();
+testWithApp("summary history treats a deleted session as empty", async (open) => {
+  const handle = await open();
   try {
     expect(await getSessionMessages("deleted-session", handle.deps)).toEqual([]);
   } finally {
