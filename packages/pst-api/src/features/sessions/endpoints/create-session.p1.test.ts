@@ -1,25 +1,24 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { HarnessExit, HarnessSession, SessionMessage } from "pst-api-contracts";
 import type { RuntimeHarnessRecord } from "pst-extensions";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { sessionEvents } from "./session-events.fixture";
 
 const FAKE_ID = testHarnessId("fake");
 
 let app: OpenAPIHono<AppBindings>;
-let closeApp: () => Promise<void>;
-let tempRoot: string;
+let handle: EndpointApp;
+let storageRoot: string;
 
 // Mirrors the canonical fake harness: pushes a user + assistant message then completes shortly after.
 const createFakeHarnessRecord = (): RuntimeHarnessRecord => {
@@ -83,323 +82,322 @@ const waitForSessionStatus = async (sessionId: string, expectedStatus: string) =
   throw new Error(`Session ${sessionId} did not reach status ${expectedStatus}`);
 };
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-create-session-test-"));
-  ({ app, close: closeApp } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([
-      createFakeHarnessRecord(),
-      createTestHarnessRecord("opencode"),
-      createTestHarnessRecord("broken", {
-        provider: {
-          start: () => {
-            throw new Error("broken harness");
+describeProjectApp("Session creation", (setup) => {
+  setup(
+    (host, _root, storage) => {
+      handle = host;
+      app = host.app;
+      storageRoot = storage;
+    },
+    () => ({
+      harnessRegistry: createTestHarnessRegistry([
+        createFakeHarnessRecord(),
+        createTestHarnessRecord("opencode"),
+        createTestHarnessRecord("broken", {
+          provider: {
+            start: () => {
+              throw new Error("broken harness");
+            },
           },
-        },
-      }),
-    ]),
-  }));
-});
-
-afterAll(async () => {
-  await closeApp();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions", () => {
-  test("falls back to the first available harness when agent is omitted", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Default Agent Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Default fake session",
-        prompt: "run fake flow",
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-
-    const session = await waitForSessionStatus(created.id, "completed");
-    expect(session.agent).toBe(FAKE_ID);
-  });
-
-  test("persists explicit model as the last selected model for dashboard-created sessions", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Explicit Model Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Explicit model session",
-        prompt: "run fake flow",
-        agent: FAKE_ID,
-        model: "fake-model",
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-    expect(created.last_selected_model).toBe("fake-model");
-
-    const session = await waitForSessionStatus(created.id, "completed");
-    expect(session.last_selected_model).toBe("fake-model");
-  });
-
-  test("returns 400 when the requested agent does not resolve for the project", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Project Scoped Agent" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Scoped Agent Session",
-        prompt: "Run task",
-        agent: "acme.acme-agent.unknown",
-      }),
-    });
-
-    expect(createRes.status).toBe(400);
-    expect(await createRes.json()).toEqual({
-      error: "Agent 'acme.acme-agent.unknown' is not enabled for this project.",
-    });
-  });
-
-  test("uses the project default agent when set", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Project Default Agent" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const patchRes = await app.request(`/v1/projects/${project.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ default_agent_id: FAKE_ID }),
-    });
-    expect(patchRes.status).toBe(200);
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Project default agent session",
-        prompt: "run fake flow",
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-
-    const session = await waitForSessionStatus(created.id, "completed");
-    expect(session.agent).toBe(FAKE_ID);
-  });
-
-  test("returns 201 and marks session failed when agent cannot start", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Session Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Session Title",
-        prompt: "Run task",
-        agent: testHarnessId("broken"),
-      }),
-    });
-
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-
-    const stream = await openSessionStream(app, created.id);
-    const events = await stream.text();
-    expect(events).toContain("event: end");
-    expect(events).toContain('"status":"failed"');
-    const getRes = await app.request(`/v1/sessions/${created.id}`);
-    expect(getRes.status).toBe(200);
-    expect(await getRes.json()).toMatchObject({ status: "failed" });
-  });
-});
-
-describe("POST /v1/sessions - lifecycle", () => {
-  test("starts multiple sessions immediately when concurrency setting is unlimited", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Unlimited Session Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const firstRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: project.id, title: "First", prompt: "first", agent: FAKE_ID }),
-    });
-    const secondRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: project.id, title: "Second", prompt: "second", agent: FAKE_ID }),
-    });
-
-    expect(firstRes.status).toBe(201);
-    expect(secondRes.status).toBe(201);
-    const first = await firstRes.json();
-    const second = await secondRes.json();
-    expect(first.status).toBe("in_progress");
-    expect(second.status).toBe("in_progress");
-
-    const queuedRes = await app.request(`/v1/sessions?project_id=${project.id}&status=queued`);
-    expect(queuedRes.status).toBe(200);
-    expect(await queuedRes.json()).toEqual([]);
-
-    await waitForSessionStatus(first.id, "completed");
-    await waitForSessionStatus(second.id, "completed");
-  });
-
-  test("completes sessions and persists messages when fake agent is enabled", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Fake Agent Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Fake agent session",
-        prompt: "run fake flow",
-        agent: FAKE_ID,
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-
-    const session = await waitForSessionStatus(created.id, "completed");
-    expect(session.agent_session_id).not.toBeNull();
-    expect(session.session_file_id).not.toBeNull();
-
-    const activityRes = await app.request(`/v1/sessions/${created.id}/activity`);
-    expect(activityRes.status).toBe(200);
-    const activity = (await activityRes.json()) as {
-      events: Array<{ event_type: string; resource_id: string }>;
-    };
-    expect(activity.events).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ event_type: "session_created", resource_id: created.id }),
-        expect.objectContaining({ event_type: "session_execution_ended", resource_id: created.id }),
+        }),
       ]),
-    );
-  });
-
-  test("replays fake agent patches over session stream", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Fake Stream Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Stream fake session",
-        prompt: "stream me",
-        agent: FAKE_ID,
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-
-    await waitForSessionStatus(created.id, "completed");
-
-    const streamRes = await openSessionStream(app, created.id);
-    expect(streamRes.status).toBe(200);
-    const body = await streamRes.text();
-
-    expect(body).toContain("event: ready");
-    expect(body).toContain("event: patch");
-    expect(body).toContain("event: end");
-    expect(body).toContain('"status":"completed"');
-    expect(body).toContain("Fake Agent");
-  });
-
-  test("runs follow-up through fake resume flow and persists appended messages", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Fake Follow-up Project" })),
-    });
-    expect(projectRes.status).toBe(201);
-    const project = await projectRes.json();
-
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Follow-up fake session",
-        prompt: "first prompt",
-        agent: FAKE_ID,
-      }),
-    });
-    expect(createRes.status).toBe(201);
-    const created = await createRes.json();
-    await waitForSessionStatus(created.id, "completed");
-
-    const followUpRes = await app.request(`/v1/sessions/${created.id}/follow-up`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: "second prompt" }),
-    });
-    expect(followUpRes.status).toBe(200);
-
-    await waitForSessionStatus(created.id, "completed");
-
-    const streamRes = await openSessionStream(app, created.id);
-    expect(streamRes.status).toBe(200);
-    const body = await streamRes.text();
-
-    expect(body).toContain("first prompt");
-    expect(body).toContain("second prompt");
-    expect(body).toContain("Fake Agent: follow-up");
-  });
+    }),
+  );
+  registerCreation();
+  registerLifecycle();
 });
+function registerCreation() {
+  describe("POST /v1/sessions", () => {
+    test("falls back to the first available harness when agent is omitted", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Default Agent Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Default fake session",
+          prompt: "run fake flow",
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+
+      const session = await waitForSessionStatus(created.id, "completed");
+      expect(session.agent).toBe(FAKE_ID);
+    });
+
+    test("persists explicit model as the last selected model for dashboard-created sessions", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Explicit Model Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Explicit model session",
+          prompt: "run fake flow",
+          agent: FAKE_ID,
+          model: "fake-model",
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+      expect(created.last_selected_model).toBe("fake-model");
+
+      const session = await waitForSessionStatus(created.id, "completed");
+      expect(session.last_selected_model).toBe("fake-model");
+    });
+
+    test("returns 400 when the requested agent does not resolve for the project", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Project Scoped Agent" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Scoped Agent Session",
+          prompt: "Run task",
+          agent: "acme.acme-agent.unknown",
+        }),
+      });
+
+      expect(createRes.status).toBe(400);
+      expect(await createRes.json()).toEqual({
+        error: "Agent 'acme.acme-agent.unknown' is not enabled for this project.",
+      });
+    });
+
+    test("uses the project default agent when set", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Project Default Agent" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const patchRes = await app.request(`/v1/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ default_agent_id: FAKE_ID }),
+      });
+      expect(patchRes.status).toBe(200);
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Project default agent session",
+          prompt: "run fake flow",
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+
+      const session = await waitForSessionStatus(created.id, "completed");
+      expect(session.agent).toBe(FAKE_ID);
+    });
+
+    test("returns 201 and marks session failed when agent cannot start", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Session Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Session Title",
+          prompt: "Run task",
+          agent: testHarnessId("broken"),
+        }),
+      });
+
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+
+      const stream = await openSessionStream(app, created.id);
+      const events = await stream.text();
+      expect(events).toContain("event: end");
+      expect(events).toContain('"status":"failed"');
+      const getRes = await app.request(`/v1/sessions/${created.id}`);
+      expect(getRes.status).toBe(200);
+      expect(await getRes.json()).toMatchObject({ status: "failed" });
+    });
+  });
+}
+function registerLifecycle() {
+  describe("POST /v1/sessions - lifecycle", () => {
+    test("starts multiple sessions immediately when concurrency setting is unlimited", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Unlimited Session Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const firstRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ project_id: project.id, title: "First", prompt: "first", agent: FAKE_ID }),
+      });
+      const secondRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ project_id: project.id, title: "Second", prompt: "second", agent: FAKE_ID }),
+      });
+
+      expect(firstRes.status).toBe(201);
+      expect(secondRes.status).toBe(201);
+      const first = await firstRes.json();
+      const second = await secondRes.json();
+      expect(first.status).toBe("in_progress");
+      expect(second.status).toBe("in_progress");
+
+      const queuedRes = await app.request(`/v1/sessions?project_id=${project.id}&status=queued`);
+      expect(queuedRes.status).toBe(200);
+      expect(await queuedRes.json()).toEqual([]);
+
+      await waitForSessionStatus(first.id, "completed");
+      await waitForSessionStatus(second.id, "completed");
+    });
+
+    test("completes sessions and persists messages when fake agent is enabled", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Fake Agent Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Fake agent session",
+          prompt: "run fake flow",
+          agent: FAKE_ID,
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+
+      const session = await waitForSessionStatus(created.id, "completed");
+      expect(session.agent_session_id).not.toBeNull();
+      expect(session.session_file_id).not.toBeNull();
+
+      const events = await sessionEvents(handle, storageRoot, project.id, created.id);
+      expect(events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ event_type: "session_created", resource_id: created.id }),
+          expect.objectContaining({ event_type: "session_execution_ended", resource_id: created.id }),
+        ]),
+      );
+    });
+
+    test("replays fake agent patches over session stream", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Fake Stream Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Stream fake session",
+          prompt: "stream me",
+          agent: FAKE_ID,
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+
+      await waitForSessionStatus(created.id, "completed");
+
+      const streamRes = await openSessionStream(app, created.id);
+      expect(streamRes.status).toBe(200);
+      const body = await streamRes.text();
+
+      expect(body).toContain("event: ready");
+      expect(body).toContain("event: patch");
+      expect(body).toContain("event: end");
+      expect(body).toContain('"status":"completed"');
+      expect(body).toContain("Fake Agent");
+    });
+
+    test("runs follow-up through fake resume flow and persists appended messages", async () => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Fake Follow-up Project" })),
+      });
+      expect(projectRes.status).toBe(201);
+      const project = await projectRes.json();
+
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Follow-up fake session",
+          prompt: "first prompt",
+          agent: FAKE_ID,
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const created = await createRes.json();
+      await waitForSessionStatus(created.id, "completed");
+
+      const followUpRes = await app.request(`/v1/sessions/${created.id}/follow-up`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "second prompt" }),
+      });
+      expect(followUpRes.status).toBe(200);
+
+      await waitForSessionStatus(created.id, "completed");
+
+      const streamRes = await openSessionStream(app, created.id);
+      expect(streamRes.status).toBe(200);
+      const body = await streamRes.text();
+
+      expect(body).toContain("first prompt");
+      expect(body).toContain("second prompt");
+      expect(body).toContain("Fake Agent: follow-up");
+    });
+  });
+}

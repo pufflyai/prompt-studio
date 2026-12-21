@@ -5,12 +5,14 @@ import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testSqliteProjectHome } from "../../../test-utils/test-project-home";
 import type { AppBindings } from "../../../types";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { sessionEvents, sessionLogPath } from "./session-events.fixture";
 
 let app: OpenAPIHono<AppBindings>;
 let closeApp: () => Promise<void>;
@@ -97,3 +99,45 @@ describe("GET /v1/sessions/:id/activity", () => {
     expect(fromFiltered.events.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+testSqliteProjectHome(
+  "SQLite keeps session events through restart and removes only the deleted session's log",
+  async ({ open, storageRoot }) => {
+    const options = () => ({ harnessRegistry: createTestHarnessRegistry([]) });
+    let host = await open(options());
+    try {
+      await host.startupSettled;
+      const project = await host.deps.projectService.create({ name: "Archived sessions" });
+      const create = async (title: string) => {
+        const session = await host.deps.sessionService.create({
+          project_id: project.id,
+          title,
+          agent: testHarnessId("fake"),
+          status: "completed",
+        });
+        const response = await host.app.request(`/v1/sessions/${session.id}/archive`, { method: "POST" });
+        expect(response.status).toBe(200);
+        return session.id;
+      };
+      const first = await create("First");
+      const second = await create("Second");
+      const file = Bun.file(sessionLogPath(storageRoot, project.id, first));
+      const previous = await file.text();
+      await host.close();
+      host = await open(options());
+      await host.startupSettled;
+      expect((await host.app.request(`/v1/sessions/${first}`)).status).toBe(200);
+      expect(await file.text()).toBe(previous);
+      expect(await sessionEvents(host, storageRoot, project.id, first)).toMatchObject([
+        { event_type: "session_archived", resource_id: first },
+      ]);
+      expect((await host.app.request(`/v1/sessions/${first}`, { method: "DELETE" })).status).toBe(204);
+      expect(await Bun.file(sessionLogPath(storageRoot, project.id, first)).exists()).toBe(false);
+      expect(await sessionEvents(host, storageRoot, project.id, second)).toMatchObject([
+        { event_type: "session_archived", resource_id: second },
+      ]);
+    } finally {
+      await host.close();
+    }
+  },
+);
