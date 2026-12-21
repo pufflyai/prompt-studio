@@ -1,29 +1,18 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import {
-  createDb,
   createExtensionAutomationPreferencesDBService,
-  createExtensionFilesDBService,
-  createExtensionInstancesDBService,
   createExtensionSettingsDBService,
   createExtensionSkillPreferencesDBService,
-  createExtensionUserDataDBService,
-  createFilesDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
 } from "pst-db";
-import { EventBus } from "../features/sync/event-bus";
-import { getFullState } from "../features/sync/get-full-state";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
+import { testProjectServices } from "./project-services.test-fixture";
 
-test("provider activation replaces the old sync identity and retains stable owned files", async () => {
-  const store = await createDb({ path: ":memory:" });
-  try {
-    const projects = createProjectsDBService(store.db);
-    const project = await projects.create({ name: "Activation" });
-    const sources = createInstalledExtensionSourcesDBService(store.db);
-    const instances = createExtensionInstancesDBService(store.db);
+testProjectServices(
+  "provider activation replaces the old sync identity and retains stable owned files",
+  async ({ store, projectService, eventBus, syncService }) => {
+    const project = await projectService.create({ name: "Activation" });
+    const { sources, instances, extensionFiles: files } = store;
     const before = await sources.register({
       install_name: "previous",
       extension_id: "example.tool",
@@ -45,7 +34,7 @@ test("provider activation replaces the old sync identity and retains stable owne
       config_json: { saved: true },
     });
     const stamp = new Date().toISOString();
-    await createFilesDBService(store.db).insert({
+    await store.files.insert({
       id: "saved-file",
       project_id: project.id,
       file_name: "Saved.md",
@@ -57,7 +46,6 @@ test("provider activation replaces the old sync identity and retains stable owne
       created_at: stamp,
       updated_at: stamp,
     });
-    const files = createExtensionFilesDBService(store.db);
     await files.attach({
       project_id: project.id,
       extension_instance_id: original.id,
@@ -65,9 +53,16 @@ test("provider activation replaces the old sync identity and retains stable owne
       scope_type: "resource",
       scope_id: "saved",
     });
-    const skill = createExtensionSkillPreferencesDBService(store.db);
-    const automation = createExtensionAutomationPreferencesDBService(store.db);
-    const settings = createExtensionSettingsDBService(store.db);
+    const skill =
+      "db" in store
+        ? createExtensionSkillPreferencesDBService(store.db)
+        : store.state.app.extensionSkillPreferencesDBService;
+    const automation =
+      "db" in store
+        ? createExtensionAutomationPreferencesDBService(store.db)
+        : store.state.app.extensionAutomationPreferencesDBService;
+    const settings =
+      "db" in store ? createExtensionSettingsDBService(store.db) : store.state.app.extensionSettingsDBService;
     await skill.set({
       project_id: project.id,
       extension_instance_id: original.id,
@@ -87,18 +82,13 @@ test("provider activation replaces the old sync identity and retains stable owne
       key: "choice",
       value_json: "saved",
     });
-    const eventBus = new EventBus();
     const service = createExtensionService({
       extensionInstancesService: instances,
       installedExtensionSourcesService: sources,
-      extensionUserDataService: createExtensionUserDataDBService(store.db),
+      extensionUserDataService: store.extensionUserDataService,
       eventBus,
-      recovery: { exclusive: async <T>(_id: string, task: () => Promise<T>) => task() },
-      projectService: createProjectService({
-        projectsDBService: projects,
-        syncService: createSyncService({ db: store.db }),
-        eventBus,
-      }),
+      recovery: store.recovery,
+      projectService,
     });
     const [result] = await service.activatePublishedExtensions([
       {
@@ -112,7 +102,7 @@ test("provider activation replaces the old sync identity and retains stable owne
     expect(result!.instance.id).not.toBe(original.id);
     expect(result!.instance.config_json).toEqual({ saved: true });
     expect(await instances.get(original.id)).toBeNull();
-    await expect(
+    await expectRejection(
       settings.setValue({
         owner_type: "extension_instance",
         owner_id: original.id,
@@ -120,7 +110,7 @@ test("provider activation replaces the old sync identity and retains stable owne
         key: "stale",
         value_json: "must not become orphaned",
       }),
-    ).rejects.toThrow("Extension instance not found");
+    ).toThrow("db" in store ? "Extension instance not found" : "Extension setting owner not found");
     expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect((await automation.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect(
@@ -138,7 +128,7 @@ test("provider activation replaces the old sync identity and retains stable owne
       ["delete", original.id],
       ["set", result!.instance.id],
     ]);
-    expect((await getFullState(store.db)).extension_instances).toEqual([result!.instance]);
+    expect((await syncService.getFullState()).extension_instances).toEqual([result!.instance]);
     expect(
       (
         await files.list({
@@ -156,9 +146,7 @@ test("provider activation replaces the old sync identity and retains stable owne
       enabled: false,
     });
     await skill.set({ project_id: project.id, extension_instance_id: retained.id, skill_key: "choice", enabled: true });
-    await instances.remove(retained.id);
-    const eventCount = eventBus.seq;
-    await expect(
+    const switchBack = () =>
       service.activatePublishedExtensions([
         {
           projectId: project.id,
@@ -167,14 +155,36 @@ test("provider activation replaces the old sync identity and retains stable owne
           beforeActivate: async () => {},
           source: { kind: "existing", id: before.id },
         },
-      ]),
-    ).rejects.toThrow("Failed query");
-    expect((await skill.get(project.id, retained.id, "choice"))?.enabled).toBe(true);
-    expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
+      ]);
+    if ("db" in store) {
+      // The old instance retains its own preference row, which conflicts on reuse.
+      await instances.remove(retained.id);
+      const eventCount = eventBus.seq;
+      await expectRejection(switchBack()).toThrow("Failed query");
+      expect((await skill.get(project.id, retained.id, "choice"))?.enabled).toBe(true);
+      expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
+      expect(await instances.get(result!.instance.id)).toEqual(result!.instance);
+      expect(await sources.get(before.id)).not.toBeNull();
+      expect(eventBus.getSince(eventCount)).toEqual([]);
+      return;
+    }
+    // Both SQLite providers point to one extension-owned preference. The instance
+    // identity is still unique, so claiming it while occupied must roll back.
+    expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(true);
+    const eventCount = eventBus.seq;
+    await expectRejection(switchBack()).toThrow(/Failed query|UNIQUE constraint/);
     expect(await instances.get(result!.instance.id)).toEqual(result!.instance);
-    expect(await sources.get(before.id)).not.toBeNull();
+    expect(await instances.get(retained.id)).toEqual(retained);
     expect(eventBus.getSince(eventCount)).toEqual([]);
-  } finally {
-    await store.close();
-  }
-});
+    await instances.remove(retained.id);
+    expect(await skill.get(project.id, retained.id, "choice")).toBeNull();
+    const [restored] = await switchBack();
+    expect(restored!.instance.id).toBe(original.id);
+    expect((await skill.get(project.id, original.id, "choice"))?.enabled).toBe(true);
+    expect((await automation.get(project.id, original.id, "choice"))?.enabled).toBe(false);
+    expect(
+      await files.getOwnedFile({ project_id: project.id, extension_instance_id: original.id, file_id: "saved-file" }),
+    ).not.toBeNull();
+    expect((await syncService.getFullState()).extension_instances).toEqual([restored!.instance]);
+  },
+);
