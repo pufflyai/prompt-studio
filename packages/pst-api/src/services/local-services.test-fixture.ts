@@ -15,6 +15,7 @@ import {
   createProjectsDBService,
   createSessionQueueEntriesDBService,
   createSessionsDBService,
+  createWorkspacesDBService,
   files,
 } from "pst-db";
 import { openSqliteDatabase, files as sqliteFiles } from "pst-db/sqlite";
@@ -32,6 +33,7 @@ const openLegacy = async () => {
     projects: createProjectsDBService(db),
     files: createFilesDBService(db),
     sessions: createSessionsDBService(db),
+    workspaces: createWorkspacesDBService(db),
     sources: createInstalledExtensionSourcesDBService(db),
     instances: createExtensionInstancesDBService(db),
     extensionUserDataService: createExtensionUserDataDBService(db),
@@ -62,12 +64,14 @@ const openSqlite = async (home: string, storageRoot: string) => {
     });
     return {
       sqlite: connection.sqlite,
+      state,
       automation: state.app.automationDBService,
       activity: state.sessionEvents,
       queue: state.app.sessionQueueEntriesDBService,
       projects: state.app.projectsDBService,
       files: state.app.filesDBService,
       sessions: state.app.sessionsDBService,
+      workspaces: state.app.workspacesDBService,
       sources: state.app.installedExtensionSourcesDBService,
       instances: state.app.extensionInstancesDBService,
       extensionUserDataService: state.extensionBindings.extensionUserDataService,
@@ -89,7 +93,7 @@ const openSqlite = async (home: string, storageRoot: string) => {
   }
 };
 
-type LocalServices = Awaited<ReturnType<typeof openLegacy | typeof openSqlite>>;
+export type LocalServices = Awaited<ReturnType<typeof openLegacy | typeof openSqlite>>;
 export const testLocalServices = (name: string, run: (store: LocalServices, storageRoot: string) => Promise<void>) => {
   for (const open of [openLegacy, openSqlite]) {
     test(open === openLegacy ? name : `SQLite – ${name}`, async () => {
