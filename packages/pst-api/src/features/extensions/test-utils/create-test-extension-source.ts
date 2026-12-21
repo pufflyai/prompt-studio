@@ -38,6 +38,7 @@ export const createTestScheduledExtensionSource = (fields: {
   root: string;
   scheduleDisabled?: boolean;
   version?: string | null;
+  extensionApiMode?: ExtensionApiMode;
 }) => {
   const sourcePath = createTestExtensionSource(fields);
   writeFileSync(
@@ -76,6 +77,7 @@ export const createTestSkillExtensionSource = (fields: {
   skillDir?: string;
   skillKey?: string;
   version?: string | null;
+  extensionApiMode?: ExtensionApiMode;
 }) => {
   const sourcePath = createTestExtensionSource(fields);
   const skillDir = fields.skillDir ?? "lab-skill";
