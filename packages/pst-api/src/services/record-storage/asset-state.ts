@@ -5,9 +5,8 @@ import { AssetIntegrityError, createAssetBytesStorage } from "pst-storage";
 import { AssetTransferError } from "../asset-transfer-errors";
 import type { SpaceAssetsInput } from "../records/assets";
 import { requestHash } from "../records/identity";
-import { recordAssetByteOwner } from "./asset-identity";
+import { missingAssetBytes, recordAssetByteOwner } from "./asset-identity";
 
-const missing = (error: unknown) => ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
 const sameReference = (first: AssetReference, second: AssetReference) => requestHash(first) === requestHash(second);
 
 /** Durable transfer metadata and ordered file/receipt repair inside one bound Records space. */
@@ -69,7 +68,9 @@ export const createAssetState = (
     } catch (error) {
       if (error instanceof AssetIntegrityError)
         throw new AssetTransferError("ASSET_INTEGRITY_MISMATCH", { cause: error });
-      if (!missing(error) || saved.status === "complete") throw error;
+      // A receipt still binds the operation to one asset after cache eviction.
+      // Let the same bytes be staged again without treating corruption as absence.
+      if (!missingAssetBytes(error)) throw error;
       present = false;
     }
     if (present) {
