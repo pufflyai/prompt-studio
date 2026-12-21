@@ -112,6 +112,14 @@ test("relay order renumbers offline collisions and retains alias and floor after
       { seq: 2, ...(await b.capture()) },
     ];
     for (const f of [a, b]) await f.withReplica((replica) => replica.applyBatches(batches));
+    expect(a.renumbered).toEqual([]);
+    expect(b.renumbered).toEqual([
+      {
+        resource: { projectId: "p", extensionId: "example.tasks", type: "ticket", id: "b" },
+        previousShorthand: "TK-1",
+        shorthand: "TK-2",
+      },
+    ]);
     const identity = await b.services.core.resourceNumbers.identity({ ...request("lookup"), id: "b" });
     expect(identity).toEqual({ id: "b", kind: "ticket", shorthand: "TK-2", aliases: ["TK-1"] });
     expect(await b.services.core.resourceNumbers.allocate(request("b", "b"))).toEqual(identity!);
@@ -141,6 +149,8 @@ test("relay order renumbers offline collisions and retains alias and floor after
         devices: state.meta.devices,
       }),
     );
+    expect(c.renumbered).toEqual([]);
+    expect(b.renumbered).toHaveLength(1);
     expect((await c.services.core.resourceNumbers.allocate(request("c", "c"))).shorthand).toBe("TK-3");
     expect(await c.services.core.resourceNumbers.identity({ ...request("lookup"), id: "a" })).toBeNull();
     expect(

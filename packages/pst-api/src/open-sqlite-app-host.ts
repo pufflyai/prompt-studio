@@ -1,4 +1,5 @@
 import { basename, dirname, join } from "node:path";
+import { resourceEvents } from "pst-api-contracts/extension-kernel";
 import type { CreateAppInput } from "./app-contracts";
 import { createAppFileWritePolicy, createAppSettingsService, createAppWorkspaceHooks } from "./app-domain-services";
 import { createAppHistoryLifetime } from "./app-history-lifetime";
@@ -6,6 +7,7 @@ import { createAppHistoryPublication } from "./app-history-publication";
 import { createAppSessionQueue, createAppSessions } from "./app-sessions";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
+import { fireExtensionEventAsync } from "./features/extensions/extension-event-runtime";
 import type { EventBus } from "./features/sync/event-bus";
 import { apiLogger } from "./lib/logger";
 import { openSqliteAppDomain } from "./open-sqlite-app-domain";
@@ -64,6 +66,11 @@ export const openSqliteAppHost = async (input: HostInput) => {
   const { deviceId, state, domain } = opened;
   const { stops, close, failed } = createSqliteAppLifetime("host", opened.close);
   try {
+    stops.push(
+      state.manager.subscribeRenumbered((projectId, event) =>
+        fireExtensionEventAsync(getCommandDeps(), projectId, resourceEvents.renumbered, event),
+      ),
+    );
     const account = createAppAccount(config, domain.environmentService, domain.projectService, domain.workspaceService);
     const owners = createAppHistoryLifetime(account.accountService);
     const accountLifetime = createSqliteAppLifetime("account", owners.close);

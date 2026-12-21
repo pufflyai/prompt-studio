@@ -1,5 +1,6 @@
 import type { ChangeEvent, Schema } from "pstdio-records";
 import { apiLogger } from "../../lib/logger";
+import { createNumberNotifications } from "../core-records/resource-numbers/notifications";
 import type { SpaceHandle } from "./service";
 import type { ProjectRecordsChange, RecordsSpace, SpaceRecordsChange } from "./types";
 
@@ -14,6 +15,7 @@ export const kindRegistry = (schema: Schema) =>
   });
 
 export const createProjectObservers = (current: (handle: SpaceHandle) => boolean) => {
+  const numbers = createNumberNotifications();
   const listeners = new Set<(event: ProjectRecordsChange) => void>();
   const spaceListeners = new Set<{
     projectId: string;
@@ -32,6 +34,9 @@ export const createProjectObservers = (current: (handle: SpaceHandle) => boolean
     }
   };
   return {
+    subscribeRenumbered: numbers.subscribe,
+    prepareNotification: ({ projectId, space }: { projectId: string; space?: RecordsSpace }) =>
+      !space || space.type === "project" ? numbers.forProject(projectId) : undefined,
     subscribe(listener: (event: ProjectRecordsChange) => void) {
       listeners.add(listener);
       return () => {
@@ -74,6 +79,7 @@ export const createProjectObservers = (current: (handle: SpaceHandle) => boolean
       });
     },
     clear: () => {
+      numbers.clear();
       listeners.clear();
       spaceListeners.clear();
     },

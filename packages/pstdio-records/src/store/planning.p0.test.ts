@@ -19,6 +19,37 @@ const row = (id: string, title: string) =>
   }) satisfies RecordState;
 
 for (const groupCommit of [true, false]) {
+  test(`commit observations use the previous value and skip rolled back writes (group=${groupCommit})`, async () => {
+    const seen: unknown[] = [];
+    const store = openStore({
+      path: ":memory:",
+      schema: { "example/item": {} },
+      groupCommit,
+      prepareNotification(read, puts) {
+        const previous = read.get("kept")?.val.title;
+        const title = puts[0]?.val.title;
+        return () => {
+          seen.push([previous, title]);
+        };
+      },
+    });
+    try {
+      store.commit({ puts: [row("kept", "first")] });
+      expect(() =>
+        store.commit({ puts: [row("kept", "rolled back"), { ...row("invalid", "bad"), kind: "unqualified" }] }),
+      ).toThrow();
+      store.plan("reset", () => ({ batch: { puts: [row("kept", "second")] }, value: undefined }));
+      expect(seen).toEqual([]);
+      await store.durable();
+      expect(seen).toEqual([
+        [undefined, "first"],
+        ["first", "second"],
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
   test(`Store planning commits its read-dependent records and metadata together (group=${groupCommit})`, async () => {
     const root = mkdtempSync(join(tmpdir(), "records-plan-"));
     const store = openStore({ path: join(root, "state.db"), schema: { "example/item": {} }, groupCommit });

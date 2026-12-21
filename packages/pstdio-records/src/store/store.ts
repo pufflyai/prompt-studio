@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { CountQuery, JsonObject, Schema, WindowQuery } from "../core/types";
+import type { CountQuery, JsonObject, RecordState, Schema, WindowQuery } from "../core/types";
 import type { NativeMetadataType } from "../native/metadata-types";
 import { preserveNativeTerminals } from "../native/terminal";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
@@ -23,6 +23,8 @@ export interface StoreOptions {
   /** Same-tick commits share one fsync. Call durable() before reporting a save. */
   groupCommit?: boolean;
   upgradeJournal?: ReturnType<typeof createUpgradeJournal>;
+  /** Read the previous projection synchronously. Only the returned callback runs after durability. */
+  prepareNotification?: (read: StoreReadView, puts: readonly RecordState[]) => (() => void) | undefined;
 }
 
 interface CommitGroup {
@@ -215,9 +217,13 @@ export class Store {
     if (thenable(plan) || thenable(plan?.value)) throw new Error("Store planning must be synchronous");
     if (!plan?.batch || typeof plan.batch !== "object") throw new Error("Invalid Store plan");
     const batch = preserveNativeTerminals(this.readView(), plan.batch, mode === "reset");
+    const notify =
+      batch.puts?.length && this.opts.prepareNotification
+        ? this.opts.prepareNotification(this.readView(), batch.puts)
+        : undefined;
     if (mode === "reset") this.idx.clearRecords();
     this.idx.apply(batch);
-    return { value: plan.value, localSave: batch.localSave };
+    return { value: plan.value, localSave: batch.localSave, notify };
   }
 
   /** Final reads, pure planning and one SQL mutation share this synchronous rollback boundary. */
@@ -231,8 +237,11 @@ export class Store {
       if (created) this.beginGroup();
       this.idx.db.exec("SAVEPOINT records_commit");
       try {
-        const { value } = this.applyPlan(mode, build);
+        const { value, notify } = this.applyPlan(mode, build);
         this.idx.db.exec("RELEASE records_commit");
+        // A failed savepoint can share a group with successful writes.
+        // Subscribe only after this plan has released its own savepoint.
+        if (notify) void this.group!.promise.then(notify, () => {});
         return value;
       } catch (error) {
         this.idx.db.exec("ROLLBACK TO records_commit; RELEASE records_commit");
@@ -252,12 +261,13 @@ export class Store {
   private planImmediate<T>(mode: "commit" | "reset", build: (read: StoreReadView) => StorePlan<T>) {
     this.idx.db.exec("BEGIN IMMEDIATE");
     try {
-      const { value, localSave } = this.applyPlan(mode, build);
+      const { value, localSave, notify } = this.applyPlan(mode, build);
       const publish = localSave && this.opts.upgradeJournal?.prepare(this.idx.db, this.path, localSave);
       try {
         this.idx.db.exec("COMMIT");
         publish?.();
         this.idx.documents.maintain();
+        if (notify) queueMicrotask(notify);
       } catch (error) {
         this.failure = error;
         throw error;

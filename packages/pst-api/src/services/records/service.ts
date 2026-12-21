@@ -44,6 +44,17 @@ export interface SpaceHandle {
   assets?: SpaceAssetBinding;
   connection?: RecordsSpaceConnection;
 }
+const openReplica = (store: Store, device: string, nativeFiles: NativeEvidenceFiles) => {
+  const replica = new Replica({
+    store,
+    device: device,
+    schema: store.schema,
+    orderedPolicy: resourceNumberPolicy,
+    nativeEvidence: nativeFiles,
+  });
+  replica.orderer = disconnectedOrderer(store.meta());
+  return replica;
+};
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
   const nativeFiles = new NativeEvidenceFiles(input.storageRoot);
@@ -91,17 +102,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       const store = openStore({
         path,
         upgradeJournal: input.upgradeJournal,
+        prepareNotification: projectObservers.prepareNotification(owner),
         schema: recordKindDeclarations("core", coreKinds),
       });
       try {
-        const replica = new Replica({
-          store,
-          device: input.deviceId,
-          schema: store.schema,
-          orderedPolicy: resourceNumberPolicy,
-          nativeEvidence: nativeFiles,
-        });
-        replica.orderer = disconnectedOrderer(store.meta());
+        const replica = openReplica(store, input.deviceId, nativeFiles);
         const handle: SpaceHandle = {
           store,
           replica,
@@ -149,7 +154,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     cleanRecordSpaceAssets({ ...entry, store: handle.store, storageRoot: input.storageRoot });
   const retirement = createRecordSpaceRetirement({
     drain: (projectId) => drainRecordSpaces({ spaces, locks, operations: assetOperations, projectId, cleanAssets }),
-    stop: () => projectObservers.clear(),
+    stop: projectObservers.clear,
     afterClose: () => nativeFiles.close(),
   });
   const forOwner = (owner: RecordsOwner) => {
@@ -240,6 +245,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   const handles = { context: input, records, open: spaceFor, exists };
   return {
     records,
+    subscribeRenumbered: projectObservers.subscribeRenumbered,
     recovery: createProjectRecovery(handles),
     extensionData: createExtensionRecordData(handles),
     extensionAssets: createExtensionAssetRetirement(input.storageRoot, assetOperations),
