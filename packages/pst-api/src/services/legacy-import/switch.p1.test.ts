@@ -10,7 +10,7 @@ import { openStore } from "pstdio-records";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { convertSqliteHome } from "./preferences";
 import { address, fixture } from "./records.fixture";
-import { switchInput } from "./switch.fixture";
+import { interruptLocalUpgrade, switchInput } from "./switch.fixture";
 
 const temporary = async (run: (home: string) => Promise<void>) => {
   const home = await mkdtemp(join(tmpdir(), "ps-switch-"));
@@ -20,15 +20,6 @@ const temporary = async (run: (home: string) => Promise<void>) => {
   } finally {
     await rm(home, { recursive: true, force: true });
   }
-};
-const stopAt = async (home: string, phase: string) => {
-  const child = Bun.spawn([process.execPath, join(import.meta.dirname, "switch.fixture.ts"), home, phase], {
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  const errors = await new Response(child.stderr).text();
-  await child.exited;
-  expect(child.signalCode, errors).toBe("SIGKILL");
 };
 const digest = async (file: string) =>
   createHash("sha256")
@@ -45,7 +36,7 @@ test(
       const docs = join(home, "pstdio.db-documents");
       await mkdir(docs, { recursive: true });
       await writeFile(join(docs, "probe"), "original document");
-      await stopAt(home, "verified");
+      await interruptLocalUpgrade(home, "verified");
       expect(await digest(join(legacy, "global/pg_control"))).toBe(original);
       expect(existsSync(join(home, "app.db"))).toBe(false);
       for (const phase of [
@@ -55,8 +46,8 @@ test(
         "installed-core",
         "installed-records",
         "cleaned",
-      ]) {
-        await stopAt(home, phase);
+      ] as const) {
+        await interruptLocalUpgrade(home, phase);
         if (phase === "moved-database") {
           expect(existsSync(legacy)).toBe(false);
           expect(await readFile(join(docs, "probe"), "utf8")).toBe("original document");
@@ -127,7 +118,7 @@ test(
   "a committed switch rejects substituted records and resumes after repair",
   () =>
     temporary(async (home) => {
-      await stopAt(home, "installed-core");
+      await interruptLocalUpgrade(home, "installed-core");
       const records = join(home, "upgrade/staged/records");
       const file = join(records, "p/project.db");
       const bytes = await readFile(file);
@@ -158,7 +149,7 @@ test(
   () =>
     temporary(async (home) => {
       const input = switchInput(home);
-      await stopAt(home, "verified");
+      await interruptLocalUpgrade(home, "verified");
       const unverified = join(home, "upgrade/staged/records/unknown");
       await mkdir(unverified);
       await writeFile(join(unverified, "project.db"), "other");

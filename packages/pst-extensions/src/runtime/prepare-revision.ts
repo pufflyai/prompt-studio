@@ -201,7 +201,9 @@ export const acceptRevision = (
     // prebuilt release for another bundle host. An inherited release that still runs here stays
     // current. Its replacement uses that same guard; a compatible revision accepted in the
     // meantime still participates in the CAS below.
-    if (!runsOnThisHost(current)) current = null;
+    // A single executable can serve both APIs. Use the incoming provider,
+    // just as readAcceptedRevision did when the caller observed the marker.
+    if (!runsOnThisHost(current, revision.extensionApiMode ?? recordsExtensionApi)) current = null;
     if (
       expectedState !== undefined &&
       preparedRevisionState(current) !== expectedState &&
