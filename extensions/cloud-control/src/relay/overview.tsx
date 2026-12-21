@@ -38,6 +38,11 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
     cpu: t("cloud-workspaces.relay-cpu", "Relay CPU"),
     memory: t("cloud-workspaces.relay-memory", "Relay memory"),
   };
+  // Health checks are excluded, so an idle relay has no latency or failure samples.
+  const empty: Record<string, string> = {
+    latency: t("cloud-workspaces.relay-no-requests", "No relay requests in this range."),
+    errors: t("cloud-workspaces.relay-no-failures", "No failed requests in this range."),
+  };
   const connected = snapshot?.connection === "connected" ? snapshot : undefined;
   const domain: [number, number] = [connected?.start ?? 0, connected?.end ?? 0];
 
@@ -101,7 +106,7 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
                   {panel.points.some(({ value }) => value !== null) ? (
                     <SeriesChart panel={{ ...panel, title }} domain={[charts.start, charts.end]} />
                   ) : (
-                    <EmptyState title={panel.error ?? noObservation} />
+                    <EmptyState title={panel.error ?? empty[panel.id] ?? noObservation} />
                   )}
                 </Stack>
               );

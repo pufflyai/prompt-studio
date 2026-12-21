@@ -22,10 +22,12 @@ const fixture = (owner: "shell" | "mode" | "page", item: PlacementItem) => {
     path: "tools",
     modeId: "project",
     main: { kind: "panels" },
+    // A tabbed page's Main offers only its own slots and the mode panels it owns.
+    panelView: owner === "mode" ? { kind: "placement", extensionId: "test", id: "tool" } : undefined,
     slots: owner === "page" ? [placement] : [],
   });
   w.pageLocations.setProject("project");
-  w.pageLocations.navigate({ kind: "page", page });
+  if (owner !== "shell") w.pageLocations.navigate({ kind: "page", page });
   const choices = () =>
     createOwnedAddablePanels(w, {
       layout: w.layout.getLayout(),
@@ -108,6 +110,7 @@ test.each(["page", "mode"] as const)("%s Add regions do not restrict where an op
     path: "library",
     modeId: "project",
     main: { kind: "panels" },
+    panelView: owner === "mode" ? { kind: "placement", extensionId: "test", id: "library" } : undefined,
     slots: owner === "page" ? [placement] : [],
   });
   w.pageLocations.navigate({ kind: "page", page: { ...page, id: "library" } });
