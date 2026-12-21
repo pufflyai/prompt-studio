@@ -25,6 +25,16 @@ sources require 0.7. This build needs registry access. Both sets run offline.
 A build with `PSTDIO_EXPERIMENTAL_SQLITE=1` prepares only the pilot set.
 Stable and nightly releases keep using the shipping host's registry packages.
 
+A fresh pilot install and an upgrade exercise different paths. An installed
+extension can still appear in the project inventory when its prepared runtime
+targets the previous API. The registry only offers upgrades to a higher
+version. Two development bundles with the same version cannot exercise this
+path. For a conversion rehearsal, use a test registry with distinct versions
+and a compatible runtime for each API. Check the project's extension
+diagnostics and execute a command before and after restarting the host.
+The packaged SQLite test uses a local registry and reads and updates a
+setting written by the previous version.
+
 Code and Planning are normal published extension packs. Their `extensionPack`
 manifest lists are the source for onboarding's work-area selections. Other
 publishers can publish packs with the same public commands. See

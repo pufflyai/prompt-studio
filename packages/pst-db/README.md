@@ -56,6 +56,15 @@ the working clone, writes the SQLite engine identity and installs the
 SQLite home marker last. The legacy lock inode and downgrade guard stay
 in place. Archived migration exports remain in the home.
 
+The packaged test in `packages/e2e/src/packaged/packaged-sqlite.p1.test.ts`
+creates a disposable PGlite project and writes an extension setting. It
+kills the offline importer after installing the core database. The compiled
+SQLite host finishes the switch, reopens the same project and device, and
+upgrades the extension through a local registry. Commands read and update
+the setting across two starts. This covers an offline project. The importer
+runs as a separate test process and the released host still cannot initiate
+a conversion.
+
 The credential check reads the original files without removing them.
 On the first signed startup the connection service moves each referenced
 secret only after a successful keychain readback. The database backup
@@ -148,29 +157,35 @@ the import. This step never sets the converted marker or starts sync.
 
 ## Local qualification measurements
 
-Five paired runs on macOS arm64 with Bun 1.4.4 compared both providers in
-one packaged CLI at `987b2e7726`. The PGlite host used the last compatible
-releases of Sessions and Onboarding. The SQLite pilot used the checkout versions.
-The table gives medians. Each pair used fresh homes, alternating launch order.
-Both processes served the same API with Home, Session Browser, Onboarding and
-Skills enabled. The harness checked all four IDs in the project's UI metadata
-before recording success. It stopped each host and reopened the same project.
+Two local samples compared providers in the same packaged CLI on macOS
+arm64 with Bun 1.4.4. Each sample used five pairs of fresh homes, alternating
+launch order. The PGlite host used the last compatible releases of Sessions
+and Onboarding. The SQLite pilot used the checkout versions. The harness
+checked that Home, Session Browser, Onboarding and Skills appeared in the
+project's UI metadata, then stopped the host and reopened the same project.
+The second sample also checked for extension errors on every load. All
+twenty loads passed that check.
 
-| Measurement | PGlite | SQLite |
-| --- | ---: | ---: |
-| Launch to first authenticated project list | 255 ms | 88 ms |
-| Create request alone | 831 ms | 864 ms |
-| Launch through first project and extension metadata | 1,094 ms | 966 ms |
-| Process tree RSS two seconds later | 890 MiB | 564 MiB |
-| Relaunch to project list | 195 ms | 96 ms |
-| Relaunch through extension metadata | 234 ms | 129 ms |
-| Process tree RSS two seconds after reopening | 656 MiB | 432 MiB |
+Each column gives the median for one provider and build. Compare providers
+within a build. Machine load varied between samples.
+
+| Measurement | PGlite `987b2e7726` | SQLite `987b2e7726` | PGlite `40daa106e2` | SQLite `40daa106e2` |
+| --- | ---: | ---: | ---: | ---: |
+| Launch to first authenticated project list | 255 ms | 88 ms | 405 ms | 130 ms |
+| Create request alone | 831 ms | 864 ms | 1,252 ms | 1,320 ms |
+| Launch through first project and extension metadata | 1,094 ms | 966 ms | 1,585 ms | 1,455 ms |
+| Process tree RSS two seconds later | 890 MiB | 564 MiB | 694 MiB | 373 MiB |
+| Relaunch to project list | 195 ms | 96 ms | 429 ms | 125 ms |
+| Relaunch through extension metadata | 234 ms | 129 ms | 569 ms | 174 ms |
+| Process tree RSS two seconds after reopening | 656 MiB | 432 MiB | 481 MiB | 429 MiB |
 
 The create request overlapped background startup work. Its median rose by
-33 ms. The total time from launch through the first project's metadata fell
-by 127 ms. This sample excludes desktop rendering, Planner and existing-home
-conversion. A desktop run and a representative pre-existing home are still
-needed for release qualification.
+33 ms in the first sample and 68 ms in the second. Total launch time through
+the first project's metadata fell by 127 ms and 130 ms respectively. In
+the second sample SQLite reached that point sooner in four pairs out of
+five. One PGlite launch took 5.9 seconds. These small samples exclude
+desktop rendering, Planner and existing-home conversion. A desktop run and
+a representative pre-existing home are still needed for release qualification.
 
 The temporary rollback log adds a synchronous file flush to local saves on
 converted homes. In three pairs of 200 standalone small record saves after
