@@ -391,9 +391,9 @@ The host watches each worker from outside:
 - The host stops a worker above 2 GiB of resident memory. It checks memory on load and on
   heartbeat replies. When native process readings are available, the host also samples the worker
   every 500 ms, even if its event loop is blocked.
-- The same samples track CPU time. The worker can use 800 ms of CPU per second plus a burst of
+- The same samples track CPU time. The worker can use 500 ms of CPU per second plus a burst of
   6 seconds of CPU time. Using less restores the burst allowance. Using one full core continuously
-  exhausts it in about 30 seconds, even if the worker keeps answering heartbeats.
+  exhausts it in about 12 seconds, even if the worker keeps answering heartbeats.
 
 These checks cover the worker process. They do not measure separate child processes or prevent
 spikes between samples. If native readings are unavailable, heartbeat and reported memory checks
