@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWatchdog } from "./watchdog";
+import { createWatchdog, WATCHDOG_DEFAULTS } from "./watchdog";
 import { createCpuBudget } from "./worker-usage";
 
 test("a host that was blocked does not blame a worker whose answers are still unread", async () => {
@@ -66,6 +66,14 @@ test("short CPU bursts recover but idle time cannot buy an unlimited burst", () 
   expect(overBudget(125000, 25000)).toBe(false);
   expect(overBudget(155000, 55000)).toBe(false);
   expect(overBudget(155500, 55500)).toBe(true);
+});
+
+test("a worker using 80% of a core under contention still exhausts the default burst", () => {
+  const overBudget = createCpuBudget(WATCHDOG_DEFAULTS.cpuFraction, WATCHDOG_DEFAULTS.cpuBurstMs);
+  expect(overBudget(0, 0)).toBe(false);
+  expect(overBudget(5000, 5000)).toBe(false);
+  expect(overBudget(15000, 12000)).toBe(false);
+  expect(overBudget(25000, 20000)).toBe(true);
 });
 
 test("late replies after termination or normal shutdown do not stop the worker twice", () => {

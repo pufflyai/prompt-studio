@@ -5,7 +5,7 @@ export const WATCHDOG_DEFAULTS = {
   heartbeatMs: 5_000,
   /** A worker whose event loop does not answer for this long is treated as stuck, e.g. an endless loop. */
   unresponsiveMs: 60_000,
-  cpuFraction: 0.8,
+  cpuFraction: 0.5,
   cpuBurstMs: 6_000,
   memoryLimitBytes: 2 * 1024 * 1024 * 1024,
 };
