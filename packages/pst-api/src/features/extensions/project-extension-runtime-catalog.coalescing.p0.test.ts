@@ -66,3 +66,62 @@ test("three concurrent upgrades with webviews reload the project runtime at most
   // The reload that serves later readers started after the final invalidation.
   expect(catalog.readPublishedSnapshot("p1")).not.toBeNull();
 });
+
+for (const timing of ["loading", "waiting"]) {
+  test(`finishing project setup releases a pending reload while ${timing} without publishing the stale candidate`, async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const discarded = Promise.withResolvers<void>();
+    const loads: number[] = [];
+    const published: number[] = [];
+    let pause = false;
+    const catalog = createProjectExtensionRuntimeCatalog({
+      extensionService: {
+        listEnabledSourcesForProject: async () => {
+          if (pause) {
+            started.resolve();
+            await release.promise;
+          }
+          return [];
+        },
+      },
+      projectService: { get: async (id: string) => ({ id, name: "Project", shorthand: "PS" }) } as never,
+      workspaceService: { list: async () => [], getDefault: async () => null } as never,
+      observer: {
+        onLoadStart: ({ revision }) => loads.push(revision),
+        onDiscard: () => discarded.resolve(),
+        onPublish: ({ generation }) => published.push(generation),
+      },
+    });
+    const projectId = "p";
+    const first = await catalog.get(projectId);
+    pause = true;
+    catalog.invalidate({ projectId, reason: "enablement_changed" });
+    const pending = catalog.get(projectId);
+    try {
+      await started.promise;
+      catalog.invalidate({ projectId, reason: "enablement_changed" });
+      if (timing === "waiting") {
+        release.resolve();
+        await discarded.promise;
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(loads).toEqual([0, 1]);
+      }
+      catalog.invalidate({ projectId, reason: "runtime_refresh" }, { flushPendingReload: true });
+      const final = catalog.get(projectId);
+      release.resolve();
+      await discarded.promise;
+      // The setup boundary supplies the final revision. No timer should be needed to start its load.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(loads).toEqual([0, 1, 3]);
+      const snapshot = await final;
+      expect(await pending).toBe(snapshot);
+      expect(catalog.readPublishedSnapshot(projectId)).toBe(snapshot);
+      expect(published).toEqual([first.generation, snapshot.generation]);
+    } finally {
+      release.resolve();
+      await pending;
+      await catalog.close();
+    }
+  });
+}
