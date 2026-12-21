@@ -1,7 +1,12 @@
 import { describe, expect, mock, test } from "bun:test";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { contribution, createConnectionTestService } from "./extension-connection-service.test-fixture";
-import { authenticatedHeaders } from "./extension-connection-transport";
+import {
+  authenticatedHeaders,
+  MAX_RESPONSE_BYTES,
+  ResponseBodyLimitError,
+  readBoundedBody,
+} from "./extension-connection-transport";
 
 describe("extension connection transport", () => {
   test("reserves authority headers for fixed endpoint requests", () => {
@@ -54,6 +59,18 @@ describe("extension connection transport", () => {
       }),
     ).toThrow("not allowed");
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  test("an oversized body stays a limit failure when cancelling the stream fails", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(MAX_RESPONSE_BYTES + 1));
+      },
+      cancel() {
+        throw new Error("Connection reset");
+      },
+    });
+    await expect(readBoundedBody(body)).rejects.toBeInstanceOf(ResponseBodyLimitError);
   });
 
   test("cancels a chunked response as soon as it exceeds the byte limit", async () => {
