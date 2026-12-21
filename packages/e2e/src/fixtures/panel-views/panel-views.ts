@@ -1,5 +1,5 @@
-import { projectCollectionItemId } from "@pstdio/sdk/data";
 import {
+  type CommandContext,
   defineCommand,
   defineNavigationItem,
   definePage,
@@ -13,8 +13,10 @@ import {
 } from "@pstdio/sdk/extensions";
 import { letterPage, letterResource, mailboxPage } from "./panel-view-contracts";
 
-const letters = "panel-view-letters";
-const letterId = (projectId: string, id: string) => projectCollectionItemId(projectId, letters, id);
+// The panel journeys run on both APIs. Each saved letter belongs to this project and fixture.
+const letterName = (id: string) => `${id}.json`;
+const findLetter = async (files: CommandContext["storage"]["files"], id: string) =>
+  (await files.list()).find((file) => file.name === letterName(id));
 
 export const addLetterViewer = defineCommand({
   id: "add-letter-viewer",
@@ -35,12 +37,10 @@ export const completeLetter = defineCommand({
   async run(ctx, params) {
     if (params.delay) await new Promise((resolve) => setTimeout(resolve, params.delay));
     const resource = letterResource(`saved-${crypto.randomUUID()}`, ctx.projectId);
-    const records = ctx.storage.records;
-    const saved = await records.commit({
-      operationId: records.ids.create(),
-      edits: [{ id: letterId(ctx.projectId, resource.id), kind: letters, replace: { value: { ...resource } } }],
+    await ctx.storage.files.put({
+      name: letterName(resource.id),
+      data: new TextEncoder().encode(JSON.stringify(resource)),
     });
-    if (saved.state === "refused") throw new Error("Letter was not saved");
     ctx.navigation.open({
       kind: "viewer",
       operation: "replace",
@@ -56,8 +56,9 @@ const readLetter = defineCommand({
   title: "Read saved letter",
   async run(ctx) {
     if (!ctx.resource) return null;
-    const record = await ctx.storage.records.get(letterId(ctx.projectId, ctx.resource.id));
-    return record?.value.value ?? null;
+    const files = ctx.storage.files;
+    const letter = await findLetter(files, ctx.resource.id);
+    return letter ? JSON.parse(new TextDecoder().decode(await files.getBytes(letter.id))) : null;
   },
 });
 export const deleteLetter = defineCommand({
@@ -65,12 +66,9 @@ export const deleteLetter = defineCommand({
   title: "Delete letter",
   async run(ctx) {
     if (!ctx.resource) return;
-    const records = ctx.storage.records;
-    const result = await records.commit({
-      operationId: records.ids.create(),
-      edits: [{ id: letterId(ctx.projectId, ctx.resource.id), kind: letters, delete: true }],
-    });
-    if (result.state === "refused") throw new Error("Letter was not deleted");
+    const files = ctx.storage.files;
+    const letter = await findLetter(files, ctx.resource.id);
+    if (letter) await files.delete(letter.id);
     await ctx.resources.removed(ctx.resource);
   },
 });
@@ -197,7 +195,6 @@ export const createPanelViewFixture = (baseUrl: string) => {
   });
   const emptyMenu = defineView({ id: "empty-menu", title: "Empty menu", body: { kind: "tree", body: async () => [] } });
   return {
-    storage: { kinds: { [letters]: {} } },
     commands: [addLetterViewer, completeLetter, readLetter, deleteLetter, headerContext],
     resourceKinds: [kind],
     views: [reader, browser, toolbar, activity, emptyMenu],
