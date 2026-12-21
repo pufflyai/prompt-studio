@@ -4,6 +4,7 @@ import { z } from "zod";
 import { deviceHttp } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { nativeLogin } from "./native-login";
+import { previewWeb } from "./preview-web";
 import { projectDeletionServiceHttp } from "./project-deletion-http";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
 import { teamInvitationWeb } from "./team-invitation-web";
@@ -77,6 +78,7 @@ export const createManagerHandler = (
   const managerAddress = `${address.origin}${basePath}`;
   const handle = async (request: Request) => {
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/v1/preview/")) return previewWeb(auth, request);
     if (path.startsWith("/api/auth/")) return betterAuth(auth, basePath, request, report);
     if (["/v1/native-login", "/v1/native-callback", "/v1/native-error"].includes(path))
       return nativeLogin(auth, managerAddress, request);

@@ -32,13 +32,14 @@ function fixture(code = 200) {
           preview: true,
         },
       };
+    const deadline = Date.now() + 30000;
     if (input.path.includes("/previews/"))
       return {
         status: 200,
         body: {
           workspaceId: id,
-          url: "https://preview.example.test",
-          expires_at: new Date(Date.now() + 30000).toISOString(),
+          url: `${session.managerOrigin}/v1/preview/${id}/web/${deadline}/${"a".repeat(43)}`,
+          expires_at: new Date(deadline).toISOString(),
         },
       };
     if (input.method === "POST") return { status: 200, body: { id, state: "queued" } };
@@ -139,4 +140,16 @@ test("only explicit pre-admission rejections prove that a submission never start
       ),
     ).toBe(definitive);
   }
+});
+
+test("the CLI refuses an invitation from an older Cloud deployment", async () => {
+  const { ctx } = fixture();
+  ctx.account.workspaceRequest = async () => ({
+    status: 200,
+    body: {
+      url: "https://preview.example.test/.pc/open?token=fixture",
+      expires_at: new Date(Date.now() + 30000).toISOString(),
+    },
+  });
+  await expect(openPromptStudio.run(ctx, { workspaceId: id })).rejects.toThrow("stable");
 });

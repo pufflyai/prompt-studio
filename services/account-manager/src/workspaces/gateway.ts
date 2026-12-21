@@ -25,7 +25,23 @@ export interface WorkspaceGatewayOptions {
 }
 
 const admissionReadiness = z.object({ checks: z.object({ "policy-reconciliation": z.literal("ok") }) });
-const account = z.object({ accountId: identitySchema, deviceId: identitySchema, expiresAt: z.iso.datetime() });
+const account = z.object({
+  enrollment: z.string().optional(),
+  previewPath: z.string().optional(),
+  previewDeadline: z.number().optional(),
+  accountId: identitySchema,
+  deviceId: identitySchema,
+  expiresAt: z.iso.datetime(),
+});
+function previewAllowed(identity: z.infer<typeof account>, target: Operation, path: string) {
+  return !identity.previewPath || (target.kind === "preview" && identity.previewPath === path);
+}
+
+function previewAccess(identity: z.infer<typeof account>, manager: string) {
+  if (identity.previewPath) return { deadline: identity.previewDeadline };
+  return { link: { manager, enrollment: identity.enrollment } };
+}
+
 const workspaceId = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const workspaceRead = new RegExp(
   `^/v1/workspaces/${workspaceId}(?:/(?:changes|logs|conversation(?:/open)?|previews))?$`,
@@ -226,6 +242,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
           await openWorkspacePreview({
             ...target,
             origins: options.preview!,
+            ...previewAccess(identity, options.controller.issuer),
             previewReady: options.jobs?.previewReady,
             identity,
             request: checkedRequest,
@@ -291,6 +308,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (!identity || Date.parse(identity.expiresAt) <= Date.now())
         return reply(401, { error: "Cloud sign-in required" });
 
+      if (!previewAllowed(identity, target, url.pathname)) return reply(403, { error: "Preview access denied" });
       if (target.kind === "users" || target.kind === "monitoring")
         return await operatorRead(target, identity.accountId, url, grant, incoming.signal);
       return await forward(target, incoming, identity, grant, url);
