@@ -151,10 +151,21 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
       ({ installedSource }) => installedSource.extension_id === extensionId,
     );
 
-  const sharedCatalogFor = async (projectId: string, source: { extension_id: string; source_ref: string | null }) => {
+  const sharedCatalogFor = async (
+    projectId: string,
+    source: { extension_id: string; source_ref: string | null },
+    removing = false,
+  ) => {
     const catalog = await openPublishedCatalog(deps, projectId);
     const record = await readPublishedChoice(catalog, source.extension_id);
-    if (!record.exists || record.removed) return;
+    if (!record.exists) return;
+    if (record.removed) {
+      // An old removal cannot disable a tool kept after a team requirement.
+      // Only a new uninstall of the published copy may replace that decision.
+      if (!removing || catalog.storage !== "records" || !publishedRevisionOf(source.source_ref)) return;
+      const decision = (await catalog.readPolicy()).find((row) => row.extensionId === source.extension_id);
+      if (!decision || decision.selectionId === record.teamPolicyRevision) return;
+    }
     if (await deps.accountService.canPublishProjectExtensions(projectId)) return catalog;
     // A private override can still be changed or removed on this device.
     if (publishedRevisionOf(source.source_ref)) throw new PublicationAccessDenied();
@@ -299,7 +310,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     const runsSelectedCopy =
       selectPublicationSource(await copiesOf(input.projectId, extensionId))?.instance.id === input.instanceId;
     // The shared removal comes first, so a sync cannot reinstall the extension in between.
-    const catalog = runsSelectedCopy && (await sharedCatalogFor(input.projectId, existing.installedSource));
+    const catalog = runsSelectedCopy && (await sharedCatalogFor(input.projectId, existing.installedSource, true));
     const restoreSharedSelection = catalog ? await removeSharedSelection(catalog, extensionId) : undefined;
     let result: Awaited<ReturnType<LifecycleDeps["extensionService"]["uninstallProjectExtension"]>>;
     try {
