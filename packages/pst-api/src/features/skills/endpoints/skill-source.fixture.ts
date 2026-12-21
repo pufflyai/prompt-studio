@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import type { EndpointApp } from "../../../test-utils/test-with-app";
+import { writeExtension } from "../../extensions/default-extensions-test-fixtures";
 import { hashExtensionSource, loadExtensionSource } from "../../extensions/extension-runtime";
 
 export const enableSkillSource = async (
@@ -19,4 +21,32 @@ export const enableSkillSource = async (
     sourcePath,
     version: loaded.metadata.version ?? null,
   });
+};
+
+export const seedRecordSkills = async (handle: EndpointApp, sourcePath: string, projectId: string, names: string[]) => {
+  await enableSkillSource(handle, projectId, sourcePath, "skill-browser");
+  const owner = { projectId, ownerId: "pstdio.skill-browser" };
+  const service = handle.deps.recordsService!;
+  await service.registerKinds({ ...owner, kinds: { skill: { indexes: [{ equality: ["name"] }] } } });
+  await service.forOwner(owner).commit({
+    operationId: "seed",
+    edits: names.map((name) => ({
+      id: `skill:${name}`,
+      kind: "skill",
+      replace: { name, description: "A skill", files: { "SKILL.md": `# ${name}` } },
+    })),
+  });
+};
+
+export const writeRecordSkillSource = async (root: string, handle: EndpointApp) => {
+  const sourcePath = join(root, "skill-browser");
+  writeExtension(sourcePath, "skill-browser", undefined, `^${handle.deps.extensionApiMode.apiVersion}`);
+  await Bun.write(
+    join(sourcePath, "extension.ts"),
+    `export default {
+ storage:{kinds:{skill:{indexes:[{equality:["name"]}]}}},
+ skills:[{id:"declared",ref:{kind:"skill",id:"declared"},from:{records:{kind:"skill"}}}]
+};`,
+  );
+  return sourcePath;
 };
