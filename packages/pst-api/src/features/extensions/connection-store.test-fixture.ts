@@ -15,6 +15,7 @@ export const openLegacyConnections = async () => {
 const openSqliteConnections = async () => {
   const state = createSqliteRecordsFixture();
   return {
+    state,
     projects: createSqliteProjectsAppService(state.connection.db),
     connectionsDB: createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences),
     close: state.close,
