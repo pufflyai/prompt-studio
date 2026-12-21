@@ -1,22 +1,6 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
-import { EventBus } from "../features/sync/event-bus";
+import { expect } from "bun:test";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
-
-let close: (() => Promise<void>) | undefined;
-let service: ReturnType<typeof createExtensionService>;
-let projectService: ReturnType<typeof createProjectService>;
-let installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
-let extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
-let extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+import { testExtensionServices } from "./extension-services.test-fixture";
 
 const fontEditorSource = (sourcePath: string) => ({
   displayName: "Font Editor",
@@ -28,32 +12,9 @@ const fontEditorSource = (sourcePath: string) => ({
   sourcePath,
 });
 
-beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
-  close = result.close;
-  projectService = createProjectService({
-    syncService: createSyncService({ db: result.db }),
-    eventBus: new EventBus(),
-    projectsDBService: createProjectsDBService(result.db),
-  });
-  installedExtensionSourcesService = createInstalledExtensionSourcesDBService(result.db);
-  extensionInstancesService = createExtensionInstancesDBService(result.db);
-  extensionUserDataService = createExtensionUserDataDBService(result.db);
-  service = createExtensionService({
-    sourceExists: () => true,
-    extensionInstancesService,
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
-  });
-});
-
-afterEach(async () => {
-  await close?.();
-});
-
-test("concurrent ownership claims leave one provider enabled", async () => {
+testExtensionServices("concurrent ownership claims leave one provider enabled", async (deps) => {
+  const { extensionInstancesService, projectService } = deps;
+  const service = createExtensionService({ ...deps, sourceExists: () => true });
   const project = await projectService.create({ name: "Extension Project" });
   const first = await service.syncInstalledSourceForProject({
     projectId: project.id,
@@ -75,11 +36,12 @@ test("concurrent ownership claims leave one provider enabled", async () => {
     releaseSnapshots = resolve;
   });
   const concurrentService = createExtensionService({
+    ...deps,
     extensionInstancesService: {
       ...extensionInstancesService,
-      update: async (...args: Parameters<typeof extensionInstancesService.update>) => {
-        const updated = await extensionInstancesService.update(...args);
-        if (args[1].enabled !== true) return updated;
+      update: async (id, patch) => {
+        const updated = await extensionInstancesService.update(id, patch);
+        if (patch.enabled !== true) return updated;
 
         enabledUpdateCount += 1;
         if (enabledUpdateCount === 2) releaseEnabledUpdates();
@@ -94,10 +56,6 @@ test("concurrent ownership claims leave one provider enabled", async () => {
         return instances;
       },
     },
-    installedExtensionSourcesService,
-    extensionUserDataService,
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    projectService,
   });
 
   await Promise.all([
