@@ -144,9 +144,10 @@ const scenario = async (mode: Cutover) => {
   cloud.reconnect();
   await synced(first, id, "before conversion");
   if (mode === "items") await first.localItems(id, "seed", "first");
+  // Both devices must map pending and confirmed KV edits using the new package's declaration.
+  await publishConversionFixture(registry, root, "records");
   if (mode === "concurrent") await Promise.all([first.convert(id), second.convert(id)]);
   else await first.convert(id, mode === "confirm");
-  await publishConversionFixture(registry, root, "records");
   const start = async (device: typeof a, installed: string) => {
     const next = await device.start("records");
     await next.upgrade(id, installed);

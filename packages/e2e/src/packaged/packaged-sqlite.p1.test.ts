@@ -134,7 +134,7 @@ test(
       const control = "global/pg_control";
       expect(existsSync(join(env.PSTDIO_DB_PATH, control))).toBe(true);
       // The fallback KV kind is "setting". Only the replacement declares "tally".
-      await publishConversionFixture(registry, root, "records", "tally");
+      await publishConversionFixture(registry, root, "records");
       await runTestCommand(process.execPath, ["run", "test:interrupt-upgrade", basename(root), environmentId], {
         cwd: join(import.meta.dirname, "../../../pst-api"),
         env: { ...process.env, ...env, PSTDIO_TEST_UPGRADE_PATH: installed.extension.sourcePath },
