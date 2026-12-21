@@ -1,3 +1,4 @@
+import type { WorkspaceFileEntry } from "@pstdio/sdk/api";
 import {
   defineCommand,
   defineView,
@@ -82,7 +83,7 @@ const createAction = (parent: string, directory = false): TreeAction => ({
 const fileNode = (
   workspace: Awaited<ReturnType<typeof requireWorkspace>>,
   projectId: string,
-  entry: { name: string; path: string; type: "file" | "directory"; git_ignored?: boolean },
+  entry: WorkspaceFileEntry,
   renderer: RendererContext,
 ) => {
   const writable = workspace.capabilities?.files === "write";
@@ -147,6 +148,18 @@ const fileNode = (
     metadata: { path: entry.path, type: entry.type },
   };
 };
+// Search matches whole paths. Let each matching folder own its descendants through
+// the normal lazy child loader, so expanding it never mounts a second row for a path.
+const searchRoots = (entries: WorkspaceFileEntry[]) => {
+  const folders = new Set(entries.filter((entry) => entry.type === "directory").map((entry) => entry.path));
+  return entries.filter(({ path }) => {
+    for (let parent = parentPath(path); parent; parent = parentPath(parent)) {
+      if (folders.has(parent)) return false;
+    }
+    return true;
+  });
+};
+
 export const filesTree = defineView({
   id: "file-tree",
   title: "Files",
@@ -187,7 +200,8 @@ export const filesTree = defineView({
           },
         ];
       const result = await ctx.workspaces.listFiles(workspace.id, { query: filter, limit: 500 });
-      let nodes: TreeNode[] = result.entries.map((entry) => fileNode(workspace, ctx.project.id, entry, renderer));
+      const entries = filter ? searchRoots(result.entries) : result.entries;
+      let nodes: TreeNode[] = entries.map((entry) => fileNode(workspace, ctx.project.id, entry, renderer));
       if (!filter)
         nodes = await loadSelectedAncestors(nodes, filePath(renderer.resource), async (path) =>
           (await ctx.workspaces.listFiles(workspace.id, { path, limit: 500 })).entries.map((entry) =>

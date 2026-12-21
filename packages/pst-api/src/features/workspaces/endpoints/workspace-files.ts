@@ -37,10 +37,19 @@ export {
 
 const DEFAULT_LIST_LIMIT = 500;
 
-const resolveWorkspaceMount = async (deps: WorkspacesRouteDeps, id: string, access: "files:read" | "files:write") => {
+const resolveWorkspaceMount = async (
+  deps: WorkspacesRouteDeps,
+  id: string,
+  access: "files:read" | "files:write",
+  signal?: AbortSignal,
+) => {
   const context = await resolveWorkspaceExecutionTarget(deps, id, access);
   if (!context) return undefined;
-  return { root: context.root, mount: createWorkspaceFilesMount(context.root), workspace: context.workspace };
+  return {
+    root: context.root,
+    mount: createWorkspaceFilesMount(context.root, { signal }),
+    workspace: context.workspace,
+  };
 };
 
 const mapFileError = (error: unknown) => {
@@ -99,7 +108,7 @@ export const listWorkspaceFilesHandler = (
       c.req.raw.signal,
     );
     if (forwarded) return forwarded;
-    const context = await resolveWorkspaceMount(deps, id, "files:read");
+    const context = await resolveWorkspaceMount(deps, id, "files:read", c.req.raw.signal);
     if (!context) return c.json({ error: `Workspace not found or has no file root: ${id}` }, 404);
 
     try {
