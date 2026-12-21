@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
@@ -1077,13 +1077,18 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
   const root = mkdtempSync(join(tmpdir(), "channels-override-"));
   const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
   let adds = 0;
+  let reservation = "";
   const client = {
     reactions: {
       async add() {
         adds++;
         if (adds > 1) return;
-        renameSync(join(root, "markers"), join(root, "saved"));
-        await Bun.write(join(root, "markers"), "not a directory");
+        // A non-directory parent can look like a missing marker on Windows.
+        const markers = join(root, "markers");
+        const [name] = readdirSync(markers);
+        reservation = join(markers, name);
+        renameSync(reservation, join(root, "saved"));
+        mkdirSync(reservation);
         throw { data: { error: "invalid_name" } };
       },
     },
@@ -1109,8 +1114,8 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
     expect(result.kind).toBe("rejected");
     expect(adds).toBe(failure === "reserve" ? 0 : 1);
     if (failure === "rollback") {
-      rmSync(join(root, "markers"));
-      renameSync(join(root, "saved"), join(root, "markers"));
+      rmSync(reservation, { recursive: true });
+      renameSync(join(root, "saved"), reservation);
       await transport.react("add", "C123", target.threadTs);
       expect(adds).toBe(2);
     }
