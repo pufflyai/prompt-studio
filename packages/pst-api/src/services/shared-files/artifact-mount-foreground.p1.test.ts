@@ -129,3 +129,30 @@ test("a point read clears an incoming file's old directory descendants without h
     await f.close();
   }
 });
+
+test("unchanged artifact reads need no write check but external edits still require publication access", async () => {
+  const f = await artifactFilesFixture();
+  try {
+    await f.mount().writeText("note/content.md", "published");
+    let checks = 0;
+    const mount = createSharedArtifactMount(f.deps, {
+      ...f.input,
+      assertWritable: async () => {
+        checks++;
+        throw new PublicationUpdateRequiredError();
+      },
+    });
+    expect(await mount.exists("note/content.md")).toBe(true);
+    expect(await mount.readText("note/content.md")).toBe("published");
+    expect(checks).toBe(0);
+
+    const file = f.pathFor("documents/note/content.md");
+    await writeFile(file, "external");
+    expect(await mount.readText("note/content.md")).toBe("published");
+    expect(checks).toBeGreaterThan(0);
+    expect(await Bun.file(file).text()).toBe("external");
+    expect(await f.mount().readText("note/content.md")).toBe("external");
+  } finally {
+    await f.close();
+  }
+});
