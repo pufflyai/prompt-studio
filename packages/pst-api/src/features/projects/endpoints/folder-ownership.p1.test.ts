@@ -1,39 +1,27 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import type { EndpointApp as Host } from "../../../test-utils/test-with-app";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
+import { peer, testProjectOwner } from "./project-peer.fixture";
 
-type Host = Awaited<ReturnType<typeof createTestApp>>;
-let root: string;
-let first: Host;
-let second: Host;
-beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), "folder-ownership-")));
-  first = await createTestApp();
-  second = await createTestApp();
-});
-
-test("preserves a local provider's binding when its workspace root is a symlink alias", async () => {
-  const project = await open(first, await folder("alias-owner-home"));
-  const path = await folder("alias-owner-files");
-  const alias = join(root, "provider-alias");
-  await symlink(path, alias, "junction");
-  const workspace = await first.deps.workspaceService.createStandalone({ project_id: project.id, root_path: alias });
-  await mkdir(join(path, ".pstdio"), { recursive: true });
-  await writeFile(configPath(path), JSON.stringify({ project_id: project.id, workspace_id: workspace.id }));
-  const original = await readConfig(path);
-  const rejected = await open(first, path);
-  expect((await first.deps.workspaceService.getDefault(rejected.id))?.setup_error).toBeTruthy();
-  expect(await readConfig(path)).toBe(original);
-});
-afterAll(async () => {
-  await first?.close();
-  await second?.close();
-  await rm(root, { recursive: true, force: true });
-});
+testProjectOwner(
+  "preserves a local provider's binding when its workspace root is a symlink alias",
+  async (first, root) => {
+    const project = await open(first, await folder(root, "alias-owner-home"));
+    const path = await folder(root, "alias-owner-files");
+    const alias = join(root, "provider-alias");
+    await symlink(path, alias, "junction");
+    const workspace = await first.deps.workspaceService.createStandalone({ project_id: project.id, root_path: alias });
+    await mkdir(join(path, ".pstdio"), { recursive: true });
+    await writeFile(configPath(path), JSON.stringify({ project_id: project.id, workspace_id: workspace.id }));
+    const original = await readConfig(path);
+    const rejected = await open(first, path);
+    expect((await first.deps.workspaceService.getDefault(rejected.id))?.setup_error).toBeTruthy();
+    expect(await readConfig(path)).toBe(original);
+  },
+);
 const open = async (host: Host, path: string) => {
   const response = await host.app.request("/v1/projects", {
     method: "POST",
@@ -43,7 +31,7 @@ const open = async (host: Host, path: string) => {
   expect([200, 201]).toContain(response.status);
   return response.json();
 };
-const folder = async (name: string) => {
+const folder = async (root: string, name: string) => {
   const path = join(root, name);
   await mkdir(path);
   return path;
@@ -55,39 +43,46 @@ const removeProject = async (host: Host, id: string) => {
   expect(response.status).toBe(204);
 };
 
-test("independent hosts preserve folder ownership through failed setup and extension provisioning", async () => {
-  const path = await folder("two-hosts");
-  const owner = await open(first, path);
-  const original = await readConfig(path);
-  const blocked = await open(second, path);
-  const failed = await second.deps.workspaceService.getDefault(blocked.id);
-  expect(failed?.setup_error).toBeTruthy();
-  expect(await readConfig(path)).toBe(original);
-  await provisionProjectWorkspaces(second.deps, blocked.id);
-  expect((await second.deps.workspaceService.getDefault(blocked.id))?.setup_error).toBeTruthy();
-  expect(await readConfig(path)).toBe(original);
-  await removeProject(first, owner.id);
-  const retried = await open(second, path);
-  expect(retried.id).toBe(blocked.id);
-  expect(await second.deps.workspaceService.getDefault(blocked.id)).toMatchObject({
-    id: failed!.id,
-    setup_error: null,
-    initializing: false,
-  });
-  expect(JSON.parse(await readConfig(path))).toMatchObject({ project_id: blocked.id, workspace_id: failed!.id });
-});
+testProjectOwner(
+  "independent hosts preserve folder ownership through failed setup and extension provisioning",
+  async (second, root) => {
+    const path = await folder(root, "two-hosts");
+    const owner = await peer(root, { kind: "open", path });
+    expect(owner.status).toBe(201);
+    const original = await readConfig(path);
+    const blocked = await open(second, path);
+    const failed = await second.deps.workspaceService.getDefault(blocked.id);
+    expect(failed?.setup_error).toBeTruthy();
+    expect(await readConfig(path)).toBe(original);
+    await provisionProjectWorkspaces(second.deps, blocked.id);
+    expect((await second.deps.workspaceService.getDefault(blocked.id))?.setup_error).toBeTruthy();
+    expect(await readConfig(path)).toBe(original);
+    expect((await peer(root, { kind: "delete", projectId: owner.id })).status).toBe(204);
+    const retried = await open(second, path);
+    expect(retried.id).toBe(blocked.id);
+    expect(await second.deps.workspaceService.getDefault(blocked.id)).toMatchObject({
+      id: failed!.id,
+      setup_error: null,
+      initializing: false,
+    });
+    expect(JSON.parse(await readConfig(path))).toMatchObject({ project_id: blocked.id, workspace_id: failed!.id });
+  },
+);
 
-test("deleting a failed foreign-folder project preserves the other host's binding", async () => {
-  const path = await folder("foreign-delete");
-  await open(first, path);
-  const original = await readConfig(path);
-  const blocked = await open(second, path);
-  await removeProject(second, blocked.id);
-  expect(await readConfig(path)).toBe(original);
-});
+testProjectOwner(
+  "deleting a failed foreign-folder project preserves the other host's binding",
+  async (second, root) => {
+    const path = await folder(root, "foreign-delete");
+    expect((await peer(root, { kind: "open", path })).status).toBe(201);
+    const original = await readConfig(path);
+    const blocked = await open(second, path);
+    await removeProject(second, blocked.id);
+    expect(await readConfig(path)).toBe(original);
+  },
+);
 
-test("reopening repairs a missing binding and reports a conflicting replacement", async () => {
-  const path = await folder("reopen-binding");
+testProjectOwner("reopening repairs a missing binding and reports a conflicting replacement", async (first, root) => {
+  const path = await folder(root, "reopen-binding");
   const project = await open(first, path);
   const original = await readConfig(path);
   await rm(configPath(path));
@@ -100,48 +95,60 @@ test("reopening repairs a missing binding and reports a conflicting replacement"
   expect(await readConfig(path)).toBe(foreign);
 });
 
-test("deleting a project releases its binding and preserves user files for reopening", async () => {
-  const path = await folder("reopen");
-  await writeFile(join(path, "notes.md"), "Keep these notes.");
-  const project = await open(first, path);
-  await removeProject(first, project.id);
-  expect(existsSync(configPath(path))).toBe(false);
-  expect(await readFile(join(path, "notes.md"), "utf8")).toBe("Keep these notes.");
-  const reopened = await open(first, path);
-  expect(reopened.id).not.toBe(project.id);
-  expect((await first.deps.workspaceService.getDefault(reopened.id))?.setup_error).toBeNull();
-});
+testProjectOwner(
+  "deleting a project releases its binding and preserves user files for reopening",
+  async (first, root) => {
+    const path = await folder(root, "reopen");
+    await writeFile(join(path, "notes.md"), "Keep these notes.");
+    const project = await open(first, path);
+    await removeProject(first, project.id);
+    expect(existsSync(configPath(path))).toBe(false);
+    expect(await readFile(join(path, "notes.md"), "utf8")).toBe("Keep these notes.");
+    const reopened = await open(first, path);
+    expect(reopened.id).not.toBe(project.id);
+    expect((await first.deps.workspaceService.getDefault(reopened.id))?.setup_error).toBeNull();
+  },
+);
 
-test("legacy bindings for the same project gain workspace identity without losing fields", async () => {
-  const path = await folder("legacy");
-  const project = await open(first, path);
-  const workspace = await first.deps.workspaceService.getDefault(project.id);
-  await writeFile(configPath(path), JSON.stringify({ project_id: project.id, extra: "keep" }));
-  await first.deps.workspaceService.setSetupError(workspace!.id, "Retry setup");
-  await open(first, path);
-  expect(JSON.parse(await readConfig(path))).toEqual({
-    project_id: project.id,
-    workspace_id: workspace!.id,
-    extra: "keep",
-  });
-});
+testProjectOwner(
+  "legacy bindings for the same project gain workspace identity without losing fields",
+  async (first, root) => {
+    const path = await folder(root, "legacy");
+    const project = await open(first, path);
+    const workspace = await first.deps.workspaceService.getDefault(project.id);
+    await writeFile(configPath(path), JSON.stringify({ project_id: project.id, extra: "keep" }));
+    await first.deps.workspaceService.setSetupError(workspace!.id, "Retry setup");
+    await open(first, path);
+    expect(JSON.parse(await readConfig(path))).toEqual({
+      project_id: project.id,
+      workspace_id: workspace!.id,
+      extra: "keep",
+    });
+  },
+);
 
-test("obsolete linked-folder configs can be replaced, and a workspace folder opens its project", async () => {
-  const home = await folder("migration-home");
-  const project = await open(first, home);
-  const discarded = await folder("discarded-link");
-  await mkdir(join(discarded, ".pstdio"));
-  await writeFile(configPath(discarded), JSON.stringify({ project_id: project.id }));
-  const selected = await open(first, discarded);
-  expect(selected.id).not.toBe(project.id);
-  expect((await first.deps.workspaceService.getDefault(selected.id))?.setup_error).toBeNull();
-  expect(JSON.parse(await readConfig(discarded)).project_id).toBe(selected.id);
+testProjectOwner(
+  "obsolete linked-folder configs can be replaced, and a workspace folder opens its project",
+  async (first, root) => {
+    const home = await folder(root, "migration-home");
+    const project = await open(first, home);
+    const discarded = await folder(root, "discarded-link");
+    await mkdir(join(discarded, ".pstdio"));
+    await writeFile(configPath(discarded), JSON.stringify({ project_id: project.id }));
+    const selected = await open(first, discarded);
+    expect(selected.id).not.toBe(project.id);
+    expect((await first.deps.workspaceService.getDefault(selected.id))?.setup_error).toBeNull();
+    expect(JSON.parse(await readConfig(discarded)).project_id).toBe(selected.id);
 
-  const working = await folder("live-workspace");
-  const workspace = await first.deps.workspaceService.createStandalone({ project_id: project.id, root_path: working });
-  await mkdir(join(working, ".pstdio"));
-  await writeFile(configPath(working), JSON.stringify({ project_id: project.id, workspace_id: workspace.id }));
-  const original = await readConfig(working);
-  expect((await open(first, working)).id).toBe(project.id);
-  expect(await readConfig(working)).toBe(original);
-});
+    const working = await folder(root, "live-workspace");
+    const workspace = await first.deps.workspaceService.createStandalone({
+      project_id: project.id,
+      root_path: working,
+    });
+    await mkdir(join(working, ".pstdio"));
+    await writeFile(configPath(working), JSON.stringify({ project_id: project.id, workspace_id: workspace.id }));
+    const original = await readConfig(working);
+    expect((await open(first, working)).id).toBe(project.id);
+    expect(await readConfig(working)).toBe(original);
+  },
+);

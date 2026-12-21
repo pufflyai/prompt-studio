@@ -40,6 +40,7 @@ export interface RecordsService {
     id: string,
     path: string,
   ): Promise<{ binding: NativeFieldBinding; content: string; revision: string } | undefined>;
+  ensureDocumentKind(owner: RecordsOwner): Promise<void>;
   registerKinds(input: RecordsOwner & { kinds: RecordKindDeclarations }): Promise<void>;
   /** Existing admitted schema only; no Records-space opening or value hydration. */
   kindSignature(input: RecordsOwner, expected?: RecordKindDeclarations): string | undefined;

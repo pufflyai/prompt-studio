@@ -2,16 +2,16 @@ import { describe, expect, mock, spyOn, test } from "bun:test";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { testProjectHome } from "../../test-utils/test-project-home";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
 import { cleanupProjectArtifacts, evictProjectCopy } from "./cleanup-project";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
 
 describe("cleanupProjectArtifacts", () => {
-  test("preserves the folder binding when project storage cannot be removed", async () => {
+  testProjectHome("preserves the folder binding when project storage cannot be removed", async ({ open }) => {
     const root = await realpath(await mkdtemp(join(tmpdir(), "project-cleanup-")));
-    const host = await createTestApp();
+    const host = await open();
     try {
       const project = await host.deps.projectService.create({ name: "Cleanup" });
       const workspace = await host.deps.workspaceService.ensureDefault({
@@ -125,45 +125,44 @@ describe("cleanupProjectArtifacts", () => {
   });
 });
 
-test("an interrupted unbound creation stops eviction before project artifacts or secrets are deleted", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "project-creation-eviction-")));
-  const previous = process.env.PSTDIO_HOME;
-  process.env.PSTDIO_HOME = root;
-  const host = await createTestApp();
-  const effects: string[] = [];
-  const storage = spyOn(host.deps.fileService, "removeProjectStorage").mockImplementation(async () => {
-    effects.push("storage");
-  });
-  const bytes = spyOn(host.deps.fileService, "removeOwnedBytes").mockImplementation(async () => {
-    effects.push("bytes");
-  });
-  const assets = spyOn(host.deps.assetTransferService, "removeProjectBytes").mockImplementation(async () => {
-    effects.push("assets");
-  });
-  const secrets = spyOn(host.deps.extensionConnectionService, "prepareProjectRemoval").mockImplementation(async () => {
-    effects.push("secrets");
-    return async () => {};
-  });
-  try {
-    const project = await host.deps.projectService.create({ name: "Interrupted creation" });
-    await prepareManagedProjectFolder(project.id);
-    await expectRejection(evictProjectCopy(host.deps, project.id)).toThrow("incomplete");
-    expect(effects).toEqual([]);
-    expect(await host.deps.projectService.get(project.id)).toBeDefined();
-  } finally {
-    storage.mockRestore();
-    bytes.mockRestore();
-    assets.mockRestore();
-    secrets.mockRestore();
-    await host.close();
-    if (previous === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previous;
-    await rm(root, { recursive: true, force: true });
-  }
-});
+testProjectHome(
+  "an interrupted unbound creation stops eviction before project artifacts or secrets are deleted",
+  async ({ open }) => {
+    const host = await open();
+    const effects: string[] = [];
+    const storage = spyOn(host.deps.fileService, "removeProjectStorage").mockImplementation(async () => {
+      effects.push("storage");
+    });
+    const bytes = spyOn(host.deps.fileService, "removeOwnedBytes").mockImplementation(async () => {
+      effects.push("bytes");
+    });
+    const assets = spyOn(host.deps.assetTransferService, "removeProjectBytes").mockImplementation(async () => {
+      effects.push("assets");
+    });
+    const secrets = spyOn(host.deps.extensionConnectionService, "prepareProjectRemoval").mockImplementation(
+      async () => {
+        effects.push("secrets");
+        return async () => {};
+      },
+    );
+    try {
+      const project = await host.deps.projectService.create({ name: "Interrupted creation" });
+      await prepareManagedProjectFolder(project.id);
+      await expectRejection(evictProjectCopy(host.deps, project.id)).toThrow("incomplete");
+      expect(effects).toEqual([]);
+      expect(await host.deps.projectService.get(project.id)).toBeDefined();
+    } finally {
+      storage.mockRestore();
+      bytes.mockRestore();
+      assets.mockRestore();
+      secrets.mockRestore();
+      await host.close();
+    }
+  },
+);
 
-test("local project eviction cleans secrets only after their project row is deleted", async () => {
-  const host = await createTestApp();
+testProjectHome("local project eviction cleans secrets only after their project row is deleted", async ({ open }) => {
+  const host = await open();
   const project = await host.deps.projectService.create({ name: "Project with credentials" });
   let deleted = false;
   const originalDelete = host.deps.projectService.delete;
