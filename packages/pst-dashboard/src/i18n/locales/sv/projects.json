@@ -143,7 +143,6 @@
         "sourcePath": "Källmapp",
         "configure": "Konfigurera",
         "tabs": {
-          "management": "Hantering",
           "contributions": "Bidrag"
         },
         "noContributions": "Tillägget innehåller inga bidrag.",

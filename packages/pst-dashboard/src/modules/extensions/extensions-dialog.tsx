@@ -2,20 +2,18 @@ import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
-import { dashboardExtensionDetailPage, dashboardExtensionsPage } from "@/shared/app/resources";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
 } from "@/shared/workbench/dashboard-navigation-contribution";
-import type { WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
-import { useWorkbenchStore } from "@/workbench/public/react";
+import type { WorkbenchLayout, WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { useWorkbenchStore, WORKBENCH_SETTINGS_WIDGET_ID } from "@/workbench/public/react";
 import { isIndividualExtension } from "./components/extension-filters";
-import { ExtensionsPageHeader } from "./components/extensions-page-header";
 import { ExtensionsPanel } from "./components/extensions-panel";
 
-const ExtensionsPage = (props: { input: WorkbenchPanelRenderInput }) => {
+const ExtensionsDialog = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
   const projectId = useWorkbenchStore(input.workbench.context.store, (state) => {
     const value = state.values[dashboardSelectedProjectIdContextKey];
@@ -24,7 +22,49 @@ const ExtensionsPage = (props: { input: WorkbenchPanelRenderInput }) => {
   return <ExtensionsPanel key={projectId} projectId={projectId} settingsInput={input} />;
 };
 
-export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
+export const closeExtensionsDialog = (ctx: WorkbenchModuleContext) => {
+  const { widgets } = ctx.layout.getLayout().regions.overlay;
+  const index = widgets.findIndex((widget) => widget.viewId === dashboardWidgetIds.extensions);
+  if (index < 0) return;
+  // Only dismiss Settings and shortcuts opened above Extensions. A dialog
+  // already underneath it still belongs to the underlying page.
+  for (const widget of widgets.slice(index + 1).reverse()) {
+    if (widget.viewId === WORKBENCH_SETTINGS_WIDGET_ID || widget.viewId === dashboardWidgetIds.shortcutHelp)
+      ctx.overlays.closeOverlay(widget.widgetId);
+  }
+  ctx.overlays.closeOverlay(widgets[index]!.widgetId);
+};
+
+// A tool can replace the page beneath the dialog when it registers or is disabled.
+// Keep the live overlay in this project, never a copy saved with a previous page.
+const followProjectPages = (ctx: WorkbenchModuleContext) => {
+  let live: WorkbenchLayout["regions"]["overlay"] | undefined;
+  const reconcile = () => {
+    const layout = ctx.layout.getLayout();
+    const overlay = live;
+    live = undefined;
+    if (overlay) {
+      ctx.layout.restoreLayout({ ...layout, regions: { ...layout.regions, overlay } });
+      return;
+    }
+    closeExtensionsDialog(ctx);
+  };
+  reconcile();
+  ctx.layout.onWillChangePersistenceScope((next) => {
+    const projectId = ctx.context.get(dashboardSelectedProjectIdContextKey);
+    const overlay = ctx.layout.getLayout().regions.overlay;
+    if (
+      projectId &&
+      (next === `project/${projectId}` || next?.startsWith(`project/${projectId}/`)) &&
+      overlay.widgets.some((widget) => widget.viewId === dashboardWidgetIds.extensions)
+    )
+      live = overlay;
+  });
+  ctx.layout.onDidChangePersistenceScope(reconcile);
+};
+
+export const registerExtensionsDialog = (ctx: WorkbenchModuleContext) => {
+  followProjectPages(ctx);
   ctx.commands.registerCommand(
     {
       id: dashboardCommandIds.openExtensions,
@@ -40,12 +80,17 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
           input?.projectId === ctx.context.get(dashboardSelectedProjectIdContextKey)
             ? input?.resolveInstanceId
             : undefined;
-        ctx.pageLocations.navigate({
-          kind: "page",
-          page: typeof resolveInstanceId === "string" ? dashboardExtensionDetailPage : dashboardExtensionsPage,
-          ...(typeof resolveInstanceId === "string" && {
-            resource: { type: "extension", extensionId: "pstdio", id: `resolve:${resolveInstanceId}` },
-          }),
+        return ctx.overlays.openOverlay(dashboardWidgetIds.extensions, {
+          title: workbenchText("extensions"),
+          resource:
+            typeof resolveInstanceId === "string"
+              ? {
+                  type: "extension",
+                  extensionId: "pstdio",
+                  projectId: input?.projectId,
+                  id: `resolve:${resolveInstanceId}`,
+                }
+              : undefined,
         });
       },
     },
@@ -84,60 +129,29 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
   ctx.views.registerView({
     id: dashboardWidgetIds.extensions,
     title: workbenchText("extensions"),
-    header: { viewId: `${dashboardWidgetIds.extensions}.header` },
     body: {
       kind: "react",
-      render: (input) => <ExtensionsPage input={input} />,
+      render: (input) => <ExtensionsDialog input={input} />,
     },
   });
-  ctx.views.registerView({
-    id: `${dashboardWidgetIds.extensions}.header`,
-    title: workbenchText("extensionControls"),
-    body: { kind: "react", render: (input) => <ExtensionsPageHeader input={input} /> },
-  });
-  ctx.pages.registerPage({
-    id: "extensions",
-    ref: dashboardExtensionsPage,
-    title: workbenchText("extensions"),
-    icon: "tool-case",
-    path: "extensions",
-    modeId: "project",
-    main: {
-      kind: "view",
-      cardinality: "one",
-      presentation: "page",
-      view: { kind: "view", id: dashboardWidgetIds.extensions },
+  ctx.overlays.registerOverlay({
+    id: dashboardWidgetIds.extensions,
+    viewId: dashboardWidgetIds.extensions,
+    config: {
+      size: "xl",
+      contentHeight: "88dvh",
+      contentWidth: "94vw",
+      contentMaxWidth: "5xl",
     },
-    slots: [],
   });
-  ctx.views.registerView({
-    id: `${dashboardWidgetIds.extensions}.detail`,
-    title: workbenchText("extension"),
-    body: { kind: "react", render: (input) => <ExtensionsPage input={input} /> },
-  });
-  ctx.pages.registerPage({
-    id: "extension-detail",
-    ref: dashboardExtensionDetailPage,
-    title: workbenchText("extension"),
-    path: "extensions/detail",
-    parentId: "extensions",
-    modeId: "project",
-    resource: { kinds: [{ kind: "resource-kind", extensionId: "pstdio", id: "extension" }] },
-    main: {
-      kind: "view",
-      cardinality: "one",
-      presentation: "page",
-      view: { kind: "view", id: `${dashboardWidgetIds.extensions}.detail` },
-    },
-    slots: [],
-  });
+  const target = { kind: "command", commandId: dashboardCommandIds.openExtensions } as const;
   ctx.keybindings.registerKeybinding({
-    action: { kind: "page", page: dashboardExtensionsPage },
+    action: target,
     keybinding: "Alt+Shift+O",
     label: workbenchText("extensions"),
   });
   ctx.keybindings.registerKeybinding({
-    action: { kind: "page", page: dashboardExtensionsPage },
+    action: target,
     keybinding: "E",
     layer: "go",
     label: workbenchText("extensions"),
@@ -151,7 +165,7 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
           label: workbenchText("extensions"),
           icon: "tool-case",
           canHide: true,
-          target: { kind: "page" as const, page: dashboardExtensionsPage },
+          target,
         },
       ],
     },

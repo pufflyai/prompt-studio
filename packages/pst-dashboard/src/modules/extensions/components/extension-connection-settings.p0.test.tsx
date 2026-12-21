@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import "@/i18n/config";
 import { type ConnectionDefinition, getExtensionConnectionOperations } from "../data/use-extension-connections";
-import { ExtensionConnectionsCard } from "./extension-connections-card";
+import { ExtensionConnectionSettings } from "./extension-connection-settings";
 
 const definition: ConnectionDefinition = {
   id: "fixture.connection.analytics",
@@ -30,10 +30,22 @@ const renderConnection = (
       : [],
     savedSignIns,
   });
+  if (connection.authType === "oauth") {
+    client.setQueryData(
+      [
+        "extension-oauth-status",
+        getExtensionConnectionOperations().authority(),
+        projectId,
+        connection.extensionId,
+        connection.localId,
+      ],
+      { status: configured ? "connected" : "disconnected" },
+    );
+  }
   return renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <QueryClientProvider client={client}>
-        <ExtensionConnectionsCard projectId={projectId} definitions={[connection]} />
+        <ExtensionConnectionSettings projectId={projectId} definitions={[connection]} />
       </QueryClientProvider>
     </ChakraProvider>,
   );
@@ -42,7 +54,7 @@ const renderConnection = (
 test("a fixed endpoint shows only the token input and masks a saved token", () => {
   const fixed = { ...definition, baseUrl: "https://analytics.example.test" };
   const saved = renderConnection(fixed, true);
-  expect(saved).toContain('aria-label="API token"');
+  expect(saved).toContain(">API token<");
   expect(saved).toContain('placeholder="****"');
   expect(saved).toMatch(/<input[^>]*type="password"[^>]*value=""/);
   expect(saved).not.toContain('placeholder="https://"');
@@ -58,8 +70,9 @@ test("old fixed-endpoint sign-ins remain individually revocable", () => {
     { ...previous, origin: "https://older.example.test" },
     { ...previous, connectionId: "unrelated", origin: "https://unrelated.example.test" },
   ]);
-  expect(view).toContain("Revoke shared sign-in (https://former.example.test)");
-  expect(view).toContain("Revoke shared sign-in (https://older.example.test)");
+  expect(view).toContain("https://former.example.test");
+  expect(view).toContain("https://older.example.test");
+  expect(view.match(/Revoke shared sign-in/g)).toHaveLength(2);
   expect(view).not.toContain("https://unrelated.example.test");
 });
 
@@ -68,4 +81,25 @@ test("a cached old-origin connection is disconnected and removable after a reloa
   const view = renderConnection(fixed, true, undefined, "https://former.example.test/");
   expect(view).not.toContain('placeholder="****"');
   expect(view).toContain("Disconnect project");
+});
+
+test("a browser connection offers the provider action without a password field", () => {
+  const oauth = { ...definition, authType: "oauth" as const };
+  const saved = renderConnection(oauth, true);
+  expect(saved).toContain("Disconnect");
+  expect(saved).not.toMatch(/<input[^>]*type="password"/);
+  expect(renderConnection(oauth, false)).toContain("Connect");
+});
+
+test("a disconnected project can still revoke its saved service sign-in", () => {
+  const view = renderConnection(definition, false, [
+    {
+      extensionId: definition.extensionId,
+      connectionId: definition.localId,
+      signInScope: "shared",
+      origin: "https://reports.example.test",
+    },
+  ]);
+  expect(view).toContain("https://reports.example.test");
+  expect(view).toContain("Revoke shared sign-in");
 });

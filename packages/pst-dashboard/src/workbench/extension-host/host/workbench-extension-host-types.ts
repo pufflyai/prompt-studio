@@ -85,6 +85,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   renderTreeNodeEndContent?: RegisterWorkbenchExtensionTreeRenderersInput["renderNodeEndContent"];
   renderWebview?(input: WorkbenchPanelRenderInput): unknown;
   renderDeclaredSettings?: (extensionId: string, keys: string[]) => unknown;
+  connectionSettings?: (extensionId: string) => { id: string; title: string; render: () => unknown } | undefined;
   registerSettingsPanel?: (panel: ViewSettingsPanel) => Disposable;
   settingsSectionId?: string;
   settingsSectionTitle?: string;

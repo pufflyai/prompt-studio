@@ -1,5 +1,6 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionOAuthStatus } from "@pstdio/sdk/extensions";
+import { SettingsGroup, SettingsRow } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -40,48 +41,52 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
   const { t } = useTranslation("projects");
   const connected = status === "connected";
   const authorizing = status === "authorizing";
+  const description = status && t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`);
   return (
-    <Stack position="relative" gap="sm" borderWidth="1px" borderColor="border.subtle" borderRadius="md" padding="md">
+    <Stack position="relative" gap="0">
       {error}
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">{label}</Text>
-        {status && (
-          <Text role="status" textStyle="label/XS" color={connected ? "fg.success" : "fg.muted"}>
-            {t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`)}
-          </Text>
-        )}
-        {failed && <Text textStyle="label/XS">{t(`${key}.oauthStatusFailed`)}</Text>}
-      </Stack>
-      <HStack gap="xs" flexWrap="wrap">
-        {failed && (
-          <Button size="2xs" variant="outline" onClick={onRetry}>
-            {t("opening.retry")}
-          </Button>
-        )}
-        {!failed && !connected && !(authorizing && authorizationUrl) && (
-          <Button size="2xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
-            {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
-          </Button>
-        )}
-        {authorizing && authorizationUrl && (
-          <Button size="2xs" asChild>
-            <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
-              {t(`${key}.openProviderSignIn`)}
-            </a>
-          </Button>
-        )}
-        {(connected || authorizing || status === "reconnect_required") && (
-          <Button
-            size="2xs"
-            variant="outline"
-            disabled={Boolean(busy)}
-            loading={busy === "disconnect"}
-            onClick={onDisconnect}
-          >
-            {t(`${key}.${authorizing ? "oauthCancel" : "oauthDisconnect"}`)}
-          </Button>
-        )}
-      </HStack>
+      <SettingsGroup>
+        <SettingsRow
+          label={label}
+          wide
+          description={
+            <Text as="span" role="status">
+              {failed ? t(`${key}.oauthStatusFailed`) : description}
+            </Text>
+          }
+        >
+          <HStack gap="xs" flexWrap="wrap">
+            {failed && (
+              <Button size="xs" variant="outline" onClick={onRetry}>
+                {t("opening.retry")}
+              </Button>
+            )}
+            {!failed && !connected && !(authorizing && authorizationUrl) && (
+              <Button size="xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
+                {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
+              </Button>
+            )}
+            {authorizing && authorizationUrl && (
+              <Button size="xs" asChild>
+                <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
+                  {t(`${key}.openProviderSignIn`)}
+                </a>
+              </Button>
+            )}
+            {(connected || authorizing || status === "reconnect_required") && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={Boolean(busy)}
+                loading={busy === "disconnect"}
+                onClick={onDisconnect}
+              >
+                {t(`${key}.${authorizing ? "oauthCancel" : "oauthDisconnect"}`)}
+              </Button>
+            )}
+          </HStack>
+        </SettingsRow>
+      </SettingsGroup>
     </Stack>
   );
 };

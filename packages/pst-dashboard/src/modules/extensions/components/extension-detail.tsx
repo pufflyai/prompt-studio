@@ -3,7 +3,7 @@ import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/
 import { AlertMessage } from "@pstdio/ui";
 import { Blocks, SlidersHorizontal } from "lucide-react";
 import type { AgentInfo } from "pst-api-contracts";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
@@ -11,7 +11,6 @@ import { createExtensionStringResolver } from "@/shared/extensions/extension-loc
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
-import { ExtensionConnectionsCard } from "./extension-connections-card";
 import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
@@ -107,19 +106,9 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const showReload = !extension.canUpgrade && extension.updateAvailable;
   const issues = failed ? diagnostics.filter((issue) => issue.metadata?.liveSourcePath) : diagnostics;
   const hasErrorDiagnostics = issues.some((diagnostic) => diagnostic.severity === "error");
-  const connections = metadata?.connections ?? [];
-  const hasConnections = projectId && connections.length > 0;
-  const [tab, setTab] = useState("management");
 
   return (
-    <Tabs.Root
-      value={hasConnections ? tab : "contributions"}
-      onValueChange={({ value }) => setTab(value)}
-      size="sm"
-      tray
-      h="full"
-      minH="0"
-    >
+    <Tabs.Root defaultValue="contributions" size="sm" tray h="full" minH="0">
       <PageContentLayout
         testId="extension-detail"
         header={
@@ -159,7 +148,13 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                   />
                 )}
                 {onConfigure && !failed && extension.enabled && (
-                  <Button size="2xs" variant="outline" onClick={onConfigure} disabled={changingSource}>
+                  <Button
+                    data-extension-action="configure"
+                    size="2xs"
+                    variant="outline"
+                    onClick={onConfigure}
+                    disabled={changingSource}
+                  >
                     <SlidersHorizontal size={12} />
                     {t("projectSettings.extensionsPanel.detail.configure")}
                   </Button>
@@ -220,13 +215,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               )}
             </Stack>
             <Tabs.List>
-              {hasConnections && (
-                <Tabs.Trigger value="management">
-                  <SlidersHorizontal size={14} />
-                  {t("projectSettings.extensionsPanel.detail.tabs.management")}
-                </Tabs.Trigger>
-              )}
-              <Tabs.Trigger value="contributions" onClick={() => setTab("contributions")}>
+              <Tabs.Trigger value="contributions">
                 <Blocks size={14} />
                 {t("projectSettings.extensionsPanel.detail.tabs.contributions")}
               </Tabs.Trigger>
@@ -235,14 +224,6 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
         }
       >
         <Stack gap="lg">
-          {hasConnections && (
-            <Tabs.Content value="management">
-              <Stack gap="lg" paddingX="lg">
-                <ExtensionConnectionsCard projectId={projectId} definitions={connections} />
-              </Stack>
-            </Tabs.Content>
-          )}
-
           <Tabs.Content value="contributions">
             <Stack paddingX="lg">
               <ExtensionContributions

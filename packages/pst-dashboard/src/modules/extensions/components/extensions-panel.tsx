@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useAgents } from "@/shared/agents/use-agents";
-import { dashboardExtensionDetailPage, dashboardExtensionsPage } from "@/shared/app/resources";
 import { usePendingExtensionSourceChanges } from "@/shared/extensions/use-extension-mutation";
 import {
   useMarketplaceExtensionContributions,
@@ -21,6 +20,7 @@ import { isIndividualExtension } from "./extension-filters";
 import { ExtensionReplacementConfirmation } from "./extension-replacement-confirmation";
 import { extensionUpgradeAgentAvailable, openExtensionUpgradeAgentDraft } from "./extension-upgrade-agent-draft";
 import { ExtensionUpgradeReviewDialog, type ReviewTarget } from "./extension-upgrade-review-dialog";
+import { ExtensionsDetailLayout } from "./extensions-dialog-header";
 import { ExtensionsPanelView } from "./extensions-panel-view";
 import { useExtensionPanelActions } from "./use-extension-panel-actions";
 import { useInstaller } from "./use-installer";
@@ -78,8 +78,18 @@ const ActiveExtensionUpgradeReview = ({
       onApplied={() => actions.resolveConflict(reviewTarget.extension.id)}
       onCompose={
         extensionUpgradeAgentAvailable(settingsInput.workbench)
-          ? (review, instructions) =>
-              openExtensionUpgradeAgentDraft(settingsInput, projectId, reviewTarget.extension.id, review, instructions)
+          ? async (review, instructions) => {
+              const { workbench, instance } = settingsInput;
+              const current = workbench.overlays.captureInvocation(instance.instanceId);
+              await openExtensionUpgradeAgentDraft(
+                settingsInput,
+                projectId,
+                reviewTarget.extension.id,
+                review,
+                instructions,
+              );
+              if (current?.()) workbench.overlays.closeOverlay(instance.instanceId);
+            }
           : undefined
       }
     />
@@ -111,17 +121,10 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     extensionsQuery.data?.extensions,
     actions,
   );
-  const returnFocus = useRef<{ id: string; left: boolean } | undefined>(undefined);
+  const { workbench, instance } = settingsInput;
+  const selection = instance.resource?.id;
+  const returnFocus = useRef<string | undefined>(selection);
   const focusTargets = useRef(new Map<string, HTMLElement>());
-  // React Activity disconnects effects while a cached page is hidden. Its cleanup
-  // records the departure even though an effect cannot observe visible=false.
-  useEffect(
-    () => () => {
-      if (returnFocus.current) returnFocus.current.left = true;
-    },
-    [],
-  );
-  const selection = settingsInput.instance.resource?.id;
   const selectedInstanceId = selectedExtension(selection, "installed");
   const selectedMarketplaceName = selectedExtension(selection, "marketplace");
   const resolveInstanceId = selectedExtension(selection, "resolve");
@@ -137,43 +140,36 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     openedResolution.current = resolveInstanceId;
     retryOrReview(resolveInstanceId);
   }, [resolveInstanceId, extensionsQuery.data, settingsInput.visible, retryOrReview, actions.actions]);
+  const current = workbench.overlays.captureInvocation(instance.instanceId);
   const openList = () => {
-    settingsInput.workbench.pageLocations.navigate({ kind: "page", page: dashboardExtensionsPage });
+    if (current?.()) workbench.layout.updatePanel(instance.instanceId, { resource: null });
   };
-  const openDetail = (id: string, displayName: string) => {
-    returnFocus.current = { id, left: false };
-    settingsInput.workbench.pageLocations.navigate({
-      kind: "page",
-      page: dashboardExtensionDetailPage,
-      resource: { type: "extension", extensionId: "pstdio", id, label: displayName },
+  const openDetail = (id: string, label: string) => {
+    workbench.layout.updatePanel(instance.instanceId, {
+      viewId: instance.viewId,
+      title: instance.title,
+      resource: { type: "extension", extensionId: "pstdio", projectId, id, label },
     });
   };
   useEffect(() => {
-    // Workbench can retain separate list/detail panels. The list owns its return target
-    // until it has actually left the screen; a render on the way out must not consume it.
     if (selection) {
-      returnFocus.current ??= { id: selection, left: true };
-      returnFocus.current.left = true;
+      returnFocus.current = selection;
       return;
     }
     const requested = returnFocus.current;
-    if (settingsInput.visible === false) {
-      if (requested) requested.left = true;
-      return;
-    }
-    if (!requested?.left || !extensionsQuery.data) return;
-    const catalogName = selectedExtension(requested.id, "marketplace");
+    if (!requested || !extensionsQuery.data || settingsInput.visible === false) return;
+    const catalogName = selectedExtension(requested, "marketplace");
     const installedId =
       catalogName &&
       (actions.installedIds[marketplaceActionKey(catalogName)] ??
         extensionsQuery.data.extensions.find((extension) => extension.installName === catalogName)?.id);
     const target =
-      focusTargets.current.get(installedId ? `installed:${installedId}` : requested.id) ??
-      document.getElementById(`extension-search-${settingsInput.instance.instanceId}`);
+      focusTargets.current.get(installedId ? `installed:${installedId}` : requested) ??
+      focusTargets.current.get("search");
     if (!target?.getClientRects().length) return;
     target.focus();
     if (target.ownerDocument.activeElement === target) returnFocus.current = undefined;
-  }, [selection, settingsInput.visible, actions.installedIds, extensionsQuery.data, settingsInput.instance.instanceId]);
+  }, [selection, settingsInput.visible, actions.installedIds, extensionsQuery.data]);
   const registerFocusTarget = (id: string, node: HTMLElement | null) => {
     if (node) focusTargets.current.set(id, node);
     else focusTargets.current.delete(id);
@@ -229,20 +225,22 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     return (
       <>
         {replacementDialog}
-        <ExtensionDetailContainer
-          projectId={projectId}
-          onBack={openList}
-          extension={selected}
-          metadata={metadataQuery.data}
-          agents={agents}
-          settingsInput={settingsInput}
-          action={action}
-          sourceChanging={sourceChangingIds.has(selected.id)}
-          onUpgrade={() => retryOrReview(selected.id, true)}
-          onToggle={(enabled) => void actions.handleToggle(selected, enabled)}
-          onDismissAction={(expected) => actions.dismiss(selected.id, expected)}
-          onRetryAction={() => retryOrReview(selected.id)}
-        />
+        <ExtensionsDetailLayout resource={instance.resource} onBack={openList}>
+          <ExtensionDetailContainer
+            projectId={projectId}
+            onBack={openList}
+            extension={selected}
+            metadata={metadataQuery.data}
+            agents={agents}
+            settingsInput={settingsInput}
+            action={action}
+            sourceChanging={sourceChangingIds.has(selected.id)}
+            onUpgrade={() => retryOrReview(selected.id, true)}
+            onToggle={(enabled) => void actions.handleToggle(selected, enabled)}
+            onDismissAction={(expected) => actions.dismiss(selected.id, expected)}
+            onRetryAction={() => retryOrReview(selected.id)}
+          />
+        </ExtensionsDetailLayout>
       </>
     );
   }
@@ -251,20 +249,22 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     return (
       <>
         {replacementDialog}
-        <AvailableExtensionDetail
-          extension={selectedMarketplace}
-          metadata={marketplaceContributions.data}
-          contributionsError={
-            marketplaceContributions.error instanceof Error ? marketplaceContributions.error.message : undefined
-          }
-          loadingContributions={marketplaceContributions.isLoading}
-          action={actions.actions[marketplaceActionKey(selectedMarketplace.installName)]}
-          onDismissAction={(expected) =>
-            actions.dismiss(marketplaceActionKey(selectedMarketplace.installName), expected)
-          }
-          onRetryAction={() => actions.retry(marketplaceActionKey(selectedMarketplace.installName))}
-          onInstall={() => void actions.handleInstall(selectedMarketplace)}
-        />
+        <ExtensionsDetailLayout resource={instance.resource} onBack={openList}>
+          <AvailableExtensionDetail
+            extension={selectedMarketplace}
+            metadata={marketplaceContributions.data}
+            contributionsError={
+              marketplaceContributions.error instanceof Error ? marketplaceContributions.error.message : undefined
+            }
+            loadingContributions={marketplaceContributions.isLoading}
+            action={actions.actions[marketplaceActionKey(selectedMarketplace.installName)]}
+            onDismissAction={(expected) =>
+              actions.dismiss(marketplaceActionKey(selectedMarketplace.installName), expected)
+            }
+            onRetryAction={() => actions.retry(marketplaceActionKey(selectedMarketplace.installName))}
+            onInstall={() => void actions.handleInstall(selectedMarketplace)}
+          />
+        </ExtensionsDetailLayout>
       </>
     );
   }
@@ -273,7 +273,6 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     <>
       {replacementDialog}
       <ExtensionsPanelView
-        header={null}
         filters={filters}
         onFiltersChange={setFilters}
         rowRef={registerFocusTarget}

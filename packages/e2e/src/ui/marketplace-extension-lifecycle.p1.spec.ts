@@ -124,36 +124,33 @@ test("refreshes installed extensions when a previously loaded marketplace stops 
   }
 });
 
-// Critical risk: late connection controls must not replace the panel the user selected.
-test("preserves the Contributions tab selected while extension management controls load", async ({ page, request }) => {
+// Critical risk: credentials must be reachable through Settings and stay masked after reopening.
+test("configures a tool connection from Settings and returns to the extension", async ({ page, request }) => {
   const project = await createProject(request);
   await openExtensions(page, project.id);
-  const release = Promise.withResolvers<void>();
-  let held = 0;
-  await page.route(new RegExp(`/v1/projects/${project.id}/extensions/[^/]+/contributions$`), async (route) => {
-    held += 1;
-    await release.promise;
-    const response = await route.fetch();
-    const connection = {
-      id: "test.automation.connection.reports",
-      localId: "reports",
-      extensionId: "test.automation",
-      label: "Reports",
-      authType: "bearer",
-      supportsCheck: true,
-    };
-    await route.fulfill({ response, json: { ...(await response.json()), connections: [connection] } });
-  });
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const contributions = page.getByRole("tab", { name: "Contributions", exact: true });
-  try {
-    await expect.poll(() => held).toBe(1);
-    await contributions.click();
-  } finally {
-    release.resolve();
-  }
-  await expect(page.getByRole("tab", { name: "Management", exact: true })).toBeVisible();
-  await expect(contributions).toHaveAttribute("aria-selected", "true");
+  const detail = page.getByTestId("extension-detail");
+  await detail.getByRole("button", { name: "Configure" }).click();
+  const reports = page.getByRole("region", { name: "Reports", exact: true });
+  await reports.getByLabel("Service URL").fill("https://reports.example.test");
+  const credential = reports.getByLabel("Credential", { exact: true });
+  await expect(credential).toHaveAttribute("type", "password");
+  await credential.fill("fixture-token");
+  await reports.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(reports.getByText("Authenticated")).toBeVisible();
+  await expect(credential).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(reports).toBeHidden();
+  await expect(detail).toContainText("Automation fixture");
+  await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await page.getByRole("option", { name: "Automation fixture", exact: true }).click();
+  await expect(credential).toHaveValue("");
+  await reports.getByRole("button", { name: "Disconnect project" }).click();
+  await expect(reports.getByText("Not connected")).toBeVisible();
+  const saved = reports.getByRole("group", { name: "https://reports.example.test" });
+  await saved.getByRole("button", { name: "Revoke shared sign-in" }).click();
+  await expect(saved).toBeHidden();
 });
 
 // Critical risk: a schedule change must survive navigation and a fresh read of project schedules.

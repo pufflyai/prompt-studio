@@ -5,7 +5,7 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin } from "../ui-server";
 
-// Critical risk: regrouping and actual page navigation must preserve keyboard access and the search query.
+// Critical risk: regrouping and modal navigation must preserve keyboard access and the search query.
 test("retains extension search and keyboard focus through details and enabled regrouping", async ({
   page,
   request,
@@ -39,12 +39,14 @@ test("retains extension search and keyboard focus through details and enabled re
     localStorage.setItem("onboarding-complete", "true");
     localStorage.setItem("dashboard-wb2:selected-project:global", id);
   }, project.id);
-  await page.goto(`/projects/${project.id}`);
-  await page.getByRole("option", { name: "Extensions", exact: true }).click();
-  const panel = page.getByTestId("extensions-panel");
-  const search = page
-    .locator('[data-workbench-panel-header="main"]')
-    .getByRole("textbox", { name: /Search extensions/ });
+  await page.goto(`/projects/${project.id}/extensions/pstdio.home/home`);
+  const launcher = page.getByRole("option", { name: "Extensions", exact: true });
+  await expect(launcher).toBeVisible();
+  const originalUrl = page.url();
+  await launcher.click();
+  const modal = page.getByRole("dialog", { name: "Extensions", exact: true });
+  const panel = modal.getByTestId("extensions-panel");
+  const search = modal.getByRole("textbox", { name: /Search extensions/ });
   await search.fill("Personal");
   const row = panel.getByTestId("extension-entry");
   await expect(row).toHaveCount(1);
@@ -52,7 +54,7 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(row.locator('[data-extension-scope="repo"]')).toContainText("This Project");
   await row.focus();
   await page.keyboard.press("Enter");
-  const detail = page.getByTestId("extension-detail");
+  const detail = modal.getByTestId("extension-detail");
   await expect(detail).toBeVisible();
   const configure = detail.getByRole("button", { name: "Configure" });
   await configure.click();
@@ -68,10 +70,13 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(configure).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(detail.getByRole("checkbox")).toBeFocused();
-  await page
-    .getByRole("navigation", { name: "breadcrumb" })
-    .getByRole("button", { name: "Extensions", exact: true })
-    .click();
+  const shortcuts = detail.getByRole("button", { name: "View all shortcuts" });
+  await shortcuts.click();
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(shortcuts).toBeFocused();
+  await expect(page).toHaveURL(originalUrl);
+  await modal.getByRole("button", { name: "Back to Extensions" }).click();
   await expect(search).toHaveValue("Personal");
   await expect(row).toBeFocused();
   const toggle = row.getByRole("checkbox");
@@ -85,6 +90,13 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(toggle).toBeChecked();
   await expect(panel.getByTestId("extensions-group-enabled")).toBeVisible();
   await expect(toggle).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(page).toHaveURL(originalUrl);
+  await page.keyboard.press("Alt+Shift+o");
+  await expect(search).toHaveValue("Personal");
+  await modal.getByRole("button", { name: "Close Extensions" }).click();
+  await expect(modal).toBeHidden();
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await dialog.getByRole("option", { name: "Personal tool", exact: true }).click();
   await expect(field).toHaveValue("Custom");
