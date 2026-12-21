@@ -22,3 +22,5 @@ After an upgrade or restart, reconnecting clients refresh their project list eve
 SQLite skill queries return a page of skills from the same package in one request.
 
 New SQLite projects write large batches faster. Extensions share a per-project allowance across their invocations for concurrent record operations, subscriptions and retained read models. Excess calls report `records_busy` and can be retried after outstanding work finishes.
+
+SQLite avoids sorting entire collections for indexed counts. The host rejects window requests that require unindexed sorting or scanning document files and grouped counts that would return more than 1,000 keys.
