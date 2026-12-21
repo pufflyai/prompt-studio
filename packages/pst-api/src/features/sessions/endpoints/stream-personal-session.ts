@@ -140,6 +140,9 @@ export const streamPersonalSession = async (
     void queuePublication.catch(abort);
   };
   const settle = async (completed: boolean) => {
+    // A replacement checkpoint can share the previous row's timestamp.
+    // Let the loop read it before ending the stream or reporting completion.
+    if (checkpointChanged) return false;
     if (!follow) return completed;
     if (session && (completed || !terminalSessionStatus(session.status))) await writeStatus(session);
     return false;

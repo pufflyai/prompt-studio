@@ -200,3 +200,67 @@ test("watching one transcript ignores unrelated sessions, other devices and work
     await close();
   }
 });
+
+test("a completed SQLite stream sends a replacement checkpoint committed during its final write at the same timestamp", async () => {
+  const { f, base, service, attach, close } = await setup();
+  try {
+    const first = await f.checkpoint("first", [{ id: "earlier", role: "user", parts: [] }]);
+    const last = await f.checkpoint("last", [{ id: "final", role: "assistant", parts: [] }]);
+    const source = await f.session("first-source", { fileId: first.id });
+    const other = await f.session("last-source", { fileId: last.id });
+    const publish = (next: typeof source.value, revision: number) =>
+      source.records.commit({
+        operationId: crypto.randomUUID(),
+        edits: [
+          {
+            id: historyItemId("session", "sender", "remote"),
+            kind: "history-session",
+            replace: {
+              ...source.value,
+              revision,
+              entityId: "remote",
+              transcript: next.transcript,
+              row: {
+                ...source.value.row,
+                id: "remote",
+                status: "completed",
+                session_file_id: next.row.session_file_id,
+              },
+            },
+          },
+        ],
+      });
+    await publish(source.value, 1);
+    const feed = attach();
+    const seen: string[] = [];
+    let terminal: unknown;
+    try {
+      const handled = await streamPersonalSession(
+        "remote",
+        { personalHistoryService: service, eventBus: base.eventBus, sessionService: base.state.app.sessionsDBService },
+        {
+          aborted: false,
+          onAbort() {},
+          async sleep() {
+            throw new Error("Committed checkpoint was missed");
+          },
+          async write(event, data) {
+            if (event === "end") terminal = data;
+            if (event !== "patch") return;
+            const patch = data as { path: string; value: { id: string }[] };
+            if (patch.path !== "/messages") return;
+            seen.push(patch.value[0]!.id);
+            if (seen.length === 2) await publish(other.value, 2);
+          },
+        },
+      );
+      expect(handled).toBe(true);
+      expect(terminal).toEqual({ status: "completed" });
+      expect(seen).toEqual(["earlier", "earlier", "final"]);
+    } finally {
+      await feed.close();
+    }
+  } finally {
+    await close();
+  }
+});
