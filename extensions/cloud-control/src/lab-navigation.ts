@@ -41,6 +41,7 @@ export const templateTarget = (projectId: string, path: string) => ({
   },
 });
 
+export const cloudMachineResourceId = (account: string, id: string) => `cloud.${account}.${id}`;
 const cloudMachineId = /^cloud\.([A-Za-z0-9_-]{43})\.(.+)$/;
 
 export function deployedMachineId(id: string | undefined) {
