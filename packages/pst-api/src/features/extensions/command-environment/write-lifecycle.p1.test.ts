@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { createProjectsDBService } from "pst-db";
 import { createInvocationScope } from "pst-extensions";
 import { artifactFilesFixture } from "../../../services/shared-files/artifact-files.fixture";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { createTestCommandEnvironment } from "../../../test-utils/create-test-command-environment";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { createOpeningBoundaryFixture } from "../../projects/resource-opening-boundaries.test-fixture";
 import { createArtifactMountWriteLedger } from "../artifact-mount-watch/write-ledger";
 import { createResourcesApi } from "./resources";
@@ -77,8 +77,8 @@ test("cancelling scoped reads leaves artifact, project and extension saves indep
   }
 });
 
-test("anchor edits keep their project checks after a reader is cancelled", async () => {
-  const app = await createTestApp();
+testWithApp("anchor edits keep their project checks after a reader is cancelled", async (open) => {
+  const app = await open();
   const controller = new AbortController();
   controller.abort();
   try {
@@ -100,7 +100,11 @@ test("anchor edits keep their project checks after a reader is cancelled", async
       [workspaces, app.deps.workspaceService, workspace.id, foreignWorkspace.id],
     ] as const) {
       await api.addAnchors(ownId, [anchor]);
-      expect((await service.get(ownId))?.anchors_json).toEqual([anchor]);
+      expect((await service.get(ownId))?.anchors_json).toEqual([
+        app.deps.extensionApiMode.storage === "records"
+          ? { ...anchor, projectId: project.id, role: "context" }
+          : anchor,
+      ]);
       await api.removeAnchors(ownId, [anchor]);
       expect((await service.get(ownId))?.anchors_json).toEqual([]);
       await expectRejection(api.addAnchors(foreignId, [anchor])).toThrow("not found");

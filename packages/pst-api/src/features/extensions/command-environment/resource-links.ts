@@ -5,6 +5,7 @@ import {
   resourceAnchorQuerySchema,
   resourceAnchorsQuerySchema,
 } from "pst-api-contracts";
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type {
   RelatedResourceQuery,
   ResourceAnchor,
@@ -14,7 +15,7 @@ import type {
 import { createReadBoundary } from "pst-extensions";
 import { publishResourceAnchorChanges, refreshResourceAnchorEndpoints } from "../../../services/resource-anchor-events";
 import type { ExtensionsRouteDeps } from "../deps";
-import { canonicalResource, createAnchorPolicy } from "./resource-link-policy";
+import { canonicalResource, createAnchorPolicy, validateLegacyAnchors } from "./resource-link-policy";
 
 export const createResourceLinksApi = (
   deps: ExtensionsRouteDeps,
@@ -113,3 +114,25 @@ export const createResourceLinksApi = (
       publish(await deps.resourceLinksService.removeResource(await canonicalWrite(resource)), "remove"),
   };
 };
+
+// Existing session and workspace commands accept the old owner shorthand.
+// Resolve it before the Records writer checks roles and replaces link details.
+export async function addHostAnchors(
+  deps: ExtensionsRouteDeps,
+  projectId: string,
+  type: "session" | "workspace",
+  id: string,
+  anchors: ResourceAnchor[],
+) {
+  const source = { type, id, projectId, extensionId: "pstdio" };
+  if (deps.extensionApiMode.storage === "records") {
+    await createResourceLinksApi(deps, { projectId }).addAnchors(
+      source,
+      anchors.map((anchor) => ({ ...anchor, extensionId: legacyResourceOwner(anchor) })),
+    );
+    return;
+  }
+  await validateLegacyAnchors(deps, source, anchors);
+  const service = type === "session" ? deps.sessionService : deps.workspaceService;
+  await service.addAnchors(id, anchors);
+}

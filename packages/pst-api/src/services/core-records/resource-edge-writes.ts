@@ -186,7 +186,10 @@ export const createEdgeWrites = (input: EdgeInput) => {
       await handle.store.durable();
     }
     const changed = await applyPrivate(source, pending, operation);
-    return operation === "remove" ? batch.current : [...added, ...changed];
+    const applied = operation === "remove" ? batch.current : [...added, ...changed];
+    // Publish the new source timestamp under the same project admission as the durable edit.
+    if (applied.length) input.links.touchSource(source);
+    return applied;
   };
   return {
     add: (source: LocalResource, targets: Target[], _details?: undefined, preserve = false) =>
