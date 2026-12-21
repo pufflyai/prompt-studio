@@ -11,6 +11,7 @@ import { createPreferenceUsage } from "../core-records/preference-usage";
 import { createProjectLinkAdmission } from "../core-records/project-link-admission";
 import { resourceNumberPolicy } from "../core-records/resource-numbers/ordered-policy";
 import type { SpaceAssetBinding } from "../record-storage/asset-binding";
+import { createRecordAdmission } from "./admission";
 import { cleanRecordSpaceAssets } from "./asset-cleanup";
 import { createManagerAssetInput } from "./asset-input";
 import { createSpaceAssets, createSpaceAssetTransfers } from "./assets";
@@ -171,11 +172,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     stop: projectObservers.clear,
     afterClose: () => nativeFiles.close(),
   });
+  const admission = createRecordAdmission();
+  const forReadModels = (owner: RecordsOwner) => admission(owner).models(readModels.forOwner(owner));
   const forOwner = (owner: RecordsOwner) => {
     const scoped = assetInput(owner);
-    const { space } = scoped;
     const run = recordWriter(owner, scoped.serial, input.projectWork);
-    const assets = createSpaceAssets(scoped);
     const migrate: Records["migrate"] = (version, callback) =>
       run("migration", async () => {
         if (!Number.isSafeInteger(version) || version < 0) throw new Error("Invalid migration version");
@@ -192,13 +193,14 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         });
       });
     return createOwnerRecords({
+      admission: admission(owner),
       owner,
       deviceId: input.deviceId,
-      space,
-      assets,
+      space: scoped.space,
+      assets: createSpaceAssets(scoped),
       serial: run,
       migrate,
-      readModels: readModels.forOwner(owner),
+      readModels: forReadModels(owner),
       positions: positions(owner),
     });
   };
@@ -230,7 +232,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     },
     ...createRecordKindService({ open: spaceFor, peek: peekFor, assertOwner: assertProject }),
     forOwner,
-    forReadModels: readModels.forOwner,
+    forReadModels,
     prepareDeclaredReadModel: readModels.prepareDeclared,
     assertPreparedReadModel: readModels.assertPrepared,
     beginReadModelInstallation: readModels.beginInstallation,

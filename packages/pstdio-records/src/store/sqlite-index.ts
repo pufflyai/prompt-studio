@@ -64,7 +64,9 @@ export class SqliteIndex {
   constructor(path: string, schema: Schema) {
     this.db = new Database(path, { create: true });
     try {
-      this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON");
+      // Set before WAL so new spaces fit more structured values without overflow pages.
+      // Existing spaces retain their page size without a rewrite.
+      this.db.exec("PRAGMA page_size=8192; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON");
       this.db.exec("PRAGMA temp_store=MEMORY; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456");
       this.documents = new DocumentStorage(path, this.db);
       this.db.transaction(() => {
@@ -84,6 +86,12 @@ export class SqliteIndex {
     let statement = this.statements.get(sql);
     if (!statement) {
       statement = this.db.prepare(sql);
+      // Even a single-ID lookup can provide arbitrarily many distinct field paths.
+      if (this.statements.size >= 128) {
+        const oldest = this.statements.keys().next().value!;
+        this.statements.get(oldest)!.finalize();
+        this.statements.delete(oldest);
+      }
       this.statements.set(sql, statement);
     }
     return statement;

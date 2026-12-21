@@ -8,6 +8,7 @@ import type {
   RecordReadModels,
 } from "pst-api-contracts/extension-kernel";
 import { ReadModelEngine } from "pstdio-records";
+import { recordsBusy } from "./admission";
 import { localId } from "./identity";
 import type { RecordModelBindingState as Binding, PreparedRecordModel as Prepared } from "./read-model-binding";
 import { ownRecordModelDeclarations, qualifyRecordModelDeclaration } from "./read-model-declarations";
@@ -137,6 +138,12 @@ export class RecordReadModelController {
     capture?: () => Promise<RecordModelDeclarationSnapshot>,
   ) {
     const active = this.scope(owner, signal);
+    // An owner can retain handles across calls. Check again after async preparation
+    // so racing requests cannot both claim the last slot.
+    const checkCapacity = () => {
+      if (!capture && owner.ownerId !== "core" && this.bindings.size >= 32) throw recordsBusy();
+    };
+    checkCapacity();
     const request = structuredClone(input);
     const captured = await (capture ? capture() : this.input.declarations.capture(this.owner, active));
     let declaration: RecordModelDeclarationSnapshot;
@@ -162,6 +169,7 @@ export class RecordReadModelController {
         active,
         !capture,
       );
+      checkCapacity();
       const id = randomUUID() as RecordModelBinding;
       const binding: Binding = {
         id,

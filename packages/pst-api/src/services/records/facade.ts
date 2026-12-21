@@ -9,6 +9,7 @@ import type {
   RecordWindowQuery,
 } from "pst-api-contracts/extension-kernel";
 import type { RecordState, SaveOutcome } from "pstdio-records";
+import type { RecordAdmission } from "./admission";
 import { assetsInEdits } from "./asset-references";
 import { authorChanges } from "./author";
 import { planEdits, rewriteRefs } from "./edits";
@@ -50,6 +51,7 @@ const replayOperation = (space: SpaceHandle, id: string, hash: string, read: () 
 };
 
 export const createOwnerRecords = (input: {
+  admission: RecordAdmission;
   owner: RecordsOwner;
   deviceId: string;
   space: () => Promise<SpaceHandle>;
@@ -59,6 +61,7 @@ export const createOwnerRecords = (input: {
   positions: Records["positions"];
   readModels: Records["readModels"];
 }) => {
+  const { run } = input.admission;
   const { ownerId, signal } = input.owner;
   const key = `${ownerKey(input.owner)}:${ownerId}`;
   const ready = async () => {
@@ -68,14 +71,19 @@ export const createOwnerRecords = (input: {
     signal?.throwIfAborted();
     return space;
   };
-  const view = (space: SpaceHandle, row: RecordState | undefined) => {
+  const observation = (space: SpaceHandle) => position(key, space.store.meta(), space.local.snapshot());
+  const view = (
+    space: SpaceHandle,
+    row: Pick<RecordState, "kind" | "vdeleted" | "id" | "val" | "rev"> | undefined,
+    at: string,
+  ) => {
     if (!row || row.vdeleted || !row.kind.startsWith(`${ownerId}/`)) return undefined;
     const result: RecordView = {
       id: localId(ownerId, row.id),
       kind: row.kind.slice(ownerId.length + 1),
       value: rewriteRefs(row.val, space.store.schema[row.kind]?.refs, ownerId, false),
       rev: row.rev,
-      at: position(key, space.store.meta(), space.local.snapshot()),
+      at,
     };
     return result;
   };
@@ -108,7 +116,7 @@ export const createOwnerRecords = (input: {
       }),
     } satisfies RecordOutcome;
   };
-  const query = async (q: RecordWindowQuery) => {
+  const query = run("read", async (q: RecordWindowQuery) => {
     const space = await ready();
     const kind = kindName(ownerId, q.kind);
     if (!space.store.schema[kind]) throw new Error(`Undeclared record kind: ${q.kind}`);
@@ -116,15 +124,14 @@ export const createOwnerRecords = (input: {
     const where = { ...q.where };
     if (typeof where.id === "string") where.id = recordId(ownerId, where.id);
     const page = space.store.query({ ...q, kind, where, after: decodeCursor(input.owner, q) });
+    const at = observation(space);
     return {
-      rows: page.rows.map(
-        (row) => view(space, { ...row, kind, val: row.val, canon: null, stamps: {}, deleted: false, vdeleted: false })!,
-      ),
+      rows: page.rows.map((row) => view(space, { ...row, kind, vdeleted: false }, at)!),
       next: encodeCursor(input.owner, q, page.next),
-      at: position(key, space.store.meta(), space.local.snapshot()),
+      at,
       ...(page.total !== undefined && { total: page.total }),
     };
-  };
+  });
   const commit = async (request: RecordCommit) => {
     const owned = structuredClone(request);
     const hash = requestHash(owned);
@@ -196,21 +203,23 @@ export const createOwnerRecords = (input: {
       },
     },
     positions: input.positions,
-    async get(id) {
+    get: run("read", async (id) => {
       const space = await ready();
-      return view(space, space.store.get(recordId(ownerId, id)));
-    },
-    async deletion(id) {
+      const row = space.store.get(recordId(ownerId, id));
+      return row && view(space, row, observation(space));
+    }),
+    deletion: run("read", async (id) => {
       const space = await ready();
       return space.store.deletion(recordId(ownerId, id));
-    },
-    async getMany(ids) {
-      if (!Array.isArray(ids) || ids.length > 100) throw new Error("getMany accepts at most100 IDs");
+    }),
+    getMany: run("read", async (ids) => {
+      if (!Array.isArray(ids) || ids.length > 100) throw new Error("getMany accepts at most 100 IDs");
       const space = await ready();
-      return ids.map((id) => view(space, space.store.get(recordId(ownerId, id))));
-    },
+      const at = observation(space);
+      return ids.map((id) => view(space, space.store.get(recordId(ownerId, id)), at));
+    }),
     query,
-    async count(q) {
+    count: run("read", async (q) => {
       const space = await ready();
       const kind = kindName(ownerId, q.kind);
       if (!space.store.schema[kind]) throw new Error(`Undeclared record kind: ${q.kind}`);
@@ -218,20 +227,20 @@ export const createOwnerRecords = (input: {
       const where = { ...q.where };
       if (typeof where.id === "string") where.id = recordId(ownerId, where.id);
       return space.store.countMatching({ ...q, kind, where });
-    },
-    async refs(id, options) {
+    }),
+    refs: run("read", async (id, options) => {
       const space = await ready();
       return space.store
         .refs(recordId(ownerId, id), options.dir, options.limit, options.role, ownerId)
         .map((row) => ({ ...row, src: localId(ownerId, row.src), dst: localId(ownerId, row.dst) }));
-    },
-    commit,
-    async outcome(id) {
+    }),
+    commit: run("write", commit),
+    outcome: run("read", async (id) => {
       return result(await ready(), id);
-    },
-    watch: createRecordWatcher({ ownerId, signal, ready, query }),
+    }),
+    watch: createRecordWatcher({ ownerId, signal, ready, query, subscribe: input.admission.watch }),
     canMigrate: async () => true,
-    migrate: input.migrate,
+    migrate: run("write", input.migrate),
   };
   Object.defineProperty(api, recordsContextData, {
     value: {
