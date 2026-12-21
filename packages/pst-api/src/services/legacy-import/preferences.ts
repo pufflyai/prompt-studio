@@ -22,6 +22,7 @@ import { preferenceId, preferenceNamespace } from "../core-records/preferences-l
 import { createPromotedFileStage } from "../record-storage/promoted-files";
 import { assertOwner, recordId, requestHash } from "../records/identity";
 import { verifyFileCredentials } from "./credentials";
+import { type ConversionInput, prepareUpgradeBindings } from "./extension-upgrades";
 import { type HistoryPlan, privatePlans, stagePrivateHistory } from "./private-history";
 import { stageProjections, verifyProjectionCount } from "./projections";
 import { type RecordInput, type RecordPlan, type RecordProgress, recordPlan, stageRecords } from "./record-stage";
@@ -215,11 +216,12 @@ const stageDevice = async (
 const stageSpaces = async (
   input: Input,
   progress?: Progress,
-  recordInput?: RecordInput,
+  recordInput?: ConversionInput,
   onRecord?: RecordProgress,
   verifyRelay = false,
   publish?: (phase: SwitchPhase) => void,
 ) => {
+  const resolveUpgrades = await prepareUpgradeBindings(recordInput);
   const preferences = { team: 0, personal: 0 };
   const privateHistory = { items: 0, pending: 0 };
   const records = { live: 0, tombstones: 0, pending: 0 };
@@ -239,13 +241,14 @@ const stageSpaces = async (
       // SQLite total_changes() includes temporary rows. Keep disposable link and
       // number indexes off the writer so verification counts only durable changes.
       using lookup = recordInput ? new Database(target.path, { readonly: true, strict: true }) : null;
+      const resolved = resolveUpgrades(lookup);
       for (const { group, file } of tasks) {
         const plan =
-          recordInput && promoted && lookup && group.sync === "team"
+          resolved && promoted && lookup && group.sync === "team"
             ? await recordPlan(
                 { home: target.home, sqlite: lookup },
                 legacy,
-                recordInput,
+                resolved,
                 group.projectId,
                 boards,
                 skillCounts.get(group.projectId) ?? 0,
@@ -304,17 +307,17 @@ const stageSpaces = async (
   return { ...result, preferences, preferencePagesWritten: preferenceWrites, records, privateHistory };
 };
 export const stageSqlitePreferences = (input: Input, progress?: Progress) => stageSpaces(input, progress);
-export const stageSqliteRecords = (input: Input & RecordInput, progress?: RecordProgress) =>
+export const stageSqliteRecords = (input: Input & ConversionInput, progress?: RecordProgress) =>
   stageSpaces(input, undefined, input, progress);
 
 /** Offline qualification only. No engine marker or connection to a relay is created. */
-export const prepareSqliteRelayCutover = (input: Input & RecordInput, progress?: RecordProgress) =>
+export const prepareSqliteRelayCutover = (input: Input & ConversionInput, progress?: RecordProgress) =>
   stageSpaces(input, undefined, input, progress, true);
 
 // Internal upgrade coordinator. Only a full verified import can commit a switch.
 // The released app still opens existing homes using the legacy provider.
 export const convertSqliteHome = async (
-  input: Input & RecordInput,
+  input: Input & ConversionInput,
   progress: (phase: SwitchPhase) => void = () => {},
 ) => {
   if (input.storageRoot && input.storageRoot !== join(input.home, "storage"))

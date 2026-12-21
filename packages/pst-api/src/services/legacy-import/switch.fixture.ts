@@ -1,5 +1,5 @@
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { SwitchPhase } from "pst-db";
 export const switchInput = (home: string) => ({
   home,
@@ -42,6 +42,45 @@ const connectedInput = async (home: string, deviceId: string, workbenchId: strin
     privateOwner: { accountId, managerOrigin },
   };
 };
+const packagedReplacement = async (home: string) => {
+  const installedSourcePath = process.env.PSTDIO_TEST_UPGRADE_PATH;
+  if (!installedSourcePath) return {};
+  const ref = process.env.PSTDIO_EXTENSION_RELEASE_REF;
+  if (
+    home !== process.env.PSTDIO_HOME ||
+    !/^pst-packaged-conversion-[A-Za-z0-9]{6}$/.test(basename(dirname(home))) ||
+    !ref ||
+    !/^psx:http:\/\/127\.0\.0\.1:\d+$/.test(ref)
+  )
+    throw new Error("Expected an isolated conversion fixture and local registry");
+  const { recordsExtensionApi } = await import("pst-api-contracts/extension-host");
+  const { hashExtensionSource } = await import("pst-extensions/authoring");
+  const { prepareNamedSource } = await import("../../features/extensions/extension-source-checkout");
+  const { importPreparedReleaseBundle } = await import("../../features/extensions/prepared-release-bundle");
+  const next = await prepareNamedSource(
+    "pstdio.notes",
+    join(dirname(home), "replacement"),
+    undefined,
+    undefined,
+    ref,
+    false,
+    recordsExtensionApi,
+  );
+  const preparedRevision =
+    "preparedRelease" in next
+      ? next.preparedRelease
+      : next.runtimeBundle &&
+        (await importPreparedReleaseBundle(
+          next.runtimeBundle,
+          next.path,
+          hashExtensionSource(next.path),
+          false,
+          recordsExtensionApi,
+        ));
+  if (!preparedRevision?.prebuiltRelease || preparedRevision.manifest.version !== "2.0.0")
+    throw new Error("Missing packaged Records replacement");
+  return { extensionUpgrades: [{ installedSourcePath, preparedRevision }] };
+};
 if (import.meta.main && process.argv[2] === "--packaged") {
   const [, , , root, deviceId, projectId, action, device] = process.argv;
   if (!/^pst-packaged-conversion-[A-Za-z0-9]{6}$/.test(root) || !deviceId)
@@ -59,7 +98,8 @@ if (import.meta.main && process.argv[2] === "--packaged") {
   const { convertSqliteHome } = await import("./preferences");
   const [home, stop, deviceId = "device", projectId] = process.argv.slice(2);
   const connected = projectId ? await connectedInput(home, deviceId, projectId) : {};
-  await convertSqliteHome({ ...switchInput(home), deviceId, ...connected }, (phase) => {
+  const replacements = await packagedReplacement(home);
+  await convertSqliteHome({ ...switchInput(home), deviceId, ...connected, ...replacements }, (phase) => {
     if (phase === stop) process.kill(process.pid, "SIGKILL");
   });
 }

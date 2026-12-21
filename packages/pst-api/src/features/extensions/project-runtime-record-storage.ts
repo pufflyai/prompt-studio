@@ -3,7 +3,7 @@ import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-cont
 import { type ExtensionRuntime, toSettingDefinitionRecord } from "pst-extensions";
 import { jsonSchema } from "pst-sync-contracts";
 import { requestHash } from "../../services/records/identity";
-import { artifactDocumentKind, artifactRecordKind } from "../../services/shared-files/artifact-storage";
+import { runtimeRecordKinds } from "../../services/records/kind-declarations";
 import type { ExtensionSettingsContext } from "./extension-settings-service";
 import { type EnabledExtensionSource, resolveEnabledSourceForRecord } from "./project-extension-runtime-snapshot";
 
@@ -41,9 +41,8 @@ export const ownRuntimeRecordStorage = (
         code: "model_source_changed",
       });
     const storage = structuredClone(extension.recordStorage);
-    if (Object.hasOwn(storage.kinds, artifactRecordKind) || Object.hasOwn(storage.kinds, artifactDocumentKind))
-      throw new Error("This record kind is reserved for artifact files");
     const mounted = runtime.artifactMounts.some((mount) => mount.extensionId === extension.id);
+    const kinds = runtimeRecordKinds(storage.kinds, mounted);
     const context = {
       extensionId: extension.id,
       extensionInstanceId: owner.instance.id,
@@ -63,9 +62,7 @@ export const ownRuntimeRecordStorage = (
       sourcePath: owner.installedSource.source_path,
       sourceRevision:
         owner.adoptedSource?.revisionId ?? owner.installedSource.loaded_revision ?? owner.installedSource.source_hash,
-      kinds: mounted
-        ? { ...storage.kinds, [artifactRecordKind]: {}, [artifactDocumentKind]: { text: ["/text"] } }
-        : storage.kinds,
+      kinds,
       bundles: storage.readModels ?? [],
       settingsContext: {
         ...context,

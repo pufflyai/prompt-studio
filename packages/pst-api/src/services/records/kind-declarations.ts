@@ -1,10 +1,17 @@
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import type { Schema } from "pstdio-records";
 import { readRecordField } from "../records-native/source";
+import { artifactDocumentKind, artifactRecordKind } from "../shared-files/artifact-storage";
 import { kindName, requestHash } from "./identity";
 import { kindRegistry } from "./project-observers";
 import type { SpaceHandle } from "./service";
 import type { RecordsOwner } from "./types";
+
+export const runtimeRecordKinds = (kinds: RecordKindDeclarations, mounted: boolean) => {
+  if (Object.hasOwn(kinds, artifactRecordKind) || Object.hasOwn(kinds, artifactDocumentKind))
+    throw new Error("This record kind is reserved for artifact files");
+  return mounted ? { ...kinds, [artifactRecordKind]: {}, [artifactDocumentKind]: { text: ["/text"] } } : kinds;
+};
 
 export const recordKindDeclarations = (owner: string, kinds: RecordKindDeclarations) => {
   const schema: Schema = {};
