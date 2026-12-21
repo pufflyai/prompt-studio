@@ -61,7 +61,7 @@ export const outboundWorker = async (
   monitor?: ReturnType<typeof monitorGateway>,
 ) => {
   if (!running.runId) return;
-  const journal = deliveryJournal(ctx.storage);
+  const journal = monitor?.journal ?? deliveryJournal(ctx.storage);
   const localGateway = async (idle = false) =>
     !signal.aborted &&
     ownsGateway((await readConnection(ctx.storage, running.teamId)).value, running) &&
@@ -112,30 +112,33 @@ export const outboundWorker = async (
     ]);
     const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
-    const results: (Delivery | undefined)[] = [];
-    for (const { fields } of [...queued.records, ...retryable.records]) {
+    const pending = new Set(
+      [...queued.records, ...retryable.records].flatMap(({ fields }) =>
+        typeof fields.id === "string" ? [fields.id] : [],
+      ),
+    );
+    monitor?.batch(pending);
+    for (const id of pending) {
       if (signal.aborted) return;
-      if (typeof fields.id !== "string") continue;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
       monitor?.progress("dispatch");
       const result = await dispatchDelivery({
-        id: fields.id,
+        id,
         journal,
         transport: {
           post: ({ target, ...request }) =>
             transport.post({ target: { ...target, generation: running.generation }, ...request }),
         },
         workerId: running.runId,
-        authorize: (delivery) => (monitor ? monitor.authorize(() => authorize(delivery)) : authorize(delivery)),
+        authorize,
         loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
-      results.push(result);
+      await monitor?.dispatched(id, result);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
-    monitor?.dispatched(results);
     monitor?.progress("wait");
     await waitForQueue(version, pause, signal);
     monitor?.progress("gateway");

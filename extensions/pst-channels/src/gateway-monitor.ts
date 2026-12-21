@@ -1,8 +1,8 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { Delivery, DeliveryAuthorization } from "./delivery";
+import type { Delivery, DeliveryJournal } from "./delivery";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
-import { type Connection, readConnection } from "./store";
+import { type Connection, deliveryJournal, readConnection } from "./store";
 
 const heartbeatMs = 15_000;
 const stallMs = 5 * 60_000;
@@ -24,8 +24,21 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   let reason = "worker_failed";
   let phase = "gateway";
   let lastProgress = Date.now();
-  let authorizing = false;
-  let deferredSince: number | undefined;
+  const deferred = new Map<string, number>();
+  const journal = deliveryJournal(ctx.storage);
+  let unsent: Delivery | undefined;
+  // Only one dispatch runs at a time. Remember the original record before the claim write,
+  // since storage can commit it without returning a response to this worker.
+  const tracked: DeliveryJournal = {
+    read: journal.read,
+    async save(previous, next) {
+      if (next.status === "sending") {
+        signal.throwIfAborted();
+        unsent = previous;
+      }
+      return journal.save(previous, next);
+    },
+  };
   let nextHeartbeat = 0;
   let checking: Promise<boolean> | undefined;
   const stop = (cause: string) => {
@@ -64,7 +77,7 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
 
   // Renew the lease during slow downloads. A successful heartbeat says nothing about queue progress.
   const heartbeat = setInterval(() => {
-    if (deferredSince !== undefined && Date.now() - deferredSince >= stallMs) return stop("dispatch_stalled");
+    for (const since of deferred.values()) if (Date.now() - since >= stallMs) return stop("dispatch_stalled");
     if (Date.now() - lastProgress >= stallMs) return stop("stalled");
     void active("heartbeat").catch(() => stop("heartbeat_failed"));
   }, heartbeatMs);
@@ -72,46 +85,44 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   return {
     active,
     signal,
-    async supervise(work: Promise<void>) {
-      await Promise.race([work.then(() => stop("ownership_changed")), ended.promise]);
-      // Let dispatch restore an unsent claim before reconciliation sees a terminal run.
-      if (authorizing)
-        await bounded(
-          work.catch(() => undefined),
-          5000,
-        );
+    journal: tracked,
+    supervise: (work: Promise<void>) => Promise.race([work.then(() => stop("ownership_changed")), ended.promise]),
+    sending() {
+      signal.throwIfAborted();
+      unsent = undefined;
     },
-    async authorize(check: () => Promise<DeliveryAuthorization>) {
-      if (signal.aborted) return "pending" as const;
-      const cancelled = Promise.withResolvers<"pending">();
-      const defer = () => cancelled.resolve("pending");
-      signal.addEventListener("abort", defer, { once: true });
-      authorizing = true;
-      try {
-        return await Promise.race([check(), cancelled.promise]);
-      } finally {
-        signal.removeEventListener("abort", defer);
-        authorizing = false;
+    async restoreUnsent() {
+      const previous = unsent;
+      if (!previous) return;
+      const current = await journal.read(previous.id);
+      if (
+        current?.status === "sending" &&
+        current.workerId === running.runId &&
+        current.revision === previous.revision + 1
+      ) {
+        await journal.save(current, { ...previous, revision: current.revision + 1 });
       }
     },
-    dispatched(results: (Delivery | undefined)[]) {
-      const now = Date.now();
-      const advanced = results.some(
-        (result) =>
-          result &&
-          result.status !== "queued" &&
-          !(result.status === "failed" && result.retryAt !== null && result.retryAt <= now),
-      );
-      if (!results.length || advanced) {
-        deferredSince = undefined;
+    batch(ids: Set<string>) {
+      for (const id of deferred.keys()) if (!ids.has(id)) deferred.delete(id);
+    },
+    async dispatched(id: string, result?: Delivery) {
+      if (!result) await this.restoreUnsent();
+      if (signal.aborted) return;
+      unsent = undefined;
+      if (
+        result &&
+        result.status !== "queued" &&
+        !(result.status === "failed" && result.retryAt !== null && result.retryAt <= Date.now())
+      ) {
+        deferred.delete(id);
         return;
       }
-      const deferral = results.includes(undefined) ? "dispatch_failed" : "authorization_pending";
-      if (deferredSince === undefined) {
-        deferredSince = Date.now();
-        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, reason: deferral });
+      if (!deferred.has(id)) {
+        deferred.set(id, Date.now());
+        const reason = result ? "authorization_pending" : "dispatch_failed";
+        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, reason });
       }
-      if (Date.now() - deferredSince >= stallMs) stop(deferral);
     },
     progress(step: string) {
       signal.throwIfAborted();

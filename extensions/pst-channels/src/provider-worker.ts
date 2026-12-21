@@ -95,6 +95,7 @@ export const providerTransport = (
   ctx: CommandContext,
   running: Connection,
   api: Awaited<ReturnType<typeof describeConnection>>,
+  sending?: () => void,
 ) => {
   const { features } = api.info;
   const send = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
@@ -119,6 +120,7 @@ export const providerTransport = (
       });
     }
     try {
+      if (payload.operation === "post" && payload.deliveryId) sending?.();
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
       return outcome.ok ? outcome.value : undefined;
     } finally {
@@ -270,6 +272,7 @@ export const runProvider = async (
   const subject = worker(ctx, "pstdio.channels.command.supervise");
   if (subject.runId !== running.runId || subject.deviceId !== running.deviceId) return;
   let health: Health = "offline";
+  let restore: (() => Promise<void>) | undefined;
   try {
     const deadline = Date.now() + 45_000;
     const start = async () => {
@@ -310,12 +313,14 @@ export const runProvider = async (
       health = "provider_unavailable";
       return;
     }
-    const verified = await report("verified", workerId, revision);
+    const verified = await bounded(report("verified", workerId, revision), 60_000);
+    if (!verified) ctx.logger.warn("Channel gateway verification stalled or superseded.", { runId: running.runId });
     if (!verified) return;
     running = verified;
     const monitor = monitorGateway(ctx, running, workerId, revision);
+    restore = monitor.restoreUnsent;
     const context = { ...ctx, signal: monitor.signal };
-    const { transport, callbacks, reactions } = providerTransport(context, running, api);
+    const { transport, callbacks, reactions } = providerTransport(context, running, api, monitor.sending);
     try {
       if (providerOf(running.teamId) === slack && api.info.features.includes("reactions"))
         reactionRoutes.set(ctx.projectId, reactions);
@@ -335,7 +340,8 @@ export const runProvider = async (
   } catch {
     ctx.logger.warn("Channel provider unavailable.");
   } finally {
-    if (!ctx.signal.aborted) await report(health);
+    if (!ctx.signal.aborted) await bounded(report(health), 60_000);
+    await restore?.();
     await bounded(
       describeConnection(ctx, running, "stop").catch(() => undefined),
       15_000,

@@ -769,6 +769,7 @@ test.each([
   "start",
   "status",
   "deliveries",
+  "notification",
 ])("supervise reports offline before alerts expire when %s hangs", async (phase) => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
@@ -782,6 +783,12 @@ test.each([
     if (operation === phase) await stall();
     return "verified";
   });
+  if (phase === "notification") {
+    ctx.events.emit = async () => {
+      if ((await readConnection(storage)).value?.health === "verified") await stall();
+      return [] as never;
+    };
+  }
   const query = storage.records.query.bind(storage.records);
   storage.records.query = async (input) => {
     if (input.index === phase) await stall();
@@ -820,6 +827,10 @@ test.each([
 
 test.each([
   "deferred",
+  "mixed",
+  "slow",
+  "claim",
+  "restore",
   "authorization",
   "post",
 ])("a stalled routine alert preserves send certainty during %s", async (phase) => {
@@ -838,34 +849,53 @@ test.each([
     agentTarget: { agentId: "agent", revision: "source:current" },
   });
   const id = "alert-test";
-  await stageDelivery(
-    storage,
-    {
-      id,
-      revision: 1,
-      destination: "updates",
-      target: { teamId: "T123", channelId: "C123", generation: 1 },
-      grantId: "routine",
-      grantRevision: "approved",
-      sourceRevision: (await readBinding(storage, "C123")).record.revision,
-      grantSubject: {
-        kind: "automation",
-        deviceId: baseConnection.deviceId,
-        runId: "routine-run",
-        commandRef: "pstdio.agents.command.run",
-      },
-      status: "queued",
-      attempts: 0,
-      receipt: null,
-      error: null,
-      retryAt: null,
-      createdAt: Date.now(),
+  const alert: Delivery = {
+    id,
+    revision: 1,
+    destination: "updates",
+    target: { teamId: "T123", channelId: "C123", generation: 1 },
+    grantId: "routine",
+    grantRevision: "approved",
+    sourceRevision: (await readBinding(storage, "C123")).record.revision,
+    grantSubject: {
+      kind: "automation",
+      deviceId: baseConnection.deviceId,
+      runId: "routine-run",
+      commandRef: "pstdio.agents.command.run",
     },
-    "synthetic alert",
-  );
+    status: "queued",
+    attempts: 0,
+    receipt: null,
+    error: null,
+    retryAt: null,
+    createdAt: Date.now(),
+  };
+  await stageDelivery(storage, alert, "synthetic alert");
+  if (phase === "mixed" || phase === "slow") {
+    const count = phase === "mixed" ? 2 : 19;
+    for (let index = 0; index < count; index++) {
+      const age = phase === "mixed" ? (13 - index * 2) * 60_000 : 0;
+      await stageDelivery(storage, { ...alert, id: `alert-${index}`, createdAt: alert.createdAt - age }, "other alert");
+    }
+  }
   const controller = new AbortController();
   Object.assign(ctx, { signal: controller.signal });
   const resume = Promise.withResolvers<void>();
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let interrupted = false;
+  storage.records.commitIfCurrent = async (input) => {
+    const state = (input.edits[0]?.replace as Delivery | undefined)?.status;
+    if (!interrupted && phase === "restore" && state === "queued") {
+      interrupted = true;
+      await resume.promise;
+    }
+    const result = await commit(input);
+    if (!interrupted && phase === "claim" && state === "sending") {
+      interrupted = true;
+      await resume.promise;
+    }
+    return result;
+  };
   let checks = 0;
   let posts = 0;
   const execute = ctx.commands.execute;
@@ -878,7 +908,9 @@ test.each([
     }
     if (ref.id === "routines.show") {
       checks++;
-      if (phase === "deferred") throw new Error("routine unavailable");
+      if (phase === "slow") await new Promise((resolve) => setTimeout(resolve, 30_000));
+      if (phase === "deferred" || phase === "mixed" || phase === "slow" || (phase === "restore" && checks === 2))
+        throw new Error("routine unavailable");
       if (phase === "authorization" && checks === 2) await resume.promise;
       return {
         ok: true,
@@ -910,7 +942,8 @@ test.each([
       await new Promise<void>((resolve) => setImmediate(resolve));
       jest.advanceTimersByTime(15_000);
     }
-    expect(checks).toBeGreaterThanOrEqual(2);
+    expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
+    if (phase === "claim" || phase === "restore") expect(interrupted).toBe(true);
     expect((await readConnection(storage)).value?.health).toBe("offline");
     await worker;
     await connectionCommands.reconcile.run(ctx, {});
