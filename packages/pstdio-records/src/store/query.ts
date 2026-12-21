@@ -1,5 +1,6 @@
-import type { SQLQueryBindings } from "bun:sqlite";
-import { fieldKeys, isUnder, joinPath } from "../core/paths";
+import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { fieldKeys, joinPath } from "../core/paths";
+import { usesDocument } from "../core/query-shape";
 import type { Json, KindSchema, WindowQuery } from "../core/types";
 import { visibleJson } from "./document-storage";
 import { jsonField, jsonPath, ownerOf, sqlLiteral } from "./registry";
@@ -51,7 +52,7 @@ export const queryField = (field: string, definition?: KindSchema) => {
   const pointer = joinPath(...fieldKeys(field));
   if (
     definition &&
-    !definition.text?.some((path) => path === pointer || isUnder(path, pointer)) &&
+    !usesDocument(definition, pointer) &&
     definition.indexes?.some((index) => index.some((key) => joinPath(...fieldKeys(key)) === pointer))
   )
     return jsonField(field);
@@ -94,4 +95,14 @@ export const windowSql = (query: WindowQuery, definition?: KindSchema) => {
     countSql: `SELECT count(*) AS n FROM items WHERE ${where}`,
     filters,
   };
+};
+
+/** A cached EXPLAIN reader can block a later WAL checkpoint on Bun 1.4.4. */
+export const explainQuery = (db: Database, sql: string, params: SQLQueryBindings[]) => {
+  const statement = db.prepare<{ detail: string }, SQLQueryBindings[]>(`EXPLAIN QUERY PLAN ${sql}`);
+  try {
+    return statement.all(...params).map((row) => row.detail);
+  } finally {
+    statement.finalize();
+  }
 };

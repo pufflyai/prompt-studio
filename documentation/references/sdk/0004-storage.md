@@ -10,6 +10,19 @@ and `commit({ operationId, edits })`. Each edit supplies its own `kind` and `id`
 For a conditional edit, pass the read's `at` as `observed` with `conditional: true`.
 Check for a refused outcome before publishing a change.
 
+For a window, declare an index with the equality fields followed by the single
+sort field. The host breaks ties by record ID. A query ordered by `status` alone
+cannot use an index on `status, rank` because `rank` separates equal statuses
+from that tie-breaker. Filter by `status` and order by `rank`, or declare an
+index for `status` alone. Load collaborative text through the selected rows.
+Filtering or ordering on text or its parent object requires an exact record ID.
+
+`records.count({ kind, groupBy })` returns up to 1,000 distinct keys. A larger
+result fails in full. Narrow the filter or use a paged query for individual IDs.
+Outstanding reads, writes and subscriptions share capacity across invocations of
+one extension in a project. If a call returns `records_busy`, let outstanding
+work finish and close unused subscriptions and read models before retrying.
+
 For a numbered resource, [allocate the number and record together](0002-resources.md#resource-identities).
 To attach resource links, declare a `refs` field on the storage kind, for example
 `{ refs: "links" }`. Create the items before calling `ctx.resources.addAnchors`.

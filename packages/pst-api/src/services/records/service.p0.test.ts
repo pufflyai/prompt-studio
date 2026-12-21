@@ -434,3 +434,32 @@ test("a saturated writer rejects before admission, leaves reads available and ca
   expect((await reopened.get(String(refused)))?.value.title).toBe(String(refused));
   expect(await reopened.count({ kind: "note" })).toBe(results.filter((r) => r.status === "fulfilled").length + 1);
 });
+
+test("owner reads require a complete ordered seek and never scan file-backed text via an index declaration", async () => {
+  const { records } = setup();
+  const owner = { projectId: "p", ownerId: "example.query" };
+  await records.registerKinds({
+    ...owner,
+    kinds: {
+      note: {
+        text: ["/body", "/nested/page"],
+        indexes: [{ equality: ["status"], orderBy: ["rank"] }, { orderBy: ["body"] }, { orderBy: ["nested"] }],
+      },
+    },
+  });
+  const api = records.forOwner(owner);
+  await api.commit({
+    operationId: "one",
+    edits: [{ kind: "note", id: "one", replace: { status: "open", rank: 2, body: "test", nested: { page: "draft" } } }],
+  });
+  const q = { kind: "note", limit: 1 };
+  await expect(api.query({ ...q, orderBy: "status" })).rejects.toThrow("declared equality");
+  for (const field of ["body", "/body", "nested", "/nested"]) {
+    await expect(api.query({ ...q, orderBy: field })).rejects.toThrow("declared equality");
+    await expect(api.query({ ...q, where: { [field]: "test" } })).rejects.toThrow("declared equality");
+    await expect(api.count({ kind: "note", groupBy: field })).rejects.toThrow("declared equality");
+  }
+  expect((await api.query({ ...q, where: { status: "open" }, orderBy: "rank" })).rows[0].value.body).toBe("test");
+  expect((await api.query({ ...q, where: { id: "one", body: "test" } })).rows[0].id).toBe("one");
+  expect(await api.count({ kind: "note", groupBy: "status" })).toEqual({ open: 1 });
+});

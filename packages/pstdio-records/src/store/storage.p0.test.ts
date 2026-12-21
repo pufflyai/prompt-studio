@@ -466,3 +466,13 @@ test("varying single-row predicates evicts old statements without losing the ind
   expect(store.query(query)).toEqual(page);
   expect(store.idx.explain(query).join(" ")).toContain("ixk_");
 });
+
+test("inspecting a query plan releases the reader before the next count and WAL checkpoint", async () => {
+  const store = open();
+  const kind = "pstdio.notes/note";
+  replica(store).save([{ id: "a", kind, set: { "/updatedAt": 1 } }]);
+  await store.durable();
+  store.idx.explain({ kind, limit: 10 });
+  expect(store.countMatching({ kind, groupBy: "updatedAt" })).toEqual({ "1": 1 });
+  store.checkpoint();
+});

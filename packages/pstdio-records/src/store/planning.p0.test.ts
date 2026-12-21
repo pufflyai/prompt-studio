@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RecordState } from "../core/types";
+import { countPlan } from "./count";
+import { explainQuery } from "./query";
 import { openStore } from "./store";
 
 const row = (id: string, title: string) =>
@@ -156,6 +158,64 @@ test("async and reentrant mutation cannot escape a Store plan", async () => {
     store.commit({ puts: [row("still-open", "usable")] });
     await store.durable();
     expect(store.get("still-open")?.val.title).toBe("usable");
+  } finally {
+    store.close();
+  }
+});
+
+test("group counts combine equivalent JSON keys and do not silently truncate a high-cardinality result", () => {
+  const kind = "example/item";
+  const dir = mkdtempSync(join(tmpdir(), "records-group-"));
+  const store = openStore({
+    dir,
+    schema: { [kind]: { indexes: [["status", "rank"]] } },
+    groupCommit: false,
+  });
+  try {
+    const values = [null, "null", true, 1, "1", "__proto__", "constructor"];
+    store.commit({
+      puts: Array.from({ length: 1000 }, (_, i) => ({
+        ...row(String(i), "row"),
+        val: { status: "open", rank: i < values.length ? values[i]! : "other" },
+      })),
+    });
+    expect(store.countMatching({ kind, groupBy: "rank", where: { status: "open" } })).toEqual({
+      "1": 3,
+      null: 2,
+      ["__proto__"]: 1,
+      constructor: 1,
+      other: 993,
+    });
+    expect(store.countMatching({ kind, groupBy: "status", where: { status: "missing" } })).toEqual({});
+    expect(store.countMatching({ kind, groupBy: "/status", where: { status: "open" } })).toEqual({ open: 1000 });
+    expect(Object.keys(store.countMatching({ kind, groupBy: "id" }) as object)).toHaveLength(1000);
+    store.commit({ puts: [row("extra", "extra"), row("last", "last")] });
+    expect(() => store.countMatching({ kind, groupBy: "id" })).toThrow("1000 groups");
+    store.checkpoint();
+    expect(store.countMatching({ kind })).toBe(1002);
+    expect(store.countMatching({ kind, groupBy: "status" })).toEqual({ open: 1000, null: 2 });
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("grouped counts use index order without a temporary grouping tree", () => {
+  const kind = "example/item";
+  const definition = { indexes: [["status", "rank"]] };
+  const store = openStore({ path: ":memory:", schema: { [kind]: definition } });
+  try {
+    for (const input of [
+      { groupBy: "status" },
+      { groupBy: "id" },
+      { groupBy: "rank", where: { status: "open" } },
+      { groupBy: "/status", where: { status: "open" } },
+    ]) {
+      const { sql, filters } = countPlan({ kind, ...input }, definition);
+      const plan = explainQuery(store.idx.db, sql, filters).join(" ");
+      expect(plan).not.toContain("TEMP B-TREE");
+      expect(plan).toContain("INDEX");
+    }
   } finally {
     store.close();
   }
