@@ -18,3 +18,5 @@ SQLite workspaces and sessions accept links to their own project without requiri
 If you forget a workspace while its provider is still creating it, SQLite now ignores the late result and leaves the workspace deleted.
 
 After an upgrade or restart, reconnecting clients refresh their project list even when the new host reuses event sequence numbers.
+
+SQLite skill queries return a page of skills from the same package in one request.

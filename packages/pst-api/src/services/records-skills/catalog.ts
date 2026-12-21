@@ -22,6 +22,37 @@ const find = async (
   return null;
 };
 
+const querySkills = async (input: RecordsSkillsInput, context: SkillContext, signal: AbortSignal, query: PageQuery) => {
+  const units = [...context.units].sort(byId);
+  const cursor = readSkillCursor(context, query.cursor);
+  const unit = units[cursor.unit];
+  if (!unit) return { items: [], nextCursor: null };
+  const limit = pageLimit(query);
+  if (unit.type === "static") {
+    // A package declares one unit per skill. Bound the number inspected,
+    // including unavailable or disabled entries, and stay within this installation.
+    const items: Skill[] = [];
+    let next = cursor.unit;
+    while (next - cursor.unit < limit) {
+      const candidate = units[next];
+      if (candidate?.type !== "static" || candidate.source.extensionInstanceId !== unit.source.extensionInstanceId)
+        break;
+      const page = await readSkillUnit(input, context, candidate, signal, { limit: 1 });
+      items.push(...page.items);
+      next++;
+    }
+    return { items, nextCursor: next < units.length ? skillCursor(context, next) : null };
+  }
+  const page = await readSkillUnit(input, context, unit, signal, {
+    limit,
+    after: cursor.after,
+  });
+  let nextCursor: string | null = null;
+  if (page.nextCursor) nextCursor = skillCursor(context, cursor.unit, page.nextCursor);
+  else if (cursor.unit + 1 < units.length) nextCursor = skillCursor(context, cursor.unit + 1);
+  return { items: page.items, nextCursor };
+};
+
 export const createRecordsSkillService = (input: RecordsSkillsInput) => {
   const lifecycle = createSkillLifecycle(input);
   const service = {
@@ -42,20 +73,7 @@ export const createRecordsSkillService = (input: RecordsSkillsInput) => {
         return items.sort((a, b) => a.name.localeCompare(b.name));
       }),
     query: (projectId: string, query: PageQuery = {}) =>
-      lifecycle.run(projectId, async (context, signal) => {
-        const units = [...context.units].sort(byId);
-        const cursor = readSkillCursor(context, query.cursor);
-        const unit = units[cursor.unit];
-        if (!unit) return { items: [], nextCursor: null };
-        const page = await readSkillUnit(input, context, unit, signal, {
-          limit: pageLimit(query),
-          after: cursor.after,
-        });
-        let nextCursor: string | null = null;
-        if (page.nextCursor) nextCursor = skillCursor(context, cursor.unit, page.nextCursor);
-        else if (cursor.unit + 1 < units.length) nextCursor = skillCursor(context, cursor.unit + 1);
-        return { items: page.items, nextCursor };
-      }),
+      lifecycle.run(projectId, (context, signal) => querySkills(input, context, signal, query)),
     getByName: (projectId: string, name: string) =>
       lifecycle.run(projectId, (context, signal) => find(input, context, signal, name)),
     setPreference: (
