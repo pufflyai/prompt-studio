@@ -120,3 +120,17 @@ export const describeProjectApp = (name: string, register: (setup: Setup) => voi
     });
   }
 };
+
+// Give each case a fresh host when the fixture mutates installation or file state.
+export const testWithProjectFixture =
+  <T>(setup: (host: App, root: string, storageRoot: string) => T | Promise<T>) =>
+  (name: string, run: (fixture: T) => Promise<void>) =>
+    testProjectHome(name, async ({ open, root, storageRoot }) => {
+      const host = await open();
+      try {
+        await host.startupSettled;
+        await run(await setup(host, root, storageRoot));
+      } finally {
+        await host.close();
+      }
+    });

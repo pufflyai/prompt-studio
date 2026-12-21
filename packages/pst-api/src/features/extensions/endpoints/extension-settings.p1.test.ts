@@ -1,44 +1,33 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
 import { createClient } from "@pstdio/sdk/client";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
-import type { AppBindings } from "../../../types";
+import { testWithProjectFixture } from "../../../test-utils/test-project-home";
 import { testHarnessId } from "../../harnesses/test-harness-registry";
 
-let app: OpenAPIHono<AppBindings>;
-let closeApp: () => Promise<void>;
-let tempRoot: string;
-let projectId: string;
-let instanceId: string;
-let previousPstdioHome: string | undefined;
-let previousDefaultExtensions: string | undefined;
-let deps: Awaited<ReturnType<typeof createTestApp>>["deps"];
-
 const installName = "settings-lab";
+const testCase = testWithProjectFixture(async (handle, tempRoot) => {
+  const { app, deps } = handle;
 
-const writeSettingsExtension = (root: string) => {
-  const extensionRoot = join(root, "extensions", installName);
-  mkdirSync(extensionRoot, { recursive: true });
-  writeFileSync(
-    join(extensionRoot, "package.json"),
-    JSON.stringify({
-      name: installName,
-      version: "1.0.0",
-      displayName: "Settings Lab",
-      publisher: "pstdio",
-      main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
-    }),
-  );
-  writeFileSync(
-    join(extensionRoot, "extension.ts"),
-    `export default {
+  const writeSettingsExtension = (root: string) => {
+    const extensionRoot = join(root, "extensions", installName);
+    mkdirSync(extensionRoot, { recursive: true });
+    writeFileSync(
+      join(extensionRoot, "package.json"),
+      JSON.stringify({
+        name: installName,
+        version: "1.0.0",
+        displayName: "Settings Lab",
+        publisher: "pstdio",
+        main: "./extension.ts",
+        engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
+      }),
+    );
+    writeFileSync(
+      join(extensionRoot, "extension.ts"),
+      `export default {
       commands: [
         { id: "branches", title: "Branches", ref: { kind: "command", id: "branches" }, run: async () => [] },
         { id: "capacity", title: "Capacity", ref: { kind: "command", id: "capacity" }, run: async (ctx) => {
@@ -66,46 +55,31 @@ const writeSettingsExtension = (root: string) => {
         },
       },
     };`,
-  );
-  return extensionRoot;
-};
+    );
+    return extensionRoot;
+  };
 
-const postJson = async (path: string, body: unknown) => {
-  const response = await app.request(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return response.json();
-};
+  const postJson = async (path: string, body: unknown) => {
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.json();
+  };
 
-const putJson = (path: string, body: unknown) =>
-  app.request(path, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-beforeEach(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-extension-settings-test-"));
-  previousPstdioHome = process.env.PSTDIO_HOME;
-  previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  process.env.PSTDIO_HOME = join(tempRoot, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-
-  const created = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-  });
-  app = created.app;
-  deps = created.deps;
-  closeApp = created.close;
+  const putJson = (path: string, body: unknown) =>
+    app.request(path, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
 
   const project = await postJson(
     "/v1/projects",
     folderProjectInput({ name: "Settings Project", agents: [testHarnessId("opencode")] }),
   );
-  projectId = project.id;
+  const projectId = project.id;
 
   const sourcePath = writeSettingsExtension(tempRoot);
   const enableResponse = await app.request(`/v1/projects/${projectId}/extensions/installed/${installName}/enable`, {
@@ -125,88 +99,79 @@ beforeEach(async () => {
   });
   expect(enableResponse.status).toBe(200);
   const enabled = await enableResponse.json();
-  instanceId = enabled.instanceId;
+  const instanceId = enabled.instanceId;
+  return { app, deps, projectId, instanceId, postJson, putJson };
 });
-
-afterEach(async () => {
-  await closeApp();
-  if (previousPstdioHome === undefined) {
-    delete process.env.PSTDIO_HOME;
-  } else {
-    process.env.PSTDIO_HOME = previousPstdioHome;
-  }
-  if (previousDefaultExtensions === undefined) {
-    delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  } else {
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-  }
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
 describe("extension settings endpoints", () => {
-  test("shares device values across projects and commands without syncing them", async () => {
-    const other = await postJson("/v1/projects", folderProjectInput({ name: "Other settings project" }));
-    const source = await deps.extensionService.getInstalledSource(installName);
-    if (!source) throw new Error("Settings source missing");
-    const enabled = await deps.extensionService.enableInstalledSourceForProject({
-      projectId: other.id,
-      installName,
-      extensionId: source.extension_id,
-      name: installName,
-      displayName: source.display_name,
-      manifest: {},
-      sourcePath: source.source_path,
-    });
-    const path = `/v1/projects/${projectId}/extensions/${instanceId}/settings/capacity`;
-    const otherPath = `/v1/projects/${other.id}/extensions/${enabled.instance.id}/settings/capacity`;
-    expect((await putJson(path, { value: 4 })).status).toBe(200);
-    expect(await (await app.request(otherPath)).json()).toMatchObject({ value: 4, scope: "device" });
-    const executed = await postJson(
-      `/v1/projects/${other.id}/extensions/commands/pstdio.settings-lab.command.capacity/execute`,
-      { source: "api" },
-    );
-    expect(executed.outcome).toMatchObject({ ok: true, value: 7 });
-    expect(await (await app.request(path)).json()).toMatchObject({ value: 7 });
-    const sync = await deps.syncService.getFullState();
-    expect(JSON.stringify(sync)).not.toContain('"value_json":7');
-    expect(sync).not.toHaveProperty("extension_settings");
-    expect((await app.request(path, { method: "DELETE" })).status).toBe(204);
-    expect(await (await app.request(otherPath)).json()).toMatchObject({ value: 2, source: "default" });
-  });
-  test("typed webview deletion restores the project fallback without a stored null", async () => {
-    const api = createClient({
-      baseUrl: "http://localhost",
-      fetch: ((url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
-        app.request(url, init)) as unknown as typeof fetch,
-    });
-    const settings = { properties: { "counter.step": { type: "number", scope: "project", default: 1 } } } as const;
-    const host = {
-      extensionId: "pstdio.settings-lab",
-      async call(method: string, input: { key: string; value?: unknown }) {
-        if (method === "extension.settings.get")
-          return (await api.extensions.projectSettings.get(projectId, instanceId, input.key)).value;
-        if (method === "extension.settings.set")
-          return api.extensions.projectSettings.set(projectId, instanceId, input.key, input.value);
-        if (method === "extension.settings.delete")
-          return api.extensions.projectSettings.delete(projectId, instanceId, input.key);
-        throw new Error(`Unsupported test capability: ${method}`);
-      },
-    } as unknown as GuestHost;
-    const client = createWebviewClient<Record<string, never>, typeof settings>(host);
-    expect(await client.settings.set("counter.step", 5)).toBe(5);
-    expect(await client.settings.get("counter.step")).toBe(5);
-    await client.settings.delete("counter.step");
-    expect(await client.settings.get("counter.step")).toBe(1);
-    expect(await api.extensions.projectSettings.get(projectId, instanceId, "counter.step")).toMatchObject({
-      value: 1,
-      source: "default",
-    });
-    await client.settings.set("counter.step", 8);
-    await host.call("extension.settings.delete", { key: "counter.step" });
-    expect(await client.settings.get("counter.step")).toBe(1);
-  });
+  testCase(
+    "shares device values across projects and commands without syncing them",
+    async ({ app, deps, projectId, instanceId, postJson, putJson }) => {
+      const other = await postJson("/v1/projects", folderProjectInput({ name: "Other settings project" }));
+      const source = await deps.extensionService.getInstalledSource(installName);
+      if (!source) throw new Error("Settings source missing");
+      const enabled = await deps.extensionService.enableInstalledSourceForProject({
+        projectId: other.id,
+        installName,
+        extensionId: source.extension_id,
+        name: installName,
+        displayName: source.display_name,
+        manifest: {},
+        sourcePath: source.source_path,
+      });
+      const path = `/v1/projects/${projectId}/extensions/${instanceId}/settings/capacity`;
+      const otherPath = `/v1/projects/${other.id}/extensions/${enabled.instance.id}/settings/capacity`;
+      expect((await putJson(path, { value: 4 })).status).toBe(200);
+      expect(await (await app.request(otherPath)).json()).toMatchObject({ value: 4, scope: "device" });
+      const executed = await postJson(
+        `/v1/projects/${other.id}/extensions/commands/pstdio.settings-lab.command.capacity/execute`,
+        { source: "api" },
+      );
+      expect(executed.outcome).toMatchObject({ ok: true, value: 7 });
+      expect(await (await app.request(path)).json()).toMatchObject({ value: 7 });
+      const sync = await deps.syncService.getFullState();
+      expect(JSON.stringify(sync)).not.toContain('"value_json":7');
+      expect(sync).not.toHaveProperty("extension_settings");
+      expect((await app.request(path, { method: "DELETE" })).status).toBe(204);
+      expect(await (await app.request(otherPath)).json()).toMatchObject({ value: 2, source: "default" });
+    },
+  );
+  testCase(
+    "typed webview deletion restores the project fallback without a stored null",
+    async ({ app, projectId, instanceId }) => {
+      const api = createClient({
+        baseUrl: "http://localhost",
+        fetch: ((url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+          app.request(url, init)) as unknown as typeof fetch,
+      });
+      const settings = { properties: { "counter.step": { type: "number", scope: "project", default: 1 } } } as const;
+      const host = {
+        extensionId: "pstdio.settings-lab",
+        async call(method: string, input: { key: string; value?: unknown }) {
+          if (method === "extension.settings.get")
+            return (await api.extensions.projectSettings.get(projectId, instanceId, input.key)).value;
+          if (method === "extension.settings.set")
+            return api.extensions.projectSettings.set(projectId, instanceId, input.key, input.value);
+          if (method === "extension.settings.delete")
+            return api.extensions.projectSettings.delete(projectId, instanceId, input.key);
+          throw new Error(`Unsupported test capability: ${method}`);
+        },
+      } as unknown as GuestHost;
+      const client = createWebviewClient<Record<string, never>, typeof settings>(host);
+      expect(await client.settings.set("counter.step", 5)).toBe(5);
+      expect(await client.settings.get("counter.step")).toBe(5);
+      await client.settings.delete("counter.step");
+      expect(await client.settings.get("counter.step")).toBe(1);
+      expect(await api.extensions.projectSettings.get(projectId, instanceId, "counter.step")).toMatchObject({
+        value: 1,
+        source: "default",
+      });
+      await client.settings.set("counter.step", 8);
+      await host.call("extension.settings.delete", { key: "counter.step" });
+      expect(await client.settings.get("counter.step")).toBe(1);
+    },
+  );
 
-  test("gets declared settings through validation", async () => {
+  testCase("gets declared settings through validation", async ({ app, projectId, instanceId }) => {
     const declared = await app.request(`/v1/projects/${projectId}/extensions/${instanceId}/settings/counter.step`);
     expect(declared.status).toBe(200);
     expect(await declared.json()).toMatchObject({ key: "counter.step", value: 1, source: "default" });
@@ -216,7 +181,7 @@ describe("extension settings endpoints", () => {
     expect(await unknown.json()).toMatchObject({ code: "extension_setting_unknown_key" });
   });
 
-  test("lists defaults and stores settings by declared scope", async () => {
+  testCase("lists defaults and stores settings by declared scope", async ({ app, projectId, instanceId, putJson }) => {
     const projectList = await app.request(`/v1/projects/${projectId}/extensions/${instanceId}/settings`);
     expect(projectList.status).toBe(200);
     const projectBody = await projectList.json();
@@ -249,7 +214,7 @@ describe("extension settings endpoints", () => {
     ]);
   });
 
-  test("lists the full command id that loads a setting's choices", async () => {
+  testCase("lists the full command id that loads a setting's choices", async ({ app, projectId, instanceId }) => {
     const list = await app.request(`/v1/projects/${projectId}/extensions/${instanceId}/settings`);
     expect((await list.json()).settings).toContainEqual(
       expect.objectContaining({
@@ -263,7 +228,7 @@ describe("extension settings endpoints", () => {
     );
   });
 
-  test("rejects unknown keys, invalid values, and scope mismatches", async () => {
+  testCase("rejects unknown keys, invalid values, and scope mismatches", async ({ projectId, instanceId, putJson }) => {
     const unknown = await putJson(`/v1/projects/${projectId}/extensions/${instanceId}/settings/missing`, {
       value: true,
     });

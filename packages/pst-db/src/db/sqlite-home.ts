@@ -11,8 +11,8 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { sqliteMarkerName } from "../provider";
 
-export const sqliteMarkerName = ".pstdio-sqlite-home-v1";
 const lockName = "app.db.writer-lock";
 
 export const canonicalSqliteHome = (home: string) => {
