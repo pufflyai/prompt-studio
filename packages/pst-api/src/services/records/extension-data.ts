@@ -1,14 +1,54 @@
 import { historicalExtensionId } from "pst-api-contracts/extension-host";
 import { createAssetBytesStorage } from "pst-storage";
-import type { Change } from "pstdio-records";
+import { type Change, joinPath } from "pstdio-records";
 import type { createAssetTransferOperations } from "../asset-transfer-operations";
 import type { createAssetTransferService } from "../asset-transfer-service";
+import { numberId, numberRecordId, parseNumber } from "../core-records/resource-numbers/model";
 import { cipherAssetByteOwner, internalAssetByteOwner } from "../record-storage/asset-identity";
 import { authorChanges } from "./author";
 import { operationId, recordId } from "./identity";
 import type { SpaceHandle } from "./service";
 import { awaitsRelay } from "./space-file";
 import type { RecordsOwner } from "./types";
+
+// A public number points back to its own record. Retire that association in
+// the deletion save while keeping the prefix floor and allocation history.
+// Every other cross-owner reference must still block the entire operation.
+function retireNumbers(
+  store: SpaceHandle["store"],
+  owner: string,
+  item: { id: string; kind: string },
+  changes: Change[],
+) {
+  if (!store.hasForeignReference(item.id, owner)) return;
+  let after: [string, string, string] | undefined;
+  do {
+    const page = store.referencePage({ id: item.id, dir: "in", limit: 200, after });
+    for (const { src, role } of page.rows) {
+      if (src.startsWith(`${owner}:`)) continue;
+      const row = store.get(src);
+      if (role !== "resource" || row?.kind !== "core/resource-number") {
+        throw new Error("Other records still reference this extension. Remove the links first.");
+      }
+      const number = parseNumber(row.val);
+      if (
+        number.extensionId !== owner ||
+        item.id !== recordId(owner, numberRecordId(number)) ||
+        item.kind !== `${owner}/${number.recordKind}` ||
+        src !== recordId("core", numberId(owner, number.resourceKind, number.resourceId))
+      ) {
+        throw new Error("Invalid resource number reference");
+      }
+      changes.push({
+        id: src,
+        kind: row.kind,
+        set: { "/removed": true },
+        unset: [joinPath("links", `resource:${item.id}`)],
+      });
+    }
+    after = page.next ?? undefined;
+  } while (after);
+}
 
 export const createExtensionRecordData = (input: {
   open(owner: RecordsOwner): Promise<SpaceHandle>;
@@ -41,8 +81,7 @@ export const createExtensionRecordData = (input: {
     const { ownerId } = owner;
     const changes: Change[] = [];
     for (const { id, kind } of store.ownerItems(ownerId)) {
-      if (store.hasForeignReference(id, ownerId))
-        throw new Error("Other records still reference this extension. Remove the links first.");
+      retireNumbers(store, ownerId, { id, kind }, changes);
       changes.push({ id, kind, del: true });
     }
     const migration = store.get(recordId("core", `migration:${ownerId}`));
