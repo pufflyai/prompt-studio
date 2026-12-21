@@ -2,6 +2,7 @@ import { lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createStoragePositions } from "pst-api-contracts";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { sqliteMarkerName } from "pst-db/provider";
 import { resolvePstHome } from "pst-paths";
 import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
@@ -52,7 +53,7 @@ export const buildSqliteApp = async (
   // Only resume an already committed switch. An opt-in flag alone must
   // never turn opening an existing PGlite home into permission to convert it.
   if (
-    !lstatSync(join(home, ".pstdio-sqlite-home-v1"), { throwIfNoEntry: false }) &&
+    !lstatSync(join(home, sqliteMarkerName), { throwIfNoEntry: false }) &&
     lstatSync(join(home, "pstdio.db.lock"), { throwIfNoEntry: false })?.isDirectory() &&
     lstatSync(join(home, "pstdio.db.lock", "sqlite-upgrade.json"), { throwIfNoEntry: false })
   ) {
