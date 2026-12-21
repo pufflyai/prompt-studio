@@ -44,6 +44,17 @@ const verifyFloatingLauncher = async (page: Page) => {
   await floating.getByRole("button", { name: "Reattach Side Panel" }).click();
 };
 
+const verifyListActions = async (page: Page, row: Locator) => {
+  await row.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  for (const name of ["Rename session", "Archive session", "Delete session"]) {
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
+};
+
 const openExistingSessionInMain = async (page: Page, row: Locator, sessionId: string) => {
   await row.click();
   await expect(page).toHaveURL(new RegExp(sessionId));
@@ -203,17 +214,12 @@ export const verifyPackagedSessionMenus = async (
   await reopenWorkspace();
   await expect(page.getByRole("button", { name: "Hide Bottom Panel", exact: true })).toBeVisible();
   await page.goto(`${baseUrl}/projects/${projectId}/sessions`);
-  const row = page.locator('[data-workbench-region="sidenav"]').getByRole("option", {
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
+  const row = page.locator('[data-workbench-panel="side"]').getByRole("option", {
     name: "Packaged session actions",
     exact: true,
   });
-  await row.focus();
-  await page.keyboard.press("Shift+F10");
-  await expect(page.getByRole("menu")).toHaveCount(1);
-  for (const name of ["Rename session", "Archive session", "Delete session"]) {
-    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
-  }
-  await page.keyboard.press("Escape");
+  await verifyListActions(page, row);
   await verifyFloatingLauncher(page);
   await page
     .locator('[data-workbench-panel-header="side"]')
@@ -249,6 +255,7 @@ export const verifyPackagedSessionMenus = async (
   await expect(page.getByRole("group", { name: "Sessions", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Tab", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await openExistingSessionInMain(page, row, session.id);
   await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
   await page

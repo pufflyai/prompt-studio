@@ -102,7 +102,7 @@ test("direct panel shortcuts open, focus, move and close tabs without entering s
     .click();
   await page
     .getByRole("dialog", { name: "New tab · panel type", exact: true })
-    .getByRole("button", { name: /Session/i })
+    .getByRole("button", { name: /New session/i })
     .click();
   await expect(secondary.getByRole("tab")).toHaveCount(before + 1);
   const composer = secondary.getByTestId("content-editable").filter({ visible: true });
@@ -331,8 +331,18 @@ test("main shortcuts navigate and open creation forms", { tag: "@smoke" }, async
   await installShortcutReferenceExtension(request, apiBase, project.id);
   await page.goto(`/projects/${project.id}/tickets`);
   await expect(page.getByRole("option", { name: /^Notes/ }).first()).toBeVisible({ timeout: 30_000 });
+  const beforeSessions = page.url();
+  await page.getByRole("option", { name: "Sessions", exact: true }).focus();
+  await page.keyboard.press("Alt+Shift+Space");
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");
+  await expect(
+    page.locator('[data-workbench-panel="side"]').getByRole("tab", { name: "Sessions", exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(beforeSessions);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   for (const [key, label, destination] of [
-    ["S", "Sessions", /\/extensions\/pstdio\.session-browser\/conversations\/compose$/],
     ["W", "Workspaces", /\/workspaces$/],
     ["N", "Notes", /\/notes$/],
     ["K", "Tickets", /\/tickets$/],

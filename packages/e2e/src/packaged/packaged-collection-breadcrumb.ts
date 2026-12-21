@@ -1,7 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { serializePageUrl } from "@pstdio/sdk/extensions";
+import { workspacePages } from "../helpers/installed-workspaces";
 import { navigatePackagedPage } from "./packaged-page-navigation";
+import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
 
 export const verifyPackagedCollectionBreadcrumb = async (
   page: Page,
@@ -55,14 +58,16 @@ export const verifyPackagedCollectionBreadcrumb = async (
   const sessionsEntry = await sidenav.getByRole("option", { name: "Sessions", exact: true }).boundingBox();
   expect(home!.y + home!.height).toBeLessThanOrEqual(sessionsEntry!.y);
   const searchBefore = await sidenav.getByRole("option", { name: "Search", exact: true }).elementHandle();
-  const sessions = new URL(libraryUrl);
-  sessions.pathname = `/projects/${projectId}/sessions`;
-  await page.evaluate((url) => {
-    history.pushState(null, "", url);
-    dispatchEvent(new PopStateEvent("popstate"));
-  }, sessions.href);
-  await expect(breadcrumbs).toContainText("Sessions");
-  const sessionUrl = page.url();
+  // A workspace owns a navigation level. The project Sessions widget leaves the level unchanged.
+  const workspace = await createPackagedSessionWorkspace(baseUrl, projectId, headers);
+  const workspaceUrl = serializePageUrl({
+    projectId,
+    page: { id: "workspace", ref: workspacePages.workspace, path: "workspace" },
+    resource: { type: "workspace", id: workspace.id, extensionId: "pstdio", projectId },
+  });
+  await navigatePackagedPage(page, new URL(workspaceUrl, baseUrl).href);
+  await expect(breadcrumbs).toContainText(workspace.workspace_shorthand);
+  const levelUrl = page.url();
   expect(await searchBefore!.evaluate((row) => row.isConnected)).toBe(true);
   const modeReturn = sidenav.getByRole("button", { name: "Back to project", exact: true });
   await expect(modeReturn).toBeVisible();
@@ -99,7 +104,7 @@ export const verifyPackagedCollectionBreadcrumb = async (
   );
   await modeReturn.click();
   for (const frame of await returningRows) expect(frame).toEqual({ home: home!.y, sessions: sessionsEntry!.y });
-  await expect(page).toHaveURL(sessionUrl);
+  await expect(page).toHaveURL(levelUrl);
   await expect(modeReturn).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(projectReturnUrl);

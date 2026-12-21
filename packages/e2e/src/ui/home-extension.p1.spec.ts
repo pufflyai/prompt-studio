@@ -109,7 +109,6 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
     `/projects/${project.id}/session?resource=${encodeURIComponent(`pstdio://extension-resource/session/${session.id}`)}`,
   );
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(session.title);
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Home", exact: true }).click();
   const recent = homeFrame(page).getByRole("button", { name: session.title, exact: true });
   await expect(recent).toBeVisible();
@@ -122,7 +121,6 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/session\\?`));
   await page.reload();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(sessions[6].title);
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Home", exact: true }).click();
   await expect(homeFrame(page).getByText("Recently Used", { exact: true })).toBeVisible();
 });
@@ -246,7 +244,7 @@ test("uninstalled Home leaves the project root on the existing empty panel", asy
   await expect(emptyMain(page)).toBeVisible();
   await expect(page.locator('iframe[title="Home"]')).toHaveCount(0);
   await page.getByRole("option", { name: "Sessions", exact: true }).click();
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await expect(emptyMain(page)).toBeVisible();
   await expect(page.getByRole("option", { name: "Notes", exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
@@ -256,7 +254,7 @@ test("uninstalled Home leaves the project root on the existing empty panel", asy
     page.locator('[data-workbench-region="main"] [data-workbench-view="pstdio.workspaces.view.workspaces"]'),
   ).toBeVisible();
   await page.getByRole("option", { name: "Sessions", exact: true }).click();
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/extensions/pstdio.workspaces/workspaces$`));
 });
 

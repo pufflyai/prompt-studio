@@ -227,6 +227,7 @@ export const expectPackagedChatComposer = async (
       last_request_ended: null,
     });
     await page.goto(`${baseUrl}/projects/${project.id}/sessions`);
+    await page.getByRole("option", { name: "Sessions", exact: true }).click();
     await page.getByRole("option", { name: "Idle connection", exact: true }).click();
     await expect(page.locator(".ai-message__root")).toHaveCount(0);
     await editor.fill("First idle-session message");

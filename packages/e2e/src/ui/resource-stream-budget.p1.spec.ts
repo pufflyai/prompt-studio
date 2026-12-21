@@ -165,7 +165,6 @@ test("retained tickets and files keep tools responsive while switching projects 
   await expect(page.getByTestId("renderer-card").filter({ hasText: destination.title }).first()).toBeVisible();
   await page.getByRole("button", { name: "Switch project", exact: true }).click();
   await page.getByRole("dialog", { name: "Projects", exact: true }).getByText("Stream source", { exact: true }).click();
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
   await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first());
   await expect(page.locator('[contenteditable="true"]:visible').first()).toContainText("Body 0");

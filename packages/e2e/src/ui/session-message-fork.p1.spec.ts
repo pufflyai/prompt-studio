@@ -28,8 +28,9 @@ test("the reply footer forks its own message and keeps failed copies available f
     .toBe("in_progress");
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await page
-    .locator('[data-workbench-region="sidenav"]')
+    .locator('[data-workbench-panel="side"]')
     .getByRole("option", { name: "Two approaches", exact: true })
     .click();
   const reply = page.locator(`[data-chat-message-id="${first.id}"]`);

@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
 import { contributionRefId, sessionBrowser, sessionBrowserId } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme, TreeList } from "@pstdio/ui";
+import { ChakraProvider, psTheme, TreeList, TreeListDragProvider } from "@pstdio/ui";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
 import { treeViewBody, treeViewSections } from "@/shared/workbench/workbench-view-test-helpers";
 import { createWorkbench } from "@/workbench/public/index";
@@ -23,7 +22,7 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
   const workbench = createWorkbench();
   let renderer: ReactTestRenderer | undefined;
   let reads = 0;
-  const sidenav = dashboardWidgetIds.dashboardSidenav;
+  const listId = contributionRefId(sessionBrowser.views.list);
   try {
     workbench.modes.registerMode({ id: "project", activate() {} });
     workbench.registerModule(createSidenavModule());
@@ -46,12 +45,19 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
     });
     selectDashboardProject(workbench, { id: "project-1", name: "Project" });
     openSessionsPage(workbench);
+    const currentPage = workbench.pages.store.getState().location;
+    const nav = await treeViewSections(workbench, dashboardWidgetIds.dashboardSidenav);
+    const target = nav.flatMap((section) => section.nodes).find((node) => node.label === "Sessions")?.target;
+    expect(target?.kind).toBe("panel");
+    await workbench.navigation.openTarget(target!);
+    expect(workbench.layout.getActivePanel("side")?.viewId).toBe(listId);
+    expect(workbench.pages.store.getState().location).toEqual(currentPage);
     const document = { nodeType: 9, defaultView: {}, getElementById: () => null } as unknown as Document;
     await act(async () => {
       renderer = create(
         <EnvironmentProvider value={() => document}>
           <ChakraProvider value={psTheme}>
-            <WorkbenchTreeView workbench={workbench} treeViewId={sidenav} />
+            <WorkbenchTreeView workbench={workbench} treeViewId={listId} />
           </ChakraProvider>
         </EnvironmentProvider>,
       );
@@ -61,14 +67,13 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
         .findAllByType(TreeList)
         .map(({ props }) => props as ComponentProps<typeof TreeList>)
         .find(({ sections }) => sections.some((section) => section.nodes.some((node) => node.label === "First")));
-    expect(sessionList()).toBeUndefined();
-    await act(async () => setDashboardExtensionsRegisteredProject(workbench, "project-1"));
     // The provider's handlers run in its extension worker, so the list arrives a little later.
     for (let attempt = 0; !sessionList() && attempt < 100; attempt++)
       await act(async () => {
         await Bun.sleep(20);
       });
-    expect(sessionList()).toBeDefined();
+    expect(sessionList()?.draggable).toBe(true);
+    expect(renderer!.root.findByType(TreeListDragProvider).props.onDropOutside).toBeFunction();
     expect(reads).toBe(1);
 
     for (const title of ["First", "Second"]) {
@@ -87,7 +92,7 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
   }
 });
 
-test("Sessions navigation uses the provider's project list and scopes linked resources to the selected conversation", async () => {
+test("The Sessions widget keeps project history outside navigation and scopes linked resources to the selected conversation", async () => {
   const workbench = createWorkbench();
   workbench.registerModule(createSidenavModule());
   workbench.registerModule(createWorkspacesModule());
@@ -130,7 +135,8 @@ test("Sessions navigation uses the provider's project list and scopes linked res
   });
   selectDashboardProject(workbench, { id: "project-1", name: "Project" });
   openSessionsPage(workbench);
-  const sections = await treeViewSections(workbench, dashboardWidgetIds.dashboardSidenav);
+  const listId = contributionRefId(sessionBrowser.views.list);
+  const sections = await treeViewSections(workbench, listId);
   expect(
     sections
       .flatMap((section) => section.nodes)
@@ -156,7 +162,7 @@ test("Sessions navigation uses the provider's project list and scopes linked res
       .flatMap((section) => section.nodes)
       .filter((node) => node.resource?.type === "session" && !node.pinnedOnly)
       .map((node) => node.label),
-  ).toEqual(["Existing session"]);
+  ).toEqual([]);
   workbench.navigationTrees.registerContribution({
     id: "extension.session-actions",
     owner: { kind: "mode", id: "project", extensionId: "pstdio" },

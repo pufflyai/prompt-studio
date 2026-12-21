@@ -8,6 +8,7 @@ import { createWorkbench } from "../../../model/index";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const page = (id: string) => ({ kind: "page" as const, extensionId: "preview", id });
+const listPanel = { kind: "placement" as const, extensionId: "preview", id: "session-list" };
 const panel = { kind: "placement" as const, extensionId: "preview", id: "session" };
 const session = { type: "session", id: "review", extensionId: "preview", label: "Review session" };
 const SessionComposer = () => {
@@ -66,7 +67,54 @@ const workbenchOptions = {
   initialSidePanelMode: "attached" as const,
   defaultPanelOpenByRegionId: { secondary: false },
 };
-const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
+const registerSessionList = (w: ReturnType<typeof createWorkbench>) => {
+  w.commands.registerCommand(
+    { id: "new-session", label: "New session" },
+    {
+      execute: () =>
+        w.navigation.openPage({ page: page("sessions"), resource: { ...session, id: "new", label: "New session" } }),
+    },
+  );
+  w.keybindings.registerKeybinding({
+    id: "create-session",
+    action: { kind: "command", commandId: "new-session", args: {} },
+    layer: "create",
+    keybinding: "S",
+  });
+
+  w.views.registerView({
+    id: "session-list",
+    title: "Sessions",
+    icon: "messages-circle",
+    body: {
+      kind: "tree",
+      searchable: true,
+      searchPlaceholder: "Search sessions",
+      getChildren: () => [],
+      getBody: () => [
+        {
+          id: "sessions",
+          label: "Sessions",
+          actions: [{ id: "new", label: "New session", icon: "plus", commandId: "new-session" }],
+          nodes: [session, { ...session, id: "other", label: "Another session" }].map((resource) => ({
+            id: resource.id,
+            label: resource.label,
+            resource,
+            target: { kind: "page", page: page("sessions"), resource },
+          })),
+        },
+      ],
+    },
+  });
+  w.modePlacements.registerPlacement({
+    id: "session-list",
+    ref: listPanel,
+    modeId: "project",
+    region: "side",
+    item: { kind: "view", view: { kind: "view", id: "session-list" }, presence: "closed" },
+  });
+};
+const SessionNavigation = ({ composer = false, browse = false }: { composer?: boolean; browse?: boolean }) => {
   const [fixture] = useState(() => {
     const storage = createStoryStorage();
     const w = createWorkbench(workbenchOptions);
@@ -187,6 +235,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
         slots: [],
       });
     registerDocuments(w);
+    registerSessionList(w);
     w.views.registerView({
       id: "files",
       title: "Files",
@@ -201,19 +250,6 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
       resource: { kinds: [{ kind: "resource-kind", extensionId: "preview", id: "file" }] },
       main: { kind: "view", view: { kind: "view", id: "files" }, cardinality: "many", presentation: "tabs" },
       slots: [],
-    });
-    w.commands.registerCommand(
-      { id: "new-session", label: "New session" },
-      {
-        execute: () =>
-          w.navigation.openPage({ page: page("sessions"), resource: { ...session, id: "new", label: "New session" } }),
-      },
-    );
-    w.keybindings.registerKeybinding({
-      id: "create-session",
-      action: { kind: "command", commandId: "new-session", args: {} },
-      layer: "create",
-      keybinding: "S",
     });
     w.views.registerView({
       id: "navigation",
@@ -230,7 +266,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
                 id: "sessions",
                 label: "Sessions",
                 canHide: true,
-                target: { kind: "page", page: page("sessions"), resource: session },
+                target: { kind: "panel", panel: listPanel },
                 contextMenuActions: [{ id: "new", label: "New session", commandId: "new-session", args: {} }],
               },
               { id: "notes", label: "Notes", canHide: true, target: { kind: "page", page: page("notes") } },
@@ -279,6 +315,11 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
       },
     });
     w.pageLocations.setProject("session-navigation");
+    if (browse) {
+      w.pageLocations.navigate({ kind: "page", page: page("sessions"), resource: session });
+      void w.navigation.openPanel({ panel: listPanel });
+      return { workbench: w, storage };
+    }
     w.pageLocations.navigate({ kind: "page", page: page("sessions") });
     void w.navigation.openPanel({ panel, resource: session, region: "side", open: "pin" });
     void w.navigation.openPanel({
@@ -308,3 +349,8 @@ export default {
 export const Interactive: CanvasFrame = {};
 
 export const ComposerWithResources: CanvasFrame = { render: () => <SessionNavigation composer /> };
+
+export const SessionsWidget: CanvasFrame = {
+  id: "dashboard-sidenav--session-mode",
+  render: () => <SessionNavigation browse />,
+};

@@ -104,7 +104,6 @@ export const expectPackagedStreamingMotion = async (
   sessionId: string,
 ) => {
   logTestPhase("Packaged chat stream: open replay");
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   const side = page.locator('[data-workbench-panel="side"]');
   await side.getByRole("button", { name: "Add panel", exact: true }).click();

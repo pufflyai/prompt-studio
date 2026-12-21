@@ -59,14 +59,14 @@ test("session page navigation reclaims its matching Side viewer into Main", asyn
   expect(w.pages.store.getState().location?.resource?.id).toBe("side");
 });
 
-test("returning to Sessions uses its landing when Side now owns the remembered session", async () => {
+test("Go to sessions keeps Home and the pinned conversation when opening the list", async () => {
   const w = fixture();
   const resource = createDashboardSessionResource("session-x", "Session X", "project-1");
   openSessionsPage(w, resource);
   navigateDashboardPage(w, { page: dashboardHomePage });
   await w.navigation.openPanel({ panel: sessionBrowser.panels.conversation, resource, open: "pin" });
   await w.commands.executeCommand(dashboardCommandIds.openSessions);
-  expect(w.pages.getContent()?.viewId).toBe(contributionRefId(sessionBrowser.views.conversation));
-  expect(w.pages.getContent()?.resource).toBeUndefined();
-  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("session-x");
+  expect(w.layout.getActivePanel("main")?.viewId).toBe("test.home");
+  expect(w.layout.getActivePanel("side")?.viewId).toBe(contributionRefId(sessionBrowser.views.list));
+  expect(w.layout.listPanelInstances("side").some((panel) => panel.resource?.id === "session-x")).toBe(true);
 });

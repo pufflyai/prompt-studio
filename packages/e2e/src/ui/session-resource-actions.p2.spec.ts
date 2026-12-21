@@ -14,9 +14,7 @@ const createSession = async (request: APIRequestContext, projectId: string, titl
   return (await response.json()) as { id: string; title: string };
 };
 const row = (page: Page, title: string) =>
-  page
-    .locator('[data-workbench-region="sidenav"]')
-    .getByRole("option", { name: title, exact: true, includeHidden: true });
+  page.locator('[data-workbench-panel="side"]').getByRole("option", { name: title, exact: true, includeHidden: true });
 const menuItem = (page: Page, name: string) =>
   page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name, exact: true });
 const breadcrumbMenu = async (page: Page) => page.locator("[data-workbench-breadcrumb-resource-actions]").click();
@@ -41,6 +39,7 @@ test("drafts omit management actions and workspace session rows explain guarded 
   const project = await createResourceActionsProject(request);
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await breadcrumbMenu(page);
   await expect(menuItem(page, "Copy session ID")).toHaveCount(0);
   await expect(menuItem(page, "Copy session nickname")).toHaveCount(0);
@@ -66,7 +65,10 @@ test("drafts omit management actions and workspace session rows explain guarded 
     .locator('[data-workbench-region="sidenav"]')
     .getByRole("option", { name: "Sessions", exact: true })
     .press("ArrowRight");
-  await row(page, session.title).click({ button: "right" });
+  const workspaceRow = page
+    .locator('[data-workbench-region="sidenav"]')
+    .getByRole("option", { name: session.title, exact: true });
+  await workspaceRow.click({ button: "right" });
   await expect(menuItem(page, "Rename session")).toBeVisible();
   await expect(menuItem(page, "Archive session")).toBeVisible();
   await expect(
@@ -75,7 +77,7 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await menuItem(page, "Archive session").click();
   await expect(page.getByRole("dialog")).toContainText("will continue");
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
-  await expect(row(page, session.title)).toBeHidden();
+  await expect(workspaceRow).toBeHidden();
   // The row is hidden optimistically before the archive command completes.
   await expect
     .poll(async () => (await request.get(`/v1/sessions/${session.id}`)).json())
@@ -101,6 +103,7 @@ test("copying a failed session reference uses the invoking row and preserves the
   if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await row(page, open.title).click();
   await row(page, failed.title).click({ button: "right" });
   await menuItem(page, "Copy session ID").click();
@@ -156,6 +159,7 @@ test("shared session actions rename another row without changing the selected se
   const b = await createSession(request, project.id, "Other conversation");
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await row(page, a.title).click();
   await breadcrumbMenu(page);
   for (const name of ["Rename session", "Archive session", "Delete session", "Copy link"])
@@ -203,6 +207,7 @@ test("archive keeps saved data, preserves a different page, and rolls back faile
   const b = await createSession(request, project.id, "Archive this");
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await row(page, a.title).click();
   await row(page, b.title).click({ button: "right" });
   await menuItem(page, "Archive session").click();
@@ -242,6 +247,7 @@ test("delete confirms, keeps a failed session usable, closes only its views, and
   await openSessionSidePanel(page, a.title);
   const kept = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: /Keep panel/ });
   await expect(kept).toBeVisible();
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await row(page, b.title).click();
   await expect(kept).toBeVisible();
   await breadcrumbMenu(page);

@@ -139,8 +139,10 @@ test("removes and restores owner-scoped collections across project and session p
   await expect(sidenav.locator('[data-tree-list-node-id="sessions"]')).toHaveCount(0);
   await expect(sidenav.locator("[data-tree-list-node-id]").first()).toHaveAccessibleName("Search");
   await expect(row(sidenav, "Home")).toBeVisible();
-  await expect(sidenav.getByText("Today", { exact: true })).toBeVisible();
-  await expect(sidenav.getByRole("option", { name: "Existing sidenav session", exact: true })).toBeVisible();
+  const widget = page.locator('[data-workbench-panel="side"]');
+  await expect(widget.getByText("Today", { exact: true })).toBeVisible();
+  await expect(widget.getByRole("option", { name: "Existing sidenav session", exact: true })).toBeVisible();
+  await expect(sidenav.getByRole("option", { name: "Existing sidenav session", exact: true })).toHaveCount(0);
   await expect(sidenav.getByRole("button", { name: "Help", exact: true })).toBeVisible();
   await expect(sidenav.getByRole("option", { name: "Settings", exact: true })).toBeVisible();
 

@@ -157,12 +157,6 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     const tabs = await side
       .locator("[data-workbench-tab]")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-workbench-tab")));
-    const projectNavigation = async () => {
-      const back = page.getByRole("button", { name: "Back to project", exact: true });
-      await expect(back).toBeVisible();
-      await back.click();
-    };
-    await projectNavigation();
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(1);
     const openWatches = allWatches();
     await expect.poll(() => shareLiveConnection(openWatches)).toBe(true);
@@ -192,7 +186,6 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
       data: { enabled: true },
     });
     expect(enabled.ok()).toBe(true);
-    await projectNavigation();
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(1);
     // Core owns panel visibility; reopening activates the existing retained tab with its draft.
     await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();

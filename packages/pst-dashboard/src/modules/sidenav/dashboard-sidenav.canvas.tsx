@@ -7,7 +7,6 @@ import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import { openSessionsPage } from "@/shared/workbench/page-navigation";
 import { dashboardResourceParent } from "@/shared/workbench/resource-hierarchy";
 import { createWorkbench, type WorkbenchCore, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { Workbench } from "@/workbench/public/react";
@@ -342,11 +341,6 @@ export const TicketWorkspaceBackJourney: Story = {
   id: "dashboard-sidenav--ticket-workspace-back-journey",
   name: "Ticket linked workspace and back",
   render: () => <SidenavStory open={openTicketPage} />,
-};
-// Session mode: global collections stay fixed above an expanded Sessions group with inline creation.
-export const SessionMode: Story = {
-  id: "dashboard-sidenav--session-mode",
-  render: () => <SidenavStory open={(workbench) => void openSessionsPage(workbench)} />,
 };
 export const ProjectFolder: Story = {
   id: "dashboard-sidenav--project-folder",

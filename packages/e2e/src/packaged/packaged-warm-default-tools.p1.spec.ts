@@ -59,9 +59,10 @@ test("warm default tools stay interactive while offline edits are inspected", as
     await expect(homePage(page)).toBeVisible();
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-    await expect(sidenav.getByRole("button", { name: "Back to project", exact: true })).toBeVisible();
-    await sidenav.getByText("Sessions", { exact: true }).hover();
-    await sidenav.getByRole("button", { name: "New session", exact: true }).click();
+    const widget = page.locator('[data-workbench-panel="side"]');
+    await expect(widget.getByRole("tab", { name: "Sessions", exact: true })).toBeVisible();
+    await widget.getByText("Sessions", { exact: true }).last().hover();
+    await widget.getByRole("button", { name: "New session", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("New session");
     const usableMilliseconds = Math.round(performance.now() - started);
     await entered.promise;

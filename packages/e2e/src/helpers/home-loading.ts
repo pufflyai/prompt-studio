@@ -10,7 +10,7 @@ export const verifyPageHeaders = async (page: Page) => {
   await expect(homePage(page)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
   await expect(header).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await page.getByRole("option", { name: "Home", exact: true }).click();
   await expect(homePage(page)).toBeVisible();
   await expect(header).toHaveCount(0);

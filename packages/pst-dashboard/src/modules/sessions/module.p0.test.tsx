@@ -46,6 +46,16 @@ test("session history returns to the composer and forward to its canonical conve
   expect(workbench.pages.getContent()?.resource).toMatchObject({ type: "session", extensionId: "pstdio", id: "saved" });
   workbench.dispose();
 });
+test("Go to sessions reveals the list without replacing an open conversation", async () => {
+  const workbench = fixture();
+  openSessionsPage(workbench, createDashboardSessionResource("saved", "Saved", "project-1"));
+  const before = workbench.pages.store.getState().location;
+  await workbench.commands.executeCommand(dashboardCommandIds.openSessions);
+  expect(workbench.layout.getActivePanel("side")?.viewId).toBe(contributionRefId(sessionBrowser.views.list));
+  expect(workbench.pages.store.getState().location).toEqual(before);
+  workbench.dispose();
+});
+
 test("global Sessions navigation establishes the selected project before opening its landing", async () => {
   const workbench = fixture();
   workbench.context.set(dashboardSelectedProjectIdContextKey, "project-1");

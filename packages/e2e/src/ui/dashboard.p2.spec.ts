@@ -195,7 +195,7 @@ test("dashboard opens Home for a selected project and resumes a resource after i
   ).toBe(false);
   const sidenav = page.getByRole("region", { name: "Sidenav" }).first();
   await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-  await sidenav.getByRole("option", { name: session.title, exact: true }).click();
+  await page.locator('[data-workbench-panel="side"]').getByRole("option", { name: session.title, exact: true }).click();
   await sidenav.getByRole("option", { name: "Home", exact: true }).click();
   await homePage(page).getByRole("button", { name: session.title, exact: true }).click();
 

@@ -120,7 +120,9 @@ try {
   await activePage.goto(`${runtime.origin}/projects/${project.id}/sessions`);
   const openConversation = async () => {
     await navigate(activePage, `/projects/${project.id}/sessions`);
+    await activePage.getByRole("option", { name: "Sessions", exact: true }).click();
     await activePage.getByRole("option", { name: "Memory conversation", exact: true }).click();
+    await activePage.getByRole("button", { name: "Close Sessions", exact: true }).click();
     await activePage.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
   };
   await openConversation();
@@ -147,6 +149,7 @@ try {
     .filter({ hasText: workspace.workspace_shorthand })
     .click();
   const files = activePage.getByRole("region", { name: "Files", exact: true });
+  await activePage.getByRole("button", { name: "Open Main left menu", exact: true }).click();
   await files.getByRole("option", { name: "memory.ts", exact: true }).click();
   await activePage.locator(".monaco-editor:visible").waitFor();
   const filePath = new URL(activePage.url()).pathname + new URL(activePage.url()).search;

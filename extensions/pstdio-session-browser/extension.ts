@@ -4,7 +4,6 @@ import {
   defineExtension,
   defineKeybinding,
   defineNavigationItem,
-  defineNavigationTree,
   definePage,
   definePlacement,
   defineView,
@@ -13,7 +12,6 @@ import {
   packageAsset,
   viewDataEvents,
   workbenchModes,
-  workbenchPages,
   workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "./refs";
@@ -143,6 +141,15 @@ const list = defineView({
     onMove: pinDroppedSession,
   },
 });
+const sessionsWidget = definePlacement({
+  id: "session-list",
+  mode: workbenchModes.project,
+  region: "side",
+  addableIn: ["side", "secondary"],
+  item: { kind: "view", view: list.ref, presence: "closed" },
+});
+const showSessions = { kind: "panel", panel: sessionsWidget.ref } as const;
+
 const links = defineView({
   id: "linked-resources",
   title: l10n("links.related", "Related resources"),
@@ -197,7 +204,7 @@ export default defineExtension({
   ],
   views: [conversation, list, links],
   pages: [sessions, compose, session, draft],
-  placements: [viewer],
+  placements: [viewer, sessionsWidget],
   viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
   navigationItems: [
     defineNavigationItem({
@@ -205,22 +212,13 @@ export default defineExtension({
       owner: workbenchModes.project,
       label: l10n("sessions.title", "Sessions"),
       icon: "messages-circle",
-      action: { kind: "page", page: sessions.ref },
+      action: showSessions,
       activity: {
         resourceKind: workbenchResourceKinds.session,
         browseHeads: browseChangeHeads.ref,
         refreshEvents: [viewDataEvents.sessionsChanged],
         refreshFields: ["change_positions", "archived"],
       },
-    }),
-  ],
-  navigationTrees: [
-    defineNavigationTree({ id: "sessions", owner: sessions.ref, view: list.ref, resourceScope: "project" }),
-    defineNavigationTree({
-      id: "legacy-sessions",
-      owner: workbenchPages.sessions,
-      view: list.ref,
-      resourceScope: "project",
     }),
   ],
   commandPaletteResources: [search],
@@ -251,7 +249,7 @@ export default defineExtension({
       layer: "go",
       key: "S",
       sticky: true,
-      action: { kind: "page", page: sessions.ref },
+      action: showSessions,
     }),
   ],
 });

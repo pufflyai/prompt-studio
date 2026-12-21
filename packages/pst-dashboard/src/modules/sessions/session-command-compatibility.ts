@@ -133,7 +133,17 @@ export const registerLegacySessionCommands = (ctx: WorkbenchModuleContext) => {
     { id: dashboardCommandIds.openSessions, label: "Go to sessions", category: "Sessions", icon: "MessagesSquare" },
     {
       execute: () => {
-        openSessionsPage(ctx);
+        const widget = ctx.modePlacements
+          .listPlacements("project")
+          .find(
+            ({ ref, item }) =>
+              ref.extensionId === sessionBrowser.views.list.extensionId &&
+              item.kind === "view" &&
+              contributionRefId(item.view) === contributionRefId(sessionBrowser.views.list),
+          );
+        if (!widget || !ctx.pages.store.getState().location || ctx.modes.getActiveModeId() !== "project")
+          openSessionsPage(ctx);
+        if (widget) return ctx.navigation.openPanel({ panel: widget.ref });
       },
     },
   );

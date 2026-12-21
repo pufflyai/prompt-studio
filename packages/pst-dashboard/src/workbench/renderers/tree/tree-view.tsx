@@ -237,8 +237,14 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     owner,
     onOpenResourceError,
   });
+  const draggable =
+    isSidenav ||
+    (hostRegion !== "main" &&
+      body.some((section) =>
+        section.nodes.some((node) => node.canDrag && node.target?.kind === "page" && node.target.resource),
+      ));
   const treeControls = {
-    draggable: isSidenav,
+    draggable,
     onToggleSection: toggleSection,
     onToggleNode: toggleNode,
     onReorderNodes,
@@ -249,7 +255,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
 
   return (
     <TreeListDragProvider
-      onDropOutside={isSidenav ? createTreeTabDropHandler(workbench) : undefined}
+      onDropOutside={draggable ? createTreeTabDropHandler(workbench) : undefined}
       sections={[...visibleHeaderSections, ...visibleSections, ...visibleFooterSections]}
       canMove={treeRenderer.canMove}
       onReorderSections={onMoveSection}

@@ -1,7 +1,8 @@
+import { switchSession } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import {
+  addSideNewSession,
   createResourceActionsProject,
-  openSessionSidePanel,
   prepareResourceActionsDashboard,
 } from "./helpers/resource-actions";
 
@@ -18,7 +19,8 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   const session = await response.json();
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
-  const row = page.locator('[data-workbench-region="sidenav"]').getByRole("option", { name: title, exact: true });
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
+  const row = page.locator('[data-workbench-panel="side"]').getByRole("option", { name: title, exact: true });
   await row.click();
   const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
   await expect(breadcrumb).toContainText(title);
@@ -48,7 +50,9 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   // before selecting this session in Side so the test exercises a real Side placement.
   await page.getByRole("option", { name: "Home", exact: true }).click();
   await expect(breadcrumb).toHaveText("Home");
-  await openSessionSidePanel(page, title);
+  const newSession = await addSideNewSession(page);
+  await newSession.click({ button: "right" });
+  await switchSession(page, title);
   await page.keyboard.press("Escape");
   await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await expect(row).toBeVisible();

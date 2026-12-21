@@ -4,6 +4,8 @@
 
 New conversations show **Pending** until their first turn starts. Empty saved conversations use the same indicator; completed turns keep their completed status.
 
+Choose **Sessions** in project navigation to open the Sessions widget in Side. Search, pin or start a session there. Selecting a conversation opens it in Main. Closing the widget leaves that conversation open. Workspace pages keep their own list of linked sessions.
+
 The **Sessions** entry in project navigation shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.
 
 Choose **Copy session ID** from a saved session's menu to share its full Prompt Studio ID with another agent. This includes failed sessions. `pst pstdio.session-browser copy-id --session-id <id>` returns the same reference for agent callers.

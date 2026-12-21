@@ -46,7 +46,11 @@ test("opens a session at its latest reply and keeps the reading position when re
   await expect.poll(gap).toBeLessThanOrEqual(2);
 
   // Nothing new arrived: the same transcript comes back where the reader left it.
+  await viewport.evaluate((element) => {
+    element.addEventListener("scrollend", () => element.setAttribute("data-e2e-scrolled", ""), { once: true });
+  });
   await viewport.press("PageUp");
+  await expect(viewport).toHaveAttribute("data-e2e-scrolled", "");
   await expect(side.getByRole("button", { name: "Scroll to latest message" })).toBeVisible();
   await expect.poll(gap).toBeGreaterThan(20);
   await viewport.evaluate((element) => element.setAttribute("data-e2e-retained", ""));
@@ -89,16 +93,19 @@ test("opens a session at its latest reply and keeps the reading position when re
   await expect.poll(gap).toBeLessThanOrEqual(2);
 
   // Hiding the panel and following a link back with nothing new keeps the reading position.
-  await viewport.press("PageUp");
-  await expect.poll(gap).toBeGreaterThan(20);
-  await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
-  await expect(viewport).toBeHidden();
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await page.getByRole("option", { name: "Another conversation", exact: true }).click();
   const link = page
     .locator('[data-workbench-panel="main"]')
     .getByRole("link", { name: /long conversation/i })
     .last();
   await expect(link).toBeVisible();
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
+  await expect(viewport).toBeVisible();
+  await viewport.press("PageUp");
+  await expect.poll(gap).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
+  await expect(viewport).toBeHidden();
   await link.click();
   await expect(viewport).toBeVisible();
   // Re-showing the panel re-measures its rows, so the offset can shift; the reader must not be moved to the latest reply.

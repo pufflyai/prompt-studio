@@ -89,7 +89,9 @@ for (const kind of ["streaming", "panels"] as const) {
         }, project.id);
         await page.goto(`${started.baseUrl}/projects/${project.id}/sessions`);
         phase("dashboard opened");
+        await page.getByRole("option", { name: "Sessions", exact: true }).click();
         await page.getByRole("option", { name: "Idle connection", exact: true }).click();
+        await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
         if (kind === "streaming") {
           await expectPackagedStreamingMotion(page, started.baseUrl, headers, folder, replaySessionId);
           phase("streaming and retained history checked");

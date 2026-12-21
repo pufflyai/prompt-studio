@@ -23,8 +23,13 @@ test("the production Sessions provider normalizes native chat, shared Side and p
     item: { kind: "binding", binding: { view: sessionBrowser.views.conversation } },
   });
   expect(runtime.navigationItems.find((item) => item.localId === "sessions")?.contribution.action).toMatchObject({
-    kind: "page",
-    page: sessionBrowser.pages.sessions,
+    kind: "panel",
+    panel: { kind: "placement", extensionId: sessionBrowserId, id: "session-list" },
   });
+  expect(runtime.placements.find((placement) => placement.localId === "session-list")?.contribution).toMatchObject({
+    region: "side",
+    item: { kind: "view", view: sessionBrowser.views.list, presence: "closed" },
+  });
+  expect(runtime.navigationTrees).toHaveLength(0);
   expect(runtime.commandPaletteResources).toHaveLength(1);
 });

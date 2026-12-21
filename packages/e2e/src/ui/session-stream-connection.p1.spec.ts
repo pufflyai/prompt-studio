@@ -131,7 +131,8 @@ test("reuses one shared connection while switching observed sessions", async ({ 
     await page.goto(`/projects/${project.id}/`);
     const sidenav = page.getByRole("region", { name: "Sidenav" }).first();
     await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-    await sidenav.getByRole("option", { name: "Session A", exact: true }).click();
+    const widget = page.locator('[data-workbench-panel="side"]');
+    await widget.getByRole("option", { name: "Session A", exact: true }).click();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id]);
     await expect.poll(() => retained).toEqual([sessions[0]!.id]);
     const connection = watchConnections[0];
@@ -140,10 +141,10 @@ test("reuses one shared connection while switching observed sessions", async ({ 
     // An unobserved compose draft may have closed its earlier connection. Saved sessions
     // must share this live ownership period without keeping that hidden draft subscribed.
     const openedWithSessionA = opened;
-    await sidenav.getByRole("option", { name: "Session B", exact: true }).click();
+    await widget.getByRole("option", { name: "Session B", exact: true }).click();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id, sessions[1]!.id]);
     await expect.poll(() => retained).toEqual([sessions[0]!.id, sessions[1]!.id]);
-    await sidenav.getByRole("option", { name: "Session A", exact: true }).click();
+    await widget.getByRole("option", { name: "Session A", exact: true }).click();
     await expect(page.getByRole("log").getByText(/^Fake Agent: completed "Session A/)).toBeVisible();
     await expect(page.getByRole("log").locator("[data-chat-activity]").getByRole("status")).toBeVisible();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id, sessions[1]!.id, sessions[0]!.id]);

@@ -1,7 +1,8 @@
+import { switchSession } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import {
+  addSideNewSession,
   createResourceActionsProject,
-  openSessionSidePanel,
   prepareResourceActionsDashboard,
 } from "./helpers/resource-actions";
 
@@ -23,31 +24,34 @@ test("Session menus share resource actions and switch through the full history",
   }
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
-  const nav = page.locator('[data-workbench-region="sidenav"]');
-  await expect(nav.getByRole("option", { name: "History 64", exact: true })).toBeVisible();
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
+  const widget = page.locator('[data-workbench-panel="side"]');
+  await expect(widget.getByRole("option", { name: "History 64", exact: true })).toBeVisible();
   const revealOldestSessions = async () => {
-    // Navigation retains the previous rows while the new owner's first page loads.
-    await expect(nav.locator("section[aria-busy]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
+    // Wait for the widget query to settle before paging through history.
+    await expect(widget.locator("section[aria-busy]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
     // Reaching the visible end fetches the next page before scrolling its rows into view.
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await widget.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
-    await expect(nav.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await expect(widget.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
+    await widget.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
   };
   await revealOldestSessions();
-  await nav.getByRole("option", { name: "Keep open", exact: true }).click();
+  await widget.getByRole("option", { name: "Keep open", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Keep open");
   const route = page.url();
-  // Conversations own their linked resources and a fresh, paginated session list.
-  await revealOldestSessions();
-  await nav.getByRole("option", { name: "Inspect this session", exact: true }).click({ button: "right" });
+  // The widget keeps the loaded pages when a row opens in Main.
+  await expect(widget.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
+  await widget.getByRole("option", { name: "Inspect this session", exact: true }).click({ button: "right" });
   const resourceGroup = () => page.getByRole("group", { name: "Session", exact: true });
   const expected = await resourceGroup().getByRole("menuitem").allTextContents();
   await page.keyboard.press("Escape");
-  await openSessionSidePanel(page, "Inspect this session");
+  const newSession = await addSideNewSession(page);
+  await newSession.click({ button: "right" });
+  await switchSession(page, "Inspect this session");
   await expect(page).toHaveURL(route);
   const side = page.locator('[data-workbench-panel-header="side"]');
   await side.getByRole("tab", { name: "Inspect this session", exact: true }).click({ button: "right" });

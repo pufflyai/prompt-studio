@@ -30,7 +30,8 @@ test("a header entry moves into an empty body and opens a side tab by dragging",
   const target = (await header.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
   await page.mouse.up();
-  await expect(side.locator('[data-testid="session-content"]:visible')).toHaveText("Review session");
+  await expect(side.getByRole("tab", { name: "Sessions", selected: true, exact: true })).toBeVisible();
+  await expect(side.getByRole("textbox", { name: "Search sessions" })).toBeVisible();
 });
 
 test("dropping a side conversation onto Main opens its session page", async ({ page }) => {

@@ -301,6 +301,7 @@ test("switching sessions keeps the last quota reading until the widget can fit t
   await expect(button).toHaveAttribute("aria-label", /^Claude Code/);
   await expect(button.locator("svg:visible")).toHaveCount(0);
   const initialFrame = await meterFrame.elementHandle();
+  await page.getByRole("option", { name: "Sessions", exact: true }).click();
   const width = (await button.boundingBox())!.width;
   try {
     await Promise.all([

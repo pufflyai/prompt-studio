@@ -66,18 +66,20 @@ export const verifySessionTools = async (page: Page) => {
     .locator("[data-workbench-tab]")
     .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("data-workbench-tab")));
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
-  await sidenav.getByRole("button", { name: "Back to project", exact: true }).click();
   await sidenav.getByRole("option", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
   const homeUrl = page.url();
   await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-  await expect(sidenav.getByRole("button", { name: "Back to project", exact: true })).toBeVisible();
+  await expect(side.getByRole("tab", { name: "Sessions", exact: true })).toBeVisible();
   await expect(page).toHaveURL(homeUrl);
-  await sidenav.getByText("Sessions", { exact: true }).hover();
-  await sidenav.getByRole("button", { name: "New session", exact: true }).click();
+  await side.getByText("Sessions", { exact: true }).last().hover();
+  await side.getByRole("button", { name: "New session", exact: true }).click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await expect(side.getByRole("tab")).toHaveCount(2);
+  await terminal.click();
+  await expect(terminal).toHaveAttribute("aria-selected", "true");
   await page.reload();
   await expect(sideSession).toBeVisible();
   await expect(terminal).toBeVisible();

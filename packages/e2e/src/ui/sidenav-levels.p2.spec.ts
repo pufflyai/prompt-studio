@@ -99,9 +99,10 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(row("Tickets")).toHaveAttribute("aria-selected", "true");
   await row("Sessions").click();
-  await expect(sidenav.getByText("Today", { exact: true })).toBeVisible();
+  const widget = page.locator('[data-workbench-panel="side"]');
+  await expect(widget.getByText("Today", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/tickets$/);
-  await row("Level session").click();
+  await widget.getByRole("option", { name: "Level session", exact: true }).click();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversation\?resource=/);
   const sessionUrl = page.url();
   await expect(headerRows).toHaveText(["Search", "Tickets", "Home"]);
@@ -109,8 +110,8 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Returning to project navigation keeps the session open in Main.
-  await leaveSidenavLevel(page);
+  // Closing the list keeps the conversation open in Main.
+  await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await expect(page).toHaveURL(sessionUrl);
   await expect(row("Sessions")).toBeVisible();
 
