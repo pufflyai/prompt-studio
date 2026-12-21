@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { stopChildProcess } from "../scripts/child-process";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";
-import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
+import { PACKAGED_BINARY_PATH, sqliteTestHostEnabled } from "./packaged-helpers";
 import { stagePackagedPackageCache } from "./packaged-package-cache";
 
 export type RuntimeDescriptor = {
@@ -124,7 +124,7 @@ export const startPackagedServe = async (
   signal?.throwIfAborted();
   stagePackagedPackageCache(tempRoot);
   // Keep the pilot database separate from the runner's shared package cache and fixture files.
-  const pilot = process.env.E2E_SQLITE === "1" && !env.PSTDIO_EXPERIMENTAL_SQLITE && !env.PSTDIO_HOME;
+  const pilot = sqliteTestHostEnabled() && !env.PSTDIO_EXPERIMENTAL_SQLITE && !env.PSTDIO_HOME;
   const home = env.PSTDIO_HOME ?? (pilot ? join(tempRoot, "sqlite-home") : tempRoot);
   const descriptorPath = join(home, "runtime.json");
   const {
