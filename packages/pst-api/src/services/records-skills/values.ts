@@ -3,6 +3,9 @@ import { assetReferenceSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { ExtensionCatalogAssetError } from "../extension-asset-catalog";
 
+// The upgrade maps legacy project skills to this owner and kind.
+export const projectSkillOwner = "pstdio.skill-browser";
+
 const fileSchema = z.union([z.string(), z.object({ $asset: assetReferenceSchema }).strict()]);
 const itemSchema = z.object({
   name: z.string().min(1),
