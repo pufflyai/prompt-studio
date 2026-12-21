@@ -87,7 +87,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status", "id", "receipt", "alertSource", "inboundId", "mirrorPending"],
+    equality: ["status", "id", "receipt", "uploadTs", "alertSource", "inboundId", "mirrorPending"],
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
@@ -102,6 +102,7 @@ export const channelIndexes: StorageRecordIndex[] = [
       targetChannel: { path: ["target", "channelId"], type: "string" },
       alertSource: { path: ["alertSource"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
+      uploadTs: { path: ["uploadTs"], type: "string" },
       streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
       retryAt: { path: ["retryAt"], type: "number" },

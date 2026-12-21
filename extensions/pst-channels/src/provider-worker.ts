@@ -8,6 +8,7 @@ import {
   type PostResult,
   type SlackFileResult,
   type SlackTarget,
+  uploadTimestamp,
 } from "./delivery";
 import { type Inbound, readBinding } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
@@ -46,7 +47,8 @@ export function postResult(value: unknown): PostResult {
   if (value && typeof value === "object" && "kind" in value) {
     switch (value.kind) {
       case "delivered":
-        if ("messageId" in value && opaque(value.messageId)) return { kind: "delivered", messageId: value.messageId };
+        if ("messageId" in value && opaque(value.messageId))
+          return { kind: "delivered", messageId: value.messageId, ...uploadTimestamp(value) };
         break;
       case "accessDenied":
       case "authorizationPending":

@@ -874,9 +874,23 @@ test("shares the answer and screenshot together, rechecking permission before co
       )
     )
       return Response.json({ ok: false, error: mode });
+    if (mode === "immediate")
+      return Response.json({
+        ok: true,
+        files: [
+          { id: "F123", shares: { public: { C123: [{ ts: "1710000002.000003", thread_ts: target.threadTs }] } } },
+        ],
+      });
     return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
   };
   const info = () => {
+    if (mode === "thread" || mode === "other") {
+      const thread_ts = mode === "thread" ? target.threadTs : "1710000003.000004";
+      return Response.json({
+        ok: true,
+        file: { id: "F123", shares: { private: { C123: [{ ts: "1710000002.000003", thread_ts }] } } },
+      });
+    }
     if (mode === "limited_info") {
       mode = "ok";
       return new Response(null, { status: 429, headers: { "retry-after": "1" } });
@@ -958,6 +972,16 @@ test("shares the answer and screenshot together, rechecking permission before co
     expect(performance.now() - started).toBeGreaterThanOrEqual(990);
     mode = "no_metadata";
     expect(await rootPost()).toEqual({ kind: "uncertain" });
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    mode = "other";
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    mode = "thread";
+    const mapped = { kind: "delivered", messageId: "F123", uploadTs: "1710000002.000003" } as const;
+    expect(await post()).toEqual(mapped);
+    mode = "immediate";
+    calls.length = 0;
+    expect(await post()).toEqual(mapped);
+    expect(calls).not.toContain("/api/files.info");
     mode = "lost";
     expect(await post()).toEqual({ kind: "uncertain" });
     mode = "slow";

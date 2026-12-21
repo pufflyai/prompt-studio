@@ -22,7 +22,8 @@ export async function postReceipt(ctx: CommandContext, id: string, timeoutMs = 3
       const delivery = await Promise.race([journal.read(id), stopped.promise]);
       if (!delivery || delivery.status === "uncertain" || (delivery.status === "delivered" && !delivery.receipt))
         throw channelError("delivery_uncertain", `Slack delivery ${id} is uncertain. Check Slack before retrying.`);
-      if (delivery.status === "delivered" && delivery.receipt) return delivery.receipt;
+      if (delivery.status === "delivered" && delivery.receipt)
+        return { receipt: delivery.receipt, uploadTs: delivery.uploadTs };
       if (delivery.status === "abandoned" || (delivery.status === "failed" && delivery.retryAt === null)) {
         const reason = delivery.error ?? delivery.status;
         throw channelError(reason, `Slack delivery ${id} failed (${reason}).`);

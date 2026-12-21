@@ -25,7 +25,12 @@ async function inConversation(ctx: CommandContext, event: Inbound, messageTs: st
     index: "deliveries",
     where: {
       all: [
-        { field: "receipt", op: "eq", value: messageTs },
+        {
+          any: [
+            { field: "receipt", op: "eq", value: messageTs },
+            { field: "uploadTs", op: "eq", value: messageTs },
+          ],
+        },
         { field: "targetTeam", op: "eq", value: event.teamId },
         { field: "targetChannel", op: "eq", value: event.channelId },
         { field: "status", op: "eq", value: "delivered" },

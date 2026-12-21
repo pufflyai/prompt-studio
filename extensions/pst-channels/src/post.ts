@@ -147,8 +147,8 @@ export const post = defineCommand({
   },
   async run(ctx, input) {
     const { id, target } = await enqueuePost(ctx, input);
-    const receipt = await postReceipt(ctx, id);
-    return { id, target, status: "delivered" as const, receipt };
+    const { receipt, uploadTs } = await postReceipt(ctx, id);
+    return { id, target, status: "delivered" as const, receipt, ...(uploadTs ? { messageTs: uploadTs } : {}) };
   },
 });
 

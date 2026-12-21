@@ -8,6 +8,7 @@ import {
   type SlackStreamAction,
   type SlackTarget,
   slackMessageId,
+  uploadTimestamp,
 } from "./delivery";
 import {
   encodeGatewayFrame,
@@ -64,7 +65,7 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
         typeof value.messageId === "string" &&
         (slackMessageId.test(value.messageId) || slackFileId.test(value.messageId))
       ) {
-        return { kind: "delivered", messageId: value.messageId };
+        return { kind: "delivered", messageId: value.messageId, ...uploadTimestamp(value) };
       }
       break;
     case "rateLimited":

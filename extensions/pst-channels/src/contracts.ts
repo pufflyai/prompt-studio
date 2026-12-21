@@ -45,7 +45,7 @@ type Result =
   | undefined
   | { kind: "retry" | "unavailable"; reason?: "missing_scope" }
   | { kind: "file"; name: string; size: number; mimeType: string | null; data?: string }
-  | { kind: "delivered"; messageId: string }
+  | { kind: "delivered"; messageId: string; uploadTs?: string }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "rejected" | "uncertain" | "accessDenied" | "authorizationPending" };
 export const describe = contract<{ request: object }, Description>("provider.describe.v1", { schema });

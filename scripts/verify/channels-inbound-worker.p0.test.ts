@@ -1968,12 +1968,13 @@ test("the Slack provider and router check both workers and revoke an in-flight r
       expect(await authorize?.()).toBe(true);
       expect(await authorize?.()).toBe(true);
       expect(await authorize?.()).toBe(false);
-      return { kind: "delivered", messageId: "F123" };
+      return { kind: "delivered", messageId: "F123", uploadTs: "1710000002.000003" };
     };
     const target = { teamId: account, generation, channelId: root.channelId, threadTs: root.threadTs };
     expect(await adapter.transport.post({ target, text: "screens", files, authorize: async () => true })).toEqual({
       kind: "delivered",
       messageId: "F123",
+      uploadTs: "1710000002.000003",
     });
     transport.post = gatewayPost;
     const result = await adapter.transport.post({
