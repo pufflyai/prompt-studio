@@ -12,6 +12,7 @@ import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { createTestApp } from "./test-utils/create-test-app";
 import { expectRejection } from "./test-utils/expect-rejection";
 import { folderProjectInput } from "./test-utils/folder-project-input";
+import { testProjectHome } from "./test-utils/test-project-home";
 
 setDefaultTimeout(20_000);
 
@@ -140,60 +141,55 @@ describe("app database close", () => {
     });
   });
 
-  test("closes the database when startup fails after the database opened", async () => {
-    await withTempRoot(async (root) => {
-      const fileInTheWay = join(root, "not-a-folder");
-      writeFileSync(fileInTheWay, "");
-
-      await expectRejection(
-        createTestApp({ databasePath: join(root, "pstdio.db"), storageRoot: join(fileInTheWay, "storage") }),
-      ).toThrow();
-
-      await reopen(root);
-    });
+  testProjectHome("closes the database when startup fails after the database opened", async ({ open, storageRoot }) => {
+    const initial = await open();
+    await initial.close();
+    rmSync(storageRoot, { recursive: true, force: true });
+    writeFileSync(storageRoot, "");
+    try {
+      await expectRejection(open()).toThrow();
+    } finally {
+      rmSync(storageRoot);
+    }
+    const again = await open();
+    await again.close();
   });
-
-  test("closes the database when another part fails to close", async () => {
-    await withTempRoot(async (root) => {
-      const handle = await createTestApp({ databasePath: join(root, "pstdio.db"), storageRoot: join(root, "storage") });
-      spyOn(handle.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
-
-      await expectRejection(handle.close()).toThrow("automation close failed");
-
-      await reopen(root);
-    });
+  testProjectHome("closes the database when another part fails to close", async ({ open }) => {
+    const handle = await open();
+    spyOn(handle.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
+    await expectRejection(handle.close()).toThrow("automation close failed");
+    const again = await open();
+    await again.close();
   });
-
-  test("drains session hook reads before closing the database even when cleanup fails", async () => {
-    await withTempRoot(async (root) => {
-      const handle = await createTestApp({ databasePath: join(root, "pstdio.db"), storageRoot: join(root, "storage") });
-      const entered = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
-      const getWorkspace = handle.deps.workspaceSessionService.getWorkspaceBySessionId;
-      spyOn(handle.deps.workspaceSessionService, "getWorkspaceBySessionId").mockImplementation(async (id) => {
-        entered.resolve();
-        await release.promise;
-        return getWorkspace(id);
+  testProjectHome("drains session hook reads before closing the database even when cleanup fails", async ({ open }) => {
+    const handle = await open();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const getWorkspace = handle.deps.workspaceSessionService.getWorkspaceBySessionId;
+    spyOn(handle.deps.workspaceSessionService, "getWorkspaceBySessionId").mockImplementation(async (id) => {
+      entered.resolve();
+      await release.promise;
+      return getWorkspace(id);
+    });
+    spyOn(handle.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
+    handle.deps.sessionService.emitStartedHook({ id: "pending-hook", project_id: "project", status: "in_progress" });
+    await entered.promise;
+    let settled = false;
+    const closing = handle
+      .close()
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      )
+      .finally(() => {
+        settled = true;
       });
-      spyOn(handle.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
-      handle.deps.sessionService.emitStartedHook({ id: "pending-hook", project_id: "project", status: "in_progress" });
-      await entered.promise;
-      let settled = false;
-      const closing = handle
-        .close()
-        .then(
-          () => undefined,
-          (error: unknown) => error,
-        )
-        .finally(() => {
-          settled = true;
-        });
-      await Bun.sleep(0);
-      expect(settled).toBe(false);
-      release.resolve();
-      expect(await closing).toEqual(new Error("automation close failed"));
-      await reopen(root);
-    });
+    await Bun.sleep(0);
+    expect(settled).toBe(false);
+    release.resolve();
+    expect(await closing).toEqual(new Error("automation close failed"));
+    const again = await open();
+    await again.close();
   });
 });
 
