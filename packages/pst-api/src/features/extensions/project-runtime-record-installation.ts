@@ -58,7 +58,19 @@ export const installRecordRuntimeCandidate = async (input: {
 }) => {
   const { state, records, sources } = input;
   input.validate();
-  const resume = await state.executions.pauseInstallation();
+  // An installer can wait for provisioning while holding the current command.
+  // Adding a separate owner cannot replace its indexes. Existing models still
+  // need the drain because their admission proof includes the catalog revision.
+  const requiresDrain =
+    state.indexesUntrusted ||
+    !sources.previousCompatible(state) ||
+    state.current?.recordStorage?.some(
+      (previous) =>
+        previous.bundles.length > 0 ||
+        input.source.recordStorage?.find((next) => next.extensionId === previous.extensionId)?.fingerprint !==
+          previous.fingerprint,
+    );
+  const resume = requiresDrain ? await state.executions.pauseInstallation() : undefined;
   const previousTrust = state.indexesUntrusted;
   state.indexesUntrusted = true;
   let candidate: Awaited<ReturnType<typeof sources.candidate>> | undefined;
@@ -105,7 +117,7 @@ export const installRecordRuntimeCandidate = async (input: {
       if (!published) state.indexesUntrusted = true;
     }
     candidate?.cancel();
-    resume();
+    resume?.();
   }
   if (published) {
     publication!.notify();
