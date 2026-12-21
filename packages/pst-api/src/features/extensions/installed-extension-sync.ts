@@ -1,6 +1,7 @@
 import { basename, join } from "node:path";
 import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { getExtensionApiVersionError } from "pst-extensions";
+import { PreparationUnavailableError } from "pst-extensions/preparation-client";
 import {
   ProjectNotFoundError,
   type PruneProjectExtensionInstancesInput,
@@ -81,6 +82,9 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
     try {
       loaded = await load(sourcePath, { accepted: true, extensionApiMode });
     } catch (error) {
+      // Shutdown and worker saturation invalidate the whole snapshot. Treating
+      // either as a broken package would delete installed choices during pruning.
+      if (error instanceof PreparationUnavailableError) throw error;
       try {
         const metadataOnly = readExtensionSourceMetadata(sourcePath);
         if (
