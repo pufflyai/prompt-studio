@@ -1,24 +1,6 @@
 import { expect } from "bun:test";
-import { join } from "node:path";
 import { testProjectHome } from "../../../test-utils/test-project-home";
-import type { EndpointApp } from "../../../test-utils/test-with-app";
-import { writeExtension } from "../../extensions/default-extensions-test-fixtures";
-import { enableSkillSource } from "./skill-source.fixture";
-
-const seedRecordSkills = async (handle: EndpointApp, sourcePath: string, projectId: string, names: string[]) => {
-  await enableSkillSource(handle, projectId, sourcePath, "skill-browser");
-  const owner = { projectId, ownerId: "pstdio.skill-browser" };
-  const service = handle.deps.recordsService!;
-  await service.registerKinds({ ...owner, kinds: { skill: { indexes: [{ equality: ["name"] }] } } });
-  await service.forOwner(owner).commit({
-    operationId: "seed",
-    edits: names.map((name) => ({
-      id: `skill:${name}`,
-      kind: "skill",
-      replace: { name, description: "A skill", files: { "SKILL.md": `# ${name}` } },
-    })),
-  });
-};
+import { seedRecordSkills, writeRecordSkillSource } from "./skill-source.fixture";
 
 testProjectHome(
   "skill queries page resolved skills with canonical fields and a terminal null",
@@ -36,15 +18,7 @@ testProjectHome(
           await deps.skillService.create({ project_id: project.id, name, description: "A skill", files: [] });
         await deps.skillService.create({ project_id: other.id, name: "other", description: "Other", files: [] });
       } else {
-        const sourcePath = join(root, "skill-browser");
-        writeExtension(sourcePath, "skill-browser", undefined, `^${deps.extensionApiMode.apiVersion}`);
-        await Bun.write(
-          join(sourcePath, "extension.ts"),
-          `export default {
- storage:{kinds:{skill:{indexes:[{equality:["name"]}]}}},
- skills:[{id:"declared",ref:{kind:"skill",id:"declared"},from:{records:{kind:"skill"}}}]
-};`,
-        );
+        const sourcePath = await writeRecordSkillSource(root, handle);
         await seedRecordSkills(handle, sourcePath, project.id, names);
         await seedRecordSkills(handle, sourcePath, other.id, ["other"]);
       }

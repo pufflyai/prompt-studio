@@ -16,3 +16,5 @@ Editable Markdown workspace files on SQLite retain their full text through resta
 SQLite workspaces and sessions accept links to their own project without requiring an extension ID. Project labels and metadata survive conversion and restart in private history.
 
 If you forget a workspace while its provider is still creating it, SQLite now ignores the late result and leaves the workspace deleted.
+
+After an upgrade or restart, reconnecting clients refresh their project list even when the new host reuses event sequence numbers.
