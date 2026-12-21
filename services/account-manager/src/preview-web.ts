@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { previewPath } from "./workspaces/preview-link";
@@ -80,7 +81,7 @@ export async function previewWeb(auth: Authentication, request: Request, send = 
       await response.body?.cancel();
       return denied(response.status >= 500 ? 503 : response.status);
     }
-    const invitation = new URL((await response.json()).url);
+    const invitation = new URL(z.object({ url: z.url() }).parse(await response.json()).url);
     if (
       invitation.protocol !== "https:" ||
       invitation.pathname !== "/.pc/open" ||
