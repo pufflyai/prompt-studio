@@ -189,9 +189,13 @@ await runScenario("B6", async (capture) => {
       const title = ticket.title ?? ticket.values?.title;
       assert(title, "Expected generated ticket title missing");
       assert.match(title, /^Planner stress background \d{4}/);
+      // Status grouping can move this ticket outside the viewport. The list
+      // keeps the focused option mounted across that move.
+      const movingRow = rows.and(page.getByRole("option", { name: title, exact: true }));
+      await movingRow.focus();
       const moving = performance.now();
       await runtime.execute(fixture.projectId, "update-ticket", { id: ticket.id, status: "In Progress" });
-      await expect(rows.filter({ hasText: title })).toContainText("In Progress");
+      await expect(movingRow).toContainText("In Progress");
       await afterPaint(page);
       // Drain command bodies before navigation discards their CDP resource handles.
       await drain();
@@ -207,7 +211,7 @@ await runScenario("B6", async (capture) => {
       if (!(await page.getByRole("textbox", { name: "Search this view" }).isVisible()))
         await page.getByRole("button", { name: "Search this view" }).click();
       await page.getByRole("textbox", { name: "Search this view" }).fill(title);
-      await expect(rows.filter({ hasText: title })).toContainText("In Progress");
+      await expect(movingRow).toContainText("In Progress");
       await afterPaint(page);
       capture.record("reopen", performance.now() - reopening);
       await drain();
