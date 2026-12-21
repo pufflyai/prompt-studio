@@ -1,6 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
+import type { monitorGateway } from "./gateway-monitor";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import { postAllowed } from "./post";
@@ -57,7 +58,7 @@ export const outboundWorker = async (
   transport: DeliveryTransport,
   signal: AbortSignal,
   providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
-  progress: (phase: string) => void = () => {},
+  monitor?: ReturnType<typeof monitorGateway>,
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
@@ -89,7 +90,7 @@ export const outboundWorker = async (
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
   while (await localGateway(true)) {
-    progress("mirrors");
+    monitor?.progress("mirrors");
     const version = queueVersion();
     if (Date.now() >= nextMirror) {
       mirrorCursor = await recoverMirrors(ctx, mirrorCursor).catch(() => undefined);
@@ -99,23 +100,24 @@ export const outboundWorker = async (
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
     const attemptInProgress = async (workerId: string, delivery: Delivery) =>
       workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
-    progress("reconcile");
+    monitor?.progress("reconcile");
     const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
     if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
-    progress("inbound");
+    monitor?.progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
-    progress("deliveries");
+    monitor?.progress("deliveries");
     const [queued, retryable] = await Promise.all([
       lookupPending(ctx, "queued", running.teamId),
       lookupPending(ctx, "failed", running.teamId),
     ]);
     const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
+    const results: (Delivery | undefined)[] = [];
     for (const { fields } of [...queued.records, ...retryable.records]) {
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
-      progress("dispatch");
+      monitor?.progress("dispatch");
       const result = await dispatchDelivery({
         id: fields.id,
         journal,
@@ -124,16 +126,18 @@ export const outboundWorker = async (
             transport.post({ target: { ...target, generation: running.generation }, ...request }),
         },
         workerId: running.runId,
-        authorize,
+        authorize: (delivery) => (monitor ? monitor.authorize(() => authorize(delivery)) : authorize(delivery)),
         loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
+      results.push(result);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
-    progress("wait");
+    monitor?.dispatched(results);
+    monitor?.progress("wait");
     await waitForQueue(version, pause, signal);
-    progress("gateway");
+    monitor?.progress("gateway");
   }
 };

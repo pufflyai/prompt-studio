@@ -10,7 +10,7 @@ import {
   type SlackTarget,
   uploadTimestamp,
 } from "./delivery";
-import { monitorGateway } from "./gateway-monitor";
+import { bounded, monitorGateway } from "./gateway-monitor";
 import { type Inbound, readBinding } from "./inbound-store";
 import { outboundWorker } from "./outbound";
 import {
@@ -271,16 +271,29 @@ export const runProvider = async (
   if (subject.runId !== running.runId || subject.deviceId !== running.deviceId) return;
   let health: Health = "offline";
   try {
-    if (!(await installation(ctx, providerOf(running.teamId)))) {
+    const deadline = Date.now() + 45_000;
+    const start = async () => {
+      const provider = providerOf(running.teamId);
+      if (!(await installation(ctx, provider))) return null;
+      if (ctx.signal.aborted || Date.now() >= deadline) return;
+      let api = await describeConnection(ctx, running, "start");
+      while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
+        await Bun.sleep(500);
+        if (ctx.signal.aborted || Date.now() >= deadline) return;
+        api = await describeConnection(ctx, running, "start");
+      }
+      return { api, revision: await installation(ctx, provider) };
+    };
+    const started = await bounded(start(), 60_000);
+    if (started === undefined) {
+      ctx.logger.warn("Channel gateway startup stalled.", { runId: running.runId, generation: running.generation });
+      return;
+    }
+    if (!started) {
       health = "provider_unavailable";
       return;
     }
-    let api = await describeConnection(ctx, running, "start");
-    const deadline = Date.now() + 45000;
-    while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
-      await Bun.sleep(500);
-      api = await describeConnection(ctx, running, "start");
-    }
+    const { api, revision } = started;
     const { workerId, health: state } = api.info;
     if (state !== "verified") {
       if (
@@ -293,7 +306,6 @@ export const runProvider = async (
       return;
     }
     health = "offline";
-    const revision = await installation(ctx, providerOf(running.teamId));
     if (!revision) {
       health = "provider_unavailable";
       return;
@@ -313,9 +325,9 @@ export const runProvider = async (
         transport,
         monitor.signal,
         monitor.active,
-        monitor.progress,
+        monitor,
       );
-      await Promise.race([work.then(monitor.ownershipLost), monitor.ended]);
+      await monitor.supervise(work);
     } finally {
       if (reactionRoutes.get(ctx.projectId) === reactions) reactionRoutes.delete(ctx.projectId);
       if (monitor.close() === "provider_unavailable") health = "provider_unavailable";
@@ -324,6 +336,9 @@ export const runProvider = async (
     ctx.logger.warn("Channel provider unavailable.");
   } finally {
     if (!ctx.signal.aborted) await report(health);
-    await describeConnection(ctx, running, "stop").catch(() => undefined);
+    await bounded(
+      describeConnection(ctx, running, "stop").catch(() => undefined),
+      15_000,
+    );
   }
 };

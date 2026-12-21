@@ -765,7 +765,11 @@ test("the supervisor keeps its gateway lease during slow work only while it owns
   }
 });
 
-test.each(["status", "deliveries"])("supervise reports offline before alerts expire when %s hangs", async (phase) => {
+test.each([
+  "start",
+  "status",
+  "deliveries",
+])("supervise reports offline before alerts expire when %s hangs", async (phase) => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
   const blocked = Promise.withResolvers<void>();
@@ -794,18 +798,128 @@ test.each(["status", "deliveries"])("supervise reports offline before alerts exp
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
     await blocked.promise;
-    expect((await readConnection(storage)).value?.health).toBe("verified");
+    expect((await readConnection(storage)).value?.health).toBe(phase === "start" ? "starting" : "verified");
     jest.advanceTimersByTime(6 * 60_000);
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "offline" });
     await worker;
     expect(JSON.stringify(logs)).toContain("stalled");
-    expect(JSON.stringify(logs)).toContain("verified");
+    expect(JSON.stringify(logs)).toContain(phase === "start" ? "starting" : "verified");
     expect(JSON.stringify(logs)).toContain("offline");
     storage.records.query = query;
     await connectionCommands.reconcile.run(ctx, {});
     expect(runs).toHaveLength(1);
     expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 1 });
+  } finally {
+    controller.abort();
+    resume.resolve();
+    await worker;
+    jest.useRealTimers();
+  }
+});
+
+test.each([
+  "deferred",
+  "authorization",
+  "post",
+])("a stalled routine alert preserves send certainty during %s", async (phase) => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "queued", inboundAppId: "A123" });
+  ctx.source = "automation";
+  mockWorker(ctx, async () => "verified");
+  await writeBinding(storage, {
+    schema: 1,
+    generation: 1,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    enabled: true,
+    workspaceId: baseConnection.workspaceId,
+    senderIds: ["U123"],
+    agentTarget: { agentId: "agent", revision: "source:current" },
+  });
+  const id = "alert-test";
+  await stageDelivery(
+    storage,
+    {
+      id,
+      revision: 1,
+      destination: "updates",
+      target: { teamId: "T123", channelId: "C123", generation: 1 },
+      grantId: "routine",
+      grantRevision: "approved",
+      sourceRevision: (await readBinding(storage, "C123")).record.revision,
+      grantSubject: {
+        kind: "automation",
+        deviceId: baseConnection.deviceId,
+        runId: "routine-run",
+        commandRef: "pstdio.agents.command.run",
+      },
+      status: "queued",
+      attempts: 0,
+      receipt: null,
+      error: null,
+      retryAt: null,
+      createdAt: Date.now(),
+    },
+    "synthetic alert",
+  );
+  const controller = new AbortController();
+  Object.assign(ctx, { signal: controller.signal });
+  const resume = Promise.withResolvers<void>();
+  let checks = 0;
+  let posts = 0;
+  const execute = ctx.commands.execute;
+  ctx.commands.execute = (async (ref, input) => {
+    const operation = (input?.params as { request?: { operation: string } }).request?.operation;
+    if (operation === "post") {
+      posts++;
+      await resume.promise;
+      return { ok: true, status: "success", value: { kind: "delivered", messageId: "1234567890.123456" } };
+    }
+    if (ref.id === "routines.show") {
+      checks++;
+      if (phase === "deferred") throw new Error("routine unavailable");
+      if (phase === "authorization" && checks === 2) await resume.promise;
+      return {
+        ok: true,
+        status: "success",
+        value: {
+          id: "routine",
+          agentId: "agent",
+          enabled: true,
+          agentEnabled: true,
+          deviceId: baseConnection.deviceId,
+          revision: "approved",
+        },
+      };
+    }
+    if (ref.id === "external-policy")
+      return {
+        ok: true,
+        status: "success",
+        value: { agentId: "agent", revision: "source:current", contractVersion: 1, enabled: true },
+      };
+    const result = await execute(ref, input);
+    if (result.ok) Object.assign(result.value as object, { appId: "A123" });
+    return result;
+  }) as typeof ctx.commands.execute;
+  jest.useFakeTimers();
+  const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
+  try {
+    for (let i = 0; i < 26; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(15_000);
+    }
+    expect(checks).toBeGreaterThanOrEqual(2);
+    expect((await readConnection(storage)).value?.health).toBe("offline");
+    await worker;
+    await connectionCommands.reconcile.run(ctx, {});
+    const expected = phase === "post" ? { status: "uncertain", attempts: 1 } : { status: "queued", attempts: 0 };
+    expect(await deliveryJournal(storage).read(id)).toMatchObject({ ...expected, receipt: null });
+    resume.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(posts).toBe(phase === "post" ? 1 : 0);
+    expect(await deliveryJournal(storage).read(id)).toMatchObject({ ...expected, receipt: null });
   } finally {
     controller.abort();
     resume.resolve();
