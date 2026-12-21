@@ -79,6 +79,34 @@ export const orderReactions = () => {
   };
 };
 
+// A rejected reservation is never proof of a deliberate reaction. Retry its
+// deletion under the message lock when storage is available again.
+function chosenReactions(root: string, team: string, bot: string) {
+  const saved = reactionMarkers(root, team, bot, "chosen");
+  const rejected = new Set<string>();
+  const forget = async (channel: string, ts: string) => {
+    await saved.forget(channel, ts);
+    rejected.delete(`${channel}:${ts}`);
+  };
+  return {
+    ...saved,
+    forget,
+    async rollback(channel: string, ts: string) {
+      rejected.add(`${channel}:${ts}`);
+      await forget(channel, ts).catch(() => console.warn("Could not roll back the rejected Slack eyes reservation."));
+    },
+    async owns(channel: string, ts: string) {
+      if (!rejected.has(`${channel}:${ts}`)) return saved.owns(channel, ts);
+      await forget(channel, ts).catch(() => undefined);
+      return false;
+    },
+    async remember(channel: string, ts: string) {
+      if (rejected.has(`${channel}:${ts}`)) await forget(channel, ts);
+      return saved.remember(channel, ts);
+    },
+  };
+}
+
 type CheckWrite = (
   target: import("./delivery").SlackTarget,
   authorize: () => Promise<import("./delivery").DeliveryAuthorization>,
@@ -86,7 +114,7 @@ type CheckWrite = (
 function agentReactions(
   client: WebClient,
   markers: ReturnType<typeof reactionMarkers>,
-  chosen: ReturnType<typeof reactionMarkers>,
+  chosen: ReturnType<typeof chosenReactions>,
   removing: ReturnType<typeof reactionMarkers>,
   signal: AbortSignal,
   bot: string,
@@ -123,9 +151,7 @@ function agentReactions(
       if (reserved === null) return { kind: "rejected" } as const;
       const outcome = await writeReaction(client, args, action);
       if (reserved && outcome && outcome !== "absent" && outcome.kind !== "uncertain")
-        await chosen.forget(args.channel, messageTs).catch(() => {
-          console.warn("Could not roll back the rejected Slack eyes reservation.");
-        });
+        await chosen.rollback(args.channel, messageTs);
       return outcome;
     };
     const run = async (): Promise<PostResult | undefined> => {
@@ -186,7 +212,7 @@ export function botReactions(
   check: CheckWrite,
 ) {
   const markers = reactionMarkers(root, team, bot);
-  const chosen = reactionMarkers(root, team, bot, "chosen");
+  const chosen = chosenReactions(root, team, bot);
   const removing = reactionMarkers(root, team, bot, "removing");
   const ordered = orderReactions();
   const retries = new Map<string, ReturnType<typeof setTimeout>>();

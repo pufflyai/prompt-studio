@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
@@ -1081,7 +1081,8 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
     reactions: {
       async add() {
         adds++;
-        rmSync(join(root, "markers"), { recursive: true, force: true });
+        if (adds > 1) return;
+        renameSync(join(root, "markers"), join(root, "saved"));
         await Bun.write(join(root, "markers"), "not a directory");
         throw { data: { error: "invalid_name" } };
       },
@@ -1107,6 +1108,12 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
     });
     expect(result.kind).toBe("rejected");
     expect(adds).toBe(failure === "reserve" ? 0 : 1);
+    if (failure === "rollback") {
+      rmSync(join(root, "markers"));
+      renameSync(join(root, "saved"), join(root, "markers"));
+      await transport.react("add", "C123", target.threadTs);
+      expect(adds).toBe(2);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
