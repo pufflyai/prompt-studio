@@ -1,6 +1,6 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -8,73 +8,76 @@ import {
 } from "../../harnesses/test-harness-registry";
 
 for (const release of ["completion", "unlimited"] as const) {
-  test(`device workspace capacity counts distinct workspaces and drains in order after ${release}`, async () => {
-    const starts: string[] = [];
-    const app = await createTestApp({
-      harnessRegistry: createTestHarnessRegistry([
-        createTestHarnessRecord("fake", {
-          provider: {
-            start: (_ctx, input) => {
-              starts.push(input.prompt);
-              return { agentSessionId: crypto.randomUUID(), done: new Promise(() => {}), stop: () => {} };
+  testWithApp(
+    `device workspace capacity counts distinct workspaces and drains in order after ${release}`,
+    async (open) => {
+      const starts: string[] = [];
+      const app = await open({
+        harnessRegistry: createTestHarnessRegistry([
+          createTestHarnessRecord("fake", {
+            provider: {
+              start: (_ctx, input) => {
+                starts.push(input.prompt);
+                return { agentSessionId: crypto.randomUUID(), done: new Promise(() => {}), stop: () => {} };
+              },
+              getMessages: () => [],
             },
-            getMessages: () => [],
-          },
-        }),
-      ]),
-    });
-    const request = async (path: string, body?: unknown, method = "POST") => {
-      const response = await app.app.request(`/v1/${path}`, {
-        method: body === undefined ? "GET" : method,
-        headers: { "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+          }),
+        ]),
       });
-      expect(response.ok).toBe(true);
-      return response.json();
-    };
-    try {
-      expect(await request("workspaces/capacity")).toMatchObject({ activeCount: 0, limit: null });
-      const settingsBefore = (await app.deps.syncService.getFullState()).settings;
-      await request("workspaces/capacity", { limit: 1 }, "PATCH");
-      expect((await app.deps.syncService.getFullState()).settings).toEqual(settingsBefore);
-      const projects = [];
-      for (const name of ["First", "Second", "Third"])
-        projects.push(await request("projects", folderProjectInput({ name })));
-      const start = (project: { id: string }, prompt: string) =>
-        request("sessions", {
-          project_id: project.id,
-          title: prompt,
-          prompt,
-          agent: testHarnessId("fake"),
+      const request = async (path: string, body?: unknown, method = "POST") => {
+        const response = await app.app.request(`/v1/${path}`, {
+          method: body === undefined ? "GET" : method,
+          headers: { "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
         });
-      const first = await start(projects[0], "first");
-      const same = await start(projects[0], "same workspace");
-      expect(same.status).toBe("in_progress");
-      const second = await start(projects[1], "second");
-      const third = await start(projects[2], "third");
-      expect([second.status, third.status]).toEqual(["queued", "queued"]);
-      expect(await request("workspaces/capacity")).toMatchObject({ activeCount: 1, limit: 1 });
-      if (release === "completion") {
-        await app.deps.sessionService.transitionStatus(first.id, "completed");
-        expect((await app.deps.sessionService.get(second.id))?.status).toBe("queued");
-        await app.deps.sessionService.transitionStatus(same.id, "completed");
-        expect((await app.deps.sessionService.get(second.id))?.status).toBe("in_progress");
-        expect((await app.deps.sessionService.get(third.id))?.status).toBe("queued");
+        expect(response.ok).toBe(true);
+        return response.json();
+      };
+      try {
+        expect(await request("workspaces/capacity")).toMatchObject({ activeCount: 0, limit: null });
+        const settingsBefore = (await app.deps.syncService.getFullState()).settings;
+        await request("workspaces/capacity", { limit: 1 }, "PATCH");
+        expect((await app.deps.syncService.getFullState()).settings).toEqual(settingsBefore);
+        const projects = [];
+        for (const name of ["First", "Second", "Third"])
+          projects.push(await request("projects", folderProjectInput({ name })));
+        const start = (project: { id: string }, prompt: string) =>
+          request("sessions", {
+            project_id: project.id,
+            title: prompt,
+            prompt,
+            agent: testHarnessId("fake"),
+          });
+        const first = await start(projects[0], "first");
+        const same = await start(projects[0], "same workspace");
+        expect(same.status).toBe("in_progress");
+        const second = await start(projects[1], "second");
+        const third = await start(projects[2], "third");
+        expect([second.status, third.status]).toEqual(["queued", "queued"]);
         expect(await request("workspaces/capacity")).toMatchObject({ activeCount: 1, limit: 1 });
-        await app.deps.sessionService.transitionStatus(second.id, "completed");
-      } else {
-        await request("workspaces/capacity", { limit: null }, "PATCH");
+        if (release === "completion") {
+          await app.deps.sessionService.transitionStatus(first.id, "completed");
+          expect((await app.deps.sessionService.get(second.id))?.status).toBe("queued");
+          await app.deps.sessionService.transitionStatus(same.id, "completed");
+          expect((await app.deps.sessionService.get(second.id))?.status).toBe("in_progress");
+          expect((await app.deps.sessionService.get(third.id))?.status).toBe("queued");
+          expect(await request("workspaces/capacity")).toMatchObject({ activeCount: 1, limit: 1 });
+          await app.deps.sessionService.transitionStatus(second.id, "completed");
+        } else {
+          await request("workspaces/capacity", { limit: null }, "PATCH");
+        }
+        expect((await app.deps.sessionService.get(third.id))?.status).toBe("in_progress");
+        expect(starts).toEqual(["first", "same workspace", "second", "third"]);
+        expect(await request("workspaces/capacity")).toMatchObject({ activeCount: release === "completion" ? 1 : 3 });
+      } finally {
+        await app.close();
       }
-      expect((await app.deps.sessionService.get(third.id))?.status).toBe("in_progress");
-      expect(starts).toEqual(["first", "same workspace", "second", "third"]);
-      expect(await request("workspaces/capacity")).toMatchObject({ activeCount: release === "completion" ? 1 : 3 });
-    } finally {
-      await app.close();
-    }
-  });
+    },
+  );
 }
 
-test("SDK capacity and extension follow-ups use the same device limit", async () => {
+testWithApp("SDK capacity and extension follow-ups use the same device limit", async (open) => {
   const { createClient } = await import("@pstdio/sdk/client");
   const { createWorkspacesApi } = await import("../../extensions/command-environment/workspaces");
   const { createSessionsApi } = await import("../../extensions/command-environment/sessions");
@@ -84,7 +87,7 @@ test("SDK capacity and extension follow-ups use the same device limit", async ()
       getMessages: () => [],
     },
   });
-  const app = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
+  const app = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
   const client = createClient({
     baseUrl: "http://localhost",
     fetch: ((url, init) => app.app.request(String(url), init)) as typeof fetch,

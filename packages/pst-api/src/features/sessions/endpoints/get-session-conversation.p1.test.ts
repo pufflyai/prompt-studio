@@ -1,12 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { HarnessExit, HarnessSession, SessionMessage } from "pst-api-contracts";
 import type { RuntimeHarnessRecord } from "pst-extensions";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import type { AppBindings } from "../../../types";
 import {
   createTestHarnessRecord,
@@ -67,8 +65,7 @@ const createFakeHarnessRecord = (): RuntimeHarnessRecord => {
 };
 
 let app: OpenAPIHono<AppBindings>;
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
+let handle: EndpointApp;
 
 const waitForSessionStatus = async (sessionId: string, expectedStatus: string) => {
   for (let attempt = 0; attempt < 30; attempt += 1) {
@@ -115,22 +112,14 @@ const extractTextParts = (messages: unknown[]) => {
   return texts;
 };
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-get-session-conversation-test-"));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([createFakeHarnessRecord()]),
-  });
-  app = handle.app;
-});
-
-afterAll(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("GET /v1/sessions/:id/conversation", () => {
+describeProjectApp("GET /v1/sessions/:id/conversation", (setup) => {
+  setup(
+    (host) => {
+      handle = host;
+      app = host.app;
+    },
+    () => ({ harnessRegistry: createTestHarnessRegistry([createFakeHarnessRecord()]) }),
+  );
   test("returns the full conversation payload", async () => {
     const promptA = "first prompt";
     const promptB = "second prompt";

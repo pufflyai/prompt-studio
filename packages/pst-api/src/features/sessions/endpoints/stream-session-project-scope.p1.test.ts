@@ -1,11 +1,8 @@
-import { expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, mock } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -14,8 +11,7 @@ import {
 
 const AGENT_ID = testHarnessId("fake");
 
-test("completed session replay does not use a host-wide harness disabled for the project", async () => {
-  const root = mkdtempSync(join(tmpdir(), "pstdio-stream-project-harness-scope-test-"));
+testWithApp("completed session replay does not use a host-wide harness disabled for the project", async (open) => {
   const disabledProjects = new Set<string>();
   const hostMessage: SessionMessage = {
     id: "host-message",
@@ -28,10 +24,8 @@ test("completed session replay does not use a host-wide harness disabled for the
     if (scope?.projectId && disabledProjects.has(scope.projectId)) return null;
     return baseRegistry.get(id, scope);
   });
-  const handle = await createTestApp({
-    databasePath: ":memory:",
+  const handle = await open({
     harnessRegistry: { ...baseRegistry, get },
-    storageRoot: join(root, "storage"),
   });
 
   try {
@@ -62,6 +56,5 @@ test("completed session replay does not use a host-wide harness disabled for the
     expect(body).toContain('"status":"completed"');
   } finally {
     await handle.close();
-    rmSync(root, { recursive: true, force: true });
   }
 });
