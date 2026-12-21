@@ -1,15 +1,9 @@
-import { afterEach, expect, test } from "bun:test";
-import {
-  cleanupSessionAttachmentTestRoots,
-  createIsolatedApp,
-  createProject,
-  FAKE_ID,
-} from "./session-attachments.test-utils";
+import { expect } from "bun:test";
+import { testWithApp } from "../../../test-utils/test-with-app";
+import { createIsolatedApp, createProject, FAKE_ID } from "./session-attachments.test-utils";
 
-afterEach(cleanupSessionAttachmentTestRoots);
-
-test("refuses an invalid chosen session UUID before creating a session", async () => {
-  const isolated = await createIsolatedApp();
+testWithApp("refuses an invalid chosen session UUID before creating a session", async (open) => {
+  const isolated = await createIsolatedApp(open);
   try {
     const project = await createProject(isolated.app, "Invalid automation identity");
     const response = await isolated.app.request("/v1/sessions", {
@@ -25,8 +19,8 @@ test("refuses an invalid chosen session UUID before creating a session", async (
   }
 });
 
-test("keeps a chosen session ID and refuses a repeated create without new effects", async () => {
-  const isolated = await createIsolatedApp();
+testWithApp("keeps a chosen session ID and refuses a repeated create without new effects", async (open) => {
+  const isolated = await createIsolatedApp(open);
   try {
     const project = await createProject(isolated.app, "Stable automation sessions");
     const id = crypto.randomUUID();
@@ -50,8 +44,8 @@ test("keeps a chosen session ID and refuses a repeated create without new effect
   }
 });
 
-test("admits only one of concurrent creates using the same chosen session ID", async () => {
-  const isolated = await createIsolatedApp();
+testWithApp("admits only one of concurrent creates using the same chosen session ID", async (open) => {
+  const isolated = await createIsolatedApp(open);
   try {
     const project = await createProject(isolated.app, "Concurrent automation sessions");
     const id = crypto.randomUUID();
@@ -72,8 +66,8 @@ test("admits only one of concurrent creates using the same chosen session ID", a
   }
 });
 
-test("keeps a chosen queued session ID without admitting a second queue entry on retry", async () => {
-  const isolated = await createIsolatedApp({ deferExit: true });
+testWithApp("keeps a chosen queued session ID without admitting a second queue entry on retry", async (open) => {
+  const isolated = await createIsolatedApp(open, { deferExit: true });
   try {
     const project = await createProject(isolated.app, "Queued automation sessions");
     await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });

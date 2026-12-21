@@ -1,18 +1,14 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import type { HarnessStartInput } from "pst-api-contracts";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
-  cleanupSessionAttachmentTestRoots,
   createIsolatedApp,
   createProject,
   FAKE_ID,
   uploadAttachment,
   waitForCompleted,
 } from "./session-attachments.test-utils";
-
-afterAll(() => {
-  cleanupSessionAttachmentTestRoots();
-});
 
 const blockDispatchStartedMarker = (isolated: Awaited<ReturnType<typeof createIsolatedApp>>) => {
   const original = isolated.deps.sessionQueueEntriesService.createDispatchStarted;
@@ -48,8 +44,8 @@ const submitStart = (
     }),
   });
 
-test("a concurrent DELETE cannot remove an attachment from an accepted prompt", async () => {
-  const isolated = await createIsolatedApp();
+testWithApp("a concurrent DELETE cannot remove an attachment from an accepted prompt", async (open) => {
+  const isolated = await createIsolatedApp(open);
   const { app, deps } = isolated;
   const scanned = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
@@ -86,8 +82,8 @@ test("a concurrent DELETE cannot remove an attachment from an accepted prompt", 
 });
 
 describe("session attachment delete guard", () => {
-  test("rejects deleting a start attachment while create is submitting refs", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("rejects deleting a start attachment while create is submitting refs", async (open) => {
+    const isolated = await createIsolatedApp(open);
     const marker = blockDispatchStartedMarker(isolated);
     try {
       const project = await createProject(isolated.app, "Create Submit Race Delete Guard Project");
@@ -123,8 +119,8 @@ describe("session attachment delete guard", () => {
     }
   });
 
-  test("rejects deleting a follow-up attachment while follow-up is submitting refs", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("rejects deleting a follow-up attachment while follow-up is submitting refs", async (open) => {
+    const isolated = await createIsolatedApp(open);
     const marker = blockDispatchStartedMarker(isolated);
     try {
       const project = await createProject(isolated.app, "Follow-up Submit Race Delete Guard Project");
@@ -171,86 +167,92 @@ describe("session attachment delete guard", () => {
     }
   });
 
-  test("rejects deleting a direct-dispatched start attachment immediately after create returns", async () => {
-    const isolated = await createIsolatedApp({ delayHarnessResolutionAfterGets: 3 });
-    try {
-      const project = await createProject(isolated.app, "Immediate Create Delete Guard Project");
-      const attachment = await uploadAttachment(isolated.app, project.id, {
-        name: "immediate-create.txt",
-        content: "create context",
-        type: "text/plain",
-      });
-      const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
+  testWithApp(
+    "rejects deleting a direct-dispatched start attachment immediately after create returns",
+    async (open) => {
+      const isolated = await createIsolatedApp(open, { delayHarnessResolutionAfterGets: 3 });
+      try {
+        const project = await createProject(isolated.app, "Immediate Create Delete Guard Project");
+        const attachment = await uploadAttachment(isolated.app, project.id, {
+          name: "immediate-create.txt",
+          content: "create context",
+          type: "text/plain",
+        });
+        const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
 
-      const createRes = await submitStart(isolated.app, project.id, attachment.file_id);
-      expect(createRes.status).toBe(201);
-      expect(isolated.harness.start).not.toHaveBeenCalled();
+        const createRes = await submitStart(isolated.app, project.id, attachment.file_id);
+        expect(createRes.status).toBe(201);
+        expect(isolated.harness.start).not.toHaveBeenCalled();
 
-      const deleteRes = await isolated.app.request(
-        `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
-        { method: "DELETE" },
-      );
-      expect(deleteRes.status).toBe(409);
-      expect(await isolated.deps.fileService.get(attachment.file_id)).not.toBeNull();
-      expect(existsSync(uploadedFile!.storage_path)).toBe(true);
+        const deleteRes = await isolated.app.request(
+          `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
+          { method: "DELETE" },
+        );
+        expect(deleteRes.status).toBe(409);
+        expect(await isolated.deps.fileService.get(attachment.file_id)).not.toBeNull();
+        expect(existsSync(uploadedFile!.storage_path)).toBe(true);
 
-      const created = (await createRes.json()) as { id: string };
-      isolated.harness.releaseHarnessResolution();
-      await waitForCompleted(isolated, created.id);
-    } finally {
-      isolated.harness.releaseHarnessResolution();
-      await isolated.close();
-    }
-  });
+        const created = (await createRes.json()) as { id: string };
+        isolated.harness.releaseHarnessResolution();
+        await waitForCompleted(isolated, created.id);
+      } finally {
+        isolated.harness.releaseHarnessResolution();
+        await isolated.close();
+      }
+    },
+  );
 
-  test("rejects deleting a direct-dispatched follow-up attachment immediately after follow-up returns", async () => {
-    const isolated = await createIsolatedApp({ delayHarnessResolutionAfterGets: 2 });
-    try {
-      const project = await createProject(isolated.app, "Immediate Follow-up Delete Guard Project");
-      const session = await isolated.deps.sessionService.create({
-        project_id: project.id,
-        title: "Follow-up attachment",
-        agent: FAKE_ID,
-        cwd: "/tmp",
-        status: "completed",
-      });
-      await isolated.deps.sessionService.update(session.id, { agent_session_id: "agent-follow-up" });
-      const attachment = await uploadAttachment(isolated.app, project.id, {
-        name: "immediate-follow-up.txt",
-        content: "follow-up context",
-        type: "text/plain",
-      });
-      const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
+  testWithApp(
+    "rejects deleting a direct-dispatched follow-up attachment immediately after follow-up returns",
+    async (open) => {
+      const isolated = await createIsolatedApp(open, { delayHarnessResolutionAfterGets: 2 });
+      try {
+        const project = await createProject(isolated.app, "Immediate Follow-up Delete Guard Project");
+        const session = await isolated.deps.sessionService.create({
+          project_id: project.id,
+          title: "Follow-up attachment",
+          agent: FAKE_ID,
+          cwd: "/tmp",
+          status: "completed",
+        });
+        await isolated.deps.sessionService.update(session.id, { agent_session_id: "agent-follow-up" });
+        const attachment = await uploadAttachment(isolated.app, project.id, {
+          name: "immediate-follow-up.txt",
+          content: "follow-up context",
+          type: "text/plain",
+        });
+        const uploadedFile = await isolated.deps.fileService.get(attachment.file_id);
 
-      const followUpRes = await isolated.app.request(`/v1/sessions/${session.id}/follow-up`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          prompt: "Continue with this before resume",
-          attachments: [{ file_id: attachment.file_id }],
-        }),
-      });
-      expect(followUpRes.status).toBe(200);
-      expect(isolated.harness.resume).not.toHaveBeenCalled();
+        const followUpRes = await isolated.app.request(`/v1/sessions/${session.id}/follow-up`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            prompt: "Continue with this before resume",
+            attachments: [{ file_id: attachment.file_id }],
+          }),
+        });
+        expect(followUpRes.status).toBe(200);
+        expect(isolated.harness.resume).not.toHaveBeenCalled();
 
-      const deleteRes = await isolated.app.request(
-        `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
-        { method: "DELETE" },
-      );
-      expect(deleteRes.status).toBe(409);
-      expect(await isolated.deps.fileService.get(attachment.file_id)).not.toBeNull();
-      expect(existsSync(uploadedFile!.storage_path)).toBe(true);
+        const deleteRes = await isolated.app.request(
+          `/v1/projects/${project.id}/session-attachments/${attachment.file_id}`,
+          { method: "DELETE" },
+        );
+        expect(deleteRes.status).toBe(409);
+        expect(await isolated.deps.fileService.get(attachment.file_id)).not.toBeNull();
+        expect(existsSync(uploadedFile!.storage_path)).toBe(true);
 
-      isolated.harness.releaseHarnessResolution();
-      await waitForCompleted(isolated, session.id);
-    } finally {
-      isolated.harness.releaseHarnessResolution();
-      await isolated.close();
-    }
-  });
+        isolated.harness.releaseHarnessResolution();
+        await waitForCompleted(isolated, session.id);
+      } finally {
+        isolated.harness.releaseHarnessResolution();
+        await isolated.close();
+      }
+    },
+  );
 
-  test("rejects deleting a direct-dispatched attachment while the session is active", async () => {
-    const isolated = await createIsolatedApp({ deferExit: true });
+  testWithApp("rejects deleting a direct-dispatched attachment while the session is active", async (open) => {
+    const isolated = await createIsolatedApp(open, { deferExit: true });
     try {
       const project = await createProject(isolated.app, "Direct Dispatch Delete Guard Project");
       const attachment = await uploadAttachment(isolated.app, project.id, {
@@ -288,8 +290,8 @@ describe("session attachment delete guard", () => {
 });
 
 describe("session attachment delete with stale session files", () => {
-  test("deletes an unsubmitted attachment when a persisted session file is missing from disk", async () => {
-    const isolated = await createIsolatedApp();
+  testWithApp("deletes an unsubmitted attachment when a persisted session file is missing from disk", async (open) => {
+    const isolated = await createIsolatedApp(open);
     try {
       const project = await createProject(isolated.app, "Missing Session File Delete Guard Project");
       const attachment = await uploadAttachment(isolated.app, project.id, {

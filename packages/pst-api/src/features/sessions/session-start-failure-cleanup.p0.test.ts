@@ -1,6 +1,6 @@
-import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn } from "bun:test";
+import { testWithApp } from "../../test-utils/test-with-app";
 import {
-  cleanupSessionAttachmentTestRoots,
   createIsolatedApp,
   createProject,
   FAKE_ID,
@@ -20,13 +20,9 @@ afterEach(() => {
   process.off("unhandledRejection", collectUnhandled);
 });
 
-afterAll(() => {
-  cleanupSessionAttachmentTestRoots();
-});
-
 describe("session start failure cleanup", () => {
-  test("logs a failed cleanup instead of leaving an unhandled rejection", async () => {
-    const isolated = await createIsolatedApp({ startThrows: true });
+  testWithApp("logs a failed cleanup instead of leaving an unhandled rejection", async (open) => {
+    const isolated = await createIsolatedApp(open, { startThrows: true });
     try {
       const project = await createProject(isolated.app, "Start Failure Cleanup Project");
       const cleanupFailed = Promise.withResolvers<void>();
@@ -50,8 +46,8 @@ describe("session start failure cleanup", () => {
     }
   });
 
-  test("a failed queued dispatch does not fail the status change that released capacity", async () => {
-    const isolated = await createIsolatedApp({ deferExit: true });
+  testWithApp("a failed queued dispatch does not fail the status change that released capacity", async (open) => {
+    const isolated = await createIsolatedApp(open, { deferExit: true });
     try {
       const project = await createProject(isolated.app, "Queued Dispatch Failure Project");
       await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
