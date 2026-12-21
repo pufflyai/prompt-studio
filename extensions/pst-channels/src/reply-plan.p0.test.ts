@@ -1,6 +1,7 @@
 import { expect, setSystemTime, test } from "bun:test";
 import { projectRecordId } from "@pstdio/sdk/data";
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { commandRef } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { channelsStorage } from "./channels-storage.fixture";
 import { type DeliveryTransport, type PostResult, resolveDelivery, type SlackStreamAction } from "./delivery";
@@ -8,10 +9,13 @@ import { acceptInbound, type Binding, inboundId, readInbound, writeBinding } fro
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
+import { permit, providerTransport } from "./provider-worker";
+import { recoverReaction } from "./reaction-recovery";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
 import { maxSlackReplyLength, planReplySegments } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
 import { type Connection, deliveryJournal, readConnection, save, stageDeliveryPayload, writeConnection } from "./store";
+import { react, reactionRoutes } from "./task-reaction";
 import { replyId } from "./task-reply";
 import { maxRequestPromptLength, slackRequest } from "./thread-reply";
 
@@ -76,9 +80,20 @@ const answered: Messages = [
   { id: "answer", role: "assistant", parts: [{ type: "text", text: "The build is green again." }] },
 ];
 
-const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) => {
+const setup = async ({
+  replyMode,
+  session,
+}: {
+  replyMode?: Binding["replyMode"];
+  session?: "new" | "existing";
+} = {}) => {
   const storage = channelsStorage();
-  await writeBinding(storage, { ...binding, ...(replyMode ? { replyMode } : {}) });
+  const { agentTarget: _agent, ...source } = binding;
+  const target = session === "new" ? { harness: { harnessId: "agent" } } : { sessionId: "native-session" };
+  await writeBinding(storage, {
+    ...(session ? { ...source, ...target } : binding),
+    ...(replyMode ? { replyMode } : {}),
+  });
   const audiencePartition = Bun.CryptoHasher.hash(
     "sha256",
     JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", root.threadTs, 1]),
@@ -1425,7 +1440,7 @@ test("a multipart answer without a plan keeps its first text across retries", as
   expect((await inbound())?.status).toBe("completed");
 });
 
-test("the plan keeps the eyes reaction, and the answer clears it", async () => {
+test("the first Supervisor reply clears the working reaction", async () => {
   const { ctx, state, posts, drain, finish, cleared } = await setup();
   let stopped = false;
   Object.assign(ctx, {
@@ -1437,7 +1452,7 @@ test("the plan keeps the eyes reaction, and the answer clears it", async () => {
   state.messages = planned;
   await drain(2);
   expect(posts).toEqual([opening]);
-  expect(cleared).toEqual([]);
+  expect(cleared).toContain(inboundId(root));
   expect(stopped).toBeTrue();
   finish("completed");
   await drain(4);
@@ -1636,4 +1651,272 @@ test.each(["app_mention", "message"] as const)("a direct thread mention cannot f
     status: "failed",
     diagnostic: "missing_reply",
   });
+});
+
+test.each([
+  "Supervisor",
+  "existing",
+  "new",
+] as const)("%s requests can react only in their thread without replacing the reply", async (kind) => {
+  const { ctx, storage, drain, finish, posts, state, cleared } = await setup({
+    replyMode: "multipart",
+    session: kind === "Supervisor" ? undefined : kind,
+  });
+  const targets: string[] = [];
+  if (kind !== "Supervisor") {
+    ctx.sessions.get = async () =>
+      ({ id: "native-session", workspaceId: running.workspaceId, agent: "agent" }) as never;
+    ctx.sessions.submissions = {
+      get: async () => state.receipt,
+      submit: async ({ key, target }) => {
+        targets.push(target.kind);
+        state.receipt = {
+          key,
+          projectId: ctx.projectId,
+          requestId,
+          sessionId: "native-session",
+          deviceId: running.deviceId,
+          status: "running",
+          assistantMessageIds: [],
+          audiencePartition: "",
+        };
+        return state.receipt;
+      },
+    };
+  }
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  await drain(2);
+  const subject = {
+    kind: "session-request" as const,
+    sessionId: "native-session",
+    requestId,
+    deviceId: running.deviceId,
+  };
+  const task = {
+    ...ctx,
+    invocation: { authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject } },
+  };
+  const calls: unknown[] = [];
+  reactionRoutes.set(ctx.projectId, slackRouter(ctx, calls).reactions);
+  try {
+    if (kind !== "Supervisor") expect(targets).toEqual([kind]);
+    state.messages = planned;
+    await drain(2);
+    expect(cleared.length > 0).toBe(kind === "Supervisor");
+    const other = "1710000001.000002";
+    const followup = "1710000002.000003";
+    await acceptInbound(storage, { ...root, eventId: "Ev456", messageTs: other, threadTs: other });
+    await acceptInbound(storage, { ...root, eventId: "Ev789", messageTs: followup });
+    await expect(react.run(task, { emoji: ":x:" })).rejects.toThrow("emoji");
+    await expect(react.run(task, { emoji: "x", messageTs: other })).rejects.toThrow("conversation");
+    await expect(react.run(task, { emoji: "x", messageTs: "1710000001.000009" })).rejects.toThrow("conversation");
+    await react.run(task, { emoji: "white_check_mark" });
+    await react.run(task, { emoji: "x", remove: true, messageTs: followup });
+    const address = { account: "T123", conversation: "C123", thread: root.threadTs };
+    expect(calls).toMatchObject([
+      { address, operation: "reaction", action: "add", emoji: "white_check_mark", messageTs: root.messageTs },
+      { address, operation: "reaction", action: "remove", emoji: "x", messageTs: followup },
+    ]);
+    for (const messageTs of [other, followup]) {
+      const current = await readInbound(storage, inboundId({ ...root, messageTs }));
+      await save(storage, current.record, { ...current.value!, status: "completed" });
+    }
+    finish("completed");
+    await expect(react.run(task, { emoji: "x" })).rejects.toThrow("conversation");
+    await drain(5);
+    expect(posts).toContain("The build is green again.");
+    await expect(react.run(task, { emoji: "x" })).rejects.toThrow("conversation");
+  } finally {
+    reactionRoutes.delete(ctx.projectId);
+  }
+});
+
+test.each(["cancelled", "failed", "plan"] as const)("recovery cleans up Supervisor eyes after %s", async (end) => {
+  const { storage, drain, finish, state } = await setup();
+  await drain(2);
+  const removals: string[] = [];
+  const recover = () =>
+    recoverReaction(
+      storage,
+      { teamId: root.teamId, generation: 1 },
+      root.appId,
+      { ...root, version: 1, generation: 1, kind: "checkReaction" },
+      (event) => removals.push(event.id),
+    );
+  await recover();
+  expect(removals).toEqual([]);
+  if (end === "plan") state.messages = planned;
+  else finish(end);
+  await drain(2);
+  await recover();
+  expect(removals).toEqual([inboundId(root)]);
+});
+
+test("the provider receives working eyes for Supervisor even when native status succeeds", async () => {
+  const { ctx, drain, finish } = await setup();
+  const writes: unknown[] = [];
+  const router = slackRouter(ctx, writes);
+  Object.assign(ctx, router.callbacks);
+  await drain(2);
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      operation: "reaction",
+      action: "add",
+      emoji: "eyes",
+      messageTs: root.messageTs,
+      address: { account: "T123", conversation: "C123", thread: root.threadTs },
+    }),
+  );
+  finish("cancelled");
+  await drain(2);
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      operation: "clearReaction",
+      event: expect.objectContaining({ messageTs: root.messageTs }),
+    }),
+  );
+});
+
+function slackRouter(ctx: CommandContext, writes: unknown[]) {
+  return providerTransport(
+    {
+      ...ctx,
+      commands: {
+        ...ctx.commands,
+        execute: (async (command, input) => {
+          if (command.id !== "deliver") return ctx.commands.execute(command, input);
+          const request = (input.params as { request: import("./contracts").DeliveryRequest }).request;
+          if (request.operation === "reaction" && !request.working) {
+            const subject = {
+              kind: "automation" as const,
+              commandRef: "pstdio.channels.command.supervise",
+              runId: "gateway-run",
+              deviceId: running.deviceId,
+            };
+            const worker = {
+              ...ctx,
+              invocation: {
+                authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject },
+              },
+            };
+            const allowed = await permit.run(worker, { id: request.id });
+            if (!allowed) return { ok: true, status: "success", value: { kind: "accessDenied" } };
+            writes.push(request);
+            return { ok: true, status: "success", value: { kind: "delivered", messageId: request.messageTs } };
+          }
+          writes.push(request);
+          return { ok: true, status: "success", value: true };
+        }) as CommandContext["commands"]["execute"],
+      },
+    },
+    running,
+    {
+      write: {
+        ...commandRef({ id: "deliver", extensionId: "pstdio.channel-slack" }),
+        extensionId: "pstdio.channel-slack",
+      },
+      info: {
+        account: "T123",
+        appId: "A123",
+        features: ["working", "threads", "reactions"],
+        workerId: "gateway-run",
+        health: "verified",
+      },
+      inspect: async () => {
+        throw new Error("unused");
+      },
+    },
+  );
+}
+
+test("a rejected opening leaves eyes until the request ends", async () => {
+  const { drain, transport, state, cleared, finish } = await setup();
+  await drain(2);
+  state.messages = planned;
+  transport.post = async () => ({ kind: "rejected" });
+  await drain(2);
+  expect(cleared).toEqual([]);
+  finish("failed");
+  await drain(2);
+  expect(cleared).toContain(inboundId(root));
+});
+
+test("a plan first sent at completion clears eyes before the answer is confirmed", async () => {
+  const { drain, transport, finish, cleared, posts } = await setup();
+  await drain(2);
+  finish("completed");
+  const send = transport.post;
+  transport.post = async (input) =>
+    input.text === opening ? send(input) : { kind: "rateLimited", retryAfterMs: 60000 };
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  expect(cleared).toContain(inboundId(root));
+});
+
+test("an opening clears eyes for messages already joined to the Supervisor request", async () => {
+  const { storage, drain, state, cleared } = await setup();
+  await drain(2);
+  const joined = { ...root, eventId: "Ev222", messageTs: "1710000002.000003" };
+  await acceptInbound(storage, joined);
+  const entry = await readInbound(storage, inboundId(joined));
+  await save(storage, entry.record, {
+    ...entry.value!,
+    joinedId: inboundId(root),
+    requestId,
+    sessionId: "native-session",
+    status: "submitted",
+  });
+  state.messages = planned;
+  await drain();
+  expect(cleared).toContain(inboundId(joined));
+});
+
+test("recovery restores a Supervisor submission interrupted before its request ID was saved", async () => {
+  const { ctx, storage, drain, state, inbound } = await setup();
+  await drain();
+  const submitting = await inbound();
+  await drain();
+  await save(storage, (await readInbound(storage, inboundId(root))).record, submitting!);
+  const writes: unknown[] = [];
+  Object.assign(ctx, slackRouter(ctx, writes).callbacks);
+  await drain();
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      operation: "restoreOwner",
+      event: expect.objectContaining({ supervisor: true, messageTs: root.messageTs }),
+    }),
+  );
+  expect((await inbound())?.requestId).toBe(requestId);
+  expect(state.prompts).toHaveLength(1);
+});
+
+test("recovery keeps eyes on a message that joined after the opening plan", async () => {
+  const { ctx, storage, state, drain } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const joined = { ...root, eventId: "Ev333", messageTs: "1710000003.000004" };
+  await acceptInbound(storage, joined);
+  await drain();
+  const execute = ctx.commands.execute;
+  ctx.commands.execute = (async (command, input) => {
+    if (command.id === "external-receipt")
+      return {
+        ok: true,
+        status: "success",
+        value: { contractVersion: 1, runId: "external-key", status: "submitted", target: state.receipt },
+      };
+    return execute(command, input);
+  }) as CommandContext["commands"]["execute"];
+  await drain();
+  expect((await readInbound(storage, inboundId(joined))).value?.joinedId).toBe(inboundId(root));
+  const removed: string[] = [];
+  await recoverReaction(
+    storage,
+    { teamId: root.teamId, generation: 1 },
+    root.appId,
+    { ...joined, version: 1, generation: 1, kind: "checkReaction" },
+    (event) => removed.push(event.id),
+  );
+  expect(removed).toEqual([]);
 });

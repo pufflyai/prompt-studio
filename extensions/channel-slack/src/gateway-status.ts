@@ -47,10 +47,15 @@ export const gatewayStatus = (
   };
   return {
     workingIds: active,
+    handles(channel: string, ts: string) {
+      return Array.from(active.values()).some((event) => event.channelId === channel && event.messageTs === ts);
+    },
     fallback(frame: unknown, add: (event: Inbound) => void) {
-      if (!matchesGateway(frame, address) || frame.kind !== "statusFallback") return false;
+      if (!matchesGateway(frame, address) || (frame.kind !== "statusFallback" && frame.kind !== "statusVerified"))
+        return false;
       for (const event of active.values()) {
         if (
+          (frame.kind === "statusFallback" || event.supervisor) &&
           event.botUserId === frame.botUserId &&
           event.channelId === frame.channelId &&
           event.messageTs === frame.messageTs
@@ -167,7 +172,20 @@ export const receiveStatus = (
     if (!thread.provisional.size) return true;
     const allowed = await audience?.(channel).catch(() => false);
     if (!current()) return false;
-    if (allowed) thread.provisional.clear();
+    if (allowed) {
+      for (const messageTs of thread.provisional)
+        write(
+          encodeGatewayFrame({
+            version: 1,
+            ...address,
+            kind: "statusVerified",
+            botUserId,
+            channelId: channel,
+            messageTs,
+          }),
+        );
+      thread.provisional.clear();
+    }
     return thread.provisional.size < thread.owners.size;
   };
   const show = async (thread: Thread, channel: string, ts: string, current: () => boolean) => {

@@ -21,6 +21,7 @@ import {
   readDestination,
   writeDestination,
 } from "./store";
+import { react } from "./task-reaction";
 import { reply } from "./task-reply";
 
 const deliveryId = params.text({ label: l10n("deliveries.id", "Delivery ID"), required: true });
@@ -335,6 +336,7 @@ export const channelCommands = {
   destinations,
   send,
   reply,
+  react,
   ownerSend,
   testDestination,
   ownerTestDestination,

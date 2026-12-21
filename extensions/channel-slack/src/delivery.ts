@@ -28,7 +28,12 @@ export type SlackFileResult =
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 
+export type MessageReaction = { protect?: boolean; action: "add" | "remove"; emoji: string; messageTs: string };
+export const emojiName = /^[a-z0-9_+-]{1,100}(?:::skin-tone-[2-6])?$/;
 export interface DeliveryTransport {
+  reaction?(
+    input: MessageReaction & { target: SlackTarget; authorize: () => Promise<DeliveryAuthorization> },
+  ): Promise<PostResult>;
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
     target: SlackTarget;

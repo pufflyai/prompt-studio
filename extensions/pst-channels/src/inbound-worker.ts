@@ -17,11 +17,18 @@ import {
   writeThread,
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
-import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import {
+  answerEarlyPlan,
+  closeEarlyPlan,
+  planMayBeVisible,
+  planOpening,
+  planStepIds,
+  sendEarlyPlan,
+} from "./reply-plan";
 import { requestOwner, steering } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, currentDelivery, save } from "./store";
+import { type Connection, currentDelivery, deliveryJournal, save } from "./store";
 import { allowsQuietReply, slackRequest } from "./thread-reply";
 import { restoreWorking } from "./working-inbox";
 
@@ -183,7 +190,7 @@ const advanceInbound = async (
   }
   const thread = await associateThread(ctx, event, receipt);
   // A join the agent refused leaves the message with its own request, so drop the old owner.
-  const { joinedId: _previousOwner, ...unjoined } = event;
+  const { joinedId: _previousOwner, joinedAfterPlan: _previousPlan, ...unjoined } = event;
   const correlated = {
     ...unjoined,
     sessionId: receipt.sessionId,
@@ -235,11 +242,15 @@ const correlateRequest = async (
 ) => {
   const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
   if (joinedId) {
-    const joined = { ...correlated, joinedId };
+    const joined: Inbound = { ...correlated, joinedId };
     // Save the join first, so a later pass still knows this message has no answer of its own.
-    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId)
+    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId) {
+      if (event.supervisor) {
+        const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, receipt.requestId).plan);
+        if (plan && planMayBeVisible(plan)) joined.joinedAfterPlan = true;
+      }
       await setInboundStatus(ctx, joined, "submitted");
-    else await settleJoined(ctx, joined, receipt, joinedId);
+    } else await settleJoined(ctx, joined, receipt, joinedId);
     return true;
   }
   // Keep the saved request current so the reply command and owner lookups find this message.

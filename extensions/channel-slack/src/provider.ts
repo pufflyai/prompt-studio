@@ -1,6 +1,7 @@
 import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import type { DeliveryRequest } from "./contracts";
 import { deliver, describe, schema } from "./contracts";
+import { emojiName, slackMessageId } from "./delivery";
 import { type Connection, gateways, runGateway } from "./gateway-process";
 import { slackChannelId, slackTeamId } from "./gateway-protocol";
 import { slackAppId } from "./slack-ingress";
@@ -84,7 +85,7 @@ export const describeSlack = defineCommand({
       appId: appId ?? "send-only",
       workerId,
       health,
-      features: ["threads", "working", "files", "stream", "audience"],
+      features: ["threads", "working", "reactions", "files", "stream", "audience"],
     });
     if (live) {
       const c = live.connection;
@@ -126,6 +127,25 @@ export const describeSlack = defineCommand({
 const permit = commandRef<{ id: string }, boolean | "pending">({ extensionId: "pstdio.channels", id: "permit-v1" });
 function validPayload(r: DeliveryRequest) {
   switch (r.operation) {
+    case "reaction":
+      return (
+        typeof r.emoji === "string" &&
+        emojiName.test(r.emoji) &&
+        (r.action === "add" || r.action === "remove") &&
+        typeof r.messageTs === "string" &&
+        slackMessageId.test(r.messageTs) &&
+        slackChannelId.test(r.address.conversation) &&
+        !!r.address.thread &&
+        slackMessageId.test(r.address.thread) &&
+        (!r.working ||
+          (r.emoji === "eyes" &&
+            r.action === "add" &&
+            r.working.teamId === r.address.account &&
+            r.working.channelId === r.address.conversation &&
+            r.working.threadTs === r.address.thread &&
+            r.working.botUserId === r.botUserId &&
+            r.working.messageTs === r.messageTs))
+      );
     case "post":
       return typeof r.text === "string" && !!r.text.trim();
     case "file":
@@ -180,6 +200,19 @@ export const deliverSlack = defineCommand({
       return result.value;
     };
     switch (r.operation) {
+      case "reaction":
+        if (r.working) {
+          reactions.add(r.working);
+          return true;
+        }
+        return live.reactionTransport.reaction?.({
+          target,
+          action: r.action,
+          emoji: r.emoji,
+          protect: working.handles(target.channelId, r.messageTs),
+          messageTs: r.messageTs,
+          authorize,
+        });
       case "post":
         return transport.post({ target, text: r.text, independent: r.independent === true, authorize });
       case "stream":

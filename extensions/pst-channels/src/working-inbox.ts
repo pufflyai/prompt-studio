@@ -1,29 +1,14 @@
 import type { InboundContext } from "./inbound-status";
-import {
-  allowsInbound,
-  type Inbound,
-  type pendingInbound,
-  readBinding,
-  readInbound,
-  replyIsWaiting,
-} from "./inbound-store";
-import { firstReplyDelivery } from "./reply-delivery";
-import { planMayBeVisible, planStepIds } from "./reply-plan";
-import { type Connection, currentDelivery, deliveryJournal } from "./store";
-
-const alreadyShown = async (ctx: InboundContext, event: Inbound) => {
-  if (!event.requestId) return false;
-  const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, event.requestId).plan);
-  if (plan && planMayBeVisible(plan)) return true;
-  return event.status === "replying" && (await firstReplyDelivery(ctx, event, event.requestId))?.status === "delivered";
-};
+import { allowsInbound, type pendingInbound, readBinding, readInbound, replyIsWaiting } from "./inbound-store";
+import { workingEnded } from "./reaction-recovery";
+import { type Connection, currentDelivery } from "./store";
 
 const candidate = async (ctx: InboundContext, id: string, running: Connection, first: boolean) => {
   const { value: event } = await readInbound(ctx.storage, id);
   if (!event?.botUserId || event.teamId !== running.teamId || event.appId !== running.inboundAppId) return;
   if (!currentDelivery(running, event.connectionGeneration)) return;
   if (first && event.status === "submitting" && !ctx.restoring?.()) return;
-  if (event.status === "uncertain" || (await alreadyShown(ctx, event))) return;
+  if (await workingEnded(ctx.storage, event, true)) return;
   // A new head gets its normal admission check. A blocked follow-up can stay
   // queued indefinitely, and a submitting request may already have a receipt.
   if (first && event.status === "queued" && !(await replyIsWaiting(ctx.storage, event))) return;

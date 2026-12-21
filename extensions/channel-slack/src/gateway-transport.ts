@@ -1,6 +1,7 @@
 import {
   type DeliveryAuthorization,
   type DeliveryTransport,
+  type MessageReaction,
   maxSlackFileBytes,
   type PostResult,
   type SlackFileResult,
@@ -17,6 +18,7 @@ import {
   slackChannelId,
   slackUserId,
 } from "./gateway-protocol";
+import { serveReaction } from "./gateway-reactions";
 import { slackFileId, slackFileName } from "./slack-ingress";
 
 type FileMetadata = Extract<SlackFileResult, { kind: "file" }>;
@@ -24,6 +26,7 @@ type GatewayResult = PostResult | { kind: "audienceConfirmed" } | SlackFileResul
 type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
 type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correlationId: string; data: string };
 type GatewayOperation =
+  | ({ kind: "reaction" } & MessageReaction)
   | { kind: "post"; text: string; independent?: boolean }
   | { kind: "stream"; action: SlackStreamAction }
   | { kind: "audience" }
@@ -105,6 +108,7 @@ export const gatewayRequests = (
         finish: (result: GatewayResult) => void;
       }
     | undefined;
+  let reactions = Promise.resolve();
   let closed = false;
   const close = () => {
     closed = true;
@@ -134,7 +138,11 @@ export const gatewayRequests = (
         onTransportLost();
       };
       const download = operation.kind === "file" && operation.maxBytes !== undefined;
-      const timeout = setTimeout(fail, download ? fileDownloadTimeoutMs : receiptTimeoutMs);
+      const expire = () => {
+        if (operation.kind !== "reaction") return fail();
+        if (pending?.id === correlationId) pending.finish(uncertain);
+      };
+      const timeout = setTimeout(expire, download ? fileDownloadTimeoutMs : receiptTimeoutMs);
       const file =
         operation.kind === "file" ? { maxBytes: operation.maxBytes ?? 0, chunks: [], received: 0 } : undefined;
       pending = {
@@ -194,6 +202,16 @@ export const gatewayRequests = (
           });
       }
     },
+    async reaction({ target, authorize, action, emoji, messageTs, protect }) {
+      const result = reactions.then(() =>
+        send(target, { kind: "reaction", action, emoji, messageTs, protect }, authorize),
+      );
+      reactions = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return postResult(await result);
+    },
     async audience(target) {
       const { kind } = await send(target, { kind: "audience" });
       if (kind === "audienceConfirmed") return true;
@@ -243,35 +261,6 @@ const readAction = (value: unknown): SlackStreamAction | undefined => {
     value.text.length <= maxSlackMessageLength
   )
     return { kind: "append", messageId: value.messageId, text: value.text };
-};
-
-// The gateway asks the worker for permission before writing. Source posts and replies
-// check Slack's audience first. Independent sends only need the worker's permission.
-export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {
-  let closed = false;
-  let pending: { id: string; resolve(permission: DeliveryAuthorization): void } | undefined;
-  return {
-    check: (correlationId: string) =>
-      new Promise<DeliveryAuthorization>((resolve) => {
-        if (closed) return resolve("pending");
-        pending = { id: correlationId, resolve };
-        write(encodeGatewayFrame({ version: 1 as const, ...address, kind: "checkWrite", correlationId }));
-      }),
-    receive(value: unknown) {
-      if (!matchesGateway(value, address) || value.kind !== "writePermission") return false;
-      if (pending && value.correlationId === pending.id) {
-        const { permission } = value;
-        pending.resolve(permission === true || permission === "pending" ? permission : false);
-        pending = undefined;
-      }
-      return true;
-    },
-    close() {
-      closed = true;
-      pending?.resolve("pending");
-      pending = undefined;
-    },
-  };
 };
 
 const fileRequest = (value: Record<string, unknown>) => {
@@ -335,7 +324,9 @@ export const serveGatewayPost = async (
   let request: Promise<GatewayResult>;
   if (value.kind === "post" && validText(value.text))
     request = transport.post({ target, text: value.text, independent: value.independent === true, ...authorization });
-  else if (value.kind === "audience" && target.threadTs) {
+  else if (value.kind === "reaction") {
+    request = serveReaction(transport, target, value, authorization.authorize);
+  } else if (value.kind === "audience" && target.threadTs) {
     request = Promise.resolve(transport.audience?.(target)).then((allowed) => {
       if (allowed === true) return { kind: "audienceConfirmed" };
       return allowed === false ? { kind: "rejected" } : uncertain;
