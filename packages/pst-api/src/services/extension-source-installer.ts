@@ -99,6 +99,7 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
     // its actual destination before dependency setup or extension execution.
     const checkout = await createSharedNamedSourceCheckout([source.name], {
       hostReleaseRef: `psx:${url}`,
+      extensionApiMode: options.extensionApiMode,
       signal: options.signal,
     });
     try {

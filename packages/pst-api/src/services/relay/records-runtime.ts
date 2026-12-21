@@ -104,8 +104,10 @@ export const startRecordsRelayRuntime = async (input: RelayRuntimeInput) => {
         },
       ];
       const error = (await owner?.status())?.error;
+      const toolSetup = owner?.toolSetup();
       return {
         ...projectSyncStatus(statuses),
+        ...(toolSetup && { toolSetup }),
         sources: statuses.map((status, index) => ({
           id: index === 0 ? "records" : "private",
           name: index === 0 ? "Project Records" : "Private Records",

@@ -216,3 +216,67 @@ test(
   () => scenario("items"),
   120_000,
 );
+
+test("SQLite installs published tools on a new device and follows remote enablement changes", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const root = await mkdtemp(join(tmpdir(), "pst-tool-sync-"));
+  cleanup.defer(() => rm(root, { recursive: true, force: true }));
+  const registry = await startRegistryWireFixture();
+  cleanup.defer(() => registry.close());
+  const cloud = await startCutoverCloud(root);
+  cleanup.defer(cloud.stop);
+  const a = await cutoverDevice(cloud, registry.origin);
+  cleanup.defer(a.close);
+  const b = await cutoverDevice(cloud, registry.origin);
+  cleanup.defer(b.close);
+  await publishConversionFixture(registry, root, "records");
+  const author = await a.start("records");
+  const name = "Shared project tools";
+  const { id } = await author.client.projects.create(folderProjectInput({ name }, a.folder));
+  const instanceId = await author.install(id);
+  await author.login();
+  await author.client.account.syncProject(id);
+  await synced(author, id, "new project");
+  const change = async (body: object) => {
+    const current = await author.publication(id);
+    if (!current) throw new Error("Missing installed extension");
+    await author.changePublication(id, { ...body, expectedRevision: current.revision });
+    await synced(author, id, "published tool change");
+  };
+  await change({ kind: "publish", instanceId });
+  const published = (await author.publication(id))?.value;
+  expect(published).toMatchObject({ enabled: true, version: "2.0.0" });
+  const reader = await b.start("records");
+  await reader.login();
+  await reader.client.projects.bindEnvironment(id, {
+    environmentId: reader.environmentId,
+    ...folderProjectInput({ name }, b.folder),
+  });
+  await synced(reader, id, "downloaded project");
+  const check = async (enabled: boolean) => {
+    const deadline = Date.now() + 10000;
+    while (true) {
+      const choice = (await reader.publication(id))?.value;
+      const installed = (await reader.client.extensions.listProject(id)).extensions.find(
+        (row) => row.extensionId === "pstdio.notes",
+      );
+      if (choice?.enabled === enabled && installed?.enabled === enabled) {
+        expect(choice.revision).toBe(published!.revision);
+        expect(installed.version).toBe("2.0.0");
+        return;
+      }
+      if (Date.now() > deadline)
+        throw new Error(
+          `Expected enabled=${enabled}, received ${JSON.stringify({ choice, installed: installed?.enabled, status: await reader.status(id) }).slice(0, 1000)}`,
+        );
+      await Bun.sleep(100);
+    }
+  };
+  await check(true);
+  expect(await reader.command(id, "observe")).toEqual([null, null]);
+  for (const enabled of [false, true]) {
+    await change({ kind: "enabled", extensionId: "pstdio.notes", enabled });
+    await check(enabled);
+  }
+  expect(await reader.command(id, "observe")).toEqual([null, null]);
+}, 120000);
