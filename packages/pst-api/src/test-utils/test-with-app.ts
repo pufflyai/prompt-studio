@@ -5,15 +5,17 @@ import { join } from "node:path";
 import { createMemoryConnectionSecretStore } from "../features/extensions/connection-secret-store";
 import { createTestApp, openTestApp, type TestAppOptions } from "./create-test-app";
 
-type Open = (options?: Omit<TestAppOptions, "databasePath" | "storageRoot">) => ReturnType<typeof openTestApp>;
+export type OpenTestApp = (
+  options?: Omit<TestAppOptions, "databasePath" | "storageRoot">,
+) => ReturnType<typeof openTestApp>;
 
 // Keep each SQLite case in a real disposable home so it exercises the same
 // startup guard, migrations and writer lock as the packaged app.
-export const testWithApp = (name: string, run: (open: Open) => Promise<void>) => {
+export const testWithApp = (name: string, run: (open: OpenTestApp) => Promise<void>) => {
   // These are steady-state endpoint cases. Let initialization finish even
   // when a short request would otherwise close the runtime during startup.
   const ready =
-    (open: Open, storage: "legacy" | "records"): Open =>
+    (open: OpenTestApp, storage: "legacy" | "records"): OpenTestApp =>
     async (options) => {
       const app = await open(options);
       try {
@@ -56,11 +58,11 @@ export const testWithApp = (name: string, run: (open: Open) => Promise<void>) =>
 };
 
 // Give each endpoint case its own ready runtime and close it even on a failed assertion.
-export type EndpointApp = Awaited<ReturnType<Open>>;
+export type EndpointApp = Awaited<ReturnType<OpenTestApp>>;
 export const testEndpoint = (
   name: string,
   run: (handle: EndpointApp) => Promise<void>,
-  options?: () => Parameters<Open>[0],
+  options?: () => Parameters<OpenTestApp>[0],
 ) =>
   testWithApp(name, async (open) => {
     const handle = await open(options?.());
