@@ -3,7 +3,6 @@ import { join } from "node:path";
 import type { SwitchPhase } from "pst-db";
 export const switchInput = (home: string) => ({
   home,
-  startedAt: 129,
   release: "0.53.0",
   deviceId: "device",
   projects: [],

@@ -20,7 +20,7 @@ export const credentialValue = "雪🔐".repeat(900);
 const scope = { projectId: "p", extensionId: owner };
 export const documentKey = "a".repeat(64);
 export const largeText = "🦊東京".repeat(120000);
-const scaleInput = async (home: string, deviceId: string, startedAt: number) => {
+const scaleInput = async (home: string, deviceId: string) => {
   const space = await createSyncSpace({
     projectId: "p",
     spaceOwner: null,
@@ -29,7 +29,6 @@ const scaleInput = async (home: string, deviceId: string, startedAt: number) => 
   return {
     home,
     deviceId,
-    startedAt,
     release: "0.53.0",
     projects: [{ ...project, space }],
     declarations: [
@@ -112,7 +111,7 @@ export const seedMixed = async (home: string, count: number) => {
     ]);
     await numbers.flush();
     await storage.flushStatistics();
-    const input = await scaleInput(home, deviceId, 101);
+    const input = await scaleInput(home, deviceId);
     const documentId = await input.projects[0]!.space.documentId(JSON.stringify([owner, "record-stream-v2"]));
     const receipt = createLegacyBridge(project, join(home, "state")).document(null, documentId);
     await receipt.freeze();
@@ -126,7 +125,7 @@ export const seedMixed = async (home: string, count: number) => {
 if (import.meta.main) {
   const [home, deviceId, stop] = process.argv.slice(2);
   let expected = Number(stop) - 25000;
-  await stageSqliteRecords(await scaleInput(home, deviceId, 102), ({ copied }) => {
+  await stageSqliteRecords(await scaleInput(home, deviceId), ({ copied }) => {
     expected += 1000;
     if (copied !== expected) throw new Error(`Expected page through ${expected}, got ${copied}`);
     if (copied === Number(stop)) process.kill(process.pid, "SIGKILL");

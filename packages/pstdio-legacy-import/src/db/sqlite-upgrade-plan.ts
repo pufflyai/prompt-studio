@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { lstat, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { documentFilesFor } from "../services/extension-storage/document-files";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
@@ -47,7 +47,7 @@ const baseline = async (path: string, source: string, inventory: Inventory): Pro
 // semantic conversion and publishing the engine marker are separate steps. Never replace
 // the original baseline before every changed unit has had its cursor reset.
 type Upgrade = Parameters<typeof withSqliteUpgradeClone>[0];
-type Plan = { inventory: Inventory; changed: ReturnType<typeof changedUpgradeUnits> };
+type Plan = { startedAt: number; inventory: Inventory; changed: ReturnType<typeof changedUpgradeUnits> };
 export const withPlannedClone = <T>(
   input: Upgrade,
   use: (
@@ -57,21 +57,18 @@ export const withPlannedClone = <T>(
     files: ReturnType<typeof documentFilesFor>,
     recovery: ReturnType<typeof recoveryFilesFor>,
   ) => Promise<T>,
-  afterClose?: (backup: string) => Promise<void>,
+  afterClose?: (startedAt: number) => Promise<void>,
 ) =>
-  withSqliteUpgradeClone(input, async ({ path, backup }) => {
+  withSqliteUpgradeClone(input, async ({ path, backup, startedAt }) => {
     const folder = join(input.home, "upgrade");
-    await mkdir(folder, { recursive: true, mode: 0o700 });
-    if (!(await lstat(folder)).isDirectory()) throw new Error("Invalid SQLite upgrade plan directory");
-    await flushDirectory(input.home);
-    const source = `${input.startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
+    const source = `${startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
     const clone = await openUpgradeClone(path);
     let result: T;
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
       result = await use(
-        { inventory, changed: changedUpgradeUnits(original, inventory) },
+        { startedAt, inventory, changed: changedUpgradeUnits(original, inventory) },
         clone.pglite,
         backup,
         documentFilesFor(clone.db),
@@ -80,7 +77,7 @@ export const withPlannedClone = <T>(
     } finally {
       await clone.close();
     }
-    await afterClose?.(backup);
+    await afterClose?.(startedAt);
     return result;
   });
 
