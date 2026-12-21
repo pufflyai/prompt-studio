@@ -69,6 +69,16 @@ export const createRecordKindService = (input: {
       .filter((entry) => entry.ownerId === owner.ownerId)
       .map(({ kind, indexes }) => ({ kind, indexes }));
   },
+  async ensureDocumentKind(owner: RecordsOwner) {
+    const space = await input.open(owner);
+    const declared = space.store.schema[kindName(owner.ownerId, "document")];
+    if (declared) {
+      if (!declared.text?.includes("/text")) throw new Error("The document kind requires collaborative text at /text");
+      return;
+    }
+    space.store.registerKinds(recordKindDeclarations(owner.ownerId, { document: { text: ["/text"] } }));
+    await space.store.durable();
+  },
   async registerKinds(owner: RecordsOwner & { kinds: RecordKindDeclarations }) {
     const space = await input.open(owner);
     space.store.registerKinds(recordKindDeclarations(owner.ownerId, owner.kinds));
