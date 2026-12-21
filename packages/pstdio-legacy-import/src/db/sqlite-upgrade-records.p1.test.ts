@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compactOrderedTombstones } from "../services/extension-storage/compact-tombstones";
 import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
+import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
 import { createDb } from "./open-database";
 import { withPlannedClone } from "./sqlite-upgrade-plan";
 import { legacyRecordSource } from "./sqlite-upgrade-records";
@@ -57,3 +58,29 @@ test("the locked clone verifies compacted tombstones in both retained pages and 
     await rm(home, { recursive: true, force: true });
   }
 }, 60000);
+
+test("a failed 0.46 owner blocks SQLite planning on the first attempt and on resume", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ps-legacy-incomplete-"));
+  try {
+    const old = await createTextLogOwnerFixture(home, 2);
+    try {
+      await old.pglite.exec(`
+        INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Records','PS',now(),now());
+        INSERT INTO storage_documents(workbench_id,extension_id,document_id,state) VALUES ('p','example.notes','records',decode('0000','hex'));
+        INSERT INTO storage_record_sync(workbench_id,extension_id,joined) VALUES ('p','example.notes',true);
+        INSERT INTO storage_record_outbox(workbench_id,extension_id,frame) VALUES ('p','example.notes',decode('ff','hex'));`);
+    } finally {
+      await old.close();
+    }
+    await rename(old.path, join(home, "pstdio.db"));
+    const input = { home, startedAt: 78, release: "0.53.0" };
+    const run = () => withPlannedClone(input, async () => true);
+    for (let i = 0; i < 2; i++) {
+      await expect(run()).rejects.toThrow("Incomplete legacy owner");
+      expect(await Bun.file(join(home, "upgrade/plan.json")).exists()).toBe(false);
+      expect(await Bun.file(join(home, "pstdio.db/global/pg_control")).exists()).toBe(true);
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 30000);

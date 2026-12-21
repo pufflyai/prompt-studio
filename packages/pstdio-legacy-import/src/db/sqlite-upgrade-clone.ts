@@ -108,7 +108,9 @@ const prepare = async (home: string, backup: string, release: string) => {
     )
       throw new Error("SQLite upgrade source or backup changed. Start a new upgrade.");
     // The engine mutates the clone. Never overwrite that progress or follow links on reopen.
-    await inventory(work, (await readdir(work)).sort());
+    const entries = await readdir(work);
+    if (entries.includes("backups")) throw new Error("Unresolved legacy recovery exports. Start a new upgrade.");
+    await inventory(work, entries.sort());
     if (!(await hasCurrentIdentity(join(work, database)))) throw new Error("Unsupported SQLite upgrade clone");
     return;
   }

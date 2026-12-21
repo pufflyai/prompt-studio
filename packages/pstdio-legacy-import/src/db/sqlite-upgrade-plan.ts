@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { documentFilesFor } from "../services/extension-storage/document-files";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
-import { createDb } from "./open-database";
+import { openUpgradeClone } from "./open-database";
 import { flushDirectory } from "./pglite-home-recovery";
 import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
 import { changedUpgradeUnits, readSqliteUpgradeInventory } from "./sqlite-upgrade-inventory";
@@ -52,7 +52,7 @@ export const withPlannedClone = <T>(
   input: Upgrade,
   use: (
     plan: Plan,
-    db: Awaited<ReturnType<typeof createDb>>["pglite"],
+    db: Awaited<ReturnType<typeof openUpgradeClone>>["pglite"],
     backup: string,
     files: ReturnType<typeof documentFilesFor>,
     recovery: ReturnType<typeof recoveryFilesFor>,
@@ -65,7 +65,7 @@ export const withPlannedClone = <T>(
     if (!(await lstat(folder)).isDirectory()) throw new Error("Invalid SQLite upgrade plan directory");
     await flushDirectory(input.home);
     const source = `${input.startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
-    const clone = await createDb({ path });
+    const clone = await openUpgradeClone(path);
     let result: T;
     try {
       const inventory = await readSqliteUpgradeInventory(clone.pglite);

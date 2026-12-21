@@ -33,7 +33,10 @@ const requireLegacyHome = (path: string) => {
     );
 };
 
-export const createDb = async (options?: DbOpenOptions) => {
+export const createDb = (options?: DbOpenOptions) => open(options);
+export const openUpgradeClone = (path: string) => open({ path }, true);
+
+const open = async (options?: DbOpenOptions, sqliteUpgradeClone = false) => {
   const path = canonicalDbPath(resolveDbPath(options?.path));
   requireLegacyHome(path);
   const release = path === ":memory:" ? () => {} : acquirePgliteLock(path);
@@ -42,7 +45,7 @@ export const createDb = async (options?: DbOpenOptions) => {
     options?.onPhase?.("database_locked");
     options?.signal?.throwIfAborted();
     const { openLockedDatabase } = await import("./connection.pglite");
-    return await openLockedDatabase(path, release, options);
+    return await openLockedDatabase(path, release, options, sqliteUpgradeClone);
   } catch (error) {
     release();
     throw error;

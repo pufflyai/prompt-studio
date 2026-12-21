@@ -124,7 +124,12 @@ export type DbOpenPhase =
   | "database_index_nodes";
 
 export { createDb } from "./open-database";
-export const openLockedDatabase = async (dbPath: string, releaseLock: () => void, options?: DbOpenOptions) => {
+export const openLockedDatabase = async (
+  dbPath: string,
+  releaseLock: () => void,
+  options?: DbOpenOptions,
+  sqliteUpgradeClone = false,
+) => {
   const onPhase = options?.onPhase ?? (() => {});
   let pglite: PGlite | undefined;
   let fresh = dbPath === ":memory:";
@@ -192,7 +197,11 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       const prefix = releasedJournal ? (await verifyReleasedJournal(openedPglite, migrationsFolder)).applied : 0;
       const finishLegacyAdmission = async () => {
         if (
-          await upgradeLegacyRecords(db, dbPath, { signal: options?.signal, failed: options?.onLegacyConversionError })
+          await upgradeLegacyRecords(db, dbPath, {
+            signal: options?.signal,
+            failed: options?.onLegacyConversionError,
+            sqliteUpgradeClone,
+          })
         )
           await retireLegacyRecordTables(openedPglite, migrationsFolder);
       };
@@ -276,6 +285,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       migrated = true;
     }, releasedJournal);
     const storage = await admitStorageFiles({
+      sqliteUpgradeClone,
       db,
       dbPath,
       indexNodes,
