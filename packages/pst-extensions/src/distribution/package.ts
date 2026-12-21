@@ -34,15 +34,9 @@ type PackagePurpose = "local" | "publish";
 
 export const packageMetadata = (raw: Record<string, unknown>, purpose: PackagePurpose = "publish") => {
   const { name, publisher, version, main } = raw;
-  const { engine, error, key, metadata } = manifestFields(raw);
+  const { engine, error, key, metadata } = manifestFields(raw, purpose);
   if (error) throw new Error(error);
-  const terms = typeof engine === "string" ? parseExtensionApiDeclaration(engine) : null;
   if (usesShortManifest(raw)) {
-    // Prompt Studio 0.53.0 selects by API range before downloading a manifest it cannot parse.
-    if (purpose === "publish" && terms?.some((version) => Bun.semver.order(version, "0.6.8") < 0))
-      throw new Error(
-        "Publishing with engines.pst requires every range to start at ^0.6.8 or later. Use engines.pstdio for API 0.6.7.",
-      );
     const diagnostics: Parameters<typeof validateMetadata>[0] = [];
     if (validateMetadata(diagnostics, "package.json", metadata, key, false) === null)
       throw new Error(diagnostics[0]?.message ?? "Invalid extension metadata");
@@ -57,7 +51,7 @@ export const packageMetadata = (raw: Record<string, unknown>, purpose: PackagePu
     typeof main !== "string" ||
     !safePath(main.replace(/^\.\//, "")) ||
     typeof engine !== "string" ||
-    !terms
+    !parseExtensionApiDeclaration(engine)
   ) {
     throw new Error("Invalid extension package identity, version, entry point or extension manifest");
   }

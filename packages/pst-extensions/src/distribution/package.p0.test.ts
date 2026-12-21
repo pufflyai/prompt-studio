@@ -241,6 +241,6 @@ test("published pst manifests validate their API ranges and settings", () => {
   for (const pst of [{ scope: "unknown" }, { processEnvironment: ["PST_API_TOKEN"] }])
     expect(() => packageMetadata({ ...raw, engines: { pst: "^0.6.8" }, pst })).toThrow("pst.");
   for (const pst of ["^0.6.6", "^0.6.8 || ^0.5.0"])
-    expect(() => packageMetadata({ ...raw, engines: { pst } })).toThrow();
+    expect(() => packageMetadata({ ...raw, engines: { pst } })).toThrow("0.6.8");
   expect(packageMetadata({ ...raw, engines: { pst: "other", pstdio: "^0.6.0" } }).enginesPstdio).toBe("^0.6.0");
 });

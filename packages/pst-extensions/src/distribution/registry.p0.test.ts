@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { readPackageManifestMetadata } from "../runtime/package-manifest";
 import { expectRejection } from "../test-utils/expect-rejection";
+import { readManifest0530 } from "./manifest-0-53-0.fixture";
 import { packageMetadata, packageSha256, readExtensionPackage } from "./package";
 import { createPackageArchive } from "./package-archive";
 import {
@@ -55,12 +55,12 @@ test("Prompt Studio 0.53.0 selects an archive it can read", async () => {
   const selected = chooseCompatibleRelease(releases, "0.6.7");
   expect(selected?.version).toBe("1.0.0");
   const files = releases.find((item) => item.sha256 === selected?.sha256)!.files;
-  const json = await files.get("package.json")!.text();
-  // 0.53.0 reads only the original engine field, even when unrelated pst settings exist.
-  expect(JSON.parse(json).engines.pstdio).toBe(selected?.enginesPstdio);
-  const parsed = readPackageManifestMetadata(".", { json, hasFile: (path) => files.has(path) });
-  expect(parsed.manifest?.id).toBe("alice.notes");
-  expect(parsed.manifest?.version).toBe(selected?.version);
+  expect(await readManifest0530(files)).toEqual({
+    id: "alice.notes",
+    version: selected?.version,
+    enginesPstdio: selected?.enginesPstdio,
+  });
+  expect(await readManifest0530(releases[1]!.files)).toBeNull();
   expect(chooseCompatibleRelease(releases, "0.6.8")?.version).toBe("2.0.0");
 });
 
