@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const markerName = ".pstdio-sqlite-home-v1";
+export const sqliteMarkerName = ".pstdio-sqlite-home-v1";
 const lockName = "app.db.writer-lock";
 
 export const canonicalSqliteHome = (home: string) => {
@@ -46,7 +46,7 @@ const startupEntry = (home: string, name: string) => {
 export const inspectSqliteHome = (home: string) => {
   if (home === ":memory:") return;
   const entries = readdirSync(home);
-  const marker = join(home, markerName);
+  const marker = join(home, sqliteMarkerName);
   if (entries.some((name) => name.startsWith("pstdio.db")))
     throw new Error(
       "Experimental SQLite requires an explicitly opted-in empty home; existing PGlite homes need the later importer.",
@@ -63,7 +63,7 @@ export const inspectSqliteHome = (home: string) => {
 export const admitSqliteHome = (home: string) => {
   inspectSqliteHome(home);
   if (home === ":memory:") return;
-  const marker = join(home, markerName);
+  const marker = join(home, sqliteMarkerName);
   if (!existsSync(marker)) {
     // Directory creation is atomic, so a killed first open never leaves a partial marker.
     mkdirSync(marker, { mode: 0o700 });

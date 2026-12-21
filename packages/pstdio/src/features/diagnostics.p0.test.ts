@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
@@ -49,6 +49,35 @@ test("local export includes versions, install sources and sanitized diagnostics 
         .join(""),
     ).not.toContain("private");
     expect(() => exportDiagnostics(out, home, path)).toThrow();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("offline diagnostics use the home's database and matching extension API without opening it", () => {
+  const home = mkdtempSync(join(tmpdir(), "diagnostics-database-"));
+  const report = (name: string) => {
+    const out = join(home, name);
+    exportDiagnostics(out, home, join(home, "logs.jsonl"));
+    return JSON.parse(strFromU8(unzipSync(readFileSync(out))["diagnostics.json"]!));
+  };
+  try {
+    mkdirSync(join(home, "pstdio.db"));
+    const legacy = report("legacy.zip");
+    expect(legacy).toMatchObject({ databaseEngine: "pglite", apiVersion: "0.6.8" });
+    rmSync(join(home, "pstdio.db"), { recursive: true });
+    mkdirSync(join(home, ".pstdio-sqlite-home-v1"));
+    const sqlite = report("sqlite.zip");
+    expect(sqlite).toMatchObject({ databaseEngine: "sqlite", apiVersion: "0.7.0" });
+    expect(sqlite.databaseSchemaVersion).toBeTruthy();
+    expect(sqlite.databaseSchemaVersion).not.toBe(legacy.databaseSchemaVersion);
+    expect(existsSync(join(home, "app.db"))).toBe(false);
+    mkdirSync(join(home, "pstdio.db"));
+    expect(report("mixed.zip")).toMatchObject({
+      databaseEngine: "mixed",
+      apiVersion: null,
+      databaseSchemaVersion: null,
+    });
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

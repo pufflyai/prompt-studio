@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { bundledSchemaVersion } from "pst-api/app";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { bundledDatabase } from "pst-api/app";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { readLogTail, redactSensitiveText, resolveDefaultLogPath } from "pst-logging";
 import { resolvePstHome, resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { CLI_VERSION } from "./cli-version";
@@ -113,12 +113,14 @@ export const exportDiagnostics = (
   path = resolveDefaultLogPath(),
   inventory?: Inventory,
 ) => {
+  const database = bundledDatabase(home);
+  const apiVersions = { pglite: legacyExtensionApi.apiVersion, sqlite: recordsExtensionApi.apiVersion, mixed: null };
   const metadata = {
     appVersion: CLI_VERSION,
-    apiVersion: EXTENSION_API_VERSION,
+    apiVersion: apiVersions[database.databaseEngine],
     platform: process.platform,
     arch: process.arch,
-    databaseSchemaVersion: bundledSchemaVersion(),
+    ...database,
     inventory: inventory ? "runtime" : "offline-home-only",
     extensions: inventory ?? installed(home),
   };

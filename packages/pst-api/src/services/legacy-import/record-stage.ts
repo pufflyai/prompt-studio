@@ -92,7 +92,7 @@ const verifyOwners = (owners: RecordOwner[]) => {
 };
 
 export const recordPlan = async (
-  target: Target,
+  target: Pick<Target, "home" | "sqlite">,
   source: LegacyRecordSource,
   input: RecordInput,
   projectId: string,

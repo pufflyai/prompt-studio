@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFileConnectionSecretStore } from "./connection-secret-store";
 import { createConnectionSecretStore } from "./default-connection-secret-store";
-import type { KeychainProvider } from "./keychain-connection-secret-store";
+import { testKeychain as provider } from "./keychain.fixture";
 
 const roots: string[] = [];
 const root = async () => {
@@ -15,22 +15,6 @@ const root = async () => {
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((path) => rm(path, { force: true, recursive: true })));
 });
-
-const provider = () => {
-  const entries = new Map<string, string>();
-  const writes: { service: string; name: string; value: string; persist?: "local" | "enterprise" }[] = [];
-  const key = (input: { service: string; name: string }) => JSON.stringify([input.service, input.name]);
-  const api: KeychainProvider = {
-    get: async (input) => entries.get(key(input)) ?? null,
-    set: async (input) => {
-      if (Buffer.byteLength(input.value) > 2560) throw new Error("Credential exceeds Windows limit");
-      writes.push(input);
-      entries.set(key(input), input.value);
-    },
-    delete: async (input) => entries.delete(key(input)),
-  };
-  return { api, entries, writes };
-};
 
 describe("keychain connection credentials", () => {
   test("a partially failed refresh leaves every file credential readable until migration completes", async () => {

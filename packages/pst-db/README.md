@@ -48,6 +48,19 @@ only. Old recovery points remain available in the original PGlite home.
 Relay preparation checks the compressed snapshot lengths and SHA-256 hashes
 on the private copy.
 
+The API's mixed upgrade tests use the current PGlite schema and 1,000,
+10,000 and 100,000 invoice records, with one percent deleted. They include
+pending edits, linked and numbered tasks, a saved view, a preference,
+a queued automation, private session history and a transcript, a project
+skill and a standalone text document. The test verifies a 6,300-byte
+synthetic credential with an in-memory keychain provider. It does not
+exercise an OS keychain. At 100,000 rows three forced process exits test
+the committed page cursor. The test compares project and private row
+hashes and pending saves against an uninterrupted run, then checks that
+repeating the import copies no pages and writes no core rows. Temporary
+link and number indexes use a separate read-only connection so their
+inserts do not inflate the durable write count.
+
 ### Rollback after conversion
 
 Only an app marked `converted` starts the temporary rollback log. Fresh
