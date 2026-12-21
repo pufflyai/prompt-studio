@@ -1,12 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeExtension = (
   root: string,
   entries: Record<string, string>,
-  options: { dependencies?: Record<string, string>; version?: string } = {},
+  options: { dependencies?: Record<string, string>; version?: string; extensionApiMode?: ExtensionApiMode } = {},
 ) => {
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(
@@ -17,7 +17,7 @@ export const writeExtension = (
       displayName: "Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${(options.extensionApiMode ?? legacyExtensionApi).apiVersion}` },
       dependencies: options.dependencies,
     }),
   );

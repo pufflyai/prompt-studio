@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSources } from "pst-extensions";
 import { createExtensionWebviewAccess } from "../extension-webview-access";
 import { createExtensionWebviewAssetRoutes } from "../extension-webview-asset-routes";
@@ -46,6 +46,7 @@ export const writeExtension = (root: string, entry: string) => {
 type SourceRow = { id: string; install_name: string; source_path: string; last_error_json?: unknown };
 
 export const createApp = (input: {
+  extensionApiMode?: ExtensionApiMode;
   cacheRoot: string;
   sourcePath: string;
   lastErrorJson?: unknown;
@@ -57,6 +58,7 @@ export const createApp = (input: {
 }) => {
   const app = new OpenAPIHono();
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({
+    extensionApiMode: input.extensionApiMode,
     extensionService: {} as never,
     projectService: {} as never,
     workspaceService: { getDefault: async () => null } as never,
@@ -69,6 +71,7 @@ export const createApp = (input: {
   app.route(
     "/v1",
     createExtensionWebviewAssetRoutes({
+      extensionApiMode: input.extensionApiMode,
       ensureExtensionWebviews: input.ensureWebviews ?? (async () => {}),
       extensionRuntimeCatalog,
       extensionService: {
