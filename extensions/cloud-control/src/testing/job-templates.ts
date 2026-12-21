@@ -7,6 +7,14 @@ export type JobLimits = { maxCpu: number; maxMemoryGiB: number; maxDiskGiB: numb
 export type JobShape = { name: string; cpu: string; memory: string; diskGiB: number; port?: number };
 type Definition = JobShape & { command: string };
 
+export function missingJob(kind: BranchKind) {
+  return new Error(
+    kind === "preview"
+      ? `Define a preview in ${jobFile}. Ask an agent to use create-cloud-preview-template or run templates job-save.`
+      : `Define a ${kind} template in ${jobFile} or use templates job-save.`,
+  );
+}
+
 function checkPort(kind: BranchKind, port: unknown) {
   if (kind === "tests" && port === undefined) return {};
   if (
@@ -22,8 +30,7 @@ function checkPort(kind: BranchKind, port: unknown) {
 }
 
 export function parseJob(kind: BranchKind, entry: unknown, limits?: JobLimits): Definition {
-  if (!entry || typeof entry !== "object")
-    throw new Error(`Define a ${kind} template in ${jobFile} or use templates job-save.`);
+  if (!entry || typeof entry !== "object") throw missingJob(kind);
   if (Object.keys(entry).some((key) => !["name", "command", "cpu", "memory", "diskGiB", "port"].includes(key)))
     throw new Error(`Unsupported template field in ${jobFile}`);
   const { name, command, cpu, memory, diskGiB, port } = entry as Definition;

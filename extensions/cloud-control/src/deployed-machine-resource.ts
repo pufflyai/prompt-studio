@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
 import { usesCloudAccount, type WorkspaceAccess, workspaceAccountKey, workspaceSignIn } from "./deployed-controller";
+import { cloudMachineResourceId } from "./lab-navigation";
 import { type ControllerMachine, isTerminal } from "./machines";
 import { changed, deployedMachineKind } from "./resources";
 
@@ -25,7 +26,7 @@ export function deployedMachineIdentity(
     type: deployedMachineKind.id,
     extensionId: ctx.extensionId,
     projectId: ctx.projectId,
-    id: account ? `cloud.${account}.${machineId}` : machineId,
+    id: account ? cloudMachineResourceId(account, machineId) : machineId,
   };
 }
 
@@ -39,6 +40,10 @@ export function projectDeployedMachineResource(
     label: machine.external_id,
     icon: "bot",
     metadata: {
+      ...(usesCloudAccount(access) &&
+        machine.metadata?.purpose === "pstdio-preview" &&
+        !isTerminal(machine) &&
+        machine.state !== "terminating" && { projectPreview: true }),
       canStop: !isTerminal(machine) && machine.state !== "terminating",
       canOpenPreview: canOpenDeployedPreview(machine, usesCloudAccount(access)),
       expectedCloudSignIn: workspaceSignIn(access),
