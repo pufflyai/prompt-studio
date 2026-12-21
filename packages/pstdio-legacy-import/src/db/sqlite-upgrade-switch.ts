@@ -214,7 +214,10 @@ export const commitSqliteSwitch = async (input: Input, progress?: Progress) => {
   progress?.("committed");
   await finish(home, commit, progress);
 };
-export const resumeSqliteSwitch = async (input: Input | Pick<Input, "home">, progress?: Progress) => {
+export const resumeSqliteSwitch = async (
+  input: { home: string; startedAt?: number; release?: string },
+  progress?: Progress,
+) => {
   const home = await realpath(input.home);
   if (!(await info(join(home, fence)))) return false;
   await directory(join(home, "pstdio.db.lock"));
@@ -226,7 +229,8 @@ export const resumeSqliteSwitch = async (input: Input | Pick<Input, "home">, pro
     const commit = parseCommit(JSON.parse(payload));
     if (
       commit.source !== home ||
-      ("startedAt" in input && (commit.startedAt !== input.startedAt || commit.release !== input.release))
+      (input.startedAt !== undefined && commit.startedAt !== input.startedAt) ||
+      (input.release !== undefined && commit.release !== input.release)
     )
       throw new Error("SQLite switch identity changed");
     if (await info(join(home, marker))) {

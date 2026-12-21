@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "pst-db";
@@ -30,12 +30,20 @@ test(
   () =>
     temporary(async (home) => {
       const input = switchInput(home);
-      const backup = join(home, "backups/sqlite-upgrade-129");
       const legacy = join(home, "pstdio.db");
       const original = await digest(join(legacy, "global/pg_control"));
       const docs = join(home, "pstdio.db-documents");
       await mkdir(docs, { recursive: true });
       await writeFile(join(docs, "probe"), "original document");
+      const started = Date.now();
+      await interruptLocalUpgrade(home, "copying");
+      const backups = join(home, "backups");
+      const names = (await readdir(backups)).filter((name) => name.startsWith("sqlite-upgrade-"));
+      expect(names).toHaveLength(1);
+      const backup = join(backups, names[0]!);
+      const startedAt = Number(names[0]!.slice("sqlite-upgrade-".length));
+      expect(startedAt).toBeGreaterThanOrEqual(started);
+      expect(startedAt).toBeLessThanOrEqual(Date.now());
       await interruptLocalUpgrade(home, "verified");
       expect(await digest(join(legacy, "global/pg_control"))).toBe(original);
       expect(existsSync(join(home, "app.db"))).toBe(false);
@@ -59,6 +67,9 @@ test(
       await convertSqliteHome(input);
       expect(existsSync(legacy)).toBe(false);
       expect(existsSync(join(backup, "work"))).toBe(false);
+      expect((await readdir(backups)).filter((name) => name.startsWith("sqlite-upgrade-"))).toEqual(names);
+      await expect(convertSqliteHome({ ...input, startedAt: startedAt + 1 })).rejects.toThrow("identity");
+      await expect(convertSqliteHome({ ...input, release: "another" })).rejects.toThrow("identity");
       expect(await readFile(join(backup, "pstdio.db-documents/probe"), "utf8")).toBe("original document");
       expect(await digest(join(backup, "pstdio.db/global/pg_control"))).toBe(original);
       expect(await readFile(join(backup, "README.md"), "utf8")).toContain("since-upgrade.jsonl");

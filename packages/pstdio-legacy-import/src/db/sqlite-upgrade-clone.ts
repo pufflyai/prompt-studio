@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
 import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, statfs } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -6,8 +6,8 @@ import { flushDirectory, hasCurrentIdentity } from "./pglite-home-recovery";
 import { acquirePgliteLock } from "./pglite-lock";
 import { hasUpgradeSnapshots } from "./upgrade-snapshot";
 
-type Upgrade = { home: string; startedAt: number; release: string };
-type Clone = { work: string; path: string; backup: string };
+type Upgrade = { home: string; startedAt?: number; release: string };
+type Clone = { startedAt: number; work: string; path: string; backup: string };
 const database = "pstdio.db";
 // The released engine stores index nodes and recovery payloads outside the PostgreSQL directory.
 export const roots = [database, `${database}-documents`, `${database}-index-nodes`, `${database}-recovery`];
@@ -88,7 +88,60 @@ export const manifest = async (
   return JSON.stringify({ source, release, bytes, folders: tree.folders, files });
 };
 
-const prepare = async (home: string, backup: string, release: string) => {
+// The writer lock covers selecting the attempt, cloning, and eventual publication.
+// Before the switch fence exists, a new process must be able to find the same
+// backup without guessing from older backups or relying on a caller's clock.
+const upgradeStart = async (home: string, input: Upgrade) => {
+  const folder = join(home, "upgrade");
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  if (!(await lstat(folder)).isDirectory()) throw new Error("Invalid SQLite upgrade plan directory");
+  await flushDirectory(home);
+  const path = join(folder, "start.json");
+  const entry = await info(path);
+  const encode = (startedAt: number) => {
+    const identity = { format: 1, source: home, release: input.release, startedAt };
+    const checksum = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+    return JSON.stringify({ ...identity, checksum });
+  };
+  if (entry) {
+    if (!entry.isFile() || entry.nlink !== 1) throw new Error("Invalid SQLite upgrade identity file");
+    const text = await readFile(path, "utf8");
+    let startedAt: unknown;
+    try {
+      startedAt = JSON.parse(text)?.startedAt;
+    } catch (cause) {
+      throw new Error("Unreadable SQLite upgrade identity", { cause });
+    }
+    if (
+      typeof startedAt !== "number" ||
+      !Number.isSafeInteger(startedAt) ||
+      startedAt < 0 ||
+      text !== encode(startedAt) ||
+      (input.startedAt !== undefined && input.startedAt !== startedAt)
+    )
+      throw new Error("SQLite upgrade identity changed");
+    return startedAt;
+  }
+  if ((await info(join(folder, "plan.json"))) || (await info(join(folder, "staged"))))
+    throw new Error("Missing SQLite upgrade identity for an existing plan");
+  const startedAt = input.startedAt ?? Date.now();
+  if (input.startedAt === undefined) {
+    const backup = join(home, "backups", `sqlite-upgrade-${startedAt}`);
+    if ((await info(backup)) || (await info(`${backup}.partial`)))
+      throw new Error("SQLite upgrade backup already exists");
+  }
+  const temporary = join(folder, `start-${randomUUID()}.tmp`);
+  try {
+    await durable(temporary, encode(startedAt));
+    await rename(temporary, path);
+    await flushDirectory(folder);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+  return startedAt;
+};
+
+const prepare = async (home: string, input: Upgrade) => {
   const names = await readdir(home);
   const tree = await inventory(
     home,
@@ -96,7 +149,11 @@ const prepare = async (home: string, backup: string, release: string) => {
   );
   if (!(await hasCurrentIdentity(join(home, database))))
     throw new Error("Unsupported legacy database for SQLite upgrade");
+  const startedAt = await upgradeStart(home, input);
+  const backup = join(home, "backups", `sqlite-upgrade-${startedAt}`);
+  const { release } = input;
   const work = join(backup, "work");
+  const clone = { startedAt, work, path: join(work, database), backup };
   const existing = await info(backup);
   if (existing) {
     if (!existing.isDirectory() || !(await lstat(work)).isDirectory()) throw new Error("Invalid SQLite upgrade backup");
@@ -112,7 +169,7 @@ const prepare = async (home: string, backup: string, release: string) => {
     if (entries.includes("backups")) throw new Error("Unresolved legacy recovery exports. Start a new upgrade.");
     await inventory(work, entries.sort());
     if (!(await hasCurrentIdentity(join(work, database)))) throw new Error("Unsupported SQLite upgrade clone");
-    return;
+    return clone;
   }
   const staging = `${backup}.partial`;
   const partial = await info(staging);
@@ -139,12 +196,13 @@ const prepare = async (home: string, backup: string, release: string) => {
   await flushDirectory(staging);
   await rename(staging, backup);
   await flushDirectory(dirname(backup));
+  return clone;
 };
 
-// The upgrade coordinator must reuse the same start time on resume. The original stays locked
-// for the entire import, including verification. Only the clone path is for opening in PGlite.
+// Only the clone path is for opening in PGlite.
 export const withSqliteUpgradeClone = async <T>(input: Upgrade, use: (clone: Clone) => Promise<T>) => {
-  if (!Number.isSafeInteger(input.startedAt) || input.startedAt < 0) throw new Error("Invalid upgrade start time");
+  if (input.startedAt !== undefined && (!Number.isSafeInteger(input.startedAt) || input.startedAt < 0))
+    throw new Error("Invalid upgrade start time");
   const home = await realpath(input.home);
   const path = join(home, database);
   const release = acquirePgliteLock(path);
@@ -154,11 +212,8 @@ export const withSqliteUpgradeClone = async <T>(input: Upgrade, use: (clone: Clo
     const backups = join(home, "backups");
     await mkdir(backups, { recursive: true, mode: 0o700 });
     if (!(await lstat(backups)).isDirectory()) throw new Error("Invalid SQLite upgrade backups directory");
-    await flushDirectory(home);
-    const backup = join(backups, `sqlite-upgrade-${input.startedAt}`);
-    await prepare(home, backup, input.release);
-    const work = join(backup, "work");
-    return await use({ work, path: join(work, database), backup });
+    const clone = await prepare(home, input);
+    return await use(clone);
   } finally {
     release();
   }

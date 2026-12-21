@@ -160,7 +160,7 @@ const storedCursor = (db: Database, table: Table) => {
   return cursor;
 };
 
-const sourceSignature = (plan: Plan, table: Table, startedAt: number) => {
+const sourceSignature = (plan: Plan, table: Table) => {
   const digest = plan.inventory.tables.find((t) => t.name === source(table));
   if (!digest) throw new Error(`Missing upgrade table ${table}`);
   if (table !== "device_preferences") return JSON.stringify(digest);
@@ -171,16 +171,16 @@ const sourceSignature = (plan: Plan, table: Table, startedAt: number) => {
     digest,
     anonymous,
     hostDocuments,
-    anonymous.length || hostDocuments.length ? startedAt : null,
+    anonymous.length || hostDocuments.length ? plan.startedAt : null,
   ]);
 };
 
-const checkpoints = (db: Database, plan: Plan, startedAt: number) =>
+const checkpoints = (db: Database, plan: Plan) =>
   db.transaction(() => {
     const cursors = new Map<Table, Cursor>();
     const restart: Table[] = [];
     for (const table of tables) {
-      const signature = sourceSignature(plan, table, startedAt);
+      const signature = sourceSignature(plan, table);
       const previous = storedCursor(db, table);
       if (!previous && db.query(`SELECT 1 FROM "${table}" LIMIT 1`).get())
         throw new Error("Unrecognized SQLite upgrade data");
@@ -235,7 +235,7 @@ export const copyLegacyCore = (
       try {
         if (publish && (!stageSpaces || !afterVerification || plan.changed.tables.length || plan.changed.owners.length))
           throw new Error("SQLite switch requires the complete unchanged import");
-        const cursors = checkpoints(sqlite, plan, input.startedAt);
+        const cursors = checkpoints(sqlite, plan);
         const verified = await engine.transaction(async (tx) => {
           await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL TIME ZONE 'UTC'");
           const records = legacyRecordSource(tx, plan.inventory, files, recovery);
@@ -247,7 +247,7 @@ export const copyLegacyCore = (
               sqlite,
               table,
               cursors.get(table)!,
-              table === "device_preferences" ? devicePreferencePages(tx, files, records, input.startedAt) : undefined,
+              table === "device_preferences" ? devicePreferencePages(tx, files, records, plan.startedAt) : undefined,
               progress,
             );
             counts[table] = count;
@@ -275,5 +275,5 @@ export const copyLegacyCore = (
         close();
       }
     },
-    publish ? () => commitSqliteSwitch(input, publish) : undefined,
+    publish ? (startedAt) => commitSqliteSwitch({ ...input, startedAt }, publish) : undefined,
   );

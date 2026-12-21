@@ -26,10 +26,10 @@ export const seedReleasedCore = async (home: string, journal: (typeof journals)[
 
 // Each child must start on the first uncommitted page, then die after 25 more pages.
 if (import.meta.main) {
-  const [home, startedAt, stop] = process.argv.slice(2);
+  const [home, stop] = process.argv.slice(2);
   const boundary = Number(stop);
   let expected = boundary - 25000;
-  await stageSqliteCore({ home, startedAt: Number(startedAt), release: "0.53.0" }, ({ table, copied }) => {
+  await stageSqliteCore({ home, release: "0.53.0" }, ({ table, copied }) => {
     if (table !== "notifications") return;
     expected += 1000;
     if (copied !== expected) throw new Error(`Expected page through ${expected}, got ${copied}`);

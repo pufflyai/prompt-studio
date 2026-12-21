@@ -110,3 +110,34 @@ test("a broken completion marker prevents resuming without overwriting progress"
   await expect(withSqliteUpgradeClone(options(), async () => {})).rejects.toThrow("changed");
   expect(await readFile(join(backup(), "work", "cursor"), "utf8")).toBe("saved");
 });
+
+test("a restart refuses changed upgrade identities and never switches to another backup", async () => {
+  await mkdir(source());
+  await writeFile(join(source(), "PG_VERSION"), "17");
+  await markCurrentBaseline(source());
+  const input = { home, release: "0.53.0" };
+  const first = await withSqliteUpgradeClone(input, async ({ startedAt, work }) => {
+    await writeFile(join(work, "cursor"), "keep");
+    return startedAt;
+  });
+  const resume = (override: { release?: string; startedAt?: number } = {}) =>
+    withSqliteUpgradeClone({ ...input, ...override }, async ({ work }) => readFile(join(work, "cursor"), "utf8"));
+  await expect(resume({ release: "0.54.0" })).rejects.toThrow("identity");
+  await expect(resume({ startedAt: first + 1 })).rejects.toThrow("identity");
+  const marker = join(home, "upgrade/start.json");
+  const saved = await readFile(marker, "utf8");
+  await writeFile(marker, "{");
+  await expect(resume()).rejects.toThrow("identity");
+  await writeFile(marker, JSON.stringify({ ...JSON.parse(saved), startedAt: first + 1 }));
+  await expect(resume()).rejects.toThrow("identity");
+  await rm(marker);
+  await writeFile(join(home, "upgrade/plan.json"), "{}");
+  await expect(resume()).rejects.toThrow("identity");
+  await writeFile(join(home, "other"), saved);
+  await symlink(join(home, "other"), marker);
+  await expect(resume()).rejects.toThrow("identity");
+  await rm(marker);
+  await writeFile(marker, saved);
+  expect(await resume()).toBe("keep");
+  expect(await readdir(join(home, "backups"))).toEqual([`sqlite-upgrade-${first}`]);
+});

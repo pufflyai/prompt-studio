@@ -37,10 +37,10 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
     const clean = await stageSqliteCore(input);
     expect(clean.counts.notifications).toBe(100000);
     await rename(join(home, "upgrade"), join(home, "uninterrupted"));
-    const restart = { ...input, startedAt: 92 };
+    const restart = { home, release: input.release };
     const script = join(import.meta.dirname, "released-core.fixture.ts");
     for (const boundary of [25000, 50000, 75000]) {
-      const child = Bun.spawn([process.execPath, script, home, String(restart.startedAt), String(boundary)], {
+      const child = Bun.spawn([process.execPath, script, home, String(boundary)], {
         stdout: "ignore",
         stderr: "pipe",
       });

@@ -28,10 +28,16 @@ home without this core's marker or with a live PGlite database is refused.
 Opening a home never starts conversion. The opted-in API can finish a
 previously committed switch before opening SQLite.
 
-The root export `stageSqliteCore({ home, startedAt, release })` is an offline
+The root export `stageSqliteCore({ home, release })` is an offline
 qualification step. It holds the legacy lock and reads the private clone.
 It stages the retained tables, submission receipts and device preferences in
-`upgrade/staged/app.db`. Reuse the same start time and release to resume.
+`upgrade/staged/app.db`. Before cloning, it saves the canonical home, release
+and start time in `upgrade/start.json` under the same lock. Restart with the
+same home and release to reuse the original backup. A supplied `startedAt`
+must match. A damaged identity or an existing plan without its identity stops
+the import. This file belongs to the staging directory and moves out with
+that directory on rollback.
+
 The importer checks the committed prefix again, compares each mapped column,
 and reports counts and fingerprints. A source change resets the affected table
 and the following tables in foreign-key order. An inconsistent staged row

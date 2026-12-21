@@ -94,7 +94,6 @@ for (const count of [1000, 10000, 100000])
       const expected = fingerprint(home, count);
       if (count === 100000) {
         await rename(join(home, "upgrade"), join(home, "uninterrupted"));
-        input.startedAt = 102;
         for (const stop of [25000, 50000, 75000]) await kill(home, input.deviceId, stop);
         const pages: number[] = [];
         const resumed = await stageSqliteRecords(input, ({ copied }) => pages.push(copied));

@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { projectRecordId } from "@pstdio/sdk/data";
@@ -138,6 +138,9 @@ test(
       });
       const journal = join(home, "pstdio.db.lock/sqlite-upgrade.json");
       expect(existsSync(journal)).toBe(true);
+      const backups = join(home, "backups");
+      const originals = readdirSync(backups).filter((name) => /^sqlite-upgrade-[0-9]+$/.test(name));
+      expect(originals).toHaveLength(1);
       await publishConversionFixture(registry, root, "records");
       for (let attempt = 0; attempt < 2; attempt++) {
         const sqlite = await start("1");
@@ -152,7 +155,7 @@ test(
         expect(await sqlite("environment")).toMatchObject({ environmentId });
         expect(await sqlite(`projects/${id}`)).toMatchObject({ name, id });
         expect(existsSync(env.PSTDIO_DB_PATH)).toBe(false);
-        expect(existsSync(join(home, "backups/sqlite-upgrade-129/pstdio.db", control))).toBe(true);
+        expect(existsSync(join(backups, originals[0]!, "pstdio.db", control))).toBe(true);
         expect(existsSync(join(home, ".pstdio-sqlite-home-v1"))).toBe(true);
         if (child) await stopProcess(child);
         child = undefined;
