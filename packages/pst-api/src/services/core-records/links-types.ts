@@ -10,6 +10,7 @@ export interface PrivateHistoryLinks
   admit(resource: LocalResource, options?: { create?: boolean }): Promise<void>;
 }
 export interface CoreResourceLinks extends LocalResourceLinks {
+  touchSource(resource: LocalResource): void;
   /** Actual deletion clears both directions. Ordinary remove only clears outgoing relations. */
   removeResource(resource: LocalResource): Promise<LocalLinkChange[]>;
   /** Indexed file:<id> existence; app SQL separately checks its local file foreign keys. */

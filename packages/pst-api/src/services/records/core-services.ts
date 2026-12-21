@@ -79,6 +79,12 @@ export const createCoreRecordServices = (input: {
     }
   };
   const links = createCoreResourceLinks({
+    touchSource(resource) {
+      if (resource.extensionId !== "pstdio" || (resource.device && resource.device.id !== context.deviceId)) return;
+      const { type, id, projectId } = resource;
+      if (type === "session" || type === "workspace" || type === "project")
+        context.local.history.touchLinkSource(type, projectId, id);
+    },
     open: (projectId) => open({ projectId, ownerId: "core" }),
     serial,
     admission: input.sourceAdmission,

@@ -1,3 +1,4 @@
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { SpaceHandle } from "../records/service";
 import { readSharedAnchors, relatedSharedLocalIds } from "./links-read";
@@ -19,6 +20,7 @@ export const createCoreResourceLinks = (input: {
   serial: <T>(key: string, action: () => Promise<T>) => Promise<T>;
   admission: ReturnType<typeof createProjectLinkAdmission>;
   history?: PrivateHistoryLinks;
+  touchSource: CoreResourceLinks["touchSource"];
   fileReferences: <T>(projectId: string, fileId: string, run: (used: boolean) => T) => Promise<T>;
 }) => {
   const { admission } = input;
@@ -40,15 +42,20 @@ export const createCoreResourceLinks = (input: {
       if (anchor.projectId && anchor.projectId !== resource.projectId)
         throw new Error("Resource belongs to another project");
     const local = anchors.filter((anchor) => isHistoryAnchor(projectAnchorOwner(anchor)));
-    const shared = anchors.filter((anchor) => !isHistoryAnchor(projectAnchorOwner(anchor)));
+    const shared = anchors
+      .filter((anchor) => !isHistoryAnchor(projectAnchorOwner(anchor)))
+      .map((anchor) => ({ ...anchor, extensionId: legacyResourceOwner(anchor) }));
     if (local.length && !input.history) throw new Error("Private history links are not configured");
     return admission.run(resource.projectId, async () => {
       const history = local.length ? await input.history![operation](resource, local) : [];
       const handle = await ready(resource.projectId);
-      return [...history, ...(await mutateSharedLinks({ handle, resource, anchors: shared, operation }))];
+      const changes = [...history, ...(await mutateSharedLinks({ handle, resource, anchors: shared, operation }))];
+      if (changes.length) input.touchSource(resource);
+      return changes;
     });
   };
   const links: CoreResourceLinks = {
+    touchSource: input.touchSource,
     withSourceAdmission(resource, run, options) {
       if (!isLocalResource(resource)) return Promise.reject(new Error("Source requires a session or workspace"));
       return admission.run(resource.projectId, async () => {
@@ -77,7 +84,13 @@ export const createCoreResourceLinks = (input: {
           if (!input.history) throw new Error("Private history links are not configured");
           return input.history.relatedLocalIds(kind, projectId, target, options);
         }
-        const result = relatedSharedLocalIds(await ready(projectId, options.signal), kind, projectId, anchor, options);
+        const result = relatedSharedLocalIds(
+          await ready(projectId, options.signal),
+          kind,
+          projectId,
+          { ...anchor, extensionId: legacyResourceOwner(anchor) },
+          options,
+        );
         options.signal?.throwIfAborted();
         return result;
       }),

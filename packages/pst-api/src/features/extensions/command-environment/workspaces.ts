@@ -19,8 +19,7 @@ import {
 } from "../../workspaces/workspace-provider-service";
 import type { ExtensionsRouteDeps } from "../deps";
 import { fireExtensionEventAsync } from "../extension-event-runtime";
-import { validateLegacyAnchors } from "./resource-link-policy";
-import { createResourceLinksApi } from "./resource-links";
+import { addHostAnchors, createResourceLinksApi } from "./resource-links";
 import type { CommandEnvironmentRuntimeDeps } from "./types";
 import { createWorkspacePresentationApi } from "./workspace-presentation";
 
@@ -171,12 +170,7 @@ export const createWorkspacesApi = (
     },
     addAnchors: async (id, anchors) => {
       await requireScopedWorkspace(id);
-      await validateLegacyAnchors(
-        deps,
-        { type: "workspace", id, projectId: input.projectId, extensionId: "pstdio" },
-        anchors,
-      );
-      await deps.workspaceService.addAnchors(id, anchors);
+      await addHostAnchors(deps, input.projectId, "workspace", id, anchors);
     },
     removeAnchors: async (id, refs) => {
       await requireScopedWorkspace(id);
