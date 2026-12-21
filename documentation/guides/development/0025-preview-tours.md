@@ -40,4 +40,4 @@ Open the printed dashboard URL. When done, stop that stack with `bun run dev:iso
 
 Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and check the first tip again. Fix discrepancies and relaunch before handing it over.
 
-Keep Cloud invitation URLs out of messages. A chat link preview can consume a single-use invitation. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.
+Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.

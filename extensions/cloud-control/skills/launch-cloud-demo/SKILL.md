@@ -1,6 +1,6 @@
 ---
 name: launch-cloud-demo
-description: Launch a runnable project preview from a repository branch or working tree in a signed-in Cloud workspace and open it with single-use invitation URLs.
+description: Launch a runnable project preview from a repository branch or working tree in a signed-in Cloud workspace and verify the repository’s demo workflow.
 ---
 
 Sign in under **Settings → Cloud**. Check `pst pstdio.cloud-control status` for resource limits and preview support. Users define commands, resources and the preview port in `.pstdio/cloud.json`. Inspect the current checkout with `pst pstdio.cloud-control templates job-list`. Report missing deployment configuration or access.
@@ -11,8 +11,8 @@ For projects without their own launcher, run `pst pstdio.cloud-control preview r
 
 Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry if still starting. Verify the app in a browser. For Prompt Studio, check Home and open an extension view.
 
-The returned URL is a one-time invitation. Its first request exchanges the token for a cookie in that browser; every later request, from a second click, another browser or device, or a chat or ticket link preview, fails with `Invalid preview token`. `expiresAt` is when the browser session it starts ends, not a reuse window. Open the URL yourself right away. Never post it in tickets, Activity, PRs, Slack or other chats. For another browser or viewer, run `preview open` again.
+Give authorized reviewers the workspace ID. While the workspace is running, its owner can reopen the preview through **Open app preview** in Cloud Control or `pst pstdio.cloud-control preview open --workspace-id <workspaceId>`. Keep preview URLs out of tickets, Activity, PRs and chats. If the reviewer lacks access, report the limitation.
 
-To give reviewers a link they can open repeatedly, serve a private launcher that runs `preview open` on each click and redirects to the fresh URL. Mint only on an explicit action, such as a button that submits a POST, never on GET, so link previews don't spend invitations. Anyone with the launcher link can open the preview until the workspace ends, so share it only with the intended viewers.
+Keep previews in Prompt Studio Cloud. Never expose the local machine to reviewers, open a public tunnel, or run a service that issues invitations on someone else's behalf. Share screenshots only through an access-controlled channel approved by the user.
 
 Report the tested revision, workspace ID and verified behavior. Leave a requested demo running until its bounded lifetime ends. To stop your own preview early, run `pst pstdio.cloud-control runs cancel --run-id <runId>`.
