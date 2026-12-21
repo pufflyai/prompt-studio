@@ -52,7 +52,7 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
           id,
           extensionId: "pstdio",
         }),
-        options,
+        { ...options, localView: true },
       ),
   };
   return {

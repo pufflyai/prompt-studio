@@ -17,6 +17,9 @@ export interface CoreResourceLinks extends LocalResourceLinks {
   /** Callback must remain synchronous: final app SQL runs in the indexed check's JS turn. */
   runWithFileReferences<T>(projectId: string, fileId: string, run: (used: boolean) => T): Promise<T>;
 }
+// Local session and workspace DTOs also accept a project ref without its host owner.
+export const projectAnchorOwner = (ref: ResourceRef) =>
+  ref.type === "project" && ref.extensionId === undefined ? { ...ref, extensionId: "pstdio" } : ref;
 export const isPrivateHostAnchor = (resource: ResourceRef) =>
   resource.extensionId === "pstdio" && (resource.type === "project" || resource.type === "extension-upgrade-review");
 export const validHostAnchor = (resource: ResourceRef, projectId: string) =>
