@@ -91,7 +91,19 @@ test("a tabbed page's Main offers only that page's tabs", () => {
   const workbench = createWorkbench();
   for (const id of ["terminal", "notes", "overview", "logs"])
     workbench.views.registerView({ id, title: id, body: { kind: "react", render: () => null } });
-  workbench.modes.registerMode({ id: "project", activate: () => undefined });
+  workbench.layout.registerPanel({ id: "artifacts", title: "Artifacts", region: "main", rendererId: "artifacts" });
+  workbench.layout.registerPanel({
+    id: "files",
+    title: "Files",
+    region: "main",
+    rendererId: "files",
+    eligibleLocations: {},
+  });
+  workbench.modes.registerMode({
+    id: "project",
+    listAddablePanels: () => [{ panelId: "artifacts", region: "main" }],
+    activate: () => undefined,
+  });
   workbench.modePlacements.registerPlacement({
     id: "notes",
     ref: { extensionId: "test", kind: "placement", id: "notes" },
@@ -120,9 +132,10 @@ test("a tabbed page's Main offers only that page's tabs", () => {
   workbench.modes.setActiveMode("project");
   workbench.pageLocations.setProject("preview");
   workbench.pageLocations.navigate({ kind: "page", page });
-  const titles = (region: "main" | "side") =>
+  const titles = (region: "main" | "side" | "secondary") =>
     workbench.composition.panelsFor(region).addable.map((panel) => panel.contribution.title);
 
   expect(titles("main")).toEqual(["overview", "logs"]);
-  expect(titles("side")).toEqual(expect.arrayContaining(["terminal", "notes"]));
+  for (const region of ["side", "secondary"] as const)
+    expect(titles(region)).toEqual(expect.arrayContaining(["terminal", "notes", "Artifacts", "Files"]));
 });

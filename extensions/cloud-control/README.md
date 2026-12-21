@@ -20,7 +20,7 @@ Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installatio
 
 ## Browse cloud workspaces
 
-Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. The Machines tab filters by one state at a time, plus reason and template and can launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
+Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. On **Machines**, use **Filter** to combine State, Reason and Template rules. You can also launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
 
 ## Deployment directories
 
@@ -51,7 +51,7 @@ The workspace charts show running counts over the selected range and a time seri
 
 **Relay health** focuses on HTTP availability, sync and live delivery, request latency, failures, CPU and memory. The updated Relay and gateway provide process CPU as a percentage of one core over five minutes, and resident memory in MiB.
 
-**Estimated monthly cost** accumulates estimated GKE VM compute since the start of the UTC month. The dashed forecast extends the average observed cost to the end of that month. This chart always covers the calendar month. Each hour uses its opening inventory, prorated for the current hour. The gateway queries up to 30 days of observations. When history is incomplete, the estimate fills gaps using the observed average and labels the result. Missing or unsupported current inventory makes the forecast unavailable.
+**Estimated monthly cost** accumulates estimated GKE VM compute since the start of the UTC month. The dashed forecast extends the average observed cost to the end of that month. This chart always covers the calendar month. Each hour uses its opening inventory, prorated for the current hour. The gateway queries up to 30 days of observations. When history is incomplete, the estimate fills gaps using the observed average. Missing or unsupported current inventory makes the forecast unavailable.
 
 The estimate uses Google’s published on-demand E2 rates by machine type and region. It excludes disks, networking, billing discounts, and cluster management fees.
 
@@ -95,7 +95,7 @@ Login links are private task output. Keep them out of commits and public PR text
 
 ## Workspace deployment
 
-A workspace deployment page has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. The tables read workspace data through the configured connection. The Machines tab shows state, creation time, reason, and template, with a single-select State menu. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
+A workspace deployment page has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. The tables read workspace data through the configured connection. The Machines tab shows state, creation time, reason, and template, with State available in **Filter**. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
 
 ## Local controllers
 

@@ -220,7 +220,10 @@ const addPagePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
     );
   }
 };
-export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) => {
+export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) =>
+  ownedPanelChoices(core, input).panels;
+
+export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput) => {
   const addable: WorkbenchCompositionAddablePanel[] = [];
   const add: AddPanel = (panelId, open, item, target) => {
     const contribution = core.layout.getWidget(panelId);
@@ -254,5 +257,5 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
   if (!pageTabsOnly) addShellPanels(core, input, add);
   addModePanels(core, { ...input, pageTabsOnly }, add);
   addPagePanels(core, input, add);
-  return addable;
+  return { panels: addable, pageTabsOnly };
 };
