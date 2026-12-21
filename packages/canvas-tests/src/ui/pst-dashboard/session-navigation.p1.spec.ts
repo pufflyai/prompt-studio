@@ -106,10 +106,10 @@ test("page and panel resource rows dropped onto tabless Main open their resource
   }
 });
 
-// Critical: a tab strip must accept static and single-resource page entries without invalid pin intents.
-test("Main tab headers open static and single-resource pages from navigation", async ({ page }) => {
+// Critical: a tab strip must accept static page and resource entries without invalid pin intents.
+test("Main tab headers open static pages and resources from navigation", async ({ page }) => {
   const preview = await openCanvasPreview(page, source);
-  for (const label of ["Notes", "Sessions"]) {
+  for (const label of ["Notes", "Linked session"]) {
     await preview.getByRole("option", { name: "Files", exact: true }).click();
     const header = preview.locator('[data-workbench-panel-header="main"]');
     await expect(header).toBeVisible();
