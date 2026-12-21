@@ -10,6 +10,11 @@ and `commit({ operationId, edits })`. Each edit supplies its own `kind` and `id`
 For a conditional edit, pass the read's `at` as `observed` with `conditional: true`.
 Check for a refused outcome before publishing a change.
 
+For a numbered resource, [allocate the number and record together](0002-resources.md#resource-identities).
+To attach resource links, declare a `refs` field on the storage kind, for example
+`{ refs: "links" }`. Create the items before calling `ctx.resources.addAnchors`.
+When linking a session or workspace to an item, the item holds the reference.
+
 When a local action depends on other records, pass `localGuards` on the commit.
 Each entry supplies the record's `id` and the `at` token from its read. Use `at: null`
 to require absence. Any change to a guarded record can refuse the whole operation.

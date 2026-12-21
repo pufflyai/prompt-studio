@@ -54,25 +54,31 @@ See the [composition cookbook](../../guides/extensions/0002-workbench-cookbook.m
 
 ## Resource identities
 
-`ctx.resources.allocate({ kind })` assigns a new UUID and the next human shorthand
+On the released API, `ctx.resources.allocate({ kind })` assigns a new UUID and the next human shorthand
 for a declared resource kind, such as `PS-123`. The extension stores its data under
-the returned ID. Keep that ID attached to its shorthand; do not replace it with a
-second generated ID.
+the returned ID. Keep that ID attached to its shorthand.
 
-On `main`, `resources.allocate({ kind, idPrefix: "tk" })` selects `tk_` plus a
-22-character Base62 body. This additive option ships in the release after 0.44.0.
+On the released API, `resources.allocate({ kind, idPrefix: "tk" })` selects `tk_` plus a
+22-character Base62 body.
 It uses the same UUIDv7 generator and compact encoding as `storage.ids.create("tk")`.
 Omitting `idPrefix` preserves canonical UUID output. Invalid ID prefixes fail before
 allocating a shorthand number. The resource kind's declared uppercase shorthand
-prefix and this lowercase ID prefix are separate: `idPrefix` never changes `PS-123`.
+prefix is independent of the lowercase ID prefix. Setting `idPrefix` leaves `PS-123` unchanged.
 
-On `main`, `resources.allocateMany({ kind, count, idPrefix? })` allocates 1 to 100 IDs
+On the released API, `resources.allocateMany({ kind, count, idPrefix? })` allocates 1 to 100 IDs
 and consecutive shorthands for one kind in a single save and returns them in order.
 Later `allocate` calls continue after the batch. Use it when an extension creates many
 resources at once, such as an import, and save the resources themselves in
 `storage.records.commit` groups. It shares API 0.5.0.
 
-In the SQLite pilot, API 0.7 uses `resources.allocateMany({ kind, operationId, records })`.
+In the SQLite pilot, extension API 0.7 creates the initial record when it assigns a
+number. Call `ctx.resources.allocate({ kind, operationId, record })`. The top-level
+`kind` names the public resource. The `record` contains a storage `kind` declared in
+`storage.kinds` and its initial `value`. For example, a ticket can use the storage
+kind `task`. Supply either `id` or `idPrefix` if you need to control the identifier.
+
+For a batch, call `ctx.resources.allocateMany({ kind, operationId, records })`.
+Each entry in `records` supplies its own `record` and optional `id` or `idPrefix`.
 One save creates up to 1,000 initial records together with their numbers. Supply IDs
 in advance for tickets that refer to one another. Keep mutually dependent tickets
 in the same save. Retry an uncertain result with the same operation ID and identical
@@ -160,10 +166,10 @@ their normal appearance. Editable messages retain their original Markdown source
 
 ## Resource numbers
 
-On `main` (the release after 0.44.0), core owns numbers for resource kinds that declare a prefix.
-Call `ctx.resources.allocate({ kind })` to get an ID and an initial shorthand, including offline.
-Store the ID with the extension's data. Read the current shorthand with
-`ctx.resources.identity({ kind, id })`; it returns `{ id, kind, shorthand, aliases }`, or
+Core owns numbers for resource kinds that declare a prefix.
+Use the [allocation method for your API version](#resource-identities) to get an ID and an initial shorthand, including offline.
+Read the current shorthand with `ctx.resources.identity({ kind, id })`.
+It returns `{ id, kind, shorthand, aliases }` or
 `null` for an unknown resource. Do not store a separate copy of the number.
 
 Use `ctx.resources.identityMany({ kind, ids })` for up to 100 current identities in
@@ -171,7 +177,9 @@ one indexed batch. Results follow the input ID order, with `null` for each unkno
 ID. The resource kind must belong to the calling extension; reads stay within the
 current project. Use batches for the related resources on a selected page.
 
-After devices merge, the resource whose ID sorts first keeps a duplicated number.
+When two devices use the same number offline, PGlite keeps it on the resource
+whose ID sorts first. In the SQLite pilot, the first allocation in relay order
+keeps the number.
 Core assigns the others the next free number and retains earlier numbers as aliases.
 `ctx.resources.findByShorthand({ kind, shorthand })` returns all matching identities,
 with current matches before alias matches. A shared alias can return several resources;
