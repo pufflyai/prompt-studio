@@ -1,18 +1,14 @@
-import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect } from "bun:test";
 import type { HarnessExit, QuestionResponse } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testProjectHome } from "../../../test-utils/test-project-home";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("answers a live provider question without replacing or stopping its run", async () => {
-  const root = mkdtempSync(join(tmpdir(), "pstdio-live-question-"));
+testProjectHome("answers a live provider question without replacing or stopping its run", async ({ open }) => {
   const answers: QuestionResponse[] = [];
   let stopped = false;
   const finished = Promise.withResolvers<HarnessExit>();
@@ -55,13 +51,12 @@ test("answers a live provider question without replacing or stopping its run", a
       },
     }),
   ]);
-  const handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(root, "storage"),
+  const handle = await open({
     harnessRegistry: registry,
   });
   let sessionId: string | undefined;
   try {
+    await handle.startupSettled;
     const project = await (
       await handle.app.request("/v1/projects", {
         method: "POST",
@@ -108,12 +103,10 @@ test("answers a live provider question without replacing or stopping its run", a
     for (let attempt = 0; sessionId && handle.deps.sessionService.store.get(sessionId) && attempt < 50; attempt++)
       await Bun.sleep(10);
     await handle.close();
-    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("reports a rejected live question reply without claiming it was dispatched", async () => {
-  const root = mkdtempSync(join(tmpdir(), "pstdio-stale-question-"));
+testProjectHome("reports a rejected live question reply without claiming it was dispatched", async ({ open }) => {
   const finished = Promise.withResolvers<HarnessExit>();
   const registry = createTestHarnessRegistry([
     createTestHarnessRecord("stale-question", {
@@ -133,13 +126,12 @@ test("reports a rejected live question reply without claiming it was dispatched"
       },
     }),
   ]);
-  const handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(root, "storage"),
+  const handle = await open({
     harnessRegistry: registry,
   });
   let sessionId: string | undefined;
   try {
+    await handle.startupSettled;
     const project = await (
       await handle.app.request("/v1/projects", {
         method: "POST",
@@ -175,13 +167,11 @@ test("reports a rejected live question reply without claiming it was dispatched"
     for (let attempt = 0; sessionId && handle.deps.sessionService.store.get(sessionId) && attempt < 50; attempt++)
       await Bun.sleep(10);
     await handle.close();
-    rmSync(root, { recursive: true, force: true });
   }
 });
 
 for (const mode of ["gone", "full", "resume", "failure"]) {
-  test(`waits for structured reply acceptance through the ${mode} provider path`, async () => {
-    const root = mkdtempSync(join(tmpdir(), "pstdio-question-owner-"));
+  testProjectHome(`waits for structured reply acceptance through the ${mode} provider path`, async ({ open, root }) => {
     const accepted = Promise.withResolvers<void>();
     const replies: QuestionResponse[] = [];
     const registry = createTestHarnessRegistry([
@@ -208,13 +198,12 @@ for (const mode of ["gone", "full", "resume", "failure"]) {
         },
       }),
     ]);
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(root, "storage"),
+    const handle = await open({
       harnessRegistry: registry,
     });
     let sessionId: string | undefined;
     try {
+      await handle.startupSettled;
       const project = await (
         await handle.app.request("/v1/projects", {
           method: "POST",
@@ -279,7 +268,6 @@ for (const mode of ["gone", "full", "resume", "failure"]) {
       for (let attempt = 0; sessionId && handle.deps.sessionService.store.get(sessionId) && attempt < 50; attempt++)
         await Bun.sleep(10);
       await handle.close();
-      rmSync(root, { recursive: true, force: true });
     }
   });
 }
