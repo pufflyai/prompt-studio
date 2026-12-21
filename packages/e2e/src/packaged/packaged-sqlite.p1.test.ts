@@ -85,8 +85,22 @@ test(
       PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
     };
     let child: ChildProcess | undefined;
+    let startup = "";
     const start = async (engine: "0" | "1") => {
-      const runtime = await startPackagedServe(root, { ...env, PSTDIO_EXPERIMENTAL_SQLITE: engine });
+      startup = "";
+      const runtime = await startPackagedServe(
+        root,
+        {
+          ...env,
+          PSTDIO_EXPERIMENTAL_SQLITE: engine,
+          PSTDIO_DESKTOP_SIDECAR: "1",
+        },
+        undefined,
+        undefined,
+        (chunk, stream) => {
+          if (stream === "stdout") startup += chunk.toString();
+        },
+      );
       child = runtime.child;
       return async (path: string, body?: unknown, status = 200) => {
         const response = await fetch(`${runtime.baseUrl}/v1/${path}`, {
@@ -142,6 +156,18 @@ test(
         expect(existsSync(join(home, ".pstdio-sqlite-home-v1"))).toBe(true);
         if (child) await stopProcess(child);
         child = undefined;
+        const phases = startup
+          .split("\n")
+          .filter((line) => line.startsWith("{") && line.includes('"runtime.startup.phase"'))
+          .map((line) => JSON.parse(line))
+          .filter((entry) => entry.event === "runtime.startup.phase")
+          .map((entry) => entry.phase)
+          .filter((phase) => ["database_sqlite_install", "database_migrated", "app_ready"].includes(phase));
+        expect(phases).toEqual(
+          attempt === 0
+            ? ["database_sqlite_install", "database_migrated", "app_ready"]
+            : ["database_migrated", "app_ready"],
+        );
       }
     } finally {
       if (child) await stopProcess(child);

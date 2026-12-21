@@ -11,6 +11,7 @@ const phaseCopy: Record<DesktopStartupPhase, string> = {
   database: "Preparing your local data…",
   retiring: "Backing up data from your previous version…",
   migrations: "Updating your local data…",
+  installing: "Finishing the update to your local data…",
   extensions: "Loading your tools…",
   readiness: "Preparing your workbench…",
 };
@@ -24,7 +25,8 @@ interface DesktopStartupProgressProps {
 
 export const DesktopStartupProgress = (props: DesktopStartupProgressProps) => {
   const { phase, copyDiagnostics, takingLonger = false, waitingWithoutProgress = false } = props;
-  const progressTitle = phase === "migrations" ? "Updating Prompt Studio" : "Opening Prompt Studio";
+  const progressTitle =
+    phase === "migrations" || phase === "installing" ? "Updating Prompt Studio" : "Opening Prompt Studio";
   let title = takingLonger ? "This is taking longer than usual" : progressTitle;
   if (waitingWithoutProgress) title = "Startup hasn’t reported progress for a while. Something may be wrong.";
   return (

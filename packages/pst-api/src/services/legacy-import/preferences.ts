@@ -17,6 +17,7 @@ import {
 } from "pst-db/sqlite";
 import { jsonSchema } from "pst-sync-contracts";
 import { emptyRecord, flatten, recordBytes, type Store, storageLimits } from "pstdio-records";
+import { logSqliteSwitchPhase, logStartupPhase } from "../../lib/startup-phase";
 import { preferenceId, preferenceNamespace } from "../core-records/preferences-layout";
 import { createPromotedFileStage } from "../record-storage/promoted-files";
 import { assertOwner, recordId, requestHash } from "../records/identity";
@@ -318,6 +319,11 @@ export const convertSqliteHome = async (
 ) => {
   if (input.storageRoot && input.storageRoot !== join(input.home, "storage"))
     throw new Error("SQLite conversion requires the original storage directory");
-  if (await resumeSqliteSwitch(input, progress)) return;
-  await stageSpaces(input, undefined, input, undefined, true, progress);
+  const report = (phase: SwitchPhase) => {
+    logSqliteSwitchPhase(phase);
+    progress(phase);
+  };
+  if (await resumeSqliteSwitch(input, report)) return;
+  logStartupPhase("database_sqlite_backup");
+  await stageSpaces(input, undefined, input, undefined, true, report);
 };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app";
@@ -119,13 +119,25 @@ test("SQLite API startup finishes a committed switch but leaves an uncommitted P
       await legacy.close();
     }
     process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
+    const logPath = process.env.PSTDIO_LOG_PATH!;
+    const upgradeSteps = () =>
+      readFileSync(logPath, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((entry) => entry.event === "runtime.startup.phase" && entry.phase.startsWith("database_sqlite_"))
+        .map((entry) => entry.phase);
+    const previousSteps = upgradeSteps().length;
     await expect(open(home)).rejects.toThrow("existing PGlite");
+    expect(upgradeSteps()).toHaveLength(previousSteps);
     expect(existsSync(join(home, "app.db"))).toBe(false);
     await expect(
       convertSqliteHome({ home, deviceId, startedAt: 91, release: "0.53.0", projects: [] }, (phase) => {
         if (phase === "backed-up") throw new Error("interrupted");
       }),
     ).rejects.toThrow("interrupted");
+    const steps = ["database_sqlite_backup", "database_sqlite_copy", "database_sqlite_install"];
+    expect(upgradeSteps().slice(previousSteps)).toEqual(steps);
     for (let i = 0; i < 2; i++) {
       const app = await open(home);
       try {
@@ -140,6 +152,8 @@ test("SQLite API startup finishes a committed switch but leaves an uncommitted P
       } finally {
         await app.close();
       }
+      // Only the first restart finishes the switch. Later opens skip conversion.
+      expect(upgradeSteps().slice(previousSteps)).toEqual([...steps, "database_sqlite_install"]);
     }
     expect(existsSync(join(home, "backups/sqlite-upgrade-91/pstdio.db/PG_VERSION"))).toBe(true);
     expect(existsSync(path)).toBe(false);

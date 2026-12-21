@@ -21,6 +21,7 @@ import { createExtensionWebviewAccess } from "./features/extensions/extension-we
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
+import { logSqliteSwitchPhase, logStartupPhase } from "./lib/startup-phase";
 import { startNotificationWakeTimer } from "./notification-wake-timer";
 import { openSqliteAppHost } from "./open-sqlite-app-host";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
@@ -56,7 +57,7 @@ export const buildSqliteApp = async (
     lstatSync(join(home, "pstdio.db.lock", "sqlite-upgrade.json"), { throwIfNoEntry: false })
   ) {
     const { resumeSqliteSwitch } = await import("pst-db");
-    await resumeSqliteSwitch({ home });
+    await resumeSqliteSwitch({ home }, logSqliteSwitchPhase);
   }
   const { app, runtimeHost, storageRoot, requestQuietPeriod, eventBus } = createAppTransport(input);
   let deps!: RouteDeps;
@@ -66,6 +67,7 @@ export const buildSqliteApp = async (
   const { projectService, workspaceService, fileService, sessionService, automationService } = domain;
   const { stops, failed } = createSqliteAppLifetime("API", host.close);
   try {
+    logStartupPhase("database_migrated");
     const { extensionRuntime, extensionStartup, extensionRuntimeCatalog, unsubscribeExtensionEvents, ...extensions } =
       await wireAppExtensionServices({
         ...state.extensionBindings,
