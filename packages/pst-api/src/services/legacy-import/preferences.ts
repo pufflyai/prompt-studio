@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -305,11 +306,14 @@ const stageSpaces = async (
       const manifest = rememberGroups(target, groups, histories, input.privateOwner);
       const tasks = spaceTasks(manifest, histories);
       let projections = 0;
+      // SQLite total_changes() includes temporary rows. Keep disposable link and
+      // number indexes off the writer so verification counts only durable changes.
+      using lookup = recordInput ? new Database(target.path, { readonly: true, strict: true }) : null;
       for (const { group, file } of tasks) {
         const plan =
-          recordInput && promoted && group.sync === "team"
+          recordInput && promoted && lookup && group.sync === "team"
             ? await recordPlan(
-                target,
+                { home: target.home, sqlite: lookup },
                 legacy,
                 recordInput,
                 group.projectId,
