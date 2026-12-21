@@ -2,11 +2,12 @@ import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openSqliteDatabase } from "pst-db/sqlite";
 import { writeExtension } from "../features/extensions/default-extensions-test-fixtures";
 import type { WorkspacesRouteDeps } from "../features/workspaces/deps";
 import { inProjectWorkspaceQueue } from "../features/workspaces/provision-coordinator";
 import { makeDeps, readyRemoteResult } from "../features/workspaces/workspace-provider-reconciliation.fixture";
-import { createTestApp } from "../test-utils/create-test-app";
+import { testProjectHome } from "../test-utils/test-project-home";
 import { runStartupTasks } from ".";
 import { prepareSourceRefreshFixture } from "./source-refresh-source.fixture";
 
@@ -58,14 +59,10 @@ test("startup resolves dependent workspaces after project folder setup and befor
   expect(events).toEqual(["folder ready", "resolve", "recover sessions"]);
 });
 
-test("startup repairs local provider references when the project folder was left initializing", async () => {
-  const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-recovery-"));
-  const homeBefore = process.env.PSTDIO_HOME;
-  const defaultsBefore = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  process.env.PSTDIO_HOME = join(tempRoot, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  try {
-    const app = await createTestApp();
+testProjectHome(
+  "startup repairs local provider references when the project folder was left initializing",
+  async ({ root: tempRoot, open }) => {
+    const app = await open();
     const background: Promise<void>[] = [];
     try {
       await app.startupSettled;
@@ -127,14 +124,9 @@ test("startup repairs local provider references when the project folder was left
       await Promise.allSettled(background);
       await app.close();
     }
-  } finally {
-    if (homeBefore === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = homeBefore;
-    if (defaultsBefore === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-    else process.env.PSTDIO_DEFAULT_EXTENSIONS = defaultsBefore;
-    rmSync(tempRoot, { recursive: true, force: true });
-  }
-}, 15_000);
+  },
+  15_000,
+);
 
 describe("startup default extensions", () => {
   const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-default-extensions-"));
@@ -169,22 +161,22 @@ describe("startup default extensions", () => {
     rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  test("installs configured default extensions during startup", async () => {
-    const pstHome = join(tempRoot, "home-defaults");
-    process.env.PSTDIO_HOME = pstHome;
-    const source = prepareSourceRefreshFixture(join(tempRoot, "default-source"));
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: "startup-fixture" }]);
+  testProjectHome(
+    "installs configured default extensions during startup",
+    async ({ home: pstHome, root: tempRoot, mode, open }) => {
+      const source = prepareSourceRefreshFixture(join(tempRoot, "default-source"), mode);
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: "startup-fixture" }]);
 
-    const { close } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage-defaults"),
-    });
-
-    await waitFor(() => existsSync(join(pstHome, "extensions/startup-fixture")));
-    await close();
-
-    expect(existsSync(join(pstHome, "extensions/startup-fixture"))).toBe(true);
-  }, 40_000);
+      const { close } = await open();
+      try {
+        await waitFor(() => existsSync(join(pstHome, "extensions/startup-fixture")));
+      } finally {
+        await close();
+      }
+      expect(existsSync(join(pstHome, "extensions/startup-fixture"))).toBe(true);
+    },
+    40_000,
+  );
 
   test("tracks default extension preparation without blocking runtime readiness", async () => {
     process.env.PSTDIO_HOME = join(tempRoot, "home-background-defaults");
@@ -228,114 +220,110 @@ describe("startup default extensions", () => {
     }
   });
 
-  test.each([
-    false,
-    true,
-  ])("continues other projects after Workspaces recovery fails (prepared: %s)", async (prepared) => {
-    process.env.PSTDIO_HOME = join(tempRoot, `home-workspace-list-failure-${prepared}`);
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-    delete process.env.PSTDIO_DISABLE_EMBED_MANIFEST;
-    const { deps, close } = await createTestApp({
-      databasePath: join(tempRoot, `workspace-list-db-${prepared}`),
-      storageRoot: join(tempRoot, `workspace-list-storage-${prepared}`),
-    });
-    const first = await deps.projectService.create({ name: "Unavailable project" });
-    const second = await deps.projectService.create({ name: "Healthy project" });
-    const list = spyOn(deps.workspaceService, "listForProviderReconciliation").mockImplementation(async (projectId) => {
-      if (projectId === first.id) throw new Error("Workspace listing unavailable");
-      return [];
-    });
-    const activate = spyOn(deps.extensionRuntimeCatalog, "activate");
-    const background: Promise<void>[] = [];
-    try {
-      await runStartupTasks(deps, undefined, {
-        ...(prepared ? { prepareDefaultExtensions: async () => {} } : {}),
-        recoverOrphanedSessions: async () => {},
-        onBackgroundTask: (task) => {
-          background.push(task);
-          void task.catch(() => {});
-        },
-      });
-      await Promise.all(background);
-      expect(activate.mock.calls.map(([projectId]) => projectId)).toContain(second.id);
-    } finally {
-      list.mockRestore();
-      activate.mockRestore();
-      await close();
-    }
-  });
+  for (const prepared of [false, true])
+    testProjectHome(
+      `continues other projects after Workspaces recovery fails (prepared: ${prepared})`,
+      async ({ open }) => {
+        delete process.env.PSTDIO_DISABLE_EMBED_MANIFEST;
+        const { deps, close } = await open();
+        const first = await deps.projectService.create({ name: "Unavailable project" });
+        const second = await deps.projectService.create({ name: "Healthy project" });
+        const list = spyOn(deps.workspaceService, "listForProviderReconciliation").mockImplementation(
+          async (projectId) => {
+            if (projectId === first.id) throw new Error("Workspace listing unavailable");
+            return [];
+          },
+        );
+        const activate = spyOn(deps.extensionRuntimeCatalog, "activate");
+        const background: Promise<void>[] = [];
+        try {
+          await runStartupTasks(deps, undefined, {
+            ...(prepared ? { prepareDefaultExtensions: async () => {} } : {}),
+            recoverOrphanedSessions: async () => {},
+            onBackgroundTask: (task) => {
+              background.push(task);
+              void task.catch(() => {});
+            },
+          });
+          await Promise.all(background);
+          expect(activate.mock.calls.map(([projectId]) => projectId)).toContain(second.id);
+        } finally {
+          list.mockRestore();
+          activate.mockRestore();
+          await close();
+        }
+      },
+    );
 
-  test("an existing project adopts Terminal once and preserves disable and uninstall choices", async () => {
-    const name = "pstdio-terminal";
-    process.env.PSTDIO_HOME = join(tempRoot, `home-${name}-upgrade`);
-    delete process.env.PSTDIO_DISABLE_EMBED_MANIFEST;
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-    const options = {
-      databasePath: join(tempRoot, `${name}-upgrade-db`),
-      storageRoot: join(tempRoot, `${name}-upgrade-storage`),
-    };
-    const old = await createTestApp(options);
-    const project = await old.deps.projectService.create({ name: "Existing project" });
-    await old.close();
-    const source = prepareSourceRefreshFixture(join(tempRoot, `${name}-upgrade-source`));
-    const manifestPath = join(source, "package.json");
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    writeFileSync(manifestPath, JSON.stringify({ ...manifest, name, publisher: "pstdio" }));
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: name }]);
-    const upgraded = await createTestApp(options);
-    const toolFor = async (app: typeof upgraded) =>
-      (await app.deps.extensionService.listProjectExtensionInstances(project.id)).find(
-        ({ installedSource }) => installedSource.extension_id === `pstdio.${name}`,
-      );
-    try {
-      await waitFor(async () => (await toolFor(upgraded))?.instance.enabled === true);
-      await upgraded.deps.extensionService.setProjectExtensionEnabled((await toolFor(upgraded))!.instance.id, false);
-    } finally {
-      await upgraded.close();
-    }
-    const restarted = await createTestApp(options);
-    try {
-      expect((await toolFor(restarted))?.instance.enabled).toBe(false);
-      await restarted.deps.extensionService.uninstallProjectExtension({
-        projectId: project.id,
-        instanceId: (await toolFor(restarted))!.instance.id,
-      });
-    } finally {
-      await restarted.close();
-    }
-    const afterUninstall = await createTestApp(options);
-    try {
-      const background: Promise<void>[] = [];
-      await runStartupTasks(afterUninstall.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
-      await Promise.all(background);
-      expect(await toolFor(afterUninstall)).toBeUndefined();
-      expect(await afterUninstall.deps.extensionService.getInstalledSource(name)).toBeNull();
-      expect(existsSync(join(process.env.PSTDIO_HOME!, "extensions", name))).toBe(false);
-    } finally {
-      await afterUninstall.close();
-    }
-  });
+  testProjectHome(
+    "an existing project adopts Terminal once and preserves disable and uninstall choices",
+    async ({ root: tempRoot, mode, open }) => {
+      const name = "pstdio-terminal";
+      delete process.env.PSTDIO_DISABLE_EMBED_MANIFEST;
+      const old = await open();
+      const project = await old.deps.projectService.create({ name: "Existing project" });
+      await old.close();
+      const source = prepareSourceRefreshFixture(join(tempRoot, `${name}-upgrade-source`), mode);
+      const manifestPath = join(source, "package.json");
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+      writeFileSync(manifestPath, JSON.stringify({ ...manifest, name, publisher: "pstdio" }));
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([{ source, installName: name }]);
+      const upgraded = await open();
+      const toolFor = async (app: typeof upgraded) =>
+        (await app.deps.extensionService.listProjectExtensionInstances(project.id)).find(
+          ({ installedSource }) => installedSource.extension_id === `pstdio.${name}`,
+        );
+      try {
+        await waitFor(async () => (await toolFor(upgraded))?.instance.enabled === true);
+        await upgraded.deps.extensionService.setProjectExtensionEnabled((await toolFor(upgraded))!.instance.id, false);
+      } finally {
+        await upgraded.close();
+      }
+      const restarted = await open();
+      try {
+        expect((await toolFor(restarted))?.instance.enabled).toBe(false);
+        await restarted.deps.extensionService.uninstallProjectExtension({
+          projectId: project.id,
+          instanceId: (await toolFor(restarted))!.instance.id,
+        });
+      } finally {
+        await restarted.close();
+      }
+      const afterUninstall = await open();
+      try {
+        const background: Promise<void>[] = [];
+        await runStartupTasks(afterUninstall.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
+        await Promise.all(background);
+        expect(await toolFor(afterUninstall)).toBeUndefined();
+        expect(await afterUninstall.deps.extensionService.getInstalledSource(name)).toBeNull();
+        expect(existsSync(join(process.env.PSTDIO_HOME!, "extensions", name))).toBe(false);
+      } finally {
+        await afterUninstall.close();
+      }
+    },
+  );
 
-  test("adopts a preinstalled Terminal for a legacy project when Terminal is optional", async () => {
-    process.env.PSTDIO_HOME = join(tempRoot, "home-optional-terminal-upgrade");
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-    const handle = await createTestApp({ storageRoot: join(tempRoot, "optional-terminal-upgrade-storage") });
-    try {
-      const project = await handle.deps.projectService.create({ name: "Project from before Terminal extraction" });
-      writeExtension(join(process.env.PSTDIO_HOME, "extensions/pstdio-terminal"), "pstdio-terminal");
-      delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-      const background: Promise<void>[] = [];
-      await runStartupTasks(handle.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
-      await Promise.all(background);
-      const extensions = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
-      const terminal = extensions.find(
-        ({ installedSource }) => installedSource.extension_id === "pstdio.pstdio-terminal",
-      );
-      expect(terminal?.instance.enabled).toBe(true);
-    } finally {
-      await handle.close();
-    }
-  });
+  testProjectHome(
+    "adopts a preinstalled Terminal for a legacy project when Terminal is optional",
+    async ({ home, open, mode }) => {
+      const handle = await open();
+      try {
+        const project = await handle.deps.projectService.create({ name: "Project from before Terminal extraction" });
+        writeExtension(join(home, "extensions/pstdio-terminal"), "pstdio-terminal", undefined, `^${mode.apiVersion}`);
+        delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+        const background: Promise<void>[] = [];
+        await runStartupTasks(handle.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
+        await Promise.all(background);
+        const extensions = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+        const terminal = extensions.find(
+          ({ installedSource }) => installedSource.extension_id === "pstdio.pstdio-terminal",
+        );
+        expect(terminal?.instance.enabled).toBe(true);
+      } finally {
+        await handle.close();
+      }
+    },
+  );
 
   test("releases tracked default extension preparation when runtime startup is aborted", async () => {
     process.env.PSTDIO_HOME = join(tempRoot, "home-aborted-defaults");
@@ -375,55 +363,53 @@ describe("startup default extensions", () => {
   });
 });
 
-test("activates surviving projects after a project is removed during user extension discovery", async () => {
-  const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-remove-during-discovery-"));
-  const previousHome = process.env.PSTDIO_HOME;
-  process.env.PSTDIO_HOME = join(tempRoot, "home");
-  const sourcePath = join(process.env.PSTDIO_HOME, "extensions", "user-tool");
-  writeExtension(sourcePath, "user-tool", "user");
-  const { deps, close, startupSettled } = await createTestApp();
-  const background: Promise<void>[] = [];
-  try {
-    await startupSettled;
-    const removed = await deps.projectService.create({ name: "Removed project" });
-    const surviving = await deps.projectService.create({ name: "Surviving project" });
-
-    const activated: string[] = [];
-    const unsubscribe = deps.extensionRuntimeCatalog.subscribeActivation((id) => activated.push(id));
-    const startupDeps = {
-      ...deps,
-      extensionService: {
-        ...deps.extensionService,
-        syncInstalledSourceForProject: async (
-          input: Parameters<typeof deps.extensionService.syncInstalledSourceForProject>[0],
-        ) => {
-          if (input.projectId === removed.id) await deps.projectService.delete(removed.id);
-          return deps.extensionService.syncInstalledSourceForProject(input);
-        },
-      },
-    };
+testProjectHome(
+  "activates surviving projects after a project is removed during user extension discovery",
+  async ({ home, open, mode }) => {
+    if (mode.storage === "records") openSqliteDatabase({ home, experimental: true }).close();
+    const sourcePath = join(home, "extensions", "user-tool");
+    writeExtension(sourcePath, "user-tool", "user", `^${mode.apiVersion}`);
+    const { deps, close, startupSettled } = await open();
+    const background: Promise<void>[] = [];
     try {
-      await runStartupTasks(startupDeps, undefined, {
-        prepareDefaultExtensions: async () => {},
-        recoverOrphanedSessions: async () => {},
-        onBackgroundTask: (task) => {
-          background.push(task);
-          void task.catch(() => {});
+      await startupSettled;
+      const removed = await deps.projectService.create({ name: "Removed project" });
+      const surviving = await deps.projectService.create({ name: "Surviving project" });
+
+      const activated: string[] = [];
+      const unsubscribe = deps.extensionRuntimeCatalog.subscribeActivation((id) => activated.push(id));
+      const startupDeps = {
+        ...deps,
+        extensionService: {
+          ...deps.extensionService,
+          syncInstalledSourceForProject: async (
+            input: Parameters<typeof deps.extensionService.syncInstalledSourceForProject>[0],
+          ) => {
+            if (input.projectId === removed.id) await deps.projectService.delete(removed.id);
+            return deps.extensionService.syncInstalledSourceForProject(input);
+          },
         },
-      });
-      await Promise.all(background);
-      expect(await deps.projectService.get(removed.id)).toBeNull();
-      expect(activated).toEqual([surviving.id]);
-      const instances = await deps.extensionService.listProjectExtensionInstances(surviving.id);
-      expect(instances.map(({ installedSource }) => installedSource.source_path)).toContain(sourcePath);
+      };
+      try {
+        await runStartupTasks(startupDeps, undefined, {
+          prepareDefaultExtensions: async () => {},
+          recoverOrphanedSessions: async () => {},
+          onBackgroundTask: (task) => {
+            background.push(task);
+            void task.catch(() => {});
+          },
+        });
+        await Promise.all(background);
+        expect(await deps.projectService.get(removed.id)).toBeNull();
+        expect(activated).toEqual([surviving.id]);
+        const instances = await deps.extensionService.listProjectExtensionInstances(surviving.id);
+        expect(instances.map(({ installedSource }) => installedSource.source_path)).toContain(sourcePath);
+      } finally {
+        unsubscribe();
+      }
     } finally {
-      unsubscribe();
+      await Promise.allSettled(background);
+      await close();
     }
-  } finally {
-    await Promise.allSettled(background);
-    await close();
-    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previousHome;
-    rmSync(tempRoot, { recursive: true, force: true });
-  }
-});
+  },
+);
