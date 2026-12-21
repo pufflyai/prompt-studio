@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "./features/harnesses/test-harness-registry";
-import { createTestApp } from "./test-utils/create-test-app";
+import { testProjectHome } from "./test-utils/test-project-home";
 
-test("host shutdown awaits persistent harness worker cleanup once", async () => {
+testProjectHome("host shutdown awaits persistent harness worker cleanup once", async ({ open }) => {
   let cleanupCount = 0;
   let finishCleanup: () => void = () => {};
   const cleanup = new Promise<void>((resolve) => {
@@ -16,7 +16,7 @@ test("host shutdown awaits persistent harness worker cleanup once", async () => 
       },
     },
   });
-  const app = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
+  const app = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
   await (await app.deps.harnessRegistry.get(harness.id))!.capabilities({ projectId: "p1" });
   let finished = false;
   const closing = app.close().then(() => {
@@ -29,7 +29,7 @@ test("host shutdown awaits persistent harness worker cleanup once", async () => 
   expect(cleanupCount).toBe(1);
 });
 
-test("host shutdown can dispose a worker while queued startup is pending", async () => {
+testProjectHome("host shutdown can dispose a worker while queued startup is pending", async ({ open }) => {
   const entered = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   const disposed = Promise.withResolvers<void>();
@@ -46,7 +46,7 @@ test("host shutdown can dispose a worker while queued startup is pending", async
       },
     },
   });
-  const app = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
+  const app = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
   const handle = (await app.deps.harnessRegistry.get(harness.id))!;
   const pending = app.deps.sessionQueueLifecycle.run(async () => {
     await handle.start({ sessionId: "s1", prompt: "hello", events: { push: () => {}, getMessages: () => [] } });
