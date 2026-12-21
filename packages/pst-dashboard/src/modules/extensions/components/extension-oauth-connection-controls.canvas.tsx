@@ -10,6 +10,9 @@ export default {
 
 export const BrowserSignIn = () => {
   const [status, setStatus] = useState<ExtensionOAuthStatus["status"]>("disconnected");
+  const [device, setDevice] = useState(true);
+  const [scenario, setScenario] = useState("current");
+  const showPrompt = status === "authorizing" && scenario !== "replaced";
   return (
     <>
       <label>
@@ -21,10 +24,24 @@ export const BrowserSignIn = () => {
           <option value="reconnect_required">Reconnect required</option>
         </select>
       </label>
+      <label>
+        <input type="checkbox" checked={device} onChange={(event) => setDevice(event.target.checked)} /> Device code
+      </label>
+      <label>
+        Sign-in attempt{" "}
+        <select value={scenario} onChange={(event) => setScenario(event.target.value)}>
+          <option value="current">Current</option>
+          <option value="replaced">Replaced in another tab</option>
+          <option value="failed">Cancellation failed</option>
+        </select>
+      </label>
       <ExtensionOAuthConnectionControls
-        label="Upsales"
+        error={showPrompt && scenario === "failed" ? <span role="alert">Could not cancel sign-in.</span> : undefined}
+        setupUrl={device ? "https://github.com/apps/prompt-studio-connect/installations/new" : undefined}
+        label={device ? "GitHub" : "Upsales"}
+        userCode={device && showPrompt ? "ABCD-EFGH" : undefined}
         status={status}
-        authorizationUrl={status === "authorizing" ? "#browser-sign-in" : undefined}
+        authorizationUrl={showPrompt ? "#browser-sign-in" : undefined}
         onConnect={() => setStatus("authorizing")}
         onDisconnect={() => setStatus("disconnected")}
       />

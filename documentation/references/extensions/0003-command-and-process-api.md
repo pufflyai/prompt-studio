@@ -429,6 +429,23 @@ REST connections keep their method and path allowlists. Declare `auth.baseUrl`,
 `/v1/extension-connections/oauth/callback` on the host origin with the provider.
 Use an HTTPS host origin or a loopback HTTP origin for local development.
 
+Starting with extension API 0.6.8, providers that support device authorization (RFC 8628) can use `flow: "device"`
+and set `authorizationEndpoint` to the device code endpoint. Use a public client ID.
+The issuer, verification page, token endpoint and optional `setupUrl` and revocation
+endpoint must use the device endpoint’s origin. The API can also use its HTTPS
+`api.` subdomain. Use `setupUrl` for the provider’s resource access settings.
+
+Changing only the settings link preserves the existing grant.
+
+With device authorization, the start response includes a short `userCode` and an
+opaque `attemptId`. The host status endpoint returns the same ID while that
+attempt is active. Hide the code and link when a different attempt takes over.
+If cancellation fails, keep them available while the same attempt is active.
+Show the code and let the user open `authorizationUrl` in the browser.
+Keep checking status until authorization completes, expires or is cancelled.
+The host polls the provider at its requested interval and keeps the device code
+and tokens private. There is no callback for this flow.
+
 A Streamable HTTP MCP connection declares its resource URL and exact tool names.
 
 ```ts

@@ -1,6 +1,7 @@
 import type { GrantSubject } from "./authorization";
-
 import type { ReplyFile } from "./contracts";
+import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
+import { restoreClaim, unsentClaim } from "./unsent-claim";
 export type SlackTarget = {
   teamId: string;
   channelId: string;
@@ -264,6 +265,11 @@ export const dispatchDelivery = async (input: DispatchInput) => {
 export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
   const sending = observed ?? (await journal.read(id));
   if (sending?.status === "sending" && sending.id === id) {
+    const previous = unsentClaim(sending);
+    // Keep unsent evidence for a later sweep if this write stalls or is refused.
+    if (previous && sending.workerId) {
+      return bounded(restoreClaim(journal, sending.workerId, previous), cleanupTimeoutMs).catch(() => undefined);
+    }
     return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
   }
   return sending;
