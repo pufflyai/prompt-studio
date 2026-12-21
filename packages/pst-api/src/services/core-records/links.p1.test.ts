@@ -85,7 +85,10 @@ test("shared local anchors preserve orientation, incoming refs and restart persi
     expect((await f.links.relatedLocalIds("session", "p", ticket, { limit: 1, direction: "incoming" })).ids).toEqual([
       "s1",
     ]);
-    expect(await f.links.remove(session, [ticket])).toHaveLength(1);
+    const otherKind = { ...ticket, type: "other-kind" };
+    expect((await f.links.relatedLocalIds("session", "p", otherKind, { limit: 1, direction: "both" })).ids).toEqual([]);
+    expect(await f.links.remove(session, [otherKind])).toEqual([]);
+    expect(await f.links.remove(session, [ticket, ticket])).toHaveLength(1);
     expect(await f.links.readAnchors("session", "p", "s1")).toEqual([]);
     expect((await f.links.relatedLocalIds("session", "p", ticket, { limit: 1 })).ids).toEqual([]);
     expect((await f.links.relatedLocalIds("session", "p", ticket, { limit: 1, direction: "incoming" })).ids).toEqual([
@@ -135,6 +138,9 @@ test("related local IDs page by indexed owner-qualified item refs and reject for
         { ...ticket, extensionId: "example.b" },
         { limit: 1, after: first.next! },
       ),
+    ).rejects.toThrow("another query");
+    await expect(
+      f.links.relatedLocalIds("session", "p", { ...ticket, type: "other-kind" }, { limit: 1, after: first.next! }),
     ).rejects.toThrow("another query");
     await expect(f.links.add(session, [{ ...ticket, projectId: "q" }])).rejects.toThrow("another project");
     await expect(f.links.add(session, [{ ...ticket, id: "missing" }])).rejects.toThrow("not found");
