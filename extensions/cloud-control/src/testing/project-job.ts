@@ -8,7 +8,7 @@ import type { Api } from "./connection";
 import { hasEnvironmentCleanup } from "./environment-cleanup";
 import { claimEnvironment, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
-import { type JobLimits, jobFile, parseJob } from "./job-templates";
+import { type JobLimits, jobFile, missingJob, parseJob } from "./job-templates";
 import { persistResult } from "./result-persistence";
 import { runDeadline, runTimeoutSeconds } from "./run-deadline";
 import { collectLog, timeoutSummary } from "./run-result";
@@ -27,8 +27,7 @@ export async function projectJob(
   limits: JobLimits,
 ) {
   const path = jobFile;
-  if (!ref && !(await Bun.file(join(root, path)).exists()))
-    throw new Error(`Define a ${kind} template in ${path} or use templates job-save.`);
+  if (!ref && !(await Bun.file(join(root, path)).exists())) throw missingJob(kind);
   if (!ref && (await realpath(join(root, path))) !== join(await realpath(root), path))
     throw new Error(`Use a regular file for ${path}`);
   const content = ref
@@ -101,18 +100,16 @@ export async function startProjectJob(
   const runId = crypto.randomUUID();
   const kind = input.kind ?? "tests";
   if (kind === "preview" && !binding.preview) throw new Error("Previews are disabled on this deployment.");
+  const workingJob = input.ref
+    ? undefined
+    : await projectJob(deps.process, input.root, undefined, kind, binding.limits);
   return withSourceArchive(
     deps.process,
     input.root,
     input.ref,
     async (source) => {
-      const { template: shape, command: defaultCommand } = await projectJob(
-        deps.process,
-        input.root,
-        input.ref ? source.revision : undefined,
-        kind,
-        binding.limits,
-      );
+      const { template: shape, command: defaultCommand } =
+        workingJob ?? (await projectJob(deps.process, input.root, source.revision, kind, binding.limits));
       const command = input.command?.trim() || defaultCommand;
       const template = {
         name: shape.name,

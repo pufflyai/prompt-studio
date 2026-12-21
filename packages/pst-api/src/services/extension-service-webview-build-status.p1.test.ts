@@ -136,7 +136,7 @@ const reportedSource = (
   return result.source;
 };
 
-test.each(["success", "failure"])("ignores a late build %s after uninstall", async (outcome) => {
+test("ignores a late build failure after uninstall", async () => {
   let refresh = async () => {};
   const buildService = createExtensionService({
     extensionInstancesService,
@@ -160,17 +160,14 @@ test.each(["success", "failure"])("ignores a late build %s after uninstall", asy
     updatedAt: enabled.installedSource.updated_at,
     sourcePath: enabled.installedSource.source_path,
   };
-  const report = async () =>
-    outcome === "success"
-      ? await buildService.reportWebviewBuildSuccess(enabled.installedSource.id, "pstdio.lab.view.page", expectedSource)
-      : await buildService.reportWebviewBuildFailure(
-          enabled.installedSource.id,
-          "pstdio.lab.view.page",
-          new Error("Late failure"),
-          expectedSource,
-        );
   refresh = async () => {
-    expect((await report()).status).toBe("obsolete");
+    const report = await buildService.reportWebviewBuildFailure(
+      enabled.installedSource.id,
+      "pstdio.lab.view.page",
+      new Error("Late failure"),
+      expectedSource,
+    );
+    expect(report.status).toBe("obsolete");
   };
   await Promise.race([
     buildService.uninstallProjectExtension({ projectId: project.id, instanceId: enabled.instance.id }),

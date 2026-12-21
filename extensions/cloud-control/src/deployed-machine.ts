@@ -25,6 +25,7 @@ import {
   projectDeployedMachineResource,
   recordMachineAction,
 } from "./deployed-machine-resource";
+import { openDeployedPreview } from "./deployed-preview";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -204,6 +205,19 @@ const machineTab = (label: Localizable<string>) =>
           {
             id: "actions",
             rows: [
+              ...(renderer.resource?.metadata?.projectPreview === true && renderer.resource.id
+                ? [
+                    {
+                      id: "preview",
+                      label: openDeployedPreview.title,
+                      icon: "external-link",
+                      action: {
+                        kind: "command" as const,
+                        target: { command: openDeployedPreview.ref, params: { machineId: renderer.resource.id } },
+                      },
+                    },
+                  ]
+                : []),
               ...(renderer.resource?.metadata?.canStop === true && machineId
                 ? [
                     {

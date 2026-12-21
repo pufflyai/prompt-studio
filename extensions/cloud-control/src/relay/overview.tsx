@@ -3,7 +3,7 @@ import { Chip, EmptyState } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { Translate } from "../workspace-monitoring-ui";
 import { HealthTimeline, SeriesChart } from "./charts";
-import { relayHealth, relayHealthMaxAgeMs, type Snapshot } from "./model";
+import { relayChartState, relayHealth, relayHealthMaxAgeMs, type Snapshot } from "./model";
 
 interface RelayMonitoringOverviewProps {
   snapshot?: Snapshot | null;
@@ -37,6 +37,11 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
     errors: t("cloud-workspaces.relay-request-failures", "Relay request failures"),
     cpu: t("cloud-workspaces.relay-cpu", "Relay CPU"),
     memory: t("cloud-workspaces.relay-memory", "Relay memory"),
+  };
+  const empty = {
+    noObservations: noObservation,
+    noRequests: t("cloud-workspaces.relay-no-requests", "No relay requests in this range."),
+    noFailures: t("cloud-workspaces.relay-no-failures", "No failed requests in this range."),
   };
   const connected = snapshot?.connection === "connected" ? snapshot : undefined;
   const domain: [number, number] = [connected?.start ?? 0, connected?.end ?? 0];
@@ -92,16 +97,17 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
           {charts.panels
             .filter((panel) => Object.hasOwn(titles, panel.id))
             .map((panel) => {
+              const state = relayChartState(panel);
               const title = titles[panel.id] ?? panel.title;
               return (
                 <Stack key={panel.id} minW="0" gap="xs">
                   <Text as="h3" textStyle="label/M/medium">
                     {title}
                   </Text>
-                  {panel.points.some(({ value }) => value !== null) ? (
+                  {state === "chart" ? (
                     <SeriesChart panel={{ ...panel, title }} domain={[charts.start, charts.end]} />
                   ) : (
-                    <EmptyState title={panel.error ?? noObservation} />
+                    <EmptyState title={state === "error" ? (panel.error ?? noObservation) : empty[state]} />
                   )}
                 </Stack>
               );

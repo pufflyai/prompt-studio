@@ -39,7 +39,6 @@ const desktopReasons: Record<string, string> = {
   "packaged-update-channel": "Native channel integration, including Windows stable-only behavior",
   "packaged-database-recovery": "Native database ownership, locking and recovery",
   "packaged-startup-recovery": "Native process ownership and interrupted startup",
-  "packaged-resource-links": "Native URL launch and forwarding to the running desktop process",
   "packaged-runtime-bind": "Native runtime port exclusion",
   "desktop-active-work": "Source-only native terminal shutdown contract",
   "desktop-app": "Source-only Electron startup and transport contracts",

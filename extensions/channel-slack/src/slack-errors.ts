@@ -77,3 +77,54 @@ export const fileFailure = (error: unknown): SlackFileResult => {
   const failure = postFailure(error);
   return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
 };
+
+// The two external upload methods report file policy and validation errors separately
+// from chat.postMessage. Unknown completion failures must still stay uncertain.
+const uploadRejections = new Set([
+  "access_denied",
+  "accesslimited",
+  "alt_txt_too_large",
+  "blocked_file_type",
+  "channels_limit_exceeded",
+  "deprecated_endpoint",
+  "ekm_access_denied",
+  "enterprise_is_restricted",
+  "file_not_found",
+  "file_type_not_allowed",
+  "file_upload_quota_exceeded",
+  "file_upload_size_restricted",
+  "file_uploads_disabled",
+  "file_uploads_except_images_disabled",
+  "invalid_arg_name",
+  "invalid_arguments",
+  "invalid_array_arg",
+  "invalid_blocks",
+  "invalid_channel",
+  "invalid_charset",
+  "invalid_form_data",
+  "invalid_post_type",
+  "method_deprecated",
+  "missing_argument",
+  "missing_post_type",
+  "not_allowed_token_type",
+  "not_authed",
+  "org_login_required",
+  "posting_to_channel_denied",
+  "slack_connect_blocked_file_type",
+  "slack_connect_clip_sharing_blocked",
+  "slack_connect_file_upload_sharing_blocked",
+  "snippet_too_large",
+  "storage_limit_reached",
+  "team_access_not_granted",
+  "token_expired",
+  "two_factor_setup_required",
+  "unknown_snippet_type",
+  "unknown_subtype",
+  "user_is_external_guest",
+]);
+export const uploadFailure = (error: unknown): PostResult => {
+  const reason = platformError(error);
+  if (errorCode(error) === ErrorCode.PlatformError && typeof reason === "string" && uploadRejections.has(reason))
+    return { kind: "rejected" };
+  return postFailure(error);
+};

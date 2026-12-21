@@ -42,6 +42,7 @@ const deliveriesFields = {
   targetTeam: { path: ["target", "teamId"], type: "string", role: "key" },
   targetChannel: { path: ["target", "channelId"], type: "string", role: "key" },
   alertSource: { path: ["alertSource"], type: "string", role: "key" },
+  uploadTs: { path: ["uploadTs"], type: "string", role: "key" },
   receipt: { path: ["receipt"], type: "string", role: "key" },
   streamAction: { path: ["streamAction"], type: "string", role: "projection" },
   error: { path: ["error"], type: "string", role: "projection" },
@@ -86,7 +87,7 @@ const retry = [eq("status", "failed"), populated("retryAt")] as const;
 
 const channelModel = {
   id: "channels",
-  version: 1,
+  version: 2,
   models: {
     inbox: {
       kinds: ["inbox"],
@@ -153,6 +154,23 @@ const channelModel = {
       ...delivery,
       parameters: { receipt: text, targetTeam: text, targetChannel: text },
       where: { all: [...confirmed, by("targetTeam"), by("targetChannel")] },
+    },
+    reaction: {
+      ...delivery,
+      parameters: { messageTs: text, targetTeam: text, targetChannel: text },
+      where: {
+        all: [
+          {
+            any: [
+              { field: "receipt", op: "eq", value: { parameter: "messageTs" } },
+              { field: "uploadTs", op: "eq", value: { parameter: "messageTs" } },
+            ],
+          },
+          by("targetTeam"),
+          by("targetChannel"),
+          eq("status", "delivered"),
+        ],
+      },
     },
     mirrors: { ...delivery, where: eq("mirrorPending", true) },
     posts: {

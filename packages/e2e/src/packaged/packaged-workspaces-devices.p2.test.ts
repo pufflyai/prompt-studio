@@ -364,5 +364,6 @@ test(
       progress("cleanup complete");
     }
   },
-  PACKAGED_TEST_TIMEOUT,
+  // Two cold hosts, browser checks and shutdown share this clock. Linux reached cleanup at 29.8 s.
+  Math.max(PACKAGED_TEST_TIMEOUT, 60_000),
 );

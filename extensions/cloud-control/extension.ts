@@ -46,6 +46,7 @@ import { commands as testingCommands } from "./src/testing/commands";
 import { templatePublisher, connection as testRunnerConnection } from "./src/testing/connection";
 import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
 import { settingsSchema as testingSettings } from "./src/testing/settings";
+import { previewWorkspace } from "./src/testing/workspace-preview";
 import {
   catalogPage,
   cloudDevicesView,
@@ -62,6 +63,7 @@ import { workspaceMonitoringDetailView, workspaceMonitoringView } from "./src/wo
 import { openCloudWorkspace } from "./src/workspaces-commands";
 
 const workspaceCommands = [
+  previewWorkspace,
   ...commands,
   ...testingCommands,
   createBranchTemplate,
@@ -109,11 +111,20 @@ export default defineExtension({
       source: packageAsset("./skills/run-cloud-tests", import.meta.url),
     }),
     defineSkill({
+      id: "create-cloud-preview-template",
+      title: l10n("cloud-workspaces.preview-template.title", "Create a Cloud preview template"),
+      description: l10n(
+        "cloud-workspaces.preview-template.description",
+        "Configure a project's web app for Run preview in Prompt Studio Cloud.",
+      ),
+      source: packageAsset("./skills/create-cloud-preview-template", import.meta.url),
+    }),
+    defineSkill({
       id: "launch-cloud-demo",
       title: l10n("cloud-workspaces.demo.title", "Launch a cloud demo"),
       description: l10n(
         "cloud-workspaces.demo.description",
-        "Launch Prompt Studio from a branch and open its expiring dashboard URL.",
+        "Run and verify a signed-in Cloud preview of a project workspace or Git revision.",
       ),
       source: packageAsset("./skills/launch-cloud-demo", import.meta.url),
     }),

@@ -10,10 +10,10 @@ export const piBunCommand = (entry: string) => ({
 const managedPi = () => {
   // Prepared extensions keep the CLI beside the source. Compiled hosts can resolve that file directly.
   const installedEntry = fileURLToPath(
-    new URL("../node_modules/@earendil-works/pi-coding-agent/dist/cli.js", import.meta.url),
+    new URL("../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js", import.meta.url),
   );
   if (existsSync(installedEntry)) return installedEntry;
-  return join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+  return join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "bundle", "cli.js");
 };
 
 export const resolvePiCommand = (
@@ -27,15 +27,10 @@ export const resolvePiCommand = (
   const found = (input.which ?? (() => Bun.which("pi")))();
   if (found) {
     if ((input.platform ?? process.platform) === "win32" && /\.(cmd|bat|ps1)$/i.test(found)) {
-      const entry = win32.join(
-        win32.dirname(found),
-        "node_modules",
-        "@earendil-works",
-        "pi-coding-agent",
-        "dist",
-        "cli.js",
-      );
-      if ((input.exists ?? existsSync)(entry)) return piBunCommand(entry);
+      const dist = win32.join(win32.dirname(found), "node_modules", "@earendil-works", "pi-coding-agent", "dist");
+      for (const entry of [win32.join(dist, "bundle", "cli.js"), win32.join(dist, "cli.js")]) {
+        if ((input.exists ?? existsSync)(entry)) return piBunCommand(entry);
+      }
       return piBunCommand((input.managed ?? managedPi)());
     }
     let entry = found;
@@ -66,7 +61,8 @@ export const readManagedPiVersion = (
     const canonicalEntry = realpathSync(entry);
     // Pi resolves the nearest manifest; a binary-build layout can add one beside the CLI.
     if (existsSync(join(dirname(canonicalEntry), "package.json"))) return undefined;
-    const packageRoot = dirname(dirname(canonicalEntry));
+    const parent = dirname(dirname(canonicalEntry));
+    const packageRoot = existsSync(join(parent, "package.json")) ? parent : dirname(parent);
     const metadata = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
     if (
       metadata.name !== "@earendil-works/pi-coding-agent" ||

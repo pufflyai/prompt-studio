@@ -1,6 +1,6 @@
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { createElement } from "react";
-import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
+import { apiClientOptions, buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
@@ -180,6 +180,25 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         kanbanAdapter: kanban,
         nativeDocuments: getApiClient().nativeDocuments,
         createDocumentImageFiles: documentImageFiles,
+        async openWorkspaceMedia(id, path, signal) {
+          const url = buildAbsoluteApiUrl(
+            `/v1/workspaces/${encodeURIComponent(id)}/media?${new URLSearchParams({ path })}`,
+          );
+          const { token } = apiClientOptions();
+          if (!token) return url;
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            signal,
+            redirect: "error",
+          });
+          // A loopback server without a grant issuer can reuse a previously authenticated origin.
+          // Its direct GET still enforces the runtime's access checks. Never fall back on 401 or 403.
+          if (response.status === 404) return url;
+          if (!response.ok) throw new Error("Cannot open workspace video");
+          const { grant } = await response.json();
+          return buildAbsoluteApiUrl(`/v1/workspace-media?${new URLSearchParams({ grant })}`);
+        },
         resourceChanges: getApiClient().resourceChanges,
         resourceActivity: {
           api: getApiClient().activity,

@@ -1,3 +1,4 @@
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { AgentModel, HarnessContext, HarnessProvider, HarnessStartInput } from "@pstdio/sdk/extensions";
 import { l10n, params, reconcileMessageHistory } from "@pstdio/sdk/extensions";
 import { getPiAuthentication, runPiAccountWorker } from "./authentication";
@@ -5,6 +6,16 @@ import { detectPi, requirePiCommand } from "./detection";
 import { readPiHistory, withSteeredIdentities } from "./history";
 import { type PiProcessOptions, piRequest, piRequests } from "./process";
 import { startPiTurn } from "./turn";
+
+const thinkingParam = (levels: string[]) =>
+  params.select({
+    label: l10n("params.thinking", "Thinking"),
+    defaultValue: levels.includes("medium") ? "medium" : levels[0]!,
+    options: levels.map((value) => ({
+      value,
+      label: value === "xhigh" ? "XHigh" : value.charAt(0).toUpperCase() + value.slice(1),
+    })),
+  });
 
 export const createPiHarness = (options: PiProcessOptions = {}) => {
   const operations = new Map<{ stop(): Promise<void> }, string | undefined>();
@@ -48,18 +59,7 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
     label: l10n("harness.pi", "Pi"),
     skills: { dir: ".pi/skills", globalDir: ".pi/agent/skills" },
     params: {
-      thinking: params.select({
-        label: l10n("params.thinking", "Thinking"),
-        defaultValue: "medium",
-        options: [
-          { label: "Off", value: "off" },
-          { label: "Minimal", value: "minimal" },
-          { label: "Low", value: "low" },
-          { label: "Medium", value: "medium" },
-          { label: "High", value: "high" },
-          { label: "XHigh", value: "xhigh" },
-        ],
-      }),
+      thinking: thinkingParam(["off", "minimal", "low", "medium", "high", "xhigh"]),
     },
     capabilities: () => ["SessionFork"],
     detect: (ctx) => detectPi(ctx, options),
@@ -73,15 +73,14 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         if (!(await detectPi(ctx, options)).available) return [];
         signal.throwIfAborted();
         const data = await piRequest("get_available_models", ["--no-session"], { ...options, signal });
-        const models = data.models as Array<{ provider: string; id: string; name: string; reasoning: boolean }>;
-        return models.map(
-          (model) =>
-            ({
-              id: `${model.provider}/${model.id}`,
-              label: model.name,
-              paramOverrides: model.reasoning ? undefined : { thinking: null },
-            }) satisfies AgentModel,
-        );
+        const models = data.models as ReturnType<ModelRuntime["getModels"]>;
+        const { getSupportedThinkingLevels } = await import("@earendil-works/pi-ai/models");
+        return models.map<AgentModel>((model) => {
+          const identity = { id: `${model.provider}/${model.id}`, label: model.name };
+          if (!model.reasoning) return { ...identity, paramOverrides: { thinking: null } };
+          const levels = getSupportedThinkingLevels(model);
+          return { ...identity, paramOverrides: { thinking: levels.length ? thinkingParam(levels) : null } };
+        });
       }),
     start: run,
     resume: (ctx, input) => run(ctx, input),

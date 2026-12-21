@@ -31,23 +31,24 @@ test("the Machines table keeps all rows reachable and preserves row actions", as
   await expect(preview.getByRole("button", { name: "Go to next page" })).toHaveCount(0);
 });
 
-test("the Machines table applies a native State filter", async ({ page }) => {
+test("the Machines table filters State and Template through the native Filter", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "extensions/cloud-control/src/deployed-machines-table.canvas.tsx#Machines",
   );
   const table = preview.getByRole("table");
   await expect(table.getByRole("row", { name: /Completed test run/ })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "All states", exact: true })).toHaveCount(0);
 
-  await preview.getByRole("button", { name: "All states", exact: true }).click();
-  await preview.getByRole("menuitem", { name: "Ready", exact: true }).click();
-  await expect(preview.getByRole("button", { name: "Ready", exact: true })).toBeVisible();
-
+  const picker = preview.getByTestId("filter-menu");
+  await preview.getByRole("button", { name: "Filter", exact: true }).click();
+  await picker.getByRole("button", { name: "State", exact: true }).click();
+  await picker.getByRole("textbox", { name: "Value", exact: true }).fill("Ready");
+  await picker.getByRole("button", { name: "Apply filter" }).click();
   await expect(table.getByRole("row", { name: /Web preview/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Completed test run/ })).toHaveCount(0);
 
   await preview.getByRole("button", { name: "Filter", exact: true }).click();
-  const picker = preview.getByTestId("filter-menu");
   await picker.getByRole("button", { name: "Template", exact: true }).click();
   await picker.getByRole("textbox", { name: "Value", exact: true }).fill("missing-template");
   await picker.getByRole("button", { name: "Apply filter" }).click();

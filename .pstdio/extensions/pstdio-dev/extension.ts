@@ -33,6 +33,9 @@ import {
   isolatedPreviewResourceView,
 } from "./src/preview-resource-view";
 import { healthSync, releaseCommands } from "./src/releases/commands";
+import { tourCommand } from "./src/tour/commands";
+
+const hasTour = Boolean(process.env.PSTDIO_PREVIEW_TOUR);
 
 const HIGH_IMPACT_ISSUE_DISCOVERY_PROMPT = [
   "Inspect this repository for one high-impact user-facing bug, reliability failure, data-loss risk, security weakness, or material violation of its documented architecture.",
@@ -111,6 +114,7 @@ export default defineExtension({
     ...Object.values(releaseCommands),
     ...Object.values(diagnosticsCommands),
     ...insightsCommands,
+    ...(hasTour ? [tourCommand] : []),
     repairRemovedCommand,
     repairDryRunCommand,
   ],

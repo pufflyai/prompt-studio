@@ -1,5 +1,7 @@
 import type { GrantSubject } from "./authorization";
-
+import type { ReplyFile } from "./contracts";
+import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
+import { restoreClaim, unsentClaim } from "./unsent-claim";
 export type SlackTarget = {
   teamId: string;
   channelId: string;
@@ -40,9 +42,12 @@ export type Delivery = {
   expectedReceipt?: string;
   /** The stored text already has its Prompt Studio links rewritten, as a segment of a longer reply. */
   linksRewritten?: true;
+  replyFiles?: true;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
+  /** Verified Slack share timestamp for a threaded file receipt. */
+  uploadTs?: string;
   error: string | null;
   retryAt: number | null;
   createdAt: number;
@@ -54,7 +59,7 @@ export interface DeliveryJournal {
 }
 
 export type PostResult =
-  | { kind: "delivered"; messageId: string }
+  | { kind: "delivered"; messageId: string; uploadTs?: string }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "authorizationPending" }
   | { kind: "accessDenied" }
@@ -78,6 +83,7 @@ export type SlackFileResult =
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    files?: ReplyFile[];
     deliveryId?: string;
     sourceRevision?: string;
     target: SlackTarget;
@@ -100,9 +106,22 @@ export interface DeliveryTransport {
   }): Promise<SlackFileResult>;
 }
 
+export function uploadTimestamp(value: object) {
+  if ("uploadTs" in value && typeof value.uploadTs === "string" && slackMessageId.test(value.uploadTs))
+    return { uploadTs: value.uploadTs };
+  return {};
+}
+
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
 const validReceipt = (delivery: Delivery, id: string) =>
   delivery.target.teamId.startsWith("@") ? /^[^\p{C}]{1,160}$/u.test(id) && !!id.trim() : slackMessageId.test(id);
+const validPostReceipt = (delivery: Delivery, id: string) =>
+  validReceipt(delivery, id) || (delivery.replyFiles && delivery.target.threadTs && /^F[A-Z0-9]{2,40}$/.test(id));
+function threadShare(delivery: Delivery, outcome: Extract<PostResult, { kind: "delivered" }>) {
+  if (delivery.replyFiles && delivery.target.threadTs && outcome.messageId.startsWith("F"))
+    return uploadTimestamp(outcome);
+  return {};
+}
 const deliveryWindowMs = 15 * 60 * 1000;
 const maxAttempts = 5;
 
@@ -134,7 +153,7 @@ type DispatchInput = {
   journal: DeliveryJournal;
   transport: DeliveryTransport;
   authorize(delivery: Delivery): Promise<DeliveryAuthorization>;
-  loadText(delivery: Delivery): Promise<string>;
+  loadText(delivery: Delivery): Promise<string | { text: string; files: ReplyFile[] }>;
   workerId?: string;
   now?: () => number;
 };
@@ -160,7 +179,7 @@ const attemptDelivery = async ({
   }
 
   // Read the immutable payload before claiming the external attempt. A failed read is safe to retry.
-  const text = await loadText(pending);
+  const payload = await loadText(pending);
   const sending = await update(journal, pending, {
     status: "sending",
     ...(workerId ? { workerId } : {}),
@@ -187,7 +206,7 @@ const attemptDelivery = async ({
     const authorizeWrite = () => authorize(sending);
     outcome = await transport.post({
       target: sending.target,
-      text,
+      ...(typeof payload === "string" ? { text: payload } : payload),
       independent: !sending.target.threadTs && !sending.sourceRevision,
       authorize: authorizeWrite,
       deliveryId: id,
@@ -199,8 +218,12 @@ const attemptDelivery = async ({
   }
   switch (outcome.kind) {
     case "delivered":
-      if (validReceipt(sending, outcome.messageId)) {
-        return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
+      if (validPostReceipt(sending, outcome.messageId)) {
+        return update(journal, sending, {
+          status: "delivered",
+          receipt: outcome.messageId,
+          ...threadShare(sending, outcome),
+        });
       }
       break;
     case "rateLimited": {
@@ -242,6 +265,11 @@ export const dispatchDelivery = async (input: DispatchInput) => {
 export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
   const sending = observed ?? (await journal.read(id));
   if (sending?.status === "sending" && sending.id === id) {
+    const previous = unsentClaim(sending);
+    // Keep unsent evidence for a later sweep if this write stalls or is refused.
+    if (previous && sending.workerId) {
+      return bounded(restoreClaim(journal, sending.workerId, previous), cleanupTimeoutMs).catch(() => undefined);
+    }
     return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
   }
   return sending;

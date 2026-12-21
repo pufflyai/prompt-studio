@@ -30,9 +30,11 @@ const safePath = (path: string) =>
   !path.includes(":") &&
   !path.split("/").some((part) => !part || part === "." || part === "..");
 
-export const packageMetadata = (raw: Record<string, unknown>) => {
+type PackagePurpose = "local" | "publish";
+
+export const packageMetadata = (raw: Record<string, unknown>, purpose: PackagePurpose = "publish") => {
   const { name, publisher, version, main } = raw;
-  const { engine, error, key, metadata } = manifestFields(raw);
+  const { engine, error, key, metadata } = manifestFields(raw, purpose);
   if (error) throw new Error(error);
   if (usesShortManifest(raw)) {
     const diagnostics: Parameters<typeof validateMetadata>[0] = [];
@@ -66,7 +68,7 @@ export const packageMetadata = (raw: Record<string, unknown>) => {
   };
 };
 
-export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = packageMetadata(raw)) => ({
+export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = packageMetadata(raw, "local")) => ({
   displayName:
     typeof raw.displayName === "string" && raw.displayName.trim()
       ? raw.displayName.slice(0, 200)
@@ -81,7 +83,7 @@ export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = 
   extensionPack: manifest.extensionPack ?? null,
 });
 
-export const readExtensionPackage = async (bytes: Uint8Array) => {
+export const readExtensionPackage = async (bytes: Uint8Array, purpose: PackagePurpose = "local") => {
   if (bytes.byteLength > MAX_EXTENSION_PACKAGE_BYTES) throw new Error("Extension package is too large");
   const tar = gunzipSync(bytes, { maxOutputLength: 128 * 1024 * 1024 });
   const entries = await new Bun.Archive(tar).files();
@@ -92,7 +94,7 @@ export const readExtensionPackage = async (bytes: Uint8Array) => {
   }
   const raw = JSON.parse((await files.get("package.json")?.text()) ?? "null");
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Package is missing package.json");
-  const manifest = packageMetadata(raw);
+  const manifest = packageMetadata(raw, purpose);
   if (!files.has(manifest.main.replace(/^\.\//, ""))) throw new Error("Package is missing its entry point");
   if (typeof raw.icon === "string" && raw.icon.startsWith("./")) {
     const path = raw.icon.slice(2);
@@ -121,8 +123,15 @@ export const unpackExtension = async (bytes: Uint8Array, target: string, expecte
   return contents.manifest;
 };
 
-const archiveExtension = async (root: string, raw: Record<string, unknown>, includes: string[] | null, zip = false) => {
-  const manifest = packageMetadata(raw);
+const archiveExtension = async (
+  root: string,
+  raw: Record<string, unknown>,
+  format: PackagePurpose | "source" | "zip",
+) => {
+  const zip = format === "zip";
+  const includes: string[] | null = format !== "source" && Array.isArray(raw.files) ? raw.files : null;
+  const purpose = format === "publish" ? "publish" : "local";
+  const manifest = packageMetadata(raw, purpose);
   const ignore = createExtensionIgnoreMatcher(root);
   const files: Record<string, Uint8Array> = {};
   const filename = `${extensionStorageDirectory(manifest.id)}-${manifest.version}.${zip ? "zip" : "tgz"}`;
@@ -150,7 +159,7 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
   };
   await visit("");
   const archive = await createPackageArchive(files);
-  await readExtensionPackage(archive);
+  await readExtensionPackage(archive, purpose);
   const bytes = zip ? zipSync(files, { mtime: new Date(1980, 0, 1) }) : archive;
   if (bytes.byteLength > MAX_EXTENSION_PACKAGE_BYTES) throw new Error("Extension package is too large");
   return {
@@ -161,17 +170,17 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
   };
 };
 
-export const packExtension = async (root: string) => {
+export const packExtension = async (root: string, purpose: PackagePurpose = "publish") => {
   const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  return archiveExtension(root, raw, Array.isArray(raw.files) ? raw.files : null);
+  return archiveExtension(root, raw, purpose);
 };
 
 export const packExtensionSource = async (root: string) => {
   const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  return archiveExtension(root, raw, null);
+  return archiveExtension(root, raw, "source");
 };
 
 export const exportExtension = async (root: string) => {
   const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  return archiveExtension(root, raw, Array.isArray(raw.files) ? raw.files : null, true);
+  return archiveExtension(root, raw, "zip");
 };

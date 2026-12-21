@@ -1,5 +1,8 @@
-import { posix, relative } from "node:path";
+import { realpath } from "node:fs/promises";
+import { join, posix, relative } from "node:path";
 import { canonicalStoragePath } from "pst-api-contracts/extension-host";
+import { isExtensionIdentityBackup } from "./extension-identity-backup";
+import { ARTIFACT_MOUNT_ROOT } from "./extension-storage-path";
 import { normalizeMountRelativePath, type SafeFileRoot, type SafeResolvedPath } from "./safe-file-root";
 import { WorkspaceFileAccessError } from "./workspace-file-access-error";
 
@@ -25,6 +28,17 @@ export const protectWorkspaceFileRoot = (root: SafeFileRoot) => {
   const resolveExisting = async (path: string) => assertResolved(await root.resolveExisting(normalizedPath(path)));
   return {
     resolveExisting,
+    // A non-link directory read from a verified parent only needs one realpath
+    // check. Resolve storage owners normally so their migrations still run.
+    resolveSearchDirectory: async (parent: SafeResolvedPath, name: string) => {
+      if (name.toLowerCase() === ".git" || name.includes("\\")) return;
+      const path = posix.join(parent.relativePath, name);
+      if (parent.relativePath === ARTIFACT_MOUNT_ROOT) return resolveExisting(path);
+      const child = join(parent.realPath, name);
+      if (isExtensionIdentityBackup(child)) return;
+      if ((await realpath(child)) !== child) return;
+      return { relativePath: path, realPath: child, operationPath: child };
+    },
     tryResolveExisting: async (path: string) => {
       const resolved = await root.tryResolveExisting(normalizedPath(path));
       return resolved ? assertResolved(resolved) : undefined;

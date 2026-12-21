@@ -1,6 +1,6 @@
 {
   "name": "channel-slack",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "displayName": "Slack for Channels",
   "description": "Connect Slack to saved Channels sources and destinations.",
   "publisher": "pstdio",

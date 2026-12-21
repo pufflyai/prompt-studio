@@ -2,6 +2,7 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
 import { channelPage } from "./channel-model";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
+import type { monitorGateway } from "./gateway-monitor";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import { postAllowed } from "./post";
@@ -13,7 +14,7 @@ import {
   deliveryJournal,
   queueVersion,
   readConnection,
-  readOutgoingText,
+  readOutgoingPost,
   reconcileInterruptedDeliveries,
   waitForQueue,
 } from "./store";
@@ -45,9 +46,10 @@ export const outboundWorker = async (
   transport: DeliveryTransport,
   signal: AbortSignal,
   providerActive: (idle?: boolean) => Promise<boolean> = async () => true,
+  monitor?: ReturnType<typeof monitorGateway>,
 ) => {
   if (!running.runId) return;
-  const journal = deliveryJournal(ctx.storage);
+  const journal = monitor?.journal ?? deliveryJournal(ctx.storage);
   const localGateway = async (idle = false) =>
     !signal.aborted &&
     ownsGateway((await readConnection(ctx.storage, running.teamId)).value, running) &&
@@ -60,7 +62,10 @@ export const outboundWorker = async (
     )
       return false;
     if (!(await localGateway())) return "pending" as const;
-    if (delivery.id.startsWith("alert-")) return legacyAlertAllowed(ctx, delivery);
+    if (delivery.id.startsWith("alert-")) {
+      const allowed = await legacyAlertAllowed(ctx, delivery);
+      return signal.aborted ? ("pending" as const) : allowed;
+    }
     const allowed = delivery.id.startsWith("post-")
       ? await postAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
@@ -73,6 +78,7 @@ export const outboundWorker = async (
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
   while (await localGateway(true)) {
+    monitor?.progress("mirrors");
     const version = queueVersion();
     if (Date.now() >= nextMirror) {
       mirrorCursor = await recoverMirrors(ctx, mirrorCursor).catch(() => undefined);
@@ -82,21 +88,30 @@ export const outboundWorker = async (
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
     const attemptInProgress = async (workerId: string, delivery: Delivery) =>
       workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
+    monitor?.progress("reconcile");
     const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
     if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    monitor?.progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
+    monitor?.progress("deliveries");
     const [queued, retryable] = await Promise.all([
       lookupPending(ctx, "queued", running.teamId),
       lookupPending(ctx, "failed", running.teamId),
     ]);
     const busy = reconciled || inboundPending || queued.rows.length > 0 || retryable.rows.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
-    for (const { fields } of [...queued.rows, ...retryable.rows]) {
+    const pending = new Set(
+      [...queued.rows, ...retryable.rows].flatMap(({ fields }) =>
+        typeof fields.id === "string" ? [fields.id] : [],
+      ),
+    );
+    monitor?.batch(pending);
+    for (const id of pending) {
       if (signal.aborted) return;
-      if (typeof fields.id !== "string") continue;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
+      monitor?.progress("dispatch");
       const result = await dispatchDelivery({
-        id: fields.id,
+        id,
         journal,
         transport: {
           post: ({ target, ...request }) =>
@@ -104,13 +119,16 @@ export const outboundWorker = async (
         },
         workerId: running.runId,
         authorize,
-        loadText: (pending) => readOutgoingText(ctx.storage, pending),
+        loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
+      await monitor?.dispatched(id, result);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
+    monitor?.progress("wait");
     await waitForQueue(version, pause, signal);
+    monitor?.progress("gateway");
   }
 };

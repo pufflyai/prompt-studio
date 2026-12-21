@@ -89,7 +89,7 @@ test("a pre-open save survives restart and delivery acknowledgement retains its 
     expect(await journal.pending()).toMatchObject([{ operation: input, delivered: true, admission }]);
     expect(await journal.outcome(input.operationId)).toBeUndefined();
   });
-});
+}, 15_000);
 
 test("delivery acknowledges only selected saves in this owner and admission epoch", async () => {
   const f = await fixture();

@@ -12,6 +12,7 @@ import type { NativeTextPresentation } from "../../model/registries/renderers/fi
 import { FileRendererLoading } from "./file-renderer-loading";
 import { resolveFileRendererPresentation } from "./file-renderer-presentation";
 import { MarkdownFileContent } from "./markdown-file-content";
+import { WorkspaceVideo } from "./video-preview";
 
 export interface FileRendererContentViewProps {
   content: FileRendererContent | null;
@@ -85,6 +86,16 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
           title={content.emptyState?.title ?? translate("selectFile")}
           description={content.emptyState?.description}
         />
+        {errorNotice}
+      </Flex>
+    );
+  }
+
+  if (presentation.kind === "video") {
+    return (
+      <Flex ref={rendererRef} direction="column" h="full" minH="0" bg="bg">
+        {positionNotice}
+        {props.open && <WorkspaceVideo key={editorKey} content={content} title={content.fileName ?? title} />}
         {errorNotice}
       </Flex>
     );

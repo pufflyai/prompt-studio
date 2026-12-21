@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { account } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
 import { microsoftAccountIdentity } from "./microsoft-provider";
+import { DeviceAccessDenied } from "./renewal-errors";
+import { accounts } from "./schema";
 
 export const googleIssuer = "https://accounts.google.com";
 
@@ -18,3 +20,29 @@ export const readProviderIdentity = async (db: ManagerDatabase, userId: string) 
   const identity = microsoftAccountIdentity(provider.key);
   return identity ? ({ provider: "microsoft", ...identity } as const) : null;
 };
+
+// Opening a preview must never provision a new account or enroll a browser as a device.
+export function previewAccount(
+  db: ManagerDatabase,
+  readSession: (headers: Headers) => Promise<{ user: { id: string } } | null>,
+) {
+  return async (headers: Headers) => {
+    const session = await readSession(headers);
+    if (!session) return null;
+    const identity = await readProviderIdentity(db, session.user.id);
+    if (!identity) throw new DeviceAccessDenied();
+    const [owner] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.ownerIssuer, identity.issuer),
+          eq(accounts.ownerSubject, identity.subject),
+          eq(accounts.state, "active"),
+        ),
+      )
+      .limit(1);
+    if (!owner) throw new DeviceAccessDenied();
+    return owner.id;
+  };
+}

@@ -51,10 +51,21 @@ collector saves the terminal result and full log after the command exits.
 Use `runs show` with the original ID to resume collection. Use `runs cancel`
 to stop your own running command. Maximum command duration is 90 minutes.
 
-Open a preview after the application starts listening. If it is still starting,
-retry the open command. The private browser link works once. It and the
-signed-in browser access last until the workspace stops or reaches its
-deadline. Reopen the same running workspace for another link. Keep links out of logs and PRs.
+## Run a workspace preview
+
+Ask an agent to use `create-cloud-preview-template` to configure the project.
+Review the preview command and source before running it. The working copy
+includes tracked edits, non-ignored new files and Git history.
+
+Open a ready local Git workspace and choose **Run preview** from its header
+menu. Cloud Control uploads that workspace, starts a separate Cloud machine
+for up to 60 minutes and opens its details. Choose **Open app preview** in
+the tab menu when the app is listening. If it is still starting, retry opening
+the same machine. Use **Shut down workspace** on the Cloud machine to end it early.
+
+Authorized viewers can reopen the same Cloud URL across browsers and devices.
+Sign-in returns them to the app. Access ends when revoked or when the workspace
+stops or expires. Keep links out of logs and PRs. Never share legacy invitations.
 
 ## Operator connection setup
 

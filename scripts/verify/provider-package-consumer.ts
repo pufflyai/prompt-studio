@@ -68,7 +68,7 @@ export const editNote = qualifyRef("verify.review-provider", form.ref);
 export const inspector = qualifyRef("verify.review-provider", page.panels.inspector);
 export const saveNote = qualifyRef("verify.review-provider", save.ref);\n`,
   );
-  run(provider, freshInstallArgs(repoRoot, provider));
+  run(provider, freshInstallArgs(repoRoot, provider, "provider"));
   const archive = join(root, "provider.tgz");
   run(provider, ["pm", "pack", "--filename", archive]);
   writeFileSync(
@@ -108,7 +108,7 @@ if (notes.extensionId !== "verify.review-provider" || inspector.page.extensionId
       include: ["consumer.ts"],
     }),
   );
-  run(consumer, freshInstallArgs(repoRoot, consumer));
+  run(consumer, freshInstallArgs(repoRoot, consumer, "provider-consumer"));
   run(consumer, ["node_modules/typescript/bin/tsc", "--noEmit"]);
   run(consumer, ["check"]);
   run(consumer, ["consumer.ts"]);

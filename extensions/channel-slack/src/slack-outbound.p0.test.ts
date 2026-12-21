@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
+import type { DeliveryTransport, PostResult } from "./delivery";
 import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
 import { gatewayWritePermissions } from "./gateway-permissions";
 import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, serveGatewayPost } from "./gateway-transport";
+import { gatewayInput } from "./gateway-uploads";
 import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { botReactions, removeEyes } from "./slack-reactions";
@@ -18,25 +20,64 @@ const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.plann
 const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
 const codeTail = `${reply}\n\`\`\``;
 
-const gatewayClient = (
-  target: { teamId: string; generation: number },
-  transport: Awaited<ReturnType<typeof openSlackOutbound>>,
-) => {
+const gatewayClient = (target: { teamId: string; generation: number }, transport: DeliveryTransport) => {
   const address = { teamId: target.teamId, generation: target.generation };
-  const readChild = gatewayStream();
+  const readChild = gatewayInput();
   const readHost = gatewayStream();
+  const receive = (value: unknown) => {
+    client.receive(value);
+    reactions.receive(value);
+  };
   const permissions = gatewayWritePermissions(address, (frame) => {
-    for (const value of readHost(frame)) client.receive(value);
+    for (const value of readHost(frame)) receive(value);
   });
-  const client = gatewayRequests(address, async (frame) => {
+  const write = async (frame: Uint8Array) => {
     for (const value of readChild(frame)) {
       if (!permissions.receive(value)) {
-        client.receive(await serveGatewayPost(address, transport, value, permissions.check));
+        receive(await serveGatewayPost(address, transport, value, permissions.check));
       }
     }
-  });
-  return { client, permissions, address };
+  };
+  const client = gatewayRequests(address, write);
+  const reactions = gatewayRequests(address, write);
+  return { client, reactions, permissions, address };
 };
+
+test("a concurrent reaction cannot consume either upload permission", async () => {
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs: "1710000000.000001" };
+  const files = [{ name: "shot.png", data: Buffer.alloc(90000, 42).toString("base64") }];
+  const { client, reactions } = gatewayClient(target, {
+    async post(request) {
+      if ((await request.authorize?.()) !== true || (await request.authorize?.()) !== true)
+        return { kind: "accessDenied" };
+      return { kind: "delivered", messageId: "F123" };
+    },
+    async reaction({ authorize, messageTs }) {
+      return (await authorize()) === true ? { kind: "delivered", messageId: messageTs } : { kind: "accessDenied" };
+    },
+  });
+  let checks = 0;
+  let reactionResult: PostResult | undefined;
+  const result = await client.post({
+    target,
+    text: "Screenshot",
+    files,
+    authorize: async () => {
+      if (++checks === 2)
+        reactionResult = await reactions.reaction!({
+          target,
+          action: "add",
+          emoji: "eyes",
+          messageTs: target.threadTs,
+          authorize: async () => false,
+        });
+      return true;
+    },
+  });
+  expect(reactionResult).toEqual({ kind: "accessDenied" });
+  expect(checks).toBe(2);
+  expect(result).toEqual({ kind: "delivered", messageId: "F123" });
+});
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
@@ -818,6 +859,211 @@ test.each([
   }
 });
 
+test("shares the answer and screenshot together, rechecking permission before completion", async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-upload-"));
+  const target = { teamId: "T123", botUserId: "U123", channelId: "C123", threadTs: "1710000000.000001", generation: 1 };
+  const data = Buffer.alloc(90000, 42);
+  const calls: string[] = [];
+  let mode = "ok";
+  let shared: FormData | undefined;
+  const complete = async (req: Request) => {
+    shared = await req.formData();
+    if (
+      ["blocked_file_type", "invalid_blocks", "posting_to_channel_denied", "slack_connect_blocked_file_type"].includes(
+        mode,
+      )
+    )
+      return Response.json({ ok: false, error: mode });
+    if (mode === "delayed-pair" || mode === "conflicting-pair")
+      return Response.json({ ok: true, files: [{ id: "F123" }, { id: "F456" }] });
+    if (mode === "partial" || mode === "conflict" || mode === "same") {
+      const share = (ts: string) => ({ public: { C123: [{ ts, thread_ts: target.threadTs }] } });
+      const shares = share("1710000002.000003");
+      const first = mode === "same" ? shares : share("1710000004.000005");
+      return Response.json({
+        ok: true,
+        files: [
+          { id: "F123", shares: mode === "partial" ? undefined : first },
+          { id: "F456", shares },
+        ],
+      });
+    }
+    return Response.json({ ok: true, files: mode === "lost" ? [] : [{ id: "F123" }] });
+  };
+  const lookups: string[] = [];
+  const pairInfo = (id: string) => {
+    lookups.push(id);
+    if (mode === "delayed-pair" && (lookups.length <= 2 || id === "F123"))
+      return Response.json({ ok: true, file: { id } });
+    const ts = id === "F123" ? "1710000004.000005" : "1710000002.000003";
+    return Response.json({
+      ok: true,
+      file: { id, shares: { private: { C123: [{ ts, thread_ts: target.threadTs }] } } },
+    });
+  };
+  const info = (id: string) => {
+    if (mode === "delayed-pair" || mode === "conflicting-pair") return pairInfo(id);
+    if (mode === "delayed") {
+      mode = "thread";
+      return Response.json({ ok: true, file: { id: "F123", shares: {} } });
+    }
+    if (mode === "thread" || mode === "other") {
+      const thread_ts = mode === "thread" ? target.threadTs : "1710000003.000004";
+      return Response.json({
+        ok: true,
+        file: { id: "F123", shares: { private: { C123: [{ ts: "1710000002.000003", thread_ts }] } } },
+      });
+    }
+    if (mode === "limited_info") {
+      mode = "ok";
+      return new Response(null, { status: 429, headers: { "retry-after": "1" } });
+    }
+    if (mode === "no_metadata") return Response.json({ ok: false, error: "missing_scope" });
+    const attempts = calls.filter((path) => path === "/api/files.info").length;
+    if (attempts === 1) return Response.json({ ok: false, error: "internal_error" });
+    if (attempts === 2) return Response.json({ ok: true, file: { id: "F123" } });
+    return Response.json({
+      ok: true,
+      file: { id: "F123", shares: { private: { C123: [{ ts: "1710000001.000002" }] } } },
+    });
+  };
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      const path = new URL(req.url).pathname;
+      calls.push(path);
+      if (path === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (path === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      if (path === "/api/files.getUploadURLExternal") {
+        if (["missing_scope", "file_uploads_disabled", "file_upload_size_restricted", "internal_error"].includes(mode))
+          return Response.json({ ok: false, error: mode });
+        const fields = await req.formData();
+        const filename = String(fields.get("filename"));
+        const ids = new Map([
+          ["shot.png", "F123"],
+          ["other.png", "F456"],
+        ]);
+        expect(ids.has(filename)).toBe(true);
+        expect(fields.get("length")).toBe(String(data.length));
+        return Response.json({
+          ok: true,
+          file_id: ids.get(filename),
+          upload_url: new URL("/upload", req.url).href,
+        });
+      }
+      if (path === "/upload") {
+        expect(req.headers.has("authorization")).toBe(false);
+        expect(Buffer.from(await req.arrayBuffer()).equals(data)).toBe(true);
+        if (mode === "slow") return new Response(null, { status: 429, headers: { "retry-after": "3" } });
+        return new Response("OK");
+      }
+      if (path === "/api/files.info") return info(String((await req.formData()).get("file")));
+      if (path === "/api/files.completeUploadExternal") return complete(req);
+      return new Response(null, { status: 400 });
+    },
+  });
+  const transport = await openSlackOutbound({
+    stateRoot,
+    teamId: "T123",
+    token: "xoxb-fake",
+    apiUrl: new URL("api/", server.url).href,
+    files: { origin: server.url.origin, timeoutMs: 5000 },
+  });
+  try {
+    const { client } = gatewayClient(target, transport);
+    const post = () =>
+      client.post({
+        target,
+        text: "See [report](https://example.com)",
+        files: [{ name: "shot.png", data: data.toString("base64") }],
+        authorize: async () => mode !== "deny" || !calls.includes("/upload"),
+      });
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    expect(shared?.get("thread_ts")).toBe(target.threadTs);
+    expect(shared?.get("channel_id")).toBe(target.channelId);
+    expect(JSON.parse(String(shared?.get("blocks")))).toEqual([
+      { type: "markdown", text: "See [report](https://example.com)" },
+    ]);
+    expect(shared?.get("files")).toContain("F123");
+    expect(calls).not.toContain("/api/chat.postMessage");
+    const rootPost = () =>
+      client.post({
+        target: { ...target, threadTs: undefined },
+        text: "Root",
+        files: [{ name: "shot.png", data: data.toString("base64") }],
+        authorize: async () => true,
+      });
+    expect(await rootPost()).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
+    expect(shared?.get("thread_ts")).toBeNull();
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(2);
+    mode = "limited_info";
+    const started = performance.now();
+    expect(await rootPost()).toEqual({ kind: "delivered", messageId: "1710000001.000002" });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(990);
+    mode = "no_metadata";
+    expect(await rootPost()).toEqual({ kind: "uncertain" });
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    mode = "other";
+    expect(await post()).toEqual({ kind: "delivered", messageId: "F123" });
+    mode = "delayed";
+    calls.length = 0;
+    const mapped = { kind: "delivered", messageId: "F123", uploadTs: "1710000002.000003" } as const;
+    expect(await post()).toEqual(mapped);
+    expect(calls.filter((path) => path === "/api/files.info")).toHaveLength(2);
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(1);
+    calls.length = 0;
+    const pair = () =>
+      client.post({
+        target,
+        text: "Two screenshots",
+        files: ["shot.png", "other.png"].map((name) => ({ name, data: data.toString("base64") })),
+        authorize: async () => true,
+      });
+    mode = "partial";
+    expect(await pair()).toEqual(mapped);
+    mode = "same";
+    expect(await pair()).toEqual(mapped);
+    mode = "conflict";
+    expect(await pair()).toEqual({ kind: "delivered", messageId: "F123" });
+    expect(calls).not.toContain("/api/files.info");
+    calls.length = 0;
+    mode = "delayed-pair";
+    expect(await pair()).toEqual(mapped);
+    expect(lookups).toEqual(["F123", "F456", "F123", "F456"]);
+    expect(calls.filter((path) => path === "/api/files.completeUploadExternal")).toHaveLength(1);
+    expect(calls.filter((path) => path === "/upload")).toHaveLength(2);
+    mode = "conflicting-pair";
+    expect(await pair()).toEqual({ kind: "delivered", messageId: "F123" });
+    mode = "lost";
+    expect(await post()).toEqual({ kind: "uncertain" });
+    mode = "slow";
+    expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 3000 });
+    for (mode of [
+      "missing_scope",
+      "file_uploads_disabled",
+      "file_upload_size_restricted",
+      "blocked_file_type",
+      "invalid_blocks",
+      "posting_to_channel_denied",
+      "slack_connect_blocked_file_type",
+    ])
+      expect(await post()).toEqual({ kind: "rejected" });
+    mode = "internal_error";
+    expect(await post()).toEqual({ kind: "rateLimited", retryAfterMs: 0 });
+    mode = "deny";
+    calls.length = 0;
+    expect(await post()).toEqual({ kind: "accessDenied" });
+    expect(calls).toContain("/upload");
+    expect(calls).not.toContain("/api/files.completeUploadExternal");
+  } finally {
+    await transport.close();
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+}, 10000);
+
 test("bot reactions check permission, preserve deliberate eyes and report Slack rejections once", async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), "channels-agent-reactions-"));
   const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
@@ -1077,13 +1323,18 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
   const root = mkdtempSync(join(tmpdir(), "channels-override-"));
   const target = { teamId: "T123", generation: 1, channelId: "C123", threadTs: "1710000000.000001", botUserId: "U123" };
   let adds = 0;
+  let reservation = "";
   const client = {
     reactions: {
       async add() {
         adds++;
         if (adds > 1) return;
-        renameSync(join(root, "markers"), join(root, "saved"));
-        await Bun.write(join(root, "markers"), "not a directory");
+        // A non-directory parent can look like a missing marker on Windows.
+        const markers = join(root, "markers");
+        const [name] = readdirSync(markers);
+        reservation = join(markers, name);
+        renameSync(reservation, join(root, "saved"));
+        mkdirSync(reservation);
         throw { data: { error: "invalid_name" } };
       },
     },
@@ -1109,8 +1360,8 @@ test.each(["reserve", "rollback"])("a storage failure preserves the eyes rejecti
     expect(result.kind).toBe("rejected");
     expect(adds).toBe(failure === "reserve" ? 0 : 1);
     if (failure === "rollback") {
-      rmSync(join(root, "markers"));
-      renameSync(join(root, "saved"), join(root, "markers"));
+      rmSync(reservation, { recursive: true });
+      renameSync(join(root, "saved"), reservation);
       await transport.react("add", "C123", target.threadTs);
       expect(adds).toBe(2);
     }

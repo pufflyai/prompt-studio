@@ -36,6 +36,7 @@
     "pstdio:local:add-dev": "bun run --cwd packages/pstdio local:add-dev",
     "pstdio:local:remove": "bun run --cwd packages/pstdio local:remove",
     "dev": "bun ./scripts/dev/dev-local.ts",
+    "demo": "bun .pstdio/cloud/demo.ts",
     "dev:isolated": "bun ./scripts/dev/dev-isolated.ts",
     "dev:playwright": "bun ./scripts/dev/dev-isolated.ts --name pstdio-playwright",
     "dev:playwright:down": "bun ./scripts/dev/dev-isolated.ts --name pstdio-playwright --down",
