@@ -1,5 +1,13 @@
 # Local CRDT storage
 
+## SQLite pilot
+
+The opt-in [Records engine](../../adrs/0184-records-on-items-per-space.md) uses one encrypted stream per project space. The shared project space and each user's private space have separate replicas, SQLite files and relay documents. Extension ownership still controls access inside each space. A save is atomic within one space. Local changes become visible after durable commit, and offline edits stay queued until the relay accepts them.
+
+The pilot requires extension API 0.7 and [declared record kinds](../sdk/0004-storage.md). Existing homes use the released PGlite runtime and extension API 0.6.8. The rest of this page describes that runtime.
+
+## Released record streams
+
 Each extension record is its own Yjs document ([ADR 0100](../../adrs/0100-one-document-per-resource.md)).
 A declared text file uses its own document. An extension's records sync together through one
 encrypted record stream ([ADR 0102](../../adrs/0102-record-stream-sync.md)). The runtime owns merging and persistence. Extensions keep
