@@ -1,10 +1,7 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, describe, expect, mock } from "bun:test";
 import type { HarnessExit, HarnessSession } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testProjectHome } from "../../../test-utils/test-project-home";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -44,16 +41,14 @@ afterEach(() => {
 });
 
 describe("PATCH /v1/settings queue draining", () => {
-  test("starts queued sessions when the concurrency setting is raised", async () => {
+  testProjectHome("starts queued sessions when the concurrency setting is raised", async ({ open }) => {
     const started = observeStarts(2);
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-settings-drain-queue-test-"));
-    const isolated = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+    const isolated = await open({
       harnessRegistry: createRegistry(),
     });
 
     try {
+      await isolated.startupSettled;
       const projectRes = await isolated.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -96,20 +91,17 @@ describe("PATCH /v1/settings queue draining", () => {
       expect(await isolated.deps.sessionQueueEntriesService.listPending()).toEqual([]);
     } finally {
       await isolated.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 
-  test("drains all queued sessions when concurrency becomes unlimited", async () => {
+  testProjectHome("drains all queued sessions when concurrency becomes unlimited", async ({ open }) => {
     const started = observeStarts(3);
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-settings-unlimited-drain-queue-test-"));
-    const isolated = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+    const isolated = await open({
       harnessRegistry: createRegistry(),
     });
 
     try {
+      await isolated.startupSettled;
       const projectRes = await isolated.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -157,7 +149,6 @@ describe("PATCH /v1/settings queue draining", () => {
       expect(await isolated.deps.sessionQueueEntriesService.listPending()).toEqual([]);
     } finally {
       await isolated.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

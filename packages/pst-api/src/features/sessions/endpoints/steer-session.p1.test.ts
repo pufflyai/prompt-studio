@@ -1,13 +1,16 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessSteeringInput, HarnessSteeringResult } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { type EndpointApp, testWithApp } from "../../../test-utils/test-with-app";
 import { reconcileQueuedSteering } from "../queued-steering";
 import { isSessionAttachmentSubmitted } from "../session-attachments";
 import { persistSessionMessages } from "../session-messages";
 
-const setup = async (deliver: (input: HarnessSteeringInput) => Promise<HarnessSteeringResult>) => {
-  const handle = await createTestApp();
+const setup = async (
+  open: () => Promise<EndpointApp>,
+  deliver: (input: HarnessSteeringInput) => Promise<HarnessSteeringResult>,
+) => {
+  const handle = await open();
   const project = await handle.deps.projectService.create({ name: "Direct steering" });
   const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Active", agent: "fake" });
   const owner = handle.deps.sessionService.store.create(session.id, {
@@ -47,9 +50,9 @@ const setup = async (deliver: (input: HarnessSteeringInput) => Promise<HarnessSt
   return { handle, project, session, owner, conversation, send };
 };
 
-test("steers a new prompt into the captured active run without making it dispatchable", async () => {
+testWithApp("steers a new prompt into the captured active run without making it dispatchable", async (open) => {
   const received: HarnessSteeringInput[] = [];
-  const fixture = await setup(async (input) => {
+  const fixture = await setup(open, async (input) => {
     received.push(input);
     expect(await fixture.handle.deps.sessionQueueEntriesService.listPending()).toHaveLength(0);
     expect(await fixture.handle.deps.sessionQueueEntriesService.listSteeringDeliveries()).toHaveLength(1);
@@ -73,93 +76,92 @@ test("steers a new prompt into the captured active run without making it dispatc
   }
 });
 
-test.each([
-  "source",
-  "sourceSessionId",
-])("reconciled uncertain delivery checkpoints the %s sender before removing its intent", async (field) => {
-  const fixture = await setup(async () => ({ status: "uncertain", reason: "connection lost" }));
-  try {
-    const source = await fixture.handle.deps.sessionService.create({
-      project_id: fixture.project.id,
-      title: "Source",
-      agent: "fake",
-      status: "completed",
+for (const field of ["source", "sourceSessionId"]) {
+  testWithApp(
+    `reconciled uncertain delivery checkpoints the ${field} sender before removing its intent`,
+    async (open) => {
+      const fixture = await setup(open, async () => ({ status: "uncertain", reason: "connection lost" }));
+      try {
+        const source = await fixture.handle.deps.sessionService.create({
+          project_id: fixture.project.id,
+          title: "Source",
+          agent: "fake",
+          status: "completed",
+        });
+        const response = await fixture.send(
+          field === "source"
+            ? {
+                prompt: "Focus on tests <session-attachments>pasted context",
+                source: { type: "session", id: source.id },
+                sourceSessionId: "ignored",
+              }
+            : { prompt: "Focus on tests <session-attachments>pasted context", sourceSessionId: source.id },
+        );
+        const delivery = await response.json();
+        expect(delivery.status).toBe("uncertain");
+        fixture.handle.deps.sessionService.store.remove(fixture.session.id, fixture.owner);
+        await persistSessionMessages(
+          fixture.session.id,
+          [{ id: delivery.deliveryId, role: "user", parts: [{ type: "text", text: "Focus on tests" }] }],
+          fixture.handle.deps,
+        );
+        const queue = fixture.handle.deps.sessionQueueEntriesService;
+        const [intent] = await queue.listSteeringDeliveries(fixture.session.id);
+        const update = fixture.handle.deps.fileService.update;
+        fixture.handle.deps.fileService.update = async () => {
+          throw new Error("Sender checkpoint unavailable");
+        };
+        try {
+          await expectRejection(reconcileQueuedSteering(fixture.handle.deps, fixture.session.id)).toThrow(
+            "Sender checkpoint unavailable",
+          );
+          expect(await queue.get(intent.queue_position)).toEqual(intent);
+        } finally {
+          fixture.handle.deps.fileService.update = update;
+        }
+        await reconcileQueuedSteering(fixture.handle.deps, fixture.session.id);
+        const { getSessionHistory } = await import("../session-history");
+        expect((await getSessionHistory(fixture.session.id, fixture.handle.deps))[0].sender).toMatchObject({
+          type: "session",
+          id: source.id,
+          name: source.title,
+        });
+        expect(await fixture.handle.deps.sessionQueueEntriesService.listSteeringDeliveries()).toEqual([]);
+      } finally {
+        await fixture.handle.close();
+      }
+    },
+  );
+}
+
+for (const reason of ["inactive", "unsupported", "stale_run", "blocking_input"] as const) {
+  testWithApp(`rejects ${reason} steering without queuing or calling the provider`, async (open) => {
+    let calls = 0;
+    const fixture = await setup(open, async () => {
+      calls++;
+      return { status: "accepted" };
     });
-    const response = await fixture.send(
-      field === "source"
-        ? {
-            prompt: "Focus on tests <session-attachments>pasted context",
-            source: { type: "session", id: source.id },
-            sourceSessionId: "ignored",
-          }
-        : { prompt: "Focus on tests <session-attachments>pasted context", sourceSessionId: source.id },
-    );
-    const delivery = await response.json();
-    expect(delivery.status).toBe("uncertain");
-    fixture.handle.deps.sessionService.store.remove(fixture.session.id, fixture.owner);
-    await persistSessionMessages(
-      fixture.session.id,
-      [{ id: delivery.deliveryId, role: "user", parts: [{ type: "text", text: "Focus on tests" }] }],
-      fixture.handle.deps,
-    );
-    const queue = fixture.handle.deps.sessionQueueEntriesService;
-    const [intent] = await queue.listSteeringDeliveries(fixture.session.id);
-    const update = fixture.handle.deps.fileService.update;
-    fixture.handle.deps.fileService.update = async () => {
-      throw new Error("Sender checkpoint unavailable");
-    };
     try {
-      await expectRejection(reconcileQueuedSteering(fixture.handle.deps, fixture.session.id)).toThrow(
-        "Sender checkpoint unavailable",
-      );
-      expect(await queue.get(intent.queue_position)).toEqual(intent);
+      if (reason === "inactive")
+        await fixture.handle.deps.sessionService.transitionStatus(fixture.session.id, "completed");
+      if (reason === "unsupported") fixture.owner.session!.steer = undefined;
+      if (reason === "blocking_input")
+        await fixture.handle.deps.sessionService.transitionStatus(fixture.session.id, "awaiting_input");
+      const response = await fixture.send(reason === "stale_run" ? { expectedRunStartedAt: "old-run" } : {});
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "rejected", reason });
+      expect(calls).toBe(0);
+      expect(
+        await fixture.handle.deps.sessionQueueEntriesService.listUndispatchedBySession(fixture.session.id),
+      ).toEqual([]);
     } finally {
-      fixture.handle.deps.fileService.update = update;
+      await fixture.handle.close();
     }
-    await reconcileQueuedSteering(fixture.handle.deps, fixture.session.id);
-    const { getSessionHistory } = await import("../session-history");
-    expect((await getSessionHistory(fixture.session.id, fixture.handle.deps))[0].sender).toMatchObject({
-      type: "session",
-      id: source.id,
-      name: source.title,
-    });
-    expect(await fixture.handle.deps.sessionQueueEntriesService.listSteeringDeliveries()).toEqual([]);
-  } finally {
-    await fixture.handle.close();
-  }
-});
-
-test.each([
-  "inactive",
-  "unsupported",
-  "stale_run",
-  "blocking_input",
-] as const)("rejects %s steering without queuing or calling the provider", async (reason) => {
-  let calls = 0;
-  const fixture = await setup(async () => {
-    calls++;
-    return { status: "accepted" };
   });
-  try {
-    if (reason === "inactive")
-      await fixture.handle.deps.sessionService.transitionStatus(fixture.session.id, "completed");
-    if (reason === "unsupported") fixture.owner.session!.steer = undefined;
-    if (reason === "blocking_input")
-      await fixture.handle.deps.sessionService.transitionStatus(fixture.session.id, "awaiting_input");
-    const response = await fixture.send(reason === "stale_run" ? { expectedRunStartedAt: "old-run" } : {});
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: "rejected", reason });
-    expect(calls).toBe(0);
-    expect(await fixture.handle.deps.sessionQueueEntriesService.listUndispatchedBySession(fixture.session.id)).toEqual(
-      [],
-    );
-  } finally {
-    await fixture.handle.close();
-  }
-});
+}
 
-test("definite provider rejection discards a new steering request instead of queuing it", async () => {
-  const fixture = await setup(async () => ({ status: "rejected", reason: "Native run ended" }));
+testWithApp("definite provider rejection discards a new steering request instead of queuing it", async (open) => {
+  const fixture = await setup(open, async () => ({ status: "rejected", reason: "Native run ended" }));
   try {
     const response = await fixture.send();
     expect(response.status).toBe(200);
@@ -173,51 +175,50 @@ test("definite provider rejection discards a new steering request instead of que
   }
 });
 
-test.each([
-  "cancelled",
-  "replaced",
-] as const)("a %s run after intent creation rejects without fallback", async (change) => {
-  let calls = 0;
-  const fixture = await setup(async () => {
-    calls++;
-    return { status: "accepted" };
-  });
-  const created = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const queue = fixture.handle.deps.sessionQueueEntriesService;
-  const insert = queue.createSteeringDelivery;
-  queue.createSteeringDelivery = async (...args) => {
-    const entry = await insert(...args);
-    created.resolve();
-    await release.promise;
-    return entry;
-  };
-  try {
-    const response = fixture.send();
-    await created.promise;
-    expect(fixture.owner.controlInvocations.size).toBe(1);
-    if (change === "cancelled") fixture.owner.cancellationRequested = true;
-    else
-      await fixture.handle.deps.sessionService.update(fixture.session.id, {
-        last_request_started: "2099-01-01T00:00:00.000Z",
-      });
-    release.resolve();
-    expect(await (await response).json()).toMatchObject({
-      status: "rejected",
-      reason: change === "cancelled" ? "inactive" : "stale_run",
+for (const change of ["cancelled", "replaced"] as const) {
+  testWithApp(`a ${change} run after intent creation rejects without fallback`, async (open) => {
+    let calls = 0;
+    const fixture = await setup(open, async () => {
+      calls++;
+      return { status: "accepted" };
     });
-    expect(calls).toBe(0);
-    expect(await queue.listUndispatchedBySession(fixture.session.id)).toEqual([]);
-    expect(fixture.owner.controlInvocations.size).toBe(0);
-  } finally {
-    release.resolve();
-    await fixture.handle.close();
-  }
-});
+    const created = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const queue = fixture.handle.deps.sessionQueueEntriesService;
+    const insert = queue.createSteeringDelivery;
+    queue.createSteeringDelivery = async (...args) => {
+      const entry = await insert(...args);
+      created.resolve();
+      await release.promise;
+      return entry;
+    };
+    try {
+      const response = fixture.send();
+      await created.promise;
+      expect(fixture.owner.controlInvocations.size).toBe(1);
+      if (change === "cancelled") fixture.owner.cancellationRequested = true;
+      else
+        await fixture.handle.deps.sessionService.update(fixture.session.id, {
+          last_request_started: "2099-01-01T00:00:00.000Z",
+        });
+      release.resolve();
+      expect(await (await response).json()).toMatchObject({
+        status: "rejected",
+        reason: change === "cancelled" ? "inactive" : "stale_run",
+      });
+      expect(calls).toBe(0);
+      expect(await queue.listUndispatchedBySession(fixture.session.id)).toEqual([]);
+      expect(fixture.owner.controlInvocations.size).toBe(0);
+    } finally {
+      release.resolve();
+      await fixture.handle.close();
+    }
+  });
+}
 
-test("invalid steering attachments reject before creating an intent or calling the provider", async () => {
+testWithApp("invalid steering attachments reject before creating an intent or calling the provider", async (open) => {
   let calls = 0;
-  const fixture = await setup(async () => {
+  const fixture = await setup(open, async () => {
     calls++;
     return { status: "accepted" };
   });
@@ -234,8 +235,8 @@ test("invalid steering attachments reject before creating an intent or calling t
   }
 });
 
-test("new steering attachments stay protected while preparing their durable intent", async () => {
-  const fixture = await setup(async () => ({ status: "accepted" }));
+testWithApp("new steering attachments stay protected while preparing their durable intent", async (open) => {
+  const fixture = await setup(open, async () => ({ status: "accepted" }));
   const release = Promise.withResolvers<void>();
   const reading = Promise.withResolvers<void>();
   try {
@@ -267,9 +268,9 @@ test("new steering attachments stay protected while preparing their durable inte
   }
 });
 
-test("uncertain new steering keeps durable evidence without allowing replay", async () => {
+testWithApp("uncertain new steering keeps durable evidence without allowing replay", async (open) => {
   let deliveryId = "";
-  const fixture = await setup(async (input) => {
+  const fixture = await setup(open, async (input) => {
     deliveryId = input.deliveryId;
     throw new Error("Transport ended after write");
   });
@@ -294,40 +295,43 @@ test("uncertain new steering keeps durable evidence without allowing replay", as
   }
 });
 
-test("steering accepts canonical attachments and session summaries without changing execution settings", async () => {
-  const received: HarnessSteeringInput[] = [];
-  const fixture = await setup(async (input) => {
-    received.push(input);
-    return { status: "accepted" };
-  });
-  try {
-    const source = await fixture.handle.deps.sessionService.create({
-      project_id: fixture.project.id,
-      title: "Source",
-      agent: "fake",
+testWithApp(
+  "steering accepts canonical attachments and session summaries without changing execution settings",
+  async (open) => {
+    const received: HarnessSteeringInput[] = [];
+    const fixture = await setup(open, async (input) => {
+      received.push(input);
+      return { status: "accepted" };
     });
-    await persistSessionMessages(
-      source.id,
-      [{ id: "summary", role: "assistant", parts: [{ type: "text", text: "Review the parser" }] }],
-      fixture.handle.deps,
-    );
-    const upload = await fixture.handle.app.request(`/v1/projects/${fixture.project.id}/session-attachments`, {
-      method: "POST",
-      headers: { "content-type": "text/plain", "x-file-name": "notes.txt" },
-      body: "Notes",
-    });
-    expect(upload.status).toBe(201);
-    const attachment = await upload.json();
-    const response = await fixture.send({
-      summaryFromSessionId: source.id,
-      attachments: [{ fileId: attachment.fileId }],
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: "accepted" });
-    expect(received[0].prompt).toContain("Review the parser");
-    expect(received[0].attachments).toMatchObject([{ fileId: attachment.fileId }]);
-    expect(fixture.owner.executionSettings).toEqual({ model: "active-model", params: { thinking: "high" } });
-  } finally {
-    await fixture.handle.close();
-  }
-});
+    try {
+      const source = await fixture.handle.deps.sessionService.create({
+        project_id: fixture.project.id,
+        title: "Source",
+        agent: "fake",
+      });
+      await persistSessionMessages(
+        source.id,
+        [{ id: "summary", role: "assistant", parts: [{ type: "text", text: "Review the parser" }] }],
+        fixture.handle.deps,
+      );
+      const upload = await fixture.handle.app.request(`/v1/projects/${fixture.project.id}/session-attachments`, {
+        method: "POST",
+        headers: { "content-type": "text/plain", "x-file-name": "notes.txt" },
+        body: "Notes",
+      });
+      expect(upload.status).toBe(201);
+      const attachment = await upload.json();
+      const response = await fixture.send({
+        summaryFromSessionId: source.id,
+        attachments: [{ fileId: attachment.fileId }],
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "accepted" });
+      expect(received[0].prompt).toContain("Review the parser");
+      expect(received[0].attachments).toMatchObject([{ fileId: attachment.fileId }]);
+      expect(fixture.owner.executionSettings).toEqual({ model: "active-model", params: { thinking: "high" } });
+    } finally {
+      await fixture.handle.close();
+    }
+  },
+);
