@@ -10,7 +10,7 @@ import type { EndpointApp } from "../../test-utils/test-with-app";
 import { loadExtensionSource } from "./extension-runtime";
 import { createProjectExtensionLifecycle } from "./project-extension-lifecycle";
 import { openPublishedCatalog, publishExtension } from "./publication/catalog";
-import { readPublishedChoice } from "./publication/catalog-access";
+import { listPublishedChoices, readPublishedChoice } from "./publication/catalog-access";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
 
 const installedSource = {
@@ -487,6 +487,31 @@ describeProjectApp("published extension lifecycle", (setup) => {
     await expectRejection(lifecycle.uninstall({ projectId: project.id, instanceId, deleteUserData: true })).toThrow(
       "source folder is busy",
     );
+  });
+
+  test("a failed uninstall never adopts the old package under a newer team decision", async () => {
+    const project = await app.deps.projectService.create({ name: "New team policy during uninstall" });
+    const instanceId = await install(project.id, "managed", "managed");
+    const extensionId = "test.managed";
+    const account = app.deps.accountService;
+    const original = account.readManagedProjectPolicy;
+    let selectionId = "first-release";
+    account.readManagedProjectPolicy = async () => [{ extensionId, selectionId, required: null }];
+    try {
+      await publish(project.id, instanceId, extensionId);
+      const catalog = await openPublishedCatalog(app.deps, project.id);
+      expect(await listPublishedChoices(catalog)).toHaveLength(1);
+      const lifecycle = failingUninstall(async () => {
+        selectionId = "new-release";
+      });
+      await expectRejection(lifecycle.uninstall({ projectId: project.id, instanceId, deleteUserData: true })).toThrow(
+        "source folder is busy",
+      );
+      expect(await listPublishedChoices(catalog)).toEqual([]);
+      expect((await selection(project.id, extensionId)).teamPolicyRevision).toBe("first-release");
+    } finally {
+      account.readManagedProjectPolicy = original;
+    }
   });
 
   test("a failed uninstall keeps a newer shared choice", async () => {
