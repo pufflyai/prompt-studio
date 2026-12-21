@@ -317,6 +317,8 @@ export const createWorkbenchExtensionMetadata = (
     label: record.contribution.label,
     authType: record.contribution.auth.type,
     ...(record.contribution.transport === "http" &&
+      record.contribution.auth.type === "oauth" && { setupUrl: providerSetupUrl(record.contribution.auth) }),
+    ...(record.contribution.transport === "http" &&
       record.contribution.auth.type !== "oauth" &&
       "baseUrl" in record.contribution && { baseUrl: record.contribution.baseUrl }),
     supportsCheck:
@@ -327,3 +329,15 @@ export const createWorkbenchExtensionMetadata = (
   })),
   diagnostics: [...input.runtime.diagnostics],
 });
+
+const providerSetupUrl = (auth: { setupUrl?: string; authorizationEndpoint: string }) => {
+  if (!auth.setupUrl) return;
+  const url = URL.parse(auth.setupUrl);
+  if (
+    url?.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    url.origin === URL.parse(auth.authorizationEndpoint)?.origin
+  )
+    return url.href;
+};

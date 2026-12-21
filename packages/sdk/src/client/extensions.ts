@@ -10,6 +10,7 @@ import type {
   EnableInstalledExtensionResponse,
   ExtensionConnectionRecord,
   ExtensionDiagnosticsResponse,
+  ExtensionOAuthStatusResponse,
   InstallExtensionRequest,
   InstallExtensionResponse,
   JsonValue,
@@ -20,7 +21,6 @@ import type {
   StartExtensionOAuthResponse,
   UpgradeProjectExtensionResponse,
 } from "pst-api-contracts";
-import type { ExtensionOAuthStatus } from "pst-api-contracts/extension-kernel";
 import type { CommandStream } from "../extensions/command-stream";
 import { type AccountReadIdentity, expectedIdentityQuery } from "./account";
 import { createExtensionControlsClient } from "./extension-controls";
@@ -89,7 +89,11 @@ export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
       connectionId: string,
       expected?: AccountReadIdentity | null,
     ): Promise<StartExtensionOAuthResponse>;
-    connectionOAuthStatus(projectId: string, extensionId: string, connectionId: string): Promise<ExtensionOAuthStatus>;
+    connectionOAuthStatus(
+      projectId: string,
+      extensionId: string,
+      connectionId: string,
+    ): Promise<ExtensionOAuthStatusResponse>;
     disconnectConnectionOAuth(
       projectId: string,
       extensionId: string,
