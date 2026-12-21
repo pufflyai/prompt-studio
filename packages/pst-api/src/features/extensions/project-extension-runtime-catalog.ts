@@ -31,6 +31,7 @@ import {
   unavailableRuntimeRecordDeclarations,
 } from "./project-runtime-record-source";
 import {
+  flushPendingReload,
   invalidateProjectRuntime,
   type ProjectState,
   projectRuntimeState,
@@ -296,10 +297,11 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   // Marks affected projects dirty; the replacement snapshot builds lazily on the
   // next read, so several invalidations coalesce into one load.
-  const invalidate = (input: RuntimeInvalidationInput) => {
+  const invalidate = (input: RuntimeInvalidationInput, options?: { flushPendingReload?: boolean }) => {
     if (lifetime.signal.aborted) return;
     contributionDiagnostics.clear(input.projectId);
     const affected = invalidateRuntimeSources(states, sources, input);
+    if (options?.flushPendingReload && input.projectId) flushPendingReload(states.get(input.projectId));
 
     apiLogger.info(
       {

@@ -22,6 +22,7 @@ export type ProjectState = {
   invalidatedAt: number;
   /** An invalidation arrived while a load was pending, so the next load waits for quiet. */
   invalidatedDuringLoad: boolean;
+  wakeReload?: () => void;
   current: ProjectExtensionRuntimeSnapshot | null;
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
@@ -92,13 +93,28 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
 const RUNTIME_RELOAD_QUIET_MS = 250;
 const RUNTIME_RELOAD_MAX_WAIT_MS = 2_000;
 
+// A caller that just finished a known batch can release the delay for this
+// project. The ordinary revision checks still discard any load already in flight.
+export const flushPendingReload = (state: ProjectState | undefined) => {
+  if (!state) return;
+  state.invalidatedDuringLoad = false;
+  state.wakeReload?.();
+};
+
 export const waitForQuietInvalidations = async (state: ProjectState) => {
   if (state.current && state.invalidatedDuringLoad) {
     const deadline = performance.now() + RUNTIME_RELOAD_MAX_WAIT_MS;
-    for (;;) {
+    while (state.invalidatedDuringLoad) {
       const wait = Math.min(state.invalidatedAt + RUNTIME_RELOAD_QUIET_MS, deadline) - performance.now();
       if (wait <= 0) break;
-      await Bun.sleep(wait);
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, wait);
+        state.wakeReload = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      state.wakeReload = undefined;
     }
   }
   // The load starts at the newest revision, so it covers every invalidation that arrived so far.
