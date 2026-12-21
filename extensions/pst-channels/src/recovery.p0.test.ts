@@ -770,6 +770,8 @@ test.each([
   "status",
   "deliveries",
   "notification",
+  "starting",
+  "workspace",
 ])("supervise reports offline before alerts expire when %s hangs", async (phase) => {
   const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
@@ -783,9 +785,18 @@ test.each([
     if (operation === phase) await stall();
     return "verified";
   });
-  if (phase === "notification") {
+  if (phase === "workspace") {
+    const getDefault = ctx.workspaces.getDefault;
+    ctx.workspaces.getDefault = async () => {
+      ctx.workspaces.getDefault = getDefault;
+      await stall();
+      return getDefault();
+    };
+  }
+  if (phase === "notification" || phase === "starting") {
     ctx.events.emit = async () => {
-      if ((await readConnection(storage)).value?.health === "verified") await stall();
+      if ((await readConnection(storage)).value?.health === (phase === "starting" ? "starting" : "verified"))
+        await stall();
       return [] as never;
     };
   }
@@ -805,13 +816,17 @@ test.each([
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
     await blocked.promise;
-    expect((await readConnection(storage)).value?.health).toBe(phase === "start" ? "starting" : "verified");
+    expect((await readConnection(storage)).value?.health).toBe(
+      ["start", "starting", "workspace"].includes(phase) ? "starting" : "verified",
+    );
     jest.advanceTimersByTime(6 * 60_000);
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "offline" });
     await worker;
     expect(JSON.stringify(logs)).toContain("stalled");
-    expect(JSON.stringify(logs)).toContain(phase === "start" ? "starting" : "verified");
+    expect(JSON.stringify(logs)).toContain(
+      ["start", "starting", "workspace"].includes(phase) ? "starting" : "verified",
+    );
     expect(JSON.stringify(logs)).toContain("offline");
     storage.records.query = query;
     await connectionCommands.reconcile.run(ctx, {});
@@ -832,6 +847,9 @@ test.each([
   "claim",
   "restore",
   "authorization",
+  "offline-error",
+  "refused",
+  "cleanup",
   "post",
 ])("a stalled routine alert preserves send certainty during %s", async (phase) => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued", inboundAppId: "A123" });
@@ -883,9 +901,19 @@ test.each([
   const resume = Promise.withResolvers<void>();
   const commit = storage.records.commitIfCurrent.bind(storage.records);
   let interrupted = false;
+  let restoring = true;
   storage.records.commitIfCurrent = async (input) => {
     const state = (input.edits[0]?.replace as Delivery | undefined)?.status;
-    if (!interrupted && phase === "restore" && state === "queued") {
+    const health = (input.edits[0]?.replace as Connection | undefined)?.health;
+    if (!interrupted && phase === "offline-error" && health === "offline") {
+      interrupted = true;
+      throw new Error("offline update failed");
+    }
+    if (!interrupted && phase === "refused" && state === "queued") {
+      interrupted = true;
+      return null;
+    }
+    if (((phase === "restore" && !interrupted) || (phase === "cleanup" && restoring)) && state === "queued") {
       interrupted = true;
       await resume.promise;
     }
@@ -898,20 +926,25 @@ test.each([
   };
   let checks = 0;
   let posts = 0;
+  const checkRoutine = async () => {
+    checks++;
+    if (phase === "slow") await new Promise((resolve) => setTimeout(resolve, 30_000));
+    if (["deferred", "mixed", "slow"].includes(phase) || (phase === "restore" && checks === 2))
+      throw new Error("routine unavailable");
+    if (["authorization", "offline-error", "refused", "cleanup"].includes(phase) && checks === 2) await resume.promise;
+  };
+  let stops = 0;
   const execute = ctx.commands.execute;
   ctx.commands.execute = (async (ref, input) => {
     const operation = (input?.params as { request?: { operation: string } }).request?.operation;
+    if (operation === "stop") stops++;
     if (operation === "post") {
       posts++;
       await resume.promise;
       return { ok: true, status: "success", value: { kind: "delivered", messageId: "1234567890.123456" } };
     }
     if (ref.id === "routines.show") {
-      checks++;
-      if (phase === "slow") await new Promise((resolve) => setTimeout(resolve, 30_000));
-      if (phase === "deferred" || phase === "mixed" || phase === "slow" || (phase === "restore" && checks === 2))
-        throw new Error("routine unavailable");
-      if (phase === "authorization" && checks === 2) await resume.promise;
+      await checkRoutine();
       return {
         ok: true,
         status: "success",
@@ -943,9 +976,11 @@ test.each([
       jest.advanceTimersByTime(15_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
-    if (phase === "claim" || phase === "restore") expect(interrupted).toBe(true);
+    if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
+    expect(stops).toBe(1);
     expect((await readConnection(storage)).value?.health).toBe("offline");
     await worker;
+    restoring = false;
     await connectionCommands.reconcile.run(ctx, {});
     const expected = phase === "post" ? { status: "uncertain", attempts: 1 } : { status: "queued", attempts: 0 };
     expect(await deliveryJournal(storage).read(id)).toMatchObject({ ...expected, receipt: null });

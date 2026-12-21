@@ -2,7 +2,8 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import type { Delivery, DeliveryJournal } from "./delivery";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
-import { type Connection, deliveryJournal, readConnection } from "./store";
+import { type Connection, deliveryJournal, type Health, readConnection } from "./store";
+import { rememberUnsent, restoreClaim } from "./unsent-claim";
 
 const heartbeatMs = 15_000;
 const stallMs = 5 * 60_000;
@@ -92,23 +93,16 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
       unsent = undefined;
     },
     async restoreUnsent() {
-      const previous = unsent;
-      if (!previous) return;
-      const current = await journal.read(previous.id);
-      if (
-        current?.status === "sending" &&
-        current.workerId === running.runId &&
-        current.revision === previous.revision + 1
-      ) {
-        await journal.save(current, { ...previous, revision: current.revision + 1 });
-      }
+      if (!unsent || !running.runId) return;
+      if (signal.aborted) rememberUnsent(running.runId, unsent);
+      await restoreClaim(journal, running.runId, unsent);
     },
     batch(ids: Set<string>) {
       for (const id of deferred.keys()) if (!ids.has(id)) deferred.delete(id);
     },
     async dispatched(id: string, result?: Delivery) {
-      if (!result) await this.restoreUnsent();
       if (signal.aborted) return;
+      if (!result) await this.restoreUnsent();
       unsent = undefined;
       if (
         result &&
@@ -145,4 +139,46 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
       return reason;
     },
   };
+};
+
+export const gatewayHealth = (value: Connection, health: Health, providerWorker?: string, installation?: string) => {
+  if (!value.desired || (health === "verified" && value.health !== "starting")) return;
+  return {
+    health,
+    ...(providerWorker ? { providerWorker } : {}),
+    ...(installation ? { installation } : {}),
+    ...(installation && value.installation && value.installation !== installation
+      ? { legacyRevoked: true, deliveryGeneration: value.generation }
+      : {}),
+    ...(health === "provider_unavailable" ? { legacyRevoked: true } : {}),
+  };
+};
+
+export const cleanupGateway = async (
+  ctx: CommandContext,
+  running: Connection,
+  report: () => Promise<unknown>,
+  restore?: () => Promise<void>,
+) => {
+  const finish = async (phase: string, operation: () => Promise<unknown>, attempts = 1) => {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const completed = await bounded(
+        operation()
+          .then(() => true)
+          .catch(() => false),
+        15_000,
+      );
+      if (completed) return;
+      ctx.logger.warn("Channel gateway cleanup failed.", {
+        runId: running.runId,
+        phase,
+        timedOut: completed === undefined,
+      });
+    }
+  };
+  await Promise.all([
+    !ctx.signal.aborted && finish("health", report, 2),
+    restore && finish("restore", restore, 2),
+    finish("stop", () => describeConnection(ctx, running, "stop")),
+  ]);
 };

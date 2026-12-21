@@ -10,7 +10,7 @@ import {
   type SlackTarget,
   uploadTimestamp,
 } from "./delivery";
-import { bounded, monitorGateway } from "./gateway-monitor";
+import { bounded, cleanupGateway, monitorGateway } from "./gateway-monitor";
 import { type Inbound, readBinding } from "./inbound-store";
 import { outboundWorker } from "./outbound";
 import {
@@ -340,11 +340,6 @@ export const runProvider = async (
   } catch {
     ctx.logger.warn("Channel provider unavailable.");
   } finally {
-    if (!ctx.signal.aborted) await bounded(report(health), 60_000);
-    await restore?.();
-    await bounded(
-      describeConnection(ctx, running, "stop").catch(() => undefined),
-      15_000,
-    );
+    await cleanupGateway(ctx, running, () => report(health), restore);
   }
 };
