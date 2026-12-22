@@ -133,12 +133,13 @@ test("opens connection settings from Configure and returns focus to the extensio
   const configure = detail.getByRole("button", { name: "Configure" });
   const attemptId = crypto.randomUUID();
   let status = "disconnected";
+  let attempts = 0;
   await page.route(
     `**/v1/projects/${project.id}/extension-connections/test.automation/reports/oauth**`,
     async (route) => {
       const method = route.request().method();
       if (method === "POST") {
-        if (status !== "connected") status = "authorizing";
+        status = ++attempts === 1 ? "authorizing" : "connected";
         return route.fulfill({
           json: { attemptId, userCode: "TEST-CODE", authorizationUrl: "https://example.test/verify" },
         });
@@ -168,10 +169,11 @@ test("opens connection settings from Configure and returns focus to the extensio
   await dialog.getByRole("button", { name: "Cancel sign-in" }).click();
   await expect(code).toBeHidden();
   await expect(connect).toBeEnabled();
-  status = "connected";
+  expect(status).toBe("disconnected");
   await connect.click();
   await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(connect).toBeEnabled();
+  expect(status).toBe("disconnected");
   await page.keyboard.press("Escape");
   await expect(configure).toBeFocused();
   await expect(detail.getByRole("tab", { name: "Contributions" })).toHaveAttribute("aria-selected", "true");
