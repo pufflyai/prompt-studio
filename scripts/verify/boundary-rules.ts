@@ -19,7 +19,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-records": ["pst-sync-contracts"],
   "pstdio-records-sync": ["pstdio-records", "pst-sync", "pst-sync-contracts", "pst-relay"],
   "pstdio-legacy-import": [
-    "@pstdio/sdk",
     "pst-diagnostics",
     "pst-api-contracts",
     "pst-paths",
@@ -210,7 +209,6 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 
 // These edges support test infrastructure, never packaged runtime imports.
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
-  "pstdio-legacy-import": ["@pstdio/sdk"],
   "pst-api": ["pst-scripts", "pst-relay"],
   "pst-extensions": ["pstdio-legacy-import"],
   "pst-dashboard": ["pstdio-legacy-import"],
