@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { enableInstalledExtensionRequestSchema, enableInstalledExtensionResponseSchema } from "pst-api-contracts";
-import { sqliteMarkerName } from "pst-db/provider";
+import { sqliteMarkerName } from "pst-db/runtime";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";

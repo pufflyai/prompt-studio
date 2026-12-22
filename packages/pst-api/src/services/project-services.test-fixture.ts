@@ -2,6 +2,7 @@ import { DEFAULT_DATA_TABLE_SETTINGS, savedViewsKind, views } from "@pstdio/sdk/
 import { EMPTY_VIEW_FILTER, WORKSPACES_COLLECTION_ID } from "pst-api-contracts";
 import { createBoardViewsDBService } from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
+import { createLegacySyncState } from "../features/sync/legacy-sync-state";
 import { recordViewAddress } from "../features/views/record-view-address";
 import { createRecordsBoardSync } from "../features/views/records-board-sync";
 import { type LocalServices, testLocalServices } from "./local-services.test-fixture";
@@ -14,7 +15,8 @@ import { createSyncService } from "./sync-service";
 const openServices = (store: LocalServices) => {
   const eventBus = new EventBus();
   const sync = () => {
-    if ("db" in store) return { syncService: createSyncService({ db: store.db }), close: () => {} };
+    if ("db" in store)
+      return { syncService: createSyncService({ state: createLegacySyncState(store.db) }), close: () => {} };
     const { app, manager, projectWork } = store.state;
     const boards = createRecordsBoardSync({
       records: manager.records,

@@ -5,6 +5,7 @@ import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
+import { createLegacySyncState } from "../sync/legacy-sync-state";
 
 for (const action of ["register", "reload"] as const)
   test(`connected board readers follow runtime identity recovery during ${action}`, async () => {
@@ -12,7 +13,7 @@ for (const action of ["register", "reload"] as const)
     try {
       const eventBus = new EventBus();
       const dbs = createAppDatabaseServices(store.db, ":memory:", undefined, eventBus);
-      const sync = createSyncService({ db: store.db });
+      const sync = createSyncService({ state: createLegacySyncState(store.db) });
       const projectService = createProjectService({
         syncService: sync,
         eventBus,

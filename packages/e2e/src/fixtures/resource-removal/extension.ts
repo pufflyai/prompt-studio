@@ -24,7 +24,7 @@ const resolve = defineCommand({
   title: "Resolve documents",
   params: { resources: params.json<ResourceRef[]>() },
   async run(ctx, args) {
-    const removed = await ctx.storage.get<boolean>("removed");
+    const removed = (await ctx.storage.records.get("removed"))?.value.removed;
     return (args.resources ?? [])
       .filter((resource) => resource.id !== "deleted" || !removed)
       .map((resource) => ({ resource, target: { kind: "page", page: { kind: "page", id: "document" }, resource } }));
@@ -41,7 +41,11 @@ const remove = defineCommand({
   title: "Delete related target",
   menus: [{ slot: resourceMenuSlotRef(kind.ref, "actions"), label: "Delete related target" }],
   async run(ctx) {
-    await ctx.storage.set("removed", true);
+    const { records } = ctx.storage;
+    await records.commit({
+      operationId: records.ids.create(),
+      edits: [{ id: "removed", kind: "removal", replace: { removed: true } }],
+    });
     await ctx.resources.removed({ type: "document", id: "deleted" });
   },
 });
@@ -69,6 +73,7 @@ const document = definePage({
   slots: [],
 });
 export default defineExtension({
+  storage: { kinds: { removal: {} } },
   commands: [related, resolve, remove],
   resourceKinds: [kind],
   views: [view],

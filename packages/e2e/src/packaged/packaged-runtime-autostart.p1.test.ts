@@ -26,7 +26,7 @@ describe("packaged pstdio — auto-start", () => {
         const output = await runPackagedAsync(["projects", "create", "packaged-autostart"], repo, {
           PSTDIO_API_PORT: String(port),
           PSTDIO_API_URL: url,
-          PSTDIO_DB_PATH: ":memory:",
+          PSTDIO_DB_PATH: join(homePath, "pstdio.db"),
           PSTDIO_DISABLE_API_AUTO_START: "0",
           PSTDIO_HOME: homePath,
           PSTDIO_LOG_LEVEL: "info",

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -36,7 +36,7 @@ test("installs and checks extensions on the host despite a different CLI home", 
         publisher: "test",
         version: "1.0.0",
         main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(join(source, "extension.ts"), "export default {};");
@@ -67,7 +67,7 @@ test("installs and checks extensions on the host despite a different CLI home", 
       encoding: "utf8",
     });
     expect(installed.status).toBe(0);
-    const target = join(hostHome, "extensions/uploaded");
+    const target = join(host.home, "extensions/uploaded");
     expect(installed.stdout).toContain(target);
     expect(existsSync(join(target, "package.json"))).toBe(true);
     expect(existsSync(join(target, "ignored.txt"))).toBe(false);
@@ -115,7 +115,7 @@ test("installs and checks extensions on the host despite a different CLI home", 
     expect(readFileSync(join(target, "node_modules/demo/index.ts"), "utf8")).toContain("Packaged dependency");
     expect(existsSync(join(target, "node_modules/ignored.txt"))).toBe(false);
     expect(existsSync(join(target, "node_modules/previous-only"))).toBe(false);
-    expect(readdirSync(hostHome).filter((name) => name.startsWith(".extension-install-"))).toEqual([]);
+    expect(readdirSync(host.home).filter((name) => name.startsWith(".extension-install-"))).toEqual([]);
     const checked = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "check", "--scope", "user", "--json"], {
       cwd: repo,
       env,
@@ -123,7 +123,7 @@ test("installs and checks extensions on the host despite a different CLI home", 
     });
     expect(checked.status).toBe(0);
     const body = JSON.parse(checked.stdout);
-    expect(body.checks[0].extensionsRoot).toBe(join(hostHome, "extensions"));
+    expect(body.checks[0].extensionsRoot).toBe(join(host.home, "extensions"));
     expect(body.checks[0].extensions.some((entry: { id: string }) => entry.id === "test.uploaded")).toBe(true);
   } finally {
     if (child) await stopProcess(child);

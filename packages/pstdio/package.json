@@ -26,6 +26,7 @@
     },
     "implicitDependencies": [
       "@pstdio/ui",
+      "@pstdio/sdk",
       "pst-dashboard"
     ]
   },

@@ -231,7 +231,7 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
         join(home, "fixtures", "current-planner"),
         join(import.meta.dirname, "../../../../extensions/pstdio-planner"),
         {
-          dependencies: process.env.E2E_SQLITE === "1" ? "candidate" : "declared",
+          dependencies: "candidate",
         },
       ),
     );

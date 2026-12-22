@@ -6,14 +6,20 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { writeWebviewSettingsExtension } from "../helpers/webview-settings-extension";
 import { type Browser, chromium, expect, test } from "../scripts/playwright-test";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  signInBrowser,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 
 test("typed webview settings delete restores the fallback across reloads", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-settings-reset-"));
   let child: ChildProcess | null = null;
   let browser: Browser | null = null;
   try {
-    writeWebviewSettingsExtension(root);
+    writeWebviewSettingsExtension(await initializePackagedHome(root));
     const started = await startPackagedServe(root, {
       PSTDIO_DEFAULT_EXTENSIONS: "[]",
       PSTDIO_EXTENSION_WEBVIEW_BUILDS: "1",

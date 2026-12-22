@@ -2,7 +2,7 @@ import { lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createStoragePositions } from "pst-api-contracts";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { sqliteMarkerName } from "pst-db/provider";
+import { sqliteMarkerName } from "pst-db/runtime";
 import { resolvePstHome } from "pst-paths";
 import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
@@ -13,8 +13,8 @@ import {
   startAppExtensionScheduler,
   startAppLifecycle,
 } from "./app-runtime";
-import { createAppTransport, localDevice, registerAppRuntime } from "./app-services";
 import { createAppSkillService } from "./app-skills";
+import { createAppTransport, localDevice, registerAppRuntime } from "./app-transport";
 import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWriteLedger } from "./features/extensions/artifact-mount-watch/write-ledger";
 import { provisionWorkspacesUsingSource } from "./features/extensions/extension-skill-cleanup";
@@ -28,7 +28,7 @@ import { openSqliteAppHost } from "./open-sqlite-app-host";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 
 // Extension discovery uses the process home. A database-only override must never
-// pair an empty experimental database with the released app's files and login.
+// pair an empty database with the released app's files and login.
 const requireDedicatedHome = (config: CreateAppInput["config"]) => {
   const home = resolvePstHome();
   const storage = join(home, "storage");
@@ -41,7 +41,7 @@ const requireDedicatedHome = (config: CreateAppInput["config"]) => {
       lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink(),
     )
   )
-    throw new Error("Experimental SQLite requires a dedicated home for its database, storage and account.");
+    throw new Error("SQLite requires a dedicated home for its database, storage and account.");
 };
 
 export const buildSqliteApp = async (
@@ -50,14 +50,13 @@ export const buildSqliteApp = async (
 ) => {
   requireDedicatedHome(input.config);
   const home = resolvePstHome();
-  // Only resume an already committed switch. An opt-in flag alone must
-  // never turn opening an existing PGlite home into permission to convert it.
+  // Only resume an already committed switch. Opening a home never starts conversion.
   if (
     !lstatSync(join(home, sqliteMarkerName), { throwIfNoEntry: false }) &&
     lstatSync(join(home, "pstdio.db.lock"), { throwIfNoEntry: false })?.isDirectory() &&
     lstatSync(join(home, "pstdio.db.lock", "sqlite-upgrade.json"), { throwIfNoEntry: false })
   ) {
-    const { resumeSqliteSwitch } = await import("pst-db");
+    const { resumeSqliteSwitch } = await import("pst-db/runtime");
     await resumeSqliteSwitch({ home }, logSqliteSwitchPhase);
   }
   const { app, runtimeHost, storageRoot, requestQuietPeriod, eventBus } = createAppTransport(input);

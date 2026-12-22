@@ -99,7 +99,7 @@ test(
       deviceId = (await client.runtime.environment()).environmentId;
       await stopProcess(host.child);
       await Bun.write(
-        join(root, "native-account.json"),
+        join(host.home, "native-account.json"),
         JSON.stringify({
           login: {
             accountId: "packaged-account",

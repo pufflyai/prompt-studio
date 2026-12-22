@@ -1,9 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { buildBinary } from "./packaged-helpers";
+import { upgradePackagedFixture } from "./packaged-offline-upgrade";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { preparePublishedNightlyHost } from "./published-nightly-host";
@@ -53,20 +55,26 @@ test(
     try {
       if (!nightly) return;
       let projectId: string;
-      let marker: string;
+      let databaseHome: string;
+      let deviceId: string;
       try {
         const folder = join(root, "project");
         await mkdir(folder);
         host = await startPackagedServe(root, {}, nightly.path);
         projectId = (await request("POST", "/v1/projects", folderProjectInput({ name: "Nightly project" }, folder))).id;
+        deviceId = (await request("GET", "/v1/environment")).environmentId;
         await stopProcess(host.child);
+        databaseHome = host.home;
         host = undefined;
-        marker = (await Bun.file(join(root, "db.sqlite", ".pstdio-engine.json")).text()).trim();
       } catch (error) {
         console.warn(`Skipping the nightly home check: ${nightly.tag} could not write a home: ${error}`);
         return;
       }
+      const marker = existsSync(join(databaseHome, ".pstdio-sqlite-home-v1"))
+        ? "SQLite"
+        : (await Bun.file(join(databaseHome, "pstdio.db", ".pstdio-engine.json")).text()).trim();
       if (deliberateRetirements.includes(marker)) return;
+      await upgradePackagedFixture(databaseHome, deviceId);
 
       const log = join(root, "candidate.log");
       host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });

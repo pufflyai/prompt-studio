@@ -18,7 +18,7 @@ export const editingCommands = {
     id: "editing.read",
     title: l10n("commands.editingRead", "Read editing document"),
     async run(ctx) {
-      return (await ctx.storage.collection<typeof initial>("editing").get("document")) ?? initial;
+      return ((await ctx.storage.records.get("document"))?.value as typeof initial | undefined) ?? initial;
     },
   }),
   "editing.save": defineCommand({
@@ -26,9 +26,12 @@ export const editingCommands = {
     title: l10n("commands.editingSave", "Save editing document"),
     params: { changes: params.json<WebviewEditingChange[], { required: true }>({ required: true }) },
     async run(ctx, input) {
-      const collection = ctx.storage.collection<typeof initial>("editing");
-      const state = (await collection.get("document")) ?? initial;
-      await collection.put("document", applyEditingChanges(state, input.changes));
+      const { records } = ctx.storage;
+      const state = ((await records.get("document"))?.value as typeof initial | undefined) ?? initial;
+      await records.commit({
+        operationId: records.ids.create(),
+        edits: [{ id: "document", kind: "editing", replace: applyEditingChanges(state, input.changes) }],
+      });
       await ctx.events.emit(editingChanged, {});
     },
   }),
@@ -53,4 +56,9 @@ export const editingPage = definePage({
   slots: [{ id: "inspector", region: "side", item: { kind: "view", view: editingViews[1].ref, presence: "fixed" } }],
 });
 
-export default defineExtension({ commands: Object.values(editingCommands), views: editingViews, pages: [editingPage] });
+export default defineExtension({
+  storage: { kinds: { editing: {} } },
+  commands: Object.values(editingCommands),
+  views: editingViews,
+  pages: [editingPage],
+});

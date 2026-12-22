@@ -19,8 +19,8 @@ export type DesktopRecoveryCode =
   | "unsupported_target"
   | "version_mismatch"
   | "port_bind_failure"
-  | "pglite_ownership_conflict"
-  | "pglite_recovery_failure"
+  | "database_ownership_conflict"
+  | "database_recovery_failure"
   | "runtime_ownership_uncertain"
   | "workbench_unavailable"
   | "unexpected_exit";

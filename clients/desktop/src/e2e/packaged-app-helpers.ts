@@ -18,19 +18,22 @@ const desktopRoot = resolve(import.meta.dirname, "../..");
 
 const packageLayout = resolvePackagedLayout(desktopRoot, process.platform, process.arch);
 
+// Electron and OS profile files can be created before the sidecar admits its home.
+export const packagedProfile = (home: string) => `${home}-profile`;
 const packagedEnvironment = (home: string) => {
+  const profile = packagedProfile(home);
   const env = Object.fromEntries(
     Object.entries({
       ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PST_/i.test(key))),
-      APPDATA: join(home, "app-data"),
-      HOME: home,
-      LOCALAPPDATA: join(home, "local-app-data"),
+      APPDATA: join(profile, "app-data"),
+      HOME: profile,
+      LOCALAPPDATA: join(profile, "local-app-data"),
       PSTDIO_HOME: home,
       PSTDIO_DB_PATH: join(home, "pstdio.db"),
       PSTDIO_STORAGE_PATH: join(home, "storage"),
       PSTDIO_LOG_PATH: join(home, "logs.jsonl"),
-      USERPROFILE: home,
-      XDG_CONFIG_HOME: join(home, "config"),
+      USERPROFILE: profile,
+      XDG_CONFIG_HOME: join(profile, "config"),
     }).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
   delete env.ELECTRON_RUN_AS_NODE;
@@ -112,7 +115,7 @@ const launchPackaged = async <T>(
   const startedAt = Date.now();
   const child = spawnPackagedProcess(
     packageLayout.executable,
-    ["--remote-debugging-port=0", `--user-data-dir=${join(home, "electron-user-data")}`],
+    ["--remote-debugging-port=0", `--user-data-dir=${join(packagedProfile(home), "electron-user-data")}`],
     {
       cwd: home,
       env: { ...packagedEnvironment(home), ...runtimeEnvironment },
@@ -263,7 +266,10 @@ export const removePackagedHome = async (home: string) => {
       await test.step("Attach packaged runtime logs", () =>
         attachPackagedLogs(home, [runtime?.token ?? ""], test.info()));
     } finally {
-      await test.step("Remove packaged app directory", () => removeTestDirectory(home));
+      await test.step("Remove packaged app directory", async () => {
+        await removeTestDirectory(home);
+        if (existsSync(packagedProfile(home))) await removeTestDirectory(packagedProfile(home));
+      });
     }
   }
 };

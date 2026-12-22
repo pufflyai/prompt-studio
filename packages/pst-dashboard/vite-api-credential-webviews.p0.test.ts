@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { createServer } from "vite";
+import { createServer, preview } from "vite";
 import { createApiCredentialPlugin, createApiProxy } from "./vite-api-credential";
 
 const cleanups: Array<() => unknown> = [];
@@ -7,7 +7,10 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-test("proxies signed webview assets with their sandbox origin and without the API credential", async () => {
+test.each([
+  "dev",
+  "preview",
+])("%s proxies signed webview assets without the API credential and refuses cross-origin API calls", async (mode) => {
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -16,14 +19,15 @@ test("proxies signed webview assets with their sandbox origin and without the AP
   });
   cleanups.push(() => upstream.stop(true));
   const target = `http://127.0.0.1:${upstream.port}`;
-  const dashboard = await createServer({
-    configFile: false,
-    appType: "custom",
+  const config = {
+    configFile: false as const,
+    appType: "custom" as const,
     server: { host: "127.0.0.1", port: 0, hmr: false, proxy: createApiProxy(target, "api-token") },
     plugins: [createApiCredentialPlugin({ target, token: "api-token" })],
-  });
+  };
+  const dashboard = mode === "dev" ? await createServer(config) : await preview({ ...config, preview: config.server });
   cleanups.push(() => dashboard.close());
-  await dashboard.listen();
+  if ("listen" in dashboard) await dashboard.listen();
   const address = dashboard.httpServer?.address();
   if (!address || typeof address === "string") throw new Error("Dashboard has no port");
   const origin = `http://127.0.0.1:${address.port}`;

@@ -171,6 +171,8 @@ const runtimeRecovery = createRuntimeRecovery({
         },
       }),
     );
+    // The sidecar admits the empty home before monitoring writes performance/endpoint.json.
+    void performanceMonitor.start();
     desktopUpdates.notifyInstalled();
   },
   showFailure: async (error) => {
@@ -335,7 +337,6 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     },
     performance: performanceMonitor,
   });
-  void performanceMonitor.start();
   await runtimeRecovery.start();
   desktopUpdates.startBackgroundChecks();
 };

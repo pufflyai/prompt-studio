@@ -98,6 +98,8 @@ export const createSmokeContext = async (input: { source: string; projectPath?: 
           return destination !== project || parts[state + 1] !== "extensions";
         },
       });
+    const userHome = join(root, "user");
+    mkdirSync(userHome);
     mkdirSync(home);
     if (input.projectPath) copy(project);
     else mkdirSync(project);
@@ -106,15 +108,15 @@ export const createSmokeContext = async (input: { source: string; projectPath?: 
       Object.entries(input.env ?? process.env).filter(([key]) => inheritedEnvironment.has(key.toUpperCase())),
     );
     Object.assign(env, {
-      HOME: home,
-      USERPROFILE: home,
-      XDG_CONFIG_HOME: join(home, "config"),
-      XDG_CACHE_HOME: join(home, "cache"),
+      HOME: userHome,
+      USERPROFILE: userHome,
+      XDG_CONFIG_HOME: join(userHome, "config"),
+      XDG_CACHE_HOME: join(userHome, "cache"),
       PSTDIO_HOME: home,
-      PSTDIO_DB_PATH: ":memory:",
+      PSTDIO_DB_PATH: join(home, "pstdio.db"),
       PSTDIO_STORAGE_PATH: join(home, "storage"),
       PSTDIO_DEFAULT_EXTENSIONS: "[]",
-      BUN_INSTALL_CACHE_DIR: join(home, "bun-cache"),
+      BUN_INSTALL_CACHE_DIR: join(userHome, "bun-cache"),
     });
     return { root, home, project, source: join(staged, relative(context, source)), env };
   } catch (error) {

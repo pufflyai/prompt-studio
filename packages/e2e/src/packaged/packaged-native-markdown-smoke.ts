@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect as expectEventually } from "@playwright/test";
 import { createClient } from "@pstdio/sdk/client";
 import { createTextEditingClient } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import * as Y from "yjs";
 
 export const writeNativeMarkdownExtension = (root: string) => {
@@ -17,7 +17,7 @@ export const writeNativeMarkdownExtension = (root: string) => {
       name: "native-markdown",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

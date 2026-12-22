@@ -42,8 +42,14 @@ const returnToNoteWithLateCaretReply = async (
   const textRoute = `**/v1/projects/${projectId}/text-editing`;
   const caretReceived = Promise.withResolvers<string>();
   const releaseCaret = Promise.withResolvers<void>();
-  const reopening = Promise.withResolvers<void>();
-  const releaseOpen = Promise.withResolvers<void>();
+  const releaseBackend = Promise.withResolvers<void>();
+  const transitions: string[] = [];
+  const blockBackend = async (route: import("@playwright/test").Route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\/text-editing\/(disconnect|open)$/.test(path)) transitions.push(path);
+    await releaseBackend.promise;
+    await route.fallback();
+  };
   let holdingCaret = false;
   await page.route(`${textRoute}/request`, async (route) => {
     const { token, request } = route.request().postDataJSON();
@@ -60,30 +66,21 @@ const returnToNoteWithLateCaretReply = async (
     await editor.click();
     await editor.press("ArrowLeft");
     const token = await caretReceived.promise;
-    const disconnected = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/text-editing/disconnect") && response.request().postDataJSON().token === token,
-    );
+    const original = await editor.elementHandle();
+    await page.route("**/v1/**", blockBackend);
     await home.click();
-    await disconnected;
-    await page.route(
-      `${textRoute}/open`,
-      async (route) => {
-        reopening.resolve();
-        await releaseOpen.promise;
-        await route.fallback();
-      },
-      { times: 1 },
-    );
     await note.click();
-    await reopening.promise;
+    await page.keyboard.type(" buffered");
+    await expect(editor).toContainText(" buffered");
+    expect(await original?.evaluate((element) => element.isConnected && element === document.activeElement)).toBe(true);
+    expect(transitions).toEqual([]);
     const lateReply = page.waitForResponse(
       (response) =>
         response.url().endsWith("/text-editing/request") && response.request().postDataJSON().token === token,
     );
     releaseCaret.resolve();
     await (await lateReply).finished();
-    // Let the renderer process the old receipt while the new admission stays held.
+    // Process the old receipt while subsequent backend calls are still blocked.
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
@@ -92,7 +89,8 @@ const returnToNoteWithLateCaretReply = async (
     ).toHaveCount(0);
   } finally {
     releaseCaret.resolve();
-    releaseOpen.resolve();
+    releaseBackend.resolve();
+    await page.unroute("**/v1/**", blockBackend);
     await page.unroute(`${textRoute}/request`);
   }
 };
@@ -369,14 +367,14 @@ test("keeps note titles independent of the body and renames them through the con
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Critical: a delayed caret acknowledgement must not report a closed editor's failure on return.
+    // Critical: returning must accept input immediately, even while the backend is stalled.
     await returnToNoteWithLateCaretReply(
       page,
       project.id,
       sidebar.getByRole("option", { name: "Home", exact: true }),
       row,
     );
-    await expect(editor).toHaveText(body);
+    await expect(editor).toContainText(" buffered");
     body += " after returning";
     await editor.fill(body);
     await expect

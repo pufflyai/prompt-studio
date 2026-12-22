@@ -38,7 +38,7 @@ export const startWorkbench = async (
       // Prefer an explicit runtime diagnosis; cancellation alone must not replace the renderer error.
       if (
         failure instanceof Error &&
-        /^(?:port_bind_failure|pglite_ownership_conflict|pglite_recovery_failure): /.test(failure.message)
+        /^(?:port_bind_failure|database_ownership_conflict|database_recovery_failure): /.test(failure.message)
       )
         throw failure;
     }

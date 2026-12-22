@@ -26,6 +26,7 @@ interface FieldRoom extends Room {
   controller: AbortController;
   stop: () => void;
   key: string;
+  projectionKey?: string;
 }
 
 const readOnly = () => new NativeDocumentSourceError(403, "source_read_only", "The text source is read only");
@@ -67,6 +68,7 @@ const validateRecovery = (input: NativeRoomOpenInput, editable: boolean, generat
 export const createRecordsNativeDocuments = (deps: Dependencies) => {
   const { projectWork, fields } = deps;
   const rooms = new Map<string, FieldRoom>();
+  const fileQueues = new Map<string, Promise<unknown>>();
   const presence = createNativeSessionPresence({ deviceId: deps.deviceId, identity: deps.presenceIdentity });
   const lifetime = new AbortController();
   const work = new Set<Promise<unknown>>();
@@ -144,6 +146,7 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
         editable,
         target: nativeAdmissionTarget(input),
         key: recordId(field.owner.ownerId, field.id),
+        projectionKey: projectFile ? JSON.stringify([projectId, field.owner.ownerId, field.id]) : undefined,
         queue: Promise.resolve(),
         closeWatchers: new Set(),
       });
@@ -175,14 +178,25 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
         (request.documentKey !== undefined && request.documentKey !== room.documentKey)
       )
         throw new NativeDocumentRoomError("not_found", "Editor room not found");
-      const result = room.queue.then(async () => {
+      // Two rooms can edit the same file. Keep its revision check, submission and
+      // projection together so a peer cannot invalidate the checked file version.
+      const key = room.projectionKey;
+      const previous = key ? (fileQueues.get(key) ?? room.queue) : room.queue;
+      const result = previous.then(async () => {
         const projectFile =
           mode === "release" ? undefined : await verifyRoom(room, request.projectId, signal, mode === "write");
         const result = await action(room);
         if (mode === "write" && projectFile) await projectFile(AbortSignal.any([room.controller.signal, signal]));
         return result;
       });
-      room.queue = result.catch(() => {});
+      const tail = result.catch(() => {});
+      room.queue = tail;
+      if (key) {
+        fileQueues.set(key, tail);
+        void tail.then(() => {
+          if (fileQueues.get(key) === tail) fileQueues.delete(key);
+        });
+      }
       return result;
     });
   const close: Documents["close"] = (request) => run(request, "release", async (room) => release(request.roomId, room));

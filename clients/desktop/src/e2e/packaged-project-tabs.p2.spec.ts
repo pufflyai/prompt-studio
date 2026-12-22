@@ -7,6 +7,7 @@ import {
   disposePackagedApp,
   launchPackagedApp,
   type PackagedApp,
+  packagedProfile,
   removePackagedHome,
 } from "./packaged-app-helpers";
 import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
@@ -21,7 +22,7 @@ test("reports a failed tab write and recovers when the next tab change can be sa
     app = await launchPackagedApp(home, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
     const first = await createPackagedProject(app, "First project");
     const second = await createPackagedProject(app, "Second project");
-    const blockedWrite = join(home, "electron-user-data", "project-tabs.json.tmp");
+    const blockedWrite = join(packagedProfile(home), "electron-user-data", "project-tabs.json.tmp");
     mkdirSync(blockedWrite);
 
     await openPackagedProject(app.page, first);
@@ -49,7 +50,9 @@ test("reports a failed tab write and recovers when the next tab change can be sa
       first.name,
       second.name,
     ]);
-    const saved = JSON.parse(readFileSync(join(home, "electron-user-data", "project-tabs.json"), "utf8"));
+    const saved = JSON.parse(
+      readFileSync(join(packagedProfile(home), "electron-user-data", "project-tabs.json"), "utf8"),
+    );
     expect(saved).toEqual({ projectIds: [first.id, second.id] });
   } finally {
     await disposePackagedApp(app);

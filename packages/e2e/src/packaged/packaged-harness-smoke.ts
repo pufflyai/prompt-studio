@@ -69,8 +69,8 @@ const setupEvents = async (home: string, name = "smoke.jsonl") => {
 const defaultsRegistered = async (home: string) =>
   (await setupEvents(home)).some((event) => event.phase === "default_extensions.active" && event.state === "completed");
 
-const acceptedHarnesses = async (home: string) => {
-  const accepted = join(home, "cache", "extension-revisions", "accepted");
+const acceptedHarnesses = async (home: string, runtime: Runtime) => {
+  const accepted = join(runtime.home, "cache", "extension-revisions", "accepted");
   const deadline = performance.now() + 90_000;
   do {
     const files = await readdir(accepted).catch((error: NodeJS.ErrnoException) => {
@@ -301,7 +301,7 @@ supports_websockets = false
 const checkFreshAndPath = async (binary: string, root: string, path: string, tools: string) => {
   const fresh = join(root, "fresh");
   const pinned = await withRuntime(binary, fresh, path, async (runtime) => {
-    const installed = await acceptedHarnesses(fresh);
+    const installed = await acceptedHarnesses(fresh, runtime);
     assert.equal(await dependencyInstalls(fresh), 0, "Ordinary startup began installing a harness CLI");
     for (const { extension, revision } of installed) {
       assert.ok(revision.prebuiltRelease, `${extension} did not load an embedded prebuilt revision`);
@@ -339,7 +339,7 @@ const checkFreshAndPath = async (binary: string, root: string, path: string, too
   }
   const usePath = join(root, "with-path");
   await withRuntime(binary, usePath, path, async (runtime) => {
-    await acceptedHarnesses(usePath);
+    await acceptedHarnesses(usePath, runtime);
     await checkAvailability(runtime);
     assert.equal(await dependencyInstalls(usePath), 0, "The host installed a CLI already on PATH");
   });

@@ -23,7 +23,7 @@ import { toTreeListSection } from "./tree-list-adapter";
 import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
-import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
+import { useTreeViewState } from "./tree-presentation-state";
 import { createTreeTabDropHandler } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
@@ -218,7 +218,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     childrenByNodeId,
   });
 
-  useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
   const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
@@ -287,6 +286,8 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           }}
         >
           <TreeViewBody
+            deferRows={isSidenav}
+            restore={{ key: presentationKey, query, top: presentation.scrollTop }}
             {...treeControls}
             activeNodeId={activeNodeSelection}
             expandedNodeIds={treeState.expandedNodeIds}

@@ -3,7 +3,7 @@ import { type ChildProcess, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -39,15 +39,23 @@ test("independent extension resources share durable links and resource Activity 
           version: "1.0.0",
           type: "module",
           main: "./extension.ts",
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(
         join(sourcePath, "extension.ts"),
         `export default {
+          storage: { kinds: { item: { refs: "links" } } },
           resourceKinds: [{activity:{comments:true},id:"item", ref:{kind:"resource-kind",id:"item"}, resolveMany:{kind:"command",id:"resolve-many"}, relatedOpenings:{kind:"command",id:"related"}, paths:[{prefix:"items/",resolve:{kind:"command",id:"resolve-path"}}]}],
           commandPaletteResources: [{id:"items", ref:{kind:"command-palette-resource",id:"items"}, title:"Items", resourceKind:{kind:"resource-kind",id:"item"}, refreshEvents:["view.resource-anchors.changed"], query:async () => ({items:[]})}],
           commands: [
+            {id:"register",ref:{kind:"command",id:"register"},title:"Register reference",async run(ctx){
+              const { records } = ctx.storage;
+              await records.commit({
+                operationId: records.ids.create(),
+                edits: [{ kind:"item", id: "${name === "notes" ? "one" : "two"}", replace:{} }],
+              });
+            }},
             {id:"link-host",ref:{kind:"command",id:"link-host"},title:"Link host source",async run(ctx,params){
               const targets=[{type:"project",id:ctx.projectId}];
               if(params.legacy) await ctx.workspaces.addAnchors(params.id,targets);
@@ -79,6 +87,8 @@ test("independent extension resources share durable links and resource Activity 
       request(`/v1/projects/${project.id}/extensions/commands/test.${owner}.command.${command}/execute`, {
         source: "api",
       });
+    for (const owner of ["notes", "art"])
+      expect(await execute(owner, "register")).toMatchObject({ outcome: { ok: true } });
     const [workspace] = await fetch(`${runtime.baseUrl}/v1/workspaces?project_id=${project.id}`, {
       headers: runtimeAuthorization(runtime.descriptor),
     }).then((response) => response.json());
@@ -144,7 +154,7 @@ test("independent extension resources share durable links and resource Activity 
       const result = spawnSync(PACKAGED_BINARY_PATH, ["resources", ...args, "--project-id", project.id], {
         cwd: root,
         encoding: "utf8",
-        env: { ...process.env, PSTDIO_HOME: root, PSTDIO_API_URL: runtime.baseUrl },
+        env: { ...process.env, PSTDIO_HOME: runtime.home, PSTDIO_API_URL: runtime.baseUrl },
       });
       expect(result.status, result.stderr).toBe(0);
       return JSON.parse(result.stdout);

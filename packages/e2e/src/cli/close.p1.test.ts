@@ -98,7 +98,7 @@ describe("pst close", () => {
           cwd: join(import.meta.dirname, "../.."),
           env: {
             ...process.env,
-            PSTDIO_DB_PATH: ":memory:",
+            PSTDIO_DB_PATH: join(homePath, "pstdio.db"),
             PSTDIO_DEFAULT_EXTENSIONS: "[]",
             PSTDIO_DISABLE_EMBED_MANIFEST: "1",
             PSTDIO_HOME: homePath,
@@ -141,7 +141,7 @@ describe("pst close", () => {
           cwd: join(import.meta.dirname, "../.."),
           env: {
             ...process.env,
-            PSTDIO_DB_PATH: ":memory:",
+            PSTDIO_DB_PATH: join(homePath, "pstdio.db"),
             PSTDIO_DEFAULT_EXTENSIONS: "[]",
             PSTDIO_DISABLE_EMBED_MANIFEST: "1",
             PSTDIO_HOME: homePath,

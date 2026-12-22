@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
+import { SessionSubmissionPreconditionError } from "pst-api-contracts";
 import type {
   SessionSubmissionInput,
   SessionSubmissionReceipt,
   SessionSubmissionsApi,
 } from "pst-api-contracts/extension-kernel";
-import { SessionSubmissionPreconditionError } from "pst-db";
-import { SessionSubmissionPreconditionError as SqliteSubmissionPreconditionError } from "pst-db/sqlite";
 import { createReadBoundary } from "pst-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
@@ -227,8 +226,7 @@ export const createSessionSubmissionsApi = (
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);
       }).catch((error: unknown) => {
-        if (error instanceof SessionSubmissionPreconditionError || error instanceof SqliteSubmissionPreconditionError)
-          throw new SessionCreateRefused(error);
+        if (error instanceof SessionSubmissionPreconditionError) throw new SessionCreateRefused(error);
         throw error;
       }),
   };

@@ -15,9 +15,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts",
     "./test-fixtures": "./src/test-fixtures.ts",
-    "./sqlite": "./src/sqlite.ts",
-    "./provider": "./src/provider.ts"
+    "./sqlite": "./src/sqlite.ts"
   },
   "scripts": {
     "build": "bun build ./src/index.ts ./src/sqlite.ts --outdir ./dist --target bun",

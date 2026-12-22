@@ -7,9 +7,9 @@ import { createDb } from "pst-db";
 import { createTextLogOwnerFixture, readDocumentHistory, seedDocumentHistory } from "pst-db/test-fixtures";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";
-import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/test-fixtures";
 import { buildBinary } from "./packaged-helpers";
-import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { legacyFixture, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 beforeAll(() => {
@@ -17,7 +17,7 @@ beforeAll(() => {
 }, 180_000);
 
 test(
-  "the compiled host opens while legacy conversation sync data waits for background cleanup",
+  "the legacy import fixture opens while legacy conversation sync data waits for background cleanup",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "packaged-db-maintenance-"));
     const path = join(root, "db.sqlite");
@@ -50,7 +50,7 @@ test(
         await seed.close();
       }
       const log = join(root, "startup.jsonl");
-      host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });
+      host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log, PSTDIO_DB_PATH: path }, legacyFixture);
       const projects = await fetch(`${host.baseUrl}/v1/projects`, {
         headers: { authorization: `Bearer ${host.descriptor.token}` },
       });
@@ -91,7 +91,7 @@ test.each([
   { release: "0.47", lastMigration: 4, retainsSync: true },
   { release: "0.48", lastMigration: 9, retainsSync: false },
 ])(
-  "the compiled host preserves a pending $release edit and its expected sync state across restart",
+  "the legacy import fixture preserves a pending $release edit and its expected sync state across restart",
   async ({ lastMigration, retainsSync }) => {
     const root = await mkdtemp(join(tmpdir(), "packaged-record-admission-"));
     const previous = await createTextLogOwnerFixture(root, lastMigration);
@@ -125,7 +125,7 @@ test.each([
       previousClosed = true;
       let expected: unknown[] = [];
       for (let open = 0; open < 2; open++) {
-        host = await startPackagedServe(root, { PSTDIO_DB_PATH: previous.path });
+        host = await startPackagedServe(root, { PSTDIO_DB_PATH: previous.path }, legacyFixture);
         const response = await fetch(`${host.baseUrl}/v1/projects`, {
           headers: { authorization: `Bearer ${host.descriptor.token}` },
         });
@@ -134,7 +134,7 @@ test.each([
         );
         await stopProcess(host.child);
         host = undefined;
-        // Inspect the closed home directly: source admission must not repair a missing packaged conversion.
+        // Inspect the closed home directly: source admission must not repair a missing conversion.
         const icu = legacyIcuArchivePath();
         const inspect = new PGlite(previous.path, {
           database: "template1",

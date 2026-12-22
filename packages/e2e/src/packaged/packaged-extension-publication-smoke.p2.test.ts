@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProjectExtensionInstance } from "pst-api-contracts";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { waitForProcessReady } from "../scripts/process-readiness";
 import { reviewExtensionReplacement } from "./packaged-extension-replacement";
@@ -30,12 +30,14 @@ test(
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
       join(source, "extension.ts"),
-      `export default { commands: [{ id: "migrate", ref: { kind: "command", id: "migrate" }, title: "Migrate", async run(ctx) { await ctx.storage.migrate(1, async () => { await ctx.storage.set("migration", "ran"); }); return await ctx.storage.get("migration"); } }] };`,
+      `const get=async(ctx,id)=>(await ctx.storage.records.get(id))?.value.data;
+    const set=(ctx,id,data)=>ctx.storage.records.commit({operationId:ctx.storage.records.ids.create(),edits:[{id,kind:"setting",replace:{data}}]});
+    export default {storage:{kinds:{setting:{}}}, commands: [{ id: "migrate", ref: { kind: "command", id: "migrate" }, title: "Migrate", async run(ctx) { await ctx.storage.records.migrate(1, async () => { await set(ctx,"migration", "ran"); }); return await get(ctx,"migration"); } }] };`,
     );
     let host = await startPackagedServe(home);
     try {

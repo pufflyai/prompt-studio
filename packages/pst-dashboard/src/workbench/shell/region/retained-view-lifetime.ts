@@ -1,5 +1,6 @@
 import { SESSION_RESOURCE_RETENTION_MS } from "pst-api-contracts";
-import type { WorkbenchWidgetPlacement } from "../../model";
+import type { WorkbenchCore, WorkbenchWidgetPlacement } from "../../model";
+import { isRetainedPageContent } from "../../model/controllers/resource-viewers/retained-viewer-source";
 import { retainViewPlacements } from "./retained-view-placements";
 
 export interface RetainedViewState {
@@ -13,6 +14,7 @@ export const retainRecentViewPlacements = (
   registered: ReadonlySet<string>,
   open: ReadonlySet<string> | undefined,
   now: number,
+  workbench?: WorkbenchCore,
 ) => {
   const expires = new Map<string, number>();
   const currentIds = new Set(current.map((placement) => placement.widgetId));
@@ -23,6 +25,10 @@ export const retainRecentViewPlacements = (
     if (!retained || open?.has(id) || currentIds.has(id)) continue;
     // Closing a preview retires its commands and bridge owner. Reopening needs a fresh view.
     if (placement.tabRetention === "preview") continue;
+    if (workbench && isRetainedPageContent(workbench, placement)) {
+      retained.add(id);
+      continue;
+    }
     const deadline = previous.expires.get(id) ?? now + SESSION_RESOURCE_RETENTION_MS;
     if (deadline <= now) continue;
     expires.set(id, deadline);

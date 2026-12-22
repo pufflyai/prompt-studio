@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { linkSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { test } from "../testing/packaged-fixture";
@@ -29,10 +29,9 @@ test("explains a database ownership conflict and retries after its owner stops",
   try {
     expect(await runPackagedCli(ownerHome, ["serve"], recoveryEnvironment)).toMatchObject({ exitCode: 0 });
     const owner = await waitForDescriptor(ownerHome);
-    app = await launchPackagedRecovery(desktopHome, {
-      ...recoveryEnvironment,
-      PSTDIO_DB_PATH: join(ownerHome, "pstdio.db"),
-    });
+    // Share only the locked inode. Both processes keep independent runtime descriptors.
+    linkSync(join(ownerHome, "app.db.writer-lock"), join(desktopHome, "app.db.writer-lock"));
+    app = await launchPackagedRecovery(desktopHome, recoveryEnvironment);
     await expect(app.lifecyclePage.getByRole("alert")).toBeVisible();
     await testInfo.attach("database-ownership-recovery", {
       body: await app.lifecyclePage.screenshot(),
@@ -40,7 +39,7 @@ test("explains a database ownership conflict and retries after its owner stops",
     });
     expect(await app.lifecyclePage.evaluate(() => window.promptStudioDesktop.getStartupState())).toMatchObject({
       kind: "recovery",
-      error: { code: "pglite_ownership_conflict" },
+      error: { code: "database_ownership_conflict" },
     });
     expect(readDescriptor(desktopHome)).toBeNull();
     expect(readDescriptor(ownerHome)).toEqual(owner);
@@ -67,7 +66,7 @@ test("explains a database ownership conflict and retries after its owner stops",
   }
 });
 
-test("keeps a damaged database intact and retries after its control file is restored", async ({
+test("keeps a damaged SQLite database intact and retries after it is restored", async ({
   browserName: _browserName,
 }, testInfo) => {
   const home = createPackagedHome();
@@ -75,10 +74,10 @@ test("keeps a damaged database intact and retries after its control file is rest
   try {
     expect(await runPackagedCli(home, ["serve"], recoveryEnvironment)).toMatchObject({ exitCode: 0 });
     expect(await runPackagedCli(home, ["close"])).toMatchObject({ exitCode: 0 });
-    const controlPath = join(home, "pstdio.db", "global", "pg_control");
-    const originalControl = readFileSync(controlPath);
-    const damagedControl = Buffer.alloc(originalControl.length);
-    writeFileSync(controlPath, damagedControl);
+    const databasePath = join(home, "app.db");
+    const originalDatabase = readFileSync(databasePath);
+    const damagedDatabase = Buffer.alloc(originalDatabase.length, 0xff);
+    writeFileSync(databasePath, damagedDatabase);
 
     app = await launchPackagedRecovery(home, recoveryEnvironment);
     await expect(app.lifecyclePage.getByRole("alert")).toBeVisible();
@@ -88,14 +87,14 @@ test("keeps a damaged database intact and retries after its control file is rest
     });
     expect(await app.lifecyclePage.evaluate(() => window.promptStudioDesktop.getStartupState())).toMatchObject({
       kind: "recovery",
-      error: { code: "pglite_recovery_failure" },
+      error: { code: "database_recovery_failure" },
     });
-    expect(readFileSync(controlPath)).toEqual(damagedControl);
+    expect(readFileSync(databasePath)).toEqual(damagedDatabase);
     const failedRuntime = readDescriptor(home);
     if (failedRuntime) expect(() => process.kill(failedRuntime.pid, 0)).toThrow();
 
     const previousRecovery = await app.lifecyclePage.getByRole("alert").elementHandle();
-    writeFileSync(controlPath, originalControl);
+    writeFileSync(databasePath, originalDatabase);
     await app.lifecyclePage.getByRole("button", { name: "Retry", exact: true }).click();
     await previousRecovery!.waitForElementState("hidden");
     const replacement = await waitForDescriptor(home, (runtime) => runtime.instanceId !== failedRuntime?.instanceId);

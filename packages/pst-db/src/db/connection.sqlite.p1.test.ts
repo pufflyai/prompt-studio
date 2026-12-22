@@ -25,12 +25,14 @@ afterEach(() => {
 const stamp = "2026-12-10T12:00:00.000Z";
 const project = { id: "p", name: "Project", shorthand: "P", created_at: stamp, updated_at: stamp };
 
-describe("experimental local SQLite database", () => {
-  test("requires explicit opt-in and refuses an existing home without changing it", () => {
+describe("local SQLite database", () => {
+  test("opens by default and refuses an existing home without changing it", () => {
     const path = home();
+    const fresh = openSqliteDatabase({ home: home() });
+    fresh.close();
     expect(() => openSqliteDatabase({ home: path, experimental: false })).toThrow("disabled");
     writeFileSync(join(path, "pstdio.db"), "preserve me");
-    expect(() => openSqliteDatabase({ home: path, experimental: true })).toThrow("empty home");
+    expect(() => openSqliteDatabase({ home: path })).toThrow("existing PGlite");
     expect(readFileSync(join(path, "pstdio.db"), "utf8")).toBe("preserve me");
   });
 
@@ -39,6 +41,7 @@ describe("experimental local SQLite database", () => {
     const log = join(path, "logs.jsonl");
     writeFileSync(log, "startup\n");
     mkdirSync(`${log}.lock`);
+    writeFileSync(join(path, "desktop-runtime.log"), "starting");
     open(path);
     expect(readFileSync(log, "utf8")).toBe("startup\n");
 

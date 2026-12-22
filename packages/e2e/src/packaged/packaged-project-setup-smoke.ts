@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 const writePackagedChoiceSource = (root: string, name: string) => {
@@ -14,7 +14,7 @@ const writePackagedChoiceSource = (root: string, name: string) => {
       publisher: "pstdio",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(source, "extension.ts"), "export default {};\n");

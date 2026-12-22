@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { chatRendererStreamFrames } from "pst-api-contracts";
 import { createChatSession } from "./chat-session";
 
@@ -77,12 +77,23 @@ test("a watch that keeps ending backs off instead of reconnecting in a tight loo
       },
     }),
   });
+  // Measure the scheduled backoff independently of other test work on the event loop.
+  const schedule = setImmediate;
+  const settle = () => new Promise<void>((done) => schedule(done));
+  jest.useFakeTimers();
   const release = session.retain();
   try {
-    // Delays of 1 s then 2 s allow exactly two reconnects within 3.5 s.
-    await Bun.sleep(3500);
-    expect(watches).toBe(3);
+    await settle();
+    for (const [attempt, delay] of [1000, 2000, 4000].entries()) {
+      jest.advanceTimersByTime(delay - 1);
+      await settle();
+      expect(watches).toBe(attempt + 1);
+      jest.advanceTimersByTime(1);
+      await settle();
+      expect(watches).toBe(attempt + 2);
+    }
   } finally {
+    jest.useRealTimers();
     release();
     await session.dispose();
   }

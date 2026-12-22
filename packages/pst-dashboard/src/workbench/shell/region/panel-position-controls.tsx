@@ -28,9 +28,12 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
     region === "main" ? resolvePageContent(state) : undefined,
   );
   const positions = usePanelMovePositions(workbench, region);
-  useWorkbenchStore(workbench.layout.store, (state) => state.layout);
+  const destinations = useWorkbenchStore(
+    workbench.layout.store,
+    useShallow(() => (content ? workbench.getPanelDestinations(content.widgetId) : [])),
+  );
   if (content)
-    return workbench.getPanelDestinations(content.widgetId).map((destination) => ({
+    return destinations.map((destination) => ({
       key: `move-view-${destination}`,
       label: translate(destination === "side" ? "moveToSide" : "moveToBottom"),
       icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
@@ -61,8 +64,9 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
   const content = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
   );
-  useWorkbenchStore(workbench.layout.store, (state) => state.layout);
-  const canMove = content ? tabDragDestinations(workbench, content.widgetId).length > 0 : positions.length > 0;
+  const canMove = useWorkbenchStore(workbench.layout.store, () =>
+    content ? tabDragDestinations(workbench, content.widgetId).length > 0 : positions.length > 0,
+  );
   const floatingSide = useWorkbenchStore(
     workbench.layout.store,
     () => region === "side" && workbench.sidePanel.getMode() === "floating",

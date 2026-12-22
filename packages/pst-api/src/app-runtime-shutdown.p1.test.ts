@@ -3,16 +3,16 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { drainLogWrites } from "pst-logging";
-import { createApp } from "./app";
 import { createAppCloser, createRuntimeRouteDeps } from "./app-runtime";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { installExtensionSource } from "./features/extensions/install-extension-source";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "./features/harnesses/test-harness-registry";
 import type { RuntimeHost } from "./features/runtime/routes";
-import * as appDatabase from "./open-app-database";
+import * as appDatabase from "./open-legacy-app-database";
 import * as appAccount from "./services/account/app-account";
 import { createTestApp } from "./test-utils/create-test-app";
 import { expectRejection } from "./test-utils/expect-rejection";
+import { createLegacyTestApp } from "./test-utils/legacy-app";
 import { testProjectHome } from "./test-utils/test-project-home";
 
 testProjectHome(
@@ -331,8 +331,8 @@ test("earlier app startup failure retires its identity before account and databa
     };
     return actual;
   });
-  const open = appDatabase.openAppDatabase;
-  const databaseSpy = spyOn(appDatabase, "openAppDatabase").mockImplementation(async (...args) => {
+  const open = appDatabase.openLegacyAppDatabase;
+  const databaseSpy = spyOn(appDatabase, "openLegacyAppDatabase").mockImplementation(async (...args) => {
     const actual = await open(...args);
     return {
       ...actual,
@@ -346,7 +346,7 @@ test("earlier app startup failure retires its identity before account and databa
   const errors = (error: unknown): unknown[] =>
     error instanceof AggregateError ? error.errors.flatMap(errors) : [error];
   try {
-    const result = await createApp(
+    const result = await createLegacyTestApp(
       {
         config: {
           database: { path: ":memory:" },

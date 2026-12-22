@@ -72,6 +72,7 @@ export * from "./session-imports";
 export * from "./session-messages";
 export * from "./session-resource-retention";
 export * from "./session-steering";
+export { SessionSubmissionPreconditionError } from "./session-submission-error";
 export * from "./sessions";
 export * from "./settings";
 export * from "./skills";

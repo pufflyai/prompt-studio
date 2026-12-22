@@ -2,10 +2,15 @@ import { beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { buildBinary } from "./packaged-helpers";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 beforeAll(() => buildBinary(), 180_000);
@@ -16,8 +21,9 @@ test(
     const root = mkdtempSync(join(tmpdir(), "packaged-extension-compatibility-"));
     let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
     const output: string[] = [];
+    const home = await initializePackagedHome(root);
     const writeSource = (name: string, range: string) => {
-      const path = join(root, "extensions", name);
+      const path = join(home, "extensions", name);
       mkdirSync(path, { recursive: true });
       writeFileSync(
         join(path, "package.json"),
@@ -37,7 +43,7 @@ export default { commands: [{ id: "hello", ref: { kind: "command", id: "hello" }
       );
     };
     try {
-      writeSource("healthy", `^${legacyExtensionApi.apiVersion}`);
+      writeSource("healthy", `^${recordsExtensionApi.apiVersion}`);
       writeSource("incompatible", "^0.3.0");
       host = await startPackagedServe(root, {}, undefined, undefined, (chunk) => output.push(chunk.toString()));
       const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
@@ -86,7 +92,7 @@ export default { commands: [{ id: "hello", ref: { kind: "command", id: "hello" }
       expect(existsSync(join(root, "incompatible-executed"))).toBe(false);
       expect(output.join("")).not.toContain('"event":"extensions.webview_build.error"');
 
-      writeSource("incompatible", `^${legacyExtensionApi.apiVersion}`);
+      writeSource("incompatible", `^${recordsExtensionApi.apiVersion}`);
       const reload = await fetch(`${url}/${incompatible!.id}/reload`, { method: "POST", headers });
       expect(reload.status).toBe(200);
       const recovered = await (await fetch(`${url}/ui`, { headers })).json();

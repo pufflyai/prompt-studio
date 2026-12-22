@@ -17,7 +17,7 @@ test("a crashed runtime shows a concise recovery explanation while its output st
 test("runtime output with a database failure keeps the actionable recovery category", () => {
   const output = JSON.stringify({ level: 50, event: "db.open.failed", message: "database detail" });
   expect(recoveryError(new Error(output))).toMatchObject({
-    code: "pglite_recovery_failure",
+    code: "database_recovery_failure",
     message: "Prompt Studio could not open its database safely.",
   });
 });

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { cleanupDirs, createGitRepo, createTempDir, runPstdio } from "./helpers";
 import { type ApiInstance, startApi } from "./start-api";
 import { SETUP_TIMEOUT, TEST_TIMEOUT } from "./timeouts";
@@ -48,7 +48,7 @@ describe("pst extension commands", () => {
           version: "1.0.0",
           type: "module",
           main: "./extension.ts",
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       copyFileSync(join(import.meta.dirname, "extension-commands.fixture.ts"), join(source, "real.ts"));

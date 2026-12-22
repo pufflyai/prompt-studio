@@ -17,15 +17,11 @@ the ordinary package/runtime preparation tools. `build:all` defaults to the nati
 each target and fail when they are missing. The API container uses the same seed
 format; its `PSTDIO_EXTENSION_SEED_MANIFEST` points to the four packaged archives.
 
-During SQLite qualification a development checkout can contain starters that
-require extension API 0.7. The development build prepares all four checkout
-sources for the SQLite pilot. For the default 0.6.8 host it also embeds the
-pinned, verified PSX releases of Sessions and Onboarding when their checkout
-sources require 0.7. This build needs registry access. Both sets run offline.
-A build with `PSTDIO_EXPERIMENTAL_SQLITE=1` prepares only the pilot set.
-Stable and nightly releases keep using the shipping host's registry packages.
+SQLite builds target the Records extension API (0.7.0). Build the workspace SDK
+before packaging the CLI. Development builds include that SDK in the checkout
+starters. Stable and nightly builds use published Records packages.
 
-A fresh pilot install and an upgrade exercise different paths. An installed
+A fresh install and an upgrade exercise different paths. An installed
 extension can still appear in the project inventory when its prepared runtime
 targets the previous API. The registry only offers upgrades to a higher
 version. Two development bundles with the same version cannot exercise this

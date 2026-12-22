@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { type BunSQLiteDatabase, drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import journal from "../../drizzle/meta/_journal.json" with { type: "file" };
-import { isExperimentalSqliteEnabled } from "../provider";
 import { attachDatabaseAuthority } from "./database-authority";
 import * as schema from "./schemas.sqlite";
 import { admitSqliteHome, canonicalSqliteHome, inspectSqliteHome, lockSqliteHome } from "./sqlite-home";
@@ -12,8 +11,7 @@ import { admitSqliteHome, canonicalSqliteHome, inspectSqliteHome, lockSqliteHome
 export type SqliteDbClient = BunSQLiteDatabase<typeof schema>;
 
 export const openSqliteDatabase = (options: { home: string; experimental?: boolean }) => {
-  if (!(options.experimental ?? isExperimentalSqliteEnabled()))
-    throw new Error("Experimental SQLite is disabled; explicitly opt in on an empty home.");
+  if (options.experimental === false) throw new Error("SQLite is disabled.");
   const home = canonicalSqliteHome(options.home);
   inspectSqliteHome(home);
   const release = lockSqliteHome(home);

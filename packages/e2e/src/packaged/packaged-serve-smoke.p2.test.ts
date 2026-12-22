@@ -3,7 +3,7 @@ import { type ChildProcess, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeExtensionInstallEnvironmentProbe, writeExtensionWithDependency } from "./extension-fixtures";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
@@ -13,7 +13,12 @@ import { expectPackagedNavigation, writeNavigationExtension } from "./packaged-n
 import { expectPackagedSavedRecordings } from "./packaged-performance-smoke";
 import { expectPackagedProjectComposition } from "./packaged-project-composition-smoke";
 import { expectPackagedProjectChoices, writePackagedChoiceSources } from "./packaged-project-setup-smoke";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import {
   expectPackagedWorkspacePresentation,
@@ -205,12 +210,12 @@ test(
     let child: ChildProcess | null = null;
 
     try {
-      const extensionSource = writeExtensionWithDependency(tempRoot, `^0.0.9 || ^${legacyExtensionApi.apiVersion}`);
+      const extensionSource = writeExtensionWithDependency(tempRoot, `^0.0.9 || ^${recordsExtensionApi.apiVersion}`);
       const installEnvironmentProbe = writeExtensionInstallEnvironmentProbe(tempRoot);
       const navigationProbe = writeNavigationExtension(tempRoot);
       const nativeActions = writeNativeActionsExtension(tempRoot);
       const otherNativeActions = writeNativeActionsExtension(join(tempRoot, "other-source"), "other");
-      writePackagedChoiceSources(tempRoot);
+      writePackagedChoiceSources(await initializePackagedHome(tempRoot));
       const started = await startPackagedServe(tempRoot, {
         PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([
@@ -268,7 +273,7 @@ test(
         runtimeAuthorization(started.descriptor),
         project.id,
         peer.id,
-        tempRoot,
+        started.home,
       );
       const inventory = await fetch(`${started.baseUrl}/runtime/diagnostics/extensions`, {
         headers: runtimeAuthorization(started.descriptor),

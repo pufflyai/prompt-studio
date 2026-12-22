@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeNativeActionsExtension = (root: string, publisher = "test") => {
   const source = join(root, "extension-sources", "native-actions");
@@ -15,7 +15,7 @@ export const writeNativeActionsExtension = (root: string, publisher = "test") =>
       version: "1.0.0",
       main: "./extension.ts",
       type: "module",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

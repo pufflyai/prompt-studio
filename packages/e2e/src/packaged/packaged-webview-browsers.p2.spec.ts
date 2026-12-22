@@ -100,8 +100,7 @@ test.beforeAll(() => {
 const behaviorFixtures = (behavior: string) => {
   const fixtures: Parameters<typeof packagedFixtureExtensions>[2] = [];
   if (behavior === "commands and settings") fixtures.push("webview", "settings");
-  if (behavior === "workspace panels and session tabs")
-    fixtures.push("webview", process.env.E2E_SQLITE === "1" ? "mode" : "fileMode", "harness");
+  if (behavior === "workspace panels and session tabs") fixtures.push("webview", "mode", "harness");
   if (behavior === "documents, collections and preview") fixtures.push("menu", "harness", "document");
   return fixtures;
 };

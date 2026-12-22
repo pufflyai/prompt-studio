@@ -8,13 +8,18 @@ import { productionAppDependencies } from "./app-extension-services";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { convertSqliteHome } from "./services/legacy-import/preferences";
 import { folderProjectInput } from "./test-utils/folder-project-input";
+import { createLegacyTestApp } from "./test-utils/legacy-app";
 
-const open = (home: string, storage = join(home, "storage")) => {
+const openWith = <T>(
+  start: (...args: Parameters<typeof createApp>) => T,
+  home: string,
+  storage = join(home, "storage"),
+) => {
   const config = resolveAppConfig({
     env: { PSTDIO_DB_PATH: join(home, "pstdio.db"), PSTDIO_STORAGE_PATH: storage },
   });
   config.extensions = { buildWebviews: false, release: null };
-  return createApp(
+  return start(
     { config, host: { kind: "standalone", token: "test-local" } },
     {
       ...productionAppDependencies,
@@ -23,14 +28,16 @@ const open = (home: string, storage = join(home, "storage")) => {
   );
 };
 
-test("the opted-in SQLite API protects its routes, creates a folder project and reopens without PGlite", async () => {
+const open = (home: string, storage?: string) => openWith(createApp, home, storage);
+
+test("the default SQLite API protects its routes, creates a folder project and reopens without PGlite", async () => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-app-http-"));
   const previous = process.env.PSTDIO_EXPERIMENTAL_SQLITE;
   const previousHome = process.env.PSTDIO_HOME;
   const headers = { authorization: "Bearer test-local", "content-type": "application/json" };
   try {
     process.env.PSTDIO_HOME = home;
-    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
+    delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
     const external = mkdtempSync(join(tmpdir(), "sqlite-external-storage-"));
     try {
       const probe = await open(home, external).then(
@@ -63,10 +70,8 @@ test("the opted-in SQLite API protects its routes, creates a folder project and 
     } finally {
       await first.close();
     }
-    delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
-    await expect(open(home)).rejects.toThrow("SQLite home");
+    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "0";
     expect(existsSync(join(home, "pstdio.db.lock.sqlite"))).toBe(false);
-    process.env.PSTDIO_EXPERIMENTAL_SQLITE = "1";
     const second = await open(home);
     try {
       await second.extensionsReady;
@@ -100,7 +105,7 @@ test("SQLite API startup finishes a committed switch but leaves an uncommitted P
   try {
     process.env.PSTDIO_HOME = home;
     delete process.env.PSTDIO_EXPERIMENTAL_SQLITE;
-    const legacy = await open(home);
+    const legacy = await openWith(createLegacyTestApp, home);
     const deviceId = legacy.deps.localDevice.deviceId;
     let projectId: string;
     try {

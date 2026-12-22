@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApp } from "../app";
+import { createApp as createSqliteApp } from "../app";
 import type { ExtensionRelease } from "../app-config";
 import type { AppHost, AppLifecycle } from "../app-contracts";
 import type { ConnectionSecretStore } from "../features/extensions/connection-secret-store";
@@ -10,6 +10,7 @@ import {
   createHarnessRegistryService,
   type HarnessRegistryService,
 } from "../features/harnesses/harness-registry-service";
+import { createLegacyTestApp } from "./legacy-app";
 
 export interface TestAppOptions {
   databasePath?: string;
@@ -25,6 +26,9 @@ export interface TestAppOptions {
   installExtensionSource?: typeof installExtensionSource;
   connectionSecretStore?: ConnectionSecretStore;
 }
+
+const createApp = (...args: Parameters<typeof createSqliteApp>) =>
+  process.env.PSTDIO_EXPERIMENTAL_SQLITE === "1" ? createSqliteApp(...args) : createLegacyTestApp(...args);
 
 const hasLegacyServices = (
   handle: Awaited<ReturnType<typeof createApp>>,

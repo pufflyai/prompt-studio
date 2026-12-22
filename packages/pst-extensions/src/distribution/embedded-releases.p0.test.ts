@@ -50,7 +50,7 @@ test("bundled published packages install offline through normal integrity checks
   }
 });
 
-test("an offline development install uses the matching source when API variants share an ID and version", async () => {
+test("an offline install always uses the bundled Records source even with a stale provider flag", async () => {
   const root = await mkdtemp(join(tmpdir(), "starter-variants-"));
   const globals = globalThis as typeof globalThis & { PSTDIO_BUILD_EXTENSION_SEED?: EmbeddedRegistrySeed };
   const previous = globals.PSTDIO_BUILD_EXTENSION_SEED;
@@ -79,18 +79,14 @@ test("an offline development install uses the matching source when API variants 
     const records = await pack("0.7.0");
     globals.PSTDIO_BUILD_EXTENSION_SEED = {
       registry,
-      releases: { "alice.notes": legacy },
-      records: { "alice.notes": records },
+      releases: { "alice.notes": records },
     };
     const client = createRegistryClient(registry);
-    for (const [flag, entry] of [
-      ["0", legacy],
-      ["1", records],
-    ] as const) {
+    for (const flag of ["0", "1"]) {
       process.env.PSTDIO_EXPERIMENTAL_SQLITE = flag;
       const target = join(root, `installed-${flag}`);
-      await client.prepare(entry.release, target);
-      expect((await Bun.file(join(target, "package.json")).json()).engines.pstdio).toBe(entry.release.enginesPstdio);
+      await client.prepare(records.release, target);
+      expect((await Bun.file(join(target, "package.json")).json()).engines.pstdio).toBe(records.release.enginesPstdio);
     }
     await expect(client.downloadSource(legacy.release)).rejects.toThrow();
   } finally {

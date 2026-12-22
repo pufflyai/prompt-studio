@@ -43,7 +43,7 @@ test("packaged Main fullscreen exits with Escape and resets on reload", async ()
     await expect(picker).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("empty-project-selection.png") });
 
-    const installedRoot = join(root, "extensions", "webview-host");
+    const installedRoot = join(started.home, "extensions", "webview-host");
     await waitForDefaultExtensions(child, logPath);
     const installedNote = join(installedRoot, "local-note.txt");
     writeFileSync(installedNote, "Keep the installed source");

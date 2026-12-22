@@ -78,9 +78,13 @@ export const classifyRuntimeFailure = (detail: string) => {
     return { code: "port_bind_failure" as const, message: "The local runtime could not bind its loopback port." };
   }
   // The runtime's database lock reports another owner with these messages.
-  if (normalized.includes("pstdio.db is in use") || normalized.includes("a legacy pstdio.db lock exists")) {
+  if (
+    normalized.includes("app.db is in use") ||
+    normalized.includes("pstdio.db is in use") ||
+    normalized.includes("a legacy pstdio.db lock exists")
+  ) {
     return {
-      code: "pglite_ownership_conflict" as const,
+      code: "database_ownership_conflict" as const,
       message: "Another process still owns the Prompt Studio database.",
     };
   }
@@ -91,9 +95,14 @@ export const classifyRuntimeFailure = (detail: string) => {
       return false;
     }
   });
-  if (databaseOpenFailed || normalized.includes("checkpoint") || normalized.includes("wal")) {
+  if (
+    databaseOpenFailed ||
+    /sqliteerror|sqlite_corrupt|sqlite_notadb|file is not a database|database disk image is malformed|checkpoint|\bwal\b/.test(
+      normalized,
+    )
+  ) {
     return {
-      code: "pglite_recovery_failure" as const,
+      code: "database_recovery_failure" as const,
       message: "Prompt Studio could not open its database safely.",
     };
   }

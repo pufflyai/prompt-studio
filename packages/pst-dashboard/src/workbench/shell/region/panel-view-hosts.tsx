@@ -84,8 +84,10 @@ export const usePanelViewSlot = (
   });
   useLayoutEffect(() => {
     if (!region) return;
-    registry?.register(region, node, surface, active, preview, sizing);
     return () => registry?.register(region, null, surface, false, false);
+  }, [registry, region, surface]);
+  useLayoutEffect(() => {
+    if (region) registry?.register(region, node, surface, active, preview, sizing);
   }, [registry, region, node, surface, active, preview, sizing]);
   return { enabled: Boolean(registry && region), ref };
 };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { createTextLogOwnerFixture } from "pst-db/test-fixtures";
-import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/test-fixtures";
 
 const [action, home] = process.argv.slice(2);
 assert(home, "Supply an isolated test home");

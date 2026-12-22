@@ -1,5 +1,4 @@
 import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pst-api-contracts";
-import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../../services/project-work";
@@ -88,7 +87,7 @@ const hasRunStorage = (storage: AutomationStorage | AutomationTokenStorage): sto
   "createRun" in storage && typeof storage.createRun === "function";
 
 export const createAutomationService = (input: AutomationServiceDeps) => {
-  const experimental = input.experimental ?? isExperimentalSqliteEnabled();
+  const experimental = input.experimental ?? !hasRunStorage(input.automationDBService);
   const storage = experimental
     ? { ...input.automationDBService, ...createMemoryAutomationRuns({ assertOpen: () => assertOpen() }) }
     : input.automationDBService;

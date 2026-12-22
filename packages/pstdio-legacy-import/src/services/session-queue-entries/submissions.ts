@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { SessionSubmissionPreconditionError } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";
@@ -33,11 +34,8 @@ const awaitingOutput = (sessionId: string, position: number) =>
     eq(session_submissions.queue_position, position),
     inArray(session_submissions.status, pendingOutput),
   );
-export class SessionSubmissionPreconditionError extends Error {
-  constructor() {
-    super("The saved state changed before session admission.");
-  }
-}
+
+export { SessionSubmissionPreconditionError };
 
 const assertSubmissionPrecondition = async (tx: OrderedTransaction, input: SubmissionAdmission) => {
   const guards = [...(input.precondition ? [input.precondition] : []), ...(input.preconditions ?? [])];

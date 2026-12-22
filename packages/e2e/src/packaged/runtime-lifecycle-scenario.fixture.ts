@@ -2,8 +2,8 @@ import { expect } from "bun:test";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { dirname, join } from "node:path";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { TEST_TIMEOUT } from "../cli/timeouts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
@@ -22,7 +22,8 @@ interface RuntimeDescriptor {
 }
 
 export const createRuntimeHome = () => {
-  const home = mkdtempSync(join(tmpdir(), "pstdio-packaged-runtime-"));
+  const home = join(mkdtempSync(join(tmpdir(), "pstdio-packaged-runtime-")), "home");
+  mkdirSync(home);
   homes.push(home);
   return home;
 };
@@ -30,7 +31,7 @@ export const createRuntimeHome = () => {
 export const createRuntimeEnv = (home: string) => {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    HOME: home,
+    HOME: dirname(home),
     PSTDIO_DB_PATH: join(home, "pstdio.db"),
     PSTDIO_DEFAULT_EXTENSIONS: "[]",
     PSTDIO_DISABLE_API_AUTO_START: "0",
@@ -149,7 +150,7 @@ export const cleanup = () => {
   for (const child of children) {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
   }
-  for (const home of homes) rmSync(home, { recursive: true, force: true });
+  for (const home of homes) rmSync(dirname(home), { recursive: true, force: true });
   children.length = 0;
   homes.length = 0;
 };
@@ -158,7 +159,9 @@ export const runAutomationQuit = async () => {
   const home = createRuntimeHome();
   const env = createRuntimeEnv(home);
   const descriptorPath = join(home, "runtime.json");
-  const sourcePath = join(home, "background-check");
+  const projectPath = join(dirname(home), "project");
+  mkdirSync(projectPath);
+  const sourcePath = join(projectPath, "background-check");
   mkdirSync(sourcePath);
   writeFileSync(
     join(sourcePath, "package.json"),
@@ -168,7 +171,7 @@ export const runAutomationQuit = async () => {
       version: "1.0.0",
       type: "module",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   // Catch up yesterday's annual tick without waiting for a wall-clock minute boundary.
@@ -198,7 +201,7 @@ export const runAutomationQuit = async () => {
       headers: { authorization: `Bearer ${descriptor.token}`, "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const projectResponse = await request("/v1/projects", folderProjectInput({ name: "Background work" }, home));
+  const projectResponse = await request("/v1/projects", folderProjectInput({ name: "Background work" }, projectPath));
   expect(projectResponse.status).toBe(201);
   const project = (await projectResponse.json()) as { id: string };
   const installed = await request(`/v1/projects/${project.id}/extensions/installed/background-check/enable`, {

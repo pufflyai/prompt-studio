@@ -9,19 +9,19 @@ export const builder = (yargs: Argv) =>
 export const handler = async (argv: Arguments<{ archive: string; "out-dir": string }>) => {
   if (process.env.PSX_PUBLISH_TOKEN)
     throw new Error("Publication preparation must run without a publishing credential");
-  const { prepareRegistryPublication } = await import("pst-api/runtime");
+  const { prepareRegistryPublication } = await import("pst-api/app");
   const { legacyExtensionApi, recordsExtensionApi } = await import("pst-api-contracts/extension-host");
   const { readExtensionPackage } = await import("pst-extensions/distribution");
   const { getExtensionApiVersionError } = await import("pst-extensions");
   const archive = resolve(argv.archive);
   const { manifest } = await readExtensionPackage(await Bun.file(archive).bytes());
   // A published release has one runtime bundle. Prefer the shipping host when the
-  // source supports both APIs. Records-only authors can still publish for 0.7.
+  // source supports both APIs. Older extensions can still target 0.6.
   const extensionApiMode = getExtensionApiVersionError(manifest.name, manifest.enginesPstdio, {
-    extensionApiMode: legacyExtensionApi,
+    extensionApiMode: recordsExtensionApi,
   })
-    ? recordsExtensionApi
-    : legacyExtensionApi;
+    ? legacyExtensionApi
+    : recordsExtensionApi;
   await prepareRegistryPublication(archive, resolve(argv["out-dir"]), {
     runtime: true,
     preview: true,

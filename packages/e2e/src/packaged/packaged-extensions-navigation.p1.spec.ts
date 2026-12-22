@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, chromium, expect, test } from "../scripts/playwright-test";
@@ -35,7 +35,7 @@ const createRepository = (root: string) => {
       displayName: "Example tool 0",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -96,7 +96,7 @@ const startPreviewRegistry = async (repo: string, root: string) => {
             {
               id: "acme.tool",
               version: "1.0.0",
-              enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
+              enginesPstdio: `^${recordsExtensionApi.apiVersion}`,
               sha256: sourceSha256,
               withdrawn: false,
               preview: { schemaVersion: 1, sha256: digest },

@@ -69,19 +69,18 @@ export const createAppFileWritePolicy = (getCommandDeps: () => RouteDeps) =>
 
 export const createCoreDomainServices = (input: {
   getCommandDeps: () => RouteDeps;
-  db: Parameters<typeof createAppDatabaseServices>[0];
   dbs: ReturnType<typeof createAppDatabaseServices>;
   eventBus: EventBus;
   storageRoot: string;
   projectWork?: ReturnType<typeof createProjectWork>;
   withLocalWorkspaceRoot?: WorkspaceServiceDeps["withLocalRoot"];
 }) => {
-  const { db, dbs, eventBus, storageRoot } = input;
+  const { dbs, eventBus, storageRoot } = input;
   dbs.extensionResourceSequencesDBService.watch(({ projectId, ...payload }) =>
     fireExtensionEventAsync(input.getCommandDeps(), projectId, resourceEvents.renumbered, payload),
   );
   const syncService = createSyncService({
-    db,
+    state: dbs.syncState,
     personalState: () => input.getCommandDeps().personalHistoryService.fullState(),
   });
   const local = createAppLocalDomainServices({

@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
 import { runTestCommand } from "../scripts/run-test-command";
 import { signInDevice } from "./packaged-cloud-device.fixture";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { legacyFixture, runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { packagedAccountCode } from "./packaged-sync-identity.fixture";
 import type { startCutoverCloud } from "./sqlite-cutover-cloud.fixture";
 
@@ -23,16 +23,19 @@ export const cutoverDevice = async (cloud: Awaited<ReturnType<typeof startCutove
   };
   const start = async (engine: "legacy" | "records") => {
     if (host) throw new Error("Device is already running");
-    const runtime = await startPackagedServe(root, {
-      NODE_EXTRA_CA_CERTS: cloud.cert,
-      PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
-      PSTDIO_HOME: home,
-      PSTDIO_DB_PATH: join(home, "pstdio.db"),
-      PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
-      PSTDIO_EXPERIMENTAL_SQLITE: engine === "records" ? "1" : "0",
-      PSTDIO_ACCOUNT_MANAGER_ORIGIN: cloud.origin,
-      PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
-    });
+    const runtime = await startPackagedServe(
+      root,
+      {
+        NODE_EXTRA_CA_CERTS: cloud.cert,
+        PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
+        PSTDIO_HOME: home,
+        PSTDIO_DB_PATH: join(home, "pstdio.db"),
+        PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
+        PSTDIO_ACCOUNT_MANAGER_ORIGIN: cloud.origin,
+        PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
+      },
+      engine === "legacy" ? legacyFixture : undefined,
+    );
     host = runtime;
     const client = createClient({ baseUrl: runtime.baseUrl, token: runtime.descriptor.token });
     const { environmentId } = await client.runtime.environment();

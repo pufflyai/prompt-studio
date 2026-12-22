@@ -133,22 +133,26 @@ describe("desktop runtime controller", () => {
   });
 
   test("classifies actionable startup failures", () => {
+    expect(classifyRuntimeFailure("app.db is in use — refusing to open it a second time").code).toBe(
+      "database_ownership_conflict",
+    );
+    expect(classifyRuntimeFailure("SQLiteError: file is not a database").code).toBe("database_recovery_failure");
     expect(classifyRuntimeFailure("listen EADDRINUSE: address already in use").code).toBe("port_bind_failure");
     expect(classifyRuntimeFailure("Failed to start server. Is port 59152 in use?").code).toBe("port_bind_failure");
     expect(classifyRuntimeFailure("pstdio.db is in use — refusing to open it a second time").code).toBe(
-      "pglite_ownership_conflict",
+      "database_ownership_conflict",
     );
     expect(
       classifyRuntimeFailure("A legacy pstdio.db lock exists. Stop its runtime before removing the legacy lock.").code,
-    ).toBe("pglite_ownership_conflict");
-    expect(classifyRuntimeFailure("invalid checkpoint record").code).toBe("pglite_recovery_failure");
+    ).toBe("database_ownership_conflict");
+    expect(classifyRuntimeFailure("invalid checkpoint record").code).toBe("database_recovery_failure");
   });
 
   test("recognizes a database-open failure when PGlite reports an opaque WebAssembly error", () => {
     const message = "Unreachable code should not be executed";
     const output = JSON.stringify({ event: "db.open.failed", err: { message } });
 
-    expect(classifyRuntimeFailure(output).code).toBe("pglite_recovery_failure");
+    expect(classifyRuntimeFailure(output).code).toBe("database_recovery_failure");
     expect(classifyRuntimeFailure(message).code).toBe("unexpected_exit");
   });
 
@@ -158,7 +162,7 @@ describe("desktop runtime controller", () => {
       "A legacy pstdio.db lock exists. Stop its runtime before removing the legacy lock.",
     ]) {
       const output = JSON.stringify({ event: "db.open.failed", err: { message } });
-      expect(classifyRuntimeFailure(output).code).toBe("pglite_ownership_conflict");
+      expect(classifyRuntimeFailure(output).code).toBe("database_ownership_conflict");
     }
   });
 
@@ -172,6 +176,6 @@ describe("desktop runtime controller", () => {
       }),
     ].join("\n");
 
-    expect(classifyRuntimeFailure(output).code).toBe("pglite_recovery_failure");
+    expect(classifyRuntimeFailure(output).code).toBe("database_recovery_failure");
   });
 });

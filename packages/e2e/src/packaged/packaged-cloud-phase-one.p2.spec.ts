@@ -275,10 +275,7 @@ test("three independent packaged devices keep extension content, offline collabo
   await first.command(projectId, acceptanceOwner, "commit", {
     group: {
       operationId: "offline-asset-reference",
-      edits:
-        process.env.E2E_SQLITE === "1"
-          ? [{ id: "offline-asset", kind: "entry", replace: { name: "phase-one-secret-asset-name", $asset: asset } }]
-          : [{ recordId: "offline-asset", replace: "phase-one-secret-asset-name", asset }],
+      edits: [{ id: "offline-asset", kind: "entry", replace: { name: "phase-one-secret-asset-name", $asset: asset } }],
     },
   });
   await fixture.peer.restart();
@@ -412,9 +409,8 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   resources,
 }) => {
   // Allow for eight serial replacements, the offline catch-up, and a fresh device reset.
-  const pilot = process.env.E2E_SQLITE === "1";
   // Records deliberately staggers each of the nine compactions over a 30-second window.
-  const compactionDelay = pilot ? 30_000 : 0;
+  const compactionDelay = 30_000;
   test.setTimeout(180_000 + 9 * compactionDelay);
   // This record-stream scenario uses the independent storage provider; application flows above
   // retain Notes, Artifacts and Planner. Keep unrelated tool installs out of its four cold devices.
@@ -422,13 +418,10 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   const completion = expect.configure({ timeout: 10_000 });
   const compacted = expect.configure({ timeout: 10_000 + compactionDelay });
   const space = await createSyncSpace({ projectId, spaceOwner: null, keys: [packagedProjectKey] });
-  const documentId = await space.documentId(
-    pilot ? "records-v2" : JSON.stringify([acceptanceOwner, "record-stream-v2"]),
-  );
-  const entry = (id: string, value: string) =>
-    pilot ? { id, kind: "entry", replace: { value } } : { recordId: id, replace: value };
+  const documentId = await space.documentId("records-v2");
+  const entry = (id: string, value: string) => ({ id, kind: "entry", replace: { value } });
   // The v2 transport compresses each group before counting durable tail bytes.
-  const padding = pilot ? randomBytes(150_000).toString("base64") : "x".repeat(200_000);
+  const padding = randomBytes(150_000).toString("base64");
   const payload = (round: string) => `phase-one-secret-${round}${padding}`;
   const group = (round: string) => Array.from({ length: 8 }, (_, index) => entry(`large-${index}`, payload(round)));
   // A real initial latest state, shared by all three devices before the third loses connectivity.
@@ -543,7 +536,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
   // The authenticated v2 summary and manifest also carry the sequence. Retain the old
   // device counters and pages to model omitted saves without introducing a position error.
   const atHead = (bytes: Uint8Array) =>
-    pilot ? gzipSync(JSON.stringify({ ...JSON.parse(gunzipSync(bytes).toString()), upToSeq: through })) : bytes;
+    gzipSync(JSON.stringify({ ...JSON.parse(gunzipSync(bytes).toString()), upToSeq: through }));
   await fixture.peer.installSnapshot(
     documentId,
     await sealState(space, documentId, {

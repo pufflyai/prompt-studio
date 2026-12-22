@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { stopChildProcess } from "../scripts/child-process";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";
-import { PACKAGED_BINARY_PATH, sqliteTestHostEnabled } from "./packaged-helpers";
+import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { stagePackagedPackageCache } from "./packaged-package-cache";
 
 export type RuntimeDescriptor = {
@@ -113,19 +113,19 @@ export const waitForPackagedReady = async (
   return descriptor;
 };
 
+// Only pre-upgrade test setup can run the retired host. The compiled product has no engine switch.
+export const legacyFixture = Symbol("legacy fixture");
 export const startPackagedServe = async (
   tempRoot: string,
   env: Record<string, string> = {},
-  binaryPath = PACKAGED_BINARY_PATH,
+  binaryPath: string | typeof legacyFixture = PACKAGED_BINARY_PATH,
   observe?: (process: PackagedRuntimeObservation) => void,
   onOutput?: (chunk: Buffer, stream: "stdout" | "stderr") => void,
   signal?: AbortSignal,
 ) => {
   signal?.throwIfAborted();
-  stagePackagedPackageCache(tempRoot);
-  // Keep the pilot database separate from the runner's shared package cache and fixture files.
-  const pilot = sqliteTestHostEnabled() && !env.PSTDIO_EXPERIMENTAL_SQLITE && !env.PSTDIO_HOME;
-  const home = env.PSTDIO_HOME ?? (pilot ? join(tempRoot, "sqlite-home") : tempRoot);
+  // Fixture files and the shared package cache do not belong in the application's home.
+  const home = env.PSTDIO_HOME ?? join(tempRoot, "sqlite-home");
   const descriptorPath = join(home, "runtime.json");
   const {
     PSTDIO_EXTENSION_SOURCE_ROOT: _sourceRoot,
@@ -133,8 +133,10 @@ export const startPackagedServe = async (
     ...runtimeEnv
   } = process.env;
   const child = spawn(
-    binaryPath,
-    ["serve", "--foreground", "--owner", "persistent", "--host", "127.0.0.1", "--port", "0"],
+    binaryPath === legacyFixture ? process.execPath : binaryPath,
+    binaryPath === legacyFixture
+      ? [join(import.meta.dirname, "../../../pstdio/src/adapters/cli/commands/serve/legacy-serve.fixture.ts")]
+      : ["serve", "--foreground", "--owner", "persistent", "--host", "127.0.0.1", "--port", "0"],
     {
       // Run outside the repo root so runtime file access cannot rely on local workspace paths.
       cwd: tempRoot,
@@ -142,8 +144,8 @@ export const startPackagedServe = async (
         ...runtimeEnv,
         HOME: tempRoot,
         PSTDIO_HOME: home,
-        ...(pilot ? { PSTDIO_EXPERIMENTAL_SQLITE: "1", PSTDIO_ACCOUNT_FILE: join(home, "native-account.json") } : {}),
-        PSTDIO_DB_PATH: join(home, pilot ? "pstdio.db" : "db.sqlite"),
+        PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
+        PSTDIO_DB_PATH: join(home, "pstdio.db"),
         PSTDIO_DEFAULT_EXTENSIONS: "[]",
         PSTDIO_STORAGE_PATH: join(home, "storage"),
         // Retain setup/shutdown phases after the fixture removes its disposable home.
@@ -169,6 +171,8 @@ export const startPackagedServe = async (
   try {
     if (child.pid !== undefined) observe?.({ pid: child.pid, descriptor: null });
     const descriptor = await waitForPackagedReady(descriptorPath, child, observe);
+    // Stage the optional cache only after the runtime has admitted its dedicated home.
+    stagePackagedPackageCache(home);
     child.stdout!.resume();
     child.stderr!.resume();
     return { child, baseUrl: descriptor.origin, descriptor, home };
@@ -182,4 +186,12 @@ export const stopProcess = async (child: ChildProcess) => {
   const close = runtimeClosers.get(child);
   if (close) await close();
   else await stopChildProcess(child);
+};
+
+// Tests for discovery seed an existing installation. Let the compiled host create its
+// SQLite database before adding any user-owned extension directories.
+export const initializePackagedHome = async (root: string) => {
+  const host = await startPackagedServe(root);
+  await stopProcess(host.child);
+  return host.home;
 };

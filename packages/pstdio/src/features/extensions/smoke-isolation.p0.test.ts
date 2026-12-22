@@ -39,6 +39,8 @@ test("stages source and fixture context without linking the caller or inheriting
   expect(context.env.PSTDIO_API_URL).toBeUndefined();
   expect(context.env.PSTDIO_DEFAULT_EXTENSIONS).toBe("[]");
   expect(context.env.PSTDIO_HOME).toBe(context.home);
+  expect(context.env.HOME).not.toBe(context.home);
+  expect(context.env.PSTDIO_DB_PATH).toBe(join(context.home, "pstdio.db"));
 });
 
 test("rejects directory dependencies and symlinks outside the supplied context", async () => {

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { RuntimeHost, RuntimeOwnerType } from "pst-api/runtime";
+import type { RuntimeHost, RuntimeOwnerType } from "pst-api/app";
 import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { CLI_VERSION } from "@/features/cli-version";
 import {

@@ -24,7 +24,6 @@ bun run --cwd packages/sdk build
 bun run --cwd scripts build:host
 export PSTDIO_SOURCE="$PWD"
 export PSTDIO_HOME="$(mktemp -d)"
-export PSTDIO_EXPERIMENTAL_SQLITE=1
 export PSTDIO_DEFAULT_EXTENSIONS='[]'
 pst() { "$PSTDIO_SOURCE/dist/pstdio" "$@"; }
 pst --version

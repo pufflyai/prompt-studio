@@ -41,14 +41,14 @@ export const lockSqliteHome = (home: string) => {
   return release;
 };
 
-// The CLI opens the default log before the database starts. A failed launch
+// The CLI and desktop open their logs before the database starts. A failed launch
 // can also leave its empty lock directory behind.
 const startupEntry = (home: string, name: string) => {
   if (name === lockName || name.startsWith(`${lockName}-`)) return true;
-  if (name !== "logs.jsonl" && name !== "logs.jsonl.lock") return false;
+  if (name !== "logs.jsonl" && name !== "desktop-runtime.log" && name !== "logs.jsonl.lock") return false;
   const path = join(home, name);
   const entry = lstatSync(path);
-  return name === "logs.jsonl"
+  return name !== "logs.jsonl.lock"
     ? entry.isFile() && entry.nlink === 1
     : entry.isDirectory() && readdirSync(path).length === 0;
 };
@@ -80,15 +80,15 @@ export const inspectSqliteHome = (home: string) => {
   ]);
   if (entries.some((name) => name.startsWith("pstdio.db") && !(converted && retained.has(name))))
     throw new Error(
-      "Experimental SQLite requires an explicitly opted-in empty home; existing PGlite homes need the later importer.",
+      "Cannot open an existing PGlite home. Use a separate empty home or complete the offline SQLite upgrade.",
     );
   if (existsSync(marker)) {
     if (!lstatSync(marker).isDirectory() || readdirSync(marker).length)
-      throw new Error("Unrecognized experimental SQLite home marker");
+      throw new Error("Unrecognized SQLite home marker");
     return;
   }
   if (entries.some((name) => !startupEntry(home, name)))
-    throw new Error("Experimental SQLite requires an explicitly opted-in empty home; no existing data was converted.");
+    throw new Error("SQLite requires an empty home on first use. No existing data was converted.");
 };
 
 export const admitSqliteHome = (home: string) => {
