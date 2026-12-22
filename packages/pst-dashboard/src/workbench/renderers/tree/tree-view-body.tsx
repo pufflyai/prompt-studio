@@ -38,7 +38,9 @@ interface TreeViewBodyProps {
 export const TreeViewBody = ({ deferRows, ...props }: TreeViewBodyProps & { deferRows?: boolean }) => {
   const rows = <TreeRows {...props} />;
   const deferred = useDeferredValue(deferRows ? rows : null);
-  return deferred ?? rows;
+  // Back to project removes the return control immediately. Its first frame
+  // must already contain the project rows, even if a nested render is pending.
+  return deferRows && deferred ? deferred : rows;
 };
 
 const TreeRows = (props: TreeViewBodyProps) => {
