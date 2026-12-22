@@ -2,12 +2,22 @@ import { Box } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { ReferenceSearchContext } from "@pstdio/ui";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
-import { type ComponentProps, type ComponentType, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Activity,
+  type ComponentProps,
+  type ComponentType,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 import { useComposerReferences } from "../../shell/resource-links/composer-references";
+import { ViewActivityContext, ViewPreviewContext } from "../../shell/shared/view-activity-context";
 import { queuedReferenceHandlers } from "./chat-references";
 import { runNativeChatAction } from "./native-chat-action";
 import {
@@ -94,16 +104,12 @@ const NativeChatContent = (props: NativeChatViewProps) => {
     observe: props.observe,
     visible: props.visible,
   });
-  const unresolved = useUnresolvedSubmission(presentation.session);
+  const active = useContext(ViewActivityContext);
+  const preview = useContext(ViewPreviewContext);
   return (
-    <NativeChatConversation
-      key={key}
-      {...props}
-      {...presentation}
-      conversationKey={key}
-      reading={reading}
-      unresolved={unresolved}
-    />
+    <Activity mode={active || preview ? "visible" : "hidden"}>
+      <NativeChatConversation key={key} {...props} {...presentation} conversationKey={key} reading={reading} />
+    </Activity>
   );
 };
 
@@ -137,10 +143,10 @@ const skipHiddenUpdates = () => () => {};
 const NativeChatConversation = (
   props: NativeChatViewProps & {
     reading: boolean;
-    unresolved: boolean;
   },
 ) => {
-  const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
+  const { session, conversationKey, renderParamField, sourceRegion, sourcePlacement } = props;
+  const unresolved = useUnresolvedSubmission(session);
   const subscribe = props.visible === false ? skipHiddenUpdates : session.subscribeToView;
   const state = useSyncExternalStore(subscribe, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;

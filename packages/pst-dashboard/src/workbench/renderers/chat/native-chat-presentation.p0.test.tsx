@@ -5,6 +5,8 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { registerWorkbenchExtensionChatRenderers } from "../../extension-host/contributions/chat-renderer-contributions";
 import { emptyWorkbenchExtensionMetadata } from "../../extension-host/contributions/extension-contributions";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
+import { WorkbenchWidgetContents } from "../../shell/region/widget-contents";
+import { ViewActivityContext } from "../../shell/shared/view-activity-context";
 import { type NativeChatPresentation, useNativeChatPresentation } from "./use-native-chat-presentation";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -71,7 +73,7 @@ const fixture = (maxInactive: number) => {
     await core.dispose();
     queries.dispose();
   });
-  return { queries, render, reads };
+  return { queries, render, reads, core, id };
 };
 const Probe = (props: Parameters<typeof useNativeChatPresentation>[0]) => {
   const { session } = useNativeChatPresentation(props);
@@ -266,6 +268,39 @@ test("a mounted presentation follows its current turn while hidden and releases 
   await act(async () => session.accept({ revision: 3, snapshot: { streaming: true } }));
   await act(async () => tree!.update(<Probe {...props} visible={false} />));
   expect(session.active()).toBe(true);
+  await act(async () => tree!.unmount());
+  tree = undefined;
+  expect(session.active()).toBe(false);
+});
+
+test("hiding the workbench does not disconnect an in-flight turn at the widget boundary", async () => {
+  const f = fixture(1);
+  const props = f.render("turn");
+  const session = props.initial.session;
+  const widget = (active: boolean) => (
+    <ViewActivityContext value={active}>
+      <WorkbenchWidgetContents
+        body={f.core.views.getView(f.id)!.body}
+        defer={false}
+        input={{
+          workbench: f.core,
+          instance: { instanceId: "turn", panelId: f.id, closable: true },
+          panel: { id: f.id, title: "Chat", rendererId: f.id, region: "main" },
+          refresh() {},
+        }}
+        renderer={{ id: f.id, render: ({ visible }) => <Probe {...props} visible={visible} /> }}
+      />
+    </ViewActivityContext>
+  );
+  await act(async () => {
+    tree = create(widget(true));
+  });
+  await act(async () => session.accept({ revision: 1, snapshot: { streaming: true } }));
+  expect(session.active()).toBe(true);
+  await act(async () => tree!.update(widget(false)));
+  expect(session.active()).toBe(true);
+  await act(async () => tree!.update(widget(true)));
+  expect(f.reads).toEqual(["turn"]);
   await act(async () => tree!.unmount());
   tree = undefined;
   expect(session.active()).toBe(false);

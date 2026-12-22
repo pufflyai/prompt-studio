@@ -266,6 +266,7 @@ export const createChatRendererOwner = (
           header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
           body: {
             kind: "react",
+            managesActivity: true,
             render: (render) => {
               if (!hosts.has(render.workbench))
                 hosts.set(render.workbench, input.createChatHost?.(render.workbench, input.projectId));

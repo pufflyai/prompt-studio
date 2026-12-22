@@ -22,6 +22,8 @@ type NativeViewBody<Kind extends string, Contribution> = { kind: Kind } & Omit<C
 
 export interface WorkbenchReactViewBody {
   kind: "react";
+  /** The view suspends its own visual subtree while retaining an active operation. */
+  managesActivity?: boolean;
   actionBarOrientation?: "horizontal" | "vertical";
   /** Fill the available settings body; full-width also expands its header. Views own scrolling. */
   layout?: "fill" | "full-width";
