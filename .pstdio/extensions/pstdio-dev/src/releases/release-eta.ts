@@ -62,6 +62,7 @@ export const releaseEta = (run: ReleaseHealth): ReleaseEta => {
   const partial =
     run.status !== "completed" ||
     run.pendingJobs > 0 ||
+    run.reportedJobs < run.testJobs ||
     run.errors.length > 0 ||
     (run.conclusion === "cancelled" && !blockers.length);
   const clean = !partial && (run.conclusion === "success" || run.published) && run.counts.reports > 0;

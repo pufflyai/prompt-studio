@@ -69,10 +69,12 @@ export const releaseSelection = (run: ReleaseRun, jobs: ReleaseJob[]) => {
     };
   if (
     jobs.some(
-      (job) => /^(release_build|production \/|production_unchanged \/)/.test(job.name) && job.conclusion !== "skipped",
+      (job) =>
+        /^(prepare_patch$|release_build|production \/|production_unchanged \/)/.test(job.name) &&
+        job.conclusion !== "skipped",
     )
   )
-    return { eligible: true, reason: "Release build or production validation is present." };
+    return { eligible: true, reason: "Patch preparation, release build or production validation is present." };
   if (run.event !== "push" && jobs.some((job) => job.name === "plan" && job.conclusion !== "skipped"))
     return { eligible: true, reason: "A manual or scheduled release reached planning." };
   return {

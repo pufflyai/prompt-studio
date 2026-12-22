@@ -166,7 +166,10 @@ const readRun = async (ctx: Context, run: ReleaseRun) => {
     evidenceVersion: EVIDENCE_VERSION,
     production:
       jobs.some((job) => /^production(?:_unchanged)? \//.test(job.name) && job.conclusion !== "skipped") ||
-      (run.event === "push" && run.status !== "completed"),
+      (run.status !== "completed" &&
+        (run.event === "push" ||
+          /^Release Packages · (stable|verify)\b/.test(run.display_title) ||
+          jobs.some((job) => job.name === "prepare_patch" && job.conclusion !== "skipped"))),
     runDurationSeconds:
       run.status === "completed" && Number.isFinite(started) && Number.isFinite(finished) && finished > started
         ? Math.round((finished - started) / 1000)
@@ -185,23 +188,26 @@ const readRun = async (ctx: Context, run: ReleaseRun) => {
   };
 };
 
-const needsBackfill = (previous?: ReleaseHealth) =>
-  previous &&
-  (previous.errors.length > 0 ||
-    (previous.evidenceVersion !== EVIDENCE_VERSION &&
-      previous.failedJobs.some((job) => job.name.includes("windows_native_contracts"))));
+const needsBackfill = (previous: ReleaseHealth) =>
+  previous.status !== "completed" ||
+  previous.pendingJobs > 0 ||
+  previous.errors.length > 0 ||
+  (previous.evidenceVersion !== EVIDENCE_VERSION &&
+    previous.failedJobs.some((job) => job.name.includes("windows_native_contracts")));
 
-// GitHub's discovery window can move past a failed refresh in a few days. Refresh
-// a bounded number of known records in the dashboard's default 30-day range.
-const olderRuns = async function* (ctx: Context, runs: ReleaseRun[], history: HealthHistory) {
+// Share one recovery budget across listed and older snapshots. Try the least recently
+// attempted first so permanent failures cannot starve the rest of the 30-day window.
+const olderRuns = async function* (ctx: Context, runs: ReleaseRun[], history: HealthHistory, scanned: Set<number>) {
   const cutoff = Date.parse(runs[0]?.created_at ?? "") - 30 * 86_400_000;
-  const listed = new Set(runs.map((run) => run.id));
-  const pending = history.runs.filter(
-    (run) => !listed.has(run.id) && Date.parse(run.createdAt) >= cutoff && needsBackfill(run),
-  );
-  for (const previous of pending.slice(-BACKFILL_LIMIT).reverse()) {
+  const listed = new Map(runs.map((run) => [run.id, run]));
+  const pending = history.runs
+    .filter((run) => !scanned.has(run.id) && Date.parse(run.createdAt) >= cutoff && needsBackfill(run))
+    .reverse()
+    .sort((a, b) => (a.backfillAt ?? 0) - (b.backfillAt ?? 0));
+  for (const previous of pending.slice(0, BACKFILL_LIMIT)) {
+    previous.backfillAt = Date.now();
     try {
-      yield await getReleaseRun(ctx, String(previous.id));
+      yield listed.get(previous.id) ?? (await getReleaseRun(ctx, String(previous.id)));
     } catch (error) {
       previous.errors = [`Could not refresh run ${previous.id}. ${String(error)}`];
     }
@@ -221,19 +227,17 @@ const syncReleaseRuns = async (ctx: Context, changed: () => Promise<unknown>) =>
   try {
     const runs = await listReleaseRuns(ctx);
     let candidates = 0;
-    let backfills = 0;
+    const scanned = new Set<number>();
     const scan = async function* () {
-      yield* runs;
-      if (backfills < BACKFILL_LIMIT) yield* olderRuns(ctx, runs, history);
+      for (const run of runs) {
+        if (candidates >= CANDIDATE_LIMIT) break;
+        scanned.add(run.id);
+        yield run;
+      }
+      yield* olderRuns(ctx, runs, history, scanned);
     };
     for await (const run of scan()) {
       const previous = history.runs.find((entry) => entry.id === run.id);
-      if (candidates >= CANDIDATE_LIMIT) {
-        // Keep historical recovery separate from the current candidate limit.
-        if (backfills === BACKFILL_LIMIT) break;
-        if (!needsBackfill(previous)) continue;
-        backfills++;
-      }
       if (canReuse(run, previous)) {
         candidates++;
         continue;
@@ -271,12 +275,13 @@ const syncReleaseRuns = async (ctx: Context, changed: () => Promise<unknown>) =>
               },
         }),
       );
-      const { next } = result;
+      const next: ReleaseHealth | undefined = result.next;
       if (!next) {
         if (previous?.errors.length && !previous.testJobs && !previous.published)
           history.runs = history.runs.filter((entry) => entry.id !== run.id);
         continue;
       }
+      if (!scanned.has(run.id) && needsBackfill(next)) next.backfillAt = previous?.backfillAt;
       if (result.classified) candidates++;
       history.runs = [...history.runs.filter((entry) => entry.id !== run.id), next].sort((a, b) =>
         a.createdAt.localeCompare(b.createdAt),

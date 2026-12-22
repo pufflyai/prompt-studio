@@ -25,6 +25,7 @@ export interface ReleaseHealth {
   failedJobs: { name: string; url: string; conclusion?: string; failedTests?: number }[];
   /** Identifies snapshots with Windows coverage and per-job failure attribution. */
   evidenceVersion?: number;
+  backfillAt?: number;
   production?: boolean;
   published: boolean | null;
   errors: string[];
