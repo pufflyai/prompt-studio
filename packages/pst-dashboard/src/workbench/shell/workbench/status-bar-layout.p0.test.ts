@@ -33,3 +33,20 @@ test("drop areas include their widgets when a crowded group crosses a third", ()
   expect(narrow.boundaries).toEqual([0, 71, 202, 243]);
   expect(calculateStatusBarLayout([], { ...geometry, width: 300 }).boundaries).toEqual([0, 100, 200, 300]);
 });
+
+test("a narrow empty center never covers the last leading or first trailing widget", () => {
+  for (const slot of ["leading", "trailing"] as const) {
+    const items = [
+      { id: "wide", slot },
+      { id: "small", slot },
+      { id: "opposite", slot: slot === "leading" ? "trailing" : "leading" },
+    ] as const;
+    const sizes = { width: 300, gap: 4, widths: { wide: 250, small: 20, opposite: 20 } };
+    const { boundaries, offsets } = calculateStatusBarLayout(items, sizes, true);
+    expect(boundaries[2] - boundaries[1]).toBeGreaterThan(0);
+    for (const item of items) {
+      if (item.slot === "leading") expect(offsets[item.id]! + sizes.widths[item.id]).toBeLessThanOrEqual(boundaries[1]);
+      else expect(offsets[item.id]!).toBeGreaterThanOrEqual(boundaries[2]);
+    }
+  }
+});

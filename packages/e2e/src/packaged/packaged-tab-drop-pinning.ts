@@ -37,9 +37,12 @@ export const verifyRetainedTerminalDrop = async (page: Page, terminal: Locator, 
 };
 
 export const verifyTabDropPinning = async (page: Page, preview: Locator) => {
-  await page.locator('[data-workbench-panel-header="main"]').getByRole("button", { name: "Add panel" }).click();
+  const side = page.locator('[data-workbench-panel-header="side"]');
+  await side.getByRole("button", { name: "Add panel" }).click();
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
-  const mainTabs = page.locator('[data-workbench-panel-header="main"]').getByRole("tab");
+  await side.getByRole("tab", { name: /terminal/i }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
+  const mainTabs = page.locator('[data-workbench-tab-tray="main"]').getByRole("tab");
   const terminal = mainTabs.filter({ hasText: /terminal/i });
   await expect(terminal).toHaveCount(1);
   await terminal.focus();

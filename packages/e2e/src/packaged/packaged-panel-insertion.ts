@@ -110,7 +110,7 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await expect(page.locator('[data-workbench-panel="main"]').getByRole("tab", { selected: true })).toBeVisible();
   await expect(navToggle).toHaveAccessibleName("Show Sidenav");
   await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
-  await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
+  await page.keyboard.press("Alt+Shift+E");
   await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
   await expect(page.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
   await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);

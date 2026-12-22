@@ -29,22 +29,28 @@ export const projectStatusBarDrop = (items: readonly StatusBarPlacement[], id: s
   return remaining;
 };
 
-export const calculateStatusBarLayout = (items: readonly StatusBarPlacement[], geometry: StatusBarGeometry) => {
+export const calculateStatusBarLayout = (
+  items: readonly StatusBarPlacement[],
+  geometry: StatusBarGeometry,
+  dragging = false,
+) => {
   const offsets: Record<string, number> = {};
   const groups = statusBarSlots.map((slot) => {
     const group = items.filter((item) => item.slot === slot);
     const width =
       group.reduce((sum, item) => sum + (geometry.widths[item.id] ?? 0), 0) +
       Math.max(0, group.length - 1) * geometry.gap;
-    return { slot, group, width };
+    return { slot, group, width: dragging && !group.length ? 24 : width };
   });
+  // Reserve empty drop zones only during a drag. A crowded bar can scroll instead of
+  // putting an empty destination on top of a widget from another group.
   const width = Math.max(
     geometry.width,
     groups.reduce((sum, group) => sum + group.width, 0) +
-      Math.max(0, groups.filter((group) => group.group.length).length - 1) * geometry.gap,
+      Math.max(0, groups.filter((group) => group.width).length - 1) * geometry.gap,
   );
-  const leadingEnd = groups[0]!.width + (groups[0]!.group.length ? geometry.gap : 0);
-  const trailingStart = width - groups[2]!.width - (groups[2]!.group.length ? geometry.gap : 0);
+  const leadingEnd = groups[0]!.width + (groups[0]!.width ? geometry.gap : 0);
+  const trailingStart = width - groups[2]!.width - (groups[2]!.width ? geometry.gap : 0);
   for (const { slot, group, width: groupWidth } of groups) {
     let left = 0;
     if (slot === "center") left = Math.max(leadingEnd, Math.min((width - groupWidth) / 2, trailingStart - groupWidth));
@@ -64,10 +70,8 @@ export const calculateStatusBarLayout = (items: readonly StatusBarPlacement[], g
     rightStart,
     Math.max((width * 2) / 3, centerLeft === undefined ? leftEnd : centerLeft + center.width),
   );
-  // Leave empty destinations reachable even when the other groups fill the whole bar.
-  const minimum = Math.min(24, width / 3);
-  const start = Math.max(minimum, Math.min(first, width - minimum * 2));
-  const end = Math.max(start + minimum, Math.min(last, width - minimum));
+  const start = Math.min(first, rightStart - center.width);
+  const end = Math.max(start + center.width, last);
   return { offsets, width, boundaries: [0, start, end, width] as const };
 };
 
@@ -109,8 +113,8 @@ export const useStatusBarLayout = (items: WorkbenchStatusBarItem[], activeId?: s
     measure();
     return () => observer.disconnect();
   }, [ids]);
-  const layout = calculateStatusBarLayout(items, geometry);
+  const layout = calculateStatusBarLayout(items, geometry, !!activeId);
   const projected = activeId && drop ? projectStatusBarDrop(items, activeId, drop) : undefined;
-  const preview = projected ? calculateStatusBarLayout(projected, geometry) : undefined;
+  const preview = projected ? calculateStatusBarLayout(projected, { ...geometry, width: layout.width }) : undefined;
   return { root, viewport, ...layout, preview };
 };

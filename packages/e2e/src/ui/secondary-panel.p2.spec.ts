@@ -127,7 +127,7 @@ test("resizes, drag-closes, and restores the live Side Panel", async ({ page, re
 
   await dragPanelToRawSize(page, separator, 280);
   await expect(separator).toBeVisible();
-  expect(await panelSize(separator)).toBeGreaterThanOrEqual(280);
+  await expect(separator).toHaveAttribute("aria-valuenow", "320");
   expect(await terminalNode!.evaluate((element) => element.isConnected)).toBe(true);
 
   await dragPanelToRawSize(page, separator, 400);

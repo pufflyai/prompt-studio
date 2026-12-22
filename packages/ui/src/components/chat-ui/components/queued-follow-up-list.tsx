@@ -8,7 +8,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ReorderOverlay } from "@/components/primitives/drag-image";
@@ -80,6 +80,10 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const [destination, setDestination] = useState<{ kind: string; item?: QueuedFollowUp } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [steering, setSteering] = useState(false);
+  const scrollTop = useRef(0);
+  const restoreScroll = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = scrollTop.current;
+  }, []);
   if (props.hidden || !items.length) return null;
   const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
   const shift = reorderPreview(
@@ -200,7 +204,17 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
         aria-busy={steering}
       >
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
-        <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
+        <ScrollArea
+          maxH="queue-viewport"
+          minH="0"
+          viewportRef={restoreScroll}
+          viewportProps={{
+            maxH: "queue-viewport",
+            onScroll: (event) => {
+              scrollTop.current = event.currentTarget.scrollTop;
+            },
+          }}
+        >
           {items.map((item, index) => (
             <QueuedFollowUpRow
               key={itemKeys?.get(item.id) ?? item.id}

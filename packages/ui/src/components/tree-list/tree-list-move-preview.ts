@@ -34,7 +34,15 @@ const previewSelection = (
   const remaining = rows.filter((row) => !moving.has(moveId(row)));
   const insertion = rows.slice(0, slot).filter((row) => !moving.has(moveId(row))).length;
   const projected = [...remaining.slice(0, insertion), ...lifted, ...remaining.slice(insertion)];
-  if (target.position !== "inside" && projected.every((row, index) => row === rows[index])) return;
+  if (target.position !== "inside" && projected.every((row, index) => row === rows[index])) {
+    const sameParent = lifted.every(
+      (row) =>
+        row.kind === "node" &&
+        ((row.parentNodeId && moving.has(row.parentNodeId)) ||
+          (row.parentNodeId === destination.parentNodeId && row.sectionId === destination.sectionId)),
+    );
+    if (sameParent) return;
+  }
   const original = new Map(rows.map((row, index) => [moveId(row), index]));
   for (const [index, row] of projected.entries())
     offsets.set(moveId(row), (index - original.get(moveId(row))!) * height);

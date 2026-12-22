@@ -102,3 +102,16 @@ test("editing replaces the draft and queue until cancel, Escape or update", asyn
     await expect(rows.first()).toContainText(action === "Update" ? "Changed request" : "Queued message 1");
   }
 });
+
+test("cancel returns to the selected message in a long queue", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-questions.canvas.tsx#QueuedConversation",
+    "Overflow",
+  );
+  const last = preview.locator("[data-queued-follow-up-id]").last();
+  await last.scrollIntoViewIfNeeded();
+  await last.getByRole("button", { name: /Edit queued message/ }).click();
+  await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(last).toBeInViewport({ ratio: 0.8 });
+});

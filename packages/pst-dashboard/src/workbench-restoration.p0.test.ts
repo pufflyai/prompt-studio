@@ -129,6 +129,28 @@ afterEach(async () => {
   if (failures.length) throw new AggregateError(failures, "Failed to dispose dashboard workbench fixtures");
 });
 describe("createDashboardWorkbench restoration", () => {
+  test("starting a workbench cannot overwrite a newer layout saved by another project", async () => {
+    const key = `${dashboardWorkbenchStorageNamespace}:layout:workbench-mode:["other","project"]`;
+    const storage = { ...createStorage(), length: 1, key: () => key };
+    const tab = { widgetId: "tool", contributionId: "tool" };
+    const saved = (widget: typeof tab) =>
+      JSON.stringify({
+        version: 5,
+        layout: {
+          regions: {
+            side: { id: "side", widgets: [], visible: false },
+            secondary: { id: "secondary", widgets: [widget], visible: true },
+          },
+        },
+      });
+    storage.setItem(key, saved(tab));
+    const workbench = createDashboardWorkbench({ storage, layoutDebounceMs: 1000 });
+    const newer = saved({ ...tab, widgetId: "replacement" });
+    storage.setItem(key, newer);
+    await disposeWorkbench(workbench);
+    expect(storage.getItem(key)).toBe(newer);
+  });
+
   test("restores the chosen status bar order when the dashboard starts again", async () => {
     const storage = createStorage();
     const registerIndicators = (workbench: ReturnType<typeof createDashboardWorkbench>) => {

@@ -113,11 +113,13 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
     debounceMs: input.layoutDebounceMs,
   });
 
+  // Migrate on read. Only the workbench that saves a layout should write its new shape.
+  const readLayout = persistence.layoutPersistence.getLayout;
+  persistence.layoutPersistence.getLayout = (scope) => {
+    const layout = readLayout(scope);
+    return layout && migrateProjectPanelLayout(migrateLegacyTerminalLayout(layout), scope);
+  };
   const savedLayouts = persistence.layoutPersistence.listLayouts?.() ?? [];
-  for (const { scope, layout } of savedLayouts) {
-    const migrated = migrateProjectPanelLayout(migrateLegacyTerminalLayout(layout), scope);
-    if (migrated !== layout) persistence.layoutPersistence.setLayout(migrated, scope);
-  }
 
   const pageLocationBrowser =
     input.pageLocationBrowser ??

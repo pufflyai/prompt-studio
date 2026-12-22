@@ -187,7 +187,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   await expect(sessionLauncher).toHaveCount(0);
 });
 
-test("omits the bottom panel across Project pages and keyboard toggles", async ({ page, request }) => {
+test("opens Side from the keyboard after switching Project pages", async ({ page, request }) => {
   await deleteAllProjects(request);
   const project = await createProject(request);
   await prepareDashboard(page, project.id);
@@ -208,7 +208,11 @@ test("omits the bottom panel across Project pages and keyboard toggles", async (
   ).toBeVisible();
   await expect(controls).toBeVisible();
   await expect(bottomToggle).toHaveCount(0);
+  await page.keyboard.press("Alt+Shift+E");
+  const side = page.locator('[data-workbench-panel="side"]:visible');
+  await expect(side.getByRole("button", { name: "Add panel" })).toBeVisible();
   await page.keyboard.press("Alt+Shift+B");
+  await expect(side).toBeVisible();
   await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
   await expect(bottomToggle).toHaveCount(0);
 });

@@ -133,3 +133,21 @@ test("dropping a row back in its original slot leaves the tree still", () => {
   };
   expect(treeMoveLayout(tree, { id: "a", height: 24 }, { id: "b", position: "before" }).offsets.size).toBe(0);
 });
+
+test("outdenting before the next sibling keeps a target even when the visible order stays put", () => {
+  const tree = {
+    expandedNodeIds: ["folder"],
+    sections: [
+      {
+        id: "files",
+        nodes: [
+          { id: "folder", label: "Folder", children: [{ id: "child", label: "Child" }] },
+          { id: "next", label: "Next" },
+        ],
+      },
+    ],
+  };
+  expect(
+    treeMoveLayout(tree, { id: "child", height: 24 }, { id: "next", position: "before" }).offsets.get("next"),
+  ).toBe(0);
+});

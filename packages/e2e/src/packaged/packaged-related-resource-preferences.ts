@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyTabDropPinning } from "./packaged-tab-drop-pinning";
 
 type Navigate = () => Promise<unknown>;
@@ -50,11 +51,18 @@ export const verifyGlobalSideState = async (page: Page, terminalTab: Locator, re
   await reopen();
   await expect(terminalTab).toBeVisible();
   await leave();
+  // Use two pages without automatic related openings to check the mode-wide visibility.
+  const listUrl = page.url();
+  const home = new URL(listUrl);
+  home.pathname = `/projects/${home.pathname.split("/")[2]}/extensions/pstdio.home/home`;
+  home.search = "";
   await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
-  await reopen();
+  await navigatePackagedPage(page, home.href);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
   await expect(page.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
   await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   await expect(terminalTab).toBeVisible();
-  await leave();
+  await page.goBack();
+  await expect(page).toHaveURL(listUrl);
   await expect(terminalTab).toBeVisible();
 };

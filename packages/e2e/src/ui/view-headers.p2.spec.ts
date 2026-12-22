@@ -134,11 +134,13 @@ headers("keeps a public header view and menus with their live tab across destina
     ).toHaveValue("menu state follows A");
     await page.keyboard.press("Escape");
     await openToolbar(page, "side");
-    await toolbar(page, "side").getByRole("button", { name: "Read header context" }).click();
+    await toolbar(page, "side").getByRole("button", { name: "Read header context" }).press("Enter");
     await expect(toolbar(page, "side").getByRole("status", { name: "Header context", exact: true })).toHaveText(
       "Command for A",
     );
-    const returning = (await panel(page, "side").getByRole("tab", { name: "Letter A", exact: true }).boundingBox())!;
+    await page.keyboard.press("Escape");
+    await tab.hover({ timeout: 5000 });
+    const returning = (await tab.boundingBox())!;
     const destination = (await panel(page, "main").boundingBox())!;
     await page.mouse.move(returning.x + returning.width / 2, returning.y + returning.height / 2);
     await page.mouse.down();

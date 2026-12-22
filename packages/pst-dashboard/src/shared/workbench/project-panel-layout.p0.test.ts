@@ -31,3 +31,16 @@ test("a lone preview stays temporary when its panel moves to Side", () => {
   expect(migrateProjectPanelLayout(saved, 'workbench-mode:["one","project"]').regions.side.widgets).toEqual([tab]);
   w.dispose();
 });
+
+test("Project snapshots can omit either auxiliary region", () => {
+  const w = createWorkbench();
+  const saved = structuredClone(w.layout.getLayout());
+  const scope = 'workbench-mode:["one","project"]';
+  const tab = { widgetId: "terminal", contributionId: "terminal" };
+  saved.regions.secondary.widgets = [tab];
+  Reflect.deleteProperty(saved.regions, "side");
+  expect(migrateProjectPanelLayout(saved, scope).regions.side.widgets).toEqual([tab]);
+  Reflect.deleteProperty(saved.regions, "secondary");
+  expect(migrateProjectPanelLayout(saved, scope)).toBe(saved);
+  w.dispose();
+});
