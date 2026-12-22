@@ -10,7 +10,7 @@ import { createRecordProjectionStore } from "../record-storage/projections";
 import { recordStorageFixture } from "../record-storage/storage.fixture";
 import { bindArtifactDocument } from "./../records-native/artifact-source";
 import { createSharedArtifactMount } from "./artifact-mount";
-import { artifactDocumentKind, artifactRecordKind } from "./artifact-storage";
+import { artifactDocumentKind, artifactRecordKind, openRecordArtifacts } from "./artifact-storage";
 import { fileRecordId } from "./file-tree";
 
 const fixture = async () => {
@@ -188,6 +188,32 @@ test("a mounted editor projects complete text, preserves competing disk bytes an
     expect(await records.get(id)).toBeUndefined();
     await a.writeText("note.md", "original");
     expect(await bind("original")).not.toBe(id);
+  } finally {
+    await f.close();
+  }
+});
+
+test("batched SQLite path reads preserve absent, live and cleared slots across a page boundary", async () => {
+  const f = await fixture();
+  try {
+    const mount = f.mount();
+    await mount.writeText("one.md", "one");
+    await mount.writeText("two.md", "two");
+    await mount.delete("two.md");
+    const { records } = await openRecordArtifacts(f.records, f.owner, async () => {
+      throw new Error("unexpected asset read");
+    });
+    const paths = [
+      ...Array.from({ length: 99 }, (_, i) => fileRecordId(`docs/missing-${i}`)),
+      fileRecordId("docs/one.md"),
+      fileRecordId("docs/two.md"),
+    ];
+    const rows = await records.readMany!(paths);
+    expect(rows.map((row) => row.recordId)).toEqual(paths);
+    expect(rows[0]?.exists).toBe(false);
+    expect(rows[99]).toEqual(await records.read(paths[99]!));
+    expect(rows[99]?.asset).toBeTruthy();
+    expect(rows[100]?.deleted).toBe(true);
   } finally {
     await f.close();
   }

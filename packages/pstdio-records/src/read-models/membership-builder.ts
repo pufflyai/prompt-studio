@@ -64,6 +64,12 @@ export class ModelMembership {
 
   private async prepare(model: CompiledModel, item: string, fields: JsonObject, signal: AbortSignal) {
     if (!model.members?.length) return { publish() {}, close() {} };
+    const hasMembers = model.members.some((field) => {
+      const values = fields[field];
+      return Array.isArray(values) && values.some((value) => typeof value === "string");
+    });
+    // With no new postings, only retire the old head in the checked row publication.
+    if (!hasMembers) return { publish: () => this.state.remove(model.id, item), close() {} };
     const attempt = randomUUID();
     const data = modelRowData(model, fields);
     const tie = modelStringKey(item);

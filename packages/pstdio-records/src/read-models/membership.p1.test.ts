@@ -54,3 +54,21 @@ test("only exact string members match; missing, null, nonarrays and empty refere
     await f.close();
   }
 });
+
+test("clearing the last membership retires previous postings without staging an empty attempt", async () => {
+  const f = await membershipFixture([{ item: "planner:a", value: { id: "a", position: "1", aliases: ["old"] } }]);
+  try {
+    await (await f.select(["old"])).close();
+    f.store.idx.db.exec(`CREATE TEMP TRIGGER no_empty_staging BEFORE INSERT ON rm_member_attempts
+       WHEN NOT EXISTS (SELECT 1 FROM rm_member_heads WHERE model=NEW.model AND item=NEW.item)
+       BEGIN SELECT RAISE(ABORT,'staged empty membership'); END`);
+    await f.put("planner:a", { id: "a", position: "1", aliases: [] });
+    await f.put("planner:b", { id: "b", position: "2", aliases: [] });
+    const result = await f.select(["old", "b"]);
+    const page = await f.engine.project({ selection: result.selection, limit: 10 });
+    expect(page.rows.map((r) => r.id)).toEqual(["planner:b"]);
+    await result.close();
+  } finally {
+    await f.close();
+  }
+});

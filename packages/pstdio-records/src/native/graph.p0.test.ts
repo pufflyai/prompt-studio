@@ -3,7 +3,7 @@ import * as Y from "yjs";
 import { mergeText, textEdit } from "../core/text";
 import { LocalOrderer, Replica } from "../engine/replica";
 import { openStore } from "../store/store";
-import { validateNativeFrame } from "./frame";
+import { createFrameReplay, validateNativeFrame } from "./frame";
 import {
   encodeNativeState,
   nativeGraphCovers,
@@ -103,4 +103,20 @@ test("ordinary merged native frames may omit a known basis range through Y.Skip"
   } finally {
     document.destroy();
   }
+});
+
+test("ordered replay checks conflicting claims even after an identical frame has settled", () => {
+  const basis = mergeText([textEdit(undefined, "abc", 11)]).state;
+  const good = textEdit(basis, "abcX", 12);
+  const conflict = textEdit(basis, "abcY", 12);
+  const accepted = mergeText([basis, good]).state;
+  const replay = createFrameReplay(new Set([12]));
+  expect(replay(accepted, good)).toBe(accepted);
+  expect(replay(accepted, good)).toBe(accepted);
+  expect(() => replay(accepted, conflict)).toThrow();
+  const next = delta(
+    accepted,
+    branch(accepted, 12, (text) => text.insert(4, "Z")),
+  );
+  expect(mergeText([replay(accepted, next)]).text).toBe("abcXZ");
 });

@@ -98,6 +98,11 @@ const mountBackend = (
   };
 };
 
+const readPathEntries = ({ records }: ArtifactStorage, paths: string[]) => {
+  const ids = paths.map(fileRecordId);
+  return records.readMany ? records.readMany(ids) : Promise.all(ids.map((id) => records.read(id)));
+};
+
 const createImportCheck = (input: {
   assertBoundary: (path: string) => Promise<void>;
   prefix: string;
@@ -115,14 +120,14 @@ const createImportCheck = (input: {
     const paths = [...tree.ancestors(path), path];
     const storage = await open();
     const state = await projection.read(paths);
-    const records = [];
-    for (const current of paths) {
+    if (paths.some((current) => !state[current]?.node)) return;
+    const records = await readPathEntries(storage, paths);
+    for (const [index, current] of paths.entries()) {
       const previous = state[current];
       // A reported directory can have different children even when its kind matches.
       if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
-      const record = await storage.records.read(fileRecordId(current));
+      const record = records[index];
       if (!record.exists || record.deleted || record.revision !== previous.revision) return;
-      records.push(record);
       const disk = await io.source(current);
       if (!disk || !sameFile(disk, { kind: previous.node.kind, hash: previous.hash })) return;
     }
@@ -183,9 +188,7 @@ export const createSharedArtifactMount = (
     assertWritable: input.assertWritable,
   });
   const pointTree = async (storage: ArtifactStorage, target: string) =>
-    tree.active(
-      await Promise.all([...tree.ancestors(target), target].map((path) => storage.records.read(fileRecordId(path)))),
-    );
+    tree.active(await readPathEntries(storage, [...tree.ancestors(target), target]));
   const pointFile = async (storage: ArtifactStorage, target: string) => {
     await assertBoundary(posix.relative(prefix, target));
     const entry = (await pointTree(storage, target)).live.get(target);

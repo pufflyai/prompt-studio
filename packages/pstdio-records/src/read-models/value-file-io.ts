@@ -150,12 +150,19 @@ export class ModelValueIO {
     }
   }
 
-  async publish(ref: ModelValueRef, bytes: Uint8Array, operation: string, signal: AbortSignal) {
+  async publish(
+    ref: ModelValueRef,
+    bytes: Uint8Array,
+    operation: string,
+    signal: AbortSignal,
+    beforeWrite?: () => void,
+  ) {
     signal.throwIfAborted();
     if (bytes.byteLength !== ref.byteLength || checksum(bytes) !== ref.sha256)
       throw new Error("Read-model value publication mismatch");
     const target = this.path(ref);
     if (this.reusable(ref)) return;
+    beforeWrite?.();
     const folder = dirname(target);
     const created = await mkdir(folder, { recursive: true, mode: 0o700 });
     const temporary = this.temporary(ref, operation);

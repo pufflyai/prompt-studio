@@ -4,7 +4,7 @@ import { ModelValueIO, type ModelValueRef } from "./value-file-io";
 
 export interface PreparedModelValue {
   ref: ModelValueRef;
-  operation: string;
+  operation: string | null;
   close(): void;
 }
 export interface RetiredModelValue {
@@ -66,7 +66,11 @@ export class ModelValueFiles {
 
   prepare(
     value: Json,
-    options: { signal?: AbortSignal; beforePublish: (ref: ModelValueRef, operation: string) => void },
+    options: {
+      signal?: AbortSignal;
+      reusePublished?: boolean;
+      beforePublish: (ref: ModelValueRef, operation: string) => void;
+    },
   ): Promise<PreparedModelValue> {
     this.check(options.signal);
     const captured = this.io.snapshot(value);
@@ -89,11 +93,17 @@ export class ModelValueFiles {
           release();
         };
         try {
-          // Caller records exact ref/length/operation before bytes; this runs outside the Store plan.
-          options.beforePublish(ref, operation);
-          await this.io.publish(ref, bytes, operation, signal);
+          // A leased, verified file already has a durable identity. Row publication
+          // can adopt it directly. Recovery and profile roots always need an operation.
+          let journaled = false;
+          const journal = () => {
+            options.beforePublish(ref, operation);
+            journaled = true;
+          };
+          if (!options.reusePublished) journal();
+          await this.io.publish(ref, bytes, operation, signal, options.reusePublished ? journal : undefined);
           this.check(signal);
-          return { ref, operation, close };
+          return { ref, operation: journaled ? operation : null, close };
         } catch (error) {
           close();
           throw error;

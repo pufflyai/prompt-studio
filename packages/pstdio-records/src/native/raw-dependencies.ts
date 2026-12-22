@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import type { ResolvedNativeRequirement } from "./classifier";
-import { validateNativeFrame, validateNativeFrameAsync } from "./frame";
+import { createFrameReplay, validateNativeFrameAsync } from "./frame";
 import { mergeNativeGraphs, nativeStateBytes, normalizeNativeGraph } from "./graph";
 import type { NativeGraphReference, NativeOrigin, NativeRequirement } from "./metadata-types";
 import type { ResolvedNativeOrigin } from "./origin-proof";
@@ -187,6 +187,7 @@ export const resolveNativeOriginalDependencies = (input: {
   }));
   const originalIndex = normalizeNativeGraph(input.basis).index;
   const prefixRequirements: string[][] = [];
+  const replay = createFrameReplay(new Set([input.writer]));
   let raw = mergeNativeGraphs([input.basis, ...input.accepted]);
   for (const frame of input.frames) {
     const ids = selectedClaims(originalIndex, frame, candidates, input.writer);
@@ -196,7 +197,7 @@ export const resolveNativeOriginalDependencies = (input: {
         required.set(candidate.row.id, candidate);
         support.push(candidate.graph);
       }
-    raw = validateNativeFrame(mergeNativeGraphs([raw, ...support]), frame, new Set([input.writer]));
+    raw = replay(mergeNativeGraphs([raw, ...support]), frame);
     prefixRequirements.push([...required.keys()]);
   }
   return { raw, originalRequirements: [...required.values()], prefixRequirements };

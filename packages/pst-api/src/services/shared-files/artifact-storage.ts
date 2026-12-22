@@ -17,6 +17,7 @@ type LegacyRecords = Awaited<ReturnType<LegacyStorage["open"]>>["records"];
 export interface ArtifactStorage {
   records: {
     read(id: string): Promise<Entry>;
+    readMany?(ids: string[]): Promise<Entry[]>;
     list(prefix: string): Promise<Entry[]>;
     commit(group: StorageGroup): Promise<unknown>;
     writeTextAsset?: LegacyRecords["writeTextAsset"];
@@ -120,6 +121,15 @@ export const openRecordArtifacts = async (
   return {
     records: {
       read,
+      async readMany(ids) {
+        const entries: Entry[] = [];
+        for (let start = 0; start < ids.length; start += 100) {
+          const page = ids.slice(start, start + 100);
+          const rows = await records.getMany(page);
+          for (const [i, id] of page.entries()) entries.push(await readArtifactEntry(records, id, rows[i]));
+        }
+        return entries;
+      },
       list: (prefix) => listFiles(records, prefix),
       async commit(group) {
         const { at } = await records.query({ kind, limit: 1 });
