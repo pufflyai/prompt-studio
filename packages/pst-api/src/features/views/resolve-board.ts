@@ -54,7 +54,8 @@ export const getBoards = async (deps: BoardViewsDeps, projectId: string) => {
     resolveEnabledSourceForRecord(sourcePath, enabledSources, runtime.extensions);
   const extensions = metadata.views.flatMap((view) => {
     if (view.body.kind !== "kanban" && view.body.kind !== "dataTable" && view.body.kind !== "resourceList") return [];
-    const source = sourceFor(runtime.views.find((item) => item.id === view.id)!.sourcePath);
+    const record = runtime.views.find((item) => item.id === view.id)!;
+    const source = sourceFor(record.sourcePath);
     if (!source) return [];
     const id = `${view.extensionId}.view.${view.localId}` as const;
     const collection = collections.get(id);
@@ -68,6 +69,14 @@ export const getBoards = async (deps: BoardViewsDeps, projectId: string) => {
       body.kind === "dataTable"
         ? { kind: body.kind, body, ...localized(id, dataTableBuiltInViews(body)) }
         : { kind: body.kind, body, ...localized(id, kanbanBuiltInViews(body)) };
+    if (collection?.defaultQuery) {
+      board.startingViews.forEach((start, i) => {
+        const raw = record.contribution.body;
+        const defined = "defaultViews" in raw ? raw.defaultViews?.[i] : undefined;
+        if (!defined?.filter && collection.defaultQuery?.filter) start.filter = collection.defaultQuery.filter;
+        if (!defined?.sorts && collection.defaultQuery?.sorts) start.sorts = collection.defaultQuery.sorts;
+      });
+    }
     return [
       {
         ...board,
@@ -75,6 +84,7 @@ export const getBoards = async (deps: BoardViewsDeps, projectId: string) => {
         title: text(collection?.title ?? view.title, view.localId),
         extensionId: view.extensionId,
         collection,
+        expectedRuntime: runtime,
         scope: { project_id: projectId, extension_id: source.installedSource.extension_id, board_id: view.localId },
       },
     ];
@@ -97,6 +107,7 @@ export const getBoards = async (deps: BoardViewsDeps, projectId: string) => {
         id,
         extensionId,
         collection,
+        expectedRuntime: runtime,
         kind: "collection" as const,
         title: text(collection.title ?? localId, localId),
         scope: { project_id: projectId, extension_id: source.installedSource.extension_id, board_id: localId },
@@ -131,7 +142,12 @@ const runQuery = async (
   const result = await executeProjectExtensionCommand(deps, {
     projectId: board.scope.project_id,
     commandId,
-    body: { source: "api", params },
+    ...(board.extensionId !== null && board.collection ? { expectedRuntime: board.expectedRuntime } : {}),
+    body: {
+      source: "api",
+      params,
+      ...(board.extensionId !== null && board.collection ? { requireReadOnly: true } : {}),
+    },
   });
   if (result.outcome.status !== "success") throw new BoardViewError("Board fields could not be resolved", 503);
   return result.outcome.value;

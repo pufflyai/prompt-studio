@@ -12,7 +12,7 @@ const tasks = defineCollection({
   query: query.ref,
   refreshEvents: ["test.tasks.changed"],
 });
-const load = (...collections: (typeof tasks)[]) => {
+const loadRaw = (collections: unknown) => {
   const source: LoadedExtensionSource = {
     packagePath: "/example",
     sourcePath: "/example/extension.ts",
@@ -26,10 +26,11 @@ const load = (...collections: (typeof tasks)[]) => {
       main: "./extension.ts",
       enginesPstdio: `^${EXTENSION_API_VERSION}`,
     },
-    definition: { commands: [fields, query, write], collections },
+    definition: { commands: [fields, query, write], collections: collections as (typeof tasks)[] },
   };
   return normalizeExtensionSources([source]);
 };
+const load = (...collections: (typeof tasks)[]) => loadRaw(collections);
 test("a collection exposes independently addressable reads with no UI", () => {
   const runtime = load(tasks);
   expect(runtime.diagnostics).toEqual([]);
@@ -46,6 +47,8 @@ test("a collection exposes independently addressable reads with no UI", () => {
 test("duplicate collections, spoofed ownership and unsafe reads fail closed", () => {
   for (const runtime of [
     load(tasks, tasks),
+    load({ ...tasks, fields: tasks.query }),
+    load({ ...tasks, id: "My/Tasks", ref: { ...tasks.ref, id: "My/Tasks" } }),
     load({ ...tasks, fields: write.ref }),
     load({ ...tasks, query: { ...tasks.query, extensionId: "other.tasks" } }),
     load({ ...tasks, fields: { ...tasks.fields, id: "missing" } }),
@@ -53,4 +56,9 @@ test("duplicate collections, spoofed ownership and unsafe reads fail closed", ()
     expect(runtime.collections ?? []).toEqual([]);
     expect(runtime.diagnostics.some((item) => item.severity === "error")).toBe(true);
   }
+});
+
+test("malformed declarations produce diagnostics without crashing the catalog", () => {
+  for (const value of [{}, [null, tasks]])
+    expect(loadRaw(value).diagnostics.some((d) => d.severity === "error")).toBe(true);
 });

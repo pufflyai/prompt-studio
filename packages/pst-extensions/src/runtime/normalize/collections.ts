@@ -1,6 +1,8 @@
 import { extensionCollectionSchema } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { isValidLocalContributionId, localContributionIdGrammar } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
+import { declaredCreateCommandIds } from "../../workbench/create-command-ids";
 import { refreshEventIds } from "../../workbench/metadata/workbench-extension-metadata-normalizers";
 import { createDiagnostic } from "../diagnostics";
 import type { Accumulator } from "./accumulator";
@@ -30,18 +32,28 @@ const declaration = extensionCollectionSchema
   .strict();
 
 export const normalizeCollections = (runtime: Accumulator) => {
-  for (const { id: extensionId, definition } of runtime.extensions) {
+  const creates = declaredCreateCommandIds({
+    views: runtime.views.map(({ extensionId, contribution }) => ({ extensionId, body: contribution.body })),
+    keybindings: runtime.keybindings.map(({ extensionId, contribution, action }) => ({
+      extensionId,
+      layer: contribution.layer,
+      action,
+    })),
+  });
+  for (const { id: extensionId, definition, sourcePath } of runtime.extensions) {
     const collections = definition.collections;
-    if (!collections) continue;
+    if (!Array.isArray(collections)) continue;
     const reject = (message: string) =>
       runtime.diagnostics.push(createDiagnostic({ extensionId, code: "invalid_collection", message }));
     const owned = (ref: { extensionId?: string }) =>
       canonicalExtensionId(ref.extensionId ?? extensionId) === extensionId;
-    const read = (ref: z.infer<typeof command>) => {
+    const read = (ref: z.infer<typeof command>, schema = false) => {
       if (!owned(ref)) return;
       const record = runtime.commands.find((item) => item.extensionId === extensionId && item.localId === ref.id);
       if (
         !record?.readOnly ||
+        creates.has(record.id) ||
+        (schema && Object.values(record.params).some((param) => param.required)) ||
         record.mutating ||
         record.resourceMutation ||
         record.requiresOwnerConfirmation ||
@@ -60,13 +72,24 @@ export const normalizeCollections = (runtime: Accumulator) => {
         continue;
       }
       const { id: localId, fields, query, title, defaultQuery, refreshEvents } = parsed.data;
-      if (collections.filter((other) => other.id === localId).length > 1) {
+      if (!isValidLocalContributionId(localId)) {
+        runtime.diagnostics.push(
+          createDiagnostic({
+            extensionId,
+            sourcePath,
+            code: "extension_contribution_id_invalid",
+            message: `Collection id "${localId}" is invalid. Use ${localContributionIdGrammar}.`,
+          }),
+        );
+        continue;
+      }
+      if (collections.filter((other) => other?.id === localId).length > 1) {
         reject(`Duplicate collection "${localId}".`);
         continue;
       }
-      const fieldsCommandId = read(fields);
+      const fieldsCommandId = read(fields, true);
       const queryCommandId = read(query);
-      if (!fieldsCommandId || !queryCommandId) {
+      if (!fieldsCommandId || !queryCommandId || fieldsCommandId === queryCommandId) {
         reject(`Collection "${localId}" requires local read-only fields and query commands.`);
         continue;
       }

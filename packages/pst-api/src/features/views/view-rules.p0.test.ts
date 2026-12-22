@@ -217,3 +217,12 @@ test("saved swimlanes use an independent field and survive option changes", () =
     expect(cleanBoardView(defaults, { ...view, settings }, schema).settings).toEqual(settings);
   }
 });
+
+test("headless settings retain a table through query edits and restore safe native defaults", () => {
+  const state = { ...draft(and()), settings: table };
+  const headless = cleanBoardView({ kind: "collection", settings: board }, state, fields);
+  expect(validateBoardView("collection", headless, fields, {}).settings).toEqual(table);
+  expect(cleanBoardView({ kind: "dataTable", settings: table }, headless, fields).settings).toEqual(table);
+  expect(cleanBoardView({ kind: "dataTable", settings: table }, draft(and()), fields).settings).toEqual(table);
+  expect(cleanBoardView({ kind: "kanban", settings: board }, state, fields).settings).toEqual(board);
+});

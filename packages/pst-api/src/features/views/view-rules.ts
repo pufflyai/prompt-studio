@@ -89,7 +89,7 @@ export const validateBoardView = (
   sent: { filter?: unknown; sorts?: unknown },
 ) => {
   const validated =
-    kind !== "dataTable"
+    kind !== "dataTable" && !(kind === "collection" && "hiddenColumns" in view.settings)
       ? validateKanbanSettings(view.settings, fields)
       : validateDataTableSettings(view.settings, fields);
   if (kind === "kanban" && "subGroupings" in validated && validated.subGroupings)

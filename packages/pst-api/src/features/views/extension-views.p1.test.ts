@@ -75,7 +75,7 @@ export default {
  }))`
      : "undefined"
  },
- views:${kind === "collection" ? "[]" : '["tasks","other"]'}.map(id=>({id,ref:{kind:"view",id},title:id,body:{kind:"${bodyKind}",${dataTable ? 'columns:[{id:"title",label:"Title",type:"string"}],' : ""}${paged ? 'queryMode:"paged",' : ""}query:(_ctx,{page})=>{${paged ? 'if(!page || page.limit < 1 || page.offset !== 0 || page.search !== "" || !Array.isArray(page.fields)) throw Error("Missing bounded schema request");' : ""}return {rows:[]${paged ? ',page:{revision:"empty",cursor:null,total:0,filteredTotal:0,groups:[]}' : ""}};}}})),
+ views:${kind === "collection" ? "[]" : '["tasks","other"]'}.map(id=>({id,ref:{kind:"view",id},title:id,body:{kind:"${bodyKind}",${collection ? 'defaultViews:[{id:"all",title:"All"}],' : ""}${dataTable ? 'columns:[{id:"title",label:"Title",type:"string"}],' : ""}${paged ? 'queryMode:"paged",' : ""}query:(_ctx,{page})=>{${paged ? 'if(!page || page.limit < 1 || page.offset !== 0 || page.search !== "" || !Array.isArray(page.fields)) throw Error("Missing bounded schema request");' : ""}return {rows:[]${paged ? ',page:{revision:"empty",cursor:null,total:0,filteredTotal:0,groups:[]}' : ""}};}}})),
  commands:[${
    collection
      ? `{id:"fields",ref:{kind:"command",id:"fields"},title:"Fields",readOnly:true,params:{},run(_ctx,input){
