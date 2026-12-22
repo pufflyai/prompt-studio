@@ -9,7 +9,7 @@ Find the relevant records:
 - RB 4.A.4 — 3. Styling rules, including shared empty-state components
 - RB 4.A.5 — 4. Navigation and tabs
 - RB 4.A.6 — 5. Feedback
-- RB 4.A.7 — 6. Interaction
+- RB 4.A.7 — Keep input and navigation independent of background work
 - RB 4.A.8 — 7. Interface text
 
 Keep appearance and component states in Canvas. Read Planner’s refinement policy and update its linked design before implementation when enabled. Record why Canvas was skipped when disabled or unavailable.
