@@ -3,8 +3,10 @@ import { createHash } from "node:crypto";
 import { SQL } from "bun";
 import { parseManagerAuthConfig } from "./auth-config";
 import { createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
+import { createGoogleProviderFixture } from "./google-provider.fixture";
 import * as implementation from "./index";
 import { authenticationConfig } from "./manager-authentication.fixture";
+import { previewWeb } from "./preview-web";
 import { createWorkspaceGateway } from "./workspaces/gateway";
 import { revokePendingPreviews, startPreviewRevocations } from "./workspaces/preview-revocation";
 
@@ -81,6 +83,44 @@ test("fresh revocations bypass a backlog of failed deletes", async () => {
   }
 }, 10000);
 
+async function browserLogin(
+  auth: ReturnType<typeof implementation.createManagerAuthentication>,
+  config: ReturnType<typeof authenticationConfig>,
+) {
+  const google = await createGoogleProviderFixture(config.googleClientId);
+  return {
+    close: google.close,
+    async cookie(subject: string) {
+      const token = await google.token(subject);
+      const result = await auth.handler(
+        new Request(`${config.origin}/api/auth/sign-in/social`, {
+          method: "POST",
+          headers: { origin: config.origin, "content-type": "application/json" },
+          body: JSON.stringify({ provider: "google", idToken: { token, nonce: "login-attempt" } }),
+        }),
+      );
+      expect(result.status).toBe(200);
+      return result.headers
+        .getSetCookie()
+        .filter((value) => value.includes("session_token="))
+        .map((value) => value.split(";")[0])
+        .join("; ");
+    },
+  };
+}
+
+function visit(
+  auth: ReturnType<typeof implementation.createManagerAuthentication>,
+  gateway: ReturnType<typeof createWorkspaceGateway>,
+  url: string,
+  cookie: string,
+  purpose = "",
+) {
+  const send = (async (input: RequestInfo | URL, init?: RequestInit) =>
+    gateway(new Request(input, init))) as typeof fetch;
+  return previewWeb(auth, new Request(url, { headers: { cookie, purpose } }), send);
+}
+
 // PocketCoder binds each invitation and subsequent cookie to the issuing machine key.
 function controllerFixture() {
   const tokens = new Map<string, string>();
@@ -89,6 +129,7 @@ function controllerFixture() {
   const revoked = new Set<string>();
   let unavailable = false;
   const issued: string[] = [];
+  let state = "ready";
   function handle(request: Request) {
     const url = new URL(request.url);
     const token = request.headers.get("authorization")?.slice(7) ?? "";
@@ -121,10 +162,14 @@ function controllerFixture() {
         expires_at: deadline,
       });
     }
-    return Response.json({ deadline_at: deadline });
+    if (url.pathname.endsWith("/previews")) return Response.json([{ name: "web" }]);
+    return Response.json({ state, deadline_at: deadline });
   }
   return {
     handle,
+    stop() {
+      state = "canceled";
+    },
     lastKeyRevoked: () => revoked.has(issued.at(-1)!),
     setUnavailable(value: boolean) {
       unavailable = value;
@@ -166,37 +211,53 @@ test("open preview cookies follow device removal and account disable across work
     { ...service, allowLaunch: false, preview: { api: new URL(config.origin), views } },
     transport,
   );
-  async function invite(device: { deviceId: string; token: string }, client = gateway) {
+  const login = await browserLogin(auth, config);
+  async function link(device: { deviceId: string; token: string }) {
     const { access_token } = await auth.workspaceAccess!.issue(device.token, device.deviceId);
-    const result = await client(
+    const result = await gateway(
       new Request(`https://workspaces.example.test/v1/workspaces/${workspaceId}/previews/web`, {
         method: "POST",
         headers: { authorization: `Bearer ${access_token}` },
       }),
     );
-    return result;
-  }
-  async function open(device: { deviceId: string; token: string }) {
-    const result = await invite(device);
     expect(result.status).toBe(200);
-    return upstream.exchange(new URL((await result.json()).url).searchParams.get("token")!);
+    return String((await result.json()).url);
+  }
+  async function open(url: string, cookie: string) {
+    const result = await visit(auth, gateway, url, cookie);
+    expect(result.status).toBe(303);
+    return upstream.exchange(new URL(result.headers.get("location")!).searchParams.get("token")!);
   }
   try {
     const accountId = await provisionAccount(owner, false);
     const first = await owner.registerDevice({ accountId, ...deviceProfile() });
     const second = await owner.registerDevice({ accountId, ...deviceProfile() });
-    const a = await open(first);
-    const b = await open(second);
-    const c = await open(second);
+    const firstLink = await link(first);
+    const secondLink = await link(second);
+    const browser = await login.cookie(accountId);
+    const another = await login.cookie(accountId);
+    const otherId = await provisionAccount(owner, false);
+    const unauthorized = await login.cookie(otherId);
+    expect((await manager(new Request(secondLink))).status).toBe(200);
+    expect((await visit(auth, gateway, secondLink, browser, "prefetch")).status).toBe(204);
+    expect((await visit(auth, gateway, secondLink, unauthorized)).status).toBe(403);
+    expect((await visit(auth, gateway, secondLink.replace(workspaceId, crypto.randomUUID()), browser)).status).toBe(
+      403,
+    );
+    expect((await visit(auth, gateway, secondLink.replace(/\d{13}/, "1000000000000"), browser)).status).toBe(410);
+    const a = await open(firstLink, browser);
+    const b = await open(secondLink, browser);
+    const c = await open(secondLink, another);
     const d = await open(
-      await owner.registerDevice({ accountId: await provisionAccount(owner, false), ...deviceProfile() }),
+      await link(await owner.registerDevice({ accountId: otherId, ...deviceProfile() })),
+      unauthorized,
     );
     const status = () => [a, b, c, d].map(upstream.read);
     expect(status()).toEqual([200, 200, 200, 200]);
     beforeRegistration = async () => {
       await owner.removeDevice({ accountId, deviceId: first.deviceId });
     };
-    expect((await invite(first)).status).toBe(401);
+    expect((await visit(auth, gateway, firstLink, browser)).status).toBe(401);
     expect(upstream.lastKeyRevoked()).toBe(true);
     beforeRegistration = undefined;
     // Simulate a deployment with a mismatched service token while the user grant is valid.
@@ -209,9 +270,12 @@ test("open preview cookies follow device removal and account disable across work
       },
       transport,
     );
-    expect((await invite(second, unavailable)).status).toBe(503);
+    expect((await visit(auth, unavailable, secondLink, browser)).status).toBe(503);
     expect(upstream.lastKeyRevoked()).toBe(true);
     await owner.registerDevice({ accountId, ...deviceProfile(first.deviceId) });
+    expect((await visit(auth, gateway, firstLink, browser)).status).toBe(403);
+    upstream.stop();
+    expect((await visit(auth, gateway, secondLink, browser)).status).toBe(409);
     upstream.setUnavailable(true);
     expect(await revokePendingPreviews(service, transport)).toBe(1);
     expect(status()).toEqual([200, 200, 200, 200]);
@@ -232,6 +296,7 @@ test("open preview cookies follow device removal and account disable across work
     expect(status()).toEqual([401, 401, 401, 200]);
     expect(await revokePendingPreviews(service, transport)).toBe(0);
   } finally {
+    login.close();
     await Promise.all([auth.close(), owner.close()]);
   }
 }, 15000);
@@ -271,6 +336,8 @@ if (process.env.POCKETCODER_SRC) {
       workspaceApiBaseUrl: "https://api.example.org",
       previewServiceToken,
     });
+    const login = await browserLogin(auth, config);
+    const browser = await login.cookie(accountId);
     const flow = await createPreviewFlow();
     const { server, baseUrl, workspace, publicViews } = flow;
     const { principal } = await server.store.getMachineKeyWithPrincipal(server.keyId);
@@ -325,7 +392,9 @@ if (process.env.POCKETCODER_SRC) {
           }),
         );
         expect(res.status).toBe(200);
-        const url = new URL((await res.json()).url);
+        const opened = await visit(auth, gateway, (await res.json()).url, browser);
+        expect(opened.status).toBe(303);
+        const url = new URL(opened.headers.get("location")!);
         const headers = { host: url.host, "x-forwarded-host": url.host, "x-forwarded-proto": "https" };
         const exchange = await fetch(baseUrl + url.pathname + url.search, { headers, redirect: "manual" });
         expect(exchange.status).toBe(303);
@@ -366,6 +435,7 @@ if (process.env.POCKETCODER_SRC) {
       await expectRevoked(later);
     } finally {
       clearInterval(timer);
+      login.close();
       await flow.close();
       await Promise.all([auth.close(), owner.close(), recoveredAuth.close(), restored.close(), imported.close()]);
     }

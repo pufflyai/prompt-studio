@@ -69,7 +69,7 @@ sequenceDiagram
 The Files flow uses the same workspace resource:
 
 1. `GET /v1/workspaces/:id/files` lists direct children or bounded search results.
-2. `GET /v1/workspaces/:id/file?path=...` reads one existing text file or supported image.
+2. `GET /v1/workspaces/:id/file?path=...` returns text, an image preview or read-only MP4 metadata. MP4 responses omit both `content` and `data_url`.
 3. Editable text opens in Monaco. Opening does not format, change, or save the file.
 4. Edits remain in the open editor until the user presses Command-S or Control-S. A dot beside the path marks unsaved edits. `PUT /v1/workspaces/:id/file?path=...` replaces an existing UTF-8 text file only on explicit save. Save before switching files or reloading; unsaved edits are not retained across those actions.
 5. `POST /v1/workspaces/:id/file?path=...` creates a file under an existing directory.
@@ -77,6 +77,10 @@ The Files flow uses the same workspace resource:
 7. `PATCH /v1/workspaces/:id/entry?path=...` moves a file without replacing an existing destination.
 8. `DELETE /v1/workspaces/:id/entry?path=...` deletes a file or directory after confirmation.
 9. A successful mutation invalidates file-list, selected-file, diff-files, diff-file, and diff-summary queries.
+
+`GET /v1/workspaces/:id/media?path=...` streams an MP4 under the same workspace read checks. The response includes `video/mp4`, `Accept-Ranges: bytes` and the response length. A single byte range returns 206 and `Content-Range`. An invalid or unsatisfiable range returns 416 with `bytes */<size>`. Without a range the response streams the file with status 200. Remote reads use device commands of at most 256 KiB each. Playback shares a device budget of 40 relay messages per second, with a burst of 64. High-bitrate videos may buffer. The 1 MiB text and image limit stays unchanged.
+
+Native video elements cannot attach bearer headers. On authenticated runtimes, the dashboard sends an authenticated POST to the same media route and receives a random grant for that workspace and path. The player uses `GET /v1/workspace-media?grant=...`. Each request rechecks workspace access. Grants expire after two hours or when evicted from the runtime’s 256-entry cache. Select Retry in the player to request a fresh grant.
 
 Workspace file paths are POSIX-style paths relative to the trusted workspace file root. A worktree workspace uses `workspace.root_path`. The default folder workspace uses its recorded `root_path`. The shared mount rejects absolute, drive-letter, UNC, traversal, separator-confusion, null-byte, and symlink-escape paths. It skips `.git`, limits reads and writes to 1 MiB, and requires the parent directory to exist before creating an entry.
 
@@ -154,7 +158,7 @@ API file diff objects are transformed into UI diff types. Rename paths fall back
 - The Files left Panel menu hosts the searchable workspace tree.
 - The Files body uses the shared workbench file renderer.
 - Markdown, plain text, extensionless files, and code use Monaco when the workspace contribution marks them as editable text.
-- Supported images use the shared read-only image preview.
+- Supported images use the shared read-only image preview. MP4 files open in the read-only player with native controls and Loop.
 - No selection, unsupported files, oversized files, and API errors show deliberate states instead of blank editors.
 - The default folder workspace supports Files through its `root_path`. It does not advertise Git diff.
 - The Sidenav continues to show workspace sessions. Files and Diffs are not duplicated there.

@@ -1,5 +1,20 @@
 # channels
 
+## 0.7.0
+
+_2026-12-21_
+
+### Minor Changes
+
+- c6ba297: Install Slack separately alongside Channels and reconnect the same Slack app to keep saved routes, permissions and thread history. Supervisor can now continue conversations from other channel providers.
+- 26b018e: Show opening and final messages automatically and let active requests post updates to Activity and approved Slack destinations.
+- c4a42b4: Attach screenshots and files directly to Slack answers and mid-run posts. The post command now returns a Slack receipt or reports a delivery error. Threaded file posts also return a message timestamp for reactions when Slack supplies one. Grant the bot `files:read` and `files:write` and reinstall the existing app.
+- b0447c3: Show 👀 until Supervisor replies and let agents add or remove bot reactions in their Slack thread.
+
+### Patch Changes
+
+- 3f87cb4: Edit each Slack channel’s settings in a single column, save or reset changes together and use the pencil to update tokens with a disconnect warning.
+
 ## 0.6.1
 
 _2026-12-19_

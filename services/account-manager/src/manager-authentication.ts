@@ -20,7 +20,7 @@ import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
-import { readProviderIdentity } from "./provider-identity";
+import { previewAccount, readProviderIdentity } from "./provider-identity";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
 import { accounts, devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
 import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } from "./team-invitations";
@@ -157,6 +157,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       relayOrigin: config.audience,
     }),
     devices: devicesAccess,
+    previewAccount: previewAccount(connection.db, readSession),
     workspaceAccess: config.workspaceApiBaseUrl
       ? createWorkspaceAccess({
           database: connection.db,

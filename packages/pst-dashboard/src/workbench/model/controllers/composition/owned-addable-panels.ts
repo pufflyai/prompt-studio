@@ -40,6 +40,8 @@ export const activateModePlacementInstance = (core: WorkbenchCore, identity: Pla
 };
 interface AddablePanelInput {
   layout: WorkbenchLayout;
+  /** Main of a tabbed page offers only that page's own tabs and panels. */
+  pageTabsOnly?: boolean;
   modeId?: string;
   region: WorkbenchPanelRegion;
   resource?: ResourceRef;
@@ -51,7 +53,7 @@ type AddPanel = (
   target: NavigationTargetPanel,
 ) => void;
 
-const offersPageMain = (core: WorkbenchCore, ref: PlacementRef) => {
+const offersPageMain = (core: WorkbenchCore, ref: PlacementRef, ownedOnly = false) => {
   const pages = core.pages.listPages();
   const matches = (candidate: PlacementRef | undefined) =>
     candidate && contributionRefId(candidate) === contributionRefId(ref);
@@ -60,7 +62,7 @@ const offersPageMain = (core: WorkbenchCore, ref: PlacementRef) => {
       matches(page.panelView) ||
       (page.main.kind === "panels" && typeof page.main.landing === "object" && matches(page.main.landing)),
   );
-  if (!owners.length) return true;
+  if (!owners.length) return !ownedOnly;
   const active = core.pages.getPage(core.pages.store.getState().activePageId ?? "");
   const collection = collectionMainOwner(active, pages);
   return owners.some((page) => collectionMainOwner(page, pages)?.id === collection?.id);
@@ -132,7 +134,12 @@ const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
   // Navigation opens a mode panel only in its own mode, so offer none before a mode is active.
   if (!input.modeId) return;
   for (const placement of core.modePlacements.listPlacements(input.modeId)) {
-    if (input.region === "main" && placement.item.kind === "view" && !offersPageMain(core, placement.ref)) continue;
+    if (
+      input.region === "main" &&
+      (placement.item.kind === "view" || input.pageTabsOnly) &&
+      !offersPageMain(core, placement.ref, input.pageTabsOnly)
+    )
+      continue;
     const addableIn = placement.addableIn ?? placement.movableTo;
     if (addableIn && !addableIn.includes(input.region)) continue;
     if (!panelDestinations(core, modePlacementContributionId(placement.id)).includes(input.region)) continue;
@@ -213,7 +220,10 @@ const addPagePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
     );
   }
 };
-export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) => {
+export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) =>
+  ownedPanelChoices(core, input).panels;
+
+export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput) => {
   const addable: WorkbenchCompositionAddablePanel[] = [];
   const add: AddPanel = (panelId, open, item, target) => {
     const contribution = core.layout.getWidget(panelId);
@@ -240,8 +250,12 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
         openResource,
       });
   };
-  addShellPanels(core, input, add);
-  addModePanels(core, input, add);
+  const activePageId = core.pages.store.getState().activePageId;
+  const page = activePageId ? core.pages.getPage(activePageId) : undefined;
+  // Other panels can still be dropped into a tabbed page; Add offers only the page's own.
+  const pageTabsOnly = input.region === "main" && page?.main.kind === "panels";
+  if (!pageTabsOnly) addShellPanels(core, input, add);
+  addModePanels(core, { ...input, pageTabsOnly }, add);
   addPagePanels(core, input, add);
-  return addable;
+  return { panels: addable, pageTabsOnly };
 };

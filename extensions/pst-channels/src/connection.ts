@@ -9,7 +9,9 @@ import {
   projectEvents,
 } from "@pstdio/sdk/extensions";
 import { reconcileBindingRetirements } from "./binding-retirement";
+import { gatewayHealth } from "./gateway-monitor";
 import { slackTeamId } from "./gateway-protocol";
+import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { runProvider } from "./provider-worker";
 import { status } from "./setup-status";
 import {
@@ -86,6 +88,10 @@ const changeGeneration = async (
     if (!change) return;
     const next = { ...value, ...change };
     if (await writeConnection(ctx.storage, record, next)) {
+      const { runId, generation, health: from } = value;
+      if (from !== next.health) {
+        ctx.logger.info("Channel gateway health changed.", { runId, generation, from, to: next.health });
+      }
       await connectionChanged(ctx);
       return next;
     }
@@ -180,25 +186,22 @@ const supervisor = async (ctx: CommandContext, generation: number, scope = "") =
   if (!current?.desired || !sameGeneration(current, existing) || !current.runId) return;
   const subject = ctx.invocation.authority?.subject;
   if (subject?.kind === "automation" && subject.runId !== current.runId) return;
-  const running = await changeGeneration(ctx, current, (value) =>
-    value.desired && value.health === "queued" ? { health: "starting" } : undefined,
-  );
-  if (!running) return;
   const report = (health: Health, providerWorker?: string, installation?: string) =>
-    changeGeneration(ctx, running, (value) =>
-      value.desired
-        ? {
-            health,
-            ...(providerWorker ? { providerWorker } : {}),
-            ...(installation ? { installation } : {}),
-            ...(installation && value.installation && value.installation !== installation
-              ? { legacyRevoked: true, deliveryGeneration: value.generation }
-              : {}),
-            ...(health === "provider_unavailable" ? { legacyRevoked: true } : {}),
-          }
-        : undefined,
+    changeGeneration(ctx, current, (value) => gatewayHealth(value, health, providerWorker, installation));
+  const prepare = async () => {
+    const running = await changeGeneration(ctx, current, (value) =>
+      value.desired && value.health === "queued" ? { health: "starting" } : undefined,
     );
-  const rootPath = await assignedRoot(ctx, running);
+    return running ? { running, rootPath: await assignedRoot(ctx, running) } : null;
+  };
+  const prepared = await bounded(prepare(), 60_000);
+  if (prepared === undefined) {
+    ctx.logger.warn("Channel gateway preparation stalled.", { runId: current.runId });
+    await bounded(report("offline"), cleanupTimeoutMs);
+    return;
+  }
+  if (!prepared) return;
+  const { running, rootPath } = prepared;
   ctx.signal.throwIfAborted();
   if (!rootPath) {
     await report("workspace_unavailable");

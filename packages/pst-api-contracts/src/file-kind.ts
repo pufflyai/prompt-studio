@@ -1,7 +1,7 @@
 // Unnamed documents and Markdown/plain-text files use the prose editor.
-// Other named files use Monaco unless they are images.
+// Other named files use Monaco unless they are images or MP4 recordings.
 
-export type FileKind = "markdown" | "code" | "image";
+export type FileKind = "markdown" | "code" | "image" | "video";
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp", "ico"]);
 const PROSE_EXTENSIONS = new Set(["md", "markdown", "txt"]);
@@ -64,6 +64,7 @@ const isImage = (fileName: string | undefined, mimeType: string | undefined) => 
 };
 
 export const pickFileKind = (fileName: string | undefined, mimeType: string | undefined): FileKind => {
+  if (mimeType?.split(";")[0]?.toLowerCase() === "video/mp4" || extensionOf(fileName) === "mp4") return "video";
   if (isImage(fileName, mimeType)) return "image";
   if (!fileName || PROSE_EXTENSIONS.has(extensionOf(fileName))) return "markdown";
   return "code";

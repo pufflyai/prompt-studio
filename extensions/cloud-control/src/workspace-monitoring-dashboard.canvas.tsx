@@ -59,11 +59,23 @@ const cost = estimateGcpComputeCost(
   to / 1000,
 );
 
-export function Overview({ healthUnavailable = false }: { healthUnavailable?: boolean } = {}) {
+export function Overview({
+  healthUnavailable = false,
+  idle = false,
+}: {
+  healthUnavailable?: boolean;
+  idle?: boolean;
+} = {}) {
   const [queriedAt] = useState(() => Date.now() / 1000);
   const [range, setRange] = useState("day");
   const { from, to } = periodBounds(range) ?? periodBounds("day")!;
   const snapshot = relay(queriedAt, from, to);
+  if (idle) {
+    for (const panel of snapshot.panels) {
+      if (panel.id === "latency") panel.points = [];
+      if (panel.id === "errors") panel.points = panel.points.map((point) => ({ ...point, value: 0 }));
+    }
+  }
   return (
     <ChakraProvider value={psTheme}>
       <Box w="full" h="3xl" minH="0" display="flex" flexDirection="column">
@@ -140,3 +152,5 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
 }
 
 export const HealthUnavailable = () => <Overview healthUnavailable />;
+
+export const IdleRelay = () => <Overview idle />;

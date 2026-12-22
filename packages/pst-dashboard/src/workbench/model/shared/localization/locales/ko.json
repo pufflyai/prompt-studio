@@ -408,6 +408,8 @@
   "conversationActionFailed": "대화 작업에 실패했습니다",
   "checkSessionsBeforeStarting": "다시 시작하기 전에 세션을 확인하세요.",
   "checkLastMessageBeforeSending": "다시 보내기 전에 마지막 메시지를 확인하세요.",
+  "videoLoop": "반복 재생",
+  "videoUnavailable": "동영상을 재생할 수 없습니다.",
   "imagePreviewUnavailable": "이 이미지를 미리 볼 수 없습니다.",
   "conversationReadOnly": "이 대화는 읽기 전용입니다.",
   "startSessionWithMessage": "메시지를 보내 이 세션을 시작하세요.",
