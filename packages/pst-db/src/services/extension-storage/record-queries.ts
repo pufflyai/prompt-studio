@@ -175,6 +175,7 @@ export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnosti
             query.orderBy === undefined || JSON.stringify(query.orderBy) === JSON.stringify(declared.orderBy)
               ? query.where
               : undefined,
+            physicalNames.get(declared)?.startsWith("storage_view_"),
           ),
     );
     const rows = result.rows.slice(0, page.limit);

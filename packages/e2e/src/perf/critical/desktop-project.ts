@@ -39,6 +39,15 @@ export const workbench = async (
   return page!;
 };
 
+// A replay can add "New activity" to the accessible name of both rows while
+// another project is active. Match the exact visible labels within the active Sidenav.
+const openSession = async (page: Page, title: string) => {
+  const options = page.locator('[data-workbench-region="sidenav"]').getByRole("option");
+  const row = (label: string) => options.filter({ has: page.getByText(label, { exact: true }) });
+  await row("Sessions").click();
+  await row(title).click();
+};
+
 /** B2/B3/B4/B5/B8 use the same checked conversation, file and idle terminal fixture. */
 export const seedProject = async (
   runtime: Runtime,
@@ -79,8 +88,7 @@ export const seedProject = async (
   await selectProject(page, project.name);
   const openConversation = async () => {
     await page.getByRole("tab", { name: project.name, exact: true }).click();
-    await page.getByRole("option", { name: "Sessions", exact: true }).click();
-    await page.getByRole("option", { name: session.title, exact: true }).click();
+    await openSession(page, session.title);
     await page.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
   };
   await openConversation();
@@ -137,8 +145,7 @@ export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFix
   },
   async conversation() {
     await this.home();
-    await page.getByRole("option", { name: "Sessions", exact: true }).click();
-    await page.getByRole("option", { name: fixture.session.title, exact: true }).click();
+    await openSession(page, fixture.session.title);
     const composer = page.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
     await composer.waitFor();
     return composer;

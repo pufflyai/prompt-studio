@@ -2,18 +2,14 @@ import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import { desktopBudgets } from "pst-benchmarks";
 import { runScenario } from "pst-benchmarks/writer";
-import { desktopWorkload, input } from "./desktop-lifecycle";
+import { desktopWorkload, input, lifecyclePage } from "./desktop-lifecycle";
 import { projectActions, request, wait, workbench } from "./desktop-project";
 import { ownedProcesses } from "./owned-processes";
 
 await runScenario("B8", (capture) =>
   desktopWorkload(capture, async (context) => {
     const seeded = await context.seed();
-    const lifecycle = seeded.browser
-      .contexts()[0]!
-      .pages()
-      .find((page) => !page.url().startsWith(seeded.runtime.origin));
-    assert(lifecycle, "Missing lifecycle window");
+    const lifecycle = lifecyclePage(seeded.browser);
     const feedback = lifecycle.getByRole("heading", { name: "Opening Prompt Studio", exact: true });
     const started = performance.now();
     process.kill(seeded.runtime.pid, process.platform === "win32" ? undefined : "SIGKILL");
