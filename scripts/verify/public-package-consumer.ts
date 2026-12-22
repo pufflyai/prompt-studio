@@ -94,20 +94,21 @@ const checkConsumer = (
   react: boolean,
   repoRoot: string,
 ) => {
-  const directory = join(root, react ? "react-consumer" : "native-consumer");
+  const consumer = react ? "react-consumer" : "native-consumer";
+  const directory = join(root, consumer);
   mkdirSync(directory);
   const { dependencies, overrides, imports } = consumerDependencies(packages, react);
   writeFileSync(
     join(directory, "package.json"),
     JSON.stringify({
-      name: react ? "react-consumer" : "native-consumer",
+      name: consumer,
       private: true,
       type: "module",
       dependencies,
       overrides,
     }),
   );
-  const install = freshInstallArgs(repoRoot, directory);
+  const install = freshInstallArgs(repoRoot, directory, consumer);
   run(directory, react ? install : [...install, "--omit", "peer"]);
   run(directory, [
     "--eval",

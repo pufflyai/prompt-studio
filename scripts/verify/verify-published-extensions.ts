@@ -60,7 +60,7 @@ export async function verifyPublishedExtension(root: string, dir: string, releas
   try {
     const destination = await stageExtension(root, dir, temporaryRoot);
     console.log(`\nChecking ${dir} against published dependencies`);
-    await run(destination, ["bun", ...freshInstallArgs(root, destination)]);
+    await run(destination, ["bun", ...freshInstallArgs(root, destination, dir)]);
     const dependencies = (await Bun.file(join(destination, "package.json")).json()).dependencies;
     for (const name of ["@pstdio/sdk", "@pstdio/ui"]) {
       if (!dependencies?.[name]) continue;
@@ -85,7 +85,7 @@ export async function verifyPublishedExtension(root: string, dir: string, releas
         pinned.devDependencies = { ...pinned.devDependencies, "@pstdio/sdk": baseline.sdk };
       }
       await Bun.write(packagePath, JSON.stringify(pinned));
-      await run(destination, ["bun", ...freshInstallArgs(root, destination)]);
+      await run(destination, ["bun", ...freshInstallArgs(root, destination, dir)]);
       try {
         await run(destination, ["bun", "run", "--no-install", "tsc", "--noEmit"]);
       } catch (error) {
