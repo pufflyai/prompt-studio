@@ -76,8 +76,12 @@ export const verifySessionTools = async (page: Page) => {
   await side.getByRole("button", { name: "New session", exact: true }).click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");
+  const mainBeforeClose = page.url();
   await page.getByRole("button", { name: "Close Sessions", exact: true }).click();
   await expect(side.getByRole("tab")).toHaveCount(2);
+  await expect(page).toHaveURL(mainBeforeClose);
+  await expect(breadcrumb).toContainText("New session");
+  await expect(editor).toBeVisible();
   await terminal.click();
   await expect(terminal).toHaveAttribute("aria-selected", "true");
   await page.reload();
