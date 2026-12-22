@@ -62,6 +62,7 @@ import { useKanbanRowActions } from "./use-kanban-row-actions";
 type KanbanReadResult = Awaited<ReturnType<typeof loadKanbanRows>> & { laneKey?: string };
 
 interface WorkbenchKanbanViewProps {
+  kind?: "kanban" | "resourceList";
   workbench: WorkbenchCore;
   visible?: boolean;
   renderParamField?: CommandParamFieldRenderer;
@@ -152,7 +153,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     resource: placement.resource,
   });
   const declaredAttributes = useKanbanAttributes(contribution.attributes);
-  const storageKey = resolveKanbanRendererStorageKey(contribution.id, placement, contribution.storageScope);
+  const storageKey = resolveKanbanRendererStorageKey(contribution.id, placement, contribution.storageScope, props.kind);
   const { provider, viewsSource, storedSettings, filter, sorts, views } = useBoardViewSettings(
     contribution,
     storageKey,

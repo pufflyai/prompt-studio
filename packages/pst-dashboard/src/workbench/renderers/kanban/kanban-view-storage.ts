@@ -18,8 +18,10 @@ export const resolveKanbanRendererStorageKey = (
   kanbanRendererId: string,
   placement: WorkbenchPanelInstance,
   storageScope?: string,
+  kind: "kanban" | "resourceList" = "kanban",
 ) => {
-  const baseKey = `pstdio:workbench:kanbanRenderer:${kanbanRendererId}:${placement.instanceId}`;
+  const namespace = kind === "resourceList" ? "resourceListRenderer" : "kanbanRenderer";
+  const baseKey = `pstdio:workbench:${namespace}:${kanbanRendererId}:${placement.instanceId}`;
   const projectScope = resolveProjectScope(placement, storageScope);
   return projectScope ? `${baseKey}:project:${projectScope}` : baseKey;
 };

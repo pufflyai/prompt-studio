@@ -126,8 +126,8 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
       .forScope({ projectId })
       .query({
         id: "collection-views.cleanup",
-        resourceKey: record.id,
-        dependsOn: [...refreshEventIds],
+        resourceKey: presentation ? JSON.stringify([record.id, presentation]) : record.id,
+        dependsOn: [...refreshEventIds, "view.extension-catalog.changed"],
         read: async (signal) => {
           // Sync owns the rows. This request only cleans obsolete schema/filter options.
           await views.list(projectId, record.id, { signal });
@@ -215,7 +215,14 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
     subscribe: (listener) => {
       listeners.add(listener);
       observeRows();
-      if (!stopQuery) stopQuery = query().subscribe(() => {});
+      if (!stopQuery) {
+        const cleanup = query();
+        stopQuery = cleanup.subscribe(() => {});
+        // The previous renderer can have a successful cached cleanup for this same
+        // saved ID. Reconcile again when switching back to it with a different shape.
+        if (presentation && getSyncedRows().some((row) => !matchesPresentation(presentation, row.settings)))
+          void cleanup.refresh();
+      }
       return () => {
         listeners.delete(listener);
         if (!listeners.size) {

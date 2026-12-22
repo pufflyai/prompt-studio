@@ -21,6 +21,7 @@ export const renderWorkbenchResourceList = (props: ComponentProps<typeof Workben
   createElement(WorkbenchKanbanView, {
     ...props,
     contribution: listContribution(props.contribution),
+    kind: "resourceList",
     Renderer: ResourceListRenderer,
     resolveSettings: resourceListSettings,
   });
