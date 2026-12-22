@@ -247,3 +247,26 @@ test("a committed contribution replacement transfers the chat lease before relea
   expect(reads[0].aborted).toBe(false);
   expect(streams[0].aborted).toBe(false);
 });
+
+test("a mounted presentation follows its current turn while hidden and releases it on completion or unmount", async () => {
+  const f = fixture(1);
+  const props = f.render("turn");
+  const session = props.initial.session;
+  await act(async () => {
+    tree = create(<Probe {...props} visible={false} />);
+  });
+  expect(f.reads).toEqual([]);
+  await act(async () => tree!.update(<Probe {...props} />));
+  await act(async () => session.accept({ revision: 1, snapshot: { streaming: true } }));
+  await act(async () => tree!.update(<Probe {...props} visible={false} />));
+  expect(session.active()).toBe(true);
+  await act(async () => session.accept({ revision: 2, snapshot: { streaming: false } }));
+  expect(session.active()).toBe(false);
+  await act(async () => tree!.update(<Probe {...props} />));
+  await act(async () => session.accept({ revision: 3, snapshot: { streaming: true } }));
+  await act(async () => tree!.update(<Probe {...props} visible={false} />));
+  expect(session.active()).toBe(true);
+  await act(async () => tree!.unmount());
+  tree = undefined;
+  expect(session.active()).toBe(false);
+});

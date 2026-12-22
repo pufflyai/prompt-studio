@@ -22,8 +22,14 @@ export const prepareNamedSource = async (
   if (explicitRef || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
     throw new ExtensionRegistryError("Use a full PSX ID (publisher.name) or install a branch from a GitHub URL.");
   const seed = initial && bundledStarter(name);
-  if (seed)
-    return resolveRegistrySource({ source: name, signal, skipRuntimeBundle: seed.skipRuntimeBundle }, seed, tempDir);
+  if (seed) {
+    const prepared = await resolveRegistrySource(
+      { source: name, signal, skipRuntimeBundle: seed.skipRuntimeBundle },
+      seed,
+      tempDir,
+    );
+    return { ...prepared, bundledSourceHash: seed.release.sha256 };
+  }
   const url = requireExtensionRegistry({ source: "registry", ref: hostReleaseRef ?? "" });
   const release = initial && (await initialRegistryRelease(url, name, signal));
   return resolveRegistrySource(

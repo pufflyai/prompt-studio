@@ -90,7 +90,9 @@ const streamEntry = async (
     });
     if (deps.sessionService.store.get(id) !== entry) return "replaced";
     if (!conversation) continue;
-    const current = conversation.snapshotAndSubscribe();
+    // A following command receives every retained delta during short publication
+    // stalls. Ordinary session reads continue to coalesce into the latest state.
+    const current = conversation.snapshotAndSubscribe({ replayConversation: !queue });
     const iterator = current.stream[Symbol.asyncIterator]();
     try {
       if (queue) await queue.snapshot(current.messages);

@@ -29,9 +29,10 @@ export const createSessionConversation = (
     get messageCount() {
       return messages.length;
     },
-    snapshotAndSubscribe() {
+    snapshotAndSubscribe(options?: { replayConversation?: boolean }) {
       const iterator = events
         .subscribe({
+          replayConversation: options?.replayConversation,
           conversationSnapshot: () => ({ op: "replace", path: "/messages", value: [...messages] }),
         })
         [Symbol.asyncIterator]();

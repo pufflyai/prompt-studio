@@ -132,6 +132,8 @@ const chatRunProps = (conversation: ChatRendererSnapshot, run: ChatSession["run"
       : undefined,
 });
 
+const skipHiddenUpdates = () => () => {};
+
 const NativeChatConversation = (
   props: NativeChatViewProps & {
     reading: boolean;
@@ -139,7 +141,8 @@ const NativeChatConversation = (
   },
 ) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
-  const state = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
+  const subscribe = props.visible === false ? skipHiddenUpdates : session.subscribeToView;
+  const state = useSyncExternalStore(subscribe, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
   const [reveal, setReveal] = useState(0);
   const { workbench, resource } = props;

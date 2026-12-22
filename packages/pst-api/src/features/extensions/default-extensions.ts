@@ -7,6 +7,7 @@ import { resolvePstHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {
   defaultInstalledPath,
+  knownRepoDefault,
   sourceFor,
   sourceModeDefaultEntry,
   toInstallInput,
@@ -204,7 +205,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
           entries.map((entry) => needsDefaultExtensionInstall(entry, extensionsRoot, mode)),
         );
         const defaultExtensions = entries
-          .filter((_, index) => needsInstall[index])
+          .filter((entry, index) => needsInstall[index] && (deps.prepareSharedCheckout || !knownRepoDefault(entry)))
           .map((entry) =>
             mode === "ensure" && typeof entry !== "string"
               ? {

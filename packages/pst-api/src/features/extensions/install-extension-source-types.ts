@@ -7,6 +7,8 @@ import type { CommandOptions, CommandResult } from "./install-extension-dependen
 import type { DownloadedReleaseBundle } from "./prepared-release-bundle";
 
 export type PreparedNamedInstallSource = {
+  /** Digest of the verified bundled starter selected during checkout. */
+  bundledSourceHash?: string;
   path: string;
   ref: string;
   /** The selector used for the Git checkout. The stored source ref contains the resolved commit. */

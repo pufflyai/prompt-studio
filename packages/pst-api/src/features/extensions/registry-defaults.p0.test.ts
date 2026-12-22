@@ -6,7 +6,11 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { stopExtensionPreparation } from "pst-extensions";
 import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "../../services/registry-extension-source";
-import { installDefaultExtensions, installRepoDefaultExtensions } from "./default-extensions";
+import {
+  installDefaultExtensions,
+  installMissingDefaultExtensions,
+  installRepoDefaultExtensions,
+} from "./default-extensions";
 
 test("registry bootstrap retains a distinct initial tool for every publisher", async () => {
   const root = await mkdtemp(join(tmpdir(), "registry-defaults-"));
@@ -122,9 +126,15 @@ test("cold startup verifies all four bundled starters even with a different offl
     ).toBe(false);
     expect(publicCalls).toBe(0);
     await Bun.write(seed.releases["pstdio.home"]!.source, "corrupt");
+    // A repeat user probe needs no checkout, even offline. Repo installation
+    // must still verify the bytes and reject the damaged package.
+    expect(await installMissingDefaultExtensions(input)).toEqual([]);
     await expect(
       installRepoDefaultExtensions({ ...input, repoPath: join(root, "peer"), defaultExtensions: starterExtensionIds }),
     ).rejects.toThrow("SHA-256");
+    seed.releases["pstdio.home"]!.release.sha256 = "0".repeat(64);
+    await Bun.write(manifest, JSON.stringify(seed));
+    await expect(installMissingDefaultExtensions(input)).rejects.toThrow("SHA-256");
   } finally {
     await stopExtensionPreparation();
     await server.stop(true);
