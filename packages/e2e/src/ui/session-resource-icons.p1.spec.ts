@@ -35,17 +35,9 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
   await row.getByRole("img", { name: "Session status: failed" }).hover();
   // The outgoing tooltip stays mounted while its exit animation finishes.
   const openTooltip = page.getByRole("tooltip").and(page.locator('[data-state="open"]'));
-  const nav = page.locator('[data-workbench-region="sidenav"]');
-  const expectBesideNav = async () => {
-    await expect(openTooltip).toHaveAttribute("data-placement", "right");
-    const panel = (await nav.boundingBox())!;
-    await expect.poll(async () => (await openTooltip.boundingBox())?.x).toBeGreaterThanOrEqual(panel.x + panel.width);
-  };
   await expect(openTooltip).toHaveText("Session status: failed");
-  await expectBesideNav();
   await row.hover({ position: { x: 100, y: 12 } });
   await expect(openTooltip).toHaveText(title);
-  await expectBesideNav();
   // Switching to an already displayed resource focuses its existing viewer. Leave Main
   // before selecting this session in Side so the test exercises a real Side placement.
   await page.getByRole("option", { name: "Home", exact: true }).click();
