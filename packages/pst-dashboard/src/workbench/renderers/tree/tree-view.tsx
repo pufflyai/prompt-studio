@@ -286,7 +286,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           }}
         >
           <TreeViewBody
-            deferRows={isSidenav}
+            deferRows={levelTransition.depth > 0}
             restore={{ key: presentationKey, query, top: presentation.scrollTop }}
             {...treeControls}
             activeNodeId={activeNodeSelection}

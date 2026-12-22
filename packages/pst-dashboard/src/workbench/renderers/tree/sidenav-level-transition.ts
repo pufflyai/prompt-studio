@@ -64,6 +64,7 @@ export const useLevelTransition = (depth: number, loading: boolean, reduced = fa
     setDirection(slide);
   }, [depth, loading, reduced]);
   return {
+    depth,
     container,
     direction,
     onAnimationEnd: (event: Pick<AnimationEvent<HTMLElement>, "target" | "currentTarget">) => {
