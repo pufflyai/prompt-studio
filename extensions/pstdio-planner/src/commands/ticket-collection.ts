@@ -1,7 +1,7 @@
 import { type CollectionField, defineCollection, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { moveTicket, type TicketMove } from "../data/move-ticket";
 import { ticketTagAttributeId } from "../data/ticket-tags";
-import { prepareTicketViewQuery } from "../data/ticket-view-selection";
+import { previewTicketViewQuery } from "../data/ticket-view-selection";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
 import { milestonesChanged } from "../milestones/contracts";
 import { ticketPageCommand } from "./ticket-page";
@@ -12,7 +12,7 @@ export const ticketFieldsCommand = defineCommand({
   readOnly: true,
   cli: { description: "List ticket fields and supported operations." },
   async run(ctx) {
-    const { fields: query, tags } = await prepareTicketViewQuery(ctx, {});
+    const { fields: query, tags } = await previewTicketViewQuery(ctx, {});
     const fields: CollectionField[] = Object.entries(query).map(([id, field]) => ({
       id,
       kind: field.kind,

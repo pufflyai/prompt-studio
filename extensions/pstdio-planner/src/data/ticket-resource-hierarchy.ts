@@ -10,12 +10,20 @@ export const readTicketParentLookup = async (
   ctx: TicketContext,
   selected: ReadonlyMap<string, TicketSummary | undefined>,
 ) => {
+  if ([...selected.values()].some((ticket) => ticket?.parentId && !selected.has(ticket.parentId)))
+    await preparePlannerIndexes(ctx.storage);
+  return readIndexedTicketParents(ctx, selected);
+};
+
+export const readIndexedTicketParents = async (
+  ctx: TicketContext,
+  selected: ReadonlyMap<string, TicketSummary | undefined>,
+) => {
   const lookup: TicketParentLookup = new Map(
     [...selected].flatMap(([id, ticket]) => (ticket ? [[id, ticketSummary(ticket)]] : [])),
   );
   const visited = new Set(selected.keys());
   let pending = [...lookup.values()];
-  let prepared = false;
   while (pending.length > 0) {
     const ids = new Set(
       pending.flatMap((ticket) => (ticket.parentId && !visited.has(ticket.parentId) ? [ticket.parentId] : [])),
@@ -24,10 +32,6 @@ export const readTicketParentLookup = async (
     for (const id of ids) visited.add(id);
     pending = [];
     const keys = [...ids];
-    if (keys.length && !prepared) {
-      await preparePlannerIndexes(ctx.storage);
-      prepared = true;
-    }
     for (let offset = 0; offset < keys.length; offset += 100) {
       const page = await ctx.storage.records.query({
         index: "ticket-view",

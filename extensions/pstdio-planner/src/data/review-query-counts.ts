@@ -3,14 +3,19 @@ import { answeredReviewRequest, pendingReviewRequest } from "./review-query-inde
 import { preparePlannerIndexes } from "./storage-indexes";
 
 export const readReviewCounts = async (storage: ExtensionStorageApi, ids: string[]) => {
+  if (ids.length) await preparePlannerIndexes(storage);
+  return readIndexedReviewCounts(storage, ids);
+};
+
+export const readIndexedReviewCounts = async (storage: ExtensionStorageApi, ids: string[]) => {
   if (!ids.length) return new Map<string, { total: number; pending: number; answered: number }>();
   if (ids.length > 100) {
     const result = new Map<string, { total: number; pending: number; answered: number }>();
     for (let start = 0; start < ids.length; start += 100)
-      for (const [id, counts] of await readReviewCounts(storage, ids.slice(start, start + 100))) result.set(id, counts);
+      for (const [id, counts] of await readIndexedReviewCounts(storage, ids.slice(start, start + 100)))
+        result.set(id, counts);
     return result;
   }
-  await preparePlannerIndexes(storage);
   const result = await storage.records.aggregate({
     index: "review-request-state",
     where: { field: "ticketId", op: "in", value: ids },

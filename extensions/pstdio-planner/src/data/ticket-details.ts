@@ -1,12 +1,12 @@
 import type { CollectionPageRequest, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { readTicketRecords } from "./query-ticket-page";
 import { reviewLinkProjectionFields } from "./review-link-projections";
-import { readReviewCounts } from "./review-query-counts";
+import { readIndexedReviewCounts } from "./review-query-counts";
 import { readTicketFilterStatistics } from "./ticket-filter-statistics";
 import { ticketQuerySummary, ticketSummaryFields } from "./ticket-query-summary";
 import { readTicketRelationships } from "./ticket-relationships";
-import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
-import { prepareTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
+import { plannerOwnerFor, readIndexedTicketParents } from "./ticket-resource-hierarchy";
+import { previewTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
 
 const reviewRequestState = (archived: boolean, counts?: { pending: number; answered: number }) => {
   if (archived) return "";
@@ -27,9 +27,10 @@ export const readTicketDetails = async (
   ctx: TicketQueryContext,
   input: DetailSelection,
   includeFilterStatistics = false,
+  prepare = previewTicketViewQuery,
 ) => {
   const displayFields = input.page?.fields;
-  const prepared = await prepareTicketViewQuery(ctx, {
+  const prepared = await prepare(ctx, {
     page: input.page,
     filter: input.filter,
     sorts: input.sorts,
@@ -64,8 +65,8 @@ export const readTicketDetails = async (
           tickets.map(({ id }) => ({ type: "ticket", id, extensionId, projectId: ctx.projectId })),
         )
       : undefined,
-    readTicketParentLookup(ctx, new Map(tickets.map((ticket) => [ticket.id, ticket]))),
-    readReviewCounts(ctx.storage, showReviews ? tickets.map(({ id }) => id) : []),
+    readIndexedTicketParents(ctx, new Map(tickets.map((ticket) => [ticket.id, ticket]))),
+    readIndexedReviewCounts(ctx.storage, showReviews ? tickets.map(({ id }) => id) : []),
     includeFilterStatistics ? readTicketFilterStatistics(ctx.storage, prepared, selected.page) : undefined,
   ]);
   const projections = new Map(selected.records.map(({ fields }) => [String(fields.id), fields]));

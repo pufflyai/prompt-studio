@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { moveTicket } from "../data/move-ticket";
+import { plannerStorageIndexes } from "../data/storage-indexes";
+import { makeCommandContext } from "./command-context.fixture";
 import { ticketCollection, ticketFieldsCommand } from "./ticket-collection";
 import { ticketMoveFixture } from "./ticket-move.fixture";
+import { ticketDetailsCommand } from "./ticket-views";
 
 test("ticket discovery and moves work without any view", async () => {
   const f = await ticketMoveFixture();
@@ -71,4 +75,22 @@ test("ticket operations have no presentation or webview dependencies", async () 
       /["'](?:@pstdio\/ui|@chakra-ui\/|react(?:-dom)?(?:\/|["'])|@pstdio\/sdk\/extensions\/react|\.\.\/views\/|\.\/ticket-(?:board|presentation)|\.\/mappers)|\b(?:Kanban|DataTable|ResourceList)Renderer\w*/,
     );
   }
+});
+
+test("collection fields and detail reads use registered indexes without initializing a fresh project", async () => {
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes(plannerStorageIndexes());
+  const ctx = makeCommandContext({ storage, params: {} });
+  const refuse = async () => {
+    throw Error("Unexpected background write");
+  };
+  storage.set = refuse;
+  storage.records.defineIndexes = refuse;
+  const { fields } = await ticketFieldsCommand.run(ctx, {});
+  expect(fields.find((field) => field.id === "status")?.options?.some((option) => option.value === "backlog")).toBe(
+    true,
+  );
+  expect(fields.some((field) => field.id === "priority")).toBe(true);
+  const page = { fields: ["title", "status", "priority"], offset: 0, limit: 50, search: "" };
+  expect((await ticketDetailsCommand.run(ctx, { page, reviews: true })).tickets).toEqual([]);
 });

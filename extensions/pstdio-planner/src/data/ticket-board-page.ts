@@ -4,7 +4,7 @@ import { REVIEW_REQUEST_ITEMS_ATTRIBUTE } from "./review-request-summary";
 import { readTicketDetails } from "./ticket-details";
 import { TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE, TICKET_LINKED_RESOURCES_ATTRIBUTE } from "./ticket-linked-resources";
 import { presentTicketDetails } from "./ticket-presentation";
-import type { TicketQueryContext } from "./ticket-view-selection";
+import { prepareTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
 
 const readTicketBoardPage = async (
   ctx: TicketQueryContext,
@@ -27,6 +27,7 @@ const readTicketBoardPage = async (
         reviews: requested(["reviewRequests", REVIEW_REQUEST_ITEMS_ATTRIBUTE]),
       },
       includeFilterStatistics,
+      prepareTicketViewQuery,
     ),
   );
 };
