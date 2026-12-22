@@ -800,4 +800,11 @@ The start response can include a `userCode` for the user to enter in the browser
 Require `^0.6.8` or later and use a supporting SDK. Earlier hosts assume every
 REST OAuth connection uses a browser callback. See [Browser sign-in](./0003-command-and-process-api.md#browser-sign-in-for-oauth).
 
+## Workspace video reads (API 0.6.8)
+
+API 0.6.8 adds `workspace.readMedia` to the inputs accepted by `sendDeviceCommand`.
+Existing commands keep their request and response shapes. Remote playback requires
+a supporting device runtime. The workspace media endpoint
+handles byte ranges for the built-in player.
+
 *Updated at: 2026-12-18*
