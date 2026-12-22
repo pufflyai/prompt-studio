@@ -113,7 +113,7 @@ test("detects the bundled Pi version without initializing the agent", async () =
   const resolved = resolvePiCommand({ which: () => null });
   expect(await detectPi(fixture.context, { ...resolved, env: { ...resolved.env, PI_PACKAGE_DIR: "" } })).toMatchObject({
     available: true,
-    version: "0.79.10",
+    version: "1.11.0",
   });
   expect(commands).toEqual([]);
 });
@@ -127,7 +127,7 @@ test("discovers authenticated Pi models", async () => {
   ]);
   expect(account.status).toBe("signed_in");
   expect(account.providers.find((provider) => provider.id === "fixture")?.canLogout).toBe(false);
-  expect(detection).toMatchObject({ available: true, version: "0.79.10" });
+  expect(detection).toMatchObject({ available: true, version: "1.11.0" });
   expect(models).toContainEqual({
     id: "fixture/test",
     label: "Local fixture",
@@ -303,3 +303,20 @@ test.each([false, true])("applies saved project trust %s to native extensions an
   if (recovered.kind === "recovered")
     expect(new Set(recovered.messages.map((message) => message.id)).size).toBe(recovered.messages.length);
 });
+
+test("the private Pi catalog exposes Claude 5.6 with supported effort choices", async () => {
+  fixture = await piFixture();
+  await Bun.write(
+    `${fixture.root}/agent/auth.json`,
+    JSON.stringify({ anthropic: { type: "api_key", key: "fixture" } }),
+  );
+  const models = await fixture.harness.listModels(fixture.context);
+  for (const id of ["anthropic/claude-opus-5-6", "anthropic/claude-sonnet-5-6"]) {
+    const thinking = models.find((model) => model.id === id)?.paramOverrides?.thinking;
+    expect(thinking).toMatchObject({
+      type: "select",
+      defaultValue: "medium",
+      options: ["low", "medium", "high", "xhigh", "max"].map((value) => expect.objectContaining({ value })),
+    });
+  }
+}, 15000);

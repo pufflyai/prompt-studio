@@ -22,7 +22,7 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "@openai/codex": "0.177.4",
+    "@openai/codex": "0.179.0",
     "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216"
   },
   "devDependencies": {

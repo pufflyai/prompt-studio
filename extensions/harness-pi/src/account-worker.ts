@@ -70,12 +70,16 @@ const main = async () => {
     }),
     resourceLoaderOptions: { noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true },
   });
-  if (request.type === "status") {
-    write({ type: "state", value: getPiAccountState(services, request.model) });
-    return;
+  try {
+    if (request.type === "status") {
+      write({ type: "state", value: await getPiAccountState(services, request.model) });
+      return;
+    }
+    await authenticatePiAccount(services, request.input, channel);
+    write({ type: "completed" });
+  } finally {
+    await services.modelRuntime.dispose();
   }
-  await authenticatePiAccount(services, request.input, channel);
-  write({ type: "completed" });
 };
 void main()
   .catch((cause: unknown) =>
