@@ -12,7 +12,7 @@ Runnable examples live in the workbench's Canvas stories under `packages/pst-das
 
 ## Tabs
 
-Choose **Sessions** in project navigation or press **G S** to open the list in Side. The project rows and the page in Main stay visible. Move the list to Secondary or choose **Close Sessions** to hide the list and keep the open conversation.
+Choose **Sessions** in project navigation or press **Alt+Shift+Space**, then **G** and **S**, to open the list in Side. The project rows and the page in Main stay visible. Move the list to Secondary or choose **Close Sessions** to hide the list and keep the open conversation.
 
 Adding a tab creates it directly in the panel whose **+** was selected and keeps
 other empty panels open. Closing or moving the last existing
