@@ -23,6 +23,12 @@ const thinkingParam = (levels: string[]): HarnessParamDescriptor => ({
 const asRecord = (value: unknown) =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
 
+const modelLabel = (label: string, resolved: unknown) => {
+  const match = typeof resolved === "string" && /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(resolved);
+  if (!match || match[1] !== label.toLowerCase()) return label;
+  return `${label} ${match[2]}${match[3] ? `.${match[3]}` : ""}`;
+};
+
 export const parseClaudeModels = (input: unknown): AgentModel[] => {
   const models = asRecord(input)?.models;
   if (!Array.isArray(models)) return [];
@@ -42,7 +48,7 @@ export const parseClaudeModels = (input: unknown): AgentModel[] => {
     return [
       {
         id,
-        ...(typeof model.displayName === "string" ? { label: model.displayName } : {}),
+        ...(typeof model.displayName === "string" ? { label: modelLabel(model.displayName, model.resolvedModel) } : {}),
         ...(typeof model.description === "string" ? { description: model.description } : {}),
         paramOverrides: { thinking: supportsEffort ? thinkingParam(levels) : null },
       },

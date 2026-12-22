@@ -116,6 +116,8 @@ export const normalizePiMessages = (
   const messages: SessionMessage[] = [];
   const tools = new Map<string, { part: ToolPart; messageId: string }>();
   for (const [nativeIndex, message] of native.entries()) {
+    // Pi 1.x stores its structured system prompt as an empty message with separate sections.
+    if (message.role === "system" && message.content === "") continue;
     if (message.role === "custom" && message.display === false) continue;
     if (message.role === "toolResult") {
       const tool = tools.get(message.toolCallId ?? "");
