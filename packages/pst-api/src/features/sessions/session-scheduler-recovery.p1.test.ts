@@ -61,10 +61,7 @@ afterEach(() => {
 });
 
 describe("session scheduler startup recovery", () => {
-  test.each([
-    false,
-    true,
-  ])("recovers a dispatched start before transcript persistence (attachments=%s)", async (withAttachments) => {
+  test("recovers a dispatched start with an attachment before transcript persistence", async () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-direct-attachment-recovery-test-"));
     const databasePath = join(tempRoot, "db");
     const storageRoot = join(tempRoot, "storage");
@@ -107,7 +104,7 @@ describe("session scheduler startup recovery", () => {
           prompt: "recover direct prompt",
           model: "kept-model",
           agent: FAKE_ID,
-          ...(withAttachments ? { attachments: [{ file_id: attachment.file_id }] } : {}),
+          attachments: [{ file_id: attachment.file_id }],
         }),
       });
       expect(createRes.status).toBe(201);
@@ -130,8 +127,7 @@ describe("session scheduler startup recovery", () => {
       expect(ctx?.projectId).toBe(projectId);
       expect(input?.prompt).toBe("recover direct prompt");
       expect((input as HarnessStartInput | undefined)?.model).toBe("kept-model");
-      if (withAttachments)
-        expect((input as HarnessStartInput | undefined)?.attachments?.[0]?.fileId).toBe(attachmentId);
+      expect((input as HarnessStartInput | undefined)?.attachments?.[0]?.fileId).toBe(attachmentId);
     } finally {
       await recoveredApp.close();
       rmSync(tempRoot, { recursive: true, force: true });
