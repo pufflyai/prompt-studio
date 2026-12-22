@@ -1,20 +1,17 @@
-import { collectionViewSelection, formatViewDate } from "@pstdio/sdk/data";
-import type {
-  ExtensionContextBase,
-  KanbanRendererQueryParams,
-  StoragePredicate,
-  StorageRecordQuery,
-  ViewFilterGroup,
+import { type CollectionQueryField, collectionViewSelection, formatViewDate } from "@pstdio/sdk/data";
+import {
+  type CollectionPageRequest,
+  type ExtensionContextBase,
+  VIEW_FILTER_CONDITIONS,
+  type ViewFilterGroup,
+  type ViewSort,
 } from "@pstdio/sdk/extensions";
-import { ticketPlanningAttributes } from "../milestones/attributes";
 import { readMilestones } from "../milestones/store";
 import { sortedBySortOrder } from "../utils/sort";
 import { indexedTags } from "./definition-query";
-import { buildTicketAttributes } from "./mappers";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
 import { boardTicketIndex } from "./storage-indexes";
-import { ticketSummaryFields } from "./ticket-query-summary";
 import { ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
 import type { StoredStatus } from "./types";
@@ -24,36 +21,76 @@ export type TicketQueryContext = Pick<
   ExtensionContextBase,
   "files" | "projectId" | "storage" | "settings" | "resources" | "extensionId"
 >;
-export interface TicketViewSelection {
-  where?: StoragePredicate;
-  orderBy?: StorageRecordQuery["orderBy"];
+export interface TicketSelection {
+  filter?: ViewFilterGroup;
+  sorts?: ViewSort[];
+  page?: CollectionPageRequest;
   groups?: string[];
+  // Only trusted internal callers can override field mappings or supply raw index fields.
   select?: string[];
-  owner?: string;
+  fieldOverrides?: Record<string, CollectionQueryField>;
 }
 const filterFields = (filter?: ViewFilterGroup): string[] =>
   filter ? [...filter.rules.map(({ attributeId }) => attributeId), ...(filter.groups ?? []).flatMap(filterFields)] : [];
 
-/** Share view semantics with automation without taking a UI snapshot. */
-export const prepareTicketViewQuery = async (
-  ctx: TicketQueryContext,
-  input: Partial<KanbanRendererQueryParams>,
-  selection: TicketViewSelection = {},
+const requestedFields = ({ filter, groups = [], select, page, sorts }: TicketSelection) =>
+  new Set([
+    ...filterFields(filter),
+    ...groups,
+    ...(!select ? (page?.fields ?? []) : []),
+    ...(sorts ?? []).map(({ attributeId }) => attributeId),
+    ...(page?.search ? (page.searchFields ?? page.fields) : []),
+  ]);
+
+// The SDK tolerates obsolete saved controls. A command must reject a rule that would be dropped.
+const validateFilter = (fields: Record<string, CollectionQueryField>, filter?: ViewFilterGroup) => {
+  if (!filter) return;
+  if (!["and", "or"].includes(filter.conjunction)) throw new Error("Invalid filter conjunction");
+  for (const rule of filter.rules) {
+    const field = fields[rule.attributeId];
+    const valid =
+      VIEW_FILTER_CONDITIONS[field.kind].includes(rule.condition) &&
+      collectionViewSelection({
+        index: "ticket-view",
+        fields: { [rule.attributeId]: field },
+        filter: { conjunction: "and", rules: [rule] },
+      }).where;
+    if (!valid) throw new Error(`Invalid filter for ticket field: ${rule.attributeId}`);
+  }
+  for (const child of filter.groups ?? []) validateFilter(fields, child);
+};
+
+const projectedFields = (
+  input: TicketSelection,
+  requested: Set<string>,
+  fields: ReturnType<typeof ticketViewFields>,
 ) => {
+  for (const id of requested) {
+    if (!Object.hasOwn(fields, id)) throw new Error(`Unknown ticket field: ${id}`);
+  }
+  validateFilter(fields, input.filter);
+  for (const sort of input.sorts ?? []) {
+    if (fields[sort.attributeId].kind === "enum-multi" || !["asc", "desc"].includes(sort.direction))
+      throw new Error(`Invalid sort for ticket field: ${sort.attributeId}`);
+  }
+  return [...new Set(["id", "shorthand", ...(input.page?.fields ?? []).map((id) => fields[id].field)])];
+};
+
+/** Share view semantics with automation without taking a UI snapshot. */
+export const prepareTicketViewQuery = async (ctx: TicketQueryContext, input: TicketSelection) => {
   await ensureTicketStorage(ctx);
   const [statuses] = await Promise.all([
     seedDefaultStatuses(ctx.storage),
     ensureDefaultTags(ctx.storage),
     readMilestones(ctx.storage),
   ]);
-  return indexedTicketViewQuery(ctx, statuses, input, selection);
+  return indexedTicketViewQuery(ctx, statuses, input);
 };
 
 export const indexedTicketViewQuery = async (
   ctx: TicketQueryContext,
   statuses: StoredStatus[],
-  input: Partial<KanbanRendererQueryParams>,
-  selection: TicketViewSelection = {},
+  input: TicketSelection,
 ) => {
   const workflow = await readWorkflowStatuses(ctx, statuses);
   const before = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
@@ -63,14 +100,8 @@ export const indexedTicketViewQuery = async (
   ]);
   const tags = sortedBySortOrder(definitions);
   const { computed, metadata } = state;
-  const attributes = [...buildTicketAttributes(statuses, tags), ...ticketPlanningAttributes(metadata.deadlines)];
-  const groups = [input.settings?.columnGrouping ?? "status", input.settings?.rowGrouping ?? "none"];
-  const requested = new Set([
-    ...filterFields(input.filter),
-    ...groups,
-    ...(input.sorts ?? []).map(({ attributeId }) => attributeId),
-    ...(input.page?.search ? (input.page.searchFields ?? input.page.fields) : []),
-  ]);
+  const groups = input.groups ?? [];
+  const requested = requestedFields(input);
   const dateSort = input.sorts?.[0]?.attributeId;
   const calendarField = ({ created: "createdCalendarOnly", updated: "updatedCalendarOnly" } as Record<string, string>)[
     dateSort ?? ""
@@ -85,7 +116,15 @@ export const indexedTicketViewQuery = async (
         where: { field: calendarField, op: "eq", value: true },
       })
     : undefined;
-  const fields = ticketViewFields(attributes, tags, computed, requested, !calendarRows?.records.length);
+  const fields = ticketViewFields(
+    statuses,
+    tags,
+    metadata.deadlines,
+    computed,
+    requested,
+    !calendarRows?.records.length,
+  );
+  Object.assign(fields, input.fieldOverrides);
   // The date-control translator requests calendar projections for indexed inputs.
   // Translate these locally after it emits the format, using Planner's milestone metadata.
   const { milestoneDate: _milestoneDate, ...viewComputed } = computed;
@@ -97,16 +136,9 @@ export const indexedTicketViewQuery = async (
     filter: input.filter,
     sorts: input.sorts,
     searchFields: input.page?.searchFields ?? input.page?.fields ?? ["title", "id"],
-    select: [
-      ...ticketSummaryFields,
-      "breadcrumb",
-      ...["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"].filter(
-        (field) => !input.page?.fields || input.page.fields.includes(field),
-      ),
-    ],
+    select: input.select ?? projectedFields(input, requested, fields),
     orderBy: [{ field: "position", direction: "asc" }],
     page: input.page,
-    ...selection,
   });
   Object.assign(computed, scope.computed);
   for (const [name, format] of Object.entries(scope.formats ?? {})) {
@@ -130,7 +162,6 @@ export const indexedTicketViewQuery = async (
   };
   scope.computed = computed;
   return {
-    attributes,
     tags,
     statuses,
     workflow: usableWorkflowStatuses(workflow),

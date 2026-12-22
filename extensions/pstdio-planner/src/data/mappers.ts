@@ -14,7 +14,7 @@ import {
 import { ticketPageTarget } from "./ticket-page-target";
 import { resolveTicketHierarchy, type TicketParentLookup, ticketDisplayTitle } from "./ticket-resource-hierarchy";
 import type { TicketSummary } from "./ticket-summary";
-import { isSingleSelectTicketTag, tagValueIds } from "./ticket-tags";
+import { isSingleSelectTicketTag, tagValueIds, ticketTagAttributeId } from "./ticket-tags";
 import type { StoredStatus, StoredTag } from "./types";
 
 export { ticketDisplayTitle } from "./ticket-resource-hierarchy";
@@ -34,14 +34,7 @@ const COLUMN_ACTION_ICONS: Record<string, string> = {
 };
 
 type TagOptionsLookup = Array<{ tag: StoredTag; optionIds: Set<string> }>;
-const DEFAULT_TAG_ATTRIBUTE_IDS: Record<string, string> = {
-  "default-priority": "priority",
-  "default-type": "type",
-  "default-complexity": "complexity",
-};
 const CIRCLE_ICON = "circle";
-
-export const ticketTagAttributeId = (tag: Pick<StoredTag, "id">) => DEFAULT_TAG_ATTRIBUTE_IDS[tag.id] ?? tag.id;
 
 export const createTicketParentLookup = (tickets: TicketSummary[]) =>
   new Map(tickets.map((ticket) => [ticket.id, ticket]));

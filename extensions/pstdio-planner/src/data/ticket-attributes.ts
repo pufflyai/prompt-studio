@@ -1,7 +1,13 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { readTagDefinitions } from "./definition-query";
-import { ticketTagAttributeId } from "./mappers";
-import { assertOneTagValue, isSingleSelectTicketTag, sameTicketTags, tagValue, withTagValue } from "./ticket-tags";
+import {
+  assertOneTagValue,
+  isSingleSelectTicketTag,
+  sameTicketTags,
+  tagValue,
+  ticketTagAttributeId,
+  withTagValue,
+} from "./ticket-tags";
 import type { StoredTag, StoredTicket } from "./types";
 
 const selectedTagOptions = (value: unknown, options: Set<string>) => {

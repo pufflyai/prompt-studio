@@ -1,6 +1,13 @@
 import { sortedBySortOrder } from "../utils/sort";
 import type { StoredTag, StoredTicket, StoredTicketTags } from "./types";
 
+const DEFAULT_TAG_ATTRIBUTE_IDS: Record<string, string> = {
+  "default-priority": "priority",
+  "default-type": "type",
+  "default-complexity": "complexity",
+};
+export const ticketTagAttributeId = (tag: Pick<StoredTag, "id">) => DEFAULT_TAG_ATTRIBUTE_IDS[tag.id] ?? tag.id;
+
 type TagValue = StoredTicketTags[string];
 
 // Existing projects may have seeded the planner-owned Type tag before it became scalar.

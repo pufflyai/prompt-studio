@@ -30,9 +30,10 @@ import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
 import { worktreeCreatedHook } from "./src/hooks/worktree-created";
 import { plannerKeyboardCommands, plannerShortcuts } from "./src/keyboard";
 import { commands as milestoneCommands } from "./src/milestones/commands";
+import { ticketResourceKind } from "./src/resource-kinds";
 import { ticketText } from "./src/text-source";
 import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
-import { createPlannerUi, ticketResourceKind } from "./src/ui-contributions";
+import { createPlannerUi } from "./src/ui-contributions";
 
 const plannerUi = createPlannerUi(import.meta.url);
 
@@ -170,6 +171,13 @@ export default defineExtension({
   resourceKinds: [ticketResourceKind],
   keybindings: [
     ...plannerShortcuts,
+    defineKeybinding({
+      id: "go-review-queue",
+      layer: "go",
+      key: "R",
+      sticky: true,
+      action: plannerUi.reviewQueueTarget,
+    }),
     defineKeybinding({ id: "go-tickets", layer: "go", key: "K", sticky: true, action: ticketsPageTarget }),
   ],
   navigationTrees: plannerUi.navigationTrees,

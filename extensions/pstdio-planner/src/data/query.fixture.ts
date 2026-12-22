@@ -1,6 +1,6 @@
 import type { ExtensionStorageApi, ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "../commands/command-context.fixture";
-import { queryTicketPage } from "./query-ticket-page";
+import { queryTicketPage } from "./ticket-board-page";
 import type { TicketContext } from "./ticket-identity";
 import { emptyWorkflowStatuses, type WorkflowStatusSelections } from "./workflow-statuses";
 

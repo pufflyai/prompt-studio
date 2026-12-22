@@ -2,6 +2,7 @@ import type { createWebviewClient, ResourceRef } from "@pstdio/sdk/extensions";
 import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { useLayoutEffect, useState } from "react";
 import type { listReviewRequestsCommand, openReviewRequestCommand, reviewCommand } from "../commands/review-requests";
+import { reviewPageSize } from "../data/review-request-types";
 import { plannerTicketsChanged } from "../events";
 import { usePlannerQuery } from "./use-planner-query";
 
@@ -13,15 +14,20 @@ export type TicketRequestsCommands = {
 export type TicketRequestsClient = ReturnType<typeof createWebviewClient<TicketRequestsCommands>>;
 const events = [plannerTicketsChanged];
 
-export const useTicketRequests = (client: TicketRequestsClient, resource: ResourceRef) => {
+export const useTicketRequests = (client: TicketRequestsClient, resource: ResourceRef, pendingOnly = false) => {
   const scope = useWebviewScope(client.queries);
   const [offset, setOffset] = useState(0);
   const query = client.commands["review-requests.list"].query(
-    { ticket: resource.id, offset },
+    { ticket: resource.id, offset, ...(pendingOnly ? { openOnly: true } : {}) },
     { resource, events, dependency: { resourceId: resource.id } },
   );
   const state = usePlannerQuery(client, query);
   const visible = useWebviewVisibility();
+  const total = state.value?.total;
+  useLayoutEffect(() => {
+    if (total !== undefined && offset > 0 && offset >= total)
+      setOffset(Math.max(0, Math.floor((total - 1) / reviewPageSize) * reviewPageSize));
+  }, [offset, total]);
   const [owner, setOwner] = useState<{ query: typeof query; abort: AbortController }>();
   useLayoutEffect(() => {
     if (!visible) return;
@@ -40,8 +46,15 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
       return;
     return action();
   };
-  const answer = (requestId: string, response: Parameters<TicketRequestsClient["commands"]["review"]>[0]["response"]) =>
-    run(() => client.commands.review({ requestId, response }));
+  const answer = async (
+    requestId: string,
+    response: Parameters<TicketRequestsClient["commands"]["review"]>[0]["response"],
+  ) => {
+    const saved = await run(() => client.commands.review({ requestId, response }));
+    // A retired form cannot report success and discard its draft.
+    if (!saved) throw new DOMException("Review is no longer active", "AbortError");
+    return saved;
+  };
   const openChat = (requestId: string) => run(() => client.commands["review-requests.open"]({ requestId }));
   return { ...state, answer, openChat, offset, setOffset };
 };

@@ -129,7 +129,12 @@ const meta: CanvasMeta<typeof RequestsPanel> = {
       </Box>
     ),
   ],
-  args: { row, onAnswer: async () => {}, onOpenChat: async () => {} },
+  args: {
+    row,
+    t: (key, value, args) => (value ?? key).replace(/{{(\w+)}}/g, (_, name) => String(args?.[name] ?? "")),
+    onAnswer: async () => {},
+    onOpenChat: async () => {},
+  },
 };
 export default meta;
 type Story = CanvasFrame<typeof RequestsPanel>;

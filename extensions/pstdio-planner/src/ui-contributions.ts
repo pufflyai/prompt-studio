@@ -30,13 +30,12 @@ import { ticketPageTarget } from "./data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
 import { ticketPlanningAttributes } from "./milestones/attributes";
 import { milestonesChanged } from "./milestones/contracts";
+import { createReviewQueuePage } from "./review-queue-page";
 import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
 import { queryWorkflowSettings, saveWorkflowSettings, workflowSettingKeys } from "./views/workflow-settings";
-
-export { ticketResourceKind } from "./resource-kinds";
 
 const createTagSettingsView = (baseUrl: string) =>
   defineView({
@@ -92,7 +91,7 @@ const createTicketFilesView = () =>
 
 const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
 
-const createPlanningNavigation = (ticketsPage: PageRef) =>
+const createPlanningNavigation = (ticketsPage: PageRef, reviewQueue: ReturnType<typeof createReviewQueuePage>) =>
   defineView({
     id: "planning-navigation",
     title: projectPlanningTitle,
@@ -111,6 +110,7 @@ const createPlanningNavigation = (ticketsPage: PageRef) =>
               icon: "square-kanban",
               target: { kind: "page", page: ticketsPage },
             },
+            reviewQueue.node,
           ],
         },
       ],
@@ -242,8 +242,10 @@ export const createPlannerUi = (baseUrl: string) => {
     editor.ref,
     requests.ref,
   );
-  const planningNavigation = createPlanningNavigation(ticketsPage.ref);
+  const reviewQueue = createReviewQueuePage(baseUrl);
+  const planningNavigation = createPlanningNavigation(ticketsPage.ref, reviewQueue);
   return {
+    reviewQueueTarget: reviewQueue.node.target,
     views: [
       statusSettings,
       { ...tickets, body: { ...tickets.body, supportsFieldsOnly: true } },
@@ -252,11 +254,12 @@ export const createPlannerUi = (baseUrl: string) => {
       properties,
       tagSettings,
       requests,
+      reviewQueue.view,
       workflowSettings,
       milestonesSettings,
       planningNavigation,
     ],
-    pages: [ticketsPage, ticketDetailPage, requestsPage],
+    pages: [ticketsPage, ticketDetailPage, requestsPage, reviewQueue.page],
     placements: [ticketBoardPanel],
     viewMenus: [
       defineViewMenu({

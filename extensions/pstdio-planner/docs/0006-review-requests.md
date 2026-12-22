@@ -2,6 +2,16 @@
 
 **Needs attention** collects decisions a person needs to make. Use a request only for an unresolved choice that the agent cannot settle from existing instructions or authority.
 
+## Review several tickets
+
+Open **Project Planning → Review Queue**. Choose **Review** on a ticket, answer its question and select **Submit answer**. For a task, use **Confirm completed**. After the last answer on a ticket, the queue selects another pending ticket. Use Tab and Enter to work through the queue with the keyboard.
+
+The queue shows up to 25 active tickets with open requests, newest first. Use **Previous** and **Next** to change pages. A blocker or upcoming deadline alone does not put a ticket in the queue. Open **Needs attention** on the ticket to see earlier answers.
+
+Drafts stay in this queue while you switch tickets. If an answer fails, correct it and submit again. Closing the queue or switching projects clears unsent drafts.
+
+## Request a decision
+
 Post handoffs for review or delivery as comments in the ticket’s Activity. Use the [review handoff format](../../../documentation/guidance/0008-planning.md#7-review-handoff-comments).
 
 Identify the ticket in the title and keep request text to at most 80 words, excluding document links. Prefer **Problem**, **Solution**, and **Downside**, with one short sentence per part; use another structure when it makes the decision clearer. Include each choice’s main cost and a marked recommendation. Keep question and option labels short, without repeating the summary.

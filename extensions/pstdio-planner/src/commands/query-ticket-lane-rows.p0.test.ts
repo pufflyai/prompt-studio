@@ -220,6 +220,11 @@ test("opening a saved lane does not seed project data or migrate records", async
     sorts: [{ attributeId: "created", direction: "desc" as const }],
   };
   await queryParentLane.run(ctx, input);
+  const staleSort = await queryParentLane.run(ctx, {
+    ...input,
+    sorts: [{ attributeId: "removed-tag", direction: "desc" }],
+  });
+  expect(staleSort?.rows).toEqual([]);
   await discloseParent.run(ctx, { ...input, rowId: "missing" });
   expect(await parentLaneOptions.run(ctx, {})).toContainEqual(expect.objectContaining({ id: "default-type-feature" }));
   expect(counter.writes).toBe(0);

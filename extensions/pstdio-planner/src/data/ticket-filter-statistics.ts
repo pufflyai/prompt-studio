@@ -1,6 +1,6 @@
 import type { CollectionPage, StorageAggregateQuery, StoragePredicate } from "@pstdio/sdk/extensions";
-import { ticketTagAttributeId } from "./mappers";
-import { ticketViewComputedFields, ticketViewFields } from "./ticket-view-fields";
+import { ticketTagAttributeId } from "./ticket-tags";
+import { ticketTagViewField, ticketViewComputedFields } from "./ticket-view-fields";
 import type { prepareTicketViewQuery, TicketQueryContext } from "./ticket-view-selection";
 
 type TicketView = Awaited<ReturnType<typeof prepareTicketViewQuery>>;
@@ -68,11 +68,9 @@ const optionCounts = async (
 };
 
 export const readTicketFilterStatistics = async (storage: Storage, view: TicketView, page: CollectionPage) => {
-  const descriptors = view.attributes.filter(
-    (field) => field.filterable && (field.type.kind === "enum" || field.type.kind === "enum-multi"),
-  );
   const computed = { ...view.scope.computed };
-  const fields = ticketViewFields(view.attributes, view.tags, computed, new Set(descriptors.map(({ id }) => id)));
+  const fields = view.fields;
+  for (const tag of view.tags) computed[fields[ticketTagAttributeId(tag)].field] = ticketTagViewField(tag);
   const all = [view.scope.where, view.scope.search].filter((part) => part !== undefined);
   const tags = new Map(view.tags.map((tag) => [ticketTagAttributeId(tag), tag.id]));
   const formats = view.scope.formats;
@@ -85,9 +83,9 @@ export const readTicketFilterStatistics = async (storage: Storage, view: TicketV
     ? page.groups.filter(({ parent }) => !parent).reduce((total, { count }) => total + count, 0)
     : page.filteredTotal;
   const result: Record<string, Statistic> = {};
-  for (const { id, type } of descriptors) {
+  for (const [id, type] of Object.entries(fields)) {
     if (type.kind !== "enum" && type.kind !== "enum-multi") continue;
-    const options = type.options.map(({ value }) => value);
+    const options = (type.options ?? []).map(({ value }) => value);
     const field = fields[id].field;
     const isGrouped = view.scope.groups[0]?.field === id && view.scope.groups.length === 1;
     const counts = isGrouped
