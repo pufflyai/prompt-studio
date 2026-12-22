@@ -8,6 +8,7 @@ test("ticket discovery and moves work without any view", async () => {
   const { fields } = await ticketFieldsCommand.run(f.ctx, {});
   expect(ticketCollection.ref).toEqual({ kind: "collection", id: "tickets" });
   expect(fields.find((field) => field.id === "status")?.options?.some((item) => item.value === "done")).toBe(true);
+  expect(fields.find((field) => field.id === "archived")?.displayable).toBe(true);
   expect(fields.every((item) => !("display" in item || "icon" in item))).toBe(true);
   const [first, second, third] = f.tickets;
   await moveTicket(f.ctx, { ticketId: third.id, changes: { status: "done" }, order: { beforeTicketId: first.id } });
@@ -61,7 +62,6 @@ test("ticket operations have no presentation or webview dependencies", async () 
     "query-ticket-page",
     "ticket-view-fields",
     "ticket-view-selection",
-    "ticket-hierarchy-fields",
     "ticket-details",
     "ticket-relationships",
     "move-ticket",

@@ -21,7 +21,7 @@ export const ticketFieldsCommand = defineCommand({
       sortable: field.kind !== "enum-multi" && field.sortable !== false,
       groupable:
         field.kind === "enum" && !["archived", "milestoneState", "needsAttention", "reviewRequests"].includes(id),
-      displayable: !["title", "parentId", "archived", "reviewRequests", "shorthand"].includes(id),
+      displayable: !["title", "parentId", "reviewRequests", "shorthand"].includes(id),
       ...(field.options ? { options: field.options } : {}),
     }));
     // Existing saved settings refer to the related resources field.

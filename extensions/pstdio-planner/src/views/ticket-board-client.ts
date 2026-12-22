@@ -1,6 +1,7 @@
 import type { BoardView, BoardViews } from "@pstdio/sdk/extensions";
 import type { KanbanRendererViewsSource } from "@pstdio/ui/kanban-renderer";
 import type { archiveTicketColumnActionCommand } from "../commands/archive-ticket";
+import type { attachTicketFileCommand } from "../commands/attach-ticket-file";
 import type { createTicketCommand } from "../commands/create-ticket";
 import type { ticketParents } from "../commands/parent-lane";
 import type { ticketFieldsCommand, ticketMoveCommand } from "../commands/ticket-collection";
@@ -13,6 +14,7 @@ export interface BoardCommands {
   "tickets.move": typeof ticketMoveCommand;
   "tickets.fields": typeof ticketFieldsCommand;
   "tickets.details": typeof ticketDetailsCommand;
+  "attach-file": typeof attachTicketFileCommand;
   "create-ticket": typeof createTicketCommand;
   "ticket-column-action": typeof archiveTicketColumnActionCommand;
   "tickets.parents": typeof ticketParents;

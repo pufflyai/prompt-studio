@@ -1,4 +1,5 @@
 {
+  "reactTickets.partial": "チケットを作成しました。ファイルを再度追加する前に添付ファイルを確認してください。",
   "reactTickets.title": "チケット (React)",
   "reactTickets.review": "ここでレビュー",
   "reactTickets.all": "すべてのチケット",

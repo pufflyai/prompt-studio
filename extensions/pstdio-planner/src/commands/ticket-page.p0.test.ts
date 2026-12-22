@@ -136,6 +136,20 @@ test("Ticket projections use stable IDs, projected tags and global counts even w
     ...input,
     filter: { conjunction: "and", rules: [{ attributeId: "parentId", condition: "is-empty" }] },
   });
+  for (const [attributeId, condition, value, expected] of [
+    ["parentId", "is-empty", undefined, ["one"]],
+    ["parentId", "is", "one", ["two"]],
+    ["id", "is", "two", ["two"]],
+  ] as const) {
+    const filter = { conjunction: "and" as const, rules: [{ attributeId, condition, value }] };
+    const page = { limit: 25, offset: 0, fields: ["title", "id"], search: "" };
+    const board = await queryTickets(ctx, { filter, page });
+    const details = await ticketDetailsCommand.run(ctx, { filter, page });
+    const projected = await ticketPageCommand.run(ctx, { filter, page, fields: ["id"] });
+    expect(board.rows.map((r) => r.id)).toEqual([...expected]);
+    expect(details.tickets.map((r) => r.id)).toEqual([...expected]);
+    expect(projected.rows.map((r) => r.id)).toEqual([...expected]);
+  }
   expect(roots.page.filteredTotal).toBe(1);
   expect(roots.rows[0].id).toBe("one");
   await expect(

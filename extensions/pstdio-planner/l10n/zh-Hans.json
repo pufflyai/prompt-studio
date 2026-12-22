@@ -1,4 +1,5 @@
 {
+  "reactTickets.partial": "已创建工单。请先检查附件，再重新添加文件。",
   "reactTickets.title": "工单 (React)",
   "reactTickets.review": "在此审核",
   "reactTickets.all": "所有工单",

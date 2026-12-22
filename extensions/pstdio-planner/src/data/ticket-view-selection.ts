@@ -26,9 +26,8 @@ export interface TicketSelection {
   sorts?: ViewSort[];
   page?: CollectionPageRequest;
   groups?: string[];
-  // Only trusted internal callers can override field mappings or supply raw index fields.
+  // Only trusted internal callers can supply raw index fields.
   select?: string[];
-  fieldOverrides?: Record<string, CollectionQueryField>;
 }
 const filterFields = (filter?: ViewFilterGroup): string[] =>
   filter ? [...filter.rules.map(({ attributeId }) => attributeId), ...(filter.groups ?? []).flatMap(filterFields)] : [];
@@ -124,7 +123,6 @@ export const indexedTicketViewQuery = async (
     requested,
     !calendarRows?.records.length,
   );
-  Object.assign(fields, input.fieldOverrides);
   // The date-control translator requests calendar projections for indexed inputs.
   // Translate these locally after it emits the format, using Planner's milestone metadata.
   const { milestoneDate: _milestoneDate, ...viewComputed } = computed;

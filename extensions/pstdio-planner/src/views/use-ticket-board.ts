@@ -70,6 +70,21 @@ function useTicketWindow(
   );
   const key = JSON.stringify([selection, sorts, search, limit, collapsedGroups, groups, fields]);
   const position = continuation?.key === key ? continuation : undefined;
+  const visible = useWebviewVisibility();
+  const accumulated = !!position?.previous;
+  // A linked resource can change without advancing the ticket revision. Re-read the
+  // whole selection on invalidation rather than retaining stale links on earlier pages.
+  useLayoutEffect(() => {
+    if (!accumulated) return;
+    if (!visible) {
+      advance(undefined);
+      return;
+    }
+    const unsubscribe = events.map((event) => client.events.subscribe(event, () => advance(undefined)));
+    return () => {
+      for (const stop of unsubscribe) stop();
+    };
+  }, [visible, accumulated, client]);
   const { offset = 0, cursor, revision } = position ?? {};
   const request = useMemo<CollectionPageRequest>(
     () => ({
@@ -92,7 +107,7 @@ function useTicketWindow(
       sorts,
       groups,
       relationships: fields.includes("workspace"),
-      reviews: fields.includes("reviewRequests"),
+      reviews: fields.includes("needsAttention") || fields.includes("reviewRequests"),
     },
     { events },
   );

@@ -46,9 +46,10 @@ test("React Tickets reviews in place and preserves the native board", async ({ p
     const card = (name: string) => board.getByTestId("renderer-card").filter({ hasText: name }).first();
     const review = board.getByRole("button", { name: "Review in place" });
     await expect(review).toHaveAttribute("aria-pressed", "false");
-    await review.click();
+    // The default Needs attention badge should open the form in this placement.
+    await card("Decide on the rollout").getByRole("button", { name: "1 item needs attention" }).click();
+    await expect(review).toHaveAttribute("aria-pressed", "true");
     const input = board.getByRole("textbox");
-    await card("Decide on the rollout").click();
     await input.fill("Deploy in stages");
     await card("Verify release notes").click();
     await expect(input).toHaveValue("");

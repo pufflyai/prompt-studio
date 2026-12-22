@@ -1,4 +1,4 @@
-import type { CollectionQueryField } from "@pstdio/sdk/data";
+import { type CollectionQueryField, collectionViewSelection } from "@pstdio/sdk/data";
 import type { StorageExpression, StorageRecordQuery } from "@pstdio/sdk/extensions";
 import type { Deadline } from "../milestones/contracts";
 import { sortedBySortOrder } from "../utils/sort";
@@ -40,12 +40,34 @@ export const ticketViewFields = (
 ) => {
   const fields: Record<string, CollectionQueryField> = {
     title: { field: "title", kind: "string" },
-    id: { field: "id", kind: "string" },
+    id: {
+      field: "id",
+      kind: "string",
+      // Full-text search includes the displayed hierarchy. Filters always compare the stable ID.
+      search: (value) => ({
+        any: [
+          { field: "id", op: "textContains", value },
+          { field: "breadcrumb", op: "textContains", value },
+        ],
+      }),
+    },
     shorthand: { field: "shorthand", kind: "string" },
     created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },
     updated: { field: "updatedAt", kind: "date", ...(instantOrder ? { orderField: "updatedInstant" } : {}) },
     parent: { field: "parentShorthand", kind: "string" },
-    parentId: { field: "parentId", kind: "string" },
+    parentId: {
+      field: "parentId",
+      kind: "string",
+      // Parent lanes need an exact key lookup. Keep all other saved string conditions intact.
+      filter: (rule) =>
+        rule.condition === "is" && typeof rule.value === "string" && rule.value
+          ? { field: "parentId", op: "eq", value: rule.value }
+          : collectionViewSelection({
+              index: "ticket-view",
+              fields: { parentId: { field: "parentId", kind: "string" } },
+              filter: { conjunction: "and", rules: [rule] },
+            }).where,
+    },
     status: { field: "statusId", kind: "enum", options: namedOptions(sortedBySortOrder(statuses)) },
     archived: {
       field: "archiveState",

@@ -3,7 +3,6 @@ import { readTicketRecords } from "./query-ticket-page";
 import { reviewLinkProjectionFields } from "./review-link-projections";
 import { readReviewCounts } from "./review-query-counts";
 import { readTicketFilterStatistics } from "./ticket-filter-statistics";
-import { ticketHierarchyFields } from "./ticket-hierarchy-fields";
 import { ticketQuerySummary, ticketSummaryFields } from "./ticket-query-summary";
 import { readTicketRelationships } from "./ticket-relationships";
 import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
@@ -32,7 +31,6 @@ export const readTicketDetails = async (
   const displayFields = input.page?.fields;
   const prepared = await prepareTicketViewQuery(ctx, {
     page: input.page,
-    fieldOverrides: ticketHierarchyFields,
     filter: input.filter,
     sorts: input.sorts,
     groups: input.groups,

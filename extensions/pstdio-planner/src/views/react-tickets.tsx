@@ -1,5 +1,6 @@
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import type { CollectionBadgeItem, KanbanRendererAttributeDescriptor, NavigationTarget } from "@pstdio/sdk/extensions";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
 import {
   type AttributeDescriptor,
   CollectionBadge,
@@ -9,6 +10,7 @@ import {
 } from "@pstdio/ui/kanban-renderer";
 import { useLayoutEffect, useRef, useState } from "react";
 import { resourceLinkTarget } from "../data/resource-link-target";
+import { REVIEW_REQUEST_ITEMS_ATTRIBUTE } from "../data/review-request-summary";
 import type { presentTicketDetails } from "../data/ticket-presentation";
 import { createTicketFormConfig, localizeTicketFormOption, localizeTicketFormValue } from "../ticket-create-form";
 import { PlannerReadError } from "./planner-read-error";
@@ -27,6 +29,7 @@ const attribute = (
   field: KanbanRendererAttributeDescriptor,
   t: Props["t"],
   open: (target: NavigationTarget) => void,
+  review: (id: string) => void,
 ): AttributeDescriptor => {
   const { type, display, label, ...rest } = field;
   const items = display?.itemsAttributeId;
@@ -40,6 +43,10 @@ const attribute = (
     ...(items
       ? {
           render: (_value, row) => {
+            const activate = (action?: NavigationTarget) => {
+              if (items === REVIEW_REQUEST_ITEMS_ATTRIBUTE) return () => review(row.id);
+              if (action) return () => open(action);
+            };
             const badges = row.attributes[items] as CollectionBadgeItem[] | undefined;
             return (
               <Flex gap="xs" wrap="wrap">
@@ -50,7 +57,7 @@ const attribute = (
                     icon={item.icon}
                     color={item.color}
                     tooltip={item.tooltip}
-                    onClick={item.action ? () => open(item.action!) : undefined}
+                    onClick={activate(item.action)}
                   />
                 ))}
               </Flex>
@@ -92,6 +99,55 @@ function ParentLane({ lane, t }: { lane: ReturnType<typeof useTicketWindow>["par
   );
 }
 
+async function attachFiles(
+  { client, t, assertActive }: Pick<Props, "client" | "t" | "assertActive">,
+  ticketId: string,
+  submission: Parameters<NonNullable<KanbanRendererProps<Row>["onCreateRow"]>>[0],
+) {
+  // The ticket already exists. Retain the remaining files on failure without resubmitting the create.
+  const remaining = new Set(submission.files);
+  try {
+    for (const file of remaining) {
+      const data = await file.arrayBuffer();
+      assertActive();
+      const uploaded = await client.files.upload({
+        name: file.name,
+        mimeType: file.type || undefined,
+        data,
+        scope: { type: "resource", id: ticketId },
+      });
+      assertActive();
+      if (!uploaded.hash) throw Error(t("reactTickets.upload", "The file could not be verified."));
+      const attached = await client.commands["attach-file"]({
+        ticketId,
+        ref: { ...uploaded, hash: uploaded.hash },
+      });
+      if (!attached) throw Error(t("reactTickets.upload", "The file could not be verified."));
+      remaining.delete(file);
+      submission.onAttachmentSaved?.(file);
+    }
+  } catch (cause) {
+    const error = new UnresolvedSubmissionError(
+      {
+        isRetained: () => remaining.size > 0,
+        copyDraft: () =>
+          navigator.clipboard.writeText(
+            JSON.stringify({ ticket: ticketId, files: [...remaining].map((file) => file.name) }),
+          ),
+        dismiss: () => {},
+        discard: () => {
+          remaining.clear();
+          submission.onDiscard?.();
+        },
+      },
+      cause,
+      t("reactTickets.partial", "Ticket created. Check its attachments before adding any files again."),
+    );
+    submission.onSettled?.(error);
+    throw error;
+  }
+}
+
 function useActions({ client, t, write, setError, assertActive }: Props) {
   const open = (target: NavigationTarget) => {
     assertActive();
@@ -115,25 +171,15 @@ function useActions({ client, t, write, setError, assertActive }: Props) {
     createRow: createTicketFormConfig(t),
     onCreateRow: (submission) =>
       write("create", async () => {
-        const attachments = [];
-        for (const file of submission.files) {
-          const data = await file.arrayBuffer();
-          assertActive();
-          const uploaded = await client.files.upload({ name: file.name, mimeType: file.type, data });
-          if (!uploaded.hash) throw Error(t("reactTickets.upload", "The file could not be verified."));
-          attachments.push({ ...uploaded, hash: uploaded.hash });
-        }
-        assertActive();
         const attributes = { ...submission.attributeValues };
         if (submission.columnAttributeId && !(submission.columnAttributeId in attributes))
           attributes[submission.columnAttributeId] = submission.columnId;
         const created = await client.commands["create-ticket"]({
           content: String(submission.values.content ?? ""),
           attributes,
-          attachments,
         });
         submission.onAdmitted?.();
-        for (const file of submission.files) submission.onAttachmentSaved?.(file);
+        await attachFiles({ client, t, assertActive }, created.id, submission);
         submission.onSettled?.();
         if (submission.openCreatedRow !== false && submission.canOpenCreatedRow?.() !== false) open(created.target);
         submission.onOpenSettled?.();
@@ -158,12 +204,12 @@ function TicketBoard(props: Props) {
   useLayoutEffect(() => {
     if (selectedId) detail.current?.focus();
   }, [selectedId]);
-  const inspect = (row: Row) => {
+  const inspect = (id: string) => {
     setReview(true);
-    select(row.id);
+    select(id);
   };
   const reviewTitle = t("reactTickets.review", "Review in place");
-  const activate = (row: Row) => (review ? inspect(row) : open(row.target));
+  const activate = (row: Row) => (review ? inspect(row.id) : open(row.target));
   return (
     <Flex h="full" minH="0" direction={{ base: "column", lg: "row" }}>
       <Box minW="0" minH="0" flex="1" position="relative">
@@ -180,7 +226,7 @@ function TicketBoard(props: Props) {
           <KanbanRenderer<Row>
             storageKey={storageKey}
             rows={data.rows}
-            attributes={data.attributes.map((item) => attribute(item, t, open))}
+            attributes={data.attributes.map((item) => attribute(item, t, open, inspect))}
             page={page}
             viewsSource={viewsSource}
             defaultSettings={initial.settings}
@@ -219,7 +265,7 @@ function TicketBoard(props: Props) {
             }}
             getRowContextMenuActions={(row) => [
               { key: "open", label: t("reactTickets.open", "Open ticket"), onClick: () => open(row.target) },
-              { key: "review", label: reviewTitle, onClick: () => inspect(row) },
+              { key: "review", label: reviewTitle, onClick: () => inspect(row.id) },
             ]}
             emptyTitle={t("kanbanRenderers.tickets.emptyTitle", "No tickets yet")}
             {...actions}
