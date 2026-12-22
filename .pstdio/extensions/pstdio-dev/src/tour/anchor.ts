@@ -59,8 +59,7 @@ export function watchAnchor(
     }
     // Clicking Next outside a transient menu would dismiss it and hide the next control.
     const transient =
-      mode === "observe" &&
-      target?.closest('[data-scope="popover"][data-part="content"],[role="menu"],[role="listbox"]');
+      mode === "observe" && target?.closest('[data-scope="popover"][data-part="content"],[role="menu"]');
     const bounds = transient ? undefined : target?.getBoundingClientRect();
     const rect = target && bounds ? visiblePart(target, bounds) : null;
     if (
