@@ -1,6 +1,5 @@
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { createElement } from "react";
-import i18n from "@/i18n";
 import { apiClientOptions, buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -39,7 +38,6 @@ import {
 } from "@/workbench/public/extensions";
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
-import { ExtensionConnectionsCard } from "./components/extension-connections-card";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
 import { createSharedTableViews } from "./extension-board-views";
 import {
@@ -47,6 +45,7 @@ import {
   openSessionCommandResult,
   prepareExtensionCommandArgs,
 } from "./extension-command-handler";
+import { registerConnectionSettings } from "./extension-connection-settings";
 import { documentImageFiles } from "./extension-document-image-files";
 import {
   createDashboardKanbanAdapter,
@@ -134,24 +133,12 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
     for (const extension of metadata.extensions) {
       const definitions = metadata.connections?.filter((connection) => connection.extensionId === extension.id);
       if (!definitions?.length) continue;
-      const id = `${extension.id}.connections`;
-      const title = i18n.t("projects:projectSettings.extensionsPanel.connections.title");
       disposables.push(
-        ctx.views.registerView({
-          id,
-          title,
-          body: { kind: "react", render: () => createElement(ExtensionConnectionsCard, { projectId, definitions }) },
-        }),
-      );
-      disposables.push(
-        ctx.settings.registerPanel({
-          id,
-          title,
+        registerConnectionSettings(ctx, {
+          projectId,
+          definitions,
+          id: `${extension.id}.connections`,
           extension: { id: extension.id, title: extension.displayName ?? extension.name },
-          section: "extensions",
-          scope: "project",
-          kind: "view",
-          viewId: id,
         }),
       );
     }

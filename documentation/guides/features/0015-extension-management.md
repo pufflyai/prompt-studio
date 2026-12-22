@@ -24,7 +24,9 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 
 Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. For an enabled tool with settings or connections, choose **Configure** to open **Settings → Extensions**. Closing Settings returns you to the tool.
 
-Select the tool in Settings. If it has several pages, choose **Connections**. Choose **Connect** beside the service. For device sign-in, copy the code and open the provider link to enter it. Choose **Cancel sign-in** to stop a pending request or **Disconnect** to remove a connected account.
+Select the tool in Settings. If it has several pages, choose **Connections**. For a token-based connection, fill in **Service URL** if shown and enter the token in **Credential** or **API token**. Then choose **Connect** beside the service. For device sign-in, copy the code and open the provider link to enter it. Choose **Cancel sign-in** to stop a pending request or **Disconnect** to remove a connected account.
+
+To remove access while a tool is disabled, open its page in **Extensions** and choose **Configure**. In Settings, choose **Disconnect** for OAuth or revoke the saved sign-in for the listed service URL. Revoking a shared sign-in affects all projects that use it.
 
 To manage schedules across extensions, open **Settings → Project → Automations**. **Contributions** lists what the tool adds, such as commands, views and skills. **Delete extension** removes its files.
 

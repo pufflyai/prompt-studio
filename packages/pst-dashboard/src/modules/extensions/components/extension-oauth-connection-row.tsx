@@ -11,15 +11,17 @@ import { type ConnectionDefinition, getExtensionConnectionOperations } from "../
 import { ExtensionOAuthConnectionControls } from "./extension-oauth-connection-controls";
 
 interface ExtensionOAuthConnectionRowProps {
+  removalOnly?: boolean;
   authority: string;
   definition: ConnectionDefinition;
   projectId: string;
 }
 
 export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowProps) => {
-  const { authority, definition, projectId } = props;
+  const { authority, definition, projectId, removalOnly } = props;
   const owner = getRuntimeCollections();
   const api = getRuntimeApiClient(owner).extensions;
+  const [removed, setRemoved] = useState(false);
   const [busy, setBusy] = useState<"connect" | "disconnect">();
   const [prompt, setPrompt] = useState<StartExtensionOAuthResponse>();
   const { t } = useTranslation("projects");
@@ -29,6 +31,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
   const queryClient = useQueryClient();
   const queryKey = ["extension-oauth-status", authority, ...address] as const;
   const query = useQuery<ExtensionOAuthStatusResponse>({
+    enabled: !removalOnly,
     queryKey,
     queryFn: () => api.connectionOAuthStatus(...address),
     refetchOnWindowFocus: "always",
@@ -44,6 +47,14 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     setPrompt(started);
     if (!started.userCode) window.open(started.authorizationUrl, "_blank", "noopener,noreferrer");
   };
+  const markDisconnected = () => {
+    if (!current()) return;
+    setPrompt(undefined);
+    // Disabled instances allow deletion but have no active status endpoint.
+    if (!removalOnly) return;
+    setRemoved(true);
+    queryClient.setQueryData(queryKey, { status: "disconnected" });
+  };
   const change = async (action: "connect" | "disconnect") => {
     if (!current() || busy) return;
     const { accountId, accountOrigin } = getDashboardScopedQueries(owner).getScope();
@@ -53,7 +64,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     try {
       if (action === "disconnect") {
         await api.disconnectConnectionOAuth(...address, expected);
-        if (current()) setPrompt(undefined);
+        markDisconnected();
       } else {
         setPrompt(undefined);
         const started = await api.startConnectionOAuth(...address, expected);
@@ -67,26 +78,30 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
         });
     } finally {
       if (current()) {
-        await query.refetch();
+        if (!removalOnly) await query.refetch();
         setBusy(undefined);
       }
     }
   };
 
+  const removalStatus = removed ? "disconnected" : undefined;
   const activePrompt =
     query.data?.status === "authorizing" && query.data.attemptId === prompt?.attemptId ? prompt : undefined;
 
   return (
     <ExtensionOAuthConnectionControls
       label={resolveLocalizableString(definition.label, definition.extensionId, undefined, owner, projectId)}
-      status={query.data?.status}
-      authorizationFailed={query.data && query.data.status !== "connected" && query.data.authorizationFailed}
+      removalOnly={removalOnly}
+      status={removalOnly ? removalStatus : query.data?.status}
+      authorizationFailed={
+        !removalOnly && query.data && query.data.status !== "connected" && query.data.authorizationFailed
+      }
       busy={busy}
-      setupUrl={definition.setupUrl}
+      setupUrl={removalOnly ? undefined : definition.setupUrl}
       authorizationUrl={activePrompt?.authorizationUrl}
       userCode={activePrompt?.userCode}
       error={errorNotice}
-      failed={query.isError && !query.data}
+      failed={!removalOnly && query.isError && !query.data}
       onRetry={() => void query.refetch()}
       onConnect={() => void change("connect")}
       onDisconnect={() => void change("disconnect")}

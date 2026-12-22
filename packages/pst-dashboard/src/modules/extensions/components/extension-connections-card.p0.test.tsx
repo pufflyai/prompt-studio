@@ -22,6 +22,7 @@ const renderConnection = (
   configured: boolean,
   savedSignIns?: SavedExtensionSignIn[],
   storedBaseUrl = connection.baseUrl,
+  removalOnly = false,
 ) => {
   const client = new QueryClient();
   const projectId = "fixture-project";
@@ -34,7 +35,7 @@ const renderConnection = (
   return renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <QueryClientProvider client={client}>
-        <ExtensionConnectionsCard projectId={projectId} definitions={[connection]} />
+        <ExtensionConnectionsCard projectId={projectId} definitions={[connection]} removalOnly={removalOnly} />
       </QueryClientProvider>
     </ChakraProvider>,
   );
@@ -94,4 +95,29 @@ test("the device code and sign-in link only appear during device authorization",
   expect(connected).not.toContain("TEST-CODE");
   expect(connected).not.toContain("https://login.example/device");
   expect(connected).toContain("https://login.example/configure");
+});
+
+test("disabled connections expose only matching saved origins without credential fields", () => {
+  const saved = {
+    extensionId: definition.extensionId,
+    connectionId: definition.localId,
+    signInScope: "shared" as const,
+  };
+  const view = renderConnection(
+    definition,
+    true,
+    [
+      { ...saved, origin: "https://first.example.test" },
+      { ...saved, origin: "https://second.example.test" },
+      { ...saved, extensionId: "other", origin: "https://other.example.test" },
+      { ...saved, signInScope: "global", origin: "https://global.example.test" },
+    ],
+    "https://cached.example.test",
+    true,
+  );
+  expect(view).toContain("https://first.example.test");
+  expect(view).toContain("https://second.example.test");
+  expect(view).not.toContain("https://other.example.test");
+  expect(view).not.toContain("https://global.example.test");
+  expect(view).not.toContain("<input");
 });

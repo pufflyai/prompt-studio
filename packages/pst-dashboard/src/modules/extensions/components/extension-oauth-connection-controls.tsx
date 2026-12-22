@@ -14,6 +14,7 @@ const statuses = {
 } as const;
 
 interface OAuthConnectionControlsProps {
+  removalOnly?: boolean;
   label: string;
   status: ExtensionOAuthStatus["status"] | undefined;
   authorizationFailed?: boolean;
@@ -81,7 +82,7 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
             {t("opening.retry")}
           </Button>
         )}
-        {!failed && !connected && !(authorizing && authorizationUrl) && (
+        {!props.removalOnly && !failed && !connected && !(authorizing && authorizationUrl) && (
           <Button size="2xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
             {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
           </Button>
@@ -93,7 +94,7 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
             </a>
           </Button>
         )}
-        {(connected || authorizing || status === "reconnect_required") && (
+        {((props.removalOnly && !status) || connected || authorizing || status === "reconnect_required") && (
           <Button
             size="2xs"
             variant="outline"

@@ -17,6 +17,7 @@ import { ExtensionOAuthConnectionRow } from "./extension-oauth-connection-row";
 interface ExtensionConnectionRowProps {
   projectId: string;
   definition: ConnectionDefinition;
+  removalOnly?: boolean;
   configured: ExtensionConnectionRecord | undefined;
   savedSignIns: SavedExtensionSignIn[] | undefined;
 }
@@ -62,8 +63,27 @@ const activeConnection = (fixedOrigin: string | undefined, configured: Extension
   }
 };
 
+const ConnectionStatus = ({ active }: { active?: ExtensionConnectionRecord }) => {
+  const { t } = useTranslation("projects");
+  return (
+    <Text textStyle="label/XS" color={active?.configured ? "fg.success" : "fg.muted"}>
+      {active?.configured
+        ? t("projectSettings.extensionsPanel.connections.connected")
+        : t("projectSettings.extensionsPanel.connections.notConnected")}
+      {active?.lastCheck
+        ? ` · ${t(
+            active.lastCheck.ok
+              ? "projectSettings.extensionsPanel.connections.lastCheckOk"
+              : "projectSettings.extensionsPanel.connections.lastCheckFailed",
+            { status: active.lastCheck.status ?? "—" },
+          )}`
+        : ""}
+    </Text>
+  );
+};
+
 const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
-  const { projectId, definition, configured, savedSignIns } = props;
+  const { projectId, definition, configured, savedSignIns, removalOnly } = props;
   const { showError, errorNotice, clearError } = useActionError();
   const { t } = useTranslation("projects");
   const connection = useExtensionConnectionActions(projectId, definition);
@@ -72,11 +92,12 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const fixedEndpoint = definition.baseUrl !== undefined;
   const active = activeConnection(definition.baseUrl, configured);
   const [secret, setSecret] = useState("");
-  const signIns = fixedEndpoint
-    ? (savedSignIns ?? []).filter((signIn) => findSavedExtensionSignIn([signIn], definition, signIn.origin))
-    : [findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl)].filter(
-        (signIn) => signIn !== undefined,
-      );
+  const signIns =
+    fixedEndpoint || removalOnly
+      ? (savedSignIns ?? []).filter((signIn) => findSavedExtensionSignIn([signIn], definition, signIn.origin))
+      : [findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl)].filter(
+          (signIn) => signIn !== undefined,
+        );
 
   const notifyError = (error: Error) =>
     showError({
@@ -110,46 +131,38 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
           </Text>
         )}
 
-        <Text textStyle="label/XS" color={active?.configured ? "fg.success" : "fg.muted"}>
-          {active?.configured
-            ? t("projectSettings.extensionsPanel.connections.connected")
-            : t("projectSettings.extensionsPanel.connections.notConnected")}
-          {active?.lastCheck
-            ? ` · ${t(
-                active.lastCheck.ok
-                  ? "projectSettings.extensionsPanel.connections.lastCheckOk"
-                  : "projectSettings.extensionsPanel.connections.lastCheckFailed",
-                { status: active.lastCheck.status ?? "—" },
-              )}`
-            : ""}
-        </Text>
+        {(!removalOnly || (savedSignIns && !signIns.length)) && <ConnectionStatus active={active} />}
       </Stack>
 
-      {!fixedEndpoint && (
+      {!removalOnly && !fixedEndpoint && (
         <Stack gap="2xs">
           <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
           <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
         </Stack>
       )}
-      <ConnectionCredentialInput
-        fixedEndpoint={fixedEndpoint}
-        saved={Boolean(active?.configured)}
-        value={secret}
-        onChange={setSecret}
-      />
+      {!removalOnly && (
+        <ConnectionCredentialInput
+          fixedEndpoint={fixedEndpoint}
+          saved={Boolean(active?.configured)}
+          value={secret}
+          onChange={setSecret}
+        />
+      )}
 
       <HStack gap="xs" flexWrap="wrap">
-        <Button
-          size="2xs"
-          onClick={handleConfigure}
-          disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !active?.configured))}
-          loading={connection.phase === "configure"}
-        >
-          {active?.configured
-            ? t("projectSettings.extensionsPanel.connections.reconnect")
-            : t("projectSettings.extensionsPanel.connections.connect")}
-        </Button>
-        {definition.supportsCheck && (
+        {!removalOnly && (
+          <Button
+            size="2xs"
+            onClick={handleConfigure}
+            disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !active?.configured))}
+            loading={connection.phase === "configure"}
+          >
+            {active?.configured
+              ? t("projectSettings.extensionsPanel.connections.reconnect")
+              : t("projectSettings.extensionsPanel.connections.connect")}
+          </Button>
+        )}
+        {!removalOnly && definition.supportsCheck && (
           <Button
             size="2xs"
             variant="outline"
@@ -163,7 +176,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {t("projectSettings.extensionsPanel.connections.check")}
           </Button>
         )}
-        {configured && definition.scope !== "global" && (
+        {!removalOnly && configured && definition.scope !== "global" && (
           <Button
             size="2xs"
             variant="outline"
@@ -192,7 +205,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {definition.scope === "global"
               ? t("projectSettings.extensionsPanel.connections.revokeSignIn")
               : t("projectSettings.extensionsPanel.connections.revokeSharedSignIn")}
-            {fixedEndpoint && savedSignIn.origin !== baseUrl ? ` (${savedSignIn.origin})` : ""}
+            {removalOnly || (fixedEndpoint && savedSignIn.origin !== baseUrl) ? ` (${savedSignIn.origin})` : ""}
           </Button>
         ))}
       </HStack>
@@ -200,22 +213,29 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   );
 };
 
-export const ExtensionConnectionsCard = (props: { projectId: string; definitions: ConnectionDefinition[] }) => {
-  const { projectId, definitions } = props;
+export const ExtensionConnectionsCard = (props: {
+  projectId: string;
+  definitions: ConnectionDefinition[];
+  removalOnly?: boolean;
+}) => {
+  const { projectId, definitions, removalOnly } = props;
   const { t } = useTranslation("projects");
   const connections = useExtensionConnections(projectId);
 
   return (
     <Stack gap="sm">
-      <Text textStyle="paragraph/XS/regular" color="fg.muted">
-        {t("projectSettings.extensionsPanel.connections.description")}
-      </Text>
+      {!removalOnly && (
+        <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          {t("projectSettings.extensionsPanel.connections.description")}
+        </Text>
+      )}
       {definitions.map((definition) => {
         const key = JSON.stringify([connections.authority, projectId, definition.id, definition.baseUrl]);
         if (definition.authType === "oauth")
           return (
             <ExtensionOAuthConnectionRow
               key={key}
+              removalOnly={removalOnly}
               projectId={projectId}
               definition={definition}
               authority={connections.authority}
@@ -224,13 +244,19 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
         return (
           <ExtensionConnectionRow
             key={key}
+            removalOnly={removalOnly}
             projectId={projectId}
             definition={definition}
             savedSignIns={connections.data?.savedSignIns}
-            configured={connections.data?.connections.find(
-              (connection) =>
-                connection.extensionId === definition.extensionId && connection.connectionId === definition.localId,
-            )}
+            configured={
+              removalOnly
+                ? undefined
+                : connections.data?.connections.find(
+                    (connection) =>
+                      connection.extensionId === definition.extensionId &&
+                      connection.connectionId === definition.localId,
+                  )
+            }
           />
         );
       })}

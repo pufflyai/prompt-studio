@@ -147,7 +147,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                     onUpgrade={onUpgrade}
                   />
                 )}
-                {onConfigure && !failed && extension.enabled && (
+                {onConfigure && !failed && (
                   <Button size="2xs" variant="outline" onClick={onConfigure} disabled={changingSource}>
                     <SlidersHorizontal size={12} />
                     {t("projectSettings.extensionsPanel.detail.configure")}

@@ -159,7 +159,7 @@ test("opens connection settings from Configure and returns focus to the extensio
     "true",
   );
   await expect(dialog.getByText("Reports", { exact: true })).toBeVisible();
-  const connect = dialog.getByRole("button", { name: "Connect", exact: true });
+  const connect = dialog.getByRole("button", { name: "Connect", exact: true, disabled: false });
   await connect.click();
   const code = dialog.getByText("TEST-CODE", { exact: true });
   await expect(code).toBeVisible();
@@ -177,6 +177,43 @@ test("opens connection settings from Configure and returns focus to the extensio
   await page.keyboard.press("Escape");
   await expect(configure).toBeFocused();
   await expect(detail.getByRole("tab", { name: "Contributions" })).toHaveAttribute("aria-selected", "true");
+});
+
+// Critical risk: users must be able to remove access without running a disabled extension.
+test("disabled extensions keep saved sign-in removal in Settings", async ({ page, request }) => {
+  const project = await createProject(request);
+  const base = `${apiBase}/v1/projects/${project.id}`;
+  const origin = "https://archive.example.test";
+  const saved = await request.put(`${base}/extension-connections/test.automation/archive`, {
+    data: { baseUrl: origin, secret: "test-credential" },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await openExtensions(page, project.id);
+  const toggle = page.getByRole("checkbox", { name: "Toggle Automation fixture" });
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
+  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
+  await expect(configure).toBeVisible();
+  await configure.click();
+  const dialog = page.getByRole("dialog");
+  const revoke = dialog.getByRole("button", { name: origin });
+  await expect(revoke).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  await revoke.click();
+  await expect(revoke).toHaveCount(0);
+  const list = await request.get(`${base}/extension-connections`);
+  expect((await list.json()).savedSignIns).not.toContainEqual(expect.objectContaining({ origin }));
+  const disconnected = page.waitForResponse(
+    (response) => response.request().method() === "DELETE" && response.url().includes("/test.automation/reports/oauth"),
+  );
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  expect((await disconnected).ok()).toBe(true);
+  await expect(dialog.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(configure).toBeFocused();
+  await expect(toggle).not.toBeChecked();
 });
 
 // Critical risk: a schedule change must survive navigation and a fresh read of project schedules.

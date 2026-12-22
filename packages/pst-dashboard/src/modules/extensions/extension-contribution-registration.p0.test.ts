@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { workbenchText } from "@/i18n/workbench-text";
 import { createDashboardSyncWriterProvider } from "@/lib/sync/sync-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { createWorkbench } from "@/workbench/public/index";
@@ -238,7 +239,7 @@ test("connection-only extensions get project settings alongside owners with pref
   ] as const) {
     const owned = panels.filter((panel) => panel.kind === "view" && panel.extension?.id === owner.id);
     expect(owned).toHaveLength(count);
-    if (owner === mixed) expect(owned.map((panel) => panel.title)).toContain("General");
+    if (owner === mixed) expect(owned.map((panel) => panel.title)).toContain(workbenchText("general"));
     for (const panel of owned) {
       expect(panel).toMatchObject({ section: "extensions", scope: "project" });
       if (panel.kind === "view") expect(workbench.views.getView(panel.viewId)).toBeDefined();
