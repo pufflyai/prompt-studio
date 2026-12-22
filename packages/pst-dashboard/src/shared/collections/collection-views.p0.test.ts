@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { createSharedCollectionViews } from "./collection-views";
 import { cleanup, ids, row, setup, writer } from "./collection-views.test-support";
 
 afterEach(cleanup);
@@ -296,4 +297,19 @@ test.each([
   const order = change === "add" ? ["b", "a", "c", "d"] : ["b", "a"];
   writer.truncateAndWrite(order.map(row));
   expect(ids(source)).toEqual(order);
+});
+
+test("do not activate a synced board as a table before schema cleanup", () => {
+  setup(() => Response.json({}));
+  const source = createSharedCollectionViews({
+    projectId: "project",
+    extensionId: null,
+    localId: "table",
+    record: { id: "table" },
+    presentation: "dataTable",
+  });
+  writer.truncateAndWrite([{ ...row("a", 0), settings: { viewMode: "board", displayProperties: [] } }]);
+  expect(source.getSnapshot()).toBeUndefined();
+  writer.truncateAndWrite([{ ...row("a", 0), settings: { hiddenColumns: [], columnOrder: [] } }]);
+  expect(ids(source)).toEqual(["a"]);
 });

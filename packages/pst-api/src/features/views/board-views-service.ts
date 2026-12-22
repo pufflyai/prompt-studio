@@ -10,6 +10,7 @@ import { LastBoardViewError } from "pst-db";
 import { catalogPage } from "../../services/catalog-page";
 import { createBoardViewReader } from "./board-view-reader";
 import { type BoardViewsDeps, getBoards, requireBoard, resolveBoardFields } from "./resolve-board";
+import { compatibleSettings } from "./view-cleanup";
 import { BoardViewError, validateBoardView } from "./view-rules";
 
 export const createBoardViewsService = (deps: BoardViewsDeps) => {
@@ -126,9 +127,7 @@ export const createBoardViewsService = (deps: BoardViewsDeps) => {
       const { row, board } = await getSaved(projectId, id);
       const draft = {
         settings: {
-          ...(board!.kind === "collection" || (board!.kind === "dataTable") === "hiddenColumns" in row.settings
-            ? row.settings
-            : board!.settings),
+          ...compatibleSettings(board!, row.settings),
           ...input.settings,
         },
         filter: input.filter ?? row.filter,

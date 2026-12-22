@@ -226,3 +226,8 @@ test("headless settings retain a table through query edits and restore safe nati
   expect(cleanBoardView({ kind: "dataTable", settings: table }, draft(and()), fields).settings).toEqual(table);
   expect(cleanBoardView({ kind: "kanban", settings: board }, state, fields).settings).toEqual(board);
 });
+test("a resource list accepts an existing headless query and subsequent title edits", () => {
+  const settings = { ...board, viewMode: "list" as const };
+  const restored = cleanBoardView({ kind: "resourceList", settings }, draft(and()), fields);
+  expect(validateBoardView("resourceList", restored, fields, {}).settings).toEqual(settings);
+});

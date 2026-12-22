@@ -106,7 +106,20 @@ const cleanDataTableSettings = (
 };
 // A collection can outlive its native presentation. Keep the saved settings family
 // while headless and restore compatible defaults on adoption by a different native surface.
-const cleanSettings = (board: BoardDefaults, settings: BoardViewSettings, fields: BoardField[]) => {
+export const compatibleSettings = (board: BoardDefaults, settings: BoardViewSettings) => {
+  if (board.kind === "collection") return settings;
+  if (board.kind === "dataTable" || "hiddenColumns" in settings)
+    return board.kind === "dataTable" && "hiddenColumns" in settings ? settings : board.settings;
+  if (
+    board.kind === "resourceList" &&
+    (settings.viewMode !== "list" || settings.rowGrouping !== "none" || settings.swimlanes)
+  )
+    return board.settings;
+  if (board.kind === "kanban" && settings.subGroupings) return board.settings;
+  return settings;
+};
+const cleanSettings = (board: BoardDefaults, saved: BoardViewSettings, fields: BoardField[]) => {
+  const settings = compatibleSettings(board, saved);
   if ("hiddenColumns" in settings) {
     if (board.kind === "kanban" || board.kind === "resourceList") return board.settings;
     return cleanDataTableSettings(

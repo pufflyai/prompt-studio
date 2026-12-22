@@ -24,11 +24,13 @@ const createSharedViews = <TSettings extends NonNullable<import("@pstdio/sdk/api
   input: SharedViewsInput,
 ) => {
   const { projectId, record, metadata } = input;
-  const localId = metadata.views.find((view) => view.id === record.id)!.localId;
+  const { localId, body } = metadata.views.find((view) => view.id === record.id)!;
+  const presentation = body.kind === "dataTable" || body.kind === "resourceList" ? body.kind : "kanban";
   return createSharedCollectionViews<TSettings>({
     projectId,
     extensionId: record.extensionId,
     localId,
+    presentation,
     record,
   });
 };

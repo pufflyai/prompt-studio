@@ -14,6 +14,7 @@ interface CollectionViewsInput {
   projectId: string;
   extensionId: string | null | undefined;
   localId: string;
+  presentation?: "kanban" | "resourceList" | "dataTable";
   record: {
     id: string;
     refreshEventIds?: string[];
@@ -21,12 +22,26 @@ interface CollectionViewsInput {
   };
 }
 
+const matchesPresentation = (kind: NonNullable<CollectionViewsInput["presentation"]>, value: unknown) => {
+  if (!value || typeof value !== "object") return false;
+  if (kind === "dataTable") return "hiddenColumns" in value && Array.isArray(value.hiddenColumns);
+  if (!("viewMode" in value)) return false;
+  if (kind === "resourceList")
+    return (
+      value.viewMode === "list" &&
+      "rowGrouping" in value &&
+      value.rowGrouping === "none" &&
+      !("swimlanes" in value && value.swimlanes)
+    );
+  return !("subGroupings" in value && value.subGroupings);
+};
+
 /** Native and extension collections share storage, sync, defaults, and mutation actions. */
 const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdio/sdk/api").BoardView["settings"]>>(
   input: CollectionViewsInput,
   owner: RuntimeCollections,
 ) => {
-  const { projectId, extensionId, localId, record } = input;
+  const { projectId, extensionId, localId, record, presentation } = input;
   const views = getRuntimeApiClient(owner).views;
   let cached: CollectionViewsSource<TSettings> | undefined;
   let sourceRows: readonly SyncedRow[] | undefined;
@@ -167,6 +182,12 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
         cached = undefined;
         return cached;
       }
+      // Sync can deliver preferences from the previous presentation before the
+      // project service has cleaned the collection. Wait for compatible rows.
+      if (presentation && rows.some((row) => !matchesPresentation(presentation, row.settings))) {
+        cached = undefined;
+        return cached;
+      }
       // Keep the intended order over partial sync events until the stream catches up.
       // Read view content from sync throughout, so renames and edits remain current.
       if (pendingOrder) {
@@ -235,7 +256,13 @@ export const createSharedCollectionViews = <TSettings extends NonNullable<BoardV
 ): CollectionViewsProvider<TSettings> => {
   const owner = getRuntimeCollections();
   const cache = owners(owner);
-  const key = JSON.stringify([input.projectId, input.extensionId ?? null, input.localId, input.record.id]);
+  const key = JSON.stringify([
+    input.projectId,
+    input.extensionId ?? null,
+    input.localId,
+    input.record.id,
+    input.presentation,
+  ]);
   let entry = cache.get(key);
   if (!entry) entry = createCollectionViewsOwner(input, owner);
   cache.delete(key);
