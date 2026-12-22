@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defaultPageResourceCodec } from "pst-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { testLegacyProjectHome as testSessionsHome, testWithProjectFixture } from "../../test-utils/test-project-home";
+import { testSqliteProjectHome as testSessionsHome, testWithProjectFixture } from "../../test-utils/test-project-home";
 import type { EndpointApp } from "../../test-utils/test-with-app";
 import { createActivityApi } from "../extensions/command-environment/activity";
 import { createResourcesApi } from "../extensions/command-environment/resources";

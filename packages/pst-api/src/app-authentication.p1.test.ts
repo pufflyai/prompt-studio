@@ -82,16 +82,16 @@ describe("api authentication", () => {
     expect(res.status).toBe(403);
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
-});
 
-test("video range reads and grant creation require authentication", async () => {
-  const path = "/v1/workspaces/unknown/media?path=example.mp4";
-  expect((await handle.app.request(path)).status).toBe(401);
-  expect((await handle.app.request(path, { method: "POST" })).status).toBe(401);
-  expect((await handle.app.request("/v1/workspace-media?grant=invalid")).status).toBe(401);
-  const headers = { Authorization: "Bearer test-token" };
-  const issued = await handle.app.request(path, { method: "POST", headers });
-  expect(issued.status).toBe(200);
-  const { grant } = await issued.json();
-  expect((await handle.app.request(`/v1/workspace-media?grant=${grant}`)).status).toBe(404);
+  testAuth("video range reads and grant creation require authentication", async (handle) => {
+    const path = "/v1/workspaces/unknown/media?path=example.mp4";
+    expect((await handle.app.request(path)).status).toBe(401);
+    expect((await handle.app.request(path, { method: "POST" })).status).toBe(401);
+    expect((await handle.app.request("/v1/workspace-media?grant=invalid")).status).toBe(401);
+    const headers = { Authorization: "Bearer test-token" };
+    const issued = await handle.app.request(path, { method: "POST", headers });
+    expect(issued.status).toBe(200);
+    const { grant } = await issued.json();
+    expect((await handle.app.request(`/v1/workspace-media?grant=${grant}`)).status).toBe(404);
+  });
 });

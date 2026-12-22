@@ -905,8 +905,10 @@ test.each([
   let interrupted = false;
   let restoring = true;
   storage.records.commit = async (input) => {
-    const state = (input.edits[0]?.replace as Delivery | undefined)?.status;
-    const health = (input.edits[0]?.replace as Connection | undefined)?.health;
+    const edit = input.edits[0];
+    const value = edit && "replace" in edit ? edit.replace : undefined;
+    const state = value?.status;
+    const health = value?.health;
     if (!interrupted && phase === "offline-error" && health === "offline") {
       interrupted = true;
       throw new Error("offline update failed");
@@ -973,9 +975,10 @@ test.each([
   jest.useFakeTimers();
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
-    for (let i = 0; i < 26; i++) {
+    // Let asynchronous record reads settle between heartbeats without extending the stall deadline.
+    for (let elapsed = 0; elapsed < 390_000; elapsed += 1_000) {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(1_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
     if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
@@ -1060,7 +1063,8 @@ test.each([
   const blocked = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   storage.records.commit = async (input) => {
-    if ((input.edits[0]?.replace as Delivery)?.id === previous.id) {
+    const edit = input.edits[0];
+    if (edit && "replace" in edit && edit.replace.id === previous.id) {
       if (failure === "refused") return { state: "refused", operationId: input.operationId, conflicts: [] };
       blocked.resolve();
       await resume.promise;

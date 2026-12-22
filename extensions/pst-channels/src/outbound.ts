@@ -101,9 +101,7 @@ export const outboundWorker = async (
     const busy = reconciled || inboundPending || queued.rows.length > 0 || retryable.rows.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     const pending = new Set(
-      [...queued.rows, ...retryable.rows].flatMap(({ fields }) =>
-        typeof fields.id === "string" ? [fields.id] : [],
-      ),
+      [...queued.rows, ...retryable.rows].flatMap(({ fields }) => (typeof fields.id === "string" ? [fields.id] : [])),
     );
     monitor?.batch(pending);
     for (const id of pending) {
