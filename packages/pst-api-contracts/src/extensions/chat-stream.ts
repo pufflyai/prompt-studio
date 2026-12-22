@@ -22,9 +22,19 @@ export const chatRendererStreamEventSchema = z.union([chatRendererEventSchema, f
 export type ChatRendererStreamEvent = z.infer<typeof chatRendererStreamEventSchema>;
 
 const base64 = (bytes: Uint8Array) => {
+  if ("toBase64" in bytes && typeof bytes.toBase64 === "function") return bytes.toBase64() as string;
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
+};
+
+const decodeFragment = (data: string, size: number) => {
+  const text = atob(data);
+  if (btoa(text) !== data) throw new Error("Invalid chat stream base64.");
+  if (text.length !== size) throw new Error("Invalid chat stream fragment length.");
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < size; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
 };
 
 const decodeLogicalEvent = (parts: Uint8Array[], byteLength: number, revision: number) => {
@@ -81,11 +91,8 @@ export const createChatRendererStreamDecoder = () => {
       pending.next !== index
     )
       throw new Error("Chat stream fragment is out of order.");
-    const text = atob(data);
-    if (btoa(text) !== data) throw new Error("Invalid chat stream base64.");
     const size = index === count - 1 ? byteLength - index * PAYLOAD_BYTES : PAYLOAD_BYTES;
-    if (text.length !== size) throw new Error("Invalid chat stream fragment length.");
-    pending.parts.push(Uint8Array.from(text, (character) => character.charCodeAt(0)));
+    pending.parts.push(decodeFragment(data, size));
     pending.next++;
     if (pending.next !== count) return;
     const parts = pending.parts;

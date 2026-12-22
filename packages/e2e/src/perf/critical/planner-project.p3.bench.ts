@@ -191,7 +191,7 @@ await runScenario("B6", async (capture) => {
       assert.match(title, /^Planner stress background \d{4}/);
       // Status grouping can move this ticket outside the viewport. The list
       // keeps the focused option mounted across that move.
-      const movingRow = rows.and(page.getByRole("option", { name: title, exact: true }));
+      const movingRow = rows.filter({ hasText: title }).and(page.getByRole("option", { name: title, exact: true }));
       await expect(movingRow).toHaveId(ticket.id);
       await expect(movingRow).toContainText("Todo");
       await movingRow.focus();
