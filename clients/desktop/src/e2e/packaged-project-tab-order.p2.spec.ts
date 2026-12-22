@@ -29,8 +29,9 @@ test("reorders project tabs with mouse and keyboard and restores their order aft
     const second = await createPackagedProject(app, "Agentic design");
     await openPackagedProject(app.page, second);
     await openPackagedProject(app.page, first);
-    await app.page.getByRole("option", { name: "Extensions", exact: true }).click();
-    await expect(app.page).toHaveURL(/\/extensions$/);
+    // Extensions opens as a dialog, so use a core page with its own URL to check page restoration.
+    await app.page.goto(new URL(`/projects/${first.id}/sessions/compose`, app.page.url()).href);
+    await expect(app.page).toHaveURL(/\/sessions\/compose$/);
     const firstPageUrl = app.page.url();
 
     await dragProjectTab(app.page, first.name, second.name);

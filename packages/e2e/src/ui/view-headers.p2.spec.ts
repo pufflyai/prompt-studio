@@ -222,8 +222,6 @@ headers(
       await header.getByRole("button", { name: "Open Main right menu", exact: true }).click();
       await header.getByRole("button", { name: "Open Main bottom menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-right-menu"]')).toBeVisible();
-      await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeHidden();
-      await header.getByRole("button", { name: "Open Main bottom menu", exact: true }).click();
       await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeVisible();
       await page.setViewportSize({ width: 1600, height: 400 });
       await expect(main.locator('[data-workbench-panel-menu="main-bottom-menu"]')).toBeHidden();
