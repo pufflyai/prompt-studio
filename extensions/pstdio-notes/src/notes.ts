@@ -75,7 +75,9 @@ export const writeNoteSource = (mount: NotesMount, id: string, content: string) 
       else if (title) next = content.replace(/^title:[^\r\n]*/m, () => `title: ${quoteYamlScalar(title)}`);
     }
     if (next !== stored) await mount.updateText(notePath(id), next);
-    if (await mount.exists(titlePath(id))) await mount.delete(titlePath(id));
+    const sidecar = await mount.exists(titlePath(id));
+    if (sidecar) await mount.delete(titlePath(id));
+    return next !== stored || sidecar;
   });
 export const deleteNote = (mount: NotesMount, id: string) => writeResourceInOrder(id, () => mount.delete(id));
 
