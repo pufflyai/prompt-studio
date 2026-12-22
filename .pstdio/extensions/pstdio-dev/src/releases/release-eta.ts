@@ -30,7 +30,7 @@ export interface ReleaseEta {
   run: ReleaseHealth;
   /** Distinct failed jobs. Missing evidence cannot establish zero blockers. */
   blocking?: number;
-  withoutFailures: number;
+  withoutFailures: number | null;
   partial: boolean;
   hours: number;
   breakdown: EtaBreakdown[];
@@ -58,7 +58,8 @@ const blockingJobs = (run: ReleaseHealth) => {
 
 export const releaseEta = (run: ReleaseHealth): ReleaseEta => {
   // Cached failures establish candidacy, but cannot count against an unverified rerun.
-  const blockers = run.published === null ? [] : blockingJobs(run);
+  const hasJobEvidence = run.published !== null;
+  const blockers = hasJobEvidence ? blockingJobs(run) : [];
   const partial =
     run.status !== "completed" ||
     run.pendingJobs > 0 ||
@@ -67,7 +68,9 @@ export const releaseEta = (run: ReleaseHealth): ReleaseEta => {
     (run.conclusion === "cancelled" && !blockers.length);
   const clean = !partial && (run.conclusion === "success" || run.published) && run.counts.reports > 0;
   const blocking = blockers.length || (clean ? 0 : undefined);
-  const withoutFailures = blockers.filter((job) => job.failedTests === 0 || !isTestJob(job.name)).length;
+  const withoutFailures = hasJobEvidence
+    ? blockers.filter((job) => job.failedTests === 0 || !isTestJob(job.name)).length
+    : null;
   const attributed = run.evidenceVersion !== undefined || !blockers.length;
   const breakdown = TEST_CATEGORIES.flatMap(({ id }) => {
     const count = attributed
