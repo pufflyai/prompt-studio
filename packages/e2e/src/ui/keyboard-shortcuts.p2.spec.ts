@@ -37,7 +37,7 @@ test("the fullscreen shortcut toggles from editing and completes shortcut mode",
   await expect(action.locator("kbd").last()).toHaveText("Z");
 });
 
-test("Go destinations use shortcut mode while history chords respect editing focus", async ({ page, request }) => {
+test("Create destinations use shortcut mode while history chords respect editing focus", async ({ page, request }) => {
   const response = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: "Direct core shortcuts" }),
   });
@@ -48,9 +48,12 @@ test("Go destinations use shortcut mode while history chords respect editing foc
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("button", { name: "Help", exact: true })).toBeVisible();
   await page.keyboard.press("Alt+Shift+Space");
-  await page.keyboard.press("g");
+  await page.keyboard.press("c");
   await page.keyboard.press("s");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  // Several harnesses offer New session; 1 picks the default.
+  await page.keyboard.press("1");
+  const draft = /\/extensions\/pstdio\.session-browser\/conversations\/new\?/;
+  await expect(page).toHaveURL(draft);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   const composer = page.locator(
     '[data-workbench-panel="main"] [data-testid="content-editable"][contenteditable="true"]',
@@ -58,14 +61,14 @@ test("Go destinations use shortcut mode while history chords respect editing foc
   const help = page.getByRole("button", { name: "Help", exact: true });
   await expect(composer).toBeFocused();
   await page.keyboard.press("Alt+Shift+ArrowLeft");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(draft);
   await help.focus();
   await page.keyboard.press("Alt+Shift+ArrowLeft");
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   await help.focus();
   await page.keyboard.press("Alt+Shift+ArrowRight");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(draft);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   await expect(composer).toBeFocused();
   // Shortcut help is available outside inputs; history restores the composer's focus.
