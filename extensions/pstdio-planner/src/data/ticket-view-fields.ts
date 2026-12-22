@@ -40,12 +40,12 @@ export const ticketViewFields = (
 ) => {
   const fields: Record<string, CollectionQueryField> = {
     title: { field: "title", kind: "string" },
-    id: { field: "id", kind: "string" },
-    shorthand: { field: "shorthand", kind: "string" },
-    created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },
-    updated: { field: "updatedAt", kind: "date", ...(instantOrder ? { orderField: "updatedInstant" } : {}) },
-    parent: { field: "parentShorthand", kind: "string" },
-    parentId: { field: "parentId", kind: "string" },
+    parentId: {
+      field: "parentId",
+      kind: "string",
+      filter: ({ condition, value }) =>
+        condition === "is" && typeof value === "string" ? { field: "parentId", op: "eq", value } : undefined,
+    },
     status: { field: "statusId", kind: "enum", options: namedOptions(sortedBySortOrder(statuses)) },
     archived: {
       field: "archiveState",
@@ -55,6 +55,22 @@ export const ticketViewFields = (
         { value: "archived", label: "Archived" },
       ],
     },
+    created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },
+    updated: { field: "updatedAt", kind: "date", ...(instantOrder ? { orderField: "updatedInstant" } : {}) },
+    id: { field: "breadcrumb", kind: "string" },
+    parent: { field: "parentShorthand", kind: "string" },
+  };
+  for (const tag of tags) {
+    const id = ticketTagAttributeId(tag);
+    const field = `tag:${tag.id}`;
+    fields[id] = {
+      field,
+      kind: isSingleSelectTicketTag(tag) ? "enum" : "enum-multi",
+      options: namedOptions(sortedBySortOrder(tag.options)),
+    };
+    if (requested.has(id) || requested.has(field)) computed[field] = ticketTagViewField(tag);
+  }
+  Object.assign(fields, {
     milestone: {
       field: "milestone",
       kind: "enum",
@@ -87,17 +103,7 @@ export const ticketViewFields = (
         { value: "answered", label: "Review answered" },
       ],
     },
-  };
-  for (const tag of tags) {
-    const id = ticketTagAttributeId(tag);
-    const field = `tag:${tag.id}`;
-    fields[id] = {
-      field,
-      kind: isSingleSelectTicketTag(tag) ? "enum" : "enum-multi",
-      options: namedOptions(sortedBySortOrder(tag.options)),
-    };
-    if (requested.has(id)) computed[field] = ticketTagViewField(tag);
-  }
+  } satisfies Record<string, CollectionQueryField>);
   return fields;
 };
 

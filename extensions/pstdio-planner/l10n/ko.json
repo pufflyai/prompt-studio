@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "보드를 열지 않고 티켓 필드와 개수를 조회합니다.",
-  "commands.ticketPage.title": "티켓 한 페이지 조회",
   "commands.parentLaneOptions.title": "상위 티켓 레인 옵션 목록",
   "settings.parentLane.title": "상위 티켓 레인 태그 옵션",
   "settings.parentLane.description": "비워 두면 하위 티켓이 있는 티켓을 표시합니다. 태그 옵션을 선택하면 조건에 맞는 티켓이 보드 대신 레인에 표시됩니다.",

@@ -1,8 +1,8 @@
 import type { KanbanRendererQueryParams } from "@pstdio/sdk/extensions";
 import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { queryTicketPage } from "../data/query-ticket-page";
 import { resourceLinkTarget } from "../data/resource-link-target";
 import { readTicketBoardFields } from "../data/ticket-board-fields";
-import { queryTicketPage } from "../data/ticket-board-page";
 
 export const queryTickets = queryTicketPage;
 

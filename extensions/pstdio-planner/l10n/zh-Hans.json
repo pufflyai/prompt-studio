@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "无需打开看板即可查询工单字段和数量。",
-  "commands.ticketPage.title": "查询一页工单",
   "commands.parentLaneOptions.title": "列出父工单泳道选项",
   "settings.parentLane.title": "父工单泳道标签选项",
   "settings.parentLane.description": "留空可显示有子工单的工单。选择标签选项后，匹配的工单只显示在泳道中，不再显示在看板上。",

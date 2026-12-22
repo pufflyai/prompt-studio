@@ -1,9 +1,6 @@
 import type { CommandContext, ExtensionContextBase, ResourceIdentity } from "@pstdio/sdk/extensions";
 import { deriveTitle } from "../utils/derive-title";
 
-export const plannerOwnerFor = (ctx: { extensionId?: string }) =>
-  ctx.extensionId === "pstdio.pstdio-planner" ? ctx.extensionId : "pstdio.planner";
-
 export type TicketContext = Pick<ExtensionContextBase, "storage" | "resources"> &
   Partial<Pick<ExtensionContextBase, "activity" | "projectId" | "extensionId"> & Pick<CommandContext, "invocation">>;
 type TicketIdentityInput = { id: string; content?: string };

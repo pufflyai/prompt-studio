@@ -60,7 +60,6 @@ import {
   updateTicketFileCommand,
 } from "./ticket-files";
 import { linkTicketCommand, unlinkTicketCommand } from "./ticket-links";
-import { ticketPageCommand } from "./ticket-page";
 import { ticketPropertiesQueryCommand } from "./ticket-properties/query";
 import { ticketPropertiesUpdateCommand } from "./ticket-properties/update";
 import { ticketRelatedOpeningsCommand } from "./ticket-related-openings";
@@ -133,7 +132,6 @@ export const plannerCommands = [
   queryTicketLaneRowsCommand,
   readTicketLaneDetailsCommand,
   queryTicketsCommand,
-  ticketPageCommand,
   readTicketsCommand,
   listTicketsCommand,
   createTicketCommand,

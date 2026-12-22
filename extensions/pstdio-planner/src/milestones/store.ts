@@ -34,19 +34,6 @@ export function findDeadlineId(metadata: MilestoneMetadata, key: string) {
 export const deadlineOrNone = (metadata: MilestoneMetadata, key: string) =>
   key === "none" ? null : findDeadlineId(metadata, key);
 
-// Migration keeps the first assignment for a ticket and drops references to deleted deadlines.
-const planPlacements = (plan?: StoredPlan) => {
-  const known = new Set(plan?.deadlines.map(({ id }) => id) ?? []);
-  const seen = new Set<string>();
-  const entries: MilestonePlacement[] = [];
-  for (const { ticketId, deadlineId } of plan?.order ?? []) {
-    if (seen.has(ticketId)) continue;
-    seen.add(ticketId);
-    entries.push({ ticketId, deadlineId: deadlineId && known.has(deadlineId) ? deadlineId : null });
-  }
-  return entries;
-};
-
 // Retain only migration completion for this storage API's lifetime; metadata is always read afresh.
 const metadataMigrations = new WeakMap<ExtensionStorageApi, Promise<void>>();
 const migrateMilestoneMetadata = (storage: ExtensionStorageApi) => {
@@ -56,11 +43,18 @@ const migrateMilestoneMetadata = (storage: ExtensionStorageApi) => {
     .scope({ type: "migration", id: "timeline.placements" })
     .migrate(1, async () => {
       const legacy = await storage.get<StoredPlan>("timeline.plan");
-      const entries = planPlacements(legacy);
+      const known = new Set(legacy?.deadlines.map(({ id }) => id) ?? []);
+      const seen = new Set<string>();
+      const entries = (legacy?.order ?? []).filter(({ ticketId }) => !seen.has(ticketId) && seen.add(ticketId));
       const placements = milestonePlacements(storage);
       for (let start = 0; start < entries.length; start += 8)
         await Promise.all(
-          entries.slice(start, start + 8).map((entry) => placements.createIfAbsent(entry.ticketId, entry)),
+          entries.slice(start, start + 8).map(({ ticketId, deadlineId }) =>
+            placements.createIfAbsent(ticketId, {
+              ticketId,
+              deadlineId: deadlineId && known.has(deadlineId) ? deadlineId : null,
+            }),
+          ),
         );
       await storage.set<MilestoneMetadata>(metadataKey, { deadlines: legacy?.deadlines ?? [] });
       if (legacy) await storage.delete("timeline.plan");
@@ -74,37 +68,15 @@ const migrateMilestoneMetadata = (storage: ExtensionStorageApi) => {
   return ready;
 };
 
-/** Only foreground operations prepare indexes and migrate the old plan. */
+/** The old plan record is migration input only. */
 export const readMilestones = async (storage: ExtensionStorageApi) => {
   await preparePlannerIndexes(storage);
   await migrateMilestoneMetadata(storage);
-  return (await storage.get<MilestoneMetadata>(metadataKey)) ?? { deadlines: [] };
+  return storedMilestones(storage);
 };
 
-export const previewMilestones = async (storage: ExtensionStorageApi) => {
-  const metadata = await storage.get<MilestoneMetadata>(metadataKey);
-  if (metadata) return { metadata };
-  const legacy = await storage.get<StoredPlan>("timeline.plan");
-  if (!legacy) return { metadata: { deadlines: [] } };
-  const assignments = Object.fromEntries(
-    planPlacements(legacy).map(({ ticketId, deadlineId }) => [ticketId, deadlineId]),
-  );
-  // Persisted placements win over the old plan, including explicit clears in a partial migration.
-  let cursor: string | undefined;
-  do {
-    const page = await storage.records.query({
-      index: "timeline-placements",
-      fields: ["ticketId", "deadlineId"],
-      cursor,
-      limit: 500,
-    });
-    for (const { fields } of page.records) {
-      assignments[String(fields.ticketId)] = typeof fields.deadlineId === "string" ? fields.deadlineId : null;
-    }
-    cursor = page.cursor ?? undefined;
-  } while (cursor);
-  return { metadata: { deadlines: legacy.deadlines }, assignments };
-};
+export const storedMilestones = async (storage: ExtensionStorageApi) =>
+  (await storage.get<MilestoneMetadata>(metadataKey)) ?? { deadlines: [] };
 
 export const saveMilestones = async (
   ctx: Pick<ExtensionContextBase, "storage" | "events">,

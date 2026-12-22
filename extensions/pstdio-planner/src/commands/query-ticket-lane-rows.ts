@@ -1,16 +1,15 @@
 import {
   type CommandContext,
   defineCommand,
+  type KanbanRendererQueryParams,
   l10n,
   params,
   type StoragePredicate,
-  type ViewSort,
 } from "@pstdio/sdk/extensions";
 import { tagsCollection } from "../data/collections";
 import { indexedStatuses, indexedTags } from "../data/definition-query";
 import { readStableTicketPage } from "../data/read-ticket-page";
 import { DEFAULT_STATUSES } from "../data/seed";
-import { ticketBoardQueryFields } from "../data/ticket-board";
 import { ticketQuerySummary } from "../data/ticket-query-summary";
 import { tagValueIds, ticketTagAttributeId } from "../data/ticket-tags";
 import { ticketTagViewField, ticketViewComputedFields } from "../data/ticket-view-fields";
@@ -89,7 +88,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
   title: l10n("commands.queryTicketLaneRows.title", "Query ticket lane rows"),
   params: {
     ...scopeParams,
-    sorts: params.json<ViewSort[]>(),
+    sorts: params.json<KanbanRendererQueryParams["sorts"]>(),
     limit: params.number(),
     rowId: params.text(),
     cursor: params.text(),
@@ -106,11 +105,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
         );
         const sorted =
           !input.rowId && input.sorts?.length
-            ? await indexedTicketViewQuery(ctx, statuses, {
-                sorts: input.sorts,
-                select: [],
-                fieldOverrides: ticketBoardQueryFields,
-              })
+            ? await indexedTicketViewQuery(ctx, statuses, { sorts: input.sorts, select: [] })
             : undefined;
         if (input.rowId) eligible.push({ field: "id", op: "eq", value: input.rowId });
         const scope = sorted?.scope;

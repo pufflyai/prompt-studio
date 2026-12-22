@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "ボードを開かずにチケットのフィールドと件数を取得します。",
-  "commands.ticketPage.title": "チケットをページ単位で取得",
   "commands.parentLaneOptions.title": "親チケットレーンの選択肢を一覧表示",
   "settings.parentLane.title": "親チケットレーンのタグの選択肢",
   "settings.parentLane.description": "空欄にすると子チケットのあるチケットを表示します。タグの選択肢を指定すると、一致するチケットがボードからレーンに移ります。",

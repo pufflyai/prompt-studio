@@ -116,7 +116,8 @@ export const resolveTicketHierarchy = (
   };
 };
 
-export { plannerOwnerFor } from "./ticket-identity";
+export const plannerOwnerFor = (ctx: { extensionId?: string }) =>
+  ctx.extensionId === "pstdio.pstdio-planner" ? ctx.extensionId : "pstdio.planner";
 
 export const ticketResourceReference = (
   ticket: TicketSummary,

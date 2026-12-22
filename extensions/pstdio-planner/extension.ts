@@ -8,34 +8,14 @@ import {
   packageAsset,
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
-import { plannerCommands } from "./src/commands";
-import {
-  discloseParent,
-  parentLane,
-  parentLaneOptions,
-  parentLaneSetting,
-  queryParentLane,
-} from "./src/commands/parent-lane";
+import { parentLane } from "./src/commands/parent-lane";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
-import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
-import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
-import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
-import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
-import { plannerStorageIndexes } from "./src/data/storage-indexes";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
-import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
-import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
-import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
-import { worktreeCreatedHook } from "./src/hooks/worktree-created";
-import { plannerKeyboardCommands, plannerShortcuts } from "./src/keyboard";
-import { commands as milestoneCommands } from "./src/milestones/commands";
+import { plannerShortcuts } from "./src/keyboard";
+import { plannerData } from "./src/planner-data";
 import { ticketResourceKind } from "./src/resource-kinds";
-import { ticketText } from "./src/text-source";
-import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
 import { createPlannerUi } from "./src/ui-contributions";
-
-const plannerUi = createPlannerUi(import.meta.url);
 
 const templateCommandRefs = {
   list: templateCommands.list.ref,
@@ -45,103 +25,13 @@ const templateCommandRefs = {
 };
 
 export default defineExtension({
+  ...plannerData,
+  ...createPlannerUi(import.meta.url),
   boardLanes: [parentLane],
-  storageIndexes: plannerStorageIndexes(),
-  textSources: [ticketText],
-  settings: {
-    properties: {
-      [parentLaneSetting]: {
-        type: "string",
-        scope: "project",
-        title: l10n("settings.parentLane.title", "Parent lane tag option"),
-        description: l10n(
-          "settings.parentLane.description",
-          "Leave empty to show tickets with sub-tickets. Choose a tag option to show matching tickets in the lane instead of on the board.",
-        ),
-        options: { command: parentLaneOptions.ref, valueField: "id", labelField: "label" },
-      },
-      "workflow.statuses": {
-        type: "object",
-        scope: "project",
-        title: l10n("settings.workflow.statuses.title", "Workflow status selections"),
-        description: l10n(
-          "settings.workflow.statuses.description",
-          "Choose workflow statuses in Project Planner → Workflow & automation. Labels do not define behavior.",
-        ),
-      },
-      "tickets.deleteLinkedWorkspaces": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.tickets.deleteLinkedWorkspaces.title", "Delete linked workspaces"),
-        description: l10n(
-          "settings.tickets.deleteLinkedWorkspaces.description",
-          "When a ticket is archived or deleted, delete its workspaces once no active ticket uses them. This removes the worktree, its branch, and any uncommitted changes.",
-        ),
-      },
-      "refinement.updateCanvasDesign": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.canvasDesign.title", "Update canvas designs for UI changes"),
-        description: l10n(
-          "settings.canvasDesign.description",
-          "Update the canvas design before completing tickets that add or change UI.",
-        ),
-      },
-      "implementation.adversarialReview": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.implementation.adversarialReview.title", "Adversarial review"),
-        description: l10n(
-          "settings.implementation.adversarialReview.description",
-          "Run an adversarial review before finishing ticket implementation.",
-        ),
-      },
-      "implementation.reviewHarness": {
-        type: "object",
-        scope: "project",
-        default: { harnessId: "" },
-        title: l10n("settings.implementation.reviewHarness.title", "Reviewer model"),
-        description: l10n(
-          "settings.implementation.reviewHarness.description",
-          "Select it in Project Planner → Workflow & automation. Without a selection, reviews use the Runtime default.",
-        ),
-      },
-      "implementation.openPr": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.implementation.openPr.title", "Open PR"),
-        description: l10n(
-          "settings.implementation.openPr.description",
-          "Open a draft pull request when the change is ready and link it to the ticket.",
-        ),
-      },
-      [maxInProgressSetting]: {
-        type: "number",
-        scope: "project",
-        default: defaultMaxInProgress,
-        title: l10n("settings.automation.maxInProgress.title", "Maximum in-progress tickets"),
-        description: l10n(
-          "settings.automation.maxInProgress.description",
-          "Concurrent ticket limit for automations that use Planner's policy. Set to 0 to pause new automated starts.",
-        ),
-      },
-      "implementation.defaultTargetBranch": {
-        type: "string",
-        scope: "project",
-        default: "",
-        title: l10n("settings.implementation.defaultTargetBranch.title", "Default target branch"),
-        description: l10n(
-          "settings.implementation.defaultTargetBranch.description",
-          "Remote branch that new work targets. Clear it to use the repository default branch.",
-        ),
-      },
-    },
-  },
-
+  keybindings: [
+    ...plannerShortcuts,
+    defineKeybinding({ id: "go-tickets", layer: "go", key: "K", sticky: true, action: ticketsPageTarget }),
+  ],
   defaultLocale: "en",
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),
@@ -152,41 +42,6 @@ export default defineExtension({
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
     sv: packageAsset("./l10n/sv.json", import.meta.url),
   },
-
-  commands: [
-    ...plannerCommands,
-    parentLaneOptions,
-    queryParentLane,
-    discloseParent,
-    ...plannerKeyboardCommands,
-    ...Object.values(milestoneCommands),
-    readStatusSettings,
-    saveStatusSettings,
-    savePlannerSettings,
-  ],
-  views: plannerUi.views,
-  pages: plannerUi.pages,
-  placements: plannerUi.placements,
-  viewMenus: plannerUi.viewMenus,
-  resourceKinds: [ticketResourceKind],
-  keybindings: [
-    ...plannerShortcuts,
-    defineKeybinding({ id: "go-tickets", layer: "go", key: "K", sticky: true, action: ticketsPageTarget }),
-  ],
-  navigationTrees: plannerUi.navigationTrees,
-  settingsPanels: plannerUi.settingsPanels,
-  settingsSections: plannerUi.settingsSections,
-
-  hooks: [
-    ticketRenumberedHook,
-    ...dependencyBlockerHooks,
-    migrateAttemptsHook,
-    reconcileSyncedAttemptsHook,
-    worktreeCreatedHook,
-    reviewRequestCleanupHook,
-    requestActivityHook,
-    recoverRequestActivityHook,
-  ],
 
   commandPaletteResources: [
     defineCommandPaletteResource({

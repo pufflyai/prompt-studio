@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "Consultar campos y recuentos de tareas sin abrir un tablero.",
-  "commands.ticketPage.title": "Consultar una página de tareas",
   "commands.parentLaneOptions.title": "Listar opciones del carril de tickets principales",
   "settings.parentLane.title": "Opción de etiqueta del carril de tickets principales",
   "settings.parentLane.description": "Deja este campo vacío para mostrar tickets con subtickets. Elige una opción de etiqueta para mostrar los tickets correspondientes en el carril en lugar del tablero.",

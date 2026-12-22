@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "Hämta ärendefält och antal utan att öppna en tavla.",
-  "commands.ticketPage.title": "Hämta en sida med ärenden",
   "commands.parentLaneOptions.title": "Lista alternativ för överordnade ärenden",
   "settings.parentLane.title": "Taggalternativ för överordnade ärenden",
   "settings.parentLane.description": "Lämna tomt för att visa ärenden med underärenden. Välj ett taggalternativ för att visa matchande ärenden i raden i stället för på tavlan.",

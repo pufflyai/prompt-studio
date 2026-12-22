@@ -1,6 +1,4 @@
 {
-  "commands.ticketPage.description": "Consulter les champs et le nombre de tickets sans ouvrir de tableau.",
-  "commands.ticketPage.title": "Consulter une page de tickets",
   "commands.parentLaneOptions.title": "Lister les options du couloir parent",
   "settings.parentLane.title": "Option d’étiquette du couloir parent",
   "settings.parentLane.description": "Laissez ce champ vide pour afficher les tickets avec des sous-tickets. Choisissez une option d’étiquette pour afficher les tickets correspondants dans le couloir au lieu du tableau.",

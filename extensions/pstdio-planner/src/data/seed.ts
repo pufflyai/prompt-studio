@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { sortedBySortOrder } from "../utils/sort";
 import { putStatus, putTag } from "./collections";
-import { indexedStatuses, indexedTags, readStatusDefinitions, readTagDefinitions } from "./definition-query";
+import { indexedTags, readStatusDefinitions, readTagDefinitions } from "./definition-query";
 import type { StoredStatus, StoredTag, StoredTagOption } from "./types";
 
 const statusSeedPromises = new WeakMap<ExtensionStorageApi, Promise<StoredStatus[]>>();
@@ -74,12 +74,6 @@ export const DEFAULT_STATUSES: StoredStatus[] = [
 
 const defaultStatusIds = new Set(DEFAULT_STATUSES.map((status) => status.id));
 const isOnlyDefaultStatuses = (statuses: StoredStatus[]) => statuses.every((status) => defaultStatusIds.has(status.id));
-
-// Retained reads can run on a new project before any write-capable operation.
-export const previewTicketStatuses = async (storage: ExtensionStorageApi) => {
-  const [statuses, seeded] = await Promise.all([indexedStatuses(storage), storage.get(STATUS_SEED_MARKER)]);
-  return !seeded && isOnlyDefaultStatuses(statuses) ? DEFAULT_STATUSES : statuses;
-};
 
 // Idempotent: seeds the default board columns only when the project has none yet.
 export const seedDefaultStatuses = async (storage: ExtensionStorageApi) => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { defineExtension } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import extension from "./extension";
 import { fixture } from "./src/commands/project.fixture";
@@ -10,6 +11,7 @@ import { observeStorageReads } from "./src/data/storage-reads.fixture";
 import { putTicket, ticketContext, ticketsCollection } from "./src/data/ticket-context.fixture";
 import type { Ticket } from "./src/data/types";
 import { plannerTicketsChanged } from "./src/events";
+import { plannerData } from "./src/planner-data";
 
 const hook = (id: string) => extension.hooks?.find((contribution) => contribution.id === id);
 const fileMount = (root: string) => ({
@@ -41,6 +43,18 @@ const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>
     updatedAt: "2026-01-01T00:00:00.000Z",
   } satisfies Ticket);
 describe("pst planner extension contributions", () => {
+  test("adding the existing presentation leaves Planner commands and storage unchanged", () => {
+    const data = defineExtension(plannerData);
+    expect(data).not.toHaveProperty("views");
+    expect(data).not.toHaveProperty("pages");
+    expect(extension.commands).toBe(data.commands);
+    expect(extension.storageIndexes).toEqual(data.storageIndexes);
+    expect(extension.settings).toBe(data.settings);
+    expect(extension.pages.map(({ id }) => id)).toEqual(["tickets", "ticket", "ticket-requests"]);
+    expect(extension.views.find(({ id }) => id === "tickets")?.body.kind).toBe("kanban");
+    expect(extension.keybindings.filter(({ layer }) => layer === "go").map(({ key }) => key)).toEqual(["K"]);
+  });
+
   test("registers each command once", () => {
     const ids = (extension.commands ?? []).map(({ id }) => id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
@@ -148,12 +162,4 @@ test("ticket change hooks read only the changed ticket, so saves stay fast in la
     );
 
   expect(observed.reads).not.toContain("tickets/*");
-});
-
-test("the ticket page command leaves project navigation and shortcuts unchanged", () => {
-  expect(extension.commands?.find((command) => command.id === "tickets.page")?.readOnly).toBe(true);
-  expect(extension.pages?.map(({ id }) => id)).toEqual(["tickets", "ticket", "ticket-requests"]);
-  expect(extension.keybindings?.filter(({ layer }) => layer === "go").map(({ key }) => key)).toEqual(["K"]);
-  expect(extension.views?.find(({ id }) => id === "tickets")?.body.kind).toBe("kanban");
-  expect(extension.placements?.find(({ id }) => id === "ticket-board")?.region).toBe("side");
 });

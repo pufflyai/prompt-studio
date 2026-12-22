@@ -1,66 +1,144 @@
-import { readCollectionPage } from "@pstdio/sdk/data";
-import type { CollectionPageRequest, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
+import type { KanbanRendererQueryParams } from "@pstdio/sdk/extensions";
+import { attentionPanelTarget } from "../attention-panel";
+import { ticketPlanningAttributes } from "../milestones/attributes";
+import { buildTicketAttributes, createTicketRowMapper, statusToColumnConfig } from "./mappers";
+import { readTicketRecords } from "./query-ticket-records";
 import { readStableTicketPage } from "./read-ticket-page";
-import { plannerOwnerFor } from "./ticket-identity";
-import { ticketViewComputedFields } from "./ticket-view-fields";
-import { previewTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
+import { readReviewLinkProjections, reviewLinkProjectionFields } from "./review-link-projections";
+import { readReviewCounts } from "./review-query-counts";
+import {
+  REVIEW_REQUEST_ITEMS_ATTRIBUTE,
+  reviewRequestCountSummary,
+  reviewSummaryBadgeItems,
+} from "./review-request-summary";
+import { readTicketFilterStatistics } from "./ticket-filter-statistics";
+import {
+  appendLegacyPullRequestBadges,
+  loadTicketLinkedResources,
+  TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE,
+  TICKET_LINKED_RESOURCES_ATTRIBUTE,
+} from "./ticket-linked-resources";
+import { ticketPageTarget } from "./ticket-page-target";
+import { ticketQuerySummary, ticketSummaryFields } from "./ticket-query-summary";
+import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
+import type { TicketQueryContext } from "./ticket-view-selection";
 
-type TicketViewScope = Awaited<ReturnType<typeof previewTicketViewQuery>>["scope"];
+const reviewRequestState = (archived: boolean, counts?: { pending: number; answered: number }) => {
+  if (archived) return "";
+  if (counts?.pending) return "requested";
+  if (counts?.answered) return "answered";
+  return "";
+};
 
-// Do not inspect relationships belonging only to unselected attributes.
-const pageComputedFields = (scope: TicketViewScope) =>
-  ticketViewComputedFields(scope.computed ?? {}, [
-    ...(scope.fields ?? Object.keys(scope.computed ?? {})).map((field) => ({ field })),
-    ...(scope.groups ?? []).map(({ indexField }) => ({ field: indexField })),
-    scope.where,
-    scope.search,
-    scope.visible,
-    scope.orderBy,
+const readTicketBoardPage = async (
+  ctx: TicketQueryContext,
+  input: Partial<KanbanRendererQueryParams>,
+  includeFilterStatistics: boolean,
+) => {
+  const displayFields = input.page?.fields;
+  const requested = (field: string) => !displayFields || displayFields.includes(field);
+  const showLinkedResources =
+    requested(TICKET_LINKED_RESOURCES_ATTRIBUTE) || requested(TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE);
+  const showReviews = requested("reviewRequests") || requested(REVIEW_REQUEST_ITEMS_ATTRIBUTE);
+  // Card badges already load the review counts, so the projection can omit that field.
+  const selected = await readTicketRecords(ctx, {
+    filter: input.filter,
+    sorts: input.sorts,
+    page: input.page,
+    groups: [input.settings?.columnGrouping ?? "status", input.settings?.rowGrouping ?? "none"],
+    select: [
+      ...ticketSummaryFields,
+      "breadcrumb",
+      ...["milestone", "milestoneDate", "milestoneState", "needsAttention"].filter(requested),
+      ...(showLinkedResources ? reviewLinkProjectionFields : []),
+    ],
+  });
+  const { prepared } = selected;
+  const { tags, statuses, metadata } = prepared;
+  const attributes = [...buildTicketAttributes(statuses, tags), ...ticketPlanningAttributes(metadata.deadlines)];
+  const tickets = selected.records.flatMap(({ fields }) => {
+    const ticket = ticketQuerySummary(fields);
+    return ticket ? [ticket] : [];
+  });
+  const extensionId = plannerOwnerFor(ctx);
+  const [links, parents, reviews, statistics] = await Promise.all([
+    showLinkedResources
+      ? loadTicketLinkedResources(
+          ctx.resources,
+          tickets.map(({ id }) => ({ type: "ticket", id, extensionId, projectId: ctx.projectId })),
+        )
+      : undefined,
+    readTicketParentLookup(ctx, new Map(tickets.map((ticket) => [ticket.id, ticket]))),
+    readReviewCounts(ctx.storage, showReviews ? tickets.map(({ id }) => id) : []),
+    includeFilterStatistics ? readTicketFilterStatistics(ctx.storage, prepared, selected.page) : undefined,
   ]);
+  const projections = new Map(selected.records.map(({ fields }) => [String(fields.id), fields]));
+  if (requested("reviewRequests")) {
+    for (const ticket of tickets) {
+      projections.get(ticket.id)!.reviewRequests = reviewRequestState(ticket.archived, reviews.get(ticket.id));
+    }
+  }
+  if (links) {
+    for (const { id } of tickets)
+      links.set(
+        id,
+        appendLegacyPullRequestBadges(
+          links.get(id) ?? [],
+          readReviewLinkProjections(projections.get(id)!),
+          ctx.projectId,
+        ),
+      );
+  }
+  const toRow = createTicketRowMapper(ctx.projectId, tags, links, parents, extensionId);
+  const rows = tickets.map((ticket) => {
+    const mapped = toRow(ticket),
+      fields = projections.get(ticket.id)!;
+    const row = { ...mapped, resource: { ...mapped.resource, extensionId } };
+    const review = reviews.get(ticket.id) ?? { total: 0, pending: 0, answered: 0 };
+    return {
+      ...row,
+      target: ticketPageTarget(row.resource),
+      attributes: {
+        ...row.attributes,
+        id: fields.breadcrumb,
+        milestone: fields.milestone,
+        milestoneDate: fields.milestoneDate,
+        milestoneState: fields.milestoneState,
+        needsAttention: fields.needsAttention,
+        reviewRequests: fields.reviewRequests,
+        [REVIEW_REQUEST_ITEMS_ATTRIBUTE]: reviewSummaryBadgeItems(
+          reviewRequestCountSummary(review.total, review.pending),
+          attentionPanelTarget(row.resource),
+        ),
+      },
+    };
+  });
+  const result = {
+    rows,
+    attributes,
+    page: statistics ? { ...selected.page, statistics } : selected.page,
+    boardColumnConfigs: Object.fromEntries(statuses.map((status) => [status.id, statusToColumnConfig(status)])),
+  };
+  // An empty selection has no subsequent relationship reads to reconcile with its page revision.
+  if (tickets.length)
+    await ctx.storage.records.query({
+      index: "ticket-view",
+      fields: [],
+      limit: 0,
+      orderBy: [],
+      revision: prepared.revision,
+    });
+  return result;
+};
 
-export const readTicketRecords = (ctx: TicketQueryContext, scope: TicketViewScope) =>
-  readCollectionPage(ctx.storage, { ...scope, computed: pageComputedFields(scope) });
-
-export interface TicketPageInput {
-  fields: string[];
-  filter?: ViewFilterGroup;
-  sorts?: ViewSort[];
-  groups?: string[];
-  search?: string;
-  searchFields?: string[];
-  page: Pick<CollectionPageRequest, "offset" | "limit" | "cursor" | "revision">;
-}
-
-export const queryTicketRecords = (ctx: TicketQueryContext, input: TicketPageInput, signal: AbortSignal) => {
-  const { fields, filter, sorts, groups, search = "", searchFields } = input;
-  const { cursor, revision, offset, limit } = input.page;
-  if (sorts && sorts.length > 1) throw new Error("Only one ticket sort is supported");
-  if (!Number.isSafeInteger(limit)) throw new Error("Invalid ticket limit");
-  if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid ticket offset");
-  return readStableTicketPage(
-    cursor !== undefined || revision !== undefined,
-    async () => {
-      const prepared = await previewTicketViewQuery(ctx, {
-        filter,
-        sorts,
-        groups,
-        page: { cursor, revision, offset, limit, fields, search, searchFields },
-      });
-      const { records, page } = await readTicketRecords(ctx, prepared.scope);
-      const rows = records.map(({ fields: record }) => {
-        const id = String(record.id);
-        const resource = {
-          type: "ticket",
-          projectId: ctx.projectId,
-          extensionId: plannerOwnerFor(ctx),
-          id,
-          shorthand: String(record.shorthand),
-        };
-        const values = Object.fromEntries(fields.map((key) => [key, record[prepared.fields[key].field] ?? null]));
-        return { id, resource, values };
-      });
-      return { rows, page };
-    },
+export const queryTicketPage = (
+  ctx: TicketQueryContext,
+  input: Partial<KanbanRendererQueryParams>,
+  signal?: AbortSignal,
+  includeFilterStatistics = Boolean(input.page),
+) =>
+  readStableTicketPage(
+    input.page?.cursor !== undefined || input.page?.revision !== undefined,
+    () => readTicketBoardPage(ctx, input, includeFilterStatistics),
     signal,
   );
-};
