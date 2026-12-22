@@ -3,6 +3,7 @@ import { reviewPageSize as size } from "../data/review-request-types";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
 import type { ReviewViewProps } from "./review-view";
 import { usePlannerQuery } from "./use-planner-query";
+import { useReviewPage } from "./use-review-page";
 
 const events = [plannerTicketsChanged, plannerSchemaChanged];
 
@@ -23,6 +24,7 @@ export function useReviewQueue(client: ReviewViewProps["client"]) {
     { events },
   );
   const { value, error, retry } = usePlannerQuery(client, query);
+  const outside = useReviewPage(query, value, error, offset, setOffset);
   const rows = value?.rows ?? [];
   const total = value?.page.filteredTotal;
   const index = rows.findIndex((row) => row.id === selectedId);
@@ -35,14 +37,9 @@ export function useReviewQueue(client: ReviewViewProps["client"]) {
 
   // Both reads observe tickets.changed. The answer and the refreshed page can arrive in either order.
   useLayoutEffect(() => {
-    if (!value) return;
-    if (offset && offset >= value.page.filteredTotal) {
-      setOffset(Math.max(0, Math.floor((value.page.filteredTotal - 1) / size) * size));
-      return;
-    }
-    if (advance === undefined || index !== -1) return;
+    if (!value || outside || advance === undefined || index !== -1) return;
     setSelection({ id: value.rows[Math.min(advance, value.rows.length - 1)]?.id });
-  }, [value, offset, advance, index]);
+  }, [value, outside, advance, index]);
 
   const move = (next: number) => {
     setSelection({});
@@ -57,7 +54,8 @@ export function useReviewQueue(client: ReviewViewProps["client"]) {
     retry,
     select: (id: string) => setSelection({ id }),
     move,
-    onAnswered: () => {
+    onAnswered: (reconciled = false) => {
+      if (reconciled && !query.isDisposed()) void query.refresh().catch(() => {});
       // Each selection owns its pending advance. A late save cannot replace a newer one,
       // even if the user has since selected the original ticket again.
       if (current) setSelection((active) => (active === selection ? { id: current.id, advance: index } : active));

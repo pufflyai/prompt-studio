@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorageIndexes } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
 import { makeCommandContext } from "./command-context.fixture";
 import { queryTickets } from "./query-tickets";
@@ -132,6 +133,22 @@ test("Ticket projections use stable IDs, projected tags and global counts even w
   await expect(ticketPageCommand.run(ctx, { ...input, fields: ["content"] })).rejects.toThrow("Unknown ticket field");
   await expect(ticketPageCommand.run(ctx, { ...input, groups: ["unknown"] })).rejects.toThrow("Unknown ticket field");
   await expect(ticketPageCommand.run(ctx, { ...input, page: { ...input.page, revision: "obsolete" } })).rejects.toThrow(
+    "stale",
+  );
+});
+
+test("ticket discovery on a fresh project reads default fields without seeding or repairing storage", async () => {
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes(plannerStorageIndexes());
+  const ctx = makeCommandContext({ storage, params: {} });
+  const refuse = async () => {
+    throw new Error("Unexpected background write");
+  };
+  storage.set = refuse;
+  storage.records.defineIndexes = refuse;
+  const input = { fields: ["title", "priority"], page: { limit: 25, offset: 0 } };
+  expect((await ticketPageCommand.run(ctx, input)).rows).toEqual([]);
+  await expect(ticketPageCommand.run(ctx, { ...input, page: { ...input.page, revision: "stale" } })).rejects.toThrow(
     "stale",
   );
 });

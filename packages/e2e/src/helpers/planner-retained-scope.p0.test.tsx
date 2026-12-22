@@ -133,6 +133,16 @@ test("Review Queue recovers the last page, respects a new selection and drops st
     expect(queue!.offset).toBe(0);
     await act(async () => saved());
     expect(queue!.current?.id).toBe("first0");
+    await act(async () => {
+      total = 26;
+      transport.emit(`pstdio.planner.event.${plannerTicketsChanged.id}`, "first", ["first25"]);
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () => queue!.move(25));
+      expect(queue!.items.map(({ id }) => id)).toEqual(["first25"]);
+      await act(async () => queue!.move(0));
+    }
+    await act(async () => queue!.select("first0"));
     const lateAnswer = queue!.onAnswered;
     await act(async () => queue!.select("first1"));
     const selectedAnswer = queue!.onAnswered;
@@ -148,6 +158,69 @@ test("Review Queue recovers the last page, respects a new selection and drops st
     await act(async () => frame.project("second"));
     expect(queue!.current).toBeUndefined();
     expect(queue!.items[0]?.title).toBe("second0");
+  } finally {
+    await act(async () => tree?.unmount());
+    client.queries.dispose();
+    transport.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("a new pending request reopens a previously empty last page and a lost save response is reconciled", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let total = 26;
+  let stored = false;
+  let writes = 0;
+  const transport = createRetainedExtensionQueryFixture({
+    extensionId: "pstdio.planner",
+    execute: async (command) => {
+      if (command.commandId.endsWith(".review")) {
+        writes++;
+        throw new Error("Missing acknowledgement");
+      }
+      if (command.commandId.endsWith(".review-requests.read")) {
+        return {
+          id: "question",
+          ticketId: "ticket",
+          state: stored ? "answered" : "open",
+          outcome: stored ? { kind: "answered", response: { confirmed: true } } : null,
+        };
+      }
+      return { requests: [], errors: [], total };
+    },
+  });
+  const frame = transport.frame("first");
+  frame.props.resource = { type: "ticket", id: "ticket" };
+  const client = createWebviewClient(frame.host) as TicketRequestsClient;
+  let latest: ReturnType<typeof useTicketRequests>;
+  const Probe = () => {
+    latest = useTicketRequests(client, frame.props.resource!, true);
+    return null;
+  };
+  let tree: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      tree = create(<Probe />);
+    });
+    const change = (count: number) =>
+      act(async () => {
+        total = count;
+        transport.emit(`pstdio.planner.event.${plannerTicketsChanged.id}`, "first", ["ticket"]);
+      });
+    await act(async () => latest!.setOffset(25));
+    await change(25);
+    expect(latest!.offset).toBe(0);
+    await change(26);
+    await act(async () => latest!.setOffset(25));
+    expect(latest!.offset).toBe(25);
+    await act(async () => {
+      await expect(latest!.answer("question", { confirmed: true })).rejects.toThrow("Missing acknowledgement");
+      stored = true;
+      await latest!.answer("question", { confirmed: true });
+    });
+    expect(writes).toBe(2);
   } finally {
     await act(async () => tree?.unmount());
     client.queries.dispose();

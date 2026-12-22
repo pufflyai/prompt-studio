@@ -12,7 +12,7 @@ interface Props {
   resource: ResourceRef;
   t: ReviewViewProps["t"];
   pendingOnly?: boolean;
-  onAnswered?: () => void;
+  onAnswered?: (reconciled: boolean) => void;
 }
 
 export function TicketRequests({ client, resource, pendingOnly = false, onAnswered, t }: Props) {
@@ -34,8 +34,8 @@ export function TicketRequests({ client, resource, pendingOnly = false, onAnswer
             pendingOnly={pendingOnly}
             heading={!pendingOnly}
             onAnswer={async (id, response) => {
-              await answer(id, response);
-              onAnswered?.();
+              const { reconciled } = await answer(id, response);
+              onAnswered?.(reconciled);
             }}
             onOpenChat={openChat}
           />

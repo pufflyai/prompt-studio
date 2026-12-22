@@ -1,18 +1,33 @@
 import type { createWebviewClient, ResourceRef } from "@pstdio/sdk/extensions";
 import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { useLayoutEffect, useState } from "react";
-import type { listReviewRequestsCommand, openReviewRequestCommand, reviewCommand } from "../commands/review-requests";
-import { reviewPageSize } from "../data/review-request-types";
+import type {
+  listReviewRequestsCommand,
+  openReviewRequestCommand,
+  readReviewRequestCommand,
+  reviewCommand,
+} from "../commands/review-requests";
+import type { ReviewResponse } from "../data/review-request-types";
 import { plannerTicketsChanged } from "../events";
 import { usePlannerQuery } from "./use-planner-query";
+import { useReviewPage } from "./use-review-page";
 
 export type TicketRequestsCommands = {
+  "review-requests.read": typeof readReviewRequestCommand;
   "review-requests.list": typeof listReviewRequestsCommand;
   review: typeof reviewCommand;
   "review-requests.open": typeof openReviewRequestCommand;
 };
 export type TicketRequestsClient = ReturnType<typeof createWebviewClient<TicketRequestsCommands>>;
 const events = [plannerTicketsChanged];
+
+const matchesResponse = (left: ReviewResponse, right: ReviewResponse) => {
+  if ("confirmed" in left || "confirmed" in right) return "confirmed" in left && "confirmed" in right;
+  return (
+    Object.keys(left.answers).length === Object.keys(right.answers).length &&
+    Object.entries(left.answers).every(([key, answer]) => JSON.stringify(answer) === JSON.stringify(right.answers[key]))
+  );
+};
 
 export const useTicketRequests = (client: TicketRequestsClient, resource: ResourceRef, pendingOnly = false) => {
   const scope = useWebviewScope(client.queries);
@@ -23,11 +38,7 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
   );
   const state = usePlannerQuery(client, query);
   const visible = useWebviewVisibility();
-  const total = state.value?.total;
-  useLayoutEffect(() => {
-    if (total !== undefined && offset > 0 && offset >= total)
-      setOffset(Math.max(0, Math.floor((total - 1) / reviewPageSize) * reviewPageSize));
-  }, [offset, total]);
+  useReviewPage(query, state.value, state.error, offset, setOffset);
   const [owner, setOwner] = useState<{ query: typeof query; abort: AbortController }>();
   useLayoutEffect(() => {
     if (!visible) return;
@@ -35,7 +46,7 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
     setOwner({ query, abort });
     return () => abort.abort();
   }, [query, visible]);
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async <T>(action: () => Promise<T>) => {
     if (
       !visible ||
       !owner ||
@@ -46,12 +57,32 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
       return;
     return action();
   };
-  const answer = async (
-    requestId: string,
-    response: Parameters<TicketRequestsClient["commands"]["review"]>[0]["response"],
-  ) => {
-    const saved = await run(() => client.commands.review({ requestId, response }));
-    // A retired form cannot report success and discard its draft.
+  const storedAnswerMatches = async (requestId: string, response: ReviewResponse) => {
+    const request = await run(() => client.commands["review-requests.read"]({ requestId })).catch(() => undefined);
+    return (
+      request?.id === requestId &&
+      request.ticketId === resource.id &&
+      request.outcome?.kind === "answered" &&
+      matchesResponse(request.outcome.response, response)
+    );
+  };
+  const answer = async (requestId: string, response: ReviewResponse) => {
+    const saved = await run(async () => {
+      try {
+        const result = await client.commands.review({
+          requestId,
+          response,
+          ...(pendingOnly ? { openOnly: true } : {}),
+        });
+        if (!result) throw new DOMException("Review is no longer active", "AbortError");
+        return { reconciled: false };
+      } catch (error) {
+        // A dropped reply or a failed notification can follow a committed answer.
+        if (!pendingOnly || !(await storedAnswerMatches(requestId, response))) throw error;
+        if (!query.isDisposed()) void query.refresh().catch(() => {});
+        return { reconciled: true };
+      }
+    });
     if (!saved) throw new DOMException("Review is no longer active", "AbortError");
     return saved;
   };
