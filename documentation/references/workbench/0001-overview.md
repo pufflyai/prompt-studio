@@ -12,6 +12,8 @@ Runnable examples live in the workbench's Canvas stories under `packages/pst-das
 
 ## Tabs
 
+Choose **Sessions** in project navigation or press **G S** to open the list in Side. The project rows and the page in Main stay visible. Move the list to Secondary or choose **Close Sessions** to hide the list and keep the open conversation.
+
 Adding a tab creates it directly in the panel whose **+** was selected and keeps
 other empty panels open. Closing or moving the last existing
 tab out of Side or Bottom closes that panel.
@@ -86,8 +88,9 @@ The floating Side Panel hides its launcher while open and restores it when close
 Drag the bubble or unused floating header space to the left, center, or right.
 Both share their saved alignment and move visibly while dragging. During a snap drag,
 three destination indicators appear above the status area, with the pointer's
-destination highlighted. Small dots mark the bubble's resting positions.
-Floating-panel dots sit at the
+destination highlighted. Bubble indicators use the same small dots as widget drops,
+centered on the bubble's resting positions. The dots match the thickness of panel
+drop indicators. Floating-panel indicators are short markers at the
 bottom-left, center and bottom-right anchors, using the same gap as the panel's
 bottom edge. Releasing saves that alignment. Right-click either surface for
 **Align left**, **Align center**, or **Align right**. While the bubble has focus,
