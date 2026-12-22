@@ -1,27 +1,22 @@
-import { definePage, defineView, l10n, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import { l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { plannerPage } from "./planner-page";
 
-export const createReviewQueuePage = (baseUrl: string) => {
-  const id = "review-queue";
-  const title = l10n("reviewQueue.title", "Review Queue");
-  const icon = "list-checks";
-  const view = defineView({
-    id,
-    title,
-    icon,
-    body: {
+export const createReviewQueuePage = (baseUrl: string) =>
+  plannerPage("review-queue", l10n("reviewQueue.title", "Review Queue"), "list-checks", {
+    kind: "webview",
+    entry: packageAsset("./src/views/review-queue.tsx", baseUrl),
+    capabilities: ["commands.query", "commands.execute"],
+  });
+
+export const createReactTickets = (baseUrl: string) =>
+  plannerPage(
+    "react-tickets",
+    l10n("reactTickets.title", "Tickets (React)"),
+    "square-kanban",
+    {
       kind: "webview",
-      entry: packageAsset("./src/views/review-queue.tsx", baseUrl),
-      capabilities: ["commands.query", "commands.execute"],
+      entry: packageAsset("./src/views/react-tickets.tsx", baseUrl),
+      capabilities: ["commands.query", "commands.execute", "navigation.open", "files.upload"],
     },
-  });
-  const page = definePage({
-    id,
-    title,
-    icon,
-    path: id,
-    mode: workbenchModes.project,
-    slots: [],
-    main: { kind: "view", view: view.ref, presentation: "page", cardinality: "one" },
-  });
-  return { view, page, node: { id, label: title, icon, target: { kind: "page" as const, page: page.ref } } };
-};
+    true,
+  );

@@ -1,3 +1,4 @@
+import { filterCollectionRows } from "@pstdio/sdk/data";
 import {
   type CommandContext,
   defineCommand,
@@ -6,7 +7,6 @@ import {
   type ViewFilterGroup,
   type ViewSort,
 } from "@pstdio/sdk/extensions";
-import { filterRowsByView } from "@pstdio/ui/collection-view-model";
 import { previewTicketTags } from "../data/seed";
 import { ticketBoard } from "../data/ticket-board";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
@@ -39,8 +39,8 @@ const scopeParams = {
 // In an OR group a matching child may satisfy either branch.
 const archiveScope = (filter?: ViewFilterGroup) => {
   if (!filter) return "all" as const;
-  const states = ["active", "archived"].map((id) => ({ id, title: id, attributes: { archived: id } }));
-  const options = states.map(({ id }) => ({ value: id, label: id }));
+  const states = ["active", "archived"];
+
   const archiveRules = (group: ViewFilterGroup): ViewFilterGroup => ({
     ...group,
     rules: group.rules.map((rule) =>
@@ -48,12 +48,15 @@ const archiveScope = (filter?: ViewFilterGroup) => {
     ),
     groups: group.groups?.map(archiveRules),
   });
-  const visible = filterRowsByView(states, archiveRules(filter), [
-    { id: "archived", label: "Ticket", type: { kind: "enum", options } },
-  ]);
+  const visible = filterCollectionRows(
+    states,
+    archiveRules(filter),
+    { archived: { field: "archived", kind: "enum" } },
+    (value) => value,
+  );
   if (!visible.length) return "none" as const;
   if (visible.length === 2) return "all" as const;
-  return visible[0].id === "archived";
+  return visible[0] === "archived";
 };
 
 const laneScope = async (ctx: CommandContext, columnKeys: string[], filter?: ViewFilterGroup) => {
@@ -102,3 +105,21 @@ export const parentLane = {
   disclosure: discloseParent.ref,
   refreshEvents: [plannerTicketsChanged, plannerSchemaChanged],
 } as const;
+
+// A public read uses the same scoped selection as the private lane provider.
+export const ticketParents = defineCommand({
+  id: "tickets.parents",
+  title: l10n("commands.queryTicketLaneRows.title", "Query ticket lane rows"),
+  readOnly: true,
+  params: {
+    columnKeys: scopeParams.columnKeys,
+    filter: scopeParams.filter,
+    sorts: scopeParams.sorts,
+    cursor: params.text(),
+    revision: params.text(),
+  },
+  async run(ctx, { columnKeys, filter, ...rest }) {
+    const scope = await laneScope(ctx, columnKeys, filter);
+    return queryTicketLaneRowsCommand.run(ctx, { ...scope, ...rest, limit: 50 });
+  },
+});

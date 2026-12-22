@@ -10,7 +10,7 @@ import { tagsCollection } from "../data/collections";
 import { indexedStatuses, indexedTags } from "../data/definition-query";
 import { readStableTicketPage } from "../data/read-ticket-page";
 import { DEFAULT_STATUSES } from "../data/seed";
-import { ticketBoardQueryFields } from "../data/ticket-board";
+import { ticketHierarchyFields } from "../data/ticket-hierarchy-fields";
 import { ticketQuerySummary } from "../data/ticket-query-summary";
 import { tagValueIds, ticketTagAttributeId } from "../data/ticket-tags";
 import { ticketTagViewField, ticketViewComputedFields } from "../data/ticket-view-fields";
@@ -109,7 +109,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
             ? await indexedTicketViewQuery(ctx, statuses, {
                 sorts: input.sorts,
                 select: [],
-                fieldOverrides: ticketBoardQueryFields,
+                fieldOverrides: ticketHierarchyFields,
               })
             : undefined;
         if (input.rowId) eligible.push({ field: "id", op: "eq", value: input.rowId });

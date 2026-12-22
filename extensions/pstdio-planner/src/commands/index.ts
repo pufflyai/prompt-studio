@@ -16,6 +16,7 @@ import { listTicketFilesCommand } from "./list-ticket-files";
 import { listTicketTemplatesCommand } from "./list-ticket-templates";
 import { listTicketsCommand } from "./list-tickets";
 import { openTicketsCommand } from "./open-tickets";
+import { ticketParents } from "./parent-lane";
 import { pullTicketCommand } from "./pull-ticket";
 import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 import { queryTicketsCommand } from "./query-tickets";
@@ -52,6 +53,7 @@ import {
   refineTicketCommand,
 } from "./ticket-actions";
 import { ticketActivityContextCommand } from "./ticket-activity";
+import { ticketFieldsCommand, ticketMoveCommand } from "./ticket-collection";
 import {
   createTicketFileCommand,
   deleteTicketFileCommand,
@@ -83,6 +85,7 @@ import {
   updateTagOptionCommand,
   updateTicketTagCommand,
 } from "./ticket-tags";
+import { editTicketView, savedTickets, ticketDetailsCommand } from "./ticket-views";
 import { cleanupTicketWorkspacesCommand } from "./ticket-workspace-cleanup";
 import {
   ticketWorkspacesCommand,
@@ -134,6 +137,12 @@ export const plannerCommands = [
   readTicketLaneDetailsCommand,
   queryTicketsCommand,
   ticketPageCommand,
+  ticketParents,
+  savedTickets,
+  editTicketView,
+  ticketDetailsCommand,
+  ticketFieldsCommand,
+  ticketMoveCommand,
   readTicketsCommand,
   listTicketsCommand,
   createTicketCommand,

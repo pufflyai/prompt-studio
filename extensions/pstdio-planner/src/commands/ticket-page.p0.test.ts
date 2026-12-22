@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTicket } from "../data/ticket-context.fixture";
+import { presentTicketDetails } from "../data/ticket-presentation";
 import { makeCommandContext } from "./command-context.fixture";
 import { queryTickets } from "./query-tickets";
 import { requestReviewCommand, reviewCommand } from "./review-requests";
 import { ticketPageCommand } from "./ticket-page";
+import { ticketDetailsCommand } from "./ticket-views";
 
 test("Pending reviews use the same bounded selection as Tickets without a view or card metadata", async () => {
   const storage = createMemoryStorage();
@@ -66,6 +68,19 @@ test("Pending reviews use the same bounded selection as Tickets without a view o
   });
   expect(board.rows.map((r) => r.id)).toEqual(page.rows.map((r) => r.id));
   expect(board.page.filteredTotal).toBe(page.page.filteredTotal);
+  const details = await ticketDetailsCommand.run(ctx, {
+    page: { ...input.page, fields: input.fields, search: "" },
+    filter: input.filter,
+    sorts: input.sorts,
+    groups: ["status"],
+    reviews: true,
+    relationships: false,
+  });
+  const wire = JSON.stringify(details);
+  expect(wire).not.toMatch(/"(boardColumnConfigs|target|attributes|badgeItems)":/);
+  const remote = presentTicketDetails(JSON.parse(wire));
+  expect(remote.rows).toEqual(board.rows);
+  expect(remote.page.groups).toEqual(board.page.groups);
   expect(board.rows[0].target).toBeDefined();
   expect(board.boardColumnConfigs).toBeDefined();
   expect(page.page.groups).toEqual([]);

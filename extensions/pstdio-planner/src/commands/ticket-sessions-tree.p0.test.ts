@@ -77,7 +77,11 @@ describe("buildSessionsSection", () => {
     ] as const) {
       const item = session({ id: "run", status, last_request_started: "2026-01-01" });
       const node = buildSessionsSection({ sessions: [], ticketId: "ticket", workspaceSessions: [item] }).nodes[0];
-      expect(node.resource).toMatchObject({ icon, iconColor: color, iconLabel: `Session status: ${status}` });
+      expect(node.resource).toMatchObject({
+        icon,
+        iconColor: color,
+        iconLabel: `Session status: ${status.replaceAll("_", " ")}`,
+      });
     }
     const empty = session({ id: "new", status: "completed", last_request_started: null, last_request_ended: null });
     expect(
@@ -98,7 +102,7 @@ describe("buildSessionsSection", () => {
       label: "Refine ticket: PS-1",
       icon: "loader-circle",
       iconColor: "fg.info",
-      iconLabel: "Session status: in_progress",
+      iconLabel: "Session status: in progress",
     });
     const target = {
       kind: "panel",

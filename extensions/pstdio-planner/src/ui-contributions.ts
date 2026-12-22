@@ -30,7 +30,7 @@ import { ticketPageTarget } from "./data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
 import { ticketPlanningAttributes } from "./milestones/attributes";
 import { milestonesChanged } from "./milestones/contracts";
-import { createReviewQueuePage } from "./review-queue-page";
+import { createReactTickets, createReviewQueuePage } from "./review-queue-page";
 import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
@@ -91,14 +91,19 @@ const createTicketFilesView = () =>
 
 const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
 
-const createPlanningNavigation = (ticketsPage: PageRef, reviewQueue: ReturnType<typeof createReviewQueuePage>) =>
+const createPlanningNavigation = (
+  ticketsPage: PageRef,
+  reviewQueue: ReturnType<typeof createReviewQueuePage>,
+  react: ReturnType<typeof createReactTickets>,
+) =>
   defineView({
     id: "planning-navigation",
     title: projectPlanningTitle,
     body: {
       kind: "tree",
       defaultExpandedSectionIds: ["project-planning"],
-      body: () => [
+      refreshEvents: [plannerTicketsChanged],
+      body: async (ctx) => [
         {
           id: "project-planning",
           label: projectPlanningTitle,
@@ -110,6 +115,7 @@ const createPlanningNavigation = (ticketsPage: PageRef, reviewQueue: ReturnType<
               icon: "square-kanban",
               target: { kind: "page", page: ticketsPage },
             },
+            ...((await ctx.settings.get("tickets.reactBoard")) === true ? [react.node] : []),
             reviewQueue.node,
           ],
         },
@@ -243,7 +249,8 @@ export const createPlannerUi = (baseUrl: string) => {
     requests.ref,
   );
   const reviewQueue = createReviewQueuePage(baseUrl);
-  const planningNavigation = createPlanningNavigation(ticketsPage.ref, reviewQueue);
+  const react = createReactTickets(baseUrl);
+  const planningNavigation = createPlanningNavigation(ticketsPage.ref, reviewQueue, react);
   return {
     reviewQueueTarget: reviewQueue.node.target,
     views: [
@@ -255,12 +262,13 @@ export const createPlannerUi = (baseUrl: string) => {
       tagSettings,
       requests,
       reviewQueue.view,
+      react.view,
       workflowSettings,
       milestonesSettings,
       planningNavigation,
     ],
-    pages: [ticketsPage, ticketDetailPage, requestsPage, reviewQueue.page],
-    placements: [ticketBoardPanel],
+    pages: [ticketsPage, ticketDetailPage, requestsPage, reviewQueue.page, react.page],
+    placements: [ticketBoardPanel, react.placement],
     viewMenus: [
       defineViewMenu({
         id: "ticket.properties",

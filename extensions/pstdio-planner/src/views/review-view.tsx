@@ -10,9 +10,10 @@ import { ChakraProvider, ErrorBoundary, psTheme } from "@pstdio/ui";
 import { type ComponentType, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { ticketPageCommand } from "../commands/ticket-page";
+import type { BoardCommands } from "./ticket-board-client";
 import type { TicketRequestsCommands } from "./use-ticket-review-requests";
 
-type Commands = TicketRequestsCommands & { "tickets.page": typeof ticketPageCommand };
+type Commands = TicketRequestsCommands & BoardCommands & { "tickets.page": typeof ticketPageCommand };
 export interface ReviewViewProps {
   client: ReturnType<typeof createWebviewClient<Commands>>;
   resource?: ResourceRef;

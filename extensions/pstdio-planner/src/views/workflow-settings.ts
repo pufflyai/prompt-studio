@@ -3,6 +3,7 @@ import { saveWorkflowStatusSelections } from "../commands/workflow-statuses";
 import { isValidMaxInProgress, maxInProgressSetting, resolveMaxInProgress } from "../data/automation-policy";
 import { reviewHarnessSetting, savedReviewHarness, unselectedHarness } from "../data/review-harness";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
+import { plannerTicketsChanged } from "../events";
 
 export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWorkflowStatuses>>) => {
   const { selections, statuses, missingStatusIds } = input;
@@ -50,6 +51,12 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
 
 const implementationFields = [
   {
+    id: "tickets.reactBoard",
+    name: "Enable React Tickets",
+    description: "Show the React board alongside Tickets in Project Planning.",
+    type: "boolean",
+  },
+  {
     id: "tickets.deleteLinkedWorkspaces",
     name: "Delete linked workspaces",
     description:
@@ -96,7 +103,7 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   const params: ControlParam[] = implementationFields.map((field) => {
     const stored = settings[field.id];
     if (field.type === "boolean") {
-      const value = typeof stored === "boolean" ? stored : true;
+      const value = typeof stored === "boolean" ? stored : field.id !== "tickets.reactBoard";
       values[field.id] = value;
       return { ...field, defaultValue: value };
     }
@@ -159,6 +166,7 @@ export const saveWorkflowSettings = async (ctx: ExtensionContextBase, values: Co
   for (const field of implementationFields) {
     if (values[field.id] !== undefined) await ctx.settings.set(field.id, values[field.id]);
   }
+  if (values["tickets.reactBoard"] !== undefined) await ctx.events.emit(plannerTicketsChanged, {});
   // The shared picker cannot clear a selection, so turning the review off returns to the Runtime default.
   const reviewHarness =
     values["implementation.adversarialReview"] === false ? { ...unselectedHarness } : values[reviewHarnessSetting];
