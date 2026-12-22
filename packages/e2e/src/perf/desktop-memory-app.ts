@@ -1,10 +1,11 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { workspaceExtensions, workspaceStarters } from "pst-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
+import { stopWindowsDesktop } from "./critical/windows-desktop-stop";
 
 const repo = join(import.meta.dirname, "../../../..");
 const desktopFixtureExtensions = ["workspaces", "base-themes", "agent-quotas", "pstdio-terminal"];
@@ -99,14 +100,11 @@ export const launchMemoryDesktop = async (
   child.once("exit", (code) => endpoint.reject(new Error(`Desktop exited with ${code}`)));
   void endpoint.promise.catch(() => {});
   let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
-  const close = async () => {
+  const stop = async () => {
     if (child.exitCode === null && child.signalCode === null) {
       const exited = new Promise<void>((done) => child.once("close", () => done()));
-      if (process.platform === "win32") {
-        const killed = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-        if (killed.status !== 0 && child.exitCode === null)
-          throw new Error("Could not stop the owned desktop process tree");
-      } else process.kill(-child.pid!, "SIGKILL");
+      if (process.platform === "win32") await stopWindowsDesktop(child);
+      else process.kill(-child.pid!, "SIGKILL");
       await exited;
     }
     const runtime = readMemoryRuntime(home);
@@ -119,8 +117,11 @@ export const launchMemoryDesktop = async (
     }
     await browser?.close();
   };
+  // Abort, failed startup and normal teardown share ownership of one close.
+  let closing: Promise<void> | undefined;
+  const close = () => (closing ??= stop());
   const abort = () => {
-    void close();
+    void close().catch((error) => console.error("Desktop cleanup failed during abort", error));
   };
   signal.addEventListener("abort", abort, { once: true });
   try {
