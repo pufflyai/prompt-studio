@@ -96,6 +96,8 @@ for (const shell of environments) {
       await expect(side.getByRole("tab", { name: "Sessions", exact: true })).toBeVisible();
       await side.getByRole("listbox").getByText("Sessions", { exact: true }).hover();
       await side.getByRole("button", { name: "New session", exact: true }).click();
+      await side.getByRole("button", { name: "Close Sessions", exact: true }).click();
+      await expect(side.getByRole("tab", { name: "Sessions", exact: true })).toBeHidden();
       const main = app.page.getByLabel("Main", { exact: true });
       const modelMenu = main.getByRole("button", { name: "Select model", exact: true });
       await expect(modelMenu).not.toContainText("Loading");
