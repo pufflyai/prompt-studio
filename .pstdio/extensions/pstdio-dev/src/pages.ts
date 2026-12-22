@@ -12,16 +12,17 @@ import {
 import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
 
-const flags = defineView({
+// Keep the original contribution IDs so saved status bar positions and tour targets still work.
+const devTools = defineView({
   id: "feature-flags",
-  title: l10n("flags.title", "Feature flags"),
-  icon: "flag",
+  title: l10n("devTools.title", "Dev tools"),
+  icon: "wrench",
   body: { kind: "webview", entry: packageAsset("./feature-flags/indicator.tsx", import.meta.url) },
 });
 const flagControls = defineView({
   id: "feature-flag-controls",
-  title: flags.title,
-  icon: flags.icon,
+  title: devTools.title,
+  icon: devTools.icon,
   body: {
     kind: "webview",
     entry: packageAsset("./feature-flags/main.tsx", import.meta.url),
@@ -32,7 +33,7 @@ export const statusBarItems = hasFeatureFlags
   ? [
       defineStatusBarItem({
         id: "feature-flags",
-        view: flags.ref,
+        view: devTools.ref,
         popover: flagControls.ref,
         slot: workbenchSlots.statusBarTrailing,
       }),
@@ -235,7 +236,7 @@ const storagePage = definePage({
 });
 export const pages = [performancePage, comparePage, runsPage, healthPage, startupPage, storagePage, insightsPage];
 export const views = [
-  flags,
+  devTools,
   flagControls,
   trends,
   compare,

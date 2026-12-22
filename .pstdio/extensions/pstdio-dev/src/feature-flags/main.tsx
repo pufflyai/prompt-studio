@@ -7,6 +7,7 @@ import type { Flags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
 const key = ["feature-flags"];
+const restartTour = () => window.parent.postMessage({ kind: "psdev.tour.restart" }, "*");
 
 const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Flags>) => {
   const queries = useQueryClient();
@@ -57,6 +58,7 @@ const Widget = () => {
   return (
     <FeatureFlags
       t={t}
+      onRestartTour={document.documentElement.hasAttribute("data-psdev-tour") ? restartTour : undefined}
       flags={flags.data}
       controls={controls}
       error={flags.error?.message}
