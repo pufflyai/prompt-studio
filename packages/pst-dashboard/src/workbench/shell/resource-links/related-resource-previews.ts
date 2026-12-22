@@ -55,13 +55,20 @@ export const registerRelatedResourcePreviews = (
     try {
       const entries = await owner.relatedOpenings!(resource, controller.signal);
       if (!current()) return;
-      const defaults = entries.filter(
-        (entry) =>
-          entry.autoOpen === true &&
-          entry.resource.projectId === resource.projectId &&
-          resourceKey(entry.resource) !== resourceKey(resource) &&
-          available(entry.resource),
-      );
+      // Older Project providers target Bottom. Resolve the real tray before reading its saved choices.
+      const redirectBottom =
+        ctx.modes.getActiveModeId() === "project" && !ctx.shell.getPanelPolicy("secondary").provided;
+      const defaults = entries
+        .filter(
+          (entry) =>
+            entry.autoOpen === true &&
+            entry.resource.projectId === resource.projectId &&
+            resourceKey(entry.resource) !== resourceKey(resource) &&
+            available(entry.resource),
+        )
+        .map((entry) =>
+          redirectBottom && entry.region === "secondary" ? { ...entry, region: "side" as const } : entry,
+        );
       const openings = preferences.openings(resource, defaults);
       if (!present) return;
       if (!openings.length) return;

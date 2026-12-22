@@ -22,3 +22,12 @@ test("merges saved Project tabs without discarding either preview or changing an
   expect(migrateProjectPanelLayout(restored, scope)).toBe(restored);
   w.dispose();
 });
+
+test("a lone preview stays temporary when its panel moves to Side", () => {
+  const w = createWorkbench();
+  const saved = structuredClone(w.layout.getLayout());
+  const tab = { widgetId: "preview", contributionId: "notes", tabRetention: "preview" as const };
+  saved.regions.secondary.widgets = [tab];
+  expect(migrateProjectPanelLayout(saved, 'workbench-mode:["one","project"]').regions.side.widgets).toEqual([tab]);
+  w.dispose();
+});

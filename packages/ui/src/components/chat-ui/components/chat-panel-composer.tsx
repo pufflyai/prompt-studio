@@ -145,9 +145,10 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
           />
         )}
         {composerFallback}
-        {!composerFallback && !queuedComposer.isEditing && (
+        {!composerFallback && (
           <>
             <QueuedFollowUpList
+              hidden={queuedComposer.isEditing}
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}
@@ -159,7 +160,8 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}
             />
-            {!hasPendingResponse &&
+            {!queuedComposer.isEditing &&
+              !hasPendingResponse &&
               queuedComposer.retainedEdits.map(({ key, text }) => (
                 <Box key={key} css={styles.draft} asChild>
                   <button

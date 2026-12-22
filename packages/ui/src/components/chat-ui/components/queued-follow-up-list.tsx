@@ -31,6 +31,8 @@ import {
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
 
 interface QueuedFollowUpListProps {
+  /** Keep pending delivery and error state mounted while the composer edits a request. */
+  hidden?: boolean;
   items: QueuedFollowUp[];
   itemKeys?: ReadonlyMap<string, string>;
   dirtyItemIds?: string[];
@@ -78,7 +80,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const [destination, setDestination] = useState<{ kind: string; item?: QueuedFollowUp } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [steering, setSteering] = useState(false);
-  if (!items.length) return null;
+  if (props.hidden || !items.length) return null;
   const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
   const shift = reorderPreview(
     items,

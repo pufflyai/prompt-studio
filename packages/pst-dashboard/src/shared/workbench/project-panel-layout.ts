@@ -8,8 +8,11 @@ export const migrateProjectPanelLayout = (layout: WorkbenchLayout, scope?: strin
     return layout;
 
   const selectBottom = secondary.visible && (!side.visible || layout.activeWidgetId === secondary.activeWidgetId);
+  const hasPreview = side.widgets.some((widget) => widget.tabRetention === "preview");
   const moved = secondary.widgets.map((widget) =>
-    widget.tabRetention === "preview" ? { ...widget, pinned: true, tabRetention: "persistent" as const } : widget,
+    hasPreview && widget.tabRetention === "preview"
+      ? { ...widget, pinned: true, tabRetention: "persistent" as const }
+      : widget,
   );
   return {
     ...layout,

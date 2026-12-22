@@ -317,3 +317,15 @@ test("an owned resource menu cannot become the related viewer's selection", asyn
   expect(s.workbench.shell.getRegionState("side").open).toBe(true);
   s.controller.dispose();
 });
+
+test("former Project bottom previews open in Side and respect its visibility preference", async () => {
+  const s = setup([opening("legacy", "secondary")], {}, ["main", "side"]);
+  await s.controller.open(s.source);
+  expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("legacy");
+  s.workbench.shell.setRegionOpen("side", false);
+  s.workbench.pageLocations.navigate({ kind: "page", page: { kind: "page", id: "home", extensionId: "example" } });
+  s.workbench.pageLocations.navigate(s.target(s.source));
+  await s.controller.open(s.source);
+  expect(s.workbench.shell.getRegionState("side").open).toBe(false);
+  s.controller.dispose();
+});
