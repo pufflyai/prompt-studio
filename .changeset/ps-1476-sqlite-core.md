@@ -26,3 +26,5 @@ New SQLite projects write large batches faster. Extensions share a per-project a
 SQLite avoids sorting entire collections for indexed counts. The host rejects window requests that require unindexed sorting or scanning document files and grouped counts that would return more than 1,000 keys.
 
 The host checks extension workers for sustained excess CPU and memory use, including workers that cannot answer heartbeats.
+
+Large SQLite boards now yield between groups of records, reuse verified file values and skip empty relationship writes. Opening nested workspace files batches path checks. Editing shared text reuses validation work for repeated document states.

@@ -147,16 +147,26 @@ const completeFrame = (basis: string, update: string) =>
   });
 
 /** Writer declarations must already be authenticated by the private context/preparation owner. */
-export const validateNativeFrame = (basis: string, update: string, declaredWriters: ReadonlySet<number>) => {
-  const before = normalizeNativeGraph(basis);
-  const completed = completeFrame(basis, update);
-  const after = normalizeNativeGraph(completed);
-  const context = frameContext(before, after, declaredWriters);
-  for (const _ of frameChecks(update, context)) {
-  }
-  if (!nativeGraphCovers(completed, basis)) throw new NativeGraphError("Native frame lost its basis");
-  return completed;
+export const createFrameReplay = (declaredWriters: ReadonlySet<number>) => {
+  // Ordered settlement often replays many retained updates already in the accepted graph.
+  // Reuse only one byte-identical before/after pair. Every raw claim is still checked.
+  let previous: { state: string; context: FrameClaims } | undefined;
+  return (basis: string, update: string) => {
+    const completed = completeFrame(basis, update);
+    const same = basis === completed;
+    const cached = same && previous?.state === basis ? previous.context : undefined;
+    const context =
+      cached ?? frameContext(normalizeNativeGraph(basis), normalizeNativeGraph(completed), declaredWriters);
+    for (const _ of frameChecks(update, context)) {
+    }
+    if (!cached && !nativeGraphCovers(completed, basis)) throw new NativeGraphError("Native frame lost its basis");
+    previous = same ? { state: basis, context } : undefined;
+    return completed;
+  };
 };
+
+export const validateNativeFrame = (basis: string, update: string, declaredWriters: ReadonlySet<number>) =>
+  createFrameReplay(declaredWriters)(basis, update);
 
 export const validateNativeFrameAsync = async (
   basis: string,
