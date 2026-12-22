@@ -298,6 +298,10 @@ Run `bun run --cwd scripts verify:published-extensions` to typecheck and test ev
 
 Published-extension checks and public-package consumer checks use a one-day minimum release age for fresh installs. This keeps a third-party publish in progress from selecting packages whose matching dependencies are not available yet. Prompt Studio packages in the Changesets release group are exempt, so these checks can use the SDK and UI immediately after a release. The repository's frozen-lockfile install is unchanged. See [Bun's minimum release age](https://bun.sh/docs/pm/cli/install#minimum-release-age).
 
+For an urgent dependency update, get explicit maintainer approval for the exact releases and affected consumers. Record the approver’s GitHub login, UTC approval time, justification and package list in [fresh-install-approvals.json](../../../scripts/verify/fresh-install-approvals.json). Link the PR in the justification. Reviewers must confirm the approval and check every entry against the intended release, including any required native or transitive packages.
+
+Use the repository-relative extension directory or one of `native-consumer`, `react-consumer`, `provider` and `provider-consumer` as the key under `packages`. List exact `name@version` values. The exception expires 24 hours after approval. Other versions, consumers and checks keep their normal rules. Remove expired entries when recording the next approval.
+
 On pull requests, the CI job runs for selected extension, SDK, UI, API contract, and shared-tooling code changes. Complete queue and production functional profiles include it. Repo-local packages outside the release group and extensions using `workspace:` SDK dependencies are excluded. The network check stays separate from local `bun run validate`.
 
 ## Extension smoke checks
