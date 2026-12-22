@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Every column is routing or storage metadata (PRD 0014 R9), except each latest state's small encrypted
 // summary. Update, latest-state and blob bytes live in object storage.
@@ -9,6 +9,8 @@ export const syncProjects = pgTable(
   {
     // A hash of the account and project IDs. Project IDs are unique only within one account.
     projectKey: text().primaryKey(),
+    format: smallint().$type<1 | 2>().notNull().default(1),
+    cutoverAt: timestamp({ withTimezone: true, mode: "date" }),
     // The account whose storage quota this project uses.
     accountId: text().notNull(),
     createdAt: timestamp({ withTimezone: true, mode: "date" }).notNull(),
@@ -23,10 +25,25 @@ export const syncDocuments = pgTable(
       .notNull()
       .references(() => syncProjects.projectKey, { onDelete: "cascade" }),
     documentId: text().notNull(),
+    format: smallint().$type<1 | 2>().notNull().default(1),
     // Null for the project's shared documents.
     spaceOwner: text(),
     lastSequence: bigint({ mode: "number" }).notNull(),
     stateId: text(),
+  },
+  (table) => [primaryKey({ columns: [table.projectKey, table.documentId] })],
+);
+
+// Retain the immutable positions only, even after the 30-day encrypted payload window.
+export const retiredHeads = pgTable(
+  "relay_retired_heads",
+  {
+    projectKey: text()
+      .notNull()
+      .references(() => syncProjects.projectKey, { onDelete: "cascade" }),
+    documentId: text().notNull(),
+    spaceOwner: text(),
+    lastSequence: bigint({ mode: "number" }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.projectKey, table.documentId] })],
 );

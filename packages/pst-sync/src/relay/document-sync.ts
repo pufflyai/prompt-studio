@@ -10,6 +10,7 @@ import {
   validateDocumentBlobs,
 } from "./document-blobs";
 import { type DocumentSyncInput, DocumentUpdateTooLarge, type SyncFailure } from "./document-sync-types";
+import { createBridgeDownload } from "./project-upgrade";
 import { retainNativeSource, withSourceRecovery } from "./source-recovery";
 
 export const latestStateLimits = { bytes: 1_048_576, updates: 1_000 };
@@ -63,6 +64,20 @@ const readOnlyContentAvailable = async (
   merged?.destroy();
   // Adopting independent histories needs a writer. Until then the remote text has not been applied.
   return merged !== null;
+};
+
+const canWrite = async (input: DocumentSyncInput, upgraded: boolean) =>
+  !upgraded && ((await input.canWrite?.()) ?? true);
+
+const liveCheckpoint = ({ checkpoint }: DocumentSyncInput) => {
+  let previous: { stateId: string | null; after: number } | undefined;
+  return async (remote: Y.Doc, stateId: string | null, after: number, downloaded: boolean) => {
+    if (!checkpoint || !downloaded || (!stateId && !after) || remote.store.pendingDs || remote.store.pendingStructs)
+      return;
+    if (previous?.stateId === stateId && previous.after === after) return;
+    await checkpoint(after, Y.encodeStateAsUpdate(remote));
+    previous = { stateId, after };
+  };
 };
 
 export const createDocumentSync = (input: DocumentSyncInput) => {
@@ -146,7 +161,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
         await loadState(result.state);
         continue;
       }
-      if (await readUpdates(result)) return;
+      if (await readUpdates(result)) return result.lastSequence;
       // A later page may introduce an incomplete state ahead of this cursor. Keep the edits we
       // already received in the local owner before replacing the relay replica with that state.
       if (!readOnly && (!store.initialHistory || stateId)) {
@@ -259,24 +274,22 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       local.destroy();
     }
   };
-  const synchronize = async () => {
-    writable = (await input.canWrite?.()) ?? true;
+  const checkpoint = liveCheckpoint(input);
+  const bridge = createBridgeDownload(relay, async (upgraded) => {
+    writable = await canWrite(input, upgraded);
     if (!writable) {
-      await read();
-      const available = await readOnlyContentAvailable(input, remote, mergeLocal);
+      const head = await read();
+      downloaded = (await readOnlyContentAvailable(input, remote, mergeLocal)) && !incomplete;
       if (input.trackReadOnlyChanges === true) await acknowledge();
-      downloaded = !incomplete && available;
-      return;
+      if (!downloaded || head !== after) return;
+      if (upgraded) return relay.bridge?.complete(head);
+      return checkpoint(remote, stateId, after, downloaded);
     }
     while (true) {
       await read();
-      // Reading invalidates downloaded whenever the relay changed. An acknowledged local
-      // revision proves an unchanged pass needs neither a document clone nor another diff.
-      // Asset files can disappear independently of that revision and still need normal repair.
-      if (await unchanged()) return;
-      if (await synchronizeLocal()) return;
+      if ((await unchanged()) || (await synchronizeLocal())) return checkpoint(remote, stateId, after, downloaded);
     }
-  };
+  });
   const acknowledge = async () => {
     if (store.revision) acknowledgedRevision = (await acknowledgeDocument(input, remote)) ?? acknowledgedRevision;
   };
@@ -287,12 +300,14 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       if (incomplete) throw new Error("Cannot import an incomplete relay document");
       return cloneDocument(remote);
     },
-    synchronize: () => withSourceRecovery(synchronize, () => retainNativeSource(input, remote, quarantine)),
+    synchronize: () => withSourceRecovery(bridge.synchronize, () => retainNativeSource(input, remote, quarantine)),
     // Compare against the relay replica, including delete-only edits. A durable local
     // transaction after synchronization must immediately stop reporting synced.
     status: async () => {
-      const pending = await pendingChanges(input, remote, acknowledgedRevision, writable);
-      return { downloaded, pending, needsAttention: incomplete };
+      const pending = bridge.upgraded()
+        ? await store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote))
+        : await pendingChanges(input, remote, acknowledgedRevision, writable);
+      return { downloaded, pending, needsAttention: incomplete || bridge.upgraded() };
     },
     close: () => remote.destroy(),
   };

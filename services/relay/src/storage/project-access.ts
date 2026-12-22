@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
-import { assertProjectActive } from "./accounts";
+import { eq, sql } from "drizzle-orm";
+import { assertProjectActive, rejection } from "./accounts";
 import type { connectRelay, RelayTransaction } from "./database";
+import { syncProjects } from "./document-schema";
 
 export const projectAdvisoryKey = (key: string) => sql`hashtextextended(${`relay-project:${key}`}, 0)`;
 
@@ -58,12 +59,21 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
     await assertProjectActive(tx, key);
   };
   return {
-    write: <T>(key: string, handle: () => Promise<T>, signal?: AbortSignal) =>
+    write: <T>(key: string, handle: () => Promise<T>, signal?: AbortSignal, format?: 1 | 2) =>
       connection.run(
         (db) =>
           db.transaction(async (tx) => {
             await admit(tx, key);
             signal?.throwIfAborted();
+            // The same shared lock spans object staging and the document commit. Cutover
+            // takes it exclusively, so an admitted v1 writer must finish before heads freeze.
+            if (format === 1) {
+              const [project] = await tx
+                .select({ format: syncProjects.format })
+                .from(syncProjects)
+                .where(eq(syncProjects.projectKey, key));
+              if (project?.format === 2) throw rejection(426, "project-upgraded");
+            }
             return handle();
           }),
         signal,

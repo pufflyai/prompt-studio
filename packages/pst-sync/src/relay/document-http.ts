@@ -5,6 +5,7 @@ import {
   stateResultSchema,
   syncBlobReferencesFeature,
   syncCapabilitiesSchema,
+  syncDocumentFormatHeader,
   syncErrorSchema,
   syncPath,
   syncProtocolHeader,
@@ -23,8 +24,14 @@ import { fetchWithBackoff, serviceAddress, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
 import type { SubscribeDocument } from "./live";
 
+import { ProjectUpgradedError } from "./project-upgrade";
+
 const requestDirection = (route: SyncRoute) =>
-  route.kind === "part" || (route.kind === "document" && route.operation !== "read") ? "upload" : "download";
+  route.kind === "part" ||
+  route.kind === "blob-put" ||
+  ((route.kind === "document" || route.kind === "blob") && route.operation !== "read")
+    ? "upload"
+    : "download";
 
 export const createDocumentRelay = (input: {
   subscribe?: SubscribeDocument;
@@ -34,6 +41,9 @@ export const createDocumentRelay = (input: {
   token: () => Promise<string>;
   signal: AbortSignal;
   inactivityMs?: number;
+  protocolVersion?: 1 | 2;
+  documentFormat?: 1 | 2;
+  bridge?: DocumentRelay["bridge"];
   progress?: (event: { phase: string; direction: "upload" | "download"; bytes?: number; blobId?: string }) => void;
 }) => {
   input.subscribe?.(input.space.spaceOwner, input.documentId);
@@ -44,10 +54,12 @@ export const createDocumentRelay = (input: {
     return fetchWithBackoff(async () => {
       const headers = new Headers(init.headers);
       const direction = requestDirection(route);
+      if (direction === "upload" && input.bridge?.upgraded()) throw new ProjectUpgradedError();
       const blobId = "blobId" in route ? route.blobId : undefined;
       input.progress?.({ phase: "authorizing", direction, blobId });
       headers.set("authorization", `Bearer ${await input.token()}`);
-      headers.set(syncProtocolHeader, String(syncProtocolVersion));
+      if (input.documentFormat === 2) headers.set(syncDocumentFormatHeader, "2");
+      headers.set(syncProtocolHeader, String(input.protocolVersion ?? syncProtocolVersion));
       input.progress?.({ phase: "waiting-for-response", direction, blobId });
       const response = await fetchWithInactivity(
         serviceUrl(address, syncPath(route)),
@@ -66,7 +78,13 @@ export const createDocumentRelay = (input: {
   };
   const checked = async (response: Response) => {
     if (response.ok) return response;
-    await response.body?.cancel();
+    if (response.status === 426 && input.documentFormat !== 2) {
+      const error = syncErrorSchema.safeParse(await response.json().catch(() => undefined));
+      if (error.success && error.data.error === "project-upgraded") {
+        await input.bridge?.freeze();
+        throw new ProjectUpgradedError();
+      }
+    } else await response.body?.cancel();
     throw new Error(`Document relay request failed (${response.status})`);
   };
   const post = (route: SyncRoute, body: unknown) =>
@@ -87,6 +105,21 @@ export const createDocumentRelay = (input: {
     progress?: (completedBytes: number) => void,
   ) => {
     const sha256 = (bytes: Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+    if (input.protocolVersion === 2 && operation === "begin" && bytes.length <= 8 * 1024 * 1024) {
+      const response = await checked(
+        await request(
+          { kind: "blob-put", ...space, blobId },
+          {
+            method: "PUT",
+            body: bytes as Uint8Array<ArrayBuffer>,
+            headers: { "pstdio-sha256": sha256(bytes), "content-length": String(bytes.length) },
+          },
+        ),
+      );
+      await response.body?.cancel();
+      progress?.(bytes.length);
+      return;
+    }
     const status = blobStatusSchema.parse(
       await (
         await checked(
@@ -139,6 +172,7 @@ export const createDocumentRelay = (input: {
   };
 
   const relay = {
+    bridge: input.bridge,
     read: async (after) =>
       readResultSchema.parse(await (await checked(await post(document("read"), { after }))).json()),
     state: async (state) =>

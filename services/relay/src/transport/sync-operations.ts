@@ -4,9 +4,13 @@ import {
   blobReadSchema,
   fingerprintSchema,
   readRequestSchema,
+  recordsSyncProtocolVersion,
   type SyncRoute,
   stateEnvelopeSchema,
+  supportedSyncProtocolVersions,
   syncBlobReferencesFeature,
+  syncDocumentFormatHeader,
+  syncProtocolHeader,
   syncProtocolVersion,
   updateEnvelopeSchema,
 } from "pst-sync-contracts";
@@ -14,6 +18,7 @@ import type { z } from "zod";
 import { projectKey, rejection, type SyncCaller } from "../storage/accounts";
 import type { RelayOwners } from "./owners";
 import { relayResponse } from "./responses";
+import { putSingleBlob } from "./single-blob";
 
 // Base64 adds a third; the rest covers JSON field names and IDs.
 const jsonBound = (bytes: number) => Math.ceil((bytes * 4) / 3) + 64 * 1024;
@@ -67,38 +72,67 @@ const bytes = (body: ReadableStream<Uint8Array>, headers: Record<string, string>
     },
   });
 
+const documentFormat = (request: Request, modern: boolean) => {
+  const marker = request.headers.get(syncDocumentFormatHeader);
+  if (marker !== null && (marker !== "2" || !modern)) throw rejection(400, "invalid-request");
+  return marker === "2" ? (2 as const) : (1 as const);
+};
+
+const documentOperation = async (
+  owners: RelayOwners,
+  route: Extract<SyncRoute, { kind: "document" | "state" }>,
+  caller: SyncCaller,
+  request: Request,
+  signal: AbortSignal,
+) => {
+  const { documents } = owners.sync;
+  const { limits } = owners;
+  const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
+  const modern = request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion);
+  const format = documentFormat(request, modern);
+  const address = { ...space, format, documentId: route.documentId };
+  if (route.kind === "state") {
+    const state = await documents.readState(address, route.stateId, signal);
+    if (!state) throw rejection(404, "not-found");
+    return bytes(state.body, { "pstdio-byte-length": String(state.state.byteLength) });
+  }
+  if (route.operation === "updates") {
+    const envelope = await readJson(request, updateEnvelopeSchema, jsonBound(limits.maxUpdateBytes), signal);
+    return relayResponse(await documents.appendUpdate(address, caller, envelope, signal, modern));
+  }
+  if (route.operation === "state") {
+    const bound = jsonBound(limits.maxStateBytes + limits.maxSummaryBytes);
+    const envelope = await readJson(request, stateEnvelopeSchema, bound, signal);
+    return relayResponse(await documents.replaceState(address, caller, envelope, signal));
+  }
+  const { after } = await readJson(request, readRequestSchema, jsonBound(0), signal);
+  return relayResponse(await documents.read(address, after, signal));
+};
+
 export const handleSyncOperation = async (
   owners: RelayOwners,
-  route: Exclude<SyncRoute, { kind: "live" }>,
+  route: Exclude<SyncRoute, { kind: "live" | "cutover" }>,
   caller: SyncCaller,
   request: Request,
   signal: AbortSignal = request.signal,
 ) => {
-  const { documents, blobs } = owners.sync;
-  const { limits } = owners;
+  const { blobs } = owners.sync;
+  const records = request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion);
   if (route.kind === "capabilities")
-    return relayResponse({ protocolVersion: syncProtocolVersion, features: [syncBlobReferencesFeature] });
+    return relayResponse(
+      records
+        ? { protocolVersion: [...supportedSyncProtocolVersions] }
+        : { protocolVersion: syncProtocolVersion, features: [syncBlobReferencesFeature] },
+    );
   const space = { projectKey: projectKey(caller.accountId, route.projectId), spaceOwner: route.spaceOwner };
-  if (route.kind === "document" || route.kind === "state") {
-    const address = { ...space, documentId: route.documentId };
-    if (route.kind === "state") {
-      const state = await documents.readState(address, route.stateId, signal);
-      if (!state) throw rejection(404, "not-found");
-      return bytes(state.body, { "pstdio-byte-length": String(state.state.byteLength) });
-    }
-    if (route.operation === "updates") {
-      const envelope = await readJson(request, updateEnvelopeSchema, jsonBound(limits.maxUpdateBytes), signal);
-      return relayResponse(await documents.appendUpdate(address, caller, envelope, signal));
-    }
-    if (route.operation === "state") {
-      const bound = jsonBound(limits.maxStateBytes + limits.maxSummaryBytes);
-      const envelope = await readJson(request, stateEnvelopeSchema, bound, signal);
-      return relayResponse(await documents.replaceState(address, caller, envelope, signal));
-    }
-    const { after } = await readJson(request, readRequestSchema, jsonBound(0), signal);
-    return relayResponse(await documents.read(address, after, signal));
+  if (route.kind === "document" || route.kind === "state")
+    return documentOperation(owners, route, caller, request, signal);
+  const address = { ...space, format: documentFormat(request, records), blobId: route.blobId };
+  if (route.kind === "blob-put") {
+    if (!records) throw rejection(400, "invalid-request");
+    await putSingleBlob(owners, address, caller, request, signal);
+    return relayResponse({});
   }
-  const address = { ...space, blobId: route.blobId };
   if (route.kind === "part") {
     const sha256 = fingerprintSchema.safeParse(request.headers.get("pstdio-sha256"));
     const byteLength = Number(request.headers.get("content-length"));

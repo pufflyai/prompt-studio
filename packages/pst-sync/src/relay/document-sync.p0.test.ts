@@ -10,6 +10,7 @@ import { readTextDocumentSeed, seedTextDocument } from "../text/text-document-se
 import { importTextSource } from "../text/text-source-import";
 import { createDocumentSync } from "./document-sync";
 import type { SyncFailure } from "./document-sync-types";
+import { ProjectUpgradedError } from "./project-upgrade";
 
 const owner = { workbenchId: "project", extensionId: "notes" };
 const space = await createSyncSpace({
@@ -919,5 +920,111 @@ test("missing asset bytes keep the first download incomplete and a local draft s
   } finally {
     sync.close();
     remote.destroy();
+  }
+});
+
+test("upgraded document pulls the frozen head after refusal and retains later local edits without uploading", async () => {
+  const { relay } = relayFixture();
+  const writer = device(relay);
+  let attempts = 0;
+  const reader = device({
+    ...relay,
+    update: async () => {
+      attempts++;
+      await writer.set("shared", "last remote");
+      await writer.sync.synchronize();
+      throw new ProjectUpgradedError();
+    },
+  });
+  try {
+    await reader.set("local", "pending");
+    await reader.sync.synchronize();
+    expect(await reader.values()).toEqual({ shared: "last remote", local: "pending" });
+    await reader.set("local", "later");
+    await reader.sync.synchronize();
+    expect(await reader.values()).toEqual({ shared: "last remote", local: "later" });
+    expect(await reader.sync.status()).toMatchObject({ pending: true, needsAttention: true, downloaded: true });
+    expect(attempts).toBe(1);
+  } finally {
+    reader.sync.close();
+    writer.sync.close();
+  }
+});
+
+test("frozen sibling saves the verified head without publishing or certifying unreadable history", async () => {
+  const { relay, writes } = relayFixture();
+  const writer = device(relay);
+  const heads: number[] = [];
+  const frozen = {
+    ...relay,
+    bridge: {
+      upgraded: () => true,
+      freeze: async () => {},
+      complete: async (head: number) => {
+        heads.push(head);
+      },
+    },
+  };
+  const reader = device(frozen);
+  try {
+    await writer.set("shared", "last remote");
+    await writer.sync.synchronize();
+    await reader.set("local", "pending");
+    await reader.sync.synchronize();
+    expect(heads).toEqual([1]);
+    expect(writes.length).toBe(1);
+    await relay.update({ ...writes[0]!, payload: "AA==" });
+    await reader.sync.synchronize();
+    expect(heads).toEqual([1]);
+    expect((await reader.sync.status()).pending).toBe(true);
+  } finally {
+    reader.sync.close();
+    writer.sync.close();
+  }
+});
+
+test("live document receipts retry failed persistence and never certify skipped updates", async () => {
+  const { relay } = relayFixture();
+  const store = createMemoryDocumentStore();
+  const saved: number[] = [];
+  let failed = false;
+  const sync = createDocumentSync({
+    owner,
+    store,
+    space,
+    documentId,
+    relay,
+    quarantine: async () => {},
+    checkpoint: async (sequence, state) => {
+      if (!failed) {
+        failed = true;
+        throw new Error("Write failed");
+      }
+      const doc = new Y.Doc();
+      try {
+        Y.applyUpdate(doc, state);
+        expect(doc.getMap("values").get("key")).toBe("ok");
+      } finally {
+        doc.destroy();
+      }
+      saved.push(sequence);
+    },
+  });
+  try {
+    await sync.synchronize();
+    expect(saved).toEqual([]);
+    await store.transaction(owner, async ({ document }) => {
+      document.getMap("values").set("key", "ok");
+    });
+    await expect(sync.synchronize()).rejects.toThrow("Write failed");
+    await sync.synchronize();
+    await sync.synchronize();
+    expect(saved).toEqual([1]);
+    await relay.update({ updateId: createSyncId(), payload: "AAAA", blobIds: [] });
+    await sync.synchronize();
+    expect((await sync.status()).needsAttention).toBe(true);
+    expect(saved).toEqual([1]);
+  } finally {
+    sync.close();
   }
 });

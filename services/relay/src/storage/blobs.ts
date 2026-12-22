@@ -11,6 +11,7 @@ import type { createProjectAccess } from "./project-access";
 
 /** One encrypted blob. Its ID is random; a null space owner marks the project's shared space. */
 export interface BlobAddress {
+  format?: 1 | 2;
   projectKey: string;
   spaceOwner: string | null;
   blobId: string;
@@ -71,7 +72,14 @@ export const createSyncBlobs = (
           await requireBlobChildren(transaction, address, children);
           const created = await transaction
             .insert(syncBlobs)
-            .values({ ...address, ...input, children, status: "open", createdAt: now })
+            .values({
+              ...blobOwner(address),
+              spaceOwner: address.spaceOwner,
+              ...input,
+              children,
+              status: "open",
+              createdAt: now,
+            })
             .onConflictDoNothing()
             .returning();
           if (created.length) await requireQuota(transaction, caller.accountId, 0, limits.accountQuotaBytes);
@@ -135,18 +143,24 @@ export const createSyncBlobs = (
   };
   return {
     begin: (address: BlobAddress, caller: SyncCaller, input: BlobBegin, signal?: AbortSignal) =>
-      access.write(address.projectKey, () => begin(address, caller, input, [], signal), signal),
+      access.write(address.projectKey, () => begin(address, caller, input, [], signal), signal, address.format ?? 1),
     // Explicit manifest uploads declare immutable children. Ordinary begin remains leaf-only.
     beginManifest: (
       address: BlobAddress,
       caller: SyncCaller,
       input: BlobBegin & { children: string[] },
       signal?: AbortSignal,
-    ) => access.write(address.projectKey, () => begin(address, caller, input, input.children, signal), signal),
+    ) =>
+      access.write(
+        address.projectKey,
+        () => begin(address, caller, input, input.children, signal),
+        signal,
+        address.format ?? 1,
+      ),
     writePart: (address: BlobAddress, number: number, input: PartInput) =>
-      access.write(address.projectKey, () => writePart(address, number, input), input.signal),
+      access.write(address.projectKey, () => writePart(address, number, input), input.signal, address.format ?? 1),
     finish: (address: BlobAddress, signal?: AbortSignal) =>
-      access.write(address.projectKey, () => finish(address, signal), signal),
+      access.write(address.projectKey, () => finish(address, signal), signal, address.format ?? 1),
     async read(address: BlobAddress, offset: number, signal?: AbortSignal) {
       const blob = await find(address, signal);
       if (blob.status !== "completed") throw rejection(404, "not-found");
