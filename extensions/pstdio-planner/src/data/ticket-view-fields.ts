@@ -44,12 +44,7 @@ export const ticketViewFields = (
       field: "id",
       kind: "string",
       // Full-text search includes the displayed hierarchy. Filters always compare the stable ID.
-      search: (value) => ({
-        any: [
-          { field: "id", op: "textContains", value },
-          { field: "breadcrumb", op: "textContains", value },
-        ],
-      }),
+      search: (value) => ({ field: "breadcrumb", op: "textContains", value }),
     },
     shorthand: { field: "shorthand", kind: "string" },
     created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },

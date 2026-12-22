@@ -1,5 +1,5 @@
 import { type CollectionPageRequest, type ViewFilterGroup, viewDataEvents } from "@pstdio/sdk/extensions";
-import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
+import { useScopedQueries, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import {
   type KanbanRendererProps,
   type KanbanRendererViewsSource,
@@ -26,7 +26,7 @@ const events = [
 type Display = ReturnType<typeof presentTicketDetails>;
 type Continuation = Pick<CollectionPageRequest, "offset" | "cursor" | "revision"> & {
   key: string;
-  previous?: Display["rows"];
+  previous?: CollectionPageRequest[];
 };
 
 function useTicketWindow(
@@ -63,6 +63,7 @@ function useTicketWindow(
         "title",
         "id",
         ...settings.displayProperties,
+        ...(settings.displayProperties.includes("needsAttention") ? ["reviewRequests"] : []),
         ...[settings.columnGrouping, settings.rowGrouping].filter((id) => id && id !== "none"),
       ]),
     ],
@@ -71,20 +72,6 @@ function useTicketWindow(
   const key = JSON.stringify([selection, sorts, search, limit, collapsedGroups, groups, fields]);
   const position = continuation?.key === key ? continuation : undefined;
   const visible = useWebviewVisibility();
-  const accumulated = !!position?.previous;
-  // A linked resource can change without advancing the ticket revision. Re-read the
-  // whole selection on invalidation rather than retaining stale links on earlier pages.
-  useLayoutEffect(() => {
-    if (!accumulated) return;
-    if (!visible) {
-      advance(undefined);
-      return;
-    }
-    const unsubscribe = events.map((event) => client.events.subscribe(event, () => advance(undefined)));
-    return () => {
-      for (const stop of unsubscribe) stop();
-    };
-  }, [visible, accumulated, client]);
   const { offset = 0, cursor, revision } = position ?? {};
   const request = useMemo<CollectionPageRequest>(
     () => ({
@@ -100,18 +87,27 @@ function useTicketWindow(
     }),
     [limit, offset, fields, search, settings.displayProperties, viewer, collapsedGroups, cursor, revision],
   );
-  const query = client.commands["tickets.details"].query(
-    {
-      page: request,
-      filter: selection,
-      sorts,
-      groups,
-      relationships: fields.includes("workspace"),
-      reviews: fields.includes("needsAttention") || fields.includes("reviewRequests"),
-    },
-    { events },
-  );
-  const { value, error, retry } = usePlannerQuery(client, query);
+  const details = (page: CollectionPageRequest) =>
+    client.commands["tickets.details"].query(
+      {
+        page,
+        filter: selection,
+        sorts,
+        groups,
+        relationships: fields.includes("workspace"),
+        reviews: fields.includes("needsAttention") || fields.includes("reviewRequests"),
+      },
+      { events },
+    );
+  // Observe each loaded window. External link changes need not change the ticket revision.
+  const earlier = useScopedQueries((position?.previous ?? []).map(details), visible);
+  const { value, error: readError, retry: refresh } = usePlannerQuery(client, details(request));
+  const pastError = earlier.find((snapshot) => snapshot.error)?.error;
+  const error = readError ?? pastError;
+  const retry = () => {
+    if (pastError) advance(undefined);
+    else refresh();
+  };
   useLayoutEffect(() => {
     if (continuation && !position) {
       advance(undefined);
@@ -122,14 +118,18 @@ function useTicketWindow(
       return;
     }
     if (!value || error) return;
-    if (position && value.page.revision !== revision) {
+    if (
+      position &&
+      (value.page.revision !== revision || earlier.some((part) => part.data && part.data.page.revision !== revision))
+    ) {
       advance(undefined);
       return;
     }
+    if (earlier.some((part) => !part.data)) return;
     const data = presentTicketDetails(value);
-    if (position?.previous) data.rows = [...position.previous, ...data.rows];
+    if (earlier.length) data.rows = [...earlier.flatMap((part) => presentTicketDetails(part.data!).rows), ...data.rows];
     setDisplay({ key, data, request });
-  }, [value, key, error, position, continuation, request, revision]);
+  }, [value, earlier, key, error, position, continuation, request, revision]);
   const data = display?.data;
   const current = display?.key === key && display.request.offset === offset;
   const page: NonNullable<KanbanRendererProps["page"]> = {
@@ -145,7 +145,7 @@ function useTicketWindow(
       if (current && data?.page.cursor)
         advance({
           key,
-          previous: data.rows,
+          previous: [...(position?.previous ?? []), request],
           offset: data.rows.length,
           cursor: data.page.cursor,
           revision: data.page.revision,

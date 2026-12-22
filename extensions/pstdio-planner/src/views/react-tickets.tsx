@@ -29,7 +29,7 @@ const attribute = (
   field: KanbanRendererAttributeDescriptor,
   t: Props["t"],
   open: (target: NavigationTarget) => void,
-  review: (id: string) => void,
+  review: (id: string, history: boolean) => void,
 ): AttributeDescriptor => {
   const { type, display, label, ...rest } = field;
   const items = display?.itemsAttributeId;
@@ -43,8 +43,9 @@ const attribute = (
     ...(items
       ? {
           render: (_value, row) => {
-            const activate = (action?: NavigationTarget) => {
-              if (items === REVIEW_REQUEST_ITEMS_ATTRIBUTE) return () => review(row.id);
+            const activate = ({ action }: CollectionBadgeItem) => {
+              if (items === REVIEW_REQUEST_ITEMS_ATTRIBUTE)
+                return () => review(row.id, row.attributes.reviewRequests !== "requested");
               if (action) return () => open(action);
             };
             const badges = row.attributes[items] as CollectionBadgeItem[] | undefined;
@@ -57,7 +58,7 @@ const attribute = (
                     icon={item.icon}
                     color={item.color}
                     tooltip={item.tooltip}
-                    onClick={activate(item.action)}
+                    onClick={activate(item)}
                   />
                 ))}
               </Flex>
@@ -194,6 +195,7 @@ function TicketBoard(props: Props) {
   const { actions, open } = useActions(props);
   const [review, setReview] = useState(false);
   const [selected, select] = useState<string>();
+  const [history, showHistory] = useState(false);
   const [drafts] = useState(() => new Map<string, ReviewDraft>());
   const detail = useRef<HTMLDivElement>(null);
   const current = data?.rows.find((row) => row.id === selected);
@@ -204,7 +206,8 @@ function TicketBoard(props: Props) {
   useLayoutEffect(() => {
     if (selectedId) detail.current?.focus();
   }, [selectedId]);
-  const inspect = (id: string) => {
+  const inspect = (id: string, resolved = false) => {
+    showHistory(resolved);
     setReview(true);
     select(id);
   };
@@ -288,7 +291,7 @@ function TicketBoard(props: Props) {
               client={client}
               resource={current.resource}
               t={t}
-              pendingOnly
+              pendingOnly={!history}
               onAnswered={retry}
             />
           </ReviewDrafts.Provider>

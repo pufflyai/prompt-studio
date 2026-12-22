@@ -163,4 +163,18 @@ test("Ticket projections use stable IDs, projected tags and global counts even w
   await expect(ticketPageCommand.run(ctx, { ...input, page: { ...input.page, revision: "obsolete" } })).rejects.toThrow(
     "stale",
   );
+  // The ticket key is for exact filtering, while search matches the displayed shorthand.
+  await putTicket(storage, {
+    id: "hidden-uuid-fragment",
+    title: "A different title",
+    shorthand: "T-3",
+    content: "# A different title",
+    statusId: "ready",
+    archived: false,
+    createdAt,
+    updatedAt: createdAt,
+  });
+  const search = { ...input, searchFields: ["id"], search: "hidden-uuid-fragment" };
+  expect((await ticketPageCommand.run(ctx, search)).page.filteredTotal).toBe(0);
+  expect((await ticketPageCommand.run(ctx, { ...search, search: "T-3" })).page.filteredTotal).toBe(1);
 });

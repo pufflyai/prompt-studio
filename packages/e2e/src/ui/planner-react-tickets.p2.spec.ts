@@ -57,8 +57,29 @@ test("React Tickets reviews in place and preserves the native board", async ({ p
     await expect(input).toHaveValue("Deploy in stages");
     await board.getByRole("button", { name: "Submit answer" }).click();
     await expect(input).toHaveCount(0);
+    await card("Decide on the rollout").getByRole("button", { name: "1 item resolved" }).click();
+    await expect(board.getByText("Answered", { exact: true }).first()).toBeVisible();
     await expect(page).toHaveURL(/\/react-tickets$/);
+    await review.click();
+    await board.getByRole("button", { name: "Create row", exact: true }).first().click();
+    const dialog = board.getByRole("dialog", { name: "New ticket", exact: true });
+    await dialog.locator('[contenteditable="true"]').first().fill("Check the attached notes");
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Review notes"),
+    });
+    const attached = page.waitForResponse((response) =>
+      response.url().endsWith("pstdio.planner.command.attach-file/execute"),
+    );
+    await dialog.getByRole("button", { name: "Create ticket", exact: true }).click();
+    const result = await (await attached).json();
+    expect(result.outcome.status).toBe("success");
+    expect(result.outcome.value.attachments).toContainEqual(expect.objectContaining({ name: "notes.txt" }));
     await native.click();
+    await expect(
+      page.getByTestId("renderer-card").filter({ hasText: "Check the attached notes" }).first(),
+    ).toBeVisible();
     const original = page.getByTestId("renderer-card").filter({ hasText: "Decide on the rollout" }).first();
     await expect(original).toBeVisible();
     await toggle(false);
