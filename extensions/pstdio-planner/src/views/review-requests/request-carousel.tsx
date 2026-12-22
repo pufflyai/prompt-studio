@@ -27,13 +27,13 @@ export function RequestCarousel(props: RequestCarouselProps) {
             variant="ghost"
             onClick={() => setSelectedId(pending[(index + pending.length - 1) % pending.length]!.id)}
           >
-            {t("reviewQueue.previous", "Previous")}
+            {t("requests.previous", "Previous request")}
           </Button>
           <Text textStyle="label/S/regular" aria-live="polite">
             {t("requests.position", "{{index}} of {{total}}", { index: index + 1, total: pending.length })}
           </Text>
           <Button size="xs" variant="ghost" onClick={() => setSelectedId(pending[(index + 1) % pending.length]!.id)}>
-            {t("reviewQueue.next", "Next")}
+            {t("requests.next", "Next request")}
           </Button>
         </HStack>
       ) : null}

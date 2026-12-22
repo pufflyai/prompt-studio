@@ -3,9 +3,9 @@ import type { CollectionPageRequest, ViewFilterGroup, ViewSort } from "@pstdio/s
 import { readStableTicketPage } from "./read-ticket-page";
 import { plannerOwnerFor } from "./ticket-identity";
 import { ticketValueField, ticketViewComputedFields } from "./ticket-view-fields";
-import { prepareTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
+import { previewTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
 
-type TicketViewScope = Awaited<ReturnType<typeof prepareTicketViewQuery>>["scope"];
+type TicketViewScope = Awaited<ReturnType<typeof previewTicketViewQuery>>["scope"];
 
 // Do not inspect relationships belonging only to unselected attributes.
 const pageComputedFields = (scope: TicketViewScope) =>
@@ -40,7 +40,7 @@ export const queryTicketRecords = (ctx: TicketQueryContext, input: TicketPageInp
   return readStableTicketPage(
     cursor !== undefined || revision !== undefined,
     async () => {
-      const prepared = await prepareTicketViewQuery(ctx, {
+      const prepared = await previewTicketViewQuery(ctx, {
         filter,
         sorts,
         groups,

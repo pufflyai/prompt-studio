@@ -66,9 +66,14 @@ const settle = async (ctx: CommandContext, request: ReviewRequestView, outcome: 
   return (await readReviewRequest(ctx.storage, request.id)) as ReviewRequestView;
 };
 
-export const answerReviewRequest = async (ctx: CommandContext, requestId: string, response: unknown) => {
+export const answerReviewRequest = async (
+  ctx: CommandContext,
+  requestId: string,
+  response: unknown,
+  openOnly = false,
+) => {
   const request = await ownedRequest(ctx, requestId, "answer");
-  if (request.state !== "open" && !(request.state === "answered" && request.request.kind === "decision")) {
+  if (request.state !== "open" && (openOnly || request.state !== "answered" || request.request.kind !== "decision")) {
     await notifyRequestActivity(ctx, request.id);
     throw new Error(settledMessage(request));
   }

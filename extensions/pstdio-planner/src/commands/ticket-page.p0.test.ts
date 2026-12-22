@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorageIndexes } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
 import { presentTicketDetails } from "../data/ticket-presentation";
 import { makeCommandContext } from "./command-context.fixture";
@@ -217,4 +218,20 @@ test("saved ID sorts and filters use ticket paths while projected values keep st
     const result = await ticketPageCommand.run(ctx, { page, filter, sorts, fields: ["id"] });
     expect(result.rows.map((row) => row.values.id)).toEqual([...matches]);
   }
+});
+
+test("ticket discovery on a fresh project reads default fields without seeding or repairing storage", async () => {
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes(plannerStorageIndexes());
+  const ctx = makeCommandContext({ storage, params: {} });
+  const refuse = async () => {
+    throw new Error("Unexpected background write");
+  };
+  storage.set = refuse;
+  storage.records.defineIndexes = refuse;
+  const input = { fields: ["title", "priority"], page: { limit: 25, offset: 0 } };
+  expect((await ticketPageCommand.run(ctx, input)).rows).toEqual([]);
+  await expect(ticketPageCommand.run(ctx, { ...input, page: { ...input.page, revision: "stale" } })).rejects.toThrow(
+    "stale",
+  );
 });

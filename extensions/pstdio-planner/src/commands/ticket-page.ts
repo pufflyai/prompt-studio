@@ -5,7 +5,9 @@ export const ticketPageCommand = defineCommand({
   id: "tickets.page",
   title: l10n("commands.ticketPage.title", "Query a page of tickets"),
   readOnly: true,
-  cli: { description: "Query ticket fields and counts without opening a board." },
+  cli: {
+    description: l10n("commands.ticketPage.description", "Query ticket fields and counts without opening a board."),
+  },
   params: {
     fields: params.list({ required: true }),
     page: params.json<TicketPageInput["page"], { required: true }>({ required: true }),

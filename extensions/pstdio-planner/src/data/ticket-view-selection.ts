@@ -7,10 +7,8 @@ import {
   type ViewSort,
 } from "@pstdio/sdk/extensions";
 import { readMilestones } from "../milestones/store";
-import { sortedBySortOrder } from "../utils/sort";
-import { indexedTags } from "./definition-query";
 import { ensureTicketStorage } from "./read-migrated-tickets";
-import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
+import { ensureDefaultTags, previewTicketStatuses, previewTicketTags, seedDefaultStatuses } from "./seed";
 import { boardTicketIndex } from "./storage-indexes";
 import { ticketValueField, ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
@@ -86,6 +84,10 @@ export const prepareTicketViewQuery = async (ctx: TicketQueryContext, input: Tic
   return indexedTicketViewQuery(ctx, statuses, input);
 };
 
+// Read registered indexes with virtual defaults. Only foreground operations may run migrations.
+export const previewTicketViewQuery = async (ctx: TicketQueryContext, input: TicketSelection) =>
+  indexedTicketViewQuery(ctx, await previewTicketStatuses(ctx.storage), input);
+
 export const indexedTicketViewQuery = async (
   ctx: TicketQueryContext,
   statuses: StoredStatus[],
@@ -93,11 +95,10 @@ export const indexedTicketViewQuery = async (
 ) => {
   const workflow = await readWorkflowStatuses(ctx, statuses);
   const before = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
-  const [definitions, state] = await Promise.all([
-    indexedTags(ctx.storage),
+  const [tags, state] = await Promise.all([
+    previewTicketTags(ctx.storage),
     ticketViewState(ctx.storage, usableWorkflowStatuses(workflow)),
   ]);
-  const tags = sortedBySortOrder(definitions);
   const { computed, metadata } = state;
   const groups = input.groups ?? [];
   const requested = requestedFields(input);
