@@ -286,7 +286,7 @@
   {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/extension-webviews.p2.spec.ts",
-    "name": "opens host terminal tabs from the Secondary Panel",
+    "name": "opens host terminal tabs from the Side Panel",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1270",
