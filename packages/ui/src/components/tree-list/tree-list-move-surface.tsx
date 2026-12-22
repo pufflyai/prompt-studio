@@ -18,6 +18,7 @@ export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
   const handleDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
     event.preventDefault();
+    preview?.hover(undefined);
     event.dataTransfer.dropEffect = "move";
   };
 

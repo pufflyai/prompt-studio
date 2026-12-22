@@ -161,7 +161,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   const handleDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
     event.stopPropagation();
-    if (!node.canDrop) return;
+    if (!node.canDrop) return preview?.hover(undefined);
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     preview?.hover({ id: node.id, position: positionAt(event) });

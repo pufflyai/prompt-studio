@@ -16,6 +16,8 @@ const previewSelection = (
   const to = rows.findIndex((row) => row.kind === "node" && row.node.id === target.id);
   const destination = rows[to];
   if (destination?.kind !== "node") return;
+  // Fixed rows can accept owner actions (such as unpinning) without taking a sibling position.
+  if (target.position !== "inside" && destination.node.canReorder === false) return;
   let slot = to;
   if (target.position !== "before") {
     slot++;
@@ -31,6 +33,7 @@ const previewSelection = (
   const remaining = rows.filter((row) => !moving.has(moveId(row)));
   const insertion = rows.slice(0, slot).filter((row) => !moving.has(moveId(row))).length;
   const projected = [...remaining.slice(0, insertion), ...lifted, ...remaining.slice(insertion)];
+  if (target.position !== "inside" && projected.every((row, index) => row === rows[index])) return;
   const original = new Map(rows.map((row, index) => [moveId(row), index]));
   for (const [index, row] of projected.entries())
     offsets.set(moveId(row), (index - original.get(moveId(row))!) * height);
@@ -59,10 +62,11 @@ export const useTreeMovePreview = (tree: TreeListProps) => {
   const [source, setSource] = useState<{ id: string; height: number }>();
   const [target, setTarget] = useState<Target>();
   if (!tree.onMoveNode) return null;
+  const layout = treeMoveLayout(tree, source, target);
   return {
-    ...treeMoveLayout(tree, source, target),
+    ...layout,
     source: source?.id,
-    target,
+    target: layout.offsets.size ? target : undefined,
     start: (id: string, height: number) => setSource({ id, height }),
     hover: (next: Target | undefined) => {
       if (target?.id !== next?.id || target?.position !== next?.position) setTarget(next);

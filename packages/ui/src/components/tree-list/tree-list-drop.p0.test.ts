@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { TreeListSection } from "./tree-list.types";
+import { treeListCollisionDetection } from "./tree-list-drag-handling";
 import { computeDropResult, resolveDropTarget, type TreeListDropTarget } from "./tree-list-drop";
 import { canDropOnTreeListTarget, type TreeListMove, toGapDragId, toSectionDragId } from "./tree-list-reorder";
 
@@ -105,4 +106,21 @@ describe("computeDropResult", () => {
     ).toBeNull();
     expect(computeDropResult(locked, "ghost", node("tickets", "after"))).toBeNull();
   });
+});
+
+test("hovering a fixed row does not redirect a drag to a nearby sortable row", () => {
+  const group = {
+    id: "history",
+    nodes: [...rows("first", "second"), { id: "date", label: "Today", canReorder: false }],
+  };
+  const rect = (top: number) => ({ top, bottom: top + 20, left: 0, right: 100, width: 100, height: 20 });
+  const drag = treeListCollisionDetection([group]);
+  const collisions = drag({
+    active: { id: "first" },
+    pointerCoordinates: { x: 50, y: 50 },
+    collisionRect: rect(40),
+    droppableRects: new Map(group.nodes.map(({ id }, index) => [id, rect(index * 20)])),
+    droppableContainers: group.nodes.map(({ id }) => ({ id, node: { current: null } })),
+  } as Parameters<typeof drag>[0]);
+  expect(collisions).toEqual([]);
 });

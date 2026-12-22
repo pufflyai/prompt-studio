@@ -4,7 +4,11 @@ import example from "./example.json";
 import { parseTour } from "./model";
 import { PreviewTour } from "./preview-tour";
 
-export default { title: "Extensions/Prompt Studio Dev/Preview tour", component: PreviewTour };
+export default {
+  title: "Extensions/Prompt Studio Dev/Preview tour",
+  component: PreviewTour,
+  description: "Finish the tour, try another control, then choose Restart tour to replay it.",
+};
 
 const tour = parseTour({
   ...example,

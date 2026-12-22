@@ -94,3 +94,39 @@ test("a group highlight follows its displaced header when dragging down from abo
   })!;
   expect(preview.groupInsets).toEqual({ top: -28, bottom: 0 });
 });
+
+test("fixed history rows accept drops without opening a reorder gap or hiding the source", () => {
+  const source = { id: "session", height: 32 };
+  const tree = {
+    sections: [
+      { id: "pinned", nodes: [{ id: "pin", label: "Pinned session", canDrop: true }] },
+      {
+        id: "history",
+        nodes: [
+          { id: source.id, label: "Session", canDrag: true, canReorder: false },
+          { id: "yesterday", label: "Yesterday", canDrop: true, canReorder: false, disabled: true },
+          { id: "older", label: "Older session", canDrop: true, canReorder: false },
+        ],
+      },
+    ],
+  };
+  for (const id of ["yesterday", "older", source.id]) {
+    expect(treeMoveLayout(tree, source, { id, position: "after" }).offsets.size).toBe(0);
+  }
+  expect(treeMoveLayout(tree, source, { id: "pin", position: "before" }).offsets.get("pin")).toBe(32);
+});
+
+test("dropping a row back in its original slot leaves the tree still", () => {
+  const tree = {
+    sections: [
+      {
+        id: "files",
+        nodes: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+      },
+    ],
+  };
+  expect(treeMoveLayout(tree, { id: "a", height: 24 }, { id: "b", position: "before" }).offsets.size).toBe(0);
+});

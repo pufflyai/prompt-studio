@@ -27,7 +27,8 @@ export const treeListCollisionDetection =
       x: args.collisionRect.left + args.collisionRect.width / 2,
       y: args.pointerCoordinates.y,
     };
-    const candidates = pointerCoordinates ? pointerWithin({ ...args, pointerCoordinates }).filter(valid) : [];
+    const candidates = pointerCoordinates ? pointerWithin({ ...args, pointerCoordinates }) : [];
+    if (!candidates.length) return closestCenter(args).filter(valid);
     // Virtual rows outside their scroll viewport can overlap another tree's drop zone.
     // Only the visible element under the pointer can receive an in-bounds drop.
     const document = args.droppableContainers.find((container) => container.node.current)?.node.current?.ownerDocument;
@@ -37,9 +38,10 @@ export const treeListCollisionDetection =
           args.droppableContainers.find((container) => container.id === id)?.node.current?.contains(hit),
         )
       : candidates;
-    if (hit && candidates.length > 0 && within.length === 0) return [];
-    if (within.length === 0) return closestCenter(args).filter(valid);
-    return within.sort((left, right) => targetRank(String(left.id)) - targetRank(String(right.id)));
+    // A fixed row must not redirect a node drag to its enclosing section or a nearby row.
+    const rows = within.filter(({ id }) => targetRank(String(id)) === 0);
+    if (!isSectionDragId(activeId) && rows.length) return rows.filter(valid);
+    return within.filter(valid).sort((left, right) => targetRank(String(left.id)) - targetRank(String(right.id)));
   };
 
 // The live pointer is where the drag started plus how far it moved.

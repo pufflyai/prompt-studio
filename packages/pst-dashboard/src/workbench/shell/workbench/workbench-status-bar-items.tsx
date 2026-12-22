@@ -41,14 +41,21 @@ const statusBarCollisions: CollisionDetection = (args) => {
 
 const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
 
-const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
+const StatusBarDropSlot = (props: {
+  slot: WorkbenchStatusBarSlot;
+  dragging: boolean;
+  destination?: WorkbenchStatusBarSlot;
+}) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { slot } = props;
+  const { slot, dragging, destination } = props;
+  const zone = destination === slot ? "dropZone.active" : "tabDropZone";
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
   return (
     <Box
       ref={target.setNodeRef}
       data-status-bar-drop-slot={slot}
+      layerStyle={dragging ? zone : undefined}
+      zIndex={dragging ? "docked" : undefined}
       aria-label={translate(
         { leading: "statusAlignedLeft", center: "statusAlignedCenter", trailing: "statusAlignedRight" }[slot],
       )}
@@ -140,7 +147,7 @@ export const WorkbenchStatusBarItems = (props: {
       >
         <Box ref={layout.root} data-status-bar-items position="relative" w={`${layout.width}px`} h="full" gap="2xs">
           {statusBarSlots.map((slot) => (
-            <StatusBarDropSlot key={slot} slot={slot} />
+            <StatusBarDropSlot key={slot} slot={slot} dragging={!!activeId} destination={drop?.slot} />
           ))}
           {placements.map((placement) => (
             <UiScopeActivity
