@@ -99,7 +99,11 @@ const registerLoopbackTransport = (app: OpenAPIHono<AppBindings>) => {
   });
 };
 
-const registerApiMiddleware = (app: OpenAPIHono<AppBindings>, security: RuntimeSecurity | undefined) => {
+const registerApiMiddleware = (
+  app: OpenAPIHono<AppBindings>,
+  deps: RouteDeps,
+  security: RuntimeSecurity | undefined,
+) => {
   app.use("*", async (c, next) => {
     if (c.req.path === "/v1/client-errors") return next();
     const start = performance.now();
@@ -198,7 +202,7 @@ export const registerApi = (
 ) => {
   app.route("/v1", createExtensionWebviewAssetRoutes(deps));
   if (deps.runtime) app.route("/runtime", createBrowserSessionRoutes(deps.runtime));
-  registerApiMiddleware(app, input.security);
+  registerApiMiddleware(app, deps, input.security);
   registerClientErrors(app, input.security?.token);
   const security = input.security;
   if (security)
