@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createExtensionStorageDBService } from "pst-db";
@@ -125,6 +125,61 @@ test("a point read clears an incoming file's old directory descendants without h
     expect(await f.mount().readText("item")).toBe("new flat file");
     expect(await Bun.file(f.pathFor("documents/item/note.md")).exists()).toBe(false);
     expect(await Bun.file(f.pathFor("documents/unrelated.md")).exists()).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test("unchanged artifact reads need no write check but external edits still require publication access", async () => {
+  const f = await artifactFilesFixture();
+  try {
+    await f.mount().writeText("note/content.md", "published");
+    let checks = 0;
+    const mount = createSharedArtifactMount(f.deps, {
+      ...f.input,
+      assertWritable: async () => {
+        checks++;
+        throw new PublicationUpdateRequiredError();
+      },
+    });
+    expect(await mount.exists("note/content.md")).toBe(true);
+    expect(await mount.readText("note/content.md")).toBe("published");
+    expect(checks).toBe(0);
+
+    const file = f.pathFor("documents/note/content.md");
+    await writeFile(file, "external");
+    expect(await mount.readText("note/content.md")).toBe("published");
+    expect(checks).toBeGreaterThan(0);
+    expect(await Bun.file(file).text()).toBe("external");
+    expect(await f.mount().readText("note/content.md")).toBe("external");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a read-only publication can read shared content when local bytes are unreadable", async () => {
+  const f = await artifactFilesFixture();
+  try {
+    await f.mount().writeText("note.md", "shared");
+    const readOnly = createSharedArtifactMount(f.deps, {
+      ...f.input,
+      assertWritable: async () => {
+        throw new PublicationUpdateRequiredError();
+      },
+    });
+    // Fail the byte read after realpath succeeds, even on platforms where chmod blocks realpath.
+    const unavailable = () => {
+      throw new Error("Local file unavailable");
+    };
+    const stream = spyOn(Blob.prototype, "stream");
+    try {
+      stream.mockImplementationOnce(unavailable);
+      await expect(f.mount().readText("note.md")).rejects.toThrow("Local file unavailable");
+      stream.mockImplementationOnce(unavailable);
+      expect(await readOnly.readText("note.md")).toBe("shared");
+    } finally {
+      stream.mockRestore();
+    }
   } finally {
     await f.close();
   }

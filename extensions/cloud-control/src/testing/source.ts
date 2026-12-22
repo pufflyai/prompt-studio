@@ -1,6 +1,6 @@
-import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ExtensionProcessApi } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "../command-diagnostics";
 
@@ -79,10 +79,19 @@ async function archiveTree(process: ExtensionProcessApi, root: string, directory
     timeoutMs: 60_000,
   });
   const files: string[] = [];
+  const canonicalRoot = await realpath(root);
+  const checked = new Set([canonicalRoot]);
   for (const file of new Set(listed.stdout.split("\0").filter(Boolean))) {
     // Git still lists deleted files and submodule directories.
     const stat = await lstat(join(root, file)).catch(() => null);
-    if (stat && !stat.isDirectory()) files.push(file);
+    if (!stat || stat.isDirectory()) continue;
+    // The index can still list children of a directory replaced by a symlink.
+    const parent = dirname(join(canonicalRoot, file));
+    if (!checked.has(parent)) {
+      if ((await realpath(parent)) !== parent) throw new Error("Cannot upload files through a linked directory.");
+      checked.add(parent);
+    }
+    files.push(file);
   }
   if (!files.length) throw diagnosticError("empty_source", `No files to test in ${root}.`);
   const list = join(directory, "files");

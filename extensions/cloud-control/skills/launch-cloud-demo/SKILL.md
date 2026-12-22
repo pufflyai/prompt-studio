@@ -1,17 +1,26 @@
 ---
 name: launch-cloud-demo
-description: Launch a runnable project preview from a repository branch or working tree in a signed-in Cloud workspace and verify the repository’s demo workflow.
+description: Run and verify a project's reusable signed-in Prompt Studio Cloud preview from a Git revision or workspace, then stop or hand off the bounded run.
 ---
 
-Sign in under **Settings → Cloud**. Before launching or opening a preview, each person must run `pst pstdio.cloud-control status` in their own environment. Continue only if both `available` and `preview` are true and the manual **Preview URL helper** is unset. Otherwise, stop and report the limitation. Users define commands, resources and the preview port in `.pstdio/cloud.json`. Inspect the current checkout with `pst pstdio.cloud-control templates job-list`.
+Sign in under **Settings → Cloud**. Before launching or opening a preview, check `pst pstdio.cloud-control status` in your environment. Continue only if both `available` and `preview` are true and the manual **Preview URL helper** is unset. Otherwise, stop and report the limitation.
 
-Check the target repository's preview guide before launching. In the Prompt Studio repository, follow `documentation/guides/development/0025-preview-tours.md`. Every review preview needs a tour written for that demo. Prepare the starting state, give each step one concise instruction tied to a real control, and launch from the repository root with `bun run demo --tour /tmp/tour.json --ref <commit> --timeout-minutes 60`. Click through the highlighted controls and verify **Dev tools → Restart tour** before handing it over.
+Check that the selected code is trusted and the uploaded source and Git history contain no secrets. Review the template for the source you plan to run.
 
-For projects without their own launcher, run `pst pstdio.cloud-control preview run --path /absolute/repository --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the returned run ID, workspace ID and template.
+- For working changes, inspect the selected workspace's `.pstdio/cloud.json` with `pst pstdio.cloud-control templates job-list`. Use `create-cloud-preview-template` if it lacks a runnable preview.
+- For a revision, resolve the commit in the target repository and inspect `git show <commit>:.pstdio/cloud.json` and the scripts it runs. Pass that same SHA to the launch command. If the template needs changes, test the working copy or commit the changes and select the new SHA.
 
-Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry if still starting. Verify the app in a browser. For Prompt Studio, check Home and open an extension view.
+Follow the target repository's preview guide. For every Prompt Studio review preview, prepare a demo-specific tour as described in `documentation/guides/development/0025-preview-tours.md`. Set up the starting state and write one short instruction per highlighted control. Launch from the repository root with `bun run demo --tour /tmp/tour.json --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the run ID and workspace ID. Choose **Open app preview** in Cloud Control when the app is listening. Click through each step and verify **Dev tools → Restart tour** before sharing.
 
-Give authorized reviewers the workspace ID. While the workspace is running, its owner can reopen the preview through **Open app preview** in Cloud Control or `pst pstdio.cloud-control preview open --workspace-id <workspaceId>`. Keep preview URLs out of tickets, Activity, PRs and chats. If the reviewer lacks access, report the limitation.
+For projects without a custom launcher, choose one of these paths.
+
+In the workspace header menu, **Run preview** uses the selected working tree, including uncommitted changes and non-ignored new files. It opens the Cloud machine. Choose **Open app preview** in its tab menu when the app is listening.
+
+For an exact revision, run `pst pstdio.cloud-control preview run --path /absolute/repository --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the returned run ID, workspace ID and template. Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry opening the same machine if still starting.
+
+Verify the app in a browser and reopen the same stable Cloud URL. Check a representative user flow. For Prompt Studio, check Home and open an extension view. Each browser signs in independently and must have access. Sign-in should return to the requested app. A link preview or prefetch cannot grant or consume access.
+
+Share only the credential-free Cloud URL and deadline with intended authorized viewers through an approved private channel. Keep links out of logs, tickets, Activity, PRs and public chat. Never publish invitation tokens, cookies or credentials. If a legacy deployment returns an invitation or lacks stable links, stop and report the limitation.
 
 Keep previews in Prompt Studio Cloud. Never expose the local machine to reviewers, open a public tunnel, or run a service that issues invitations on someone else's behalf. Share screenshots only through an access-controlled channel approved by the user.
 

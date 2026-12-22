@@ -28,7 +28,7 @@ For Cloud, follow the [launch-cloud-demo skill](../../../extensions/cloud-contro
 bun run demo --tour /tmp/tour.json --ref HEAD --timeout-minutes 60
 ```
 
-Use the reviewed commit for a PR (004.1.12). Omit `--ref` to include working changes. Save the returned run and workspace IDs. Open the private preview through Cloud Control. The launcher checks the tour before provisioning and passes it separately from the commit. This repository's Cloud preview requires a tour.
+Use the reviewed commit for a PR (004.1.12). Omit `--ref` to include working changes. Save the returned run and workspace IDs. Open the private preview through Cloud Control. The demo launcher checks the tour before provisioning and passes it separately from the commit. The workspace menu’s **Run preview** opens an unguided workspace for personal use. Always use `bun run demo` when preparing a review preview.
 
 For a local demo, choose a fresh name and use the working checkout.
 

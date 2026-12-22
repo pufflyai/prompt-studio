@@ -48,24 +48,6 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
           {t("cloud-workspaces.monitoring-loading-count", "Loading…")}
         </Text>
       )}
-      {cost?.monthlyUsd != null && (
-        <>
-          <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-            {accrued} · {format.money(points.at(-1)?.costUsd ?? null)}
-          </Text>
-          <Text textStyle="label/M/medium">
-            {predicted} · {format.money(cost.monthlyUsd)}
-          </Text>
-          <Text color="fg.muted">
-            {t(
-              "cloud-workspaces.cost-basis",
-              "GKE compute at on-demand rates, projected to month end from average usage (UTC).",
-            )}
-            {history?.partial &&
-              ` ${t("cloud-workspaces.cost-partial", "Missing periods are estimated from available observations.")}`}
-          </Text>
-        </>
-      )}
       {cost?.monthlyUsd === null && (
         <EmptyState
           title={t("cloud-workspaces.monitoring-gcp-cost-unavailable", "GCP VM cost estimate is unavailable.")}

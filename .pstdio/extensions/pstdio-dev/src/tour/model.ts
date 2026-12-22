@@ -26,6 +26,3 @@ export const readTour = () => {
   if (!encoded) throw new Error("Set up the demo with bun run demo --tour <file.json> before launching a preview.");
   return parseTour(JSON.parse(Buffer.from(encoded, "base64url").toString()));
 };
-
-// Validate direct Cloud launches before installing or building anything.
-if (import.meta.main) readTour();

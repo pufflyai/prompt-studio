@@ -4,7 +4,7 @@ import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pst-ap
 import { tourAssets } from "./tour-assets";
 import { addTour, addTracker, tourPath, webviewRuntime } from "./tour-html";
 
-const tour = await tourAssets();
+const tour = process.env.PSTDIO_PREVIEW_TOUR ? await tourAssets() : undefined;
 const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
 const port = Number(process.env.PORT);
 const local = `http://127.0.0.1:${port}`;
@@ -12,9 +12,11 @@ const root = process.cwd();
 const dist = `${root}/packages/pst-dashboard/dist`;
 const assets = new Set(await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: dist, onlyFiles: true })));
 if (!assets.has("index.html")) throw new Error("Build the dashboard before starting the preview.");
-const dashboard = addTour(
-  (await Bun.file(`${dist}/index.html`).text()).replace("<head>", '<head><meta name="pstdio-preview-assets">'),
+const html = (await Bun.file(`${dist}/index.html`).text()).replace(
+  "<head>",
+  '<head><meta name="pstdio-preview-assets">',
 );
+const dashboard = tour ? addTour(html) : html;
 const { app, close } = await createApp({
   config: resolveAppConfig({ env: { ...process.env, PSTDIO_TERMINAL_ORIGINS: local } }),
   host: { kind: "standalone" },
@@ -74,12 +76,12 @@ Bun.serve({
       return new Response("Missing origin", { status: 403 });
     if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
       const response = await app.fetch(new Request(request, { headers }), server);
-      if (request.method === "GET" && response.ok && webviewRuntime.test(url.pathname)) {
+      if (tour && request.method === "GET" && response.ok && webviewRuntime.test(url.pathname)) {
         return new Response(addTracker(await response.text(), tour.frame), { headers: response.headers });
       }
       return resolveStylesheet(request.method, url, headers, response);
     }
-    if (url.pathname === tourPath)
+    if (tour && url.pathname === tourPath)
       return new Response(tour.script, {
         headers: { "Content-Type": "text/javascript", "Cross-Origin-Resource-Policy": "same-origin" },
       });
