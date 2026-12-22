@@ -131,14 +131,47 @@ test("opens connection settings from Configure and returns focus to the extensio
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
   const detail = page.getByTestId("extension-detail");
   const configure = detail.getByRole("button", { name: "Configure" });
-  await configure.press("Enter");
+  const attemptId = crypto.randomUUID();
+  let status = "disconnected";
+  await page.route(
+    `**/v1/projects/${project.id}/extension-connections/test.automation/reports/oauth**`,
+    async (route) => {
+      const method = route.request().method();
+      if (method === "POST") {
+        if (status !== "connected") status = "authorizing";
+        return route.fulfill({
+          json: { attemptId, userCode: "TEST-CODE", authorizationUrl: "https://example.test/verify" },
+        });
+      }
+      if (method === "DELETE") {
+        status = "disconnected";
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: status === "authorizing" ? { status, attemptId } : { status } });
+    },
+  );
+  await configure.focus();
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("option", { name: "Automation fixture", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await expect(dialog.getByText("Reports", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  const connect = dialog.getByRole("button", { name: "Connect", exact: true });
+  await connect.click();
+  const code = dialog.getByText("TEST-CODE", { exact: true });
+  await expect(code).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await dialog.getByRole("button", { name: "Copy code" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("TEST-CODE");
+  await dialog.getByRole("button", { name: "Cancel sign-in" }).click();
+  await expect(code).toBeHidden();
+  await expect(connect).toBeEnabled();
+  status = "connected";
+  await connect.click();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(connect).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(configure).toBeFocused();
   await expect(detail.getByRole("tab", { name: "Contributions" })).toHaveAttribute("aria-selected", "true");

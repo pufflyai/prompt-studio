@@ -130,6 +130,31 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           if (!reset.extensionId || reset.extensionId === view.extensionId) input.ctx.views.refreshView(view.id, reset);
       }),
     });
+    const { ctx, projectId, metadata } = input;
+    for (const extension of metadata.extensions) {
+      const definitions = metadata.connections?.filter((connection) => connection.extensionId === extension.id);
+      if (!definitions?.length) continue;
+      const id = `${extension.id}.connections`;
+      const title = i18n.t("projects:projectSettings.extensionsPanel.connections.title");
+      disposables.push(
+        ctx.views.registerView({
+          id,
+          title,
+          body: { kind: "react", render: () => createElement(ExtensionConnectionsCard, { projectId, definitions }) },
+        }),
+      );
+      disposables.push(
+        ctx.settings.registerPanel({
+          id,
+          title,
+          extension: { id: extension.id, title: extension.displayName ?? extension.name },
+          section: "extensions",
+          scope: "project",
+          kind: "view",
+          viewId: id,
+        }),
+      );
+    }
     disposables.push(
       registerWorkbenchExtensionContributions({
         queries: getDashboardScopedQueries(owner),
@@ -291,31 +316,6 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
       ...registerExtensionSetupShortcuts(input.ctx, input.metadata),
       watchOpenExtensionResource(input.ctx, input),
     );
-    const { ctx, projectId, metadata } = input;
-    for (const extension of metadata.extensions) {
-      const definitions = metadata.connections?.filter((connection) => connection.extensionId === extension.id);
-      if (!definitions?.length) continue;
-      const id = `${extension.id}.connections`;
-      const title = i18n.t("projects:projectSettings.extensionsPanel.connections.title");
-      disposables.push(
-        ctx.views.registerView({
-          id,
-          title,
-          body: { kind: "react", render: () => createElement(ExtensionConnectionsCard, { projectId, definitions }) },
-        }),
-      );
-      disposables.push(
-        ctx.settings.registerPanel({
-          id,
-          title,
-          extension: { id: extension.id, title: extension.displayName ?? extension.name },
-          section: "extensions",
-          scope: "project",
-          kind: "view",
-          viewId: id,
-        }),
-      );
-    }
   } catch (error) {
     disposeExtensionContributions(disposables);
     throw error;

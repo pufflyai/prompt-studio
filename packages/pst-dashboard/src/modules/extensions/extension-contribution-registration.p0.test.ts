@@ -197,7 +197,8 @@ test("connection-only extensions get project settings alongside owners with pref
   const workbench = createWorkbench();
   const lab = metadata.extensions[0]!;
   const demo = { ...lab, id: "demo.device", displayName: "Device Demo" };
-  const extensions = [lab, demo];
+  const mixed = { ...lab, id: "demo.mixed", displayName: "Mixed" };
+  const extensions = [lab, demo, mixed];
   const registration = registerExtensionContributions({
     ctx: workbench,
     projectId: "project-1",
@@ -213,7 +214,12 @@ test("connection-only extensions get project settings alongside owners with pref
           slot: { id: "extension.settings" },
         },
       ],
-      settingsDefinitions: [{ extensionId: lab.id, key: "limit", type: "number", scope: "project" }],
+      settingsDefinitions: [lab, mixed].map(({ id }) => ({
+        extensionId: id,
+        key: "limit",
+        type: "number" as const,
+        scope: "project" as const,
+      })),
       connections: extensions.map(({ id }) => ({
         extensionId: id,
         id: `${id}.connection.service`,
@@ -225,9 +231,14 @@ test("connection-only extensions get project settings alongside owners with pref
     },
   });
   const panels = workbench.settings.listPanels();
-  for (const owner of extensions) {
+  for (const [owner, count] of [
+    [lab, 3],
+    [demo, 1],
+    [mixed, 2],
+  ] as const) {
     const owned = panels.filter((panel) => panel.kind === "view" && panel.extension?.id === owner.id);
-    expect(owned).toHaveLength(owner === demo ? 1 : 3);
+    expect(owned).toHaveLength(count);
+    if (owner === mixed) expect(owned.map((panel) => panel.title)).toContain("General");
     for (const panel of owned) {
       expect(panel).toMatchObject({ section: "extensions", scope: "project" });
       if (panel.kind === "view") expect(workbench.views.getView(panel.viewId)).toBeDefined();

@@ -219,6 +219,13 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
 
   const render = input.renderDeclaredSettings;
   if (!render) return disposables;
+  const panelOwners = new Set(
+    input.workbench.settings
+      .listPanels()
+      .flatMap((panel) =>
+        panel.kind === "view" && panel.extension && !panel.parentPanelId ? [panel.extension.id] : [],
+      ),
+  );
   for (const extension of owners.values()) {
     const editors = settingsPanels.filter((panel) => panel.extensionId === extension.id);
     const claimed = new Set(editors.flatMap((panel) => panel.settingKeys ?? []));
@@ -232,7 +239,7 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
       .map((setting) => setting.key);
     if (!keys.length) continue;
     const id = `${extension.id}.declared-settings`;
-    const title = editors.length ? workbenchText("general") : extension.title;
+    const title = panelOwners.has(extension.id) ? workbenchText("general") : extension.title;
     disposables.push(
       input.workbench.views.registerView({
         id,
