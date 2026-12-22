@@ -42,7 +42,6 @@ const summaryGate = /(?:^| \/ )(?:validation_results|production_ci_passed|certif
 const postRelease = /^(?:benchmarks|nightly_prune|version_pr)(?: \/ |$)/;
 
 const blockingJobs = (run: ReleaseHealth) => {
-  if (run.published === null) return [];
   const failed = run.failedJobs.filter(
     ({ name }) => AGENTIC_HOURS_PER_FAILURE[testJobCategory(name)] > 0 && !postRelease.test(name),
   );
@@ -58,7 +57,8 @@ const blockingJobs = (run: ReleaseHealth) => {
 };
 
 export const releaseEta = (run: ReleaseHealth): ReleaseEta => {
-  const blockers = blockingJobs(run);
+  // Cached failures establish candidacy, but cannot count against an unverified rerun.
+  const blockers = run.published === null ? [] : blockingJobs(run);
   const partial =
     run.status !== "completed" ||
     run.pendingJobs > 0 ||
