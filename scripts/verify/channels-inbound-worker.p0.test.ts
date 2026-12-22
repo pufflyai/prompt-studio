@@ -2023,19 +2023,17 @@ test.each([
 ] as const)("Slack discovery exit %s reports %s", async (exitCode, health) => {
   const { ctx } = await setup();
   ctx.source = "automation";
-  ctx.invocation = {
-    authority: {
-      version: 1,
-      projectId: ctx.projectId,
-      deviceId: running.deviceId,
-      subject: {
-        kind: "automation",
+  const worker = (commandRef: string, runId: string) => ({
+    ...ctx,
+    invocation: {
+      authority: {
+        version: 1 as const,
+        projectId: ctx.projectId,
         deviceId: running.deviceId,
-        commandRef: "pstdio.channel-slack.command.gateway",
-        runId: "socket",
+        subject: { kind: "automation" as const, deviceId: running.deviceId, commandRef, runId },
       },
     },
-  };
+  });
   ctx.workspaces.getDefault = async () => ({
     id: running.workspaceId,
     rootPath: "/test",
@@ -2043,7 +2041,23 @@ test.each([
     executionKind: "local",
   });
   ctx.process.run = async () => ({ exitCode, stdout: "", stderr: "" }) as never;
-  expect(await gateway.run(ctx, { request: { ...running, router: "router" } })).toEqual({ health });
+  const router = worker("pstdio.channels.command.supervise", "router");
+  const socket = worker("pstdio.channel-slack.command.gateway", "socket");
+  const request = {
+    account: running.teamId,
+    appId: running.inboundAppId,
+    generation: running.generation,
+    workspaceId: running.workspaceId,
+  };
+  ctx.automation.enqueue = async () => ({ id: "socket" }) as never;
+  ctx.automation.get = async () => ({ status: "queued" }) as never;
+  ctx.automation.cancel = async () => undefined as never;
+  await describeSlack.run(router, { request: { ...request, operation: "start" } });
+  try {
+    expect(await gateway.run(socket, { request: { ...running, router: "router" } })).toEqual({ health });
+  } finally {
+    await describeSlack.run(router, { request: { ...request, operation: "stop" } });
+  }
 });
 
 test.each([

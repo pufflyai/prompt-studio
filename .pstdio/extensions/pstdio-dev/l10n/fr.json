@@ -1,6 +1,7 @@
 {
   "flags.title": "Fonctionnalités expérimentales",
-  "flags.indicator": "Fonctionnalités",
+  "devTools.title": "Outils de développement",
+  "devTools.restartTour": "Relancer la visite",
   "flags.scope": "Les changements s’appliquent à tous les projets de cette installation.",
   "flags.notifications": "Notifications",
   "flags.notificationsHint": "Afficher la boîte de réception et son raccourci.",

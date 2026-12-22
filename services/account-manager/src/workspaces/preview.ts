@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { previewPath, previewReference } from "./preview-link";
 
 export interface WorkspacePreviewOrigins {
   api: URL;
   views: URL;
 }
 
-const workspace = z.object({ external_id: z.string().nullish(), deadline_at: z.iso.datetime() });
+const workspace = z.object({ state: z.string(), external_id: z.string().nullish(), deadline_at: z.iso.datetime() });
 const invitation = z.object({ url: z.url(), expires_at: z.iso.datetime() });
 type ControllerRequest = (path: string, init?: RequestInit) => Promise<Response>;
 
 export async function openWorkspacePreview(input: {
+  deadline?: number;
+  link?: { manager: string; enrollment?: string };
   previewReady?: (owner: string, runId: string) => Promise<boolean>;
   origins: WorkspacePreviewOrigins;
   identity: { accountId: string; deviceId: string };
@@ -25,7 +28,8 @@ export async function openWorkspacePreview(input: {
   const path = `/v1/workspaces/${workspaceId}`;
   const detail = await request(path, { signal });
   if (!detail.ok) return detail;
-  const { deadline_at, external_id } = workspace.parse(await detail.json());
+  const { deadline_at, external_id, state } = workspace.parse(await detail.json());
+  if (state !== "ready") return Response.json({ error: "Preview workspace is unavailable" }, { status: 409 });
   const runId = external_id?.match(/^pstdio-preview-([a-f0-9-]{36})$/)?.[1];
   if (runId && input.previewReady && !(await input.previewReady(identity.accountId, runId)))
     return Response.json(
@@ -34,8 +38,22 @@ export async function openWorkspacePreview(input: {
     );
   // Signed-in preview access lasts as long as the workspace. The controller still ends it
   // when the workspace stops, its incarnation changes or the grant is revoked.
-  const expires = Date.parse(deadline_at);
+  const expires = Math.min(input.deadline ?? Infinity, Date.parse(deadline_at));
   if (expires <= Date.now()) return Response.json({ error: "Preview access has expired" }, { status: 409 });
+  if (input.link) {
+    const { manager, enrollment } = input.link;
+    if (!enrollment) throw new Error("Preview service unavailable");
+    const available = await request(`${path}/previews`, { signal });
+    if (!available.ok) return available;
+    const previews = z.array(z.object({ name: z.string() })).parse(await available.json());
+    if (!previews.some((preview) => preview.name === name))
+      return Response.json({ error: "Preview unavailable" }, { status: 404 });
+    const reference = previewReference(enrollment, previewPath(workspaceId, name), expires);
+    return Response.json({
+      url: `${manager}/v1/preview/${workspaceId}/${name}/${expires}/${reference}`,
+      expires_at: deadline_at,
+    });
+  }
   const previewRequest = await input.previewRequest(expires);
 
   const grantId = crypto.randomUUID();

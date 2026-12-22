@@ -53,11 +53,17 @@ const key = process.env.MANAGER_TLS_KEY;
 const port = Number(process.env.MANAGER_PORT ?? "8443");
 if (!Number.isInteger(port) || port < 0 || port > 65535 || Boolean(certificate) !== Boolean(key))
   throw new Error("Invalid manager listener configuration");
+const handle = monitoring.wrap(createManagerHandler(auth, process.env.MANAGER_ORIGIN!, undefined, report));
 const server = Bun.serve({
   hostname: process.env.MANAGER_HOST ?? "127.0.0.1",
   port,
   ...(certificate && key ? { tls: { cert: Bun.file(certificate), key: Bun.file(key) } } : {}),
-  fetch: monitoring.wrap(createManagerHandler(auth, process.env.MANAGER_ORIGIN!, undefined, report)),
+  fetch(request, listener) {
+    // Match the Workspaces listener while waiting for the authenticated preview redirect.
+    if (request.method === "GET" && new URL(request.url).pathname.startsWith("/v1/preview/"))
+      listener.timeout(request, 50);
+    return handle(request);
+  },
 });
 let closing: Promise<void> | undefined;
 const close = () =>

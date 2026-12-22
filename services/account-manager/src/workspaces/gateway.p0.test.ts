@@ -137,6 +137,7 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
 });
 
 function workspaceResponse(url: URL, deadline: string, previewOrigin?: string) {
+  if (url.pathname.endsWith("/previews")) return Response.json([{ name: "web" }]);
   if (url.pathname.endsWith("/preview-grants")) return Response.json({}, { status: 201 });
   if (url.pathname.endsWith("/previews/web"))
     return Response.json({
@@ -144,6 +145,7 @@ function workspaceResponse(url: URL, deadline: string, previewOrigin?: string) {
       expires_at: new Date(Date.now() + 10_800_000).toISOString(),
     });
   return Response.json({
+    state: "ready",
     id: workspaceId,
     external_id: `pstdio-preview-${job.runId}`,
     deadline_at: deadline,
@@ -205,8 +207,11 @@ function fixture(
   function managerResponse(url: URL, token: string | null) {
     if (url.pathname.endsWith("/preview-keys")) return Response.json({ registered: true });
     expect(url.href).toBe(`${managerOrigin}/v1/workspace-access/check`);
-    if (revoked || token !== "Bearer workspace-grant") return Response.json({}, { status: 401 });
+    if (revoked || (token !== "Bearer workspace-grant" && token !== "Bearer viewer-grant"))
+      return Response.json({}, { status: 401 });
     return Response.json({
+      enrollment: "fixture",
+      previewPath: token === "Bearer viewer-grant" ? `/v1/workspaces/${workspaceId}/previews/web` : undefined,
       accountId: "fixture-account",
       deviceId: "fixture-device",
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
@@ -311,12 +316,36 @@ test("rejects unknown templates and controller action injection before issuing a
   expect(calls.filter(({ url }) => url.startsWith(controllerOrigin) && !url.endsWith("/readyz"))).toHaveLength(0);
 });
 
+test("generates the same account link without minting an invitation", async () => {
+  const { call, calls, deadline } = fixture("views.fixture.net");
+  const open = async () => (await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).json();
+  const first = await open();
+  expect(first.url).toStartWith(`${managerOrigin}/v1/preview/${workspaceId}/web/`);
+  expect(new URL(first.url).search).toBe("");
+  expect(first.expires_at).toBe(deadline);
+  expect(await open()).toEqual(first);
+  expect(calls.some(({ url }) => url.endsWith("/preview-grants"))).toBe(false);
+});
+
+test("a viewer grant cannot read, stop or open another preview", async () => {
+  const { call, calls } = fixture("views.fixture.net");
+  const headers = { authorization: "Bearer viewer-grant" };
+  for (const [method, path] of [
+    ["GET", ""],
+    ["POST", "/cancel"],
+    ["POST", "/previews/other"],
+  ]) {
+    expect((await call(`/v1/workspaces/${workspaceId}${path}`, { method, headers })).status).toBe(403);
+  }
+  expect(calls.every(({ url }) => url.endsWith("/workspace-access/check"))).toBe(true);
+});
+
 test("opens a one-use invitation on the deployment view host with a bounded grant", async () => {
   const { call, calls, deadline } = fixture("views.fixture.net");
   const now = Date.now();
   const response = await call(`/v1/workspaces/${workspaceId}/previews/web`, {
     method: "POST",
-    headers: { authorization: "Bearer workspace-grant" },
+    headers: { authorization: "Bearer viewer-grant" },
     body: JSON.stringify({ session: { mode: "local" } }),
   });
   expect(response.status).toBe(200);
@@ -336,7 +365,7 @@ test("opens a one-use invitation on the deployment view host with a bounded gran
     principalId,
     keyId: workspaceId,
     expiresAt: deadline,
-    grant: "workspace-grant",
+    grant: "viewer-grant",
   });
   const grant = JSON.parse(calls.find(({ url }) => url.endsWith("/preview-grants"))!.body!);
   expect(grant.lifetime).toBe("ceiling");
@@ -350,7 +379,7 @@ test("rejects an invitation returned on a different deployment's view host", asy
   const { call } = fixture("views.other.test");
   const response = await call(`/v1/workspaces/${workspaceId}/previews/web`, {
     method: "POST",
-    headers: { authorization: "Bearer workspace-grant" },
+    headers: { authorization: "Bearer viewer-grant" },
   });
   expect(response.status).toBe(503);
   expect(await response.text()).not.toContain("fixture-only");
@@ -562,7 +591,7 @@ test.each(["workspace", "invitation", "expired workspace"])("bounds preview acce
         url: `https://${workspaceId.replaceAll("-", "")}-web.views.fixture.net/.pc/open?token=fixture-only`,
         expires_at: new Date(invitation).toISOString(),
       });
-    return Response.json({ deadline_at: new Date(deadline).toISOString() });
+    return Response.json({ state: "ready", deadline_at: new Date(deadline).toISOString() });
   };
   const response = await openWorkspacePreview({
     origins: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") },

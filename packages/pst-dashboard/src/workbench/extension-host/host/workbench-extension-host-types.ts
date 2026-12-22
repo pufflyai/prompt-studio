@@ -66,6 +66,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   dataTableAdapter?: WorkbenchExtensionDataTableRendererAdapter;
   nativeDocuments?: NativeDocumentsClient;
   textEditing?: TextEditingTransportClient;
+  openWorkspaceMedia?: RegisterWorkbenchExtensionFileRenderersInput["openWorkspaceMedia"];
   createDocumentImageFiles?: RegisterWorkbenchExtensionFileRenderersInput["createDocumentImageFiles"];
   menuSlotsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;
   menuTargetsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;

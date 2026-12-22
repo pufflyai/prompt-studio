@@ -249,7 +249,7 @@ const workspaceAccessRoute = (auth: Authentication, request: Request, path: stri
     });
   return match
     ? access.issue(token, identitySchema.parse(decodeURIComponent(match[1]))).then((body) => json(body))
-    : access.check(token).then((body) => json(body));
+    : access.check(token, true).then((body) => json(body));
 };
 
 export const deviceHttp = async (auth: Authentication, address: string, request: Request) => {

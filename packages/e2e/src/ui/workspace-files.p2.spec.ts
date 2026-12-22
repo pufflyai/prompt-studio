@@ -136,6 +136,9 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
 
 test("Files opens the project folder without Changes and restores its document", async ({ page, request }) => {
   const root = createGitRepo("pstdio-default-files-", "Default workspace files e2e");
+  mkdirSync(join(root, "tools/launch-demo"), { recursive: true });
+  writeFileSync(join(root, "tools/launch-demo/SKILL.md"), "Demo instructions");
+  writeFileSync(join(root, "demo-settings.ts"), "");
   const response = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: "Project Files" }, root),
   });
@@ -146,14 +149,26 @@ test("Files opens the project folder without Changes and restores its document",
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("option", { name: "Files", exact: true }).click();
     const search = page.getByRole("textbox", { name: "Search files" });
+    // A duplicated child row can overlap other results and block clicks after expansion.
+    const files = page.getByRole("region", { name: "Files", exact: true });
+    await search.fill("Demo");
+    const demo = files.locator('[data-tree-list-node-id="tools/launch-demo"]');
+    const skill = files.locator('[data-tree-list-node-id="tools/launch-demo/SKILL.md"]');
+    await expect(demo).toBeVisible();
+    await expect(files.locator('[data-tree-list-node-id="demo-settings.ts"]')).toBeVisible();
+    await expect(skill).toHaveCount(0);
+    await demo.click();
+    await expect(skill).toBeVisible();
+    await skill.click();
+    await expectWorkspaceDocument(page, "tools/launch-demo/SKILL.md");
     await search.fill("README");
     await page
       .getByRole("region", { name: "Files", exact: true })
       .locator('[data-tree-list-node-id="README.md"]')
       .click();
     await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveCount(0);
-    const editor = page.locator(".monaco-editor");
-    await expect(editor).toBeVisible();
+    await expectWorkspaceDocument(page, "README.md");
+    const editor = page.locator(".monaco-editor").filter({ visible: true });
     const original = readFileSync(join(root, "README.md"), "utf8");
     const text = "# Edited in the project folder\n";
     await editor.locator(".view-lines").click();
@@ -163,10 +178,9 @@ test("Files opens the project folder without Changes and restores its document",
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFileSync(join(root, "README.md"), "utf8")).toContain(text);
     await page.reload();
-    await expect(page.locator(".monaco-editor .view-lines")).toContainText("Edited in the project folder");
+    await expect(editor.locator(".view-lines")).toContainText("Edited in the project folder");
     await expect(page).toHaveURL(/document=README.md/);
 
-    const files = page.getByRole("region", { name: "Files", exact: true });
     await search.fill("");
     await files.getByText("Files", { exact: true }).hover();
     await files.getByRole("button", { name: "New folder", exact: true }).click();
