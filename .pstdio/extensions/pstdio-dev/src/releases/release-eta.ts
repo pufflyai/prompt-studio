@@ -39,12 +39,12 @@ export interface ReleaseEta {
 
 const summaryGate = /(?:^| \/ )(?:validation_results|production_ci_passed|certify)$/;
 
-const postRelease = new Set(["benchmarks", "nightly_prune", "version_pr"]);
+const postRelease = /^(?:benchmarks|nightly_prune|version_pr)(?: \/ |$)/;
 
 const blockingJobs = (run: ReleaseHealth) => {
   if (run.published === null) return [];
   const failed = run.failedJobs.filter(
-    ({ name }) => AGENTIC_HOURS_PER_FAILURE[testJobCategory(name)] > 0 && !postRelease.has(name),
+    ({ name }) => AGENTIC_HOURS_PER_FAILURE[testJobCategory(name)] > 0 && !postRelease.test(name),
   );
   // A canceled setup with failed verification gates still blocks. Older snapshots did not
   // distinguish cancellations across a whole matrix from independent failures.

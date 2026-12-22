@@ -187,8 +187,9 @@ const readRun = async (ctx: Context, run: ReleaseRun) => {
 
 const needsBackfill = (previous?: ReleaseHealth) =>
   previous &&
-  previous.evidenceVersion !== EVIDENCE_VERSION &&
-  (previous.errors.length > 0 || previous.failedJobs.some((job) => job.name.includes("windows_native_contracts")));
+  (previous.errors.length > 0 ||
+    (previous.evidenceVersion !== EVIDENCE_VERSION &&
+      previous.failedJobs.some((job) => job.name.includes("windows_native_contracts"))));
 
 // GitHub's discovery window can move past a failed refresh in a few days. Refresh
 // a bounded number of known records in the dashboard's default 30-day range.
