@@ -109,7 +109,7 @@ export interface EtaPoint {
 export const etaSeries = (runs: ReleaseHealth[], grouping: EtaGrouping) => {
   const candidates = runs.filter((run) => {
     if (run.conclusion === "cancelled" && !blockingJobs(run).length) return false;
-    return run.production || run.testJobs || run.counts.reports || run.errors.length || blockingJobs(run).length > 0;
+    return run.production || run.testJobs || run.counts.reports || blockingJobs(run).length > 0;
   });
   const buckets = new Map<string, EtaPoint>();
   for (const run of [...candidates].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {

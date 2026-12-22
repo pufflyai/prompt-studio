@@ -87,7 +87,10 @@ const syncPublications = async (ctx: Context) => {
 const readJobCounts = async (ctx: Context, jobId: number) => {
   const cache = `releases/jobs/${jobId}.json`;
   const files = filesOf(ctx);
-  if (await files.exists(cache)) return JSON.parse(await files.readText(cache)) as TestCounts;
+  if (await files.exists(cache)) {
+    const cached = JSON.parse(await files.readText(cache)) as TestCounts;
+    if (cached.reports) return cached;
+  }
 
   // Summarize outside the host so dependency logs never fill its bounded process output.
   const { stdout } = await ctx.process.runOrThrow({
@@ -103,7 +106,7 @@ const readJobCounts = async (ctx: Context, jobId: number) => {
     ],
   });
   const result = JSON.parse(stdout) as TestCounts;
-  await files.writeText(cache, JSON.stringify(result));
+  if (result.reports) await files.writeText(cache, JSON.stringify(result));
   return result;
 };
 
@@ -191,6 +194,7 @@ const readRun = async (ctx: Context, run: ReleaseRun) => {
 const needsBackfill = (previous: ReleaseHealth) =>
   previous.status !== "completed" ||
   previous.pendingJobs > 0 ||
+  previous.reportedJobs < previous.testJobs ||
   previous.errors.length > 0 ||
   (previous.evidenceVersion !== EVIDENCE_VERSION &&
     previous.failedJobs.some((job) => job.name.includes("windows_native_contracts")));
@@ -219,8 +223,7 @@ const canReuse = (run: ReleaseRun, previous?: ReleaseHealth) =>
   run.status === "completed" &&
   previous.attempt === run.run_attempt &&
   previous.evidenceVersion === EVIDENCE_VERSION &&
-  !previous.errors.length &&
-  previous.pendingJobs === 0;
+  !needsBackfill(previous);
 
 const syncReleaseRuns = async (ctx: Context, changed: () => Promise<unknown>) => {
   const history = await readReleaseHistory(ctx);
