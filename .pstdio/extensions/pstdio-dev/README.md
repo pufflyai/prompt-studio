@@ -2,9 +2,15 @@
 
 This repository-local extension prepares Prompt Studio worktrees, controls isolated development stacks, discovers high-impact issues, and tracks benchmark performance.
 
+## Welcome tours
+
+The tour highlights each control in the running app. Click it to perform the action and advance. **Next** appears when the next control is already visible. Choose **Skip tour** to dismiss the guide or **Dev tools → Restart tour** to start again with your changes intact.
+
+Use `bun run demo --tour /tmp/tour.json --ref HEAD` to launch a Cloud preview with a welcome tour. For a local demo, use `bun run demo --local --tour /tmp/tour.json`. [Prepare and verify a tour](../../../documentation/guides/development/0025-preview-tours.md) using the [example](src/tour/example.json).
+
 ## Feature flags
 
-Use a dashboard with extension API 0.6.6 or later in the 0.6 series. Open **Flags** in the status bar. The switches apply to every project on this installation.
+Use a dashboard with extension API 0.6.6 or later in the 0.6 series. Open **Dev tools** in the status bar. The switches under **Feature flags** apply to every project on this installation.
 
 - **Notifications** shows the inbox and its shortcut.
 - **Machine tokens** shows token management in project settings.

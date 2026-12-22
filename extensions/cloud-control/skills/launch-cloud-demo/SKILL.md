@@ -10,7 +10,11 @@ Check that the selected code is trusted and the uploaded source and Git history 
 - For working changes, inspect the selected workspace's `.pstdio/cloud.json` with `pst pstdio.cloud-control templates job-list`. Use `create-cloud-preview-template` if it lacks a runnable preview.
 - For a revision, resolve the commit in the target repository and inspect `git show <commit>:.pstdio/cloud.json` and the scripts it runs. Pass that same SHA to the launch command. If the template needs changes, test the working copy or commit the changes and select the new SHA.
 
-Choose one launch path. In the workspace header menu, **Run preview** uses the selected working tree, including uncommitted changes and non-ignored new files. It opens the Cloud machine. Choose **Open app preview** in its tab menu when the app is listening.
+Follow the target repository's preview guide. For every Prompt Studio review preview, prepare a demo-specific tour as described in `documentation/guides/development/0025-preview-tours.md`. Set up the starting state and write one short instruction per highlighted control. Launch from the repository root with `bun run demo --tour /tmp/tour.json --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the run ID and workspace ID. Choose **Open app preview** in Cloud Control when the app is listening. Click through each step and verify **Dev tools → Restart tour** before sharing.
+
+For projects without a custom launcher, choose one of these paths.
+
+In the workspace header menu, **Run preview** uses the selected working tree, including uncommitted changes and non-ignored new files. It opens the Cloud machine. Choose **Open app preview** in its tab menu when the app is listening.
 
 For an exact revision, run `pst pstdio.cloud-control preview run --path /absolute/repository --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the returned run ID, workspace ID and template. Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry opening the same machine if still starting.
 
