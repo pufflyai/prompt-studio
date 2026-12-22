@@ -37,7 +37,7 @@ export interface ReleaseEta {
   estimated: boolean;
 }
 
-const summaryGate = /(?:^| \/ )(?:validation_results|production_ci_passed|certify)$/;
+const summaryGate = /(?:^| \/ )(?:validation_results|(?:macos_|windows_|production_)?ci_passed|certify)$/;
 
 const postRelease = /^(?:benchmarks|nightly_prune|version_pr)(?: \/ |$)/;
 

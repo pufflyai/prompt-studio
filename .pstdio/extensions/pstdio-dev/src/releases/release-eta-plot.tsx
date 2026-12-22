@@ -53,7 +53,7 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
     .nice();
   const definition = defineChart({
     marks: [
-      lineY(rows, { x: "key", y: "count", stroke, strokeWidth: 2 }),
+      lineY(points, { x: "key", y: (point) => point.latest.blocking, stroke, strokeWidth: 2 }),
       dot(rows, { x: "key", y: "count", fill: stroke, r: 3 }),
       dot(peaks, { x: "key", y: "count", fill: stroke, r: 2 }),
       decorative(
