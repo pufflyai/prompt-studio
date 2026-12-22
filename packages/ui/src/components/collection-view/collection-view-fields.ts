@@ -1,7 +1,7 @@
 export { parseViewDate } from "@pstdio/sdk/data";
 
 import { parseViewDate } from "@pstdio/sdk/data";
-import { VIEW_FILTER_CONDITIONS, type ViewFilterCondition } from "@pstdio/sdk/extensions";
+import { VIEW_FILTER_CONDITIONS } from "@pstdio/sdk/extensions";
 import { enumOptionLabel } from "../kanban-renderer/kanban-renderer-enum-helpers";
 import type { AttributeDescriptor, KanbanRendererRow } from "../kanban-renderer/types";
 
@@ -26,24 +26,6 @@ export const isOptionField = (field: AttributeDescriptor) =>
 export const canSortField = (field: AttributeDescriptor) => field.sortable === true && field.type.kind !== "enum-multi";
 
 export const fieldConditions = (field: AttributeDescriptor) => VIEW_FILTER_CONDITIONS[field.type.kind];
-
-/**
- * Rules written for single-value options also fit multi-value options and the reverse,
- * so a field that changes kind keeps its meaning.
- */
-const EQUIVALENT_CONDITIONS: Partial<Record<ViewFilterCondition, ViewFilterCondition>> = {
-  "is-any-of": "has-any-of",
-  "has-any-of": "is-any-of",
-  "is-none-of": "has-none-of",
-  "has-none-of": "is-none-of",
-};
-
-export const acceptedCondition = (field: AttributeDescriptor, condition: ViewFilterCondition) => {
-  const conditions = fieldConditions(field);
-  if (conditions.includes(condition)) return condition;
-  const equivalent = EQUIVALENT_CONDITIONS[condition];
-  return equivalent && conditions.includes(equivalent) ? equivalent : undefined;
-};
 
 /**
  * Read a typed attribute value out of a row. enum-multi normalizes to an array;
