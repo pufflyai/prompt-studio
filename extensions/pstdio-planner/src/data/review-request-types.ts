@@ -1,7 +1,5 @@
 import type { ActorRef } from "./actors";
 
-export const reviewPageSize = 25;
-
 export type ReviewRequestReason = "dependency-missing" | "dependency-cycle";
 
 export interface ReviewOption {

@@ -171,13 +171,6 @@ export default defineExtension({
   resourceKinds: [ticketResourceKind],
   keybindings: [
     ...plannerShortcuts,
-    defineKeybinding({
-      id: "go-review-queue",
-      layer: "go",
-      key: "R",
-      sticky: true,
-      action: plannerUi.reviewQueueTarget,
-    }),
     defineKeybinding({ id: "go-tickets", layer: "go", key: "K", sticky: true, action: ticketsPageTarget }),
   ],
   navigationTrees: plannerUi.navigationTrees,

@@ -5,26 +5,23 @@ import { useState } from "react";
 interface PlannerReadErrorProps {
   error?: Error;
   retry(): void;
-  retryLabel?: string;
-  dismissible?: boolean;
 }
 
 export const PlannerReadError = (props: PlannerReadErrorProps) => {
-  const { error, retry, dismissible = true } = props;
+  const { error, retry } = props;
   const [dismissed, setDismissed] = useState<Error>();
-  if (!error || (dismissible && error === dismissed)) return null;
+  if (!error || error === dismissed) return null;
   return (
     <AlertMessage
       size="sm"
       status="error"
       title={error.message}
-      dismissible={dismissible}
-      position={dismissible ? "absolute" : "relative"}
+      position="absolute"
       bottom="xs"
       insetInlineStart="xs"
       zIndex="docked"
       onClose={() => setDismissed(error)}
-      endElement={<Button onClick={retry}>{props.retryLabel ?? "Retry"}</Button>}
+      endElement={<Button onClick={retry}>Retry</Button>}
     />
   );
 };

@@ -11,7 +11,6 @@ import type {
   StoredReviewRequest,
   TicketReviewRequests,
 } from "./review-request-types";
-import { reviewPageSize } from "./review-request-types";
 import { parseStoredOutcome, parseStoredRequest } from "./review-request-validation";
 import { inBatches } from "./ticket-selection";
 
@@ -65,7 +64,7 @@ export const readReviewRequestPage = async (
   storage: ExtensionStorageApi,
   where: StoragePredicate,
   offset = 0,
-  limit = reviewPageSize,
+  limit = 25,
 ) => {
   await prepareNavigationQueries(storage);
   const total = await storage.records.aggregate({ index: "review-request-state", where });

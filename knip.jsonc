@@ -507,7 +507,6 @@
         "src/views/status-settings-panel.tsx",
         "src/views/milestones-settings-panel.tsx",
         "src/views/ticket-review-requests.tsx",
-        "src/views/review-queue.tsx",
         "src/commands/reorder-ticket.diagnostic.ts",
         "src/**/*.canvas.tsx"
       ],

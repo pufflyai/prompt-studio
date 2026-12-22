@@ -12,7 +12,7 @@ interface RequestsPanelProps extends RequestHandlers {
 }
 
 export function RequestsPanel(props: RequestsPanelProps) {
-  const { row, onAnswer, onOpenChat, t, heading = true, pendingOnly = false } = props;
+  const { row, onAnswer, onOpenChat, heading = true, pendingOnly = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   const answer: RequestHandlers["onAnswer"] = async (id, response) => {
     await onAnswer(id, response);
@@ -23,7 +23,7 @@ export function RequestsPanel(props: RequestsPanelProps) {
     <Stack gap="sm" ref={panel} tabIndex={-1}>
       {heading ? (
         <Text textStyle="label/S/medium" color="fg.muted">
-          {t("requests.heading", "NEEDS ATTENTION")}
+          NEEDS ATTENTION
         </Text>
       ) : null}
       {row.requestErrors.map((error) => (
@@ -37,7 +37,6 @@ export function RequestsPanel(props: RequestsPanelProps) {
       {/* A saved outcome starts a fresh draft; other ticket refreshes preserve edits. */}
       {requests.some(({ state }) => state === "open") ? (
         <RequestCarousel
-          t={t}
           requests={requests.filter(({ state }) => state === "open")}
           onAnswer={answer}
           onOpenChat={onOpenChat}
@@ -48,7 +47,6 @@ export function RequestsPanel(props: RequestsPanelProps) {
           .filter(({ state }) => state !== "open")
           .map((request) => (
             <RequestForm
-              t={t}
               key={`${request.id}:${JSON.stringify(request.outcome)}`}
               request={request}
               onAnswer={answer}
@@ -58,7 +56,7 @@ export function RequestsPanel(props: RequestsPanelProps) {
       {(!row.requests.length || (pendingOnly && !requests.some(({ state }) => state === "open"))) &&
       !row.requestErrors.length ? (
         <Text textStyle="label/S/regular" color="fg.muted">
-          {t("requests.empty", "Nothing needs attention.")}
+          Nothing needs attention.
         </Text>
       ) : null}
     </Stack>

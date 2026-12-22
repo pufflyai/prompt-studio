@@ -30,7 +30,6 @@ import { ticketPageTarget } from "./data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
 import { ticketPlanningAttributes } from "./milestones/attributes";
 import { milestonesChanged } from "./milestones/contracts";
-import { createReviewQueuePage } from "./review-queue-page";
 import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
@@ -91,7 +90,7 @@ const createTicketFilesView = () =>
 
 const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
 
-const createPlanningNavigation = (ticketsPage: PageRef, reviewQueue: ReturnType<typeof createReviewQueuePage>) =>
+const createPlanningNavigation = (ticketsPage: PageRef) =>
   defineView({
     id: "planning-navigation",
     title: projectPlanningTitle,
@@ -110,7 +109,6 @@ const createPlanningNavigation = (ticketsPage: PageRef, reviewQueue: ReturnType<
               icon: "square-kanban",
               target: { kind: "page", page: ticketsPage },
             },
-            reviewQueue.node,
           ],
         },
       ],
@@ -242,10 +240,8 @@ export const createPlannerUi = (baseUrl: string) => {
     editor.ref,
     requests.ref,
   );
-  const reviewQueue = createReviewQueuePage(baseUrl);
-  const planningNavigation = createPlanningNavigation(ticketsPage.ref, reviewQueue);
+  const planningNavigation = createPlanningNavigation(ticketsPage.ref);
   return {
-    reviewQueueTarget: reviewQueue.node.target,
     views: [
       statusSettings,
       { ...tickets, body: { ...tickets.body, supportsFieldsOnly: true } },
@@ -254,12 +250,11 @@ export const createPlannerUi = (baseUrl: string) => {
       properties,
       tagSettings,
       requests,
-      reviewQueue.view,
       workflowSettings,
       milestonesSettings,
       planningNavigation,
     ],
-    pages: [ticketsPage, ticketDetailPage, requestsPage, reviewQueue.page],
+    pages: [ticketsPage, ticketDetailPage, requestsPage],
     placements: [ticketBoardPanel],
     viewMenus: [
       defineViewMenu({

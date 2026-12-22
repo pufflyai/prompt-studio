@@ -1,7 +1,5 @@
 import { Button, Flex, Stack, Text } from "@chakra-ui/react";
-import { reviewPageSize } from "../../data/review-request-types";
-import { PlannerReadError } from "../planner-read-error";
-import type { ReviewViewProps } from "../review-view";
+import { PlannerReadError } from "../../views/planner-read-error";
 
 export function RequestWindowControls(props: {
   result?: { total: number; hasNext: boolean };
@@ -9,39 +7,30 @@ export function RequestWindowControls(props: {
   loading?: boolean;
   error?: Error;
   retry?: () => void;
-  t?: ReviewViewProps["t"];
   offset: number;
   move: (offset: number) => void;
 }) {
-  const { offset, move, loading, t } = props;
+  const { offset, move, loading } = props;
   const result = props.result ?? props.previous;
   const notice = <PlannerReadError error={props.error} retry={props.retry ?? (() => {})} />;
-  if (!result || (result.total <= reviewPageSize && !offset)) return notice;
-  const first = offset + 1;
-  const last = Math.min(offset + reviewPageSize, result.total);
+  if (!result || (result.total <= 25 && !offset)) return notice;
   return (
     <Stack gap="sm">
       {notice}
-      <Flex align="center" gap="sm" wrap="wrap">
+      <Flex align="center" gap="sm">
         <Button
           size="xs"
           variant="outline"
           disabled={loading || !offset}
-          onClick={() => move(Math.max(0, offset - reviewPageSize))}
+          onClick={() => move(Math.max(0, offset - 25))}
         >
-          {t?.("reviewQueue.previous", "Previous") ?? "Previous"}
+          Previous
         </Button>
         <Text textStyle="label/S/regular">
-          {t?.("reviewQueue.range", "{{first}}–{{last}} of {{total}}", { first, last, total: result.total }) ??
-            `${first}–${last} of ${result.total}`}
+          {offset + 1}–{Math.min(offset + 25, result.total)} of {result.total}
         </Text>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={loading || !result.hasNext}
-          onClick={() => move(offset + reviewPageSize)}
-        >
-          {t?.("reviewQueue.next", "Next") ?? "Next"}
+        <Button size="xs" variant="outline" disabled={loading || !result.hasNext} onClick={() => move(offset + 25)}>
+          Next
         </Button>
       </Flex>
     </Stack>

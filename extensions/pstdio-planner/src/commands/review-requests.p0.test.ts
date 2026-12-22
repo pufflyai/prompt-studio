@@ -201,13 +201,6 @@ describe("review requests", () => {
     const answer = (answers: Record<string, string | string[]>) =>
       reviewCommand.run(context("dashboard"), { requestId: request.id, response: { answers } });
     await answer({ scope: "preview", platforms: ["mac"], limits: "Internal only" });
-    await expect(
-      reviewCommand.run(context("dashboard"), {
-        requestId: request.id,
-        openOnly: true,
-        response: { answers: { scope: "full", limits: "Stale review" } },
-      }),
-    ).rejects.toThrow("answered");
     expect(await inputPending()).toBe(false);
     const pending = await requestReviewCommand.run(context(), task as never);
 

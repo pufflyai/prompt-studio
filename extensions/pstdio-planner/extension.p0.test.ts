@@ -150,19 +150,10 @@ test("ticket change hooks read only the changed ticket, so saves stay fast in la
   expect(observed.reads).not.toContain("tickets/*");
 });
 
-test("Review Queue is a separately reachable page alongside the native Tickets board", async () => {
-  const view = extension.views?.find(({ id }) => id === "review-queue");
-  expect(view?.body).toMatchObject({ kind: "webview", capabilities: ["commands.query", "commands.execute"] });
-  expect(extension.pages?.find(({ id }) => id === "review-queue")).toMatchObject({
-    path: "review-queue",
-    main: { kind: "view", view: { id: "review-queue" } },
-  });
-  expect(extension.keybindings?.find(({ id }) => id === "go-review-queue")).toMatchObject({
-    layer: "go",
-    key: "R",
-    action: { kind: "page", page: { id: "review-queue" } },
-  });
-  expect(extension.commands?.some((command) => command.id === "tickets.page")).toBe(true);
+test("the ticket page command leaves project navigation and shortcuts unchanged", () => {
+  expect(extension.commands?.find((command) => command.id === "tickets.page")?.readOnly).toBe(true);
+  expect(extension.pages?.map(({ id }) => id)).toEqual(["tickets", "ticket", "ticket-requests"]);
+  expect(extension.keybindings?.filter(({ layer }) => layer === "go").map(({ key }) => key)).toEqual(["K"]);
   expect(extension.views?.find(({ id }) => id === "tickets")?.body.kind).toBe("kanban");
   expect(extension.placements?.find(({ id }) => id === "ticket-board")?.region).toBe("side");
 });

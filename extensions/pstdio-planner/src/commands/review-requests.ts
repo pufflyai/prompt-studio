@@ -43,11 +43,10 @@ export const reviewCommand = defineCommand({
   mutating: true,
   params: {
     requestId: params.text({ required: true }),
-    openOnly: params.boolean(),
     response: params.json<ReviewResponse, { required: true }>({ required: true }),
   },
-  async run(ctx, { requestId, response, openOnly }) {
-    return answerReviewRequest(ctx, requestId, response, openOnly);
+  async run(ctx, { requestId, response }) {
+    return answerReviewRequest(ctx, requestId, response);
   },
 });
 
