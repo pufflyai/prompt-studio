@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 
-const toB64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const fromB64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
+const toB64 = (u: Uint8Array) => Buffer.from(u.buffer, u.byteOffset, u.byteLength).toString("base64");
+const fromB64 = (s: string) => Buffer.from(s, "base64");
 
 // Released ordered documents keep their seeded "content" history. Changing the
 // root name would strand all earlier deltas, including edits made while offline.
@@ -48,7 +48,8 @@ export function textEdit(state: string | undefined, next: string, clientID?: num
     const before = Y.encodeStateVector(doc);
     const t = textRoot(doc);
     const cur = t.toString();
-    let start = 0;
+    // A common keystroke appends to a long document. Compare the prefix in one pass.
+    let start = next.startsWith(cur) ? cur.length : 0;
     while (start < cur.length && start < next.length && cur[start] === next[start]) start++;
     let endCur = cur.length;
     let endNext = next.length;

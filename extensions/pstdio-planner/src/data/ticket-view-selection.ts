@@ -5,7 +5,7 @@ import { readMilestones, storedMilestones } from "../milestones/store";
 import { sortedBySortOrder } from "../utils/sort";
 import { boardFilterInputs } from "./board-filter";
 import { boardGroupInputs } from "./board-groups";
-import { indexedStatuses, indexedTags } from "./definition-query";
+import { readStatusDefinitions, readTagDefinitions } from "./definition-query";
 import { buildTicketAttributes } from "./mappers";
 import { milestoneStates } from "./milestone-progress";
 import { ensureTicketStorage } from "./read-migrated-tickets";
@@ -24,8 +24,8 @@ export const prepareTicketViewQuery = async (ctx: TicketQueryContext, input: Par
   await Promise.all([ensureDefaultStatuses(ctx.storage), ensureDefaultTags(ctx.storage), readMilestones(ctx.storage)]);
   const revision = await boardRevision(ctx);
   const [definitions, statuses, metadata] = await Promise.all([
-    indexedTags(ctx.storage),
-    indexedStatuses(ctx.storage),
+    readTagDefinitions(ctx.storage),
+    readStatusDefinitions(ctx.storage),
     storedMilestones(ctx.storage),
   ]);
   const workflow = usableWorkflowStatuses(await readWorkflowStatuses(ctx, statuses));

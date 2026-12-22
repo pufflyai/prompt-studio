@@ -124,6 +124,8 @@ export const startPackagedServe = async (
   signal?: AbortSignal,
 ) => {
   signal?.throwIfAborted();
+  if (process.env.BENCHMARK_RESULTS && (binaryPath === legacyFixture || process.env.E2E_SQLITE === "1"))
+    throw new Error("Benchmark capture requires the packaged host without test provider overrides.");
   // Fixture files and the shared package cache do not belong in the application's home.
   const home = env.PSTDIO_HOME ?? join(tempRoot, "sqlite-home");
   const descriptorPath = join(home, "runtime.json");

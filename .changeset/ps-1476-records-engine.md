@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-Prepare SQLite record storage and relay transport for the experimental storage rollout.
+Share record sorting, decimal sums and text identifiers between the existing sync code and the standalone SQLite replica.

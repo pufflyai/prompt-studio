@@ -1,4 +1,4 @@
-import type { JsonObject, RecordReadModelBundle, RecordReadModels } from "pst-api-contracts/extension-kernel";
+import type { JsonObject, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type { ExtensionSettingsContext } from "../../features/extensions/extension-settings-service";
 import type { RecordModelInputPort } from "./read-model-inputs";
 import type { SpaceHandle } from "./service";
@@ -27,7 +27,6 @@ export interface RecordReadModelManagerInput {
   declarations: RecordModelDeclarationPort;
   inputs?: RecordModelInputPort;
 }
-export type RecordModelPrepared = Awaited<ReturnType<RecordReadModels["prepare"]>>;
 export const boundRecordModelOwner = (owner: RecordsOwner) => ({
   projectId: owner.projectId,
   ownerId: owner.ownerId,

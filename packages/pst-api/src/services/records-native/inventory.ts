@@ -33,5 +33,3 @@ export const openNativeIssuerInventory = async (storageRoot: string) => {
   };
   return { entries, save };
 };
-
-export type NativeIssuerInventory = Awaited<ReturnType<typeof openNativeIssuerInventory>>;

@@ -1,5 +1,4 @@
 import { mergeText } from "../core/text";
-import { nativeGraphCovers, normalizeNativeGraph } from "./graph";
 import type { NativeGraphViews } from "./graph-views";
 import type { NativeBasis, NativeLineage, NativeRequirement } from "./metadata-types";
 
@@ -72,21 +71,6 @@ function* classification(input: NativeClassificationInput) {
   }
   return { kind: "ready" as const, reason: "actual-completed-history-covered" };
 }
-
-/** Actual complete history and deletion identities, never vectors or spelling. */
-export const classifyNativeIntent = (input: NativeClassificationInput) => {
-  const questions = classification(input);
-  let step = questions.next();
-  while (!step.done) {
-    const { kind, have, required } = step.value;
-    const result =
-      kind === "covers"
-        ? nativeGraphCovers(have, required)
-        : normalizeNativeGraph(have).digest === normalizeNativeGraph(required).digest;
-    step = questions.next(result);
-  }
-  return step.value;
-};
 
 export const classifyNativeIntentAsync = async (
   input: NativeClassificationInput,

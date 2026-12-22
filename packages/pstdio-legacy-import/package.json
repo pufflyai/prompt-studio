@@ -36,7 +36,6 @@
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --coverage"
   },
   "devDependencies": {
-    "@pstdio/sdk": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/pg": "^8.18.0",
     "drizzle-kit": "^0.31.9",

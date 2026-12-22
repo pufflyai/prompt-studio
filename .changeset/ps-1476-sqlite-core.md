@@ -1,11 +1,11 @@
 ---
 "pstdio": patch
-"@pstdio/sdk": patch
+"@pstdio/sdk": minor
 ---
 
-The app now runs on SQLite. The packaged host no longer includes the PGlite engine. Keep your previous build and a full backup until your existing home has been converted offline. Opening the app can finish a committed switch but cannot start a conversion.
+Extension API 0.7 replaces collection storage with Records. Migrate extension data and declarations before enabling the SQLite pilot. The default host still accepts API 0.6 extensions.
 
-Store secrets in the keychain and give automation effects stable identities. During conversion, match each project to its installed extension and use the prepared replacement to map its records.
+Stage the experimental SQLite app database, keychain secret storage, and stable automation effect identities. During conversion, match each project to its installed extension and use the prepared replacement to map its records.
 
 Cancelling an automation no longer interrupts publication of session history it already saved.
 

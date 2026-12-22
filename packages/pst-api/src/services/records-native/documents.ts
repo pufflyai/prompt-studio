@@ -132,7 +132,7 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       const snapshot = input.pendingUpdate ? await editor.submit(input.pendingUpdate) : await editor.snapshot();
       admission.assertCurrent();
       const projectFile = "fileProjection" in loaded ? loaded.fileProjection?.project : undefined;
-      if (editable && projectFile) await projectFile(controller.signal);
+      if (editable && projectFile) await projectFile(controller.signal, Boolean(input.pendingUpdate));
       admission.assertCurrent();
       const { owner, documentKey, generation } = loaded;
       const roomId = crypto.randomUUID();

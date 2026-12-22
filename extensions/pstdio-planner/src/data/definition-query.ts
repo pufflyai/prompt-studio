@@ -49,5 +49,3 @@ export const statusesCollection = (storage: ExtensionStorageApi) =>
 export const tagsCollection = (storage: ExtensionStorageApi) => definitions<StoredTag>(storage, TAGS_COLLECTION);
 export const readStatusDefinitions = (storage: ExtensionStorageApi) => statusesCollection(storage).list();
 export const readTagDefinitions = (storage: ExtensionStorageApi) => tagsCollection(storage).list();
-export const indexedStatuses = readStatusDefinitions;
-export const indexedTags = readTagDefinitions;

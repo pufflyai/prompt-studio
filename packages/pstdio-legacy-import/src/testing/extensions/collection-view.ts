@@ -15,8 +15,6 @@ import type { CollectionQueryField } from "../data/collection-view-filter";
 import { readCollectionTableStatistics } from "./collection-table-statistics";
 
 const selections = new WeakMap<object, (params: KanbanRendererQueryParams) => CollectionViewSelection>();
-const indexes = new WeakMap<object, StorageRecordIndex>();
-export const collectionQueryIndex = (query: unknown) => (typeof query === "function" ? indexes.get(query) : undefined);
 
 /** A collection projection is the source of a native board or resource list.
  * defineExtension installs its index. The provider selects projections only;
@@ -100,7 +98,6 @@ export const collectionViewQuery = (input: {
       }),
     } satisfies KanbanRendererQueryResult;
   };
-  indexes.set(query, index);
   selections.set(query, selection);
   return query;
 };
@@ -152,6 +149,5 @@ export const collectionTableQuery = (
       })),
     };
   };
-  indexes.set(query, input.index);
   return query;
 };

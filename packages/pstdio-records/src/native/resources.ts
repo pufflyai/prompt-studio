@@ -276,27 +276,3 @@ export const readNativeGraph = (
     throw error;
   }
 };
-
-export const readNativeBody = (
-  files: NativeEvidenceFiles | undefined,
-  binding: NativeFieldBinding,
-  localAuthorityId: string,
-  ref: NativeBodyReference,
-) => {
-  if (!files) throw new NativeProofUnavailable(new Error("Native file owner is not attached"));
-  try {
-    const lease = files.leaseSync({ field: binding, localAuthorityId }, ref.file);
-    try {
-      const body: Save = JSON.parse(Buffer.from(lease.read()).toString("utf8"));
-      const identity = nativeSaveIdentity(body);
-      if (identity.saveHash !== ref.saveHash || identity.changesHash !== ref.changesHash)
-        throw new NativeEvidenceUnavailable(new Error("Native body identity mismatch"));
-      return body;
-    } finally {
-      lease.release();
-    }
-  } catch (error) {
-    if (unavailable(error) || error instanceof SyntaxError) throw new NativeProofUnavailable(error);
-    throw error;
-  }
-};

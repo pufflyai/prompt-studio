@@ -9,7 +9,7 @@ import {
   type RecordModelWindow,
 } from "@pstdio/sdk/extensions";
 import { tagsCollection } from "../data/collections";
-import { indexedStatuses, indexedTags } from "../data/definition-query";
+import { readStatusDefinitions, readTagDefinitions } from "../data/definition-query";
 import { ticketTagAttributeId } from "../data/mappers";
 import { readStableTicketPage } from "../data/read-ticket-page";
 import { DEFAULT_STATUSES } from "../data/seed";
@@ -30,14 +30,14 @@ const scopeParams = {
 const laneTag = async (ctx: CommandContext, { tagId, optionId }: TicketLaneQueryScope) => {
   if (tagId) return tagsCollection(ctx.storage).get(tagId);
   if (!optionId) return;
-  const tags = await indexedTags(ctx.storage);
+  const tags = await readTagDefinitions(ctx.storage);
   return tags.find((tag) => tag.options.some((option) => option.id === optionId));
 };
 
 const flags = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true]));
 const prepareScope = async (ctx: CommandContext, input: TicketLaneQueryScope) => {
   const revision = await boardRevision(ctx);
-  const [statuses, stored] = await Promise.all([indexedStatuses(ctx.storage), laneTag(ctx, input)]);
+  const [statuses, stored] = await Promise.all([readStatusDefinitions(ctx.storage), laneTag(ctx, input)]);
   const statusIds = (statuses.length ? statuses : DEFAULT_STATUSES).map((s) => s.id);
   const option = stored?.options.find((o) => o.id === input.optionId);
   const baseRule = stored &&

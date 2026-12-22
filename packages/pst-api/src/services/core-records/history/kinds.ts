@@ -45,8 +45,6 @@ export const historyQueueSchema = z.object({
   ...source,
   requests: sharedQueueRecordSchema.shape.requests,
 });
-export type HistorySession = z.infer<typeof historySessionSchema>;
-export type HistoryWorkspace = z.infer<typeof historyWorkspaceSchema>;
 
 const orderedIndexes = [
   { equality: ["/projectId"], orderBy: ["/updatedAt"] },

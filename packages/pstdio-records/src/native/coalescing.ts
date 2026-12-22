@@ -3,7 +3,6 @@ import type { Save } from "../core/types";
 import type { StoreReadView } from "../store/store";
 import type { PendingEntry } from "../store/types";
 import { readNative } from "./metadata";
-import type { NativeCarrier } from "./metadata-types";
 import { nativeSaveIdentity } from "./save-identity";
 
 /** Generic folding cannot erase native phase/certificate barriers in any authority namespace. */
@@ -51,6 +50,3 @@ export const nativeCoalescingCandidate = (read: StoreReadView, pending: PendingE
   };
   return { previous, carrier, save };
 };
-
-export const nativeComponentsOf = (carrier: NativeCarrier) =>
-  carrier.components.map((component) => structuredClone(component));

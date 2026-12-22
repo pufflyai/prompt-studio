@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
@@ -94,18 +95,16 @@ test(
 );
 
 test(
-  "starts the bundled database worker and retains project data across a restart",
+  "persists the project in SQLite and reopens it after a packaged restart",
   async () => {
-    const root = mkdtempSync(join(tmpdir(), "pstdio-packaged-database-worker-"));
-    const log = join(root, "startup.jsonl");
-    const env = { PSTDIO_LOG_LEVEL: "info", PSTDIO_LOG_PATH: log };
+    const root = mkdtempSync(join(tmpdir(), "pstdio-packaged-sqlite-"));
     let child: ChildProcess | undefined;
     try {
-      const started = await startPackagedServe(root, env);
+      const started = await startPackagedServe(root);
       child = started.child;
       const folder = join(root, "project");
       mkdirSync(folder);
-      const name = "Database worker project";
+      const name = "SQLite project";
       const created = await fetch(`${started.baseUrl}/v1/projects`, {
         method: "POST",
         headers: { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" },
@@ -116,7 +115,17 @@ test(
       await stopProcess(child);
       child = undefined;
 
-      const reopened = await startPackagedServe(root, env);
+      const checkStoredProject = () => {
+        const db = new Database(join(started.home, "app.db"), { readonly: true });
+        try {
+          expect(db.query("SELECT id, name FROM projects WHERE id = ?").get(id)).toEqual({ id, name });
+          expect(db.query("PRAGMA quick_check").values()).toEqual([["ok"]]);
+        } finally {
+          db.close();
+        }
+      };
+      checkStoredProject();
+      const reopened = await startPackagedServe(root);
       child = reopened.child;
       const project = await fetch(`${reopened.baseUrl}/v1/projects/${id}`, {
         headers: runtimeAuthorization(reopened.descriptor),
@@ -126,12 +135,7 @@ test(
       await stopProcess(child);
       child = undefined;
 
-      const opened = readFileSync(log, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as { event?: string; thread?: string })
-        .filter((entry) => entry.event === "db.open");
-      expect(opened.map(({ thread }) => thread)).toEqual(["worker", "worker"]);
+      checkStoredProject();
     } finally {
       if (child) await stopProcess(child);
       rmSync(root, { recursive: true, force: true });

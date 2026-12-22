@@ -92,5 +92,3 @@ export const prepareNativeRepresentation = async (
   for (const component of carrier.components) if (!(await componentCovered(component, proof))) return undefined;
   return { candidate, graph, producerIds };
 };
-
-export type NativeRepresentation = Awaited<ReturnType<typeof prepareNativeRepresentation>>;

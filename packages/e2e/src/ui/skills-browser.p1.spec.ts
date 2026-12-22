@@ -35,6 +35,8 @@ test("opens an installed skill browser with native menus and preserves files acr
   const footer = page.getByRole("listbox").last();
   const labels = await footer.getByRole("option").allTextContents();
   expect(labels.indexOf("Skills")).toBeLessThan(labels.indexOf("Settings"));
+  // Home registers asynchronously and replaces the bare project URL in history.
+  await expect(page).toHaveURL(`/projects/${project.id}/extensions/pstdio.home/home`);
   const previousUrl = page.url();
   await page.getByRole("option", { name: "Skills", exact: true }).click();
   await expect(page).toHaveURL(/extensions\/pstdio\.skill-browser\/skill\?/);

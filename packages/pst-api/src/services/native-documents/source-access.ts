@@ -6,7 +6,7 @@ import { resolveNativeFilePresentation } from "./file-source";
 import { resolveNativeLoadedSource, resolveNativeSource } from "./source-binding";
 import { NativeDocumentSourceError } from "./source-error";
 import { isRecordFieldSource } from "./source-kind";
-import { type ProviderTarget, resolveTextProvider } from "./source-provider";
+import { type ProviderTarget, projectTextSource, resolveTextProvider } from "./source-provider";
 
 /** Authority checks need source identity and access, independent of a physical load observation. */
 export type NativeSourceAccess = Pick<
@@ -31,6 +31,32 @@ const accessBinding = async (
       target,
     });
     return { ...bound, verifiedRecordField: true };
+  }
+  if (input.source.kind === "artifact" && deps.extensionApiMode?.storage === "records" && "textDocument" in target) {
+    const loaded = await resolveNativeLoadedSource(deps, input);
+    const file = "fileProjection" in loaded ? loaded.fileProjection : undefined;
+    if (!file)
+      throw new NativeDocumentSourceError(409, "native_document_source_unavailable", "Missing file projection");
+    return {
+      ...loaded,
+      verifiedRecordField: true,
+      fileProjection: {
+        content: file.content,
+        async project(signal: AbortSignal, publish = true) {
+          const content = await file.project(signal);
+          // Project domain effects against the committed text, never the pre-submit observation.
+          if (!publish || typeof content !== "string") return;
+          signal.throwIfAborted();
+          await projectTextSource(deps, {
+            ...target,
+            projectId: input.owner.workbenchId,
+            signal,
+            content,
+            fileStorageVersions: {},
+          });
+        },
+      },
+    };
   }
   return (verifyRecordField && isRecordFieldSource(input.source)) ||
     ((input.source.kind === "blob" || input.source.kind === "artifact") && deps.extensionApiMode?.storage === "records")

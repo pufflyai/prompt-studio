@@ -29,7 +29,7 @@ const executeNoteCommand = async (
   );
   expect(response.ok()).toBe(true);
   const body = await response.json();
-  expect(body.outcome.status).toBe("success");
+  expect(body.outcome.status, JSON.stringify(body.outcome.error)).toBe("success");
   return body.outcome.value as { id: string; title: string };
 };
 

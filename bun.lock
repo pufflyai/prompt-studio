@@ -764,13 +764,13 @@
         "pst-db": "workspace:*",
         "pst-diagnostics": "workspace:*",
         "pst-extensions": "workspace:*",
-        "pstdio-legacy-import": "workspace:*",
         "pst-relay": "workspace:*",
         "pst-scripts": "workspace:*",
         "pst-sync": "workspace:*",
         "pst-sync-contracts": "workspace:*",
         "pst-wt": "workspace:*",
         "pstdio": "workspace:*",
+        "pstdio-legacy-import": "workspace:*",
         "pstdio-skill-browser": "workspace:*",
         "pstdio-terminal": "workspace:*",
         "react": "19.2.4",
@@ -801,12 +801,12 @@
         "pst-extensions": "workspace:*",
         "pst-logging": "workspace:*",
         "pst-paths": "workspace:*",
-        "pstdio-records": "workspace:*",
-        "pstdio-records-sync": "workspace:*",
         "pst-storage": "workspace:*",
         "pst-sync": "workspace:*",
         "pst-sync-contracts": "workspace:*",
         "pst-wt": "workspace:*",
+        "pstdio-records": "workspace:*",
+        "pstdio-records-sync": "workspace:*",
         "yjs": "^13.6.29",
         "zod": "^4.3.6",
       },
@@ -832,6 +832,17 @@
         "@noble/hashes": "^2.4.0",
         "pst-sync-contracts": "workspace:*",
         "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-api-runtime-host": {
+      "name": "pst-api-runtime-host",
+      "dependencies": {
+        "pst-api-contracts": "workspace:*",
+        "pst-extensions": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -920,9 +931,9 @@
         "pst-api-contracts": "workspace:*",
         "pst-diagnostics": "workspace:*",
         "pst-paths": "workspace:*",
-        "pstdio-records": "workspace:*",
         "pst-sync-contracts": "workspace:*",
         "pst-theme": "workspace:*",
+        "pstdio-records": "workspace:*",
         "rimless": "0.8.3",
         "tar-stream": "3.2.2",
         "zod": "^4.1.12",
@@ -941,8 +952,37 @@
         "react",
       ],
     },
+    "packages/pst-file-types": {
+      "name": "pst-file-types",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-logging": {
+      "name": "pst-logging",
+      "dependencies": {
+        "pino": "^9.14.0",
+        "pst-paths": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/pst-paths": {
       "name": "pst-paths",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-storage": {
+      "name": "pst-storage",
+      "dependencies": {
+        "pst-paths": "workspace:*",
+        "pst-sync-contracts": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -966,6 +1006,13 @@
       "dependencies": {
         "zod": "^4.3.6",
       },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-theme": {
+      "name": "pst-theme",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -1018,24 +1065,6 @@
         "@pstdio/cli-win-x64": "0.53.0",
       },
     },
-    "packages/pst-api-runtime-host": {
-      "name": "pst-api-runtime-host",
-      "dependencies": {
-        "pst-api-contracts": "workspace:*",
-        "pst-extensions": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pst-file-types": {
-      "name": "pst-file-types",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pstdio-legacy-import": {
       "name": "pstdio-legacy-import",
       "dependencies": {
@@ -1052,23 +1081,11 @@
         "yjs": "^13.6.29",
       },
       "devDependencies": {
-        "@pstdio/sdk": "workspace:*",
         "@types/bun": "1.4.4",
         "@types/pg": "^8.18.0",
         "drizzle-kit": "^0.31.9",
         "pst-benchmarks": "workspace:*",
         "storage-scale-fixture": "workspace:*",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pst-logging": {
-      "name": "pst-logging",
-      "dependencies": {
-        "pino": "^9.14.0",
-        "pst-paths": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
         "typescript": "6.0.2",
       },
     },
@@ -1086,9 +1103,9 @@
     "packages/pstdio-records-sync": {
       "name": "pstdio-records-sync",
       "dependencies": {
-        "pstdio-records": "workspace:*",
         "pst-sync": "workspace:*",
         "pst-sync-contracts": "workspace:*",
+        "pstdio-records": "workspace:*",
         "stream-chain": "4.4.2",
         "stream-json": "3.9.0",
         "zod": "^4.3.6",
@@ -1098,24 +1115,6 @@
         "@types/pg": "^8.18.0",
         "pg": "^8.20.0",
         "pst-relay": "workspace:*",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pst-storage": {
-      "name": "pst-storage",
-      "dependencies": {
-        "pst-paths": "workspace:*",
-        "pst-sync-contracts": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
-    "packages/pst-theme": {
-      "name": "pst-theme",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
         "typescript": "6.0.2",
       },
     },
@@ -1136,9 +1135,9 @@
         "@types/react": "^19.2.0",
         "@types/react-test-renderer": "^19.1.0",
         "pst-api-contracts": "workspace:*",
-        "pstdio-records": "workspace:*",
         "pst-sync": "workspace:*",
         "pst-sync-contracts": "workspace:*",
+        "pstdio-records": "workspace:*",
         "react": "19.2.4",
         "react-test-renderer": "19.2.4",
         "rolldown": "^1.2.11",
@@ -4619,17 +4618,11 @@
 
     "pst-file-types": ["pst-file-types@workspace:packages/pst-file-types"],
 
-    "pstdio-legacy-import": ["pstdio-legacy-import@workspace:packages/pstdio-legacy-import"],
-
     "pst-logging": ["pst-logging@workspace:packages/pst-logging"],
 
     "pst-paths": ["pst-paths@workspace:packages/pst-paths"],
 
     "pst-psx": ["pst-psx@workspace:services/psx"],
-
-    "pstdio-records": ["pstdio-records@workspace:packages/pstdio-records"],
-
-    "pstdio-records-sync": ["pstdio-records-sync@workspace:packages/pstdio-records-sync"],
 
     "pst-relay": ["pst-relay@workspace:services/relay"],
 
@@ -4650,6 +4643,12 @@
     "pst-wt": ["pst-wt@workspace:packages/pst-wt"],
 
     "pstdio": ["pstdio@workspace:packages/pstdio"],
+
+    "pstdio-legacy-import": ["pstdio-legacy-import@workspace:packages/pstdio-legacy-import"],
+
+    "pstdio-records": ["pstdio-records@workspace:packages/pstdio-records"],
+
+    "pstdio-records-sync": ["pstdio-records-sync@workspace:packages/pstdio-records-sync"],
 
     "pstdio-skill-browser": ["pstdio-skill-browser@workspace:extensions/pstdio-skill-browser"],
 
@@ -6051,13 +6050,13 @@
 
     "pst-psx/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
-    "pstdio-records-sync/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
     "pst-relay-monitoring/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "pst-scripts/@pstdio/sdk": ["@pstdio/sdk@0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-zuOR1YxRKC9AvaxI4ZVDiv+BtWN6lHoFDADFIsXiguDtYyA55N1htHaYyCfnyuvbj728Zi3cBNn6WtqRZBQcgQ=="],
 
     "pstdio/@types/node": ["@types/node@24.12.0", "", { "dependencies": { "undici-types": "~7.16.0" } }, "sha512-GYDxsZi3ChgmckRT9HPU0WEhKLP08ev/Yfcq2AstjrDASOYCSXeyjDsHg4v5t4jOj7cyDX3vmprafKlWIG9MXQ=="],
+
+    "pstdio-records-sync/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "pstdio-skill-browser/@pstdio/sdk": ["@pstdio/sdk@0.48.0-preview.sha-c795b8f5d24e042db9088b622cac890b99e4970e", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-HdfUH1vCDv5NBZUDe85ChUyvE5eqI3zVVxPbxpTtCauY6wrSWzH2x6Z8sZGbWJLjDx0shrGT6qUFa1QTiGLOeQ=="],
 

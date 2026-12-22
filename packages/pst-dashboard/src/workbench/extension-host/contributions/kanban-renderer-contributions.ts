@@ -308,7 +308,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
           defaultSettings: builtIns.settings,
           defaultFilter: record.defaultFilter,
           defaultSorts: record.defaultSorts,
-          viewsProvider: adapter.createViewsProvider?.(record),
+          viewsProvider: record.views?.kind ? adapter.createViewsProvider?.(record) : undefined,
           defaultViews: builtIns.views.map((view) => ({ ...view, title: localize(view.title, view.id) })),
           defaultActiveViewId: record.defaultActiveViewId,
           emptyTitle: localize(record.emptyTitle, ""),

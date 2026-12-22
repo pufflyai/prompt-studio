@@ -1,4 +1,4 @@
-import type { ActivityAuthor, AssetReference, ResourceActivityEntry } from "pst-api-contracts";
+import type { ResourceActivityEntry } from "pst-api-contracts";
 import type { JsonObject, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { RecordsService } from "../records/types";
 
@@ -14,19 +14,10 @@ export interface ActivityPreserved {
   source?: ResourceRef;
   handoffDeviceId?: string;
 }
-export interface ActivityMetadata {
-  scope: string;
-  retryKey: string;
-  request: string;
-  root: boolean;
-  sourceOwner: string;
-}
 export interface ActivityAttachmentInput {
   key?: string;
   name: string;
   mimeType: string;
   data: Uint8Array;
 }
-export type ActivityBody = { $asset: AssetReference };
-export type ActivityAuthorIdentity = Pick<ActivityAuthor, "type" | "id" | "extensionId">;
 export type ActivityChange = (entry: ResourceActivityEntry) => ResourceActivityEntry;

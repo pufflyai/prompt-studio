@@ -72,5 +72,3 @@ export const decodePagePayload = async (bytes: Uint8Array, request?: AbortSignal
   signal.throwIfAborted();
   return { records, assets };
 };
-export const decodePage = async (bytes: Uint8Array, signal?: AbortSignal) =>
-  (await decodePagePayload(bytes, signal)).records;

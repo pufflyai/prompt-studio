@@ -120,7 +120,7 @@ const registerRenderer = (
       defaultSorts: record.defaultSorts,
       defaultViews: builtIns.views.map((view) => ({ ...view, title: localize(view.title, view.id) })),
       defaultActiveViewId: record.defaultActiveViewId,
-      viewsProvider: adapter.createViewsProvider?.(record),
+      viewsProvider: record.views?.kind ? adapter.createViewsProvider?.(record) : undefined,
       selectionMode: record.selectionMode,
       selectionActions: record.selectionActions?.map((action) => ({
         id: action.id,

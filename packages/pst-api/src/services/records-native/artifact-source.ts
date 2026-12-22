@@ -112,7 +112,7 @@ export const resolveArtifactField = async (
           deps,
         );
         // A point read reconciles the live document with its journal and refuses divergent disk edits.
-        await api.mount(source.mount).readText(source.path);
+        return api.mount(source.mount).readText(source.path);
       },
     },
   };

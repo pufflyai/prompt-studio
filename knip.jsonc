@@ -202,6 +202,8 @@
     },
     "packages/pst-api": {
       "entry": [
+        // project-peer.fixture starts the owner in a separate Bun process.
+        "src/features/projects/endpoints/project-owner.scenario.ts",
         // The API and compiled CLI start preparation in an isolated worker by path.
         "src/features/extensions/extension-preparation-worker.ts",
         // The release build starts bundle preparation in its own application home.

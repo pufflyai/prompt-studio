@@ -4,7 +4,7 @@ import type {
   RecordReadModels,
   Records,
 } from "pst-api-contracts/extension-kernel";
-import type { createSqliteCoreServices, LocalResourceLinks } from "pst-db/sqlite";
+import type { createSqliteCoreServices } from "pst-db/sqlite";
 import type { ChangeEvent, NativeFieldBinding, StoreOptions } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
@@ -134,5 +134,3 @@ export interface AppRecordsInput {
   /** Active origin+account lease; omitted while logged out. Entity claims remain journal-owned. */
   privateOwner?: () => Promise<PrivateRecordOwner | undefined>;
 }
-
-export type RecordsLocalLinks = LocalResourceLinks;
